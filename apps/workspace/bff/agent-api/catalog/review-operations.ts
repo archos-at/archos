@@ -82,7 +82,7 @@ export const documentVersionChange = mergeOperations({
     'Moves a version of a document (`params.id`; `params.versionId` from document-version-get) through drafting. ' +
     '`act`: `fork` starts a draft from the published version (no versionId); `restore` starts one from ' +
     'an older signed-off version; `edit` replaces a draft’s whole text; `submit` sends a draft to review, asking for ' +
-    'approval (reviewers from document-version-reviewer-list); `withdraw` takes it back out of review; `publish` ' +
+    'approval (reviewers from people-list `of: reviewers`); `withdraw` takes it back out of review; `publish` ' +
     'files a draft as the current version; `discard` drops a draft nobody will sign off. A reviewer approves, rejects ' +
     'or asks for changes with document-version-decide. Edits carry `ifMatch`, the `contentHash` last read; a mismatch ' +
     'is 409. A 409 `stale_draft` means a newer version exists: ask the person.',
@@ -296,7 +296,7 @@ export const reviewChange = mergeOperations({
   summary: 'Run a review: start, change or close a round, hold a meeting and record decisions, keep minutes',
   description:
     '`act` on a drawing (`params.id`, a document id): `start` opens a review round with the people taking part ' +
-    '(ids from project-member-list, guests from review-guest-link-list) and a due day; `change` sets the due day, ' +
+    '(ids from people-list `of: project-members`, guests from people-list `of: review-guests`) and a due day; `change` sets the due day, ' +
     'note or people, or closes the round; `meeting-start` starts a meeting (Besprechung) that ' +
     'walks the open items, `meeting-change` sets who is present or ends it, `meeting-record` records what it ' +
     'decided on an item; `minutes-save` keeps the ended meeting’s minutes and can send them. Read the ' +

@@ -135,7 +135,7 @@ export function nothingMatched(ctx: McpCallContext): string {
 const CONTENT_READERS = [
   { name: 'knowledge-search', what: 'quotable passages from the project, the office and the building-law corpus' },
   { name: 'law-lookup', what: 'a provision of Austrian law' },
-  { name: 'agent-ask-create', what: PRODUCT_NAME + ' answers it with sources' },
+  { name: 'agent-ask', what: PRODUCT_NAME + ' answers it with sources' },
 ] as const
 
 export function clearMatch(hits: readonly Hit[], query: string): Hit | null {

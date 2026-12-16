@@ -27,11 +27,11 @@ import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
-  itemId: z.string().describe('The organization memory item id, from organization-memory-list.'),
+  itemId: z.string().describe('The organization memory item id, from memory-get `scope: organization`.'),
 })
 
 const roleParams = z.object({
-  slug: z.string().describe('The custom role’s slug, from organization-role-list.'),
+  slug: z.string().describe('The custom role’s slug, from people-list `of: roles`.'),
 })
 
 const credentialParams = z.object({
@@ -77,7 +77,7 @@ export const organizationOperations = [
     summary: 'Define a custom role',
     description:
       'Creates a custom role from `name`, an optional `description` and `permissions`, at most 50, each one the editor holds; ' +
-      'the `assignable` list of organization-role-list names them. The slug is derived from the name, once. Needs ' +
+      'the `assignable` list of people-list `of: roles` names them. The slug is derived from the name, once. Needs ' +
       'org:members:manage. Returns `{ role }`. Sensitive: the organization switches it on for agents, and the person confirms every call.',
     method: 'POST',
     path: '/api/organization/roles',
@@ -218,7 +218,7 @@ export const organizationOperations = [
     description:
       'Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. ' +
       '`topics` counts active items; `topic` filters. ' +
-      'Any member reads. Ids feed organization-memory-update and organization-memory-delete.',
+      'Any member reads. Ids feed memory-change `act: organization-update` and `act: organization-delete`.',
     method: 'GET',
     path: '/api/organization/memory',
     query: listOrganizationMemoryQuerySchema,
@@ -231,7 +231,7 @@ export const organizationOperations = [
     description:
       'Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: ' +
       'a convention for all projects, never a finding about one project or one person. Any member may add one. ' +
-      'Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.',
+      'Returns the created item with its id. Check memory-get `scope: organization` first to avoid a duplicate.',
     method: 'POST',
     path: '/api/organization/memory',
     body: createOrgMemorySchema,
@@ -244,7 +244,7 @@ export const organizationOperations = [
     summary: 'Edit an organization memory item',
     description:
       'Changes fields of one organization memory item (kind, content, status, confidence, verification, pinned, or `topic`). ' +
-      'At least one field is required. The id comes from organization-memory-list.',
+      'At least one field is required. The id comes from memory-get `scope: organization`.',
     method: 'PATCH',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
@@ -258,7 +258,7 @@ export const organizationOperations = [
     summary: 'Delete an organization memory item',
     description:
       'Permanently deletes one organization memory item; it cannot be undone. To keep it but stop using it, set its ' +
-      'status with organization-memory-update instead. The id comes from organization-memory-list.',
+      'status with `act: organization-update` instead. The id comes from memory-get `scope: organization`.',
     method: 'DELETE',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
@@ -438,7 +438,7 @@ export const organizationOperations = [
     description:
       'Sets the daily and monthly limit (null means unlimited) for the organization, one member or one project. ' +
       'The unit follows the organization’s key mode. Organization and member scopes need budget admin rights; project ' +
-      'scope also works for that project’s admins. subjectId is a user id from organization-member-list or a ' +
+      'scope also works for that project’s admins. subjectId is a user id from people-list `of: organization` or a ' +
       'project id from project-list; omit it for the organization scope.',
     method: 'PUT',
     path: '/api/organization/budgets',
@@ -452,7 +452,7 @@ export const organizationOperations = [
     description:
       'Deletes the limit of one member or one project so that the organization limits alone apply. The organization ' +
       'limits themselves are changed with organization-budget-set. subjectId is a user id from ' +
-      'organization-member-list or a project id from project-list.',
+      'people-list `of: organization` or a project id from project-list.',
     method: 'DELETE',
     path: '/api/organization/budgets',
     body: budgetDeleteSchema,
@@ -578,7 +578,7 @@ export const organizationOperations = [
       'Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), ' +
       'paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the ' +
       'audit trail. Rows in folders the caller may not read come without document and folder names. User ids come ' +
-      'from organization-member-list.',
+      'from people-list `of: organization`.',
     method: 'GET',
     path: '/api/organization/download-log',
     query: downloadLogQuerySchema,

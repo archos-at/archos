@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from agent_testing.door_catalog import exposure_of_route
 from agent_testing.exposure import CHAT_AGENT
 from agent_testing.exposure import CONFIG
 from agent_testing.exposure import EXPOSURE
@@ -22,8 +23,11 @@ def test_every_native_tool_the_config_names_is_one_the_chat_agent_has(exposure: 
         if isinstance(entry["agent"], str) and entry["agent"].startswith("native:")
     }
     assert natives, "the config names no native tool: the fixture is not the one this test reads"
-    on_door = {name for name, entry in exposure.items() if entry["agent"] is True}
-    unknown = {name: tool for name, tool in natives.items() if tool not in tools and tool not in on_door}
+    unknown = {
+        name: tool
+        for name, tool in natives.items()
+        if tool not in tools and (exposure_of_route(tool) or {}).get("agent") is not True
+    }
     assert unknown == {}, f"not in {CHAT_AGENT}'s tools of {CONFIG.name}: {unknown}"
 
 

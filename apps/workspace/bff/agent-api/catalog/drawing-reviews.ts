@@ -33,8 +33,8 @@ export const drawingReviewOperations = [
     domain: 'review',
     summary: 'Start a review round on a drawing',
     description:
-      'Opens a round on the current revision with the people taking part (ids from project-member-list, or a guest from ' +
-      'review-guest-link-list) and an optional due day. Each is told. Refused while a round is open.',
+      'Opens a round on the current revision with the people taking part (ids from people-list `of: project-members`, or a guest from ' +
+      'people-list `of: review-guests`) and an optional due day. Each is told. Refused while a round is open.',
     method: 'POST',
     path: '/api/documents/[id]/review',
     params: documentParams,

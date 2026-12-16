@@ -44,7 +44,7 @@ export const reviewGuestOperations = [
     domain: 'review',
     summary: 'End a guest’s link to a drawing’s review',
     description:
-      'Revokes one link (id from review-guest-link-list); the guest’s session ends at their next request, their items stay. ' +
+      'Revokes one link (id from people-list `of: review-guests`); the guest’s session ends at their next request, their items stay. ' +
       'One already revoked answers 404.',
     method: 'DELETE',
     path: '/api/documents/[id]/review/guests/[linkId]',

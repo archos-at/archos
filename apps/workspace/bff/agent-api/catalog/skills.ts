@@ -11,9 +11,9 @@ import {
 } from '@/lib/skills/types'
 import type { AgentOperation } from '../operation'
 
-const skillParams = z.object({ skillId: z.string().describe('The skill id, from skill-list.') })
+const skillParams = z.object({ skillId: z.string().describe('The skill id, from skill-get `view: list`.') })
 const categoryParams = z.object({
-  categoryId: z.string().describe('The org skill category id, from skill-category-list.'),
+  categoryId: z.string().describe('The org skill category id, from skill-get `view: categories`.'),
 })
 
 export const skillsOperations = [
@@ -24,7 +24,7 @@ export const skillsOperations = [
     description:
       'Every skill you can see: the platform’s, the office’s, yours and, with `projectId`, the project’s. Each row ' +
       'has `scope`, `enabled`, `canEdit` and `shadowedBy` when a narrower skill of that name wins (project, yours, ' +
-      'office, platform). Ids feed skill-update and skill-delete; names feed task-create.',
+      'office, platform). Ids feed skill-change `act: update` and `act: delete`; names feed task-change `act: create`.',
     method: 'GET',
     path: '/api/skills',
     query: skillReachQuerySchema,
@@ -53,7 +53,7 @@ export const skillsOperations = [
     method: 'GET',
     path: '/api/skills/by-name/[name]',
     query: skillReachQuerySchema,
-    params: z.object({ name: z.string().describe('The skill name, from skill-search.') }),
+    params: z.object({ name: z.string().describe('The skill name, from `view: search`.') }),
     load: () => import('@/app/api/skills/by-name/[name]/route'),
   },
   {
@@ -100,7 +100,7 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Delete a skill',
     description:
-      'Delete a skill you may change. Tasks keep their copy. To keep it but switch it off, use skill-update with ' +
+      'Delete a skill you may change. Tasks keep their copy. To keep it but switch it off, use `act: update` with ' +
       '`enabled: false`.',
     method: 'DELETE',
     path: '/api/skills/[skillId]',
@@ -112,12 +112,12 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Switch a platform skill on or off',
     description:
-      'Turn a platform-curated skill on or off for this organization. Addressed by NAME (from skill-list), because ' +
+      'Turn a platform-curated skill on or off for this organization. Addressed by NAME (from skill-get `view: list`), because ' +
       'a platform skill has no id; only curated skills can be switched, never the pipeline’s own machinery. ' +
       'Needs org:skills:manage.',
     method: 'PATCH',
     path: '/api/skills/curated/[name]',
-    params: z.object({ name: z.string().describe('The platform skill name, from skill-list.') }),
+    params: z.object({ name: z.string().describe('The platform skill name, from skill-get `view: list`.') }),
     body: curatedSkillActivationSchema,
     idempotent: true,
     load: () => import('@/app/api/skills/curated/[name]/route'),
@@ -141,7 +141,7 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'List the skill categories',
     description:
-      'Platform categories first (read-only), then the organization’s. Ids feed skill-update and the category ' +
+      'Platform categories first (read-only), then the organization’s. Ids feed skill-change `act: update` and the category ' +
       'operations.',
     method: 'GET',
     path: '/api/skill-categories',

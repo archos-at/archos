@@ -53,7 +53,7 @@ import { META_OUTPUT_SCHEMAS } from './meta-output-schemas'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, offersScriptRun, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { ASK_CREATE, TASKS_EXTENSION, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
+import { TASKS_EXTENSION, askCreateInputOf, offersAskTasks, registerAskTasks, runAskCreate } from './ask-calls'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
 import { UI_EXTENSION, VIEW_TOOL_NOTE, appHostOf, offersAppViews, registerAppViews, viewMetaOf } from './mcp-apps'
 import type { McpCallContext, McpMode, McpProtocol } from './telemetry'
@@ -138,11 +138,9 @@ function outputSchemaOf(name: string): { outputSchema?: StandardSchemaWithJSON }
 type ToolAnswer = CallToolResult | InputRequiredResult | Promise<CallToolResult | InputRequiredResult>
 
 function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext, era: McpEra): ToolAnswer {
-  const asks = era === 'modern' && typeof args === 'object' && args !== null && (args as { name?: unknown }).name === ASK_CREATE
-  const input = asks ? (args as { input?: unknown }).input : undefined
-  if (asks && (input === undefined || (typeof input === 'object' && input !== null && !Array.isArray(input)))) {
-    return runAskCreate(ctx, (input ?? {}) as OperationInput, req)
-  }
+  const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
+  const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
+  if (ask) return runAskCreate(ctx, ask, req)
   return confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
 }
 
@@ -200,13 +198,12 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, era: McpE
     annotations: listedAnnotations(annotationsOf(op)),
     ...(Object.keys(meta).length > 0 ? { _meta: meta } : {}),
   }
-  const handler =
-    op.name === ASK_CREATE && era === 'modern'
-      ? (args: unknown, req: ServerContext) => runAskCreate(ctx, (args ?? {}) as OperationInput, req)
-      : (args: unknown, req: ServerContext) => {
-          const input = (args ?? {}) as OperationInput
-          return confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
-        }
+  const handler = (args: unknown, req: ServerContext) => {
+    const ask = era === 'modern' ? askCreateInputOf(op.name, args) : null
+    if (ask) return runAskCreate(ctx, ask, req)
+    const input = (args ?? {}) as OperationInput
+    return confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
+  }
   if (view) registerAppTool(server, op.name, { ...config, _meta: meta }, handler)
   else server.registerTool(op.name, config, handler)
 }

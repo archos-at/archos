@@ -12,7 +12,7 @@ import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-inp
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
-import { isExposedTo } from './exposure'
+import { isRouteExposedTo } from './exposure'
 import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, isDestructiveVariant, routesOf } from './operation'
 import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -298,13 +298,27 @@ describe('every merged operation’s examples', () => {
 })
 
 describe('what a merged operation says to a caller who may not see every value', () => {
-  const withheld = (op: MergedOperation, value: string) =>
-    routesOfValue(op, value).some((route) => !isExposedTo('external', route.name) || !isExposedTo('agent', route.name))
+  const seen = (op: MergedOperation, value: string, caller: 'external' | 'agent') =>
+    routesOfValue(op, value).every((route) => isRouteExposedTo(caller, route.name))
 
-  it.each(EACH)('%s names no value withheld from external agents or the in-product agent in its own text', (_name, op) => {
-    for (const value of Object.keys(op.variants).filter((candidate) => withheld(op, candidate))) {
-      expect(op.summary).not.toContain(`\`${value}\``)
-      expect(op.description).not.toContain(`\`${value}\``)
+  it.each(EACH)('%s names no value withheld from a caller who reads its text', (_name, op) => {
+    const values = Object.keys(op.variants)
+    for (const caller of ['external', 'agent'] as const) {
+      if (!values.some((value) => seen(op, value, caller))) continue
+      for (const value of values.filter((candidate) => !seen(op, candidate, caller))) {
+        expect(op.summary).not.toContain(`\`${value}\``)
+        expect(op.description).not.toContain(`\`${value}\``)
+      }
+    }
+  })
+
+  it.each(EACH)('%s asks for its value when the default is withheld from the caller', (_name, op) => {
+    for (const caller of ['external', 'agent'] as const) {
+      const values = Object.keys(op.variants).filter((value) => seen(op, value, caller))
+      if (values.length === 0 || !op.defaultValue || values.includes(op.defaultValue)) continue
+      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { description: string }>; required?: string[] }
+      expect(outline.properties[op.discriminator]?.description).not.toContain(`Default ${op.defaultValue}`)
+      expect(outline.required).toContain(op.discriminator)
     }
   })
 })

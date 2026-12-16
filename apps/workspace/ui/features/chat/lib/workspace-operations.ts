@@ -21,6 +21,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'project-memory-create': NOTE_SAVE,
   'personal-memory-list': NOTES_READ,
   'project-memory-list': NOTES_READ,
+  'memory-get': NOTES_READ,
   'personal-memory-forget': NOTE_DELETE,
   'personal-memory-delete': NOTE_DELETE,
   'project-memory-delete': NOTE_DELETE,

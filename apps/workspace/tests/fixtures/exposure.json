@@ -34,17 +34,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-experience-extract": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-member-add": {
    "kind": "catalog",
    "domain": "projects",
@@ -56,17 +45,6 @@
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
-  "project-member-list": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-member-remove": {
    "kind": "catalog",
    "domain": "projects",
@@ -77,61 +55,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-memory-create": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
-  },
-  "project-memory-delete": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-memory-list": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-memory-topic-rename": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-memory-update": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "project-profile-replace": {
    "kind": "catalog",
@@ -692,17 +615,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-folder-access-get": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-folder-access-set": {
    "kind": "catalog",
    "domain": "folders",
@@ -1105,28 +1017,6 @@
    "withheld": null,
    "reason": null
   },
-  "document-thread-ensure": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-reviewer-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "drawing-calibration-list": {
    "kind": "catalog",
    "domain": "review",
@@ -1160,17 +1050,6 @@
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
-  "review-guest-link-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "review-guest-link-revoke": {
    "kind": "catalog",
    "domain": "review",
@@ -1182,28 +1061,6 @@
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
-  "agent-ask-cancel": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
-  },
-  "agent-ask-create": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
-  },
   "agent-ask-get": {
    "kind": "catalog",
    "domain": "conversations",
@@ -1214,39 +1071,6 @@
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
-  },
-  "answer-feedback-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "answer-feedback-retract": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "answer-feedback-submit": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "citation-format": {
    "kind": "catalog",
@@ -1273,641 +1097,9 @@
    "withheld": null,
    "reason": null
   },
-  "conversation-answer-trail-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-create": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-delete": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-delete-all": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-draft-delete": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-draft-download": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-draft-file": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": "tool",
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour"
-  },
-  "conversation-draft-get": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-draft-rendition-get": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-get": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-add": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-changes": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-export": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-update": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-message-usage": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "what one of the agent’s answers cost; billing, not office work"
-   },
-   "reason": null
-  },
-  "conversation-read-mark": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "what the person has seen; an agent marking it read hides news from them"
-   },
-   "reason": null
-  },
-  "conversation-title-generate": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "model-compute",
-    "reason": "a model names the conversation; the caller can name it and save it with conversation-update"
-   },
-   "reason": null
-  },
-  "conversation-update": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "feedback-office-report-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "feedback-report-list": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "feedback-report-submit": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "feedback-thread-get": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "feedback-thread-reply": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "passage-similar-search": {
    "kind": "catalog",
    "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "agent-change-undo": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
-  },
-  "assignment-add": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "assignment-candidate-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "assignment-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "assignment-remove": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-awaiting-get": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "conversation-mention-candidate-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "inbox-archive-all": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "empties the person's inbox, open requests included; an agent doing it hides from them what waits on them"
-   },
-   "reason": null
-  },
-  "inbox-item-archive": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "puts a request away from the person, who has not seen it; the same reason mark-read is withheld"
-   },
-   "reason": null
-  },
-  "inbox-item-mark-read": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "what the person has seen; an agent marking it read hides news from them"
-   },
-   "reason": null
-  },
-  "inbox-item-mark-unread": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "what the person has seen; theirs to mark"
-   },
-   "reason": null
-  },
-  "inbox-item-restore": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "the reverse of archive, which an agent cannot do; what the person put away is theirs to bring back"
-   },
-   "reason": null
-  },
-  "inbox-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "inbox-restore-all": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "the undo of inbox-archive-all, which an agent cannot do"
-   },
-   "reason": null
-  },
-  "inbox-summary-get": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "memory-note-create": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project"
-  },
-  "mention-request-release": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-clear": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-create": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
-  },
-  "personal-memory-delete": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-forget": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from"
-  },
-  "personal-memory-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-topic-delete": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-topic-rename": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "personal-memory-update": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "proposal-apply": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
-  },
-  "proposal-create": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent stores the change it suggests as a proposal the person applies or dismisses on its card; creating one changes nothing in the workspace, so it runs directly. A person decides proposals and makes no proposal to themselves, and an outside agent writes as the person instead"
-  },
-  "proposal-dismiss": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
-  },
-  "proposal-get": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "proposal-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
    "sensitivity": null,
    "external": true,
    "agent": true,
@@ -1970,50 +1162,6 @@
     "category": "ui-state",
     "reason": "which notifications reach the person’s devices; theirs to set"
    },
-   "reason": null
-  },
-  "session-document-delete": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "session-document-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "sharing-candidate-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "sharing-get": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
    "reason": null
   },
   "sharing-grant-add": {
@@ -2086,298 +1234,6 @@
     "category": "ui-state",
     "reason": "the person’s interface preferences (language, active project); screen state"
    },
-   "reason": null
-  },
-  "project-task-run-list": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-create": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent hands work over with `task-delegate`, which carries its conversation; this creates a task from a form, without one"
-  },
-  "task-delegate": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent hands work over as a task with `task-delegate`, directly: the person asked for it in the chat, a proposal would hold the work until someone accepts a card, and the task card says it is queued, not done"
-  },
-  "task-delete": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-get": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-list": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-cancel": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-document-add": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-get": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-review": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-start": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-run-write-now": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "task-update": {
-   "kind": "catalog",
-   "domain": "tasks",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-category-create": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-category-delete": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-category-list": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-category-update": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-create": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-curated-set-enabled": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "switches one of the agent’s platform-curated skills on or off; product configuration"
-   },
-   "reason": null
-  },
-  "skill-delete": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-get": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents"
-  },
-  "skill-invocable-list": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-list": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "skill-review": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "model-compute",
-    "reason": "a model critiques a skill draft and stores nothing; the calling agent can review its own draft"
-   },
-   "reason": null
-  },
-  "skill-search": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents"
-  },
-  "skill-update": {
-   "kind": "catalog",
-   "domain": "skills",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
    "reason": null
   },
   "address-search": {
@@ -2683,28 +1539,6 @@
    },
    "reason": null
   },
-  "bim-model-get": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bim-model-list": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "bim-model-query": {
    "kind": "catalog",
    "domain": "bim",
@@ -2715,17 +1549,6 @@
    "platform": false,
    "withheld": null,
    "reason": "The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer"
-  },
-  "bim-model-source-get": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "diagram-file": {
    "kind": "catalog",
@@ -3138,61 +1961,6 @@
    },
    "reason": null
   },
-  "organization-member-list": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "organization-memory-create": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three"
-  },
-  "organization-memory-delete": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "organization-memory-list": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "organization-memory-update": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "organization-model-config-get": {
    "kind": "catalog",
    "domain": "organization",
@@ -3284,17 +2052,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "organization-role-list": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "organization-role-update": {
    "kind": "catalog",
@@ -6561,6 +5318,1579 @@
    "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
    "routes": [
     "drawing-calibration-withdraw"
+   ]
+  },
+  "conversation-get#list": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-list"
+   ]
+  },
+  "conversation-get#one": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-get"
+   ]
+  },
+  "conversation-get#messages": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-message-list"
+   ]
+  },
+  "conversation-get#answer-trail": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-answer-trail-list"
+   ]
+  },
+  "conversation-get#message-changes": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-message-changes"
+   ]
+  },
+  "conversation-get#message-export": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-message-export"
+   ]
+  },
+  "conversation-get#message-usage": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "what one of the agent’s answers cost; billing, not office work"
+   },
+   "reason": null,
+   "routes": [
+    "conversation-message-usage"
+   ]
+  },
+  "conversation-get#awaiting": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-awaiting-get"
+   ]
+  },
+  "conversation-get#files": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "session-document-list"
+   ]
+  },
+  "conversation-get#draft": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-draft-get"
+   ]
+  },
+  "conversation-get#draft-bytes": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-draft-download"
+   ]
+  },
+  "conversation-get#draft-pdf": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-draft-rendition-get"
+   ]
+  },
+  "conversation-get#votes": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "answer-feedback-list"
+   ]
+  },
+  "conversation-change#create": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-create"
+   ]
+  },
+  "conversation-change#open-for-document": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-thread-ensure"
+   ]
+  },
+  "conversation-change#update": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-update"
+   ]
+  },
+  "conversation-change#mark-read": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "what the person has seen; an agent marking it read hides news from them"
+   },
+   "reason": null,
+   "routes": [
+    "conversation-read-mark"
+   ]
+  },
+  "conversation-change#generate-title": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "model-compute",
+    "reason": "a model names the conversation; the caller can name it and save it with conversation-update"
+   },
+   "reason": null,
+   "routes": [
+    "conversation-title-generate"
+   ]
+  },
+  "conversation-change#release-mention": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "mention-request-release"
+   ]
+  },
+  "conversation-change#delete": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-delete"
+   ]
+  },
+  "conversation-change#delete-all": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-delete-all"
+   ]
+  },
+  "conversation-message-change#add": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-message-add"
+   ]
+  },
+  "conversation-message-change#update": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-message-update"
+   ]
+  },
+  "conversation-message-change#vote": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "answer-feedback-submit"
+   ]
+  },
+  "conversation-message-change#vote-retract": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "answer-feedback-retract"
+   ]
+  },
+  "conversation-message-change#draft-file": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": "tool",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour",
+   "routes": [
+    "conversation-draft-file"
+   ]
+  },
+  "conversation-message-change#draft-delete": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-draft-delete"
+   ]
+  },
+  "conversation-message-change#attachment-remove": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "session-document-delete"
+   ]
+  },
+  "agent-ask#ask": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)",
+   "routes": [
+    "agent-ask-create"
+   ]
+  },
+  "agent-ask#cancel": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)",
+   "routes": [
+    "agent-ask-cancel"
+   ]
+  },
+  "feedback-get#mine": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "feedback-report-list"
+   ]
+  },
+  "feedback-get#office": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "feedback-office-report-list"
+   ]
+  },
+  "feedback-get#thread": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "feedback-thread-get"
+   ]
+  },
+  "feedback-change#report": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "feedback-report-submit"
+   ]
+  },
+  "feedback-change#reply": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "feedback-thread-reply"
+   ]
+  },
+  "proposal-get#list": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "proposal-list"
+   ]
+  },
+  "proposal-get#one": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "proposal-get"
+   ]
+  },
+  "proposal-change#create": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent stores the change it suggests as a proposal the person applies or dismisses on its card; creating one changes nothing in the workspace, so it runs directly. A person decides proposals and makes no proposal to themselves, and an outside agent writes as the person instead",
+   "routes": [
+    "proposal-create"
+   ]
+  },
+  "proposal-change#apply": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "routes": [
+    "proposal-apply"
+   ]
+  },
+  "proposal-change#dismiss": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "routes": [
+    "proposal-dismiss"
+   ]
+  },
+  "proposal-change#undo-change": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "routes": [
+    "agent-change-undo"
+   ]
+  },
+  "people-list#project-members": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-member-list"
+   ]
+  },
+  "people-list#folder-access": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-access-get"
+   ]
+  },
+  "people-list#shares": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "sharing-get"
+   ]
+  },
+  "people-list#share-candidates": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "sharing-candidate-list"
+   ]
+  },
+  "people-list#assignees": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "assignment-list"
+   ]
+  },
+  "people-list#assignee-candidates": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "assignment-candidate-list"
+   ]
+  },
+  "people-list#mention-candidates": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "conversation-mention-candidate-list"
+   ]
+  },
+  "people-list#organization": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-member-list"
+   ]
+  },
+  "people-list#roles": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-role-list"
+   ]
+  },
+  "people-list#reviewers": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-reviewer-list"
+   ]
+  },
+  "people-list#review-guests": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-guest-link-list"
+   ]
+  },
+  "assignment-change#add": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "assignment-add"
+   ]
+  },
+  "assignment-change#remove": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "assignment-remove"
+   ]
+  },
+  "inbox-get#list": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-list"
+   ]
+  },
+  "inbox-get#summary": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "inbox-summary-get"
+   ]
+  },
+  "inbox-change#archive": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "puts a request away from the person, who has not seen it; the same reason mark-read is withheld"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-archive"
+   ]
+  },
+  "inbox-change#restore": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the reverse of archive, which an agent cannot do; what the person put away is theirs to bring back"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-restore"
+   ]
+  },
+  "inbox-change#archive-all": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "empties the person's inbox, open requests included; an agent doing it hides from them what waits on them"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-archive-all"
+   ]
+  },
+  "inbox-change#restore-all": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the undo of inbox-archive-all, which an agent cannot do"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-restore-all"
+   ]
+  },
+  "inbox-change#mark-read": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "what the person has seen; an agent marking it read hides news from them"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-mark-read"
+   ]
+  },
+  "inbox-change#mark-unread": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "what the person has seen; theirs to mark"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-item-mark-unread"
+   ]
+  },
+  "memory-get#project": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-memory-list"
+   ]
+  },
+  "memory-get#personal": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-list"
+   ]
+  },
+  "memory-get#organization": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-memory-list"
+   ]
+  },
+  "memory-change#create": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project",
+   "routes": [
+    "memory-note-create"
+   ]
+  },
+  "memory-change#project-create": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": false,
+   "agent": "native:memory-note-create",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "routes": [
+    "project-memory-create"
+   ]
+  },
+  "memory-change#project-update": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-memory-update"
+   ]
+  },
+  "memory-change#project-delete": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-memory-delete"
+   ]
+  },
+  "memory-change#project-topic-rename": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-memory-topic-rename"
+   ]
+  },
+  "memory-change#organization-create": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": false,
+   "agent": "native:memory-note-create",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "routes": [
+    "organization-memory-create"
+   ]
+  },
+  "memory-change#organization-update": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-memory-update"
+   ]
+  },
+  "memory-change#organization-delete": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-memory-delete"
+   ]
+  },
+  "memory-change#extract-experience": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-experience-extract"
+   ]
+  },
+  "personal-memory-change#create": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": "native:memory-note-create",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-note-create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three",
+   "routes": [
+    "personal-memory-create"
+   ]
+  },
+  "personal-memory-change#update": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-update"
+   ]
+  },
+  "personal-memory-change#delete": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-delete"
+   ]
+  },
+  "personal-memory-change#forget": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent keeps or forgets a note about the person directly: only that person reads it, and the route records the conversation and answer it came from",
+   "routes": [
+    "personal-memory-forget"
+   ]
+  },
+  "personal-memory-change#topic-rename": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-topic-rename"
+   ]
+  },
+  "personal-memory-change#topic-delete": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-topic-delete"
+   ]
+  },
+  "personal-memory-change#clear": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "personal-memory-clear"
+   ]
+  },
+  "task-get#list": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-list"
+   ]
+  },
+  "task-get#one": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-get"
+   ]
+  },
+  "task-get#runs": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-task-run-list"
+   ]
+  },
+  "task-get#run": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-get"
+   ]
+  },
+  "task-change#delegate": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent hands work over as a task with `task-delegate`, directly: the person asked for it in the chat, a proposal would hold the work until someone accepts a card, and the task card says it is queued, not done",
+   "routes": [
+    "task-delegate"
+   ]
+  },
+  "task-change#create": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent hands work over with `task-delegate`, which carries its conversation; this creates a task from a form, without one",
+   "routes": [
+    "task-create"
+   ]
+  },
+  "task-change#update": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-update"
+   ]
+  },
+  "task-change#delete": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-delete"
+   ]
+  },
+  "task-change#run": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-start"
+   ]
+  },
+  "task-change#run-cancel": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-cancel"
+   ]
+  },
+  "task-change#run-add-document": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-document-add"
+   ]
+  },
+  "task-change#run-write-now": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-write-now"
+   ]
+  },
+  "task-change#run-review": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-run-review"
+   ]
+  },
+  "skill-get#list": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-list"
+   ]
+  },
+  "skill-get#invocable": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-invocable-list"
+   ]
+  },
+  "skill-get#search": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents",
+   "routes": [
+    "skill-search"
+   ]
+  },
+  "skill-get#one": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent is given the office’s skills at turn start and reads one with its own `read_file`, which the turn records; the door offers them to outside agents",
+   "routes": [
+    "skill-get"
+   ]
+  },
+  "skill-get#categories": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-category-list"
+   ]
+  },
+  "skill-get#review": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "model-compute",
+    "reason": "a model critiques a skill draft and stores nothing; the calling agent can review its own draft"
+   },
+   "reason": null,
+   "routes": [
+    "skill-review"
+   ]
+  },
+  "skill-change#create": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-create"
+   ]
+  },
+  "skill-change#update": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-update"
+   ]
+  },
+  "skill-change#delete": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-delete"
+   ]
+  },
+  "skill-change#category-create": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-category-create"
+   ]
+  },
+  "skill-change#category-update": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-category-update"
+   ]
+  },
+  "skill-change#category-delete": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "skill-category-delete"
+   ]
+  },
+  "skill-change#curated-enable": {
+   "kind": "variant",
+   "domain": "skills",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "switches one of the agent’s platform-curated skills on or off; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "skill-curated-set-enabled"
+   ]
+  },
+  "bim-model-get#list": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-model-list"
+   ]
+  },
+  "bim-model-get#one": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-model-get"
+   ]
+  },
+  "bim-model-get#source": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-model-source-get"
    ]
   },
   "knowledge-search": {

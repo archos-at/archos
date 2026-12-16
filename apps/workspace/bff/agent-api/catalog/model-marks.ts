@@ -6,7 +6,7 @@ import type { AgentOperation } from '../operation'
 import { uploadBodySchemaWith } from '../upload-wire'
 
 const modelParams = z.object({
-  id: z.string().describe('The document id of a building model (.ifc), from a project document listing or bim-model-list.'),
+  id: z.string().describe('The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`.'),
 })
 
 const markParams = modelParams.extend({

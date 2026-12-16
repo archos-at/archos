@@ -144,6 +144,21 @@ describe('progress while the agent answers', () => {
     }
   })
 
+  it('streams progress for the merged agent-ask too, its act asked or left out', async () => {
+    for (const input of [{ act: 'ask', body: { question: 'Q' } }, { body: { question: 'Q' } }]) {
+      const { messages } = await modern(
+        'tools/call',
+        { name: 'call-operation', arguments: { name: 'agent-ask', input } },
+        { name: 'call-operation', meta: { progressToken: 'p' } },
+      )
+      expect(messages.some((message) => message.method === 'notifications/progress')).toBe(true)
+    }
+    expect(calls('agent-ask-create').map(([, input]) => input.body)).toEqual([
+      { question: 'Q', waitSeconds: 0 },
+      { question: 'Q', waitSeconds: 0 },
+    ])
+  })
+
   it('reports against the waitSeconds the caller asked for', async () => {
     const { messages } = await modern('tools/call', askCall({ body: { question: 'Q', waitSeconds: 12 } }), {
       name: 'call-operation',
@@ -155,8 +170,8 @@ describe('progress while the agent answers', () => {
   it('streams progress in tools mode too', async () => {
     const { type, messages } = await modern(
       'tools/call',
-      { name: 'agent-ask-create', arguments: { body: { question: 'Q' } } },
-      { name: 'agent-ask-create', mode: 'tools', meta: { progressToken: 'p' } },
+      { name: 'agent-ask', arguments: { act: 'ask', body: { question: 'Q' } } },
+      { name: 'agent-ask', mode: 'tools', meta: { progressToken: 'p' } },
     )
     expect(type).toMatch(/^text\/event-stream/)
     expect(messages.some((message) => message.method === 'notifications/progress')).toBe(true)
