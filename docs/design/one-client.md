@@ -1,7 +1,7 @@
 # Our agent is one client of the door
 
 **Status:** design, 2026-12-16, revised after review. Step 0 is built (#2708); the rest is not.
-**Related:** ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
+**Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
 [`agent-catalog-consolidation.md`](agent-catalog-consolidation.md).
