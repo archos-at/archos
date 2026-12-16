@@ -131,7 +131,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'GET /api/sites/search': {
     category: 'ui-state',
-    reason: 'suggestions for one address field while the person types; an agent resolves a whole line through site-resolve',
+    reason: 'suggestions for one address field while the person types; an agent resolves a whole line through knowledge-get `view: site`',
   },
   'PUT /api/projects/[id]/intake/step': {
     category: 'ui-state',
@@ -207,7 +207,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'POST /api/base-knowledge/[entryId]/relist': {
     category: 'ui-state',
-    reason: 'the „Rückgängig“ of the toast after „Nicht mehr als Norm führen“, seconds after the person took the norm off; an agent proposes the file again (base-knowledge-propose) and the person confirms it',
+    reason: 'the „Rückgängig“ of the toast after „Nicht mehr als Norm führen“, seconds after the person took the norm off; an agent proposes the file again (base-knowledge-change `act: propose`) and the person confirms it',
   },
   '* /api/openapi': {
     category: 'other',

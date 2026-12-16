@@ -1173,7 +1173,7 @@ repeated queries cannot collect the norm a snippet at a time. A licence that can
 (`LICENSED_COPY_UNKNOWN`) or, for a snippet, withheld. The door has no session id, so the person and the
 day are its session. The person's own text pane and viewer read the copy whole.
 `bff/base-knowledge/door-routes.spec.ts` holds every one of these routes through `callOperation(..., 'agent')`. The backend read tools the door forwards (`knowledge-search`, `passage-read`, `document-look`) run without a turn capture, so a licensed passage reaches an outside agent listed only (document, page, clause, a note) and a licensed page goes to no model and sends no image; `apps/agent-host/tests/test_internal_tools_licensed.py` drives the door route with the real renderers to hold it. A held mail attachment kept past its erasure for a legal hold (`erasureDeferredAt`) is read by a person
-only: `inbound-mail-part-content-get` refuses it to an agent (`legal_hold`).
+only: `mail-get` `view: held-part` refuses it to an agent (`legal_hold`).
 
 A JSON or text answer is streamed with a cap too, `MAX_TEXT_BYTES` (5 MiB): past it nothing more
 is read and the agent is told to narrow the call. The backend operations' answers are read by the
@@ -1198,14 +1198,13 @@ The schemas are `uploadBodySchemaWith({ ...fields })` and `rawBodySchema` in
 `lib/agent-api/upload-wire.ts`: one file per call, at most 32 MiB decoded (the mail import's part
 size). The route's own parsing stays the gate, so name the real form fields in `fields` and add a
 `agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser. An
-Outlook archive is three operations: `mail-import-start`, `mail-import-part-upload` (once per
-part), `mail-import-complete`. They are offered to outside agents only: the agent has no archive to
+Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
+part), `import-complete`. They are offered to outside agents only: the agent has no archive to
 send, and a part is far past what a proposal may carry (`MAX_PROPOSED_INPUT_CHARS`).
-They live in the `mail` domain (`catalog/mail.ts`) with project mail's operations, moved there
-from `folders` unrenamed.
+Their routes live in the `mail` domain (`catalog/mail.ts`) with project mail's routes.
 
 Bytes going out follow the same rule as bytes coming in: an operation answers a held
-attachment's bytes (`inbound-mail-part-content-get`) only after a clean scan, and never to
+attachment's bytes (`mail-get` `view: held-part`) only after a clean scan, and never to
 The agent. The originals of mail, held or filed, are bytes kept as proof and are on no door
 (`withheld`, category `evidence`, ADR-0122).
 

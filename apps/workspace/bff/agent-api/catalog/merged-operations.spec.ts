@@ -22,6 +22,17 @@ import { agentAsk, conversationChange, conversationGet, conversationMessageChang
 import { visibleRoute } from '../policy'
 import { bimModelGet } from './bim-operations'
 import { skillChange, skillGet, taskChange, taskGet } from './task-operations'
+import { inboundMailChange, mailGet, mailThreadChange } from './mail-operations'
+import { baseKnowledgeChange, baseKnowledgeDecide, baseKnowledgeGet, knowledgeGet, normSort } from './knowledge-operations'
+import {
+  designSystemChange,
+  designSystemGet,
+  organizationChange,
+  organizationGet,
+  organizationSettingsGet,
+  preferenceChange,
+  preferenceGet,
+} from './organization-operations'
 import { documentFind, documentGet, documentList, documentRead, documentReingest, documentUpdate, documentUpload, documentUploadBatch } from './document-operations'
 
 describe('project operations', () => {
@@ -443,6 +454,106 @@ describe('task operations', () => {
       expect(isOnDoor('skill-change')).toBe(true)
       expect(isOnDoor('skill-review')).toBe(false)
       expect(isOnDoor('skill-curated-set-enabled')).toBe(false)
+    })
+  })
+})
+
+describe('office operations', () => {
+  const PROJECT = '7a2c4e6f-1b3d-4f5a-9c8e-0d2b4f6a8c1e'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+
+  type Given = OperationInput & { readonly act?: string; readonly view?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  function routedFor(principal: AgentPrincipal, op: Parameters<typeof routeCall>[0], input: Given): string {
+    const call = visibleRoute(principal, op, input)
+    return 'refusal' in call ? 'refused' : call.op.name
+  }
+
+  describe('the mail, knowledge and office operations run one route per call', () => {
+    it('takes each mail view and act to its route, without the discriminator', () => {
+      expect(routed(mailGet, { view: 'held', params: { id: PROJECT } })).toEqual({
+        name: 'inbound-mail-list',
+        input: { params: { id: PROJECT } },
+        variant: 'held',
+      })
+      expect(routed(mailGet, { view: 'thread', params: { id: PROJECT, threadId: 't1' } }).name).toBe('mail-thread-get')
+      expect(routed(inboundMailChange, { act: 'file', params: { id: PROJECT, mailId: 'm1' }, body: {} }).name).toBe('inbound-mail-file')
+      expect(routed(mailThreadChange, { act: 'import-cancel', params: { id: PROJECT, importId: 'i1' } }).name).toBe('mail-import-cancel')
+    })
+
+    it('reads one entry or one design system by default, so an old call by that name still reads one', () => {
+      expect(routed(baseKnowledgeGet, { params: { id: 'e1' } }).name).toBe('base-knowledge-get')
+      expect(routed(designSystemGet, { params: { id: 'd1' } }).name).toBe('design-system-get')
+      expect(routed(organizationSettingsGet, {}).name).toBe('organization-settings-get')
+      expect(routed(knowledgeGet, { view: 'norm-register' }).name).toBe('norm-list')
+      expect(routed(organizationGet, { view: 'holds' }).name).toBe('hold-list')
+      expect(routed(preferenceGet, { view: 'saved-searches' }).name).toBe('saved-search-list')
+    })
+
+    it('refuses a read without a view and a write without an act, naming the values', () => {
+      expect(routeCall(mailGet, { params: { id: PROJECT } })).toEqual({ refusal: expect.stringContaining('needs view: one of address, held, held-one') })
+      expect(routeCall(knowledgeGet, {})).toEqual({ refusal: expect.stringContaining('needs view: one of corpus, corpus-document, coverage') })
+      expect(routeCall(inboundMailChange, { params: { id: PROJECT } })).toEqual({ refusal: expect.stringContaining('needs act: one of file, dismiss, restore') })
+      expect(routeCall(baseKnowledgeChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of propose, update, check') })
+      expect(routeCall(baseKnowledgeDecide, {})).toEqual({ refusal: expect.stringContaining('needs act: one of confirm, licence, report') })
+      expect(routeCall(normSort, {})).toEqual({ refusal: expect.stringContaining('needs act: one of recognize, settle, place-project') })
+      expect(routeCall(organizationChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of conventions-decide, hold-place') })
+      expect(routeCall(designSystemChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of create, update, file-put') })
+      expect(routeCall(preferenceChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of saved-search-create') })
+    })
+  })
+
+  describe('an office variant keeps the rules of its route', () => {
+    it('asks the person before filing held mail, not before restoring it', () => {
+      const change = (input: Given) => needsThePerson(outside, { operation: 'inbound-mail-change', input })
+      expect(change({ act: 'file', params: { id: PROJECT, mailId: 'm1' }, body: {} })).toBe(true)
+      expect(change({ act: 'restore', params: { id: PROJECT, mailId: 'm1' } })).toBe(false)
+    })
+
+    it('serves each caller only the variants its rows offer it', () => {
+      expect(routedFor(outside, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('inbound-mail-text-get')
+      expect(routedFor(inProduct, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
+      expect(routedFor(outside, mailGet, { view: 'held-original', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
+      expect(routedFor(inProduct, normSort, { act: 'settle', body: {} })).toBe('refused')
+      expect(routedFor(inProduct, normSort, { act: 'recognize', body: {} })).toBe('base-knowledge-recognize')
+      expect(routedFor(outside, organizationChange, { act: 'budget-set', body: {} })).toBe('refused')
+    })
+
+    it('keeps each route under its variant row', () => {
+      expect(variantKeyOfRoute('hold-list')).toBe('organization-get#holds')
+      expect(variantKeyOfRoute('inbound-mail-file')).toBe('inbound-mail-change#file')
+      expect(routeNamesOfRow('norm-sort#place-project')).toEqual(['project-norm-place'])
+    })
+
+    it('keeps an operation whose every variant is withheld off the door', () => {
+      expect(isOnDoor('organization-settings-get')).toBe(false)
+      expect(isOnDoor('organization-get')).toBe(true)
+      expect(isOnDoor('preference-get')).toBe(true)
+      expect(isOnDoor('preference-change')).toBe(true)
+    })
+
+    it('answers the merged name at the door and the old route names behind it', () => {
+      expect(findDoorOperation('mail-get')).toBe(mailGet)
+      expect(findOperation('inbound-mail-list')?.name).toBe('inbound-mail-list')
+      expect(findOperation('design-system-get')?.name).toBe('design-system-get')
     })
   })
 })

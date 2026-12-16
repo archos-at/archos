@@ -29,7 +29,7 @@ export const designSystemOperations = [
     description:
       'Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the ' +
       'system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` ' +
-      '(`project`, `organization`, `platform`), `revision`, `locale`. Then design-system-get by `id`.',
+      '(`project`, `organization`, `platform`), `revision`, `locale`. Then design-system-get `view: one` by `id`.',
     method: 'GET',
     path: '/api/design-systems/resolved',
     query: designSystemResolveQuerySchema,
@@ -40,7 +40,7 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Read a design system: slots, rules, fonts and compiled files',
     description:
-      'The look as data, to set your own files in it; `id` from design-system-resolve. Returns `designSystem`: `design` ' +
+      'The look as data, to set your own files in it; `id` from design-system-get `view: resolved`. Returns `designSystem`: `design` ' +
       '(slots, each with `usage`), `readme` (the rules), `manifest` (fonts with licence and `embed`, `lifted`, ' +
       '`revision`) and `files` (`path`, `bytes`, `sha256`; small `build/` files as `text`). `path` answers one file’s ' +
       'bytes, such as `build/print.css` or an embeddable font.',
@@ -57,7 +57,7 @@ export const designSystemOperations = [
     summary: 'List the office’s design systems',
     description:
       'The office’s system, each project’s own (`projectId`) and the brand default (`platform-default`): `id`, `name`, ' +
-      '`scope`, `revision`; `nextCursor` pages. The office’s serves every project without its own. Then design-system-get.',
+      '`scope`, `revision`; `nextCursor` pages. The office’s serves every project without its own. Then design-system-get `view: one`.',
     method: 'GET',
     path: '/api/design-systems',
     query: designSystemListQuerySchema,
@@ -68,8 +68,8 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Check a proposed design system without saving it',
     description:
-      'Compiles a proposed `design` with the files of `from` (design-system-list) and saves nothing. Returns `accepted`, ' +
-      '`problems` (such as text under 4.5:1) and `lifted`. Then design-system-create or design-system-update.',
+      'Compiles a proposed `design` with the files of `from` (design-system-get `view: list`) and saves nothing. Returns `accepted`, ' +
+      '`problems` (such as text under 4.5:1) and `lifted`. Then design-system-change `act: create` or `update`.',
     method: 'POST',
     path: '/api/design-systems/check',
     body: designSystemCheckSchema,
@@ -83,8 +83,8 @@ export const designSystemOperations = [
     description:
       'Reads a letterhead, template or past PDFs, each a stored `documentId` or `name` with `contentBase64`; saves ' +
       'nothing. Returns `design` and `readme` over the brand default’s, `sources` (each slot’s origin; null: the default), ' +
-      '`lifted` colours, `faces` and `files` found, with a `path` for design-system-file-put. Then design-system-check, ' +
-      'then design-system-create.',
+      '`lifted` colours, `faces` and `files` found, with a `path` for design-system-change `act: file-put`. Then design-system-get `view: check`, ' +
+      'then design-system-change `act: create`.',
     method: 'POST',
     path: '/api/design-systems/import',
     body: designSystemImportSchema,
@@ -109,9 +109,9 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Change a design system’s slots or rules',
     description:
-      'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-list. A new ' +
+      'Replaces `design` (every slot; a face’s licence `embed`) and/or `readme`; `id` from design-system-get `view: list`. A new ' +
       '`color.accent` with `accentSoft` as it was saves a pale ground of the accent as `accentSoft`. Put a new face with ' +
-      'design-system-file-put first. ' +
+      'design-system-change `act: file-put` first. ' +
       SAVED,
     method: 'PATCH',
     path: '/api/design-systems/[id]',
@@ -125,7 +125,7 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Add or replace a font, logo or template of a design system',
     description:
-      'Stores `body.contentBase64` at `path` (16 MiB a file, 24 MiB a system). A face is used once design-system-update ' +
+      'Stores `body.contentBase64` at `path` (16 MiB a file, 24 MiB a system). A face is used once design-system-change `act: update` ' +
       'names it. ' +
       SAVED,
     method: 'PUT',
@@ -141,8 +141,8 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Remove a file from a design system',
     description:
-      'Removes `path` (design-system-get `files`). A file a slot names is refused (422); change the slot with ' +
-      'design-system-update first.',
+      'Removes `path` (from the `files` design-system-get `view: one` lists). A file a slot names is refused (422); change the slot with ' +
+      'design-system-change `act: update` first.',
     method: 'DELETE',
     path: '/api/design-systems/[id]/files/[...path]',
     params: designSystemFileParamsSchema,
@@ -154,8 +154,8 @@ export const designSystemOperations = [
     summary: 'Make a sample file in a design system',
     description:
       'Makes the `format` sample as files for the office are made: that format skill’s own script, with system `id` ' +
-      '(design-system-list) mounted. Returns the file (base64 `blob`); once per format for all four. Saves nothing; ' +
-      'preview again after design-system-update. 503: no sample can be made right now.',
+      '(design-system-get `view: list`) mounted. Returns the file (base64 `blob`); once per format for all four. Saves nothing; ' +
+      'preview again after design-system-change `act: update`. 503: no sample can be made right now.',
     method: 'POST',
     path: '/api/design-systems/[id]/preview',
     params: designSystemParamsSchema,
@@ -169,8 +169,8 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Give a project a design system of its own, or the office’s',
     description:
-      'Copies `designSystemId` (design-system-list) as the project’s own, replacing any; `null` removes it, so the ' +
-      'project takes the office’s. Returns `designSystem` or null; design-system-resolve confirms.',
+      'Copies `designSystemId` (design-system-get `view: list`) as the project’s own, replacing any; `null` removes it, so the ' +
+      'project takes the office’s. Returns `designSystem` or null; design-system-get `view: resolved` confirms.',
     method: 'PUT',
     path: '/api/projects/[id]/design-system',
     params: projectDesignSystemParamsSchema,
@@ -182,7 +182,7 @@ export const designSystemOperations = [
     domain: 'organization',
     summary: 'Delete a design system',
     description:
-      'Deletes stored system `id` (design-system-list). A project’s own falls back to the office’s; the office’s to the ' +
+      'Deletes stored system `id` (design-system-get `view: list`). A project’s own falls back to the office’s; the office’s to the ' +
       'brand default.',
     method: 'DELETE',
     path: '/api/design-systems/[id]',

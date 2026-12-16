@@ -608,9 +608,12 @@ describe('the licence, the person’s call alone', () => {
   })
 
   it('is a decision only the person makes through the door', () => {
-    for (const name of ['base-knowledge-licence-set', 'base-knowledge-confirm'] as const) {
+    for (const [name, row] of [
+      ['base-knowledge-licence-set', 'base-knowledge-decide#licence'],
+      ['base-knowledge-confirm', 'base-knowledge-decide#confirm'],
+    ] as const) {
       expect(baseKnowledgeOperations.find((op) => op.name === name)).toMatchObject({ personDecides: true })
-      expect(BASE_KNOWLEDGE_EXPOSURE[name]).toMatchObject({ external: true, agent: false })
+      expect(BASE_KNOWLEDGE_EXPOSURE[row]).toMatchObject({ external: true, agent: false })
     }
   })
 })

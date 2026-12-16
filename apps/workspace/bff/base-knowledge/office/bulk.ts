@@ -39,7 +39,7 @@ export async function bulkBaseKnowledge(
   if (!canManageOfficeShelf(session)) throw new ForbiddenError()
   const { action } = body
   if (action.type === 'move' && !(await isStandardsFolder(session, action.folderId))) {
-    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-folder-list.')
+    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`.')
   }
   const ids = [...new Set(body.entryIds)]
   const results: BulkEntryResult[] = []

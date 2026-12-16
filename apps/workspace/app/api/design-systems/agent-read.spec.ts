@@ -78,9 +78,9 @@ beforeEach(() => {
 })
 
 describe('an outside agent finds the office’s look on its own', () => {
-  it('finds both reads among the office’s design-system operations, and the read first for the words of a read, on both doors', () => {
+  it('finds the office’s design-system read and write, and the read first for the words of a read, on both doors', () => {
     for (const principal of [outside, agent]) {
-      expect(found(principal, 'design system')).toEqual(expect.arrayContaining(['design-system-resolve', 'design-system-get']))
+      expect(found(principal, 'design system')).toEqual(expect.arrayContaining(['design-system-get', 'design-system-change']))
       expect(found(principal, 'read the design system')[0]).toBe('design-system-get')
     }
   })
