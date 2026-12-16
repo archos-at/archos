@@ -72,6 +72,10 @@
     "de": "Der Filter „Freigabe ausstehend“ steht neben „Unvergeben“ und „Von Piloti“ und lässt sich mit beiden kombinieren."
   },
   {
+    "en": "A Grundriss or Schnitt saved as PDF draws each element type with its own pen width, cut walls heaviest and furniture finest, so the plan reads at a glance.",
+    "de": "Ein als PDF gespeicherter Grundriss oder Schnitt stellt jeden Elementtyp mit eigener Linienstärke dar: geschnittene Wände am stärksten, Möbel am feinsten – so ist der Plan auf einen Blick erfassbar."
+  },
+  {
     "en": "A Grundriss or Schnitt saved as PDF hatches what the cut passes through by element type, walls with diagonal lines and slabs with a concrete pattern, as a printed plan shows them.",
     "de": "Ein als PDF gespeicherter Grundriss oder Schnitt schraffiert die Schnittflächen je nach Bauteiltyp: Wände mit diagonalen Linien, Decken mit einem Betonmuster – wie in einem ausgedruckten Plan."
   },
@@ -2094,6 +2098,10 @@
   {
     "en": "An assistant such as Claude or Cursor that asks Piloti now receives the answer as plain Markdown, its check and action tables intact, instead of Piloti's own display markup.",
     "de": "Ein Assistent wie Claude oder Cursor, der jetzt Piloti befragt, erhält die Antwort als einfaches Markdown mit intakten Prüf- und Aktionstabellen statt im Piloti-eigenen Darstellungs-Markup."
+  },
+  {
+    "en": "An assistant you connect to the workspace, such as Claude, can now run a short script that works through many projects or documents in one step, with your rights, and hand back a table or file. Deleting and other decisions that are yours still come to you one at a time.",
+    "de": "Ein Assistent, den Sie mit dem Workspace verbinden, etwa Claude, kann jetzt ein kurzes Skript ausführen, das viele Projekte oder Dokumente in einem Schritt mit Ihren Berechtigungen bearbeitet und Ihnen eine Tabelle oder Datei zurückgibt. Löschvorgänge und andere Entscheidungen, die Ihnen vorbehalten sind, werden Ihnen weiterhin einzeln vorgelegt."
   },
   {
     "en": "An automatic reply that carries an attachment now waits in the E-Mail-Eingang, marked as automatic, instead of being discarded unseen.",
