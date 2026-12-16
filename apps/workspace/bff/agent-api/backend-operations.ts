@@ -235,14 +235,13 @@ const ENTRIES = [
       'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
       '`question`: as the person means it, in the law’s language, not search terms. ' +
       '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
-      'it did not read), a document number or a source URL; a section named is cut out by its number; a route address from ' +
-      'the project’s legal basis goes in verbatim. `jurisdiction`: the state or province; omitted, it comes from ' +
-      '`instrument`, the question, then the project’s site, and the answer says which. `as_of`: YYYY-MM-DD, the version ' +
+      'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
+      'in verbatim. `jurisdiction`: the state or province; omitted, it comes from ' +
+      '`instrument`, the question, then the site, and the answer says which. `as_of`: YYYY-MM-DD, the version ' +
       'in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that ' +
-      'day’s version documents, a miss rather than today’s text; which law binds that day is the project’s legal basis ' +
-      '(project-get `view: base` with asOf). `application`: only for case law, gazettes, drafts or decrees, by the ' +
+      'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
       'database’s collection id, which a miss names when it is the retry. ' +
-      'Returns numbered passages, each with its source, document type, clause, a Citation key to quote verbatim and ' +
+      'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
       'the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, ' +
       'versionDate, url). A miss says what was searched, which state was assumed and from where, what matched but was ' +
       'not read, and one concrete retry: make that retry once, not a variation of the same call.',
