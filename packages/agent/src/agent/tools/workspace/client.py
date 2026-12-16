@@ -16,8 +16,6 @@ MCP_PATH = "/api/mcp"
 
 PROTOCOL_VERSION = "2025-11-25"
 
-SEARCH_MODE = "search"
-
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -142,7 +140,6 @@ def call_tool_result(
             MCP_PATH,
             timeout=REQUEST_TIMEOUT_SECONDS,
             body=body,
-            query={"mode": SEARCH_MODE},
             headers=request_headers(envelope, answer_message_id),
         )
         message = _jsonrpc_from(response.body.decode("utf-8"), response.content_type)

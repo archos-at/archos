@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
+import { AGENT_NOUNS, nounOf } from './agent-nouns'
 
 const AGENT_OPERATION_CEILING = 156
 
@@ -13,60 +14,11 @@ const PLATFORM_OPERATION_CEILING = 78
 
 const VARIANTS_PER_OPERATION_CEILING = 13
 
-const AGENT_NOUNS = [
-  'agent',
-  'annotation',
-  'assignment',
-  'base-knowledge',
-  'bim',
-  'citation',
-  'conversation',
-  'coverage',
-  'cross-project',
-  'design-system',
-  'document',
-  'drawing',
-  'dxf',
-  'feedback',
-  'file-run',
-  'files',
-  'folder',
-  'hold',
-  'ifc',
-  'inbound-mail',
-  'inbox',
-  'issue',
-  'knowledge',
-  'law',
-  'mail',
-  'memory',
-  'norm',
-  'office',
-  'organization',
-  'passage',
-  'people',
-  'personal-memory',
-  'project',
-  'proposal',
-  'quarantine',
-  'release-note',
-  'review',
-  'saved-search',
-  'sharing',
-  'site',
-  'skill',
-  'task',
-  'workspace',
-] as const
-
 const offered = [...DOOR_OPERATIONS, ...BACKEND_OPERATIONS]
   .filter((op) => isOnDoor(op.name, 'office'))
   .map((op) => op.name)
 
 const onPlatform = DOOR_OPERATIONS.filter((op) => isOnDoor(op.name, 'platform')).map((op) => op.name)
-
-const nounOf = (name: string): string | undefined =>
-  AGENT_NOUNS.filter((noun) => name === noun || name.startsWith(`${noun}-`)).sort((a, b) => b.length - a.length)[0]
 
 describe('the operations agents are offered stay few (ADR-0223)', () => {
   it('number at most AGENT_OPERATION_CEILING on the office door', () => {

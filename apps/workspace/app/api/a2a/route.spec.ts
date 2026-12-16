@@ -230,7 +230,7 @@ describe('A2A 1.0', () => {
     expect(getAsk).toHaveBeenCalled()
     expect(recordOperationCalled).toHaveBeenCalledTimes(1)
     expect(recordOperationCalled).toHaveBeenCalledWith(
-      expect.objectContaining({ principal: PERSON, mode: null, door: 'a2a' }),
+      expect.objectContaining({ principal: PERSON, door: 'a2a' }),
       expect.objectContaining({ operation: 'agent-ask-create', domain: 'conversations', decision: 'run', status: 202 }),
     )
   })

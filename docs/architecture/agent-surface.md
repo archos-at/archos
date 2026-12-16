@@ -310,15 +310,34 @@ document against Postgres.
 `destructiveHint`, `idempotentHint`, `openWorldHint`. A hint left out would
 default to "destructive" in the MCP specification.
 
-## Modes
+## Search mode
 
-The server has two modes, as PostHog's does. MCP has no standard tool search, and
-a client that lists 300 tools pays for them in every conversation.
+The server presents the catalog one way: search mode. MCP has no standard tool
+search, and a client that lists 200 tools pays for them in every conversation.
+A client sees `search-operations`, `describe-operation`, `call-operation` and
+`report-missing-operation`; an outside agent also `proposal-get`, the tool the
+agent's proposal card is drawn from, and the card's two app-only buttons a host
+keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)).
+The agent searches, reads one schema, calls. A search that clearly matches one
+operation (its exact name, the only hit, or twice the next hit's score) carries
+that operation's description and input schema as `match`, so describing it costs
+no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only
+`search-operations` and `call-operation` as `search_operations` and
+`call_operation`, and reaches the other two by name through `call_operation`.
 
-| Mode | The client sees | Use it when |
-|---|---|---|
-| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls. A search that clearly matches one operation (its exact name, the only hit, or twice the next hit's score) carries that operation's description and input schema as `match`, so describing it costs no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only `search-operations` and `call-operation` as `search_operations` and `call_operation`, and reaches the other two by name through `call_operation` |
-| `tools` | One MCP tool per operation, each with its annotations | A client or model that copes with a long list |
+Tools mode (`?mode=tools`, one MCP tool per operation, about 400k characters a
+client loaded in every conversation) was retired in December 2026: the catalog's
+own search, schemas and code mode do its job ([ADR-0224](../adr/0224-retire-the-doors-tools-mode.md)).
+The door ignores `?mode=` and serves search mode whatever it says.
+
+So that an agent knows what to search for, the office door's server
+instructions end with a list generated from the catalog: one line per domain,
+naming the nouns of the operations every caller of the door sees (on the door
+for outside agents and the agent in-product alike, behind no feature flag and no
+sensitivity), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
+nouns from `AGENT_NOUNS` in `agent-nouns.ts`). A noun only some callers see is
+left out, so the list names nothing withheld from the reader.
+`mcp-server.spec.ts` holds the whole instructions under 2,000 characters.
 
 `report-missing-operation` is how an agent says "I wanted to do X and found
 nothing", or that an operation it did find confused it. An optional `category`
@@ -361,23 +380,17 @@ for every tenant). Words of one letter are dropped, a query is at most 200
 characters, and text with no usable word matches nothing.
 
 What a client pays up front, measured with `tools/list` in October 2026 (about
-four characters a token):
+four characters a token): 4 tools, 3.5k characters for the agent; the same for an
+external agent, plus `proposal-get` and the card's two app-only tools since
+ADR-0142 (5 shown to a model in an MCP Apps host).
 
-| Mode | The agent | External agent |
-|---|---|---|
-| `search` | 4 tools, 3.5k characters | 4 tools, 3.5k characters, plus `proposal-get` and the card's two app-only tools since ADR-0142 (5 shown to a model in an MCP Apps host) |
-| `tools` | 203 tools, 179k characters (238 and 202k before the amendment) | 216 tools, 214k characters (304 and 281k before the amendment) |
-
-`tools` mode lists only what says something: `ifMatch` only where the route reads
-it, no `additionalProperties: true` (JSON Schema's default), each annotation hint
-only where it differs from the specification's default or applies (a read states
-`readOnlyHint` and `openWorldHint`, a write `destructiveHint`, `openWorldHint` and
-an `idempotentHint` that is true), and the title once. `describe-operation` and
-the OpenAPI document state all four hints. `mcp-server.spec.ts` holds the average
-under 1,000 characters a tool. Claude clients defer MCP tools by default; the
-entry points carry `_meta["anthropic/alwaysLoad"]` so they stay loaded: the four
-meta-tools, and `project-list`, `knowledge-search` and `files-list` in `tools`
-mode.
+A listed tool states only what says something: each annotation hint only where it
+differs from the specification's default or applies (a read states `readOnlyHint`
+and `openWorldHint`, a write `destructiveHint`, `openWorldHint` and an
+`idempotentHint` that is true), and the title once (`listedAnnotations`).
+`describe-operation` and the OpenAPI document state all four hints. Claude
+clients defer MCP tools by default; the four meta-tools carry
+`_meta["anthropic/alwaysLoad"]` so they stay loaded.
 
 Every call answers one JSON body to a client that accepts JSON
 (`createAgentDoorHandler`, `mcp-server.ts`), with one exception on the
@@ -395,8 +408,7 @@ The edge lets a stream through: the app route's Envoy policies give 3600 s
 SSE headers (`Cache-Control: no-transform`, `X-Accel-Buffering: no`) keep
 Next.js from compressing it, as for `/api/stream`.
 
-The mode was called `discovery` until October 2026, and the server still
-accepts that name (in `?mode=`). MCP's own
+Search mode was called `discovery` until October 2026. MCP's own
 "discovery" is `server/discover`, so the old name said something it was not.
 
 ## English only
@@ -417,8 +429,9 @@ words are in [`../glossary.md`](../glossary.md#agent-surface-and-standard-terms)
   native tool descriptions, written for a German office, and stay as they are
   until the core-agent wave. Their input schemas keep the fixture's text with
   `ENGLISH_GLOSSES` applied.
-- `english-only.spec.ts` reads what `initialize` and `tools/list` hand a client
-  in both modes, the OpenAPI document and every string literal under
+- `english-only.spec.ts` reads what `initialize` and `tools/list` hand a client,
+  what `describe-operation` shows of every operation and variant, the OpenAPI
+  document and every string literal under
   `lib/agent-api/` and `app/api/mcp/`, and fails on a German word (an umlaut,
   a stem or a prose word of `ci/german_stems.json`). Domain data passes only
   through its `DOMAIN_DATA` list, each entry with a reason. Its Python half is
@@ -683,7 +696,7 @@ project only through `conversation_draft_file` (the catalog operation
 `conversation-draft-file`, pinned as a tool).
 
 An outside agent has the same code mode as `script-run` (`script-run.ts`), offered on
-the office door, in both modes, whenever `CODE_RUNNER_URL` is set. The module runs in
+the office door whenever `CODE_RUNNER_URL` is set. The module runs in
 the same runner and calls the operations it names in `operations` through
 `callOperationTool`, so each call is the call `call-operation` makes: the person's
 rights, the exposure config, the read gate. Inside a script an operation the
@@ -795,9 +808,7 @@ is whatever the operation answers. `success()` drops `structuredContent` when th
 text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
 error; `meta-output-schemas.spec.ts` holds that these three never get near the
 cap (every operation's description is run). The schemas are not part of
-`metaToolsFor`, so the agent's own client fixture is unchanged. `tools` mode
-declares none: a catalog operation has no declared response wire type to derive
-one from (routes answer through service return types, not a shared zod schema).
+`metaToolsFor`, so the agent's own client fixture is unchanged.
 
 Icons (`lib/agent-api/icons.ts`) are small inline SVG `data:` URIs, a light and a
 dark variant each, in the brand's ink: one glyph per meaning on the four
@@ -806,9 +817,7 @@ meta-tools, the resources and the prompts. The server's own icon (with title
 one) leads with the app's PNG tiles (`public/icons/icon-192.png`, `-512.png`) from
 that origin, then the SVG column: a client must render only PNG and JPEG, SVG is a
 SHOULD, and Claude's connector UI showed no icon for an SVG-only list. Without a
-pinned origin the server lists the SVG mark alone. They add about 4 KB to a `search` mode `tools/list`. `tools` mode lists
-none on its tools: per-operation or per-domain icons would repeat ~700 bytes on
-~300 tools against a 1,000 character budget a tool.
+pinned origin the server lists the SVG mark alone. They add about 4 KB to a `tools/list`.
 
 ### Cache hints and trace context
 
@@ -1035,10 +1044,8 @@ operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `feature` and confirmation flags, and its exposure row is keyed `op#value` in
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
 picked by `shelf` (a project id, or `office_shelf`). One call runs exactly one
-route; `describe-operation` with `variant` shows one branch, and in tools mode,
-which has no `describe-operation`, the tool's schema carries each value's route
-description, one branch per distinct slot shape and the examples; a refusal points
-at whichever of the two the caller has. Confirmation judges the variant the input
+route; `describe-operation` with `variant` shows one branch, and a refusal points
+at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
 destructive values, and a search hit says `destructiveWhen` when only some are.
 Search finds it under the domain of any value it runs, and by the summaries and
@@ -1081,8 +1088,7 @@ history needs both.
 The description is the only guidance that reaches the model. It is at least 40
 characters, in English, and says when to call the operation, what comes back,
 where its ids come from and what to call next. Name the permission it needs when
-that decides whether the call works. `summary` is one line, for search and for
-`tools` mode.
+that decides whether the call works. `summary` is one line, for search.
 
 A description names only operations the door offers to the same audience
 (ADR-0131, rule 8). The agent and an outside agent see different sets, so a
@@ -1253,8 +1259,8 @@ An operation that sits behind an organization's feature flag says so in its own
 entry: `feature: FEATURE_FLAGS.x` on a catalog operation (`catalog/*.ts`) or a
 backend one (`backend-operations.ts`). `canSee` (`policy.ts`) checks it for every
 caller, the chat agent included, against the flags of the session the call runs
-as (`isFeatureEnabled`), so listing (`tools/list` in tools mode,
-`search-operations`) and calling go through the one check. A caller whose
+as (`isFeatureEnabled`), so listing (`search-operations`, the catalog resource) and calling go through the
+one check. A caller whose
 organization does not hold the flag is not offered the operation; naming it in
 `describe-operation` or `call-operation` gets the refusal the route gives
 (`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
@@ -1377,7 +1383,7 @@ a stated exemption, or `agent-reachability.spec.ts` fails.
 ## Telemetry
 
 Each MCP tool call is one Langfuse trace, `agent-tool-call`, holding one `TOOL`
-observation `mcp.<operation>` with the operation, domain, door, mode, decision,
+observation `mcp.<operation>` with the operation, domain, door, decision,
 status and duration as metadata (`lib/langfuse/tool-call-trace.ts`,
 [`../observability/langfuse.md`](../observability/langfuse.md)). Never the input
 or the answer.

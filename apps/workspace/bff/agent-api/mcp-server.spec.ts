@@ -5,10 +5,11 @@
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AGENT_OPERATIONS } from './catalog'
-import { buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
+import { AGENT_OPERATIONS, findDoorOperation } from './catalog'
+import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
 import { BACKEND_OPERATIONS } from './backend-operations'
-import { visibleBackendOperations, visibleOperations } from './policy'
+import { capabilityLines } from './door/capability-list'
+import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { APP_TOOLS } from './catalog/app-views'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
@@ -38,22 +39,22 @@ beforeAll(() => {
 
 type ListedTool = { name: string; inputSchema: unknown; annotations?: Record<string, unknown>; _meta?: Record<string, unknown> }
 
-function legacyRequest(body: unknown, accept: string, mode: 'search' | 'tools' = 'search'): Request {
-  return new Request(`https://app.example.test/api/mcp?mode=${mode}`, {
+function legacyRequest(body: unknown, accept: string): Request {
+  return new Request('https://app.example.test/api/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept, 'mcp-protocol-version': '2025-11-25' },
     body: JSON.stringify(body),
   })
 }
 
-const authInfoFor = (mode: 'search' | 'tools') => ({ token: '', clientId: 'c', scopes: [], extra: { principal, mode } })
+const authInfo = { token: '', clientId: 'c', scopes: [], extra: { principal } }
 
 afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function listTools(mode: 'search' | 'tools', who: AgentPrincipal = principal): Promise<ListedTool[]> {
-  const handler = createMcpHandler(() => buildMcpServer(who, mode), { responseMode: 'json' })
+async function listTools(who: AgentPrincipal = principal): Promise<ListedTool[]> {
+  const handler = createMcpHandler(() => buildMcpServer(who), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
@@ -66,46 +67,20 @@ async function listTools(mode: 'search' | 'tools', who: AgentPrincipal = princip
   return (JSON.parse(data ? data.slice(5) : raw) as { result: { tools: ListedTool[] } }).result.tools
 }
 
-describe('tools mode over the real catalog', () => {
-  it('publishes one tool per visible operation, plus report-missing-operation', async () => {
-    const tools = await listTools('tools')
-    const names = tools.map((tool) => tool.name)
-    expect(names).toEqual([
-      ...visibleOperations(principal).map((op) => op.name),
-      ...visibleBackendOperations(principal).map((op) => op.name),
-      'report-missing-operation',
-      ...APP_TOOLS.map((tool) => tool.name),
-    ])
-    expect(new Set(names).size).toBe(names.length)
-    expect(AGENT_OPERATIONS.length).toBeGreaterThan(0)
-  })
-
-  it('gives no tool a top-level oneOf, anyOf or allOf, which the Anthropic API refuses for the whole request', async () => {
-    const tools = await listTools('tools', everyFlag)
+describe('the tools a client lists', () => {
+  it('give no tool a top-level oneOf, anyOf or allOf, which the Anthropic API refuses for the whole request', async () => {
+    const tools = await listTools(everyFlag)
     const combined = tools.filter((tool) => ['oneOf', 'anyOf', 'allOf'].some((key) => key in (tool.inputSchema as object)))
     expect(combined.map((tool) => tool.name)).toEqual([])
-    expect(tools.map((tool) => tool.name)).toContain('folder-change')
   })
 })
 
-describe('backend read tools in tools mode', () => {
-  it('are listed as reads, open-world only for the law lookup', async () => {
-    vi.stubEnv('REQUIRE_AUTH', 'true')
-    const tools = await listTools('tools', everyFlag)
+describe('backend read operations', () => {
+  it('are reads, open-world only for the law lookup', () => {
     for (const op of BACKEND_OPERATIONS) {
-      const tool = tools.find((candidate) => candidate.name === op.name)
-      expect(tool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: op.name === 'law-lookup' })
+      expect(op.annotations.readOnlyHint, op.name).toBe(true)
+      expect(op.annotations.openWorldHint, op.name).toBe(op.name === 'law-lookup')
     }
-  })
-
-  it('lists a tool behind an entitlement only to an organization that holds it', async () => {
-    vi.stubEnv('REQUIRE_AUTH', 'true')
-    const gated = BACKEND_OPERATIONS.filter((op) => op.feature).map((op) => op.name)
-    expect(gated).toContain('drawing-measure')
-    const names = (await listTools('tools')).map((tool) => tool.name)
-    for (const name of gated) expect(names).not.toContain(name)
-    const held = (await listTools('tools', everyFlag)).map((tool) => tool.name)
-    for (const name of gated) expect(held).toContain(name)
   })
 
   it('never reuse a catalog name', () => {
@@ -116,7 +91,7 @@ describe('backend read tools in tools mode', () => {
 
 describe('search mode', () => {
   it('stays four meta-tools however large the catalog grows, beside the proposal card’s read and buttons', async () => {
-    expect((await listTools('search')).map((tool) => tool.name)).toEqual([
+    expect((await listTools()).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
       'call-operation',
@@ -127,13 +102,25 @@ describe('search mode', () => {
   })
 })
 
-describe('mode and instructions', () => {
-  const at = (url: string, headers: Record<string, string> = {}) => new Request(url, { headers })
+describe('the office door’s instructions', () => {
+  const MAX_INSTRUCTION_CHARS = 2_000
 
-  it('defaults to search and reads the mode from the query only', () => {
-    expect(resolveMode(at('https://x.test/api/mcp'))).toBe('search')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=tools'))).toBe('tools')
-    expect(resolveMode(at('https://x.test/api/mcp?mode=nonsense'))).toBe('search')
+  it(`name what an agent can work on in one line per domain, and stay under ${MAX_INSTRUCTION_CHARS} characters`, () => {
+    const lines = capabilityLines()
+    expect(lines.length).toBeGreaterThan(5)
+    for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
+    expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
+    expect(MCP_INSTRUCTIONS.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+  })
+
+  it('name no domain of the platform door', () => {
+    expect(capabilityLines().some((line) => line.startsWith('- platform:'))).toBe(false)
+  })
+
+  it('name no noun some caller is not offered: cross-project search is the agent’s, sharing needs a sensitive opt-in', () => {
+    const named = capabilityLines().join('\n')
+    expect(named).not.toContain('cross project')
+    expect(named).not.toContain('sharing')
   })
 })
 
@@ -144,7 +131,7 @@ describe('the agent door handler', () => {
   it.each(['application/json', 'application/json, text/event-stream', '*/*'])(
     'answers a 2025-era request with one JSON body when the client accepts JSON (Accept: %s)',
     async (accept) => {
-      const response = await handler.fetch(legacyRequest(toolsList, accept), { authInfo: authInfoFor('search') })
+      const response = await handler.fetch(legacyRequest(toolsList, accept), { authInfo })
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toMatch(/^application\/json/)
       const message = (await response.json()) as { result: { tools: { name: string }[] } }
@@ -163,7 +150,7 @@ describe('the agent door handler', () => {
         arguments: { name: 'knowledge-search', input: { projectId: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11', query: 'Stellplätze Wien' } },
       },
     }
-    const response = await handler.fetch(legacyRequest(call, 'application/json'), { authInfo: authInfoFor('search') })
+    const response = await handler.fetch(legacyRequest(call, 'application/json'), { authInfo })
     const message = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } }
     const said = message.result.content[0]?.text ?? ''
     expect(said).not.toMatch(/must be object/)
@@ -172,40 +159,23 @@ describe('the agent door handler', () => {
 })
 
 describe('what a client loads up front', () => {
-  it('marks the entry points to load although a Claude client defers MCP tools', async () => {
-    const meta = ['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation']
-    for (const tool of (await listTools('search')).filter((listed) => meta.includes(listed.name))) {
+  it('marks only the entry points to load although a Claude client defers MCP tools', async () => {
+    const loaded = (await listTools()).filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
+    expect(loaded).toEqual(['search-operations', 'describe-operation', 'call-operation', 'report-missing-operation'])
+    for (const tool of (await listTools()).filter((listed) => loaded.includes(listed.name))) {
       expect(tool._meta).toEqual({ 'anthropic/alwaysLoad': true })
     }
-    const loaded = (await listTools('tools')).filter((tool) => tool._meta?.['anthropic/alwaysLoad']).map((tool) => tool.name)
-    expect(loaded.sort()).toEqual(['files-list', 'knowledge-search', 'project-list'])
   })
 
   it('states each hint where it says something, and never the title twice', async () => {
-    const tools = await listTools('tools')
-    for (const tool of tools) {
+    for (const tool of await listTools()) {
       expect(tool.annotations).not.toHaveProperty('title')
-      expect(tool.annotations?.openWorldHint).toBe(tool.name === 'law-lookup')
+      expect(tool.annotations?.openWorldHint).toBe(false)
       if (!tool.annotations?.readOnlyHint) expect(typeof tool.annotations?.destructiveHint).toBe('boolean')
     }
-    const byName = (name: string) => tools.find((tool) => tool.name === name)?.annotations
-    expect(byName('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
-    expect(byName('document-update')).toEqual({ destructiveHint: true, openWorldHint: false })
-    expect(byName('document-reingest')).toEqual({ destructiveHint: false, idempotentHint: true, openWorldHint: false })
-  })
-})
-
-describe('what tools mode costs a client', () => {
-  const MAX_TOTAL_CHARS = 410_000
-  const MAX_OPERATION_CHARS = 10_000
-
-  it(`stays under ${MAX_TOTAL_CHARS} characters for every tool together, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
-    vi.stubEnv('REQUIRE_AUTH', 'true')
-    const tools = await listTools('tools', everyFlag)
-    const sizes = tools.map((tool) => [tool.name, JSON.stringify(tool).length] as const)
-    const total = sizes.reduce((sum, [, size]) => sum + size, 0)
-    expect(total).toBeLessThan(MAX_TOTAL_CHARS)
-    const backend = new Set(BACKEND_OPERATIONS.map((op) => op.name))
-    expect(sizes.filter(([name, size]) => !backend.has(name) && size > MAX_OPERATION_CHARS)).toEqual([])
+    const listed = (name: string) => listedAnnotations(annotationsOf(findDoorOperation(name)!))
+    expect(listed('project-list')).toEqual({ readOnlyHint: true, openWorldHint: false })
+    expect(listed('document-update')).toEqual({ destructiveHint: true, openWorldHint: false })
+    expect(listed('document-reingest')).toEqual({ destructiveHint: false, idempotentHint: true, openWorldHint: false })
   })
 })

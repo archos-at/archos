@@ -47,18 +47,14 @@ and a verb, with the routes below them unchanged.
 - **What each part of the door does with one:** `search-operations` lists the
   merged operation once; `describe-operation` without a `variant` lists the
   values one line each, with `variant` answers that branch's schema only;
-  `call-operation` and `?mode=tools` take the discriminator at the top of
-  `input`; confirmation (`operationToConfirm`) judges the variant the input
+  `call-operation` takes the discriminator at the top of `input`; confirmation (`operationToConfirm`) judges the variant the input
   picks, while the MCP tool annotation stays worst case (one destructive
   variant makes the tool `destructiveHint`; the value lines say `(destructive)`
-  per value and a search hit names `destructiveWhen`); in tools mode the schema
-  carries each value's route description and examples, since that mode has no
-  `describe-operation`; search matches a domain filter against every value's
+  per value and a search hit names `destructiveWhen`); search matches a domain filter against every value's
   route; a merged operation is visible if
   any variant is, and a call to a variant the principal may not use is refused
-  exactly as a value that does not exist (`UNKNOWN_OPERATION`); that refusal,
-  the outline's enum and the tools-mode schema name only the values the caller
-  may use; `agent_operation_called` records `operation` (the
+  exactly as a value that does not exist (`UNKNOWN_OPERATION`); that refusal
+  and the outline's enum name only the values the caller may use; `agent_operation_called` records `operation` (the
   merged name) and `variant`, for an old name too; `script-run` refuses a
   destructive variant as it refuses a destructive operation.
 - **The ratchet.** `agent-catalog-ceiling.spec.ts` fails when the office door
@@ -69,8 +65,8 @@ and a verb, with the routes below them unchanged.
 ## The 66 operations
 
 Rows 1 to 6 and 13 to 27 are built; where a built row's values differ from the plan, the row says what was built. PR 5
-split rows 19, 22, 23 and 25 to 27 (rows 19b to 27b) so that every merged tool stays near 7,000 characters in
-tools mode, under the 10,000 a tool may cost a client. The rest is the target; the "Absorbs" column names
+split rows 19, 22, 23 and 25 to 27 (rows 19b to 27b) so that every merged tool stayed near 7,000 characters in
+tools mode, under the 10,000 a tool could cost a client then; tools mode was retired in December 2026 (ADR-0224). The rest is the target; the "Absorbs" column names
 every office operation once. Two owner decisions of 2026-12-16 are in it: the BIM
 model reads stay their own `bim-model-get` (row 31b), and drawing calibration
 (row 27) and `proposal-change` `act: create` (row 40) are offered to outside
@@ -182,8 +178,8 @@ from an outside agent except browser plumbing and the intake job's own writes.
    `control-change`, `organization-secret-change`), one sensitivity class each,
    so the opt-in entitlements still map one to one.
 6. **A withheld variant's name could show.** Closed in PR 2: the refusal for
-   an unknown value, the outline's enum and the tools-mode schema (cached per
-   set of shown values) list only the variants `visibleVariants` grants the
+   an unknown value and the outline's enum (cached per set of shown values)
+   list only the variants `visibleVariants` grants the
    caller, and a withheld value is refused word for word as one that does not
    exist.
 

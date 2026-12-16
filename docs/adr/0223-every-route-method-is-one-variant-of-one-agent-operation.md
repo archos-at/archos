@@ -89,6 +89,8 @@ browser plumbing and the intake job's own writes.
 * Bad, because a merged operation's tool schema in `?mode=tools` is a union of
   its variants. The tools-mode budget moved from an average per tool, which a
   merge raises, to a total, which it lowers (`mcp-server.spec.ts`).
+  Superseded in part by [ADR-0224](0224-retire-the-doors-tools-mode.md)
+  (2026-12-16): tools mode and its budget are retired.
 * Bad, because search ranks a merged operation by one summary and description;
   each act must be named there in the domain's words, and
   `search-ranking.spec.ts` holds the requests that must find it.

@@ -45,7 +45,7 @@ const personOf = (featureFlags: string[]): AgentPrincipal => ({
 
 const without = personOf([FEATURE_FLAGS.agentMcp])
 const holding = personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.drawingMeasure])
-const ctx = (principal: AgentPrincipal) => ({ principal, mode: 'search' as const })
+const ctx = (principal: AgentPrincipal) => ({ principal })
 
 const offered = (principal: AgentPrincipal) =>
   new Set([...visibleOperations(principal), ...visibleBackendOperations(principal)].map((op) => op.name))
