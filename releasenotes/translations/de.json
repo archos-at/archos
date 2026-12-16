@@ -1964,6 +1964,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, erfährt jetzt beim Verbinden für jeden Bereich in einer eigenen Zeile, woran er hier arbeiten kann, und sucht so nach dem, was Sie anfordern, statt anzunehmen, dass er es nicht kann."
   },
   {
+    "en": "An agent you connect to ARCHOS now lists, reads, finds, uploads and changes documents with eight tools instead of more than fifty: document-update renames, moves, tags, archives, deletes and restores a document, and document-read reads a text file, a drawing or a building model. It finds them more often when you ask in German, and the tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, zeigt Dokumente jetzt mit acht Tools statt mit mehr als fünfzig an, liest und findet sie, lädt sie hoch und ändert sie: document-update benennt ein Dokument um, verschiebt es, versieht es mit Tags, archiviert, löscht und stellt es wieder her; document-read liest eine Textdatei, eine Zeichnung oder ein Gebäudemodell. Er findet Dokumente häufiger, wenn Sie auf Deutsch fragen, und die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
