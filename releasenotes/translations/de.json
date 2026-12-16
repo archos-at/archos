@@ -1460,6 +1460,10 @@
     "de": "Die Karte eines Raums im Plan zeigt zuerst die Fläche in größerer Schrift, darunter den Raumnamen. „Wie gemessen“ und „Alle Räume“ sind mit einem Symbol versehen, und „Rückgängig“ ist eine Schaltfläche neben der Person, die den Raum korrigiert hat."
   },
   {
+    "en": "A room's name on the Grundriss, and in a saved floor plan, now steps aside when a door swing crosses the middle of the room, so neither covers the other.",
+    "de": "Der Raumname weicht im Grundriss und in einem gespeicherten Grundriss jetzt aus, wenn der Türschwenk durch die Raummitte verläuft, damit er den Türschwenk nicht überdeckt und umgekehrt."
+  },
+  {
     "en": "A run that never finished no longer shows as starting or running forever. After a day it is marked failed, so you can start it again.",
     "de": "Ein Lauf, der nie abgeschlossen wurde, wird nicht mehr dauerhaft als gestartet oder laufend angezeigt. Nach einem Tag wird er als fehlgeschlagen markiert, sodass Sie ihn erneut starten können."
   },
