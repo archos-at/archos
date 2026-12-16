@@ -1940,6 +1940,10 @@
     "de": "Ein Agent kann einmal für einen ganzen Plansatz nachfragen, ob ein Upload die nächste Revision eines früheren Plans ist. Mit Ja werden die Pläne verknüpft; mit Nein wird nicht erneut gefragt."
   },
   {
+    "en": "An agent can now replace the file of a draft that is not text, such as a PDF or a drawing, with a new file of the same kind, as you can in the version panel. The ARCHOS agent in your chat asks you first on a card.",
+    "de": "Ein Agent kann jetzt die Datei eines nicht-textbasierten Entwurfs, etwa eines PDFs oder einer Zeichnung, wie im Versionsbereich durch eine neue Datei desselben Typs ersetzen. Der ARCHOS-Agent in Ihrem Chat fragt Sie vorher über eine Karte."
+  },
+  {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
