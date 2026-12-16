@@ -16,6 +16,7 @@ import {
   formatSquareMetres,
   isArea,
   stepChain,
+  measuredTotals,
   type MeasureAnchor,
 } from './viewer-measure'
 
@@ -134,5 +135,24 @@ describe('areas', () => {
     const step = stepChain([room[0]!, room[1]!], at(0, 0, 0.001), () => true, true)
     expect(step.chain).toHaveLength(3)
     expect(step.done.some(isArea)).toBe(false)
+  })
+})
+
+describe('measuredTotals', () => {
+  const line = (length: number) => ({ id: `l${length}`, from: at(0, 0, 0), to: at(length, 0, 0) })
+  const area = (squareMetres: number) => ({ id: `a${squareMetres}`, corners: [], squareMetres })
+
+  it('adds lengths and areas each once there are two of a kind', () => {
+    expect(measuredTotals([line(2), line(3.5), area(12), area(13.31)], 'de-AT')).toEqual(['5,50 m', '25,31 m²'])
+  })
+
+  it('leaves out the sides of a measured area', () => {
+    const corners = [at(0, 0, 0), at(4, 0, 0), at(4, 0, 3)]
+    const sides = [{ id: 's1', from: corners[0]!, to: corners[1]! }, { id: 's2', from: corners[2]!, to: corners[1]! }]
+    expect(measuredTotals([...sides, { id: 'a', corners, squareMetres: 6 }, line(2), line(1)], 'de-AT')).toEqual(['3,00 m'])
+  })
+
+  it('leaves a single measurement to its own label', () => {
+    expect(measuredTotals([line(2), area(12)], 'de-AT')).toEqual([])
   })
 })

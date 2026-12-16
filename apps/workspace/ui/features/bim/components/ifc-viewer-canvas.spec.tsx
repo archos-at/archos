@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
-import type { AreaMeasurement, Measurement } from '../lib/viewer-measure'
+import { isArea, type AreaMeasurement, type Measured, type Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
@@ -426,6 +426,25 @@ describe('measuring', () => {
     await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(4))
     const area = onMeasure.mock.calls[3][0] as AreaMeasurement
     expect(area.squareMetres).toBeCloseTo(6)
+  })
+
+  it('closes an area on a finger tap near the first point, where a mouse click would go on', async () => {
+    const onMeasure = vi.fn()
+    raycasts.push(
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 4, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 4, y: 0, z: 3 }, snap: 'vertex' },
+      { point: { x: 1.8, y: 0, z: 0 }, snap: 'vertex' }
+    )
+    const { container } = await mountLoaded({ measuring: true, onMeasure })
+    const canvas = container.querySelector('canvas')!
+    for (const clientX of [0, 40, 40, 18]) {
+      fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, pointerType: 'touch', clientX, clientY: 0 })
+      fireEvent.pointerUp(canvas, { pointerId: 1, button: 0, pointerType: 'touch', clientX, clientY: 0 })
+    }
+
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(4))
+    expect(isArea(onMeasure.mock.calls[3][0] as Measured)).toBe(true)
   })
 
   it('ends the chain on Esc, so the next click starts afresh', async () => {

@@ -345,7 +345,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (drag.button !== 0) return
 
     if (measuringRef.current) {
-      placeMeasurePoint(event.clientX, event.clientY)
+      placeMeasurePoint(event.clientX, event.clientY, drag.pointerType !== 'mouse')
       return
     }
     if (walkingRef.current && standAt(event.clientX, event.clientY)) return

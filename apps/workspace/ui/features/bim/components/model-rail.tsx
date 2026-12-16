@@ -8,6 +8,7 @@ import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 import { formatMetresIn } from '../lib/format-value'
 import { atDepth, depthOf } from '../lib/section-axis'
 import { measurementText } from '../lib/measure-overlay'
+import { measuredTotals } from '../lib/viewer-measure'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSlider, ViewerSurface } from './viewer'
 
@@ -16,6 +17,8 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
   const { marks, measures, section, t, viewport } = model
   const ready = viewport.status.phase === 'ready'
   const measuring = viewport.measure.active
+  const measured = (touch && measuring) || viewport.measure.measurements.length > 0 ? <MeasureBeside model={model} touch={touch} /> : null
+  const cutting = section && viewport.bounds && viewport.cutExtent && !viewport.walk.standing ? <SectionBeside model={model} /> : null
   return (
     <ToolbarRail label={t('view.tools')} data-testid="model-tools">
       {measures && (
@@ -28,7 +31,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
           data-attr="model-measure"
           data-testid="model-tool-measure"
           onClick={model.toggleMeasure}
-          beside={(touch && measuring) || viewport.measure.measurements.length > 0 ? <MeasureBeside model={model} touch={touch} /> : null}
+          beside={cutting ? null : measured}
         />
       )}
       <RailTool
@@ -40,7 +43,16 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         data-attr="model-section"
         data-testid="model-tool-section"
         onClick={model.toggleSection}
-        beside={section && viewport.bounds && !viewport.walk.standing ? <SectionBeside model={model} /> : null}
+        beside={
+          cutting && measured ? (
+            <span className="relative flex">
+              <span className="absolute top-0 right-full mr-2">{measured}</span>
+              {cutting}
+            </span>
+          ) : (
+            cutting
+          )
+        }
       />
       <RailTool
         label={t('view.walk')}
@@ -81,6 +93,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
 function MeasureBeside({ model, touch }: { model: ModelViewController; touch: boolean }): JSX.Element {
   const { t, viewport } = model
   const { measurements } = viewport.measure
+  const totals = measuredTotals(measurements, model.measureLabels.locale)
   const wait = model.state.wait
   return (
     <ViewerSurface className="flex w-max items-center gap-2 px-3 py-1.5" data-testid="model-measure-strip">
@@ -91,6 +104,11 @@ function MeasureBeside({ model, touch }: { model: ModelViewController; touch: bo
           <span className="text-muted-foreground text-xs tabular-nums">
             {measurements.length === 1 ? t('viewer.measure.countOne') : t('viewer.measure.count', { count: measurements.length })}
           </span>
+          {totals.length > 0 && (
+            <span className="text-xs font-medium tabular-nums" data-testid="model-measure-total">
+              {t('viewer.measure.total', { value: totals.join(' · ') })}
+            </span>
+          )}
           <Button
             type="button"
             size="sm"

@@ -5,6 +5,7 @@ import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
 const CLOSE_PX = 12
+const FINGER_CLOSE_PX = 24
 
 export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
   const {
@@ -111,14 +112,14 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
   )
 
   const placeMeasureAnchor = useCallback(
-    (anchor: MeasureAnchor) => {
+    (anchor: MeasureAnchor, closePx = CLOSE_PX) => {
       const canvas = canvasRef.current
       const camera = rendererRef.current?.getCamera()
       const onScreen = (point: MeasureAnchor['point']) => canvas && camera?.projectToScreen(point, canvas.clientWidth, canvas.clientHeight)
       const closes = (first: MeasureAnchor) => {
         const a = onScreen(first.point)
         const b = onScreen(anchor.point)
-        return Boolean(a && b && Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE_PX)
+        return Boolean(a && b && Math.hypot(a.x - b.x, a.y - b.y) <= closePx)
       }
       const step = stepChain(chainRef.current, anchor, closes, planarRef.current)
       step.done.forEach((measured) => onMeasureRef.current?.(measured))
@@ -128,9 +129,9 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
   )
 
   const placeMeasurePoint = useCallback(
-    (clientX: number, clientY: number) => {
+    (clientX: number, clientY: number, finger = false) => {
       const anchor = measureAt(clientX, clientY)
-      if (anchor) placeMeasureAnchor(anchor)
+      if (anchor) placeMeasureAnchor(anchor, finger ? FINGER_CLOSE_PX : CLOSE_PX)
     },
     [measureAt, placeMeasureAnchor]
   )

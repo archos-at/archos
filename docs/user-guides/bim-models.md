@@ -54,7 +54,9 @@ the file view, each named with a short hint when you rest the pointer on it:
   phone, where a finger covers the point it would snap to. With a mouse, what
   it waits for, **Ersten Punkt anklicken** or **Nächsten Punkt anklicken**,
   follows the pointer, with **Esc** beside it; once measurements exist, their
-  count and **Messungen löschen** stand beside it.
+  count and **Messungen löschen** stand beside it, left of the Schnitt slider
+  when that is open. Two areas or more add up to a **Summe** there
+  (**Summe 33,08 m²**), and so do two lengths or more that are not sides of an area.
 - **Schnitt** cuts the building horizontally (below), or vertically in an
   elevation; a slim upright slider for its height, with the arrow for **Blick nach unten / oben** under it,
   stands beside it and leaves the building in view. In the Grundriss the cut
@@ -372,7 +374,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   their colour.
 - **Messen** measures as the drawing view's tape does: click point after point,
   and each click adds a measured line to the chain. A click on the first point
-  closes the chain into an area, filled and labelled in square metres; Esc, a
+  closes the chain into an area, filled and labelled in square metres (on a
+  touch screen a tap within a finger's width of it does); Esc, a
   double click or a click on the last point ends the chain, and the next click
   starts a new one. In the Grundriss every point after the first takes the
   first one's height, so lines read as plan dimensions and an area is the floor

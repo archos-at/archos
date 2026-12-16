@@ -143,3 +143,18 @@ export function stepChain(
   const edge = completeMeasurement(last, anchor)
   return { chain: [...chain, anchor], done: edge ? [edge] : [] }
 }
+
+/** What the strip adds up, each once there are two: areas, and lengths that are not the sides of one. */
+export function measuredTotals(measurements: readonly Measured[], locale: string): string[] {
+  const areas = measurements.filter(isArea)
+  const sides = new Set(areas.flatMap((area) => area.corners.map((corner, index) => sideKey(corner, area.corners[(index + 1) % area.corners.length]!))))
+  const lengths = measurements.filter((measured): measured is Measurement => !isArea(measured) && !sides.has(sideKey(measured.from, measured.to)))
+  const totals: string[] = []
+  if (lengths.length > 1) totals.push(formatMetres(lengths.reduce((sum, { from, to }) => sum + distanceMetres(from.point, to.point), 0), locale))
+  if (areas.length > 1) totals.push(formatSquareMetres(areas.reduce((sum, area) => sum + area.squareMetres, 0), locale))
+  return totals
+}
+
+function sideKey(a: MeasureAnchor, b: MeasureAnchor): string {
+  return [pointKey(a.point), pointKey(b.point)].sort().join('>')
+}
