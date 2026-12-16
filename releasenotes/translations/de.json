@@ -1936,6 +1936,14 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools: file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or undoes it. The 22 tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, übernimmt jetzt das Verschieben, Kopieren, Löschen und Sortieren vieler Dateien auf einmal über drei Tools: file-run-start startet den Vorgang, file-run-get verfolgt ihn und file-run-change löst Namenskonflikte, wendet eine Sortierung an oder macht sie rückgängig. Die 22 bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now handles projects in five tools instead of thirty-seven: it finds, reads, changes and checks a project and runs its intake, and each change is still one step you confirm on its own. The tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, bearbeitet Projekte jetzt mit fünf statt siebenunddreißig Tools: Er findet, liest, ändert und prüft ein Projekt und führt die Projektaufnahme durch. Jede Änderung bestätigen Sie weiterhin einzeln in einem eigenen Schritt. Die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
   },
