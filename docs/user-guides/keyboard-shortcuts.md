@@ -120,7 +120,8 @@ While an IFC model is open and the pointer is over it
 | **F** | Fit the whole model |
 | **W A S D**, **↑ ↓** | Walk, while **Begehen** stands you on a floor; **Shift** walks faster |
 | **← →** | Turn, while walking |
-| **Esc** | One step back: the measurement, the tool (walking ends where it began), the selection |
+| **Enter**, **Space** | Set a measuring point where the cursor rests, while **Messen** is on |
+| **Esc** | One step back: the measuring chain, the tool (walking ends where it began), the selection |
 
 ## The search window
 

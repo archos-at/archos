@@ -50,9 +50,9 @@ a view, a storey or a component opens there instead.
 The tools stand in a rail at the building's right edge, square glyphs as in
 the file view, each named with a short hint when you rest the pointer on it:
 
-- **Messen** measures between two points (below). It is not offered on a
+- **Messen** measures distances and areas, point by point (below). It is not offered on a
   phone, where a finger covers the point it would snap to. With a mouse, what
-  it waits for, **Ersten Punkt anklicken** or **Zweiten Punkt anklicken**,
+  it waits for, **Ersten Punkt anklicken** or **Nächsten Punkt anklicken**,
   follows the pointer, with **Esc** beside it; once measurements exist, their
   count and **Messungen löschen** stand beside it.
 - **Schnitt** cuts the building horizontally (below), or vertically in an
@@ -363,9 +363,15 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   with a white frame stays a faded blue and a wooden door does not turn dark from its handle;
   colours ARCHOS paints on the model itself, such as a check's findings, keep
   their colour.
-- **Messen** measures between two points. Click the first, click the second;
-  Esc drops a half-placed measurement, and the tool stays on so you can take
-  the next one. The cursor snaps to corners, edges and faces, and the marker
+- **Messen** measures as the drawing view's tape does: click point after point,
+  and each click adds a measured line to the chain. A click on the first point
+  closes the chain into an area, filled and labelled in square metres; Esc, a
+  double click or a click on the last point ends the chain, and the next click
+  starts a new one. In the Grundriss every point after the first takes the
+  first one's height, so lines read as plan dimensions and an area is the floor
+  area; in 3D an area lies in the plane of its corners, a wall or a roof. A
+  snap that would land farther from the pointer than its own reach is ignored,
+  so a click is measured where it was made. The cursor snaps to corners, edges and faces, and the marker
   shape says which — a square is a corner, a diamond an edge, a circle a point
   on a face. A measurement between two corners is a stronger claim than one
   between two faces, and you can see which you took.

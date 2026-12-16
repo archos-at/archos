@@ -107,6 +107,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
 
   const overlayRef = useRef<MeasureOverlay | null>(null)
   const anchorRef = useRef<MeasureAnchor | null>(null)
+  const chainRef = useRef<readonly MeasureAnchor[] | null>(null)
   const cursorRef = useRef<MeasureAnchor | null>(null)
 
   const themeRef = useRef<'light' | 'dark'>('light')
@@ -189,6 +190,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onCaptureRef,
     overlayRef,
     anchorRef,
+    chainRef,
     cursorRef,
     themeRef,
     interactingRef,

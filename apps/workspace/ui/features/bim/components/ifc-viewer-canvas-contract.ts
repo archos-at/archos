@@ -1,6 +1,6 @@
 import type { BimCameraView, BimSection } from '../lib/viewer-camera'
 import type { BimViewerElement, Rgba } from '../lib/model-index'
-import type { Measurement } from '../lib/viewer-measure'
+import type { Measured } from '../lib/viewer-measure'
 import type { LoadFailureCause } from '../lib/load-failure'
 import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import type { StoreyLevel } from '../lib/elevation-marks'
@@ -44,8 +44,8 @@ export interface IfcViewerCanvasProps {
   focusNonce?: number
   compact?: boolean
   measuring?: boolean
-  measurements?: readonly Measurement[]
-  onMeasure?: (measurement: Measurement) => void
+  measurements?: readonly Measured[]
+  onMeasure?: (measurement: Measured) => void
   onMeasurePending?: (pending: boolean) => void
   walking?: boolean
   onWalkStand?: (standing: boolean) => void
