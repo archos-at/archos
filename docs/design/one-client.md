@@ -126,7 +126,7 @@ backend's context kind (rows 8, 22, 34 to 37).
 production source and fails on a read of a principal's `actor`, and on the
 literal `'external_agent'` outside `principal.ts`, where a credential is
 verified, and the platform door's test script. After step 1 nothing reads the
-actor: rows 7, 9 to 12, 20, 21, 29 and 39 read `credential` instead, with the
+actor: rows 3, 7 to 13, 15, 17, 20, 28 to 31 and 39 read `credential` instead, with the
 same outcome for every caller. Step 2 extends the guard to `audienceOf(`,
 `callDoorOf(`, `actingDoor()`, `pinnedForTurn`, `LEGACY_AGENT_KIND` as a door,
 and `kindOf(` from `conversation-context`, each allow-list entry naming its row
