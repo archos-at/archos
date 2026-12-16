@@ -392,7 +392,10 @@ export const RoundCalls: FC<{
         data-testid="work-round-gist"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => setOpened(!opened)}
+        onClick={() => {
+          if (open && linked) linking?.onSelect(null)
+          setOpened(!open)
+        }}
         className={cn(
           'text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap rounded-control -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 px-2 text-left text-[13px] leading-[19px] transition-[color,background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
           FOCUS_RING

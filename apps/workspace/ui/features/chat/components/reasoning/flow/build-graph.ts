@@ -311,7 +311,7 @@ export function buildGraph(
         live,
         everyStep: interaction.everyStep,
         stepOpen,
-        onToggleStep: () => interaction.onToggleStep(i),
+        onStepOpenChange: (open) => interaction.onStepOpenChange(i, open),
         linking,
         foldable: !calls && documentCount > 0,
         folded: fan.folded,

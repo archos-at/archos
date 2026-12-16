@@ -56,6 +56,9 @@ const severity = (row: WorkRow): number => {
   return row.action.status === 'empty' || row.action.incomplete || isInterrupted(row) ? 1 : 3
 }
 
+const cameBackEmpty = (row: WorkRow): boolean =>
+  row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row)
+
 const sum = (values: Array<number | undefined>): number | undefined =>
   values.some((value) => value !== undefined)
     ? values.reduce<number>((a, b) => a + (b ?? 0), 0)
@@ -231,7 +234,7 @@ export function roundGist(round: WorkRound): RoundGist {
   for (const row of rows) if (!verbs.includes(row.action.verb)) verbs.push(row.action.verb)
   return {
     calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
-    misses: rows.filter((row) => severity(row) < 2).length,
+    misses: rows.filter(cameBackEmpty).length,
     verbs,
   }
 }

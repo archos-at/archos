@@ -132,7 +132,7 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         ruled={false}
         foldable={!data.live && !everyDetail && !data.everyStep}
         opened={data.stepOpen}
-        onOpenedChange={data.onToggleStep}
+        onOpenedChange={data.onStepOpenChange}
       />
     ) : null}
     {/* Folded: the fan collapses to its scent — the count plus the top

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useState, type FC, type ReactElement } from 'react'
 import { render as renderPlain, screen } from '@/test-utils'
 import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
@@ -12,7 +12,7 @@ import {
   mockupScene,
 } from '@/test-utils/work-list-scenes'
 import { useLayoutStore } from '@/features/layout/store'
-import { roundGist, workRounds } from '../../lib/work-list'
+import { roundGist, workRounds, type LinkSelection } from '../../lib/work-list'
 import { ChatThinking } from '../ChatThinking'
 import { RoundCalls } from './WorkList'
 
@@ -30,6 +30,18 @@ describe('a settled step says its work in one line and opens to every call', () 
 
   test('the gist counts every call, names the kinds once, and counts what came back empty', () => {
     expect(roundGist(first)).toEqual({ calls: 3, misses: 1, verbs: ['search', 'list'] })
+  })
+
+  test('a search that came back partial with hits is not a miss', () => {
+    const partial = {
+      ...first,
+      rows: first.rows.map((row) =>
+        row.action.status === 'empty'
+          ? { ...row, action: { ...row.action, status: 'ok' as const, incomplete: true, counts: { hits: 3 } } }
+          : row
+      ),
+    }
+    expect(roundGist(partial).misses).toBe(0)
   })
 
   test('folded, the step shows its gist and none of its rows; a tap shows them all', async () => {
@@ -59,6 +71,23 @@ describe('a settled step says its work in one line and opens to every call', () 
     )
     expect(screen.getByTestId('work-round-gist')).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getAllByTestId('work-row')).toHaveLength(3)
+    restore()
+  })
+
+  test('closing a step the reader opened by picking a card lets go of the card', async () => {
+    const restore = installLayoutObservers()
+    const callIds = first.rows[0]!.callIds
+    const Picked: FC = () => {
+      const [selection, setSelection] = useState<LinkSelection | null>({ key: 'card', callIds })
+      return <RoundCalls round={first} foldable linking={{ selection, onSelect: setSelection }} />
+    }
+    render(<Picked />)
+    const gist = screen.getByTestId('work-round-gist')
+    expect(gist).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(gist)
+    expect(gist).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryAllByTestId('work-row')).toHaveLength(0)
     restore()
   })
 

@@ -74,7 +74,7 @@ export type RoundData = {
   live: boolean
   everyStep: boolean
   stepOpen: boolean
-  onToggleStep: () => void
+  onStepOpenChange: (open: boolean) => void
   linking: RowLinking
   foldable: boolean
   folded: boolean

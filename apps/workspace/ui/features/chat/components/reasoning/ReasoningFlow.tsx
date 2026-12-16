@@ -101,11 +101,12 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
   )
   const [everyStep, setEveryStep] = useState(false)
   const [openSteps, setOpenSteps] = useState<ReadonlySet<number>>(new Set())
-  const toggleStep = useCallback(
-    (step: number) =>
+  const setStepOpen = useCallback(
+    (step: number, open: boolean) =>
       setOpenSteps((prev) => {
         const next = new Set(prev)
-        if (!next.delete(step)) next.add(step)
+        if (open) next.add(step)
+        else next.delete(step)
         return next
       }),
     []
@@ -118,9 +119,9 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
       onToggleFold: toggleOpenFold,
       everyStep: everyStep || showTechnicalReasoning,
       openSteps,
-      onToggleStep: toggleStep,
+      onStepOpenChange: setStepOpen,
     }),
-    [selection, openFolds, toggleOpenFold, everyStep, showTechnicalReasoning, openSteps, toggleStep]
+    [selection, openFolds, toggleOpenFold, everyStep, showTechnicalReasoning, openSteps, setStepOpen]
   )
 
   const built = useMemo(
@@ -173,6 +174,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           onClick={() => {
             setEveryStep(!everyStep)
             setOpenSteps(new Set())
+            if (everyStep) setSelection(null)
           }}
           style={{ marginLeft: SHEET_EDGE + GUTTER }}
           className={cn(
