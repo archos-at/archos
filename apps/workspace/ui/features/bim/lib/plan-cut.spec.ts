@@ -95,6 +95,13 @@ describe('what lies below the cut', () => {
     expect(Math.min(r, g, b)).toBeGreaterThan(0.1)
   })
 
+  it('recedes an element from the colour that covers most of it, not its first piece', () => {
+    const frame = box(1, 'IfcFurniture', [0, 0, 0], [0.1, 0.1, 0.1], [1, 1, 1, 1])
+    const cushions = [box(1, 'IfcFurniture', [0, 0, 0], [1, 1, 0.5], [0.2, 0.4, 0.8, 1]), box(1, 'IfcFurniture', [1, 0, 0], [2, 1, 0.5], [0.2, 0.4, 0.8, 1])]
+    const [r, , b] = recededColours([frame, ...cushions], 'light').get(1) ?? [0, 0, 0]
+    expect(b).toBeGreaterThan(r)
+  })
+
   it('keeps the colours of anything with glass, which an override would draw opaque', () => {
     const frame = box(1, 'IfcWindow', [0, 0, 0], [1, 1, 1])
     const glass = box(1, 'IfcWindow', [0, 0, 0], [1, 1, 1], [0.6, 0.8, 0.9, 0.3])
