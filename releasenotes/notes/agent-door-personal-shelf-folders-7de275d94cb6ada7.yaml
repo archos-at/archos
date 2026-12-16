@@ -7,7 +7,3 @@ improvements:
     shelf („Meine Ablage“): list, create, rename, move and bin them, and list,
     restore or empty its bin, and ARCHOS lists them in a chat of yours without a
     project that only you read. No agent ever reaches another person's shelf.
-  - >
-    In such a chat, ARCHOS's cards for your own shelf (a file it uploads, a
-    folder it creates, renames, moves or bins) now file there once you accept
-    them. Nobody else can accept them onto your shelf.
