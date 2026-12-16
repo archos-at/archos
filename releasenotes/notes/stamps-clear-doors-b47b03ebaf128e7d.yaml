@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    A room's name on the Grundriss, and in a saved floor plan, now steps aside when a door swing crosses the middle of the room, so neither covers the other.
