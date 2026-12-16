@@ -10,7 +10,9 @@ MAX_CONTACT_SHEETS_PER_TURN = 3
 PAGES_PER_CONTACT_SHEET = 16
 
 ViewKind = Literal["overview", "region", "contact_sheet"]
-LookPeriod = Literal["turn", "hour"]
+LookPeriod = Literal["turn", "five_minutes"]
+
+_PERIOD_WORDS: dict[str, str] = {"turn": "this turn", "five_minutes": "in these 5 minutes"}
 
 
 @dataclass(frozen=True)
@@ -72,8 +74,9 @@ class ImageViewBudget:
             return ""
         looks = "look" if self.remaining == 1 else "looks"
         sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
+        period = _PERIOD_WORDS[self.period]
         return (
-            f"{self.remaining} {looks} left this {self.period} ({self.overviews_remaining} of them whole pages, "
+            f"{self.remaining} {looks} left {period} ({self.overviews_remaining} of them whole pages, "
             f"{self.sheets_remaining} {sheets})."
         )
 
