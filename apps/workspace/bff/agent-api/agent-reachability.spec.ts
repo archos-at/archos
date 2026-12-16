@@ -59,7 +59,7 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'GET /api/documents/copy-targets': {
     category: 'other',
-    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in document-copy-run-start’s `target`, finds projects through project-list, and the run checks the write itself',
+    reason: 'the shelves the „Kopieren nach …“ picker offers a person; an agent names the shelf in the `target` of file-run-start `kind: copy`, finds projects through project-list, and the run checks the write itself',
   },
   'POST /api/proposals/apply-many': {
     category: 'other',
@@ -87,15 +87,15 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   },
   'GET /api/personal-shelf/bin': {
     category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'POST /api/personal-shelf/bin/[folderId]/restore': {
     category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'DELETE /api/personal-shelf/bin/[folderId]': {
     category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through bin-entry-run-start with scope personal and undoes a delete through document-restore, and no other door reaches it',
+    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'GET /api/ris/document': {
     category: 'external-service',
@@ -508,7 +508,8 @@ describe('the catalog is well formed', () => {
   const loads = loadedRoutes()
 
   it('names are unique kebab-case <entity>-<verb>, at most 52 characters', () => {
-    const names = [...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name)
+    const holdsItsOwnName = (op: (typeof MERGED_OPERATIONS)[number]) => variantOfRoute(op.name)?.operation === op.name
+    const names = [...AGENT_OPERATIONS, ...MERGED_OPERATIONS.filter((op) => !holdsItsOwnName(op))].map((op) => op.name)
     expect(new Set(names).size).toBe(names.length)
     for (const name of names) {
       expect(name, name).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)+$/)

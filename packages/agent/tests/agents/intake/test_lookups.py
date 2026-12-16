@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from agent_testing.door_catalog import exposure_of_route
 
 from agent.agents.intake import lookups
 
@@ -15,10 +16,11 @@ def operations() -> dict[str, dict[str, object]]:
     return json.loads(EXPOSURE.read_text(encoding="utf-8"))["operations"]
 
 
-def test_every_lookup_runs_an_operation_the_door_offers_the_agent(operations):
+def test_every_lookup_runs_an_operation_the_door_offers_the_agent():
     for tool, operation in lookups.INTAKE_LOOKUPS.items():
-        assert operation in operations, f"{tool}: {operation} is not in the catalog"
-        assert operations[operation]["agent"] is True, f"{tool}: the door does not offer {operation} to the agent"
+        row = exposure_of_route(operation)
+        assert row is not None, f"{tool}: {operation} is not in the catalog"
+        assert row["agent"] is True, f"{tool}: the door does not offer {operation} to the agent"
 
 
 def test_every_native_lookup_is_the_tool_the_catalog_names(operations):

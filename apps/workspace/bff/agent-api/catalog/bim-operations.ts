@@ -19,8 +19,7 @@ export const bimModelGet = mergeOperations({
     'shelf’s, never the project’s building; `one` (the default) one model’s header and summary (`params.modelId` ' +
     'from the list): spatial tree, storeys, element type counts and totals; `source` a presigned link to the raw ' +
     '.ifc, valid ten minutes and for this person only: a credential, never stored or shared. Ask exact questions ' +
-    '(counts, areas, filters, rule checks) with bim-model-query. `list` and `source` need the ifc-models feature. ' +
-    'describe-operation with `variant` shows one value’s input.',
+    '(counts, areas, filters, rule checks) with bim-model-query. `list` and `source` need the ifc-models feature.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {

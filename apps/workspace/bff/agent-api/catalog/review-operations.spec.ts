@@ -10,7 +10,7 @@ import { agentWritesOf, isPinnedForAgent, pinnedToolName } from '../exposure'
 import type { AgentPrincipal } from '../principal'
 import { routeCall } from '../variants'
 import { routeNamesOfRow, variantKeyOfRoute } from './merged-routes'
-import { documentRevisionGet, documentVersionGet, issueChange, issueGet, reviewChange } from './review-operations'
+import { documentRevisionGet, documentVersionGet, issueChange, issueGet, issueImport, reviewChange } from './review-operations'
 
 const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
 const session = {
@@ -33,12 +33,23 @@ function routed(op: Parameters<typeof routeCall>[0], input: Record<string, unkno
 }
 
 describe('the review operations run one route per call', () => {
-  it('places an issue through annotation-create, without the act', () => {
-    const body = { page: 1, shape: 'point', x: 0.4, y: 0.3, body: 'Tür 90 cm?' }
-    expect(routed(issueChange, { act: 'create', params: { id: DOCUMENT }, body })).toEqual({
-      name: 'annotation-create',
-      input: { params: { id: DOCUMENT }, body },
-      variant: 'create',
+  it('resolves an issue through annotation-update, without the act', () => {
+    const params = { id: DOCUMENT, annotationId: 'a1' }
+    const body = { status: 'resolved' }
+    expect(routed(issueChange, { act: 'update', params, body })).toEqual({
+      name: 'annotation-update',
+      input: { params, body },
+      variant: 'update',
+    })
+  })
+
+  it('imports issues from a list, a BCF file or an answer, by from', () => {
+    expect(routed(issueImport, { from: 'list', params: { id: DOCUMENT }, body: { annotations: [] } }).name).toBe(
+      'annotation-batch-create',
+    )
+    expect(routed(issueImport, { from: 'answer', params: { id: 'c1' } }).name).toBe('answer-annotation-create')
+    expect(routeCall(issueImport, { params: { id: DOCUMENT } })).toEqual({
+      refusal: expect.stringContaining('needs from: one of list, bcf, answer'),
     })
   })
 
@@ -61,26 +72,28 @@ describe('the review operations run one route per call', () => {
 })
 
 describe('a review variant keeps the rules of its route', () => {
-  it('asks the person before deleting an issue, not before placing one', () => {
+  it('asks the person before deleting an issue, not before resolving one', () => {
     const remove = { act: 'delete', params: { id: DOCUMENT, annotationId: 'a1' } }
-    const place = { act: 'create', params: { id: DOCUMENT }, body: { page: 1, shape: 'point', x: 0.1, y: 0.1, body: 'x' } }
+    const resolve = { act: 'update', params: { id: DOCUMENT, annotationId: 'a1' }, body: { status: 'resolved' } }
     expect(needsThePerson(agent, { operation: 'issue-change', input: remove })).toBe(true)
-    expect(needsThePerson(agent, { operation: 'issue-change', input: place })).toBe(false)
+    expect(needsThePerson(agent, { operation: 'issue-change', input: resolve })).toBe(false)
   })
 
-  it('keeps annotation_create a pinned tool and the canvas writes direct, under their variant rows', () => {
-    expect(variantKeyOfRoute('annotation-create')).toBe('issue-change#create')
+  it('keeps annotation_create a pinned tool of its own and the canvas writes direct, under their variant rows', () => {
+    expect(variantKeyOfRoute('annotation-create')).toBeUndefined()
+    expect(variantKeyOfRoute('annotation-batch-create')).toBe('issue-import#list')
     expect(isPinnedForAgent('annotation-create')).toBe(true)
     expect(pinnedToolName('annotation-create')).toBe('annotation_create')
     expect(agentWritesOf('annotation-update')).toBe('direct')
     expect(agentWritesOf('document-version-fork')).toBe('direct')
+    expect(agentWritesOf('annotation-batch-create')).toBe('direct')
     expect(agentWritesOf('document-version-approve')).toBe('propose')
   })
 })
 
 describe('routeNamesOfRow', () => {
   it('reads an exposure row as the routes it runs', () => {
-    expect(routeNamesOfRow('issue-change#create-many')).toEqual(['annotation-batch-create'])
+    expect(routeNamesOfRow('issue-import#list')).toEqual(['annotation-batch-create'])
     expect(routeNamesOfRow('folder-change#create')).toEqual(['project-folder-create', 'office-shelf-folder-create'])
     expect(routeNamesOfRow('project-get')).toEqual(['project-get'])
   })

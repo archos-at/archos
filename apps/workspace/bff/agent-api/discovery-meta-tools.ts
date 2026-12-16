@@ -90,7 +90,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>):
       description:
         'One operation\'s description, annotations and input JSON Schema ({ params, query, body }), by the exact name ' +
         'search-operations returned. Call it before the first call of an operation whose input you do not know. An ' +
-        'operation with variants (one `act` or `view` per kind of call) lists them; pass variant to see one\'s input. An unknown ' +
+        'operation with variants (its `act`, `view` or `kind` picks one) lists them; pass variant to see one\'s input. An unknown ' +
         'name comes back with similar names. A very large input comes back as an outline; pass field to open one part.',
       inputSchema: {
         type: 'object',
@@ -104,7 +104,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>):
           variant: {
             type: 'string',
             maxLength: 80,
-            description: 'For an operation with variants, the value of its `act` or `view` whose input to show, e.g. create.',
+            description: 'For an operation with variants, the value of its `act`, `view` or `kind` whose input to show, e.g. create.',
           },
         },
         required: ['name'],
@@ -117,7 +117,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>):
       description:
         'Run one operation as the signed-in person, with that person\'s rights. `input` is { params, query, body } as ' +
         `describe-operation shows it (params: path ids; query: the query string; body: the JSON body)${flatTools}; ` +
-        'an operation with variants also takes its `act` or `view`, and `shelf` where it has one, at the top of `input`. ' +
+        'an operation with variants also takes its `act`, `view` or `kind`, and `shelf` where a variant needs one, at the top of `input`. ' +
         'Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat ' +
         `the same call. ${writes}`,
       inputSchema: {

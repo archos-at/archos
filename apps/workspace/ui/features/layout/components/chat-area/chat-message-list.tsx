@@ -185,9 +185,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         body: message.content,
                       })
 
-                    if (message.id === controller.heldAnswerId) return null
-                    controller.renderedIdsRef.current.add(message.id)
-
                     const isAnchorTarget = isUserMessage && message.id === controller.anchorId
 
                     const messageAuthorship = controller.authorship.get(message.id)
@@ -242,16 +239,14 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         {/* Assistant-side thread spine: the Herleitung shares the
                             answer card's width and left alignment, so the reasoning and
                             the answer stack as ONE left column (the user bubble stays
-                            right-aligned). Shown from the send, open while the turn
-                            works, folded to its one-line bar when the answer's first
-                            words arrive; the bar stays live until the settle, which
-                            then changes only its status. */}
+                            right-aligned). Shown from the send as one line that opens
+                            only when the reader asks; the line stays live until the
+                            settle, which then changes only its status. */}
                         {showDerivation && (
                           <div className="w-full">
                             <ChatThinking
                               steps={messageSteps}
                               isThinking={isCurrentlyStreaming}
-                              autoOpen={isCurrentlyStreaming && hasThinkingSteps && !answering}
                               answering={answering}
                               since={message.timestamp}
                               answerDurationMs={agentMsg?.answerDurationMs}

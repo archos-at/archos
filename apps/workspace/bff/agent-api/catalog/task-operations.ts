@@ -15,8 +15,6 @@ const TASK_CHANGE = MERGED_ROUTES['task-change']
 const SKILL_GET = MERGED_ROUTES['skill-get']
 const SKILL_CHANGE = MERGED_ROUTES['skill-change']
 
-const ONE_VALUE = 'describe-operation with `variant` shows one value’s input.'
-
 export const taskGet = mergeOperations({
   name: 'task-get',
   domain: 'tasks',
@@ -27,8 +25,7 @@ export const taskGet = mergeOperations({
     'with schedule and next run; `one` (the default) one task (`params.taskId` from the list): prompt, skill, data ' +
     'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
     'or review (`review: none` waits for one); `run` one run (`params.runId` from `runs`) with its ledger and ' +
-    'report text and the document it filed. Lists page by `nextCursor`, passed as `cursor`. Act with task-change. ' +
-    ONE_VALUE,
+    'report text and the document it filed. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -47,12 +44,11 @@ export const taskChange = mergeOperations({
     'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get). `act`: ' +
     '`delegate` hands work over as a task that runs on its own with the asker’s rights (a norm check, a submission ' +
     'check, a document to draft or a draft to revise), once by `due` or on a `cadence`; the work is created, not ' +
-    'done. `create` makes a task from name, prompt, skill, data sources and a cron or `dueAt`; `update` changes it ' +
+    'done. `update` changes a task ' +
     '(`enabled: false` pauses it); `delete` deletes it for good, its runs stay; `run` runs it now. On a run: ' +
     '`run-cancel` stops it; `run-add-document` gives a running run one more document to read; `run-write-now` makes ' +
     'a research run write its report now; `run-review` accepts or rejects a finished run, a rejection’s reason going ' +
-    'to the next run. ' +
-    ONE_VALUE,
+    'to the next run.',
   discriminator: 'act',
   variants: {
     delegate: route(TASK_CHANGE.delegate),
@@ -75,11 +71,9 @@ export const skillGet = mergeOperations({
     'Skills are the office’s ways of working (steps, checks, deliverables): find the procedure before office work and ' +
     'follow it. `view`: `list` every skill in reach (platform, office, yours and, with `projectId`, the project’s) ' +
     'with scope, enabled, whether you may edit it and which narrower skill shadows it; `invocable` the skills a ' +
-    'conversation turn may invoke, the composer’s "/" menu; `search` ranks enabled skills for a task by name, ' +
-    'description and body; `one` (the default) one enabled skill by `params.name` with its full Markdown body, the ' +
-    'project’s winning with `projectId`; `categories` the skill categories, the platform’s first. Write skills with ' +
-    'skill-change. ' +
-    ONE_VALUE,
+    'conversation turn may invoke, the composer’s "/" menu; `categories` the skill categories, the platform’s first. ' +
+    'Ranking skills for a task and reading one skill’s full body are values of their own. Write skills with ' +
+    'skill-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -103,8 +97,7 @@ export const skillChange = mergeOperations({
     '`enabled: false` switches it off, `categoryId: null` drops its category; `delete` deletes it, tasks keep their ' +
     'copy. Categories of the office (`params.categoryId` from `view: categories`; a platform one is 404): ' +
     '`category-create`, `category-update`, `category-delete`. The office’s skills need org:skills:manage, a ' +
-    'project’s project:skills:manage. ' +
-    ONE_VALUE,
+    'project’s project:skills:manage.',
   discriminator: 'act',
   variants: {
     create: route(SKILL_CHANGE.create),

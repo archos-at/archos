@@ -317,7 +317,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Draft an annotation from an answer',
     description:
-      'What issue-change `act: from-answer` would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'What issue-import `from: answer` would set for one answer (messageId from conversation-message-list) on one document: ' +
       'the text (the answer’s point and its sources, naming only the document itself, building law and the web), the ' +
       'first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet ' +
       'once it is set there. Changes nothing; show it to the person to edit.',

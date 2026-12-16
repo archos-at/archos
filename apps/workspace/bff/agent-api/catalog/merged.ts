@@ -3,12 +3,16 @@ import { variantsOfRoutes } from '../variants'
 import { bimMergedOperations } from './bim-operations'
 import { collaborationMergedOperations } from './collaboration-operations'
 import { conversationMergedOperations } from './conversation-operations'
+import { fileRunMergedOperations } from './file-run-operations'
 import { folderMergedOperations } from './folder-operations'
+import { projectMergedOperations } from './project-operations'
 import { reviewMergedOperations } from './review-operations'
 import { taskMergedOperations } from './task-operations'
 
 export const MERGED_OPERATIONS = [
+  ...fileRunMergedOperations,
   ...folderMergedOperations,
+  ...projectMergedOperations,
   ...reviewMergedOperations,
   ...conversationMergedOperations,
   ...collaborationMergedOperations,

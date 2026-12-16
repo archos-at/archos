@@ -33,8 +33,6 @@ const MEMORY_GET = MERGED_ROUTES['memory-get']
 const MEMORY_CHANGE = MERGED_ROUTES['memory-change']
 const PERSONAL_MEMORY_CHANGE = MERGED_ROUTES['personal-memory-change']
 
-const ONE_VALUE = 'describe-operation with `variant` shows one value’s input.'
-
 const RESOURCE = '`params.resourceType` and `params.resourceId` name a conversation, document or issue'
 
 export const proposalGet = mergeOperations({
@@ -46,8 +44,7 @@ export const proposalGet = mergeOperations({
     'person on their card. `view`: `list` the open ones with the documents they name, newest first, by `projectId` ' +
     '(from project-list) or `shelf`, optionally one `kind`, paged by `nextCursor`; `one` (the default) one proposal ' +
     '(`params.id` from the list or the answer’s card) with `canDecide`, whether the person may apply or dismiss it. ' +
-    'Decide one with proposal-change. ' +
-    ONE_VALUE,
+    'Decide one with proposal-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -61,13 +58,9 @@ export const proposalChange = mergeOperations({
   domain: 'collaboration',
   summary: 'Decide a proposed change as the person: apply or dismiss it, or undo a change the agent made',
   description:
-    'The person’s decisions on what the agent suggested or did (`params.id`). `act`: `apply` carries out a ' +
-    'proposal still `proposed` as the person and returns its `results` (a note may go to the project memory with ' +
-    '`memoryScope: project`); `dismiss` rejects it, changing nothing; `undo-change` reverses one change ' +
-    'the agent applied (id from conversation-get `view: message-changes`), refused (409) once the object moved ' +
-    'on or it was undone already. Each needs the person’s yes and the right its change requires; a proposal decided ' +
-    'already is 409. Read proposals with proposal-get. ' +
-    ONE_VALUE,
+    'Changes that wait on a person’s yes: what the agent suggests, and what it did (`params.id` where one exists). ' +
+    'Each `act` says in its own description what it does and who may run it; every one needs the right its change ' +
+    'requires, and a proposal decided already is 409. Read proposals with proposal-get.',
   discriminator: 'act',
   variants: {
     create: route(PROPOSAL_CHANGE.create),
@@ -90,8 +83,7 @@ export const peopleList = mergeOperations({
     'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
     'slugs; `reviewers` the colleagues who can be asked to review a document (`params.id`, a document id); ' +
     '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
-    'assignment-change. ' +
-    ONE_VALUE,
+    'assignment-change.',
   discriminator: 'of',
   variants: {
     'project-members': route(PEOPLE_LIST['project-members']),
@@ -115,8 +107,7 @@ export const assignmentChange = mergeOperations({
   description:
     `Who is responsible (zuständig) for a resource: ${RESOURCE}. \`act\`: \`add\` assigns \`userId\` (from ` +
     'people-list `of: assignee-candidates`), which needs the collaborator role and gives no access; `remove` releases ' +
-    '`userId` (from `of: assignees`). Both answer the assignees. ' +
-    ONE_VALUE,
+    '`userId` (from `of: assignees`). Both answer the assignees.',
   discriminator: 'act',
   variants: {
     add: route(ASSIGNMENT_CHANGE.add),
@@ -131,8 +122,7 @@ export const inboxGet = mergeOperations({
   description:
     'The person’s own inbox. `view`: `list` (the default) the items, newest first, filtered to requests waiting on ' +
     'them, unread, pending, archived or all, by type or project, paged by `nextCursor`; an upload’s item reports ' +
-    'what was read; `summary` only the number of items waiting, as the badge shows it, cheaper than the list. ' +
-    ONE_VALUE,
+    'what was read; `summary` only the number of items waiting, as the badge shows it, cheaper than the list.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {
@@ -147,8 +137,7 @@ export const inboxChange = mergeOperations({
   summary: 'Put the person’s inbox items away or mark them read, one or all',
   description:
     'Changes what the person’s own inbox shows: archive an item or all of them, bring them back, mark them read or ' +
-    'unread. The rows they point to stay as they are. ' +
-    ONE_VALUE,
+    'unread. The rows they point to stay as they are.',
   discriminator: 'act',
   variants: {
     archive: route(INBOX_CHANGE.archive),
@@ -169,8 +158,7 @@ export const memoryGet = mergeOperations({
     '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`params.id`, a project id), ' +
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
     'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
-    'memory-change, the personal ones with personal-memory-change. ' +
-    ONE_VALUE,
+    'memory-change, the personal ones with personal-memory-change.',
   discriminator: 'scope',
   variants: {
     project: route(MEMORY_GET.project),
@@ -192,8 +180,7 @@ export const memoryChange = mergeOperations({
     'merges a topic; `extract-experience` reads a closing project’s documents once into suggestions a person ' +
     'confirms (a paid model call). Organization memory, a convention for every project (`params.itemId` from ' +
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
-    'with personal-memory-change. ' +
-    ONE_VALUE,
+    'with personal-memory-change.',
   discriminator: 'act',
   variants: {
     create: route(MEMORY_CHANGE.create),
@@ -218,8 +205,7 @@ export const personalMemoryChange = mergeOperations({
     'never one the person wrote or pinned themself; `delete` removes one by id for good; `topic-rename` renames or ' +
     'merges a topic (`to: null` ungroups); `topic-delete` deletes every note on a topic for good; `clear` deletes ' +
     'all of them for good, project and organization memory untouched. Keep a new note with memory-change ' +
-    '`act: create`, `scope: personal`. ' +
-    ONE_VALUE,
+    '`act: create`, `scope: personal`.',
   discriminator: 'act',
   variants: {
     create: route(PERSONAL_MEMORY_CHANGE.create),

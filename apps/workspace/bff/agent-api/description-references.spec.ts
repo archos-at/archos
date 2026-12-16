@@ -29,7 +29,6 @@ function brokenReferences(): string[] {
 const BASELINE: readonly string[] = [
   'agent: bim-model-query → ifc-measure',
   'agent: project-folder-access-get → project-folder-access-set',
-  'agent: skill-list → task-create',
 ]
 
 describe('descriptions name only operations the door offers', () => {

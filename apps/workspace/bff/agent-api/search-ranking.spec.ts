@@ -1,12 +1,15 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { searchOperations } from './discovery'
+import { AGENT_KIND } from '@/lib/agent-kind'
+import { operationScorer } from '@/lib/text/operation-search'
 import type { AgentPrincipal } from './principal'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const session = {
   userId: 'user_eval',
@@ -20,10 +23,11 @@ const session = {
   featureFlags: null,
 }
 const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-const ctx = { principal: agent, mode: 'search' as const }
+const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
+const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
-function topNames(query: string, limit = 3): string[] {
-  const result = searchOperations(ctx, { query, limit })
+function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
+  const result = searchOperations({ principal, mode: 'search' }, { query, limit })
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
 }
 
@@ -40,7 +44,7 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['IFC model storeys rooms', 'bim-model-query'],
   ['project memory', 'memory-get'],
   ['list projects', 'project-list'],
-  ['add member project', 'project-person-add'],
+  ['add member project', 'project-update'],
   ['search documents for a topic', 'knowledge-search'],
   ['rename a document', 'document-rename'],
   ['undo deleting a document', 'document-restore'],
@@ -77,12 +81,12 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Freigabe anfordern', 'document-version-change'],
   ['withdraw a draft from review', 'document-version-change'],
   ['Entwurf aus der Freigabe zurückziehen', 'document-version-change'],
-  ['approve a version', 'document-version-change'],
-  ['Version freigeben', 'document-version-change'],
-  ['reject a version under review', 'document-version-change'],
-  ['Version ablehnen', 'document-version-change'],
-  ['request changes on a version', 'document-version-change'],
-  ['Änderungen an einer Version anfordern', 'document-version-change'],
+  ['approve a version', 'document-version-decide'],
+  ['Version freigeben', 'document-version-decide'],
+  ['reject a version under review', 'document-version-decide'],
+  ['Version ablehnen', 'document-version-decide'],
+  ['request changes on a version', 'document-version-decide'],
+  ['Änderungen an einer Version anfordern', 'document-version-decide'],
   ['publish a draft as the current version', 'document-version-change'],
   ['Entwurf als aktuelle Version veröffentlichen', 'document-version-change'],
   ['discard a draft', 'document-version-change'],
@@ -111,28 +115,28 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['offene Punkte des Projekts', 'issue-get'],
   ['read one annotation with its thread', 'issue-get'],
   ['Anmerkung mit Verlauf lesen', 'issue-get'],
-  ['photo on an annotation', 'issue-get'],
-  ['Foto einer Anmerkung ansehen', 'issue-get'],
-  ['viewpoint of a mark on a building model', 'issue-get'],
-  ['Ansicht einer Markierung im Modell', 'issue-get'],
-  ['picture of the view of a mark on the model', 'issue-get'],
-  ['Bild der Ansicht einer Modellmarkierung', 'issue-get'],
-  ['export the annotations of a document as PDF', 'issue-get'],
-  ['Anmerkungen als PDF exportieren', 'issue-get'],
-  ['export the open points of the project', 'issue-get'],
-  ['offene Punkte des Projekts exportieren', 'issue-get'],
-  ['download the marks on a model as BCF', 'issue-get'],
-  ['Markierungen als BCF herunterladen', 'issue-get'],
+  ['photo on an annotation', 'issue-file-get'],
+  ['Foto einer Anmerkung ansehen', 'issue-file-get'],
+  ['viewpoint of a mark on a building model', 'issue-file-get'],
+  ['Ansicht einer Markierung im Modell', 'issue-file-get'],
+  ['picture of the view of a mark on the model', 'issue-file-get'],
+  ['Bild der Ansicht einer Modellmarkierung', 'issue-file-get'],
+  ['export the annotations of a document as PDF', 'issue-file-get'],
+  ['Anmerkungen als PDF exportieren', 'issue-file-get'],
+  ['export the open points of the project', 'issue-file-get'],
+  ['offene Punkte des Projekts exportieren', 'issue-file-get'],
+  ['download the marks on a model as BCF', 'issue-file-get'],
+  ['Markierungen als BCF herunterladen', 'issue-file-get'],
   ['recheck open marks of an older revision', 'issue-get'],
   ['offene Anmerkungen der alten Fassung prüfen', 'issue-get'],
   ['which marks does a site photo show', 'issue-get'],
   ['Baustellenfoto Prüfung lesen', 'issue-get'],
   ['what would an answer set as an annotation', 'issue-get'],
   ['Anmerkung aus einer Antwort entwerfen', 'issue-get'],
-  ['place an annotation on a document', 'issue-change'],
-  ['Anmerkung setzen', 'issue-change'],
-  ['place many annotations at once', 'issue-change'],
-  ['viele Anmerkungen auf einmal setzen', 'issue-change'],
+  ['place an annotation on a document', 'annotation-create'],
+  ['Anmerkung setzen', 'annotation-create'],
+  ['place many annotations at once', 'issue-import'],
+  ['viele Anmerkungen auf einmal setzen', 'issue-import'],
   ['resolve an annotation', 'issue-change'],
   ['Anmerkung erledigen', 'issue-change'],
   ['delete an annotation', 'issue-change'],
@@ -145,14 +149,14 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['an offenen Punkt erinnern', 'issue-change'],
   ['hand the items marked done back for checking', 'issue-change'],
   ['erledigte Punkte zur Prüfung senden', 'issue-change'],
-  ['import a BCF file onto a model', 'issue-change'],
-  ['BCF Datei importieren', 'issue-change'],
+  ['import a BCF file onto a model', 'issue-import'],
+  ['BCF Datei importieren', 'issue-import'],
   ['check which open marks a site photo shows', 'issue-change'],
   ['Baustellenfoto prüfen', 'issue-change'],
   ['close a mark a site photo shows fixed', 'issue-change'],
   ['Mangel laut Baustellenfoto schließen', 'issue-change'],
-  ['set an answer as an annotation', 'issue-change'],
-  ['Antwort als Anmerkung setzen', 'issue-change'],
+  ['set an answer as an annotation', 'issue-import'],
+  ['Antwort als Anmerkung setzen', 'issue-import'],
   ['annotation reply', 'issue-comment-change'],
   ['Anmerkung beantworten', 'issue-comment-change'],
   ['reword my reply', 'issue-comment-change'],
@@ -177,10 +181,10 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Protokoll lesen', 'review-get'],
   ['download minutes as BCF', 'review-get'],
   ['Protokoll als BCF herunterladen', 'review-get'],
-  ['list the BIM check verdicts', 'review-get'],
-  ['BIM Prüfungen anzeigen', 'review-get'],
-  ['export the check register as BCF', 'review-get'],
-  ['Prüfregister als BCF exportieren', 'review-get'],
+  ['list the BIM check verdicts', 'bim-check-get'],
+  ['BIM Prüfungen anzeigen', 'bim-check-get'],
+  ['export the check register as BCF', 'bim-check-get'],
+  ['Prüfregister als BCF exportieren', 'bim-check-get'],
   ['start a review round on a drawing', 'review-change'],
   ['Prüfrunde starten', 'review-change'],
   ['change or close the review round', 'review-change'],
@@ -195,22 +199,128 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Beschluss der Besprechung festhalten', 'review-change'],
   ['keep the minutes of the meeting', 'review-change'],
   ['Protokoll speichern', 'review-change'],
-  ['confirm an OIB rule for a model', 'review-change'],
-  ['OIB Regel bestätigen', 'review-change'],
-  ['withdraw a confirmed OIB rule', 'review-change'],
-  ['OIB Bestätigung zurückziehen', 'review-change'],
-  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
-  ['Räume eines Plans einlesen', 'drawing-change'],
-  ['keep detected rooms on the sheet', 'drawing-change'],
-  ['erkannte Räume übernehmen', 'drawing-change'],
-  ['correct a room outline', 'drawing-change'],
-  ['Raumumriss korrigieren', 'drawing-change'],
-  ['undo a room correction', 'drawing-change'],
-  ['Raumkorrektur rückgängig machen', 'drawing-change'],
-  ['set the scale of a drawing', 'drawing-change'],
-  ['Maßstab kalibrieren', 'drawing-change'],
-  ['withdraw a calibration', 'drawing-change'],
-  ['Kalibrierung zurückziehen', 'drawing-change'],
+  ['confirm an OIB rule for a model', 'bim-check-change'],
+  ['OIB Regel bestätigen', 'bim-check-change'],
+  ['withdraw a confirmed OIB rule', 'bim-check-change'],
+  ['OIB Bestätigung zurückziehen', 'bim-check-change'],
+  ['Projekte auflisten', 'project-list'],
+  ['find projects at an address', 'project-list'],
+  ['Projekte an dieser Adresse', 'project-list'],
+  ['read a project', 'project-get'],
+  ['Projekt lesen', 'project-get'],
+  ['project overview', 'project-get'],
+  ['Projektübersicht', 'project-get'],
+  ['project profile', 'project-get'],
+  ['Projektprofil lesen', 'project-get'],
+  ['project record people period', 'project-get'],
+  ['Projektakte Beteiligte', 'project-get'],
+  ['intake review', 'project-get'],
+  ['Projektaufnahme ansehen', 'project-get'],
+  ['intake questionnaire', 'project-get'],
+  ['Fragebogen der Aufnahme', 'project-get'],
+  ['what the intake reading still needs', 'project-get'],
+  ['base knowledge of the project', 'project-get'],
+  ['Rechtsgrundlage des Projekts', 'project-get'],
+  ['document findings contradictions', 'project-get'],
+  ['Widersprüche in den Dokumenten', 'project-get'],
+  ['document roles of the project', 'project-get'],
+  ['Dokumentrollen', 'project-get'],
+  ['key facts of another project', 'project-get'],
+  ['Eckdaten eines anderen Projekts', 'project-get'],
+  ['rename project', 'project-update'],
+  ['Projekt umbenennen', 'project-update'],
+  ['close project', 'project-update'],
+  ['Projekt abschließen', 'project-update'],
+  ['pause project', 'project-update'],
+  ['Projekt pausieren', 'project-update'],
+  ['set project start month', 'project-update'],
+  ['Projektbeginn setzen', 'project-update'],
+  ['set project site address', 'project-update'],
+  ['Bauplatz Adresse setzen', 'project-update'],
+  ['change profile fact', 'project-update'],
+  ['Profil ändern', 'project-update'],
+  ['replace whole profile', 'project-profile-replace'],
+  ['Profil ersetzen', 'project-profile-replace'],
+  ['generate project summary', 'project-update'],
+  ['Projektzusammenfassung erstellen', 'project-update'],
+  ['add person to project record', 'project-update'],
+  ['Person zur Projektakte hinzufügen', 'project-update'],
+  ['change person on project record', 'project-update'],
+  ['Person in der Projektakte ändern', 'project-update'],
+  ['erase person from project record', 'project-update'],
+  ['Person aus der Projektakte löschen', 'project-update'],
+  ['confirm base knowledge', 'project-update'],
+  ['Rechtsgrundlage bestätigen', 'project-update'],
+  ['delete project', 'project-update'],
+  ['Projekt löschen', 'project-update'],
+  ['restore deleted project', 'project-update'],
+  ['Projekt wiederherstellen', 'project-update'],
+  ['create project', 'project-create'],
+  ['Projekt anlegen', 'project-create'],
+  ['building class', 'project-check'],
+  ['Gebäudeklasse ermitteln', 'project-check'],
+  ['check intake answers for contradictions', 'project-check'],
+  ['Widersprüche prüfen', 'project-check'],
+  ['propose cleanup of documents', 'project-check'],
+  ['Projekt aufräumen', 'project-check'],
+  ['start intake reading', 'project-intake-change'],
+  ['Projektaufnahme starten', 'project-intake-change'],
+  ['decide intake suggestions', 'project-intake-change'],
+  ['Vorschläge der Aufnahme bestätigen', 'project-intake-change'],
+  ['add building to project', 'project-intake-change'],
+  ['Gebäude hinzufügen', 'project-intake-change'],
+  ['finish intake', 'project-intake-change'],
+  ['Aufnahme abschließen', 'project-intake-change'],
+  ['record intake reading values', 'project-intake-change'],
+  ['withdraw intake reading values', 'project-intake-change'],
+  ['project-rename', 'project-update'],
+  ['project-base-get', 'project-get'],
+  ['project-intake-start', 'project-intake-change'],
+  ['classification-evaluate', 'project-check'],
+  ['move several documents and folders at once', 'file-run-start'],
+  ['mehrere Dateien in einen Ordner verschieben', 'file-run-start'],
+  ['copy documents to another project', 'file-run-start'],
+  ['Dokumente in ein anderes Projekt kopieren', 'file-run-start'],
+  ['delete several documents at once', 'file-run-start'],
+  ['mehrere Dokumente auf einmal löschen', 'file-run-start'],
+  ['empty the bin', 'file-run-start'],
+  ['Papierkorb leeren', 'file-run-start'],
+  ['restore several folders from the bin', 'file-run-start'],
+  ['mehrere Ordner aus dem Papierkorb wiederherstellen', 'file-run-start'],
+  ['sort loose files of the project root into folders', 'file-run-start'],
+  ['lose Dateien im Projekt in Ordner sortieren', 'file-run-start'],
+  ['sort the office shelf root', 'file-run-start'],
+  ['Büroablage sortieren', 'file-run-start'],
+  ['follow the progress of a move run', 'file-run-get'],
+  ['Fortschritt des Verschiebe-Laufs', 'file-run-get'],
+  ['copy run status', 'file-run-get'],
+  ['Status des Kopier-Laufs', 'file-run-get'],
+  ['status of the delete run', 'file-run-get'],
+  ['Fortschritt beim Löschen mehrerer Dokumente', 'file-run-get'],
+  ['progress of emptying the bin', 'file-run-get'],
+  ['Fortschritt beim Leeren des Papierkorbs', 'file-run-get'],
+  ['what did the root sort propose', 'file-run-get'],
+  ['Sortierung der Projektwurzel prüfen', 'file-run-get'],
+  ['what does the office shelf root hold', 'file-run-get'],
+  ['Büroablage-Wurzel Inhalt', 'file-run-get'],
+  ['how long do deleted files stay restorable', 'file-run-get'],
+  ['wie lange sind gelöschte Dateien wiederherstellbar', 'file-run-get'],
+  ['answer the name conflicts of a move', 'file-run-change'],
+  ['Konflikte beim Verschieben auflösen', 'file-run-change'],
+  ['resolve the name conflicts of a copy', 'file-run-change'],
+  ['Konflikte beim Kopieren lösen', 'file-run-change'],
+  ['undo a move', 'file-run-change'],
+  ['Verschieben rückgängig machen', 'file-run-change'],
+  ['undo a copy', 'file-run-change'],
+  ['Kopieren rückgängig machen', 'file-run-change'],
+  ['undo the delete of several documents', 'file-run-change'],
+  ['Löschen mehrerer Dokumente rückgängig machen', 'file-run-change'],
+  ['apply the root sort', 'file-run-change'],
+  ['Sortierung anwenden', 'file-run-change'],
+  ['cancel a root sort', 'file-run-change'],
+  ['Sortierung abbrechen', 'file-run-change'],
+  ['undo the root sort', 'file-run-change'],
+  ['Sortierung rückgängig machen', 'file-run-change'],
   ['list my conversations', 'conversation-get'],
   ['meine Unterhaltungen auflisten', 'conversation-get'],
   ['read one conversation', 'conversation-get'],
@@ -405,9 +515,40 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['IFC-Datei eines Modells herunterladen', 'bim-model-get'],
 ]
 
+const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
+  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
+  ['Räume eines Plans einlesen', 'drawing-change'],
+  ['keep detected rooms on the sheet', 'drawing-change'],
+  ['erkannte Räume übernehmen', 'drawing-change'],
+  ['correct a room outline', 'drawing-change'],
+  ['Raumumriss korrigieren', 'drawing-change'],
+  ['undo a room correction', 'drawing-change'],
+  ['Raumkorrektur rückgängig machen', 'drawing-change'],
+]
+
+const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
+  ['other projects of the office', 'project-list'],
+  ['andere Projekte des Büros', 'project-list'],
+  ['reference projects', 'project-list'],
+  ['Referenzprojekte', 'project-list'],
+]
+
 describe('search-operations for the requests agents typed', () => {
+  it.each(FOUND_BY_THE_IN_PRODUCT_AGENT)('finds %s → %s in the first three for the in-product agent', (query, wanted) => {
+    expect(topNames(query, 3, inProduct)).toContain(wanted)
+  })
+
+
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  describe('with the drawing-measure flag on', () => {
+    beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+    afterAll(() => vi.unstubAllEnvs())
+    it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
+      expect(topNames(query, 3, flagged)).toContain(wanted)
+    })
   })
 
   it('ranks the operation whose summary opens with the verb first among same-named ones', () => {
@@ -415,6 +556,7 @@ describe('search-operations for the requests agents typed', () => {
   })
 
   it('never ranks by a fragment inside a word: "to" is not in "restore"', () => {
-    expect(topNames('which OIB guidelines apply to project', 10)).not.toContain('project-restore')
+    const restore = { name: 'project-update', summary: 'Restore a deleted project', description: 'Brings the project back.' }
+    expect(operationScorer('to', [restore])(restore)).toBe(0)
   })
 })

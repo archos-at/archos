@@ -56,7 +56,7 @@ import {
   searchOperations,
 } from './discovery'
 import type { AgentOperation } from './operation'
-import { FAKE_OPERATIONS, LABEL_ROUTES } from './test-operations'
+import { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
@@ -665,15 +665,27 @@ describe('an operation with variants', () => {
     vi.mocked(callOperation).mockClear()
     const result = await callOperationTool(ctx(person), { name: 'label-change', input: { params: { id: 'doc_1' } } })
     expect(result.isError).toBe(true)
-    expect(text(result)).toContain('act: one of add, remove, lock')
+    expect(text(result)).toContain('act: one of add, remove.')
     expect(callOperation).not.toHaveBeenCalled()
   })
 
-  it('refuses a withheld value as it refuses an unknown operation, and runs nothing', async () => {
+  it('refuses a withheld value as it refuses a value that does not exist, and runs nothing', async () => {
     vi.mocked(callOperation).mockClear()
-    const result = await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'lock', params: { id: 'doc_1' } } })
-    expect(structured(result).problem).toMatchObject({ code: 'UNKNOWN_OPERATION', status: 404 })
+    const withheld = await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'lock', params: { id: 'doc_1' } } })
+    const unknown = await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'lack', params: { id: 'doc_1' } } })
+    expect(structured(withheld).problem).toMatchObject({ code: 'UNKNOWN_OPERATION', status: 404 })
+    expect(text(withheld).replace('"lock"', '"lack"')).toBe(text(unknown))
+    expect(text(withheld)).toContain('act: one of add, remove.')
     expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('names no withheld value in the outline, the tools-mode schema or a wrong variant', () => {
+    const outline = structured(describeOperation(ctx(person), { name: 'label-change' }))
+    expect(JSON.stringify(outline.inputSchema)).not.toContain('lock')
+    expect((outline.inputSchema as { properties: { act: { enum: string[] } } }).properties.act.enum).toEqual(['add', 'remove'])
+    expect(text(describeOperation(ctx(person), { name: 'label-change', variant: 'lock' }))).toContain('one of add, remove, not "lock"')
+    expect(JSON.stringify(inputSchemaOf(LABEL_CHANGE, ['add', 'remove', 'lock']))).toContain('lock')
+    expect(JSON.stringify(inputSchemaOf(LABEL_CHANGE, ['add', 'remove']))).not.toContain('lock')
   })
 
   it('records the call under the operation and its variant', async () => {

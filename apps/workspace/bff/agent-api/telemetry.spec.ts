@@ -37,7 +37,7 @@ describe('agent_operation_called', () => {
   })
 
   test('leaves an operation without variants as it is', () => {
-    call('project-list')
-    expect(vi.mocked(captureServer).mock.calls.at(-1)?.[0].properties).toMatchObject({ operation: 'project-list', variant: null })
+    call('project-create')
+    expect(vi.mocked(captureServer).mock.calls.at(-1)?.[0].properties).toMatchObject({ operation: 'project-create', variant: null })
   })
 })

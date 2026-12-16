@@ -20,27 +20,24 @@ const AGENT_ASK = MERGED_ROUTES['agent-ask']
 const FEEDBACK_GET = MERGED_ROUTES['feedback-get']
 const FEEDBACK_CHANGE = MERGED_ROUTES['feedback-change']
 
-const ONE_VALUE = 'describe-operation with `variant` shows one value’s input.'
-
 const CONVERSATION_ID = '`params.id` is a conversation id (`s_` plus a UUID with underscores) from `view: list`'
 
 export const conversationGet = mergeOperations({
   name: 'conversation-get',
   domain: 'conversations',
-  summary: 'Read conversations (chats): the list, one, its messages, what an answer read or changed, its files, drafts and votes',
+  summary: 'Read conversations (chats): the list, one, its messages, which projects and folders an answer read and what it changed, its files, drafts and votes',
   description:
     `The conversations (Chats, Unterhaltungen) the person may open. ${CONVERSATION_ID}; \`params.messageId\` from ` +
     '`view: messages`. `view`: `list` their own and shared ones, most recently active first, narrowed by project and ' +
     'paged; `one` (the default) one conversation’s title, project, visibility, when the agent answers and ' +
     'the person’s role; `messages` its newest messages, earlier ones by cursor, with citations, steps or metadata on ' +
-    'request; `answer-trail` per answer the projects and folders it read; `message-changes` what one answer changed, ' +
+    'request; `answer-trail` per answer the projects and folders it read; `message-changes` what one answer (Antwort) changed, ' +
     'each with the id its undo takes; `message-export` one answer as a Word file; `awaiting` the colleagues it waits ' +
     'on (open mentions); `files` the files attached to it (`query.conversationId`); `draft` a draft the agent' +
     ' wrote and has not filed, by the `path` its card names, `draft-bytes` that file’s bytes, `draft-pdf` a Word, ' +
     'Excel or PowerPoint draft as a PDF; `votes` the person’s own votes on its answers (`query.conversationId`). ' +
     'Start, rename or delete with conversation-change; write messages, votes and drafts with ' +
-    'conversation-message-change. ' +
-    ONE_VALUE,
+    'conversation-message-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -72,8 +69,7 @@ export const conversationChange = mergeOperations({
     '`release-mention` lets a thread carry on without the colleague it waits on (`params.requestId` from ' +
     'conversation-get `view: awaiting`); `delete` deletes one with its messages for everyone, for good; ' +
     '`delete-all` deletes every chat the person started on one side (personal, or one project), for good, keeping ' +
-    'held ones. Messages and votes: conversation-message-change. ' +
-    ONE_VALUE,
+    'held ones. Messages and votes: conversation-message-change.',
   discriminator: 'act',
   variants: {
     create: route(CONVERSATION_CHANGE.create),
@@ -99,8 +95,7 @@ export const conversationMessageChange = mergeOperations({
     'replaces it; `vote-retract` takes the vote back; `draft-file` files a draft (`path` from its card) into the ' +
     'project at once, or updates what was filed from it; `draft-delete` removes a draft, what was filed from it ' +
     'stays; `attachment-remove` deletes a file attached to the conversation, for good (`params.id`, its document id ' +
-    'from conversation-get `view: files`). Read them with conversation-get. ' +
-    ONE_VALUE,
+    'from conversation-get `view: files`). Read them with conversation-get.',
   discriminator: 'act',
   variants: {
     add: route(MESSAGE_CHANGE.add),
@@ -124,8 +119,7 @@ export const agentAsk = mergeOperations({
     'place on a page with `focus`, or follows up an earlier ask with its `conversationId`; it waits for the answer ' +
     'and answers "completed", or "submitted"/"working" with the ask id to read with agent-ask-get at once. `cancel` ' +
     'stops an ask still "submitted" or "working" (`params.id`, the ask id); what it wrote stays. Uses the ' +
-    'organization’s model budget. ' +
-    ONE_VALUE,
+    'organization’s model budget.',
   discriminator: 'act',
   defaultValue: 'ask',
   variants: {
@@ -144,8 +138,7 @@ export const feedbackGet = mergeOperations({
     'replied since they last read; `office` every report of the organization with its reporter (needs ' +
     '`org:settings:manage`); `thread` one report’s conversation with the team, oldest first (`params.reportId` from ' +
     'either list). `resolved` is done, any other status an active case. Pages by `nextCursor`. Send or answer with ' +
-    'feedback-change; a vote on an answer is conversation-message-change. ' +
-    ONE_VALUE,
+    'feedback-change; a vote on an answer is conversation-message-change.',
   discriminator: 'view',
   defaultValue: 'mine',
   variants: {
@@ -163,8 +156,7 @@ export const feedbackChange = mergeOperations({
     '`act`: `report` sends a bug report, idea, praise or question to the product team and opens a ' +
     'ticket; `reply` posts the person’s answer on one of their own reports (`params.reportId` from feedback-get), ' +
     'refused (409) when it has no ticket to answer on. Not an answer vote: that is conversation-message-change ' +
-    '`act: vote`. ' +
-    ONE_VALUE,
+    '`act: vote`.',
   discriminator: 'act',
   variants: {
     report: route(FEEDBACK_CHANGE.report),

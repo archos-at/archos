@@ -31,7 +31,6 @@ export const folderList = mergeOperations({
     'folder with folder-change `act: restore`, a binned document with document-restore.',
   discriminator: 'view',
   defaultValue: 'folders',
-  onShelf: true,
   variants: {
     folders: {
       summary: 'The shelf’s folder tree, with ids, paths and access',
@@ -54,9 +53,8 @@ export const folderChange = mergeOperations({
     'safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves ' +
     'a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; ' +
     '`restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ' +
-    'ids come from folder-list. describe-operation with `variant` shows one act’s input.',
+    'ids come from folder-list.',
   discriminator: 'act',
-  onShelf: true,
   variants: {
     create: {
       summary: 'Create one folder under parentId',

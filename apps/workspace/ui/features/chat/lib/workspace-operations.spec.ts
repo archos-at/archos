@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
-import { findDoorOperation } from '@/lib/agent-api/catalog'
+import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
@@ -33,7 +33,7 @@ const round = (...actions: StoredAction[]): WorkRound => ({
 
 describe('the wording of a workspace operation', () => {
   test.each(Object.keys(OPERATION_WORDING))('%s is an operation of the catalog', (name) => {
-    expect(findDoorOperation(name)?.name).toBe(name)
+    expect((findOperation(name) ?? findDoorOperation(name))?.name).toBe(name)
   })
 
   test.each(['de', 'en'] as const)('%s has words for every operation it names', (locale) => {
@@ -55,6 +55,7 @@ describe('a workspace step says what it does', () => {
     expect(workPartsText(workParts(tEn, call('annotation-list')))).toBe('Reads the annotations')
     expect(workPartsText(workParts(tEn, call('issue-get')))).toBe('Reads the annotations')
     expect(workPartsText(workParts(tDe, call('memory-get')))).toBe('Liest die Notizen')
+    expect(workPartsText(workParts(tEn, call('issue-import')))).toBe('Sets annotations')
     expect(workPartsText(workParts(tDe, call('bim-model-query')))).toBe('Fragt das Gebäudemodell ab')
   })
 

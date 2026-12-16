@@ -27,11 +27,13 @@ export const MERGED_ROUTES = {
     edit: 'document-version-content-replace',
     submit: 'document-version-submit',
     withdraw: 'document-version-withdraw',
+    publish: 'document-version-publish',
+    discard: 'document-version-discard',
+  },
+  'document-version-decide': {
     approve: 'document-version-approve',
     reject: 'document-version-reject',
     'request-changes': 'document-version-request-changes',
-    publish: 'document-version-publish',
-    discard: 'document-version-discard',
   },
   'document-revision-get': {
     list: 'document-revision-list',
@@ -50,30 +52,33 @@ export const MERGED_ROUTES = {
     list: 'annotation-list',
     'project-list': 'project-annotation-list',
     one: 'annotation-get',
+    recheck: 'annotation-recheck',
+    'site-photo-check': 'site-photo-check-get',
+    'answer-draft': 'answer-annotation-draft',
+    'unread-anchors': 'inbox-unread-anchor-list',
+  },
+  'issue-file-get': {
     photo: 'annotation-photo-get',
     viewpoint: 'annotation-viewpoint-get',
     'viewpoint-snapshot': 'annotation-viewpoint-snapshot-get',
     export: 'document-annotations-export',
     'project-export': 'project-annotations-export',
     bcf: 'model-marks-bcf-export',
-    recheck: 'annotation-recheck',
-    'site-photo-check': 'site-photo-check-get',
-    'answer-draft': 'answer-annotation-draft',
-    'unread-anchors': 'inbox-unread-anchor-list',
   },
   'issue-change': {
-    create: 'annotation-create',
-    'create-many': 'annotation-batch-create',
     update: 'annotation-update',
     delete: 'annotation-delete',
     'set-aside': 'annotation-set-aside',
     'set-aside-undo': 'annotation-set-aside-undo',
     remind: 'annotation-remind',
     'send-done': 'annotation-send-done',
-    'import-bcf': 'model-marks-bcf-import',
     'site-photo-check': 'site-photo-check',
     'site-photo-decide': 'site-photo-proposal-decide',
-    'from-answer': 'answer-annotation-create',
+  },
+  'issue-import': {
+    list: 'annotation-batch-create',
+    bcf: 'model-marks-bcf-import',
+    answer: 'answer-annotation-create',
   },
   'issue-comment-change': {
     add: 'annotation-reply-create',
@@ -90,8 +95,6 @@ export const MERGED_ROUTES = {
     'minutes-draft': 'review-minutes-draft-get',
     minutes: 'review-minutes-get',
     'minutes-bcf': 'review-minutes-bcf',
-    'bim-checks': 'bim-check-list',
-    'bim-checks-export': 'bim-checks-export',
   },
   'review-change': {
     start: 'drawing-review-start',
@@ -101,16 +104,95 @@ export const MERGED_ROUTES = {
     'meeting-change': 'review-meeting-change',
     'meeting-record': 'review-meeting-record',
     'minutes-save': 'review-minutes-save',
-    'bim-check-confirm': 'bim-check-confirm',
-    'bim-check-withdraw': 'bim-check-withdraw',
+  },
+  'bim-check-get': {
+    list: 'bim-check-list',
+    export: 'bim-checks-export',
+  },
+  'bim-check-change': {
+    confirm: 'bim-check-confirm',
+    withdraw: 'bim-check-withdraw',
   },
   'drawing-change': {
     'rooms-read': 'document-rooms-read',
     'rooms-keep': 'document-rooms-keep',
     'room-correct': 'document-room-update',
     'room-revert': 'document-room-correction-revert',
-    calibrate: 'drawing-calibration-set',
-    'calibration-withdraw': 'drawing-calibration-withdraw',
+  },
+  'drawing-calibration-change': {
+    set: 'drawing-calibration-set',
+    withdraw: 'drawing-calibration-withdraw',
+  },
+  'project-list': {
+    projects: 'project-list',
+    'same-address': 'project-same-address-list',
+    'other-projects': 'cross-project-projects',
+  },
+  'project-get': {
+    row: 'project-get',
+    overview: 'project-overview-get',
+    profile: 'project-profile-get',
+    record: 'project-record-get',
+    intake: 'project-intake-get',
+    'intake-definition': 'project-intake-definition-get',
+    'intake-needs': 'project-intake-reading-needs',
+    base: 'project-base-get',
+    findings: 'project-document-findings',
+    'document-roles': 'document-role-list',
+    brief: 'cross-project-brief',
+  },
+  'project-update': {
+    name: 'project-rename',
+    status: 'project-status-set',
+    'start-month': 'project-period-set',
+    site: 'project-site-set',
+    'profile-patch': 'project-profile-patch',
+    summary: 'project-summary-generate',
+    'person-add': 'project-person-add',
+    'person-change': 'project-person-update',
+    'person-erase': 'project-person-delete',
+    'base-confirm': 'project-base-confirm',
+    delete: 'project-delete',
+    restore: 'project-restore',
+  },
+  'project-check': {
+    classification: 'classification-evaluate',
+    consistency: 'project-consistency-check',
+    cleanup: 'project-cleanup-propose',
+  },
+  'project-intake-change': {
+    start: 'project-intake-start',
+    decide: 'project-intake-decide',
+    building: 'project-intake-building',
+    complete: 'project-intake-complete',
+    'reading-record': 'project-intake-reading-record',
+    'reading-withdraw': 'project-intake-reading-withdraw',
+  },
+  'file-run-start': {
+    move: 'document-move-run-start',
+    copy: 'document-copy-run-start',
+    bin: 'document-bin-run-start',
+    'bin-entries': 'bin-entry-run-start',
+    'root-sort': { project: 'project-root-sort-start', office: 'office-shelf-root-sort-start' },
+  },
+  'file-run-get': {
+    move: 'document-move-run-get',
+    copy: 'document-copy-run-get',
+    bin: 'document-bin-run-get',
+    'bin-entries': 'bin-entry-run-get',
+    'root-sort': 'root-sort-run-get',
+    'shelf-root': { project: 'project-root-sort-get', office: 'office-shelf-root-sort-get' },
+    'bin-terms': 'document-bin-terms-get',
+  },
+  'file-run-change': {
+    'resolve-move': 'document-move-run-resolve',
+    'undo-move': 'document-move-run-undo',
+    'resolve-copy': 'document-copy-run-resolve',
+    'undo-copy': 'document-copy-run-undo',
+    'undo-bin': 'document-bin-run-restore',
+    'apply-root-sort': 'root-sort-run-apply',
+    'cancel-root-sort': 'root-sort-run-cancel',
+    'undo-root-sort': 'root-sort-run-undo',
   },
   'conversation-get': {
     list: 'conversation-list',
@@ -266,6 +348,7 @@ export const MERGED_ROUTES = {
 
 const OF_ROUTE = new Map<string, VariantOfRoute>()
 const ROUTES_OF = new Map<string, string[]>()
+const ROUTES_OF_KEY = new Map<string, string[]>()
 
 for (const [operation, variants] of Object.entries(MERGED_ROUTES)) {
   const routes: string[] = []
@@ -282,6 +365,7 @@ for (const [operation, variants] of Object.entries(MERGED_ROUTES)) {
       OF_ROUTE.set(route, of)
       routes.push(route)
     }
+    ROUTES_OF_KEY.set(variantKey(operation, variant), entries.map(([route]) => route))
   }
   ROUTES_OF.set(operation, routes)
 }
@@ -303,11 +387,6 @@ export function isVariantRoute(name: string): boolean {
   return OF_ROUTE.has(name)
 }
 
-const ROUTE_NAMES: Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>> = MERGED_ROUTES
-
 export function routeNamesOfRow(row: string): readonly string[] {
-  const [operation = '', variant] = row.split('#')
-  const names = variant === undefined ? undefined : ROUTE_NAMES[operation]?.[variant]
-  if (names === undefined) return [row]
-  return typeof names === 'string' ? [names] : [names.project, names.office]
+  return ROUTES_OF_KEY.get(row) ?? [row]
 }

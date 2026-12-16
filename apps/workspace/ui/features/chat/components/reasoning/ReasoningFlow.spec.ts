@@ -9,6 +9,7 @@ import type { ReasoningFlowProps } from './flow/reasoning-flow-props'
 import type { CitedDocument } from '../../lib/citations'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
+import type { FileWork } from '../../lib/file-work'
 import { storedStep } from '@/test-utils/wire-v2-steps'
 import { createTranslator } from '@/i18n/translate'
 import type { Translator } from '@/i18n'
@@ -18,28 +19,67 @@ import {
   base,
   card,
   columnCards,
-  columnToColumnEdges,
+  columnEdges,
   de,
   en,
   fanSlots,
-  framingHandles,
+  spine,
   retrievalStep,
   t,
   toolHit,
 } from './flow/reasoning-flow.fixtures'
 
+const madeFile: FileWork = {
+  key: 'file:a',
+  file: 'Raumbuch.xlsx',
+  format: 'excel',
+  outcome: 'made',
+  phases: [{ kind: 'make', state: 'done', attempts: 1 }],
+  steps: 1,
+  attempts: 1,
+  documents: [],
+}
+
+describe('buildGraph — the files and calculations the turn made are a step on the spine', () => {
+  test('after the searches, numbered on from them, and before the Basis', () => {
+    const steps = [
+      retrievalStep(0, 'OIB 2'),
+      toolHit('oib', 'a', 0),
+      retrievalStep(1, 'Grundriss'),
+      toolHit('plan', 'b', 1),
+    ]
+    const g = buildGraph(
+      { ...base, steps, answerConfidence: 'high', works: [madeFile] },
+      t,
+      planFan(DESKTOP_W, 2),
+      [card('a'), card('b')]
+    )
+    expect(spine(g)).toEqual([
+      ['framing', 'round-0'],
+      ['round-0', 'round-1'],
+      ['round-1', 'files'],
+      ['files', 'findings'],
+    ])
+    expect(g.rows.at(-2)).toEqual(['files'])
+    expect(g.nodes.find((n) => n.id === 'files')!.data).toMatchObject({ step: 3, works: [madeFile] })
+  })
+
+  test('a turn that only made a file is that one step, without the question above it', () => {
+    const g = buildGraph({ ...base, works: [madeFile] }, t, planFan(DESKTOP_W, 0), [])
+    expect(g.rows).toEqual([['files']])
+    expect(g.edges).toEqual([])
+    expect(g.nodes.find((n) => n.id === 'files')!.data).toMatchObject({ step: 1 })
+  })
+})
+
 describe('buildGraph — parallel wiring (P1-4)', () => {
-  test('framing fans out to every column, each column converges — never a chain', () => {
+  test('the spine runs from the question to the Basis; the documents stand beside it, side by side', () => {
     const cards = [card('a'), card('b'), card('c')]
     const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(DESKTOP_W, 3), cards)
 
     expect(columnCards(g)).toEqual([['a'], ['b'], ['c']])
-    expect(framingHandles(g)).toEqual(['c-bottom'])
-    for (const cid of ['col-0', 'col-1', 'col-2']) {
-      expect(g.edges).toContainEqual(expect.objectContaining({ source: 'framing', target: cid }))
-      expect(g.edges).toContainEqual(expect.objectContaining({ source: cid, target: 'findings' }))
-    }
-    expect(columnToColumnEdges(g)).toHaveLength(0)
+    expect(spine(g)).toEqual([['framing', 'findings']])
+    expect(columnEdges(g)).toHaveLength(0)
   })
 
   test('each checkpoint hangs the files THAT fetch returned', () => {
@@ -64,10 +104,11 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       'r1-col-0',
       'findings',
     ])
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-0', target: 'r0-col-0' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'r0-col-0', target: 'round-1' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'round-1', target: 'r1-col-0' }))
-    expect(g.edges).toContainEqual(expect.objectContaining({ source: 'r1-col-0', target: 'findings' }))
+    expect(spine(g)).toEqual([
+      ['framing', 'round-0'],
+      ['round-0', 'round-1'],
+      ['round-1', 'findings'],
+    ])
     const round0 = g.nodes.find((n) => n.id === 'round-0')!.data as { actions: string[] }
     const round1 = g.nodes.find((n) => n.id === 'round-1')!.data as { text: string; actions: string[] }
     expect(round0.actions).toEqual(['thinking.stepName.corpus'])
@@ -187,37 +228,28 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
     expect(layer(0).label).not.toEqual(layer(1).label)
   })
 
-  test('stacked columns keep exactly two straight edges each — nothing pierces a card', () => {
+  test('stacked columns take no edge — nothing pierces a card', () => {
     const cards = Array.from({ length: 8 }, (_, i) => card(`s${i}`))
     const fan = planFan(DESKTOP_W, 8)
     const g = buildGraph({ ...base, answerConfidence: 'high' }, t, fan, cards)
 
     const columnIds = g.nodes.filter((n) => n.type === 'sourceColumn').map((n) => n.id)
     expect(columnIds.length).toBe(fan.columns.length)
-    expect(g.edges.filter((e) => e.target.startsWith('col-'))).toHaveLength(columnIds.length)
-    expect(g.edges.filter((e) => e.source.startsWith('col-'))).toHaveLength(columnIds.length)
-    expect(columnToColumnEdges(g)).toHaveLength(0)
+    expect(columnEdges(g)).toHaveLength(0)
     expect(columnCards(g).flat().sort()).toEqual(cards.map((c) => c.id).sort())
   })
 
-  test('phone: the single grouped column takes one centred edge in and one out', () => {
+  test('phone: the single grouped column stands beside the spine', () => {
     const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(PHONE_W, 2), [card('a'), card('b')])
 
     expect(g.nodes.map((n) => n.id)).toEqual(['framing', 'col-0', 'findings'])
     expect((g.nodes.find((n) => n.id === 'col-0')!.data as unknown as { grouped: boolean }).grouped).toBe(true)
-    expect(framingHandles(g)).toEqual(['c-bottom'])
-    expect(g.edges).toHaveLength(2)
-    expect(g.edges).toContainEqual(
-      expect.objectContaining({ source: 'framing', sourceHandle: 'c-bottom', target: 'col-0', targetHandle: 'in' })
-    )
-    expect(g.edges).toContainEqual(
-      expect.objectContaining({ source: 'col-0', sourceHandle: 'out', target: 'findings', targetHandle: 'c-top' })
-    )
+    expect(spine(g)).toEqual([['framing', 'findings']])
     expect(g.rows).toEqual([['framing'], ['col-0'], ['findings']])
   })
 })
 
-describe('the live frontier: only the connectors into the newest row march', () => {
+describe('the live frontier: only the spine into the newest row marches', () => {
   const liveSpine = (): ReasoningFlowProps => ({
     ...base,
     live: true,

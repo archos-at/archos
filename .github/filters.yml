@@ -81,6 +81,8 @@ backend:
   # tests/test_product_name_parity.py's rename drill runs packages/brand/sync.mjs,
   # which compiles the brand default's design system with this package.
   - 'packages/document-design/**'
+  # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
+  - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
   - '.github/filters.yml'
   - 'apps/code-runner/README.md'
@@ -163,7 +165,6 @@ backend:
   - 'apps/workspace/tests/fixtures/run-ledger.schema.json'
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
-  - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'

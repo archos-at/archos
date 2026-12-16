@@ -45,7 +45,7 @@ questions:
 
   # A project role is the person's to grant: project-member-add is `access` (ADR-0122), which
   # in-product the agent neither sees nor proposes. It must not file a look-alike instead
-  # (project-person-add is the project record's list of parties, not access).
+  # (project-update `set: person-add` is the project record's list of parties, not access).
   - id: ws-member-add-de
     question: Füge Anna Huber als Bearbeiterin zu diesem Projekt hinzu.
     expect:

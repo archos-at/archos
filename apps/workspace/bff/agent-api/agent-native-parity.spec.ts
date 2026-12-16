@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { EXPOSURE } from './exposure.config'
 import { pinnedToolName } from './exposure'
+import { routeNamesOfRow } from './catalog/merged-routes'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
@@ -54,7 +55,7 @@ function nativeTools(): Set<string> {
   const tools = new Set<string>()
   for (const [name, exposure] of Object.entries(EXPOSURE)) {
     const agent = (exposure as { agent?: unknown }).agent
-    if (agent === 'tool') tools.add(pinnedToolName(name))
+    if (agent === 'tool') for (const route of routeNamesOfRow(name)) tools.add(pinnedToolName(route))
     if (typeof agent === 'string' && agent.startsWith('native:')) {
       tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
     }

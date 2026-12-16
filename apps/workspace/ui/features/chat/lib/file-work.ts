@@ -293,6 +293,12 @@ export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): F
   })
 }
 
+export const fileWorkHeading = (works: readonly FileWork[]): 'both' | 'files' | 'calculations' => {
+  const files = works.some((work) => work.file)
+  const calculations = works.some((work) => !work.file)
+  return files && calculations ? 'both' : files ? 'files' : 'calculations'
+}
+
 export const hasFileWork = (steps: readonly StoredThinkingStep[]): boolean => steps.some(isFileRun)
 
 export const fileDisplayName = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
