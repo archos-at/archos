@@ -959,6 +959,14 @@
         "Diagramm ablegen"
       ]
     },
+    "document-upload#draft": {
+      "en": [
+        "replace the file of a draft version"
+      ],
+      "de": [
+        "Datei eines Entwurfs ersetzen"
+      ]
+    },
     "document-upload#edition": {
       "en": [
         "upload a newer edition of a base-knowledge entry"
