@@ -3652,6 +3652,10 @@
     "de": "Höhen und andere Werte, die auf einer Zeichnung eingetragen sind, etwa eine Raumhöhe in einem Schnitt, werden nach dem Upload nun auch in den Dokument-Fakten berücksichtigt. Bisher wurden diese Werte zwar ausgelesen, aber nicht gespeichert, sodass dort nur Angaben aus den Textseiten aufschienen."
   },
   {
+    "en": "Heights, cut levels and quantities that round to zero now read 0,00 instead of -0,00.",
+    "de": "Höhen, Schnittebenen und Mengen, die auf null gerundet werden, werden jetzt mit 0,00 statt -0,00 angezeigt."
+  },
+  {
     "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
     "de": "Treffer, die nur etwas Ähnliches aussagen, erscheinen jetzt zuletzt unter „Nur sinngemäß ähnlich“, und die Anzahl weist sie separat aus. Wenn keine Datei eines bestimmten Typs vorhanden ist, weist die Suche in klaren Worten darauf hin."
   },
