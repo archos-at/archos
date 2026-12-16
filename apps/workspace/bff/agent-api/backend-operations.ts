@@ -134,21 +134,18 @@ const ENTRIES = [
     summary: 'Read the exact text of one passage, page or outline of a named document, such as a building-law clause',
     description:
       'Open a document you can already name. `document` alone returns its outline: the opening passage and a list of its ' +
-      'top-level clauses with their pages. `document` with `page` returns exactly that passage; with `clause` (a clause number ' +
-      'such as `3.5`, a table caption, or the clause label a hit printed) it returns that clause with its subclauses (`3.5` ' +
-      'brings `3.5.1`, `3.5.2` and the rest) as far as the answer budget reaches, and names the ones it left out. ' +
-      '`pages` (a range such as `4-6`, at most 30 pages) ' +
+      'top-level clauses with their pages. `document` with `page` returns exactly that passage; with `clause` (a number such as ' +
+      '`3.5`, a table caption, or the label a hit printed) it returns that clause with its subclauses as far as the answer budget ' +
+      'reaches, and names those it left out. `pages` (a range such as `4-6`, at most 30 pages) ' +
       'returns those pages in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that ' +
       'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. With the page count from ' +
       'files-list, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
-      '`document` exactly as files-list or a previous hit printed it (a file name or a display title); a title that names an ' +
-      'edition (`<work>, Ausgabe Mai 2023`) also answers to the work’s name alone, and a name several documents share is refused with each one’s ' +
-      'title and Document-ID to pass back. Call it when you know which ' +
+      '`document` exactly as files-list or a previous hit printed it (a file name or a display title; a title with an edition ' +
+      'also answers to the work’s name alone, and a name that two works share is refused with each candidate). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
       'Returns passages in document order, each with its ' +
       'source, citation key (quote it verbatim), document type, clause and page; `structuredContent.sources` holds the same ' +
-      'passages as records, as law-lookup answers them (citation, title, locus, page, documentId and the version read: ' +
-      '`versionId` or `contentHash`, `versionDate`). An outline is an index, not evidence. An unknown ' +
+      'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
       'call knowledge-search.',
     needsProject: true,
