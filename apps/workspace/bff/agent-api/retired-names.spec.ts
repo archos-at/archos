@@ -12,7 +12,7 @@ vi.mock('./dispatch', async (importOriginal) => ({
 import { MERGED_OPERATIONS, variantOfRoute } from './catalog'
 import { describeOperation, runOperation } from './discovery'
 import { callOperation } from './dispatch'
-import { routesOf } from './operation'
+import { type MergedOperation, type VariantRoutes, routesOf } from './operation'
 import { findCallableOperation, findVisibleOperation, isRetiredName, retiredNameRefusal, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
@@ -31,9 +31,11 @@ const session = {
 }
 const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 
+const routesAt = (op: MergedOperation, value: string) => routesOf((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!)
+
 const shown = MERGED_OPERATIONS.flatMap((op) =>
   visibleVariants(agent, op).flatMap((value) =>
-    routesOf(op.variants[value]!)
+    routesAt(op, value)
       .filter((route) => route.name !== op.name)
       .map((route) => ({ route: route.name, op, value })),
   ),
@@ -41,7 +43,7 @@ const shown = MERGED_OPERATIONS.flatMap((op) =>
 const hidden = MERGED_OPERATIONS.flatMap((op) =>
   Object.keys(op.variants)
     .filter((value) => !visibleVariants(agent, op).includes(value))
-    .flatMap((value) => routesOf(op.variants[value]!).map((route) => route.name))
+    .flatMap((value) => routesAt(op, value).map((route) => route.name))
     .filter((route) => route !== op.name),
 )
 
