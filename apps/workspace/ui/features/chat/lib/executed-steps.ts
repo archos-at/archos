@@ -90,8 +90,8 @@ const ESTATE_LABEL_KEYS: Record<string, string> = {
 const OWN_FILE_LABEL_KEYS: Readonly<Record<string, string | undefined>> = {
   drafts: 'draft',
   skills: undefined,
-  results: 'results',
-  history: 'history',
+  results: undefined,
+  history: undefined,
 }
 
 const toolLabelKey = (tool: string, mount: unknown): string | undefined => {

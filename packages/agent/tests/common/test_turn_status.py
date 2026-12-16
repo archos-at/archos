@@ -196,6 +196,19 @@ class TestRetrieval:
         retrieval_status.emit_retrieval(None, round_index=2)
         assert steps == []
 
+    @pytest.mark.parametrize(
+        "call",
+        [
+            {"name": "read_file", "args": {"file_path": "/large_tool_results/call_xI9w", "limit": 125}},
+            {"name": "grep", "args": {"pattern": "Treppe", "path": "/large_tool_results/"}},
+            {"name": "ls", "args": {"path": "/large_tool_results/"}},
+            {"name": "read_file", "args": {"file_path": "/conversation_history/thread.md"}},
+        ],
+    )
+    def test_reading_back_a_set_aside_result_or_the_history_says_nothing(self, steps, call) -> None:
+        retrieval_status.emit_retrieval([call], round_index=0)
+        assert steps == []
+
     def test_the_skills_root_is_the_skills_packages(self) -> None:
         from agent.skills import SKILLS_ROOT
 
@@ -497,10 +510,6 @@ def _every_live_payload(steps) -> list:
     _every_file_run()
     deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
     retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
-    offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": offloaded}], round_index=21)
-    earlier = {"file_path": "/conversation_history/thread.md", "offset": 0}
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": earlier}], round_index=22)
     retrieval_status.emit_retrieval_requery(query_count=2)
     retrieval_status.emit_citation_check(source_count=3)
     retrieval_status.emit_answer_repair(quotes=1)

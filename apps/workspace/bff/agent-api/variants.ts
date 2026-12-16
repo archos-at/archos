@@ -12,6 +12,7 @@ import {
   isShelfRoutes,
   shelvesOf,
 } from './operation'
+import { SHELF_WORD, applyShelfWord, shelfChoices, shelfRefusalText } from './shelf-word'
 
 export interface RoutedCall {
   readonly op: AgentOperation
@@ -92,20 +93,15 @@ function targetOf(route: AgentOperation): string {
   return params.length > 0 ? `; it names what it acts on by ${params.join(' and ')}` : ''
 }
 
-function shelfChoices(routes: ShelfRoutes): string {
-  const personal = routes.personal ? `, "${PERSONAL_SHELF}" for the caller’s own shelf` : ''
-  return `"${OFFICE_SHELF}" for the office shelf${personal}, or a project id from project-list`
-}
-
 function shelfRefusal(op: MergedOperation, variant: string): string {
   const which = `${op.name} with ${op.discriminator} ${variant}`
   const routes = op.variants[variant] as VariantRoutes
-  if (isShelfRoutes(routes)) return `${which} needs shelf: ${shelfChoices(routes)}.`
+  if (isShelfRoutes(routes)) return shelfRefusalText(which, undefined, routes.personal !== undefined)
   return `${which} takes no shelf: leave it out${targetOf(routes)}. ${whereInputIs(op, variant)}`
 }
 
 function noPersonalShelf(op: MergedOperation, variant: string, routes: ShelfRoutes): string {
-  return `${op.name} with ${op.discriminator} ${variant} has no "${PERSONAL_SHELF}" shelf: name ${shelfChoices(routes)}.`
+  return `${op.name} with ${op.discriminator} ${variant} has no "${PERSONAL_SHELF}" shelf: name ${shelfChoices(routes.personal !== undefined)}.`
 }
 
 function shelfOf(input: OperationInput): string | undefined {
@@ -123,18 +119,25 @@ function routeInput(input: OperationInput, params: Record<string, string> | unde
   }
 }
 
+function withShelfWord(routed: RoutedCall, given: OperationInput, subject: string): RoutedCall | CallRefusal {
+  const selector = routed.op.shelfSelector
+  if (!selector) return routed
+  const applied = applyShelfWord(subject, routed.input, selector, fieldOf(given, SHELF_WORD))
+  return 'refusal' in applied ? applied : { ...routed, input: applied }
+}
+
 export function routeCall(
   op: DoorOperation,
   input: OperationInput,
   shows: ShownValue = EVERY_VALUE,
 ): RoutedCall | CallRefusal {
-  if (!isMerged(op)) return { op, input }
+  if (!isMerged(op)) return withShelfWord({ op, input }, input, op.name)
   const variant = valueOf(op, input, shows)
   if (variant === undefined) return valueRefusal(op, input, shows)
   const routes = op.variants[variant] as VariantRoutes
   if (!isShelfRoutes(routes)) {
-    if (fieldOf(input, 'shelf') !== undefined) return { refusal: shelfRefusal(op, variant) }
-    return { op: routes, input: routeInput(input, input.params), variant }
+    if (fieldOf(input, SHELF_WORD) !== undefined && !routes.shelfSelector) return { refusal: shelfRefusal(op, variant) }
+    return withShelfWord({ op: routes, input: routeInput(input, input.params), variant }, input, `${op.name} with ${op.discriminator} ${variant}`)
   }
   const shelf = shelfOf(input)
   if (!shelf) return { refusal: shelfRefusal(op, variant) }

@@ -1,4 +1,5 @@
 import 'server-only'
+import { shelfChoices } from './shelf-word'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ApiError } from '@/lib/api/errors'
@@ -43,6 +44,7 @@ export interface BackendOperation {
   readonly annotations: BackendAnnotations
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
+  readonly shelfWord?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
   readonly carriesEditions?: true
@@ -68,6 +70,7 @@ interface Entry {
   readonly description: string
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
+  readonly shelfWord?: true
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
@@ -98,8 +101,8 @@ const ENTRIES = [
       '`match: "regex"` is the same search with a pattern in Python syntax (case-insensitive, ' +
       '`|` is alternation; for example `MA 37/\\d{6}`); it needs one literal whole word or number it must contain (`MA ?37` has ' +
       'none), or a `folder`, `file_name` or `doc_class` to read in, and a pattern that backtracks is refused. A regex answer also ' +
-      'lists every distinct matched string with its count, files and pages. `shelf` (`project`, `office` or `base`) reads one shelf ' +
-      'only (`base` needs no `projectId`); a value outside the enum is refused; omitted, every shelf is read, the OIB corpus included, so pass `project` for whether something is in the ' +
+      'lists every distinct matched string with its count, files and pages. `shelf` reads one shelf ' +
+      'only: a project id (from project-list), `office_shelf`, `personal` or `base` (the shared corpus, no `projectId` needed); omitted, every shelf is read, the OIB corpus included, so pass the project id for whether something is in the ' +
       'project’s own documents; an exact or regex answer states per shelf how many documents were searched and how many matched. `context` (0 to 3, exact and regex only) adds the lines around every hit as an index. ' +
       '`document_type` (a type key such as `fire_safety_concept`) and `refers_to` (a norm, a law, a plan number or a kind of ' +
       'document) narrow to the documents the reading of each upload found to be that kind or to refer to that, inside the search. ' +
@@ -115,6 +118,7 @@ const ENTRIES = [
       'citation or a file name; an empty result says how to retry.',
     needsProject: true,
     projectOptionalForBase: true,
+    shelfWord: true,
     carriesEditions: true,
     answersWithSources: true,
     answersWithRecords: true,
@@ -388,6 +392,16 @@ function withProjectId(schema: JsonSchemaObject, optional: boolean): JsonSchemaO
   }
 }
 
+const SEARCH_SHELF_SCHEMA = {
+  type: 'string',
+  minLength: 1,
+  description: `Which shelf to read: ${shelfChoices()}, or "base" for the shared building-law corpus (no projectId needed). Omitted, every shelf is read.`,
+}
+
+function withShelfSchema(schema: JsonSchemaObject): JsonSchemaObject {
+  return { ...schema, properties: { ...schema.properties, shelf: SEARCH_SHELF_SCHEMA } }
+}
+
 const STATUS_ONLY_ARGUMENTS = ['conclusion']
 
 function withoutArguments(schema: JsonSchemaObject, dropped: ReadonlySet<string>): JsonSchemaObject {
@@ -407,7 +421,8 @@ function build(entry: Entry): BackendOperation {
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
   const dropped = new Set(STATUS_ONLY_ARGUMENTS)
   const own = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
-  const inputSchema = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
+  const withDoor = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
+  const inputSchema = entry.shelfWord ? withShelfSchema(withDoor) : withDoor
   return {
     name: entry.name,
     domain: entry.domain,
@@ -420,6 +435,7 @@ function build(entry: Entry): BackendOperation {
     annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
     needsProject: entry.needsProject,
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
+    ...(entry.shelfWord ? { shelfWord: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
     ...(entry.carriesEditions ? { carriesEditions: true as const } : {}),

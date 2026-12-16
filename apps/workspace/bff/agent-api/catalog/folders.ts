@@ -217,13 +217,13 @@ export const foldersOperations = [
     links: 'document',
     summary: 'List the documents of a project or the office shelf',
     description:
-      'One page of a shelf’s documents with name, folder, author, lifecycle and version state: a project’s (`projectId`, from ' +
-      'project-list) or the office shelf’s (`scope: office_shelf`). 100 a page by default, `limit` up to 500; `folderId` (a ' +
+      'One page of a shelf’s documents with name, folder, author, lifecycle and version state, of one `shelf`. 100 a page by default, `limit` up to 500; `folderId` (a ' +
       'folder id or `root`) reads one folder level, else the whole shelf. Filter with `q`, `state`, `authoredBy`; order with ' +
       '`sort` and `dir`. Follow `nextCursor` (pass it as `cursor`) until it is null.',
     method: 'GET',
     path: '/api/documents',
     query: documentListQuerySchema,
+    shelfSelector: { in: 'query', required: true },
     load: () => import('@/app/api/documents/route'),
   },
   {

@@ -141,8 +141,13 @@ def composite_backend(
     return CompositeBackend(default=estate or _NoEstate(), routes=routes, artifacts_root=DRAFT_ROOT)
 
 
-def _off_the_estate(path: str | None) -> bool:
-    return path is not None and (is_draft_path(path) or is_skill_path(path))
+def _off_the_estate(path: str | None, backend: BackendProtocol) -> bool:
+    if path is None:
+        return False
+    if is_draft_path(path) or is_skill_path(path):
+        return True
+    routes = backend.routes if isinstance(backend, CompositeBackend) else {}
+    return any(path == root.rstrip("/") or path.startswith(root) for root in routes)
 
 
 class EstateReadFileSchema(BaseModel):
@@ -195,7 +200,7 @@ class DocumentFilesystem(FilesystemMiddleware):
             clause: str | None = None,
             conclusion: str = "",  # noqa: ARG001 - read off the call by the Herleitung, never by the read
         ) -> ToolMessage | Any:
-            if _off_the_estate(file_path):
+            if _off_the_estate(file_path, self.backend):
                 if not has_drafts and is_draft_path(file_path):
                     return _refusal("read_file", runtime, NO_DRAFTS)
                 return await stock.coroutine(
@@ -223,7 +228,7 @@ class DocumentFilesystem(FilesystemMiddleware):
         has_drafts = self._has_drafts
 
         async def ls(path: str, runtime: ToolRuntime, depth: int = 1) -> ToolMessage | Any:
-            if _off_the_estate(path):
+            if _off_the_estate(path, self.backend):
                 if not has_drafts and is_draft_path(path):
                     return _refusal("ls", runtime, NO_DRAFTS)
                 return await stock.coroutine(path=modernize_draft_path(path), runtime=runtime)
@@ -245,7 +250,7 @@ class DocumentFilesystem(FilesystemMiddleware):
         has_drafts = self._has_drafts
 
         async def glob(pattern: str, runtime: ToolRuntime, path: str | None = None) -> ToolMessage | Any:
-            if _off_the_estate(path):
+            if _off_the_estate(path, self.backend):
                 if not has_drafts and is_draft_path(path):
                     return _refusal("glob", runtime, NO_DRAFTS)
                 return await stock.coroutine(pattern=pattern, path=modernize_draft_path(path), runtime=runtime)
@@ -278,7 +283,7 @@ class DocumentFilesystem(FilesystemMiddleware):
             context: int = 0,
             conclusion: str = "",  # noqa: ARG001 - read off the call by the Herleitung, never by the search
         ) -> ToolMessage | Any:
-            if _off_the_estate(path):
+            if _off_the_estate(path, self.backend):
                 if not has_drafts and is_draft_path(path):
                     return _refusal("grep", runtime, NO_DRAFTS)
                 return await stock.coroutine(
