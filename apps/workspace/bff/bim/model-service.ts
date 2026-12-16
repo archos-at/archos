@@ -111,13 +111,15 @@ async function modelListReader(session: AuthorizedSession, projectId: string): P
 
 export async function listAccessibleModels(
   session: AuthorizedSession,
-  projectId: string
+  projectId: string,
+  page: { limit?: number; offset?: number } = {}
 ): Promise<BimModelHeader[]> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
   return listBimModels(session.organizationId, {
     projectId,
     includeOfficeShelf: true,
+    ...page,
     hiddenFolderIds: await getHiddenFolderIds(session, projectId),
     reader: await modelListReader(session, projectId),
   })

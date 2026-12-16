@@ -276,6 +276,10 @@
     "de": "Eine Quellenangabe markiert nun die zitierte Passage auch dann, wenn sie weit von der zitierten Seite entfernt steht, und „Ansehen“ bei einer Vorschrift öffnet diese an der zitierten Satzstelle statt auf Seite 1."
   },
   {
+    "en": "A citation of a guideline or its Erläuterungen now names the Punkt whose text it quotes and the pages that text is on, where a long Punkt could before be cited under an earlier Punkt or by its first page only.",
+    "de": "Ein Zitat aus einer Richtlinie oder ihren Erläuterungen nennt jetzt den Punkt, aus dessen Text zitiert wird, sowie die Seiten, auf denen der Text steht; zuvor konnte ein umfangreicher Punkt unter einem früheren Punkt oder nur mit seiner ersten Seite zitiert werden."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
@@ -1506,6 +1510,10 @@
   {
     "en": "A scheduled research task now files its report under Berichte in the project, with the permissions of whoever set it up. The report of a nightly run used to expire after a day if nobody opened it.",
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
+  },
+  {
+    "en": "A script your connected AI client runs in the workspace now receives the same answer the client reads, so a list of projects is no longer read as empty.",
+    "de": "Ein Skript, das Ihr verbundener KI-Client im Workspace ausführt, erhält jetzt dieselbe Antwort wie der Client selbst, sodass eine Projektliste nicht mehr als leer eingelesen wird."
   },
   {
     "en": "A search for a word no document contains no longer fills the list with unrelated files, while a question asked in other words still finds the passages that answer it.",
@@ -7852,6 +7860,10 @@
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
   },
   {
+    "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
+    "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
     "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
     "de": "Wenn ein von Ihnen verbundener Agent einem E-Mail-Thread nicht mehr folgt, die Normen eines Büroordners festlegt, den Maßstab einer Zeichnung festlegt oder entfernt, eine Änderung eines Agenten rückgängig macht oder auf eine Zeichnungsprüfung antwortet, fragt ARCHOS Sie jetzt zuerst."
   },
@@ -7922,6 +7934,10 @@
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",
     "de": "Sobald alles gelesen ist, was ein Upload gebracht hat, meldet es Ihr Postfach – mit einer Zusammenfassung, was angekommen ist, wo es abgelegt wurde, was jede Datei ist und was zurückgehalten wurde oder fehlgeschlagen ist. Die Projekteinstellungen listen jeden Upload mit seinem Ergebnis und der Person, die ihn hochgeladen hat."
+  },
+  {
+    "en": "When it lists a project's building models, it gets each model's storeys and totals instead of the whole model structure, a page at a time.",
+    "de": "Beim Auflisten der Gebäudemodelle eines Projekts werden die Geschosse und Summen jedes Modells statt der gesamten Modellstruktur seitenweise abgerufen."
   },
   {
     "en": "When many files finish reading, one message counts them instead of one message per file.",

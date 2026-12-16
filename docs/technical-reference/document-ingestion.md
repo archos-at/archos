@@ -375,7 +375,16 @@ freed for the next read rather than handing it back, which the reserve covers.
 
 A law text is cut by its numbered clauses, an office document by its headings
 (sections), a page without either whole; a captioned table is its own passage
-under its caption, a drawing region one passage each. A passage and its header
+under its caption, a drawing region one passage each. An explanatory note with
+five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
+named by the Punkt it explains. A clause's passage holds only its own text: from
+a line that opens another clause (a „Zu Punkt“ heading of another Punkt, or a
+numbered heading that sorts between this clause and the next one found) to the
+next clause, the text is a passage without a clause. A passage spans at most
+`passages::MAX_PASSAGE_PAGES` (4) pages and names the pages its own text is on,
+never those of the whole clause or table it is part of; `read_passage` looks
+back 8 pages from the pages it is asked for, so it finds a passage on every page
+the passage spans (`test_read_passage_ranges.py` holds the two numbers together). A passage and its header
 (`file_name`, the clause or heading path, the page, `doc_class`) stay within
 1,024 `cl100k_base` tokens, and a section's parts within 640, with the heading
 path opening each part. What is longer is cut by `text-splitter` (`split.rs`) at

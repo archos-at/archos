@@ -109,8 +109,10 @@ def _read_record(operation: str, text: str) -> WorkspaceRecord | None:
         parsed = json.loads(text)
     except ValueError:
         return None if _AGENT_AUTHORED_TEXT_RE.search(text) else WorkspaceRecord(operation, "read", text)
+    if isinstance(parsed, dict) and parsed.keys() == {"result"}:
+        parsed = parsed["result"]
     kept = None if _agent_authored(parsed) else _without_agent_authorship(parsed)
-    if kept in (None, {}, []):
+    if kept in (None, {}, [], ""):
         return None
     return WorkspaceRecord(operation, "read", json.dumps(kept, ensure_ascii=False))
 

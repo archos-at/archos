@@ -530,6 +530,26 @@ describe('call-operation', () => {
     const result = await callOperationTool(ctx(person), { name: 'project-list' })
     expect(structured(result)).toEqual({ result: [1, 2] })
   })
+
+  it('says the same JSON in its text as in structuredContent, so a script and a reader see one shape', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: [{ id: 'p1' }] })
+    const result = await callOperationTool(ctx(person), { name: 'project-list' })
+    expect(JSON.parse(text(result))).toEqual(structured(result))
+  })
+
+  it('keeps the whole value for a call a script makes, past the text cap', async () => {
+    const rows = Array.from({ length: 2 }, () => 'x'.repeat(MAX_RESULT_CHARS))
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: rows })
+    const outside = await callOperationTool(ctx(person), { name: 'project-list' })
+    const inScript = await callOperationTool({ ...ctx(person), codeRun: true }, { name: 'project-list' })
+    expect(outside.structuredContent).toBeUndefined()
+    expect(text(inScript)).toMatch(/Truncated/)
+    expect(inScript.structuredContent).toEqual({ result: rows })
+  })
+
+  it('states the shape of the answer when it describes an operation', () => {
+    expect(structured(describeOperation(ctx(person), { name: 'project-list' })).answer).toMatch(/\{ result \} for a list/)
+  })
 })
 
 describe('call-operation with a file in the answer', () => {
