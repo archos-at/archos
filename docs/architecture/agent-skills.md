@@ -1195,6 +1195,7 @@ run tries again (the daily ones also retry a few times with backoff).
 | `runs-reconcile` | every minute | `reconcileStaleRuns` (`lib/runs/reconcile.ts`): closes the runs whose ending never reached the BFF, and settles the block of a closed run that still reads „läuft" |
 | `reconcile-background-work` | every minute | `recoverStuckProcessing`, `recoverStuckFilings`, `sweepStaleMailImports`, `reconcileStalePending` (ADR-0079) |
 | `upload-sweep` | every minute | `sweepUploadBatches` (ADR-0086). The route `/api/internal/upload-batches/sweep` stays for the operator's `?windowDays=` catch-up |
+| `upload-link-sweep` | every 10 minutes | `sweepExpiredUploadLinks`: forgets the bytes an upload link staged and never filed, and deletes the link's `upload_link_stagings` row, an hour after the link expired |
 | `folder-placement-sweep` | every minute | `sweepCollectionPlacement` (ADR-0087) |
 | `conversation-trace-erasure` | every minute | deletes the Langfuse traces of chats the BFF erased in the delete request |
 | `agent-ask-expiry` | `*/5 * * * *` | `endLostAsks` (`lib/agent-asks/service.ts`): ends `failed` the asks still open past `askMaxSeconds` (their turn's outcome notice was lost), with the reason a read gives (ADR-0124) |

@@ -22,6 +22,7 @@ vi.mock('@/lib/documents/shelf-collection', () => ({ shelfCollectionName: vi.fn(
 vi.mock('@/lib/documents/upload-links', () => ({
   linkedUploadFile: vi.fn(async (_session: unknown, _id: string, name: string) => new File(['%PDF staged'], name, { type: 'application/pdf' })),
   forgetLinkedUpload: vi.fn(async () => undefined),
+  releaseLinkedUpload: vi.fn(async () => undefined),
 }))
 
 import { uploadDocument } from '@/lib/documents/shelf-upload'
@@ -30,7 +31,7 @@ import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { ForbiddenError } from '@/lib/api/errors'
-import { forgetLinkedUpload, linkedUploadFile } from '@/lib/documents/upload-links'
+import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
 
 const session = {
   userId: 'user-1',
@@ -157,6 +158,7 @@ describe('document-upload', () => {
     const refused = await callOperation(op, { body: { fields: { projectId: 'proj-1', stagedFileId: STAGED, name: 'Plan.pdf' } } }, session)
     expect(refused.status).toBe(403)
     expect(forgetLinkedUpload).not.toHaveBeenCalled()
+    expect(releaseLinkedUpload).toHaveBeenCalledWith(session, STAGED)
   })
 
   it('refuses stagedFileId without a name, and beside a file', async () => {

@@ -16,7 +16,7 @@ import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { forgetLinkedUpload, linkedUploadFile } from '@/lib/documents/upload-links'
+import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
 
 const text = (value: FormDataEntryValue | null): string | undefined =>
   typeof value === 'string' && value ? value : undefined
@@ -71,12 +71,19 @@ export const POST = apiRoute(
       )
     }
     const file = source instanceof File ? source : await linkedUploadFile(session, source.stagedFileId, source.name)
-    const uploaded =
+    const upload = () =>
       shelf.kind === 'personal'
-        ? await uploadToPersonalShelf(session, file, request, input)
+        ? uploadToPersonalShelf(session, file, request, input)
         : shelf.kind === 'project'
-          ? await uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
-          : await uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
+          ? uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
+          : uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
+    const uploaded =
+      source instanceof File
+        ? await upload()
+        : await upload().catch(async (error: unknown) => {
+            await releaseLinkedUpload(session, source.stagedFileId)
+            throw error
+          })
     if (!(source instanceof File)) await forgetLinkedUpload(session, source.stagedFileId)
     if (shelf.kind === 'personal') return uploaded
     announceNormReadingAtUpload(session, {

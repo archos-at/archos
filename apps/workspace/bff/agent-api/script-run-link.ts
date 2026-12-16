@@ -2,6 +2,7 @@ import 'server-only'
 
 import { randomUUID } from 'node:crypto'
 import { ApiError } from '@/lib/api/errors'
+import { recordUploadLink } from '@/lib/documents/upload-link-stagings'
 import { withTenant } from '@/lib/db/tenant-context'
 import { files } from '@/lib/files/client'
 import { uploadLinkHome } from '@/lib/files/home'
@@ -30,6 +31,15 @@ export async function linkRunFile(
         body: new Blob([file.bytes as BlobPart]).stream(),
         length: file.bytes.byteLength,
         contentType: file.mimeType,
+      })
+      const now = new Date()
+      await recordUploadLink({
+        fileId: stagedFileId,
+        organizationId,
+        userId,
+        size: file.bytes.byteLength,
+        expiresAt: new Date(now.getTime() + RUN_FILE_LINK_SECONDS * 1000),
+        stagedAt: now,
       })
       const link = await files.link(organizationId, stagedFileId, { form: 'original', name: file.name, seconds: RUN_FILE_LINK_SECONDS })
       return { linked: { url: link.url, expiresAt: link.expires, stagedFileId } }

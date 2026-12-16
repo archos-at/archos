@@ -13,6 +13,13 @@ import { UNKNOWN_CONTENT_TYPE, forgetFile, stageFile } from '@/lib/storage/admis
 import { assertWithinStorageQuota } from '@/lib/storage/service'
 import { admitFileBeforeReading } from './upload-admission'
 import {
+  claimUploadLinkFiling,
+  claimUploadLinkPut,
+  recordUploadLink,
+  releaseUploadLinkFiling,
+  releaseUploadLinkPut,
+} from './upload-link-stagings'
+import {
   UPLOAD_LINK_SECONDS,
   type LinkedUploadReceived,
   type UploadLinkAnswer,
@@ -20,6 +27,7 @@ import {
 } from './upload-link-wire'
 
 const SIGNATURE_DOMAIN = 'grid:upload-link:v1'
+const SIGNING_KEY_LABEL = 'grid:upload-link:signing-key:v1'
 
 const NEW_LINK = 'ask for a new one with document-upload `as: link`'
 
@@ -33,17 +41,21 @@ const claimsSchema = z.object({
 })
 type UploadLinkClaims = z.infer<typeof claimsSchema>
 
-function signingSecret(): string {
-  const secret = usableInternalSecret()
-  if (!secret) throw new ServiceUnavailableError('Upload links are not configured on this deployment; send the file as contentBase64')
-  return secret
+export function uploadLinkSigningKey(internalSecret: string): Buffer {
+  return createHmac('sha256', internalSecret).update(SIGNING_KEY_LABEL, 'utf8').digest()
 }
 
-function signatureOf(payload: string, secret: string): string {
+function signingSecret(): Buffer {
+  const secret = usableInternalSecret()
+  if (!secret) throw new ServiceUnavailableError('Upload links are not configured on this deployment; send the file as contentBase64')
+  return uploadLinkSigningKey(secret)
+}
+
+function signatureOf(payload: string, secret: Buffer): string {
   return createHmac('sha256', secret).update(`${SIGNATURE_DOMAIN}:${payload}`, 'utf8').digest('hex')
 }
 
-export function uploadLinkToken(claims: UploadLinkClaims, secret: string = signingSecret()): string {
+export function uploadLinkToken(claims: UploadLinkClaims, secret: Buffer = signingSecret()): string {
   const payload = Buffer.from(JSON.stringify(claimsSchema.parse(claims)), 'utf8').toString('base64url')
   return `${payload}.${signatureOf(payload, secret)}`
 }
@@ -91,6 +103,13 @@ export async function mintUploadLink(
     media: wanted.mimeType || UNKNOWN_CONTENT_TYPE,
     exp: Math.floor(nowMs / 1000) + UPLOAD_LINK_SECONDS,
   }
+  await recordUploadLink({
+    fileId: claims.fileId,
+    organizationId: claims.organizationId,
+    userId: claims.userId,
+    size: claims.size,
+    expiresAt: new Date(claims.exp * 1000),
+  })
   const url = `${appOrigin(request)}/api/documents/upload-links/${claims.fileId}?token=${uploadLinkToken(claims, secret)}`
   const headers = { 'Content-Type': claims.media }
   return {
@@ -108,11 +127,18 @@ export async function mintUploadLink(
   }
 }
 
+function usedAlready(): ConflictError {
+  return new ConflictError(`This upload link was used already; file its bytes with document-upload, or ${NEW_LINK}`)
+}
+
 export async function receiveLinkedUpload(request: Request, fileId: string): Promise<LinkedUploadReceived> {
   const claims = verifyUploadLinkToken(fileId, new URL(request.url).searchParams.get('token'))
   if (declaredContentLength(request) !== claims.size) {
     throw new BadRequestError(`Content-Length must be ${claims.size}, the size this link was made for`)
   }
+  const claim = await claimUploadLinkPut(claims.organizationId, claims.fileId)
+  if (claim === 'unknown') throw new ForbiddenError(`This upload link is not valid or has expired; ${NEW_LINK}`)
+  if (claim === 'used') throw usedAlready()
   try {
     const stored = await streamBodyTo(request, { expectedLength: claims.size, maxBytes: claims.size }, (body) =>
       stageFile(claims.organizationId, claims.fileId, uploadLinkHome(claims.userId), {
@@ -129,8 +155,9 @@ export async function receiveLinkedUpload(request: Request, fileId: string): Pro
     }
   } catch (error) {
     if (error instanceof FilesRefusal && (error.refused.error === 'already_stored' || error.refused.error === 'id_in_use')) {
-      throw new ConflictError(`This upload link was used already; file its bytes with document-upload, or ${NEW_LINK}`)
+      throw usedAlready()
     }
+    await releaseUploadLinkPut(claims.organizationId, claims.fileId)
     throw error
   }
 }
@@ -139,9 +166,19 @@ export async function linkedUploadFile(session: AuthorizedSession, stagedFileId:
   const gone = new NotFoundError(`No uploaded file is waiting under this stagedFileId; PUT the bytes first, or ${NEW_LINK}`)
   const staged = await files.file(session.organizationId, stagedFileId)
   if (!staged || staged.home !== uploadLinkHome(session.userId)) throw gone
-  const bytes = await readBlob(session.organizationId, stagedFileId)
-  if (!bytes) throw gone
-  return new File([bytes as BlobPart], name, { type: staged.media })
+  if (!(await claimUploadLinkFiling(session.organizationId, session.userId, stagedFileId))) throw gone
+  try {
+    const bytes = await readBlob(session.organizationId, stagedFileId)
+    if (!bytes) throw gone
+    return new File([bytes as BlobPart], name, { type: staged.media })
+  } catch (error) {
+    await releaseUploadLinkFiling(session.organizationId, stagedFileId)
+    throw error
+  }
+}
+
+export async function releaseLinkedUpload(session: AuthorizedSession, stagedFileId: string): Promise<void> {
+  await releaseUploadLinkFiling(session.organizationId, stagedFileId)
 }
 
 export async function forgetLinkedUpload(session: AuthorizedSession, stagedFileId: string): Promise<void> {

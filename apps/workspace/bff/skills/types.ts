@@ -130,6 +130,18 @@ export const skillReachQuerySchema = z.object({
 })
 export type SkillReachQuery = z.infer<typeof skillReachQuerySchema>
 
+export const MAX_SKILL_FILE_PATH_LENGTH = 300
+
+export const skillReadQuerySchema = skillReachQuerySchema.extend({
+  file: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_SKILL_FILE_PATH_LENGTH)
+    .optional()
+    .describe('One of the skill’s `files` (`SKILL.md`, `scripts/…`, `references/…`): answers that file, as `text` or `base64`, instead of the skill.'),
+})
+
 export const createSkillSchema = z.object({
   scope: skillScopeSchema.default('organization'),
   projectId: projectIdSchema.optional().describe('The project a `project` skill belongs to.'),
@@ -297,7 +309,7 @@ export const reviewSkillSchema = z.object({
   body: z.string().max(MAX_SKILL_BODY_LENGTH).default(''),
 })
 
-export const SKILL_SEARCH_MAX = 25
+export const SKILL_SEARCH_MAX = 100
 
 export const MAX_SKILL_SEARCH_QUERY_LENGTH = 200
 

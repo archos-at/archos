@@ -37,6 +37,7 @@ import { type AgentDoor, doorOfPrincipal, findVisibleOperation } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectResource, readableProjectUris, registerDoorGuide } from './door'
 import { DoorEventBus, listeningAs } from './door/event-bus'
+import { registerSkills } from './door/skills'
 import { asksForTasks, serveTaskListen } from './door/task-listen'
 import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
@@ -59,6 +60,7 @@ export const MCP_INSTRUCTIONS = [
   'Through this server you act for the signed-in person, with exactly the rights they have.',
   `Read the resource ${GUIDE_URI} once: how the workspace fits together and how ids flow; ${CATALOG_URI} lists every operation you may run, ${GLOSSARY_URI} the office's German words.`,
   'Start with project-list to see which projects exist, then search-operations to find what you need and call-operation to run it (describe-operation shows an input you do not know).',
+  "Skills (the office's procedures and the platform's ways of making PowerPoint, Word, Excel and PDF files) are MCP skills at skill://<name>/SKILL.md: load the one for the work. Without skills support, use skill-get `view: search`.",
   'Ask the person before a destructive operation. If nothing fits what they asked for, say so and call report-missing-operation.',
   IDEMPOTENCY_KEY_DESCRIPTION,
 ].join(' ') + `\n\n${CAPABILITY_LIST}`
@@ -230,6 +232,7 @@ export function buildMcpServer(
   )
   registerMetaTools(server, ctx, era)
   registerDoorGuide(server, ctx)
+  registerSkills(server, ctx)
   registerOnboardingGuide(server, ctx)
   registerAppViews(server, ctx, (op) => {
     if (findVisibleOperation(principal, op.name)) registerOperationTool(server, ctx, op)

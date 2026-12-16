@@ -85,7 +85,7 @@ def _frozen_build(application, query, title, federal_state, date_from, date_to) 
             params["Kundmachung.Von"] = date_from.strip()
         if date_to:
             params["Kundmachung.Bis"] = date_to.strip()
-    elif application == "BrKons" and date_from:
+    elif application in ("BrKons", "LrKons") and date_from:
         params["Fassung.FassungVom"] = date_from.strip()
     return params
 
