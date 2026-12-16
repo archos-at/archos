@@ -184,11 +184,9 @@ export const memoryChange = mergeOperations({
   discriminator: 'act',
   variants: {
     create: route(MEMORY_CHANGE.create),
-    'project-create': route(MEMORY_CHANGE['project-create']),
     'project-update': route(MEMORY_CHANGE['project-update']),
     'project-delete': route(MEMORY_CHANGE['project-delete']),
     'project-topic-rename': route(MEMORY_CHANGE['project-topic-rename']),
-    'organization-create': route(MEMORY_CHANGE['organization-create']),
     'organization-update': route(MEMORY_CHANGE['organization-update']),
     'organization-delete': route(MEMORY_CHANGE['organization-delete']),
     'extract-experience': route(MEMORY_CHANGE['extract-experience']),
@@ -208,7 +206,6 @@ export const personalMemoryChange = mergeOperations({
     '`act: create`, `scope: personal`.',
   discriminator: 'act',
   variants: {
-    create: route(PERSONAL_MEMORY_CHANGE.create),
     update: route(PERSONAL_MEMORY_CHANGE.update),
     delete: route(PERSONAL_MEMORY_CHANGE.delete),
     forget: route(PERSONAL_MEMORY_CHANGE.forget),

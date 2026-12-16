@@ -39,6 +39,9 @@ class Vocabulary:
         vocabulary = json.loads(path.read_text(encoding="utf-8"))
         self.terms: list[tuple[str, list[str]]] = list(vocabulary["terms"].items())
         self.inflections: frozenset[str] = frozenset(vocabulary["inflections"])
+        self.phrases: list[tuple[list[str], list[str]]] = [
+            (phrase.split(" "), meanings) for phrase, meanings in vocabulary["phrases"].items()
+        ]
 
     def _is_form_of(self, word: str, term: str) -> bool:
         if len(term) < PREFIX_MATCH_MIN_LENGTH:
@@ -68,9 +71,21 @@ class Vocabulary:
             end = at + len(term)
         return parts if len(parts) >= 2 else []
 
-    def groups(self, query: str) -> list[list[str]]:
+    def _take_phrases(self, words: list[str]) -> tuple[list[str], list[list[str]]]:
+        rest = list(words)
         groups: list[list[str]] = []
-        for word in (word for word in _NOT_ALNUM.split(_fold(query)) if len(word) >= MIN_WORD_LENGTH):
+        for phrase, meanings in self.phrases:
+            size = len(phrase)
+            at = next((i for i in range(len(rest)) if rest[i : i + size] == phrase), -1)
+            while at >= 0:
+                del rest[at : at + size]
+                groups.append(list(meanings))
+                at = next((i for i in range(len(rest)) if rest[i : i + size] == phrase), -1)
+        return rest, groups
+
+    def groups(self, query: str) -> list[list[str]]:
+        words, groups = self._take_phrases([word for word in _NOT_ALNUM.split(_fold(query)) if word])
+        for word in (word for word in words if len(word) >= MIN_WORD_LENGTH):
             parts = self._compound(word)
             for part in parts or [word]:
                 groups.append([part, *self._meanings(part)])
@@ -246,7 +261,14 @@ class FixtureWorkspace:
             for op in searched
             if not domain or domain in _domains(op)
         ]
-        return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: hit["score"], reverse=True)
+        groups = self.vocabulary.groups(query)
+        asked = [group for group in groups if group[0] not in STOPWORDS] or groups
+
+        def coverage(hit: dict[str, Any]) -> int:
+            tokens = set(_words(hit["name"]))
+            return sum(1 for group in asked if any(word in tokens for word in group))
+
+        return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: (-hit["score"], -coverage(hit)))
 
     def search(self, arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments.get("query") or "")

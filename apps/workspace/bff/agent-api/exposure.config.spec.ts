@@ -204,7 +204,7 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a superseded route, a link a turn must not mint', () => {
+  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a link a turn must not mint', () => {
     const needs = Object.entries(entries).filter(([, exposure]) => exposure.needs?.turn).map(([name, exposure]) => `${name} ${exposure.needs?.turn}`)
     expect(needs.sort()).toEqual(
       [
@@ -212,9 +212,6 @@ describe('the exposure config', () => {
         'agent-ask#cancel never',
         'agent-ask-get never',
         'document-upload#link never',
-        'memory-change#organization-create only',
-        'memory-change#project-create only',
-        'personal-memory-change#create only',
         'project-get#intake-needs only',
         'project-intake-change#reading-record only',
         'project-intake-change#reading-withdraw only',
@@ -225,6 +222,16 @@ describe('the exposure config', () => {
         'review-change#respond never',
       ].sort(),
     )
+  })
+
+  it('leaves no memory row to a turn alone: every agent writes a note with memory-change `act: create`', () => {
+    const alone = Object.entries(entries).filter(([name, exposure]) => /^(personal-)?memory-change#/.test(name) && exposure.needs?.turn === 'only')
+    expect(alone.map(([name]) => name)).toEqual([])
+    expect(entries['memory-change#create']).toMatchObject({ agentWrites: 'direct' })
+    expect(entries['memory-change#create']?.needs).toBeUndefined()
+    for (const retired of ['memory-change#project-create', 'memory-change#organization-create', 'personal-memory-change#create']) {
+      expect(entries[retired], retired).toBeUndefined()
+    }
   })
 
   it('is what tests/fixtures/exposure.json says (`task generate` rewrites it)', () => {

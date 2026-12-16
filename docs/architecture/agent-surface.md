@@ -423,6 +423,22 @@ its search must list none of it and say that such a change matched
 German ask that finds nothing needs its word in
 `operation-search-vocabulary.json` or in the value's summary.
 
+Three more rules shape the ranking. A `phrases` entry in the vocabulary stands for
+the words it lists and its own words count for nothing („was ist neu" is the
+latest activity, `project-get`, not „neu" = create). Equal scores are broken by
+how many of the query's words the operation's own name holds (`nameCoverage`), so
+„Grundriss messen" puts `drawing-measure` before `document-read`. A request to
+change what a drawing draws (a move, delete or draw verb, a wall, door, window or
+line, and a drawing or floor plan: `asksToEditADrawing`) lists no operation that
+moves or edits files: `search-operations` says that no operation edits a drawing
+and points at `document-look`, `drawing-measure` and `annotation-create`
+(`NO_DRAWING_EDIT_NOTE`). A plain search whose better match is a code-mode-only
+value says so in `next` and names `code: true` (`hiddenCodeMatchNote`);
+`describe-operation` says the same on every code-mode-only value (`CODE_MODE_LINE`).
+A backend validation error (FastAPI's list of issues) reaches the caller as one
+plain refusal naming each field and what to send (`validationRefusalText`,
+`door-problem.ts`), never the raw list.
+
 No operation makes a PowerPoint, Word, Excel or PDF file: the agent writes it in code mode,
 in the office's look. So `design-system-get` names those formats in its summary, and a
 search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
@@ -727,10 +743,9 @@ client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
 `SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
 and `HELD_MAIL`. A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function by its own name (`annotation_list`). The three single-scope
-memory writes name `native:memory-note-create` with `turn: 'only'`: offered to no
-client, since `memory-change` `act: create` writes every scope, and kept on the
-door only so a card a person accepts from before still applies.
+group's function by its own name (`annotation_list`). Every client writes
+a memory note, at any scope, with `memory-change` `act: create`; no row of memory is a
+turn's alone, and the single-scope routes are gone from the catalog.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -783,7 +798,6 @@ the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, and its `look` is
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
@@ -842,6 +856,13 @@ that carries files, and the skills its scripts import, within the runner's 50 Mi
 (`script-run-skills.ts`). So a script imports a format skill's own script
 (`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
 its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
+also mounts the office's design system, fonts included, read-only at `/workspace/design/`
+(`script-run-design.ts`), from `resolveDesignSystem`, the resolver behind
+`/api/internal/design-system` that `execute` mounts from, so a deck made through the door
+looks as one made in-product; one that does not fit or cannot be read is named as left out.
+The answer returns only what the script made or changed: never the mounted skills or
+design system. The runner also writes no directory entries into an Office file it returns
+(`apps/code-runner/src/zip.js`), which cloud services fail to open. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
@@ -977,6 +998,16 @@ person's, a project's, the platform offers the office switched on and the
 always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
 `document-design`) and `execute` among them, with the files beside each
 SKILL.md. Nothing about a skill is the in-product agent's alone.
+
+So a skill names the door's operations, never a tool only the in-product agent holds:
+`document-look` (which also tiles a contact sheet) for `look`, `script-run` for `execute`, `conversation-message-change`
+`act: draft-file` or `document-upload` `as: file` for `conversation_draft_file`,
+`bim-model-query` for `bim_model_query`. A tool only ARCHOS's own screen has
+(`present_draft`, `presence`) is named in a paragraph that
+says "in ARCHOS's own chat" and gives the way for every other client beside it.
+`apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
+names any other tool of the agent. A change to a platform skill's text ships as a
+migration that replaces the text and writes the revision again, as `apps/workspace/migrations/0345_door_names_in_skills.sql` did.
 
 A client that loads MCP skills gets them natively. The door serves the
 `io.modelcontextprotocol/skills` extension ([SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview),
@@ -1732,10 +1763,16 @@ one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
 that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
 `structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
-`locus`, `page`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`), the
+`locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
+whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
-40,000-character cap the text is cut and `sources` stays. Our agent's client turns
+40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names the shape per operation: `{ result, sources }` for these, `{ result }` for a text only.
+A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
+knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
+`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
+`project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`, today the measuring reads) returns
 `structuredContent` with what the read did, whoever calls: `reads` (the files or model

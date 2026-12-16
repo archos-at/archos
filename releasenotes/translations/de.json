@@ -372,6 +372,10 @@
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
   {
+    "en": "A deck, Word or Excel file that an outside assistant makes through ARCHOS now uses the office's design with its fonts, comes back without the design files it was given, and opens cleanly in Word, PowerPoint and Excel Online.",
+    "de": "Eine Präsentation sowie Word- oder Excel-Datei, die eine externe Assistenz über ARCHOS erstellt, verwendet jetzt das Bürodesign samt Schriftarten, kommt ohne die mitgegebenen Designdateien zurück und lässt sich problemlos in Word, PowerPoint und Excel Online öffnen."
+  },
+  {
     "en": "A deep research is marked finished as soon as the report is ready, and an answer revised after checking looks up its missing evidence at the same time.",
     "de": "Eine Tiefenrecherche gilt als abgeschlossen, sobald der Bericht fertig ist, und eine nach der Prüfung überarbeitete Antwort sucht fehlende Belege gleichzeitig nach."
   },
@@ -2502,6 +2506,10 @@
   {
     "en": "Answers with several cards arrive sooner, because Piloti now builds the cards of an answer together instead of one after another.",
     "de": "Antworten mit mehreren Karten sind schneller da, weil Piloti die Karten einer Antwort jetzt zusammen statt nacheinander erzeugt."
+  },
+  {
+    "en": "Any page of a long passage in the built-in guidelines and laws (for example the OIB guidelines) can now be read, even when its text sits in a section that starts on an earlier page.",
+    "de": "Jede Seite einer längeren Passage in den integrierten Richtlinien und Gesetzen (zum Beispiel den OIB-Richtlinien) ist jetzt lesbar, auch wenn der Text in einem Abschnitt steht, der auf einer vorherigen Seite beginnt."
   },
   {
     "en": "Anyone who may file in a project can now file a colleague's mail their domain did not confirm, after checking it is from them. A mail posing as a colleague, which their domain rejected, still only that colleague can file.",
@@ -6292,6 +6300,10 @@
     "de": "Das Postfach informiert Sie, wenn Ihre eigene Mail an ein Projekt noch offen ist, abgelegt, abgelehnt oder abgelaufen ist, und alle, die im Projekt ablegen dürfen, wenn eine Mail auf sie wartet."
   },
   {
+    "en": "The PowerPoint, Word, Excel, PDF and drawing skills that an outside agent loads over MCP now name the operations it has (look at a page, run a script, file an upload) instead of tools that only ARCHOS's own chat holds.",
+    "de": "Die PowerPoint-, Word-, Excel-, PDF- und Zeichnungs-Skills, die ein externer Agent über MCP lädt, benennen jetzt verfügbare Aktionen (eine Seite ansehen, ein Skript ausführen, eine Datei hochladen) statt Tools, auf die nur der ARCHOS-eigene Chat zugreifen kann."
+  },
+  {
     "en": "The Prüfansicht works without a mouse: choose the comment, area or Piloti tool with its key and a crosshair appears, which the arrow keys move and Enter sets. Marks can be placed and asked about from the keyboard alone.",
     "de": "Die Prüfansicht funktioniert ohne Maus: Wählen Sie den Kommentar, den Bereich oder das Piloti-Tool mit der jeweiligen Taste aus. Ein Fadenkreuz erscheint, das Sie mit den Pfeiltasten bewegen und mit Enter setzen. Markierungen lassen sich allein über die Tastatur setzen und abfragen."
   },
@@ -8166,6 +8178,10 @@
   {
     "en": "When two documents in different folders share a name, {productName} now reads, searches and lists each one on its own: it opens the one you mean by its folder, asks which one when only the name is given, and counts search matches per document instead of adding them up under one name.",
     "de": "Wenn zwei Dokumente in unterschiedlichen Ordnern denselben Namen haben, liest, durchsucht und listet {productName} sie jetzt separat: Es öffnet das Dokument, das Sie anhand des Ordners meinen, fragt nach, welches Sie meinen, wenn Sie nur den Namen angeben, und zählt Suchtreffer pro Dokument, statt sie unter einem Namen zusammenzufassen."
+  },
+  {
+    "en": "When two files share a name, such as an IFC model in the project and one on the office shelf, the assistant now lists them with where each lives and its date instead of picking one silently. When a name did resolve to one of several, the answer says which file it read.",
+    "de": "Wenn zwei Dateien denselben Namen haben, etwa ein IFC-Modell im Projekt und eines in der Büroablage, listet der Assistent sie nun mit Speicherort und Datum auf, statt stillschweigend eine auszuwählen. Wird anhand eines Namens eine von mehreren Dateien ausgewählt, nennt die Antwort, welche Datei gelesen wurde."
   },
   {
     "en": "When two people open a draft of the same document at once, exactly one draft is created and the second person is told it already exists.",

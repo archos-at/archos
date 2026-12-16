@@ -20,6 +20,7 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
+import { validationRefusalText } from './door-problem'
 import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
 
@@ -303,6 +304,7 @@ const ENTRIES = [
       'a guideline’s content and the office’s own documents are searched in the knowledge base, not here. ' +
       'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
       'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
+      'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, without a search. ' +
       '`question`: as the person means it, in the law’s language, not search terms. ' +
       '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
       'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
@@ -313,7 +315,7 @@ const ENTRIES = [
       'database’s collection id, which a miss names when it is the retry. ' +
       'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
       'the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, ' +
-      'versionDate, url). A miss says what was searched, which state was assumed and from where, what matched but was ' +
+      'url, and versionDate when the source states the version’s day). A miss says what was searched, which state was assumed and from where, what matched but was ' +
       'not read, and one concrete retry: make that retry once, not a variation of the same call.',
     needsProject: false,
     openWorld: true,
@@ -494,6 +496,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function backendRefusal(status: number, body: unknown): OperationResult {
   const detail = isRecord(body) ? body.detail : undefined
   if (typeof detail === 'string' && detail.trim()) return refusal(status, `http_${status}`, detail)
+  const invalid = validationRefusalText(detail)
+  if (invalid) return refusal(status, 'invalid_input', invalid)
   if (isRecord(detail) && typeof detail.error === 'string') {
     const said = typeof detail.detail === 'string' ? `: ${detail.detail}` : ''
     return refusal(status, detail.error, `The backend refused the call (${detail.error}${said})`, detail.issues)

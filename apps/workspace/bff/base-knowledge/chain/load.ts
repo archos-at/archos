@@ -300,6 +300,7 @@ interface BindingRow extends Record<string, unknown> {
 
 interface BoundEditionRow extends Record<string, unknown> {
   id: string
+  work_id: string
   label: string
   corpus_files: string[] | null
 }
@@ -329,7 +330,7 @@ async function bindingRows(organizationId: string): Promise<BindingRow[]> {
 
 async function siblingEditions(organizationId: string, bound: readonly string[]): Promise<BoundEditionRow[]> {
   return getDb().execute<BoundEditionRow>(sql`
-    SELECT r.id, e.label,
+    SELECT r.id, e.label, e.work_id,
       (SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
          FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
          WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL) AS corpus_files
@@ -367,7 +368,7 @@ export async function loadEditionBindings(organizationId: string, countries: rea
       territoryNames(organizationId, [...new Set(bindings.flatMap((binding) => binding.territoryIds))]),
     ])
     return {
-      editions: editions.map((row) => ({ id: row.id, label: row.label, corpusFiles: row.corpus_files ?? [] })),
+      editions: editions.map((row) => ({ id: row.id, workId: row.work_id, label: row.label, corpusFiles: row.corpus_files ?? [] })),
       bindings,
       territoryNames: new Map(names.map((row) => [row.id, row.name])),
     }

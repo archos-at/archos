@@ -246,6 +246,8 @@ def add_internal_tool_routes(router: APIRouter) -> None:
                 raise
             if name == "law_lookup":
                 step.recorded(input=call.arguments, output=_law_lookup_outcome(answer))
+            if name == "read_passage" and _record_read_passage(step, call, answer):
+                return answer
             step.outcome("answered")
             return answer
 
@@ -254,6 +256,24 @@ def _law_lookup_outcome(answer: dict[str, Any]) -> dict[str, Any]:
     sources = [source for source in answer.get(SOURCES_KEY) or [] if isinstance(source, dict)]
     laws = list(dict.fromkeys(str(source["title"]) for source in sources if source.get("title")))
     outcome: dict[str, Any] = {"hits": len(sources), "laws": laws[:10]}
+    text = answer.get("result")
+    if not sources and isinstance(text, str):
+        outcome["miss"] = text.strip().splitlines()[0][:300] if text.strip() else ""
+    return outcome
+
+
+def _record_read_passage(step: step_trace.StepRecorder, call: ToolCall, answer: dict[str, Any]) -> bool:
+    outcome = _read_passage_outcome(answer)
+    step.recorded(input=call.arguments, output=outcome)
+    if "miss" not in outcome:
+        return False
+    step.outcome("no_passage", level="WARNING", message=outcome["miss"])
+    return True
+
+
+def _read_passage_outcome(answer: dict[str, Any]) -> dict[str, Any]:
+    sources = [source for source in answer.get(SOURCES_KEY) or [] if isinstance(source, dict)]
+    outcome: dict[str, Any] = {"hits": len(sources)}
     text = answer.get("result")
     if not sources and isinstance(text, str):
         outcome["miss"] = text.strip().splitlines()[0][:300] if text.strip() else ""

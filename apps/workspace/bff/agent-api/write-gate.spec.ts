@@ -99,7 +99,7 @@ describe('a write the agent makes directly', () => {
     it('is not judged by that record when the write stays with the person', async () => {
       vi.mocked(conversationRecord).mockResolvedValue({ ...nothingRecorded, folders: ['folder_r'] })
 
-      expect(await directWriteRefusal(agent, write('personal-memory-create'), { body: { content: 'kurz antworten' } })).toBeNull()
+      expect(await directWriteRefusal(agent, write('personal-memory-forget'), { body: { content: 'kurz antworten' } })).toBeNull()
       expect(conversationRecord).not.toHaveBeenCalled()
     })
 

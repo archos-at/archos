@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-16
+fixes:
+  - >
+    A deck, Word or Excel file that an outside assistant makes through ARCHOS
+    now uses the office's design with its fonts, comes back without the design
+    files it was given, and opens cleanly in Word, PowerPoint and Excel Online.

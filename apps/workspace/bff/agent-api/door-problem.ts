@@ -30,6 +30,47 @@ export interface DoorProblem {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const SEND: Readonly<Record<string, string>> = {
+  missing: 'send it',
+  string_type: 'send text',
+  string_too_short: 'send longer text',
+  string_too_long: 'send shorter text',
+  int_type: 'send a whole number',
+  int_parsing: 'send a whole number',
+  float_type: 'send a number',
+  float_parsing: 'send a number',
+  bool_type: 'send true or false',
+  bool_parsing: 'send true or false',
+  uuid_parsing: 'send a UUID',
+  uuid_type: 'send a UUID',
+  list_type: 'send a list',
+  dict_type: 'send an object',
+  extra_forbidden: 'leave it out; it is not an input of this operation',
+}
+
+const PLACES = new Set(['body', 'query', 'path', 'params'])
+
+function expectedOf(issue: Record<string, unknown>): string | null {
+  const ctx = isRecord(issue.ctx) ? issue.ctx : {}
+  const expected = ctx.expected
+  return typeof expected === 'string' && expected.trim() !== '' ? expected : null
+}
+
+export function validationRefusalText(detail: unknown): string | null {
+  if (!Array.isArray(detail) || detail.length === 0) return null
+  const lines: string[] = []
+  for (const issue of detail) {
+    if (!isRecord(issue) || !Array.isArray(issue.loc) || typeof issue.msg !== 'string') return null
+    const path = issue.loc.filter((part) => typeof part === 'string' || typeof part === 'number')
+    const field = (PLACES.has(String(path[0])) ? path.slice(1) : path).join('.') || 'the input'
+    const kind = typeof issue.type === 'string' ? issue.type : ''
+    const expected = expectedOf(issue)
+    const send = expected ? `send one of ${expected}` : (SEND[kind] ?? `${issue.msg.charAt(0).toLowerCase()}${issue.msg.slice(1)}`)
+    lines.push(`\`${field}\`: ${send}.`)
+  }
+  return `The input was refused. ${lines.join(' ')}`
+}
+
 export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${status}`): DoorProblem {
   const record = isRecord(body) ? body : {}
   const detail =
@@ -39,7 +80,7 @@ export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${
         ? record.error
         : typeof body === 'string' && body.trim() !== ''
           ? body.slice(0, 2000)
-          : `The server answered HTTP ${status}.`
+          : (validationRefusalText(record.detail) ?? `The server answered HTTP ${status}.`)
   const code = typeof record.code === 'string' ? record.code : fallbackCode
   const type = typeof record.type === 'string' ? record.type : `${DOOR_PROBLEM_TYPE_BASE}${code.toLowerCase()}`
   return {
@@ -61,7 +102,7 @@ export const READ_GATE_DETAIL = 'The read gate refused this read in this convers
 export function refusalResult(result: OperationResult): CallToolResult {
   const problem = problemOf(result.status, result.body)
   const body = isRecord(result.body) ? result.body : {}
-  const message = typeof body.error === 'string' ? body.error : typeof body.detail === 'string' ? body.detail : `The server answered HTTP ${result.status}.`
+  const message = typeof body.error === 'string' ? body.error : typeof body.detail === 'string' ? body.detail : problem.detail
   const code = typeof body.code === 'string' ? `, ${body.code}` : ''
   const details = problem.details === undefined ? '' : `\nDetails: ${JSON.stringify(problem.details)}`
   return {

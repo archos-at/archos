@@ -20,6 +20,7 @@ from agent.knowledge.law_lookup.candidates import territory_example
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
 from agent.knowledge.law_lookup.description import input_model
+from agent.knowledge.law_lookup.edition_in_force import edition_in_force_answer
 from agent.knowledge.law_lookup.extract import select_passages
 from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
@@ -195,6 +196,9 @@ class _Lookup:
         address = parse_address(question, instrument, jurisdiction, law)
         now = today()
         current = bool(as_of) and reads_today(as_of, now)
+        if edition := edition_in_force_answer(question, address, reads_past_day=bool(as_of) and not current):
+            outcome.hits = 0
+            return "\n".join(line for line in (note, edition) if line)
         trace = LookupTrace(
             collection=application, as_of="" if current else as_of, as_of_today=as_of if current else ""
         )
