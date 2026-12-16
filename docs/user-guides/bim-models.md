@@ -131,8 +131,12 @@ bar and offers
 **Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
 **Eigenschaften**, which stays open while you click one component after
 another and opens its property sets, quantities, materials and
-the **Ausblenden / Isolieren** switches beside the building, or as a sheet
-from the bottom in a narrow pane. The selected component keeps its own
+classifications. Quantities stand under **Mengen** with their German names
+(**Breite**, **Bruttofläche**, **Umfang**) and the unit the model declares for
+each dimension (**470 mm**, **146,20 m²**); a quantity of a kind ARCHOS does not
+know keeps the file's name and number. The panel opens beside the building
+with the **Ausblenden / Isolieren** switches, or as a sheet from the bottom in
+a narrow pane. The selected component keeps its own
 colour under a tint of neutral ink, so a selected floor slab still reads as a
 slab, and is outlined in that ink, the page's own in light and dark, never in a person's
 colour or the viewer's blue, so a selection is never mistaken for someone's
