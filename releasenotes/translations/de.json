@@ -1972,6 +1972,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Unterhaltungen, Angebote, Personen, den Posteingang, Erinnerungen, Aufgaben, Fähigkeiten und BIM-Modelle jetzt in zwanzig statt in mehr als hundert Tools: people-list beantwortet jede „Wer“-Frage – von Projektmitgliedern bis zu Prüfer:innen. Auf Fragen auf Deutsch findet der Agent häufiger die passenden Personen, und die bisher verwendeten Tools funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds every action it may take when you ask in your own words, German or English: \"Plan\", \"Planstand\", \"Bauordnung\", \"Raumbuch\" or \"Fläche messen\" lead it to the right step.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet jetzt bei Fragen in Ihren eigenen Worten – auf Deutsch oder Englisch – alle Aktionen, die er ausführen kann: „Plan“, „Planstand“, „Bauordnung“, „Raumbuch“ oder „Fläche messen“ führen ihn zum richtigen Schritt."
+  },
+  {
     "en": "An agent you connect to ARCHOS now finds every folder task in two tools: folder-list shows a project's or the Bürobibliothek's folders or bin, and folder-change creates, renames, moves, deletes, restores or purges a folder. The sixteen folder tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
   },
@@ -6638,6 +6642,10 @@
   {
     "en": "The findings of a report are also saved to the project memory, as facts and open points.",
     "de": "Die Befunde eines Berichts werden als Fakten und offene Punkte im Projektgedächtnis gespeichert."
+  },
+  {
+    "en": "The first PDF uploaded after a restart now has its cover page and title block read like every later one. Loading the PDF reader no longer counts against the time allowed to read the page.",
+    "de": "Beim ersten PDF, das nach einem Neustart hochgeladen wird, werden Deckblatt und Plankopf jetzt genauso ausgelesen wie bei allen folgenden PDFs. Das Laden des PDF-Readers wird nicht mehr auf die für das Auslesen der Seite verfügbare Zeit angerechnet."
   },
   {
     "en": "The first message of a new chat is saved even when Piloti is briefly busy. Before, such a chat could be missing from your history after reloading the page.",
