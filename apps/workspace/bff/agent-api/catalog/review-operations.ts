@@ -55,14 +55,14 @@ const DRAWING_CALIBRATION_CHANGE = MERGED_ROUTES['drawing-calibration-change']
 export const documentVersionGet = mergeOperations({
   name: 'document-version-get',
   domain: 'review',
-  summary: 'Read a document’s versions (Freigabe): the list, one, its text, or compare two side by side',
+  summary: 'Read a document’s versions: the list, one, its text, or compare two side by side',
   description:
-    'The versions of one document (`params.id`, a document id) on their way through approval (Freigabe): drafts, ' +
+    'The versions of one document (`params.id`, a document id) on their way through approval: drafts, ' +
     'versions in review, the published one and those it superseded. `view`: `list` every version with state, author ' +
     'and content hash, where a `versionId` comes from; `one` (the default) a version’s state, reviewers, decisions ' +
     'and `contentHash`, the `ifMatch` of every edit and decision (`params.versionId`); `content` a version’s full text; ' +
     '`diff` two versions side by side (`query.from`, `query.to`). Draft and submit with document-version-change, ' +
-    'decide with document-version-decide. The successive uploaded revisions (Fassungen) of a sheet are ' +
+    'decide with document-version-decide. The successive uploaded revisions of a sheet are ' +
     'document-revision-get.',
   discriminator: 'view',
   defaultValue: 'one',
@@ -77,10 +77,10 @@ export const documentVersionGet = mergeOperations({
 export const documentVersionChange = mergeOperations({
   name: 'document-version-change',
   domain: 'review',
-  summary: 'Draft, edit, submit, withdraw, publish or discard a document version (Freigabe)',
+  summary: 'Draft, edit, submit, withdraw, publish or discard a document version',
   description:
-    'Moves a version of a document (`params.id`; `params.versionId` from document-version-get) through drafting ' +
-    '(Freigabe). `act`: `fork` starts a draft from the published version (no versionId); `restore` starts one from ' +
+    'Moves a version of a document (`params.id`; `params.versionId` from document-version-get) through drafting. ' +
+    '`act`: `fork` starts a draft from the published version (no versionId); `restore` starts one from ' +
     'an older signed-off version; `edit` replaces a draft’s whole text; `submit` sends a draft to review, asking for ' +
     'approval (reviewers from document-version-reviewer-list); `withdraw` takes it back out of review; `publish` ' +
     'files a draft as the current version; `discard` drops a draft nobody will sign off. A reviewer approves, rejects ' +
@@ -101,7 +101,7 @@ export const documentVersionChange = mergeOperations({
 export const documentVersionDecide = mergeOperations({
   name: 'document-version-decide',
   domain: 'review',
-  summary: 'Approve, reject or ask for changes on a document version under review (Freigabe)',
+  summary: 'Approve, reject or ask for changes on a document version under review',
   description:
     'The reviewer’s decision on a version in review (`params.id`, a document id; `params.versionId` from ' +
     'document-version-get). `act`: `approve` makes it the current version; `reject` refuses it and ' +
@@ -119,9 +119,9 @@ export const documentVersionDecide = mergeOperations({
 export const documentRevisionGet = mergeOperations({
   name: 'document-revision-get',
   domain: 'review',
-  summary: 'Read a sheet’s revisions (Fassungen), the open revision question, what changed, or a visual compare',
+  summary: 'Read a sheet’s revisions, the open revision question, what changed, or a visual compare',
   description:
-    'The revisions (Fassungen) of one sheet (`params.id`, a document id): uploads that replace one another, unlike ' +
+    'The revisions of one sheet (`params.id`, a document id): uploads that replace one another, unlike ' +
     'the text versions of document-version-get. `view`: `list` newest first with number, title-block code and date, ' +
     'uploader and review; `one` (the default) one revision as it stood (`params.versionId` from the list) with its ' +
     'items as of `asOf`; `question` whether this document looks like the next revision of another, to put to the ' +
@@ -145,7 +145,7 @@ export const documentRevisionChange = mergeOperations({
   domain: 'review',
   summary: 'Link or unlink a sheet revision, answer the revision question, align two revisions, note changes seen',
   description:
-    'Settles how the revisions (Fassungen) of a sheet relate (`params.id`, the newer document). `act`: `link` states ' +
+    'Settles how the revisions of a sheet relate (`params.id`, the newer document). `act`: `link` states ' +
     'that it replaces `body.older` (`linked: true`) or takes that back (`linked: false`); `answer` answers ' +
     'document-revision-get `view: question` once the person said yes or no (yes links every sheet it named, compares ' +
     'them and carries open issues over); `align` gives two matching points on a page when two revisions could not be ' +
@@ -162,9 +162,9 @@ export const documentRevisionChange = mergeOperations({
 export const issueGet = mergeOperations({
   name: 'issue-get',
   domain: 'review',
-  summary: 'Read issues (Anmerkungen, open points) of a document or project: lists, one with its thread, recheck, site photo checks',
+  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks',
   description:
-    'Issues are the annotations (Anmerkungen, marks, findings, open points) on the pages of a document or on a ' +
+    'Issues are the annotations (marks, findings, open points) on the pages of a document or on a ' +
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
     '(`params.id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
     'open points across its documents (`params.id`, a project id; filter by status, assignee, due; paged by ' +
@@ -190,7 +190,7 @@ export const issueFileGet = mergeOperations({
   domain: 'review',
   summary: 'Read an issue’s photo or model view, or export issues as a PDF, Word, Markdown or BCF file',
   description:
-    'What an issue (annotation, Anmerkung) shows, and issues as a file. `view`: `photo` a photo on an issue or reply ' +
+    'What an issue (an annotation) shows, and issues as a file. `view`: `photo` a photo on an issue or reply ' +
     '(`params.photoId`); `viewpoint` the camera a mark on a building model was set in, `viewpoint-snapshot` its ' +
     'picture; `export` a document’s issues (`params.id`, a document id) as a PDF, Word or Markdown file; ' +
     '`project-export` a project’s open points (`params.id`, a project id) the same way; `bcf` downloads a building ' +
@@ -209,9 +209,9 @@ export const issueFileGet = mergeOperations({
 export const issueChange = mergeOperations({
   name: 'issue-change',
   domain: 'review',
-  summary: 'Change, resolve, set aside, remind, hand back or delete an issue (Anmerkung); check a site photo against them',
+  summary: 'Change, resolve, set aside, remind, hand back or delete an issue; check a site photo against them',
   description:
-    'Changes issues (annotations, Anmerkungen) on a document (`params.id`, a document id; `params.annotationId` from ' +
+    'Changes issues (annotations) on a document (`params.id`, a document id; `params.annotationId` from ' +
     'issue-get). `act`: `update` rewords, assigns, dates, resolves or dismisses one, or carries it to the current ' +
     'revision; `delete` deletes your own for good; `set-aside` closes a finding with a reason so later checks do not ' +
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
@@ -235,7 +235,7 @@ export const issueChange = mergeOperations({
 export const issueImport = mergeOperations({
   name: 'issue-import',
   domain: 'review',
-  summary: 'Set many issues (Anmerkungen) at once, from a list or a BCF file',
+  summary: 'Set many issues at once, from a list or a BCF file',
   description:
     'Makes issues from something else. `from`: `list` places up to 200 issues on a document at once (`params.id`, ' +
     'a document id), all or none, each like annotation-create; `bcf` brings the topics of a BCF file onto a building ' +
@@ -272,11 +272,11 @@ export const reviewGet = mergeOperations({
   domain: 'review',
   summary: 'Read review work: what waits for your review, a drawing’s review round, its meeting and minutes',
   description:
-    '`view`: `queue` the versions waiting for the person’s review decision (Freigabe, Prüfung) across projects, or ' +
+    '`view`: `queue` the versions waiting for the person’s review decision across projects, or ' +
     'sent by them (`query.role`); `round` the newest review round on a drawing (`params.id`, a document id): who ' +
     'reviews, drafts, responds or follows, their responses, the due day; `meeting` the review meeting (Besprechung) ' +
     'running on a drawing and its past minutes, `meeting-proposal` the sheets and people a new one would walk; ' +
-    '`minutes-draft` the minutes (Protokoll) the ended meeting would keep, `minutes` kept minutes (`params.minutesId` ' +
+    '`minutes-draft` the minutes the ended meeting would keep, `minutes` kept minutes (`params.minutesId` ' +
     'from `meeting`), `minutes-bcf` them as BCF. Act with review-change; the BIM check register is bim-check-get.',
   discriminator: 'view',
   variants: {
@@ -299,7 +299,7 @@ export const reviewChange = mergeOperations({
     '(ids from project-member-list, guests from review-guest-link-list) and a due day; `change` sets the due day, ' +
     'note or people, or closes the round; `meeting-start` starts a meeting (Besprechung) that ' +
     'walks the open items, `meeting-change` sets who is present or ends it, `meeting-record` records what it ' +
-    'decided on an item; `minutes-save` keeps the ended meeting’s minutes (Protokoll) and can send them. Read the ' +
+    'decided on an item; `minutes-save` keeps the ended meeting’s minutes and can send them. Read the ' +
     'state with review-get.',
   discriminator: 'act',
   variants: {
@@ -348,11 +348,11 @@ export const bimCheckChange = mergeOperations({
 export const drawingChange = mergeOperations({
   name: 'drawing-change',
   domain: 'review',
-  summary: 'Work on the rooms (Räume) of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected',
+  summary: 'Work on the rooms of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected',
   description:
-    'Changes the rooms (Räume) kept on the current version of a PDF drawing (`params.id`, a document id). `act`: ' +
+    'Changes the rooms kept on the current version of a PDF drawing (`params.id`, a document id). `act`: ' +
     '`rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each ' +
-    'a polygon with its area. Read the rooms kept with document-rooms-list; the scale (Maßstab) of a drawing: ' +
+    'a polygon with its area. Read the rooms kept with document-rooms-list; the scale of a drawing: ' +
     'drawing-calibration-change.',
   discriminator: 'act',
   variants: {
@@ -366,9 +366,9 @@ export const drawingChange = mergeOperations({
 export const drawingCalibrationChange = mergeOperations({
   name: 'drawing-calibration-change',
   domain: 'review',
-  summary: 'Set or withdraw the scale calibration (Maßstab) of a PDF drawing',
+  summary: 'Set or withdraw the scale calibration of a PDF drawing',
   description:
-    'The scale (Maßstab) of a region of a page of a PDF drawing (`params.id`, a document id): `act` calibrates it from ' +
+    'The scale of a region of a page of a PDF drawing (`params.id`, a document id): `act` calibrates it from ' +
     'two points and the true length between them in metres, or withdraws a calibration (ids from ' +
     'drawing-calibration-list). Rooms on the drawing: drawing-change.',
   discriminator: 'act',
