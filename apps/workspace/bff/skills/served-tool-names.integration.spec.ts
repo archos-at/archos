@@ -1,0 +1,102 @@
+/**
+ * @vitest-environment node
+ *
+ * A skill reaches every client the same way, the product's own chat and an outside agent over
+ * the MCP door, and an outside agent holds only the door's operations. A served skill
+ * that tells it to call `look`, `execute`, `present_draft` or `conversation_draft_file`
+ * sends it to a tool it does not have, so a skill names the operation (`document-look`,
+ * `script-run`, `conversation-message-change` `act: draft-file`). A tool only the product's
+ * own screen has (`CLIENT_SIDE`) is named in a paragraph that says "in <product>'s own chat"
+ * and gives the way for every other client beside it.
+ */
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
+
+const url = process.env.TEST_DATABASE_URL
+
+const CLIENT_SIDE: Readonly<Record<string, string>> = {
+  execute: 'script-run',
+  look: 'document-look',
+  present_draft: 'the files a script-run returns',
+  presence: 'the sheet the answer points at',
+  show_in_viewer: 'document-look',
+  show_view: 'the answer itself',
+}
+
+const OWN_CHAT = new RegExp(`${PRODUCT_NAME}['’]s own chat`)
+
+const TOOLS: ReadonlySet<string> = new Set([...Object.keys(TOOL_STEP_KINDS), ...Object.keys(CLIENT_SIDE)])
+
+const TICKED = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`|\btools\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\(/g
+
+export function toolNamesNotServable(text: string): string[] {
+  const problems: string[] = []
+  for (const paragraph of text.split(/\n\s*\n/)) {
+    for (const match of paragraph.matchAll(TICKED)) {
+      const name = match[1] ?? match[2]
+      if (!name || !TOOLS.has(name)) continue
+      const before = paragraph.slice(0, match.index)
+      const after = paragraph.slice((match.index ?? 0) + match[0].length)
+      if (/\bskill\s*$/.test(before) || /^\s+skill\b/.test(after)) continue
+      const door = CLIENT_SIDE[name]
+      if (door === undefined) problems.push(`\`${name}\` is a tool of ${PRODUCT_NAME}'s own chat, not an operation of the door: name its operation`)
+      else if (!OWN_CHAT.test(paragraph)) problems.push(`\`${name}\` is only in ${PRODUCT_NAME}'s own chat: say so there, and give ${door} for every other client`)
+    }
+  }
+  return problems
+}
+
+const OWN = `${PRODUCT_NAME}'s own chat`
+
+describe('the tool names a skill may use', () => {
+  it('lets a door operation stand and a client-side tool stand in a paragraph that says where it lives', () => {
+    expect(toolNamesNotServable('Use `script-run`, then `document-look` on page 1.')).toEqual([])
+    expect(toolNamesNotServable(`In ${OWN}, \`present_draft\` shows it; through the door the run returns the file.`)).toEqual([])
+    expect(toolNamesNotServable('Read the `execute` skill first, and the skill `look`.')).toEqual([])
+  })
+
+  it('fails a tool that only the product’s agent holds', () => {
+    expect(toolNamesNotServable('Open it with `conversation_draft_file`.')).toHaveLength(1)
+    expect(toolNamesNotServable('Call `bim_model_query`, then `await tools.annotation_create({})`.')).toHaveLength(2)
+  })
+
+  it('fails a client-side tool named without saying it is the product’s own', () => {
+    expect(toolNamesNotServable('Look at it with `look`.')).toHaveLength(1)
+    expect(toolNamesNotServable(`\`look\` shows it.\n\nIn ${OWN}, \`look\` shows it.`)).toHaveLength(1)
+  })
+})
+
+describe.skipIf(!url)('the platform skills as the door serves them, against live Postgres', () => {
+  beforeAll(() => {
+    vi.stubEnv('APP_DATABASE_URL', url)
+  })
+
+  afterAll(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('name no tool that is neither a door operation nor a client-side tool said to be the product’s own', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { getDb, closeDb } = await import('@/lib/db')
+    const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
+    const { and, eq } = await import('drizzle-orm')
+    try {
+      const rows = await withPlatformAccess('served-tool-names integration spec', () =>
+        getDb()
+          .select({ skill: platformSkills.name, path: platformSkillFiles.path, content: platformSkillFiles.content })
+          .from(platformSkillFiles)
+          .innerJoin(platformSkills, eq(platformSkills.id, platformSkillFiles.skillId))
+          .where(and(eq(platformSkillFiles.isText, true), eq(platformSkills.published, true))),
+      )
+      expect(rows.length).toBeGreaterThan(0)
+      const found = rows.flatMap((row) =>
+        toolNamesNotServable(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`),
+      )
+      expect(found).toEqual([])
+    } finally {
+      await closeDb()
+    }
+  })
+})
