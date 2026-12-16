@@ -2508,6 +2508,10 @@
     "de": "Bevor Sie einen Ordner hochladen, zählt die Vorschau nun die Dateien, die übersprungen werden, etwa wegen eines nicht unterstützten Dateityps oder weil sie das Größenlimit überschreiten, und listet sie namentlich auf. Sie zählen nicht mehr als neue Dokumente, und es wird kein Ordner erstellt, der ausschließlich diese Dateien enthalten würde."
   },
   {
+    "en": "Begehen in 3D lets you walk through the building at eye height. Click a floor to stand there, drag to look around and walk with W A S D; Esc takes you back.",
+    "de": "Mit Begehen in 3D können Sie das Gebäude auf Augenhöhe erkunden. Klicken Sie auf ein Geschoss, um sich dort zu positionieren, ziehen Sie die Maus, um sich umzusehen, und bewegen Sie sich mit W A S D; mit Esc kehren Sie zurück."
+  },
+  {
     "en": "Bereits abgerufen now marks only a passage that really was fetched again.",
     "de": "„Bereits abgerufen“ steht jetzt nur dort, wo eine Stelle tatsächlich noch einmal geholt wurde."
   },
