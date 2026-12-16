@@ -6468,6 +6468,10 @@
     "de": "Der Assistent recherchiert jetzt im Baurecht, durchsucht Ihre Dokumente, sieht sich Seiten an und misst Zeichnungen und Modelle – genau wie jeder andere verbundene Assistent. Antworten, Quellen und Statuszeilen im Chat sehen wie bisher aus, und eine von Ihnen deaktivierte Quelle wird weiterhin nicht herangezogen."
   },
   {
+    "en": "The assistant now marks documents, files its drafts into the project, reads your models and looks across your other projects the same way every other connected assistant does. What it marks, files and answers looks as before.",
+    "de": "Der Assistent markiert jetzt Dokumente, legt seine Entwürfe im Projekt ab, liest Ihre Modelle und durchsucht Ihre anderen Projekte – genauso wie alle anderen verbundenen Assistenten. Was er markiert, ablegt und beantwortet, sieht weiterhin aus wie bisher."
+  },
+  {
     "en": "The assistant now reads your folders, marks and file versions through the same checks as everyone else, so an answer that saw a restricted folder is always marked as such before it can be shared.",
     "de": "Der Assistent liest Ihre Ordner, Markierungen und Dateiversionen jetzt nach denselben Zugriffsprüfungen wie alle anderen. Antworten, die einen eingeschränkten Ordner einsehen, werden vor dem Teilen immer entsprechend gekennzeichnet."
   },
