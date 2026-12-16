@@ -109,7 +109,8 @@ Under the building, in a pill of their own, sit **Letzte Änderung rückgängig 
 **Alle Bauteile wieder einblenden** once something is hidden, **Suchen**, **Einpassen**, and
 the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
 **Bild speichern**, in the Grundriss **Grundriss als PDF speichern** and
-**Grundriss als DXF speichern**, and **Ansicht kopieren**.
+**Grundriss als DXF speichern**, in a cut elevation **Schnitt als PDF speichern**
+and **Schnitt als DXF speichern**, and **Ansicht kopieren**.
 
 In 3D a small cube at the top right turns with the model and shows where you
 look from: **Oben**, **N**, **S**, **O** and **W**. A click on a face turns the
@@ -428,6 +429,14 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   scale in the corner and a scale bar. The DXF is in metres on the model's own
   coordinates, north up, so it lands where the model sits when you reference it
   in a CAD drawing; the room names are on their own layer, IFC-ROOMS.
+- **Schnitt als PDF speichern** and **Schnitt als DXF speichern**, in the view
+  menu of an elevation with the cut on, draw the building section you look at:
+  what the plane cuts, filled and drawn heavy, and everything behind it in
+  projection, read from the same side as on screen. What you hid stays out, and
+  with one storey chosen only that storey is drawn. The PDF is to scale as the
+  Grundriss is. In the DXF a height is the model's own elevation and the
+  horizontal runs along the cut in the model's metres, so a level reads off it
+  directly.
 - **Ausblenden / Isolieren**, on the card of a selected component, take that
   component out of the way or keep only it. They are different moves:
   *Ausblenden* removes the slab in front of the stair, *Isolieren* removes

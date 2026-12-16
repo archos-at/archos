@@ -27,8 +27,9 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], p
     rendererRef: controller.rendererRef,
     openingsRef: controller.openingsRef,
     request: planExport,
-    cutMetres: planCut,
+    cut: props.planar || props.section?.axis ? (props.section ?? null) : null,
     hidden: props.hiddenExpressIds,
+    isolated: props.isolatedExpressIds,
     rooms,
     elements: props.elements,
   })

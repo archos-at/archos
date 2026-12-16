@@ -1,4 +1,4 @@
-import type { Bounds2D, Drawing2D, Point2D } from '@ifc-lite/drawing-2d'
+import type { Bounds2D, Drawing2D, Point2D, SectionAxis } from '@ifc-lite/drawing-2d'
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { PlanRoomLabel } from './plan-export'
 import { clearSpot, labelObstacles } from './plan-label-spot'
@@ -46,6 +46,18 @@ export function planSheet(bounds: Bounds2D): PlanSheet {
   throw new Error('plan larger than A0 at 1:10000')
 }
 
+export function onPaper(axis: SectionAxis): (point: Point2D) => Point2D {
+  const flipX = axis === 'x'
+  const flipY = axis !== 'y'
+  return (point) => ({ x: flipX ? -point.x : point.x, y: flipY ? -point.y : point.y })
+}
+
+function boundsOnPaper(bounds: Bounds2D, paper: (point: Point2D) => Point2D): Bounds2D {
+  const a = paper(bounds.min)
+  const b = paper(bounds.max)
+  return { min: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }, max: { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) } }
+}
+
 export function winAnsi(text: string): string {
   return Array.from(text, (char) => {
     const code = char.codePointAt(0) ?? 0
@@ -53,21 +65,23 @@ export function winAnsi(text: string): string {
   }).join('')
 }
 
-/** The Grundriss as a vector PDF at a true scale: cut walls filled and drawn heavy, everything below thin, doors with their swing. */
+/** The Grundriss or Schnitt as a vector PDF at a true scale: cut walls filled and drawn heavy, everything beyond thin, doors with their swing. */
 export async function planPdf(drawing: Drawing2D, title: string, rooms: readonly PlanRoomLabel[] = []): Promise<Uint8Array> {
-  const sheet = planSheet(drawing.bounds)
+  const paper = onPaper(drawing.config.plane.axis)
+  const sheet = planSheet(boundsOnPaper(drawing.bounds, paper))
+  const place = (point: Point2D) => sheet.place(paper(point))
   const document = await PDFDocument.create()
   document.setTitle(winAnsi(title))
   const page = document.addPage([sheet.paper.widthMm * PT_PER_MM, sheet.paper.heightMm * PT_PER_MM])
   const pageHeight = sheet.paper.heightMm * PT_PER_MM
   const toPage = (point: Point2D) => {
-    const at = sheet.place(point)
+    const at = place(point)
     return { x: at.x * PT_PER_MM, y: pageHeight - at.y * PT_PER_MM }
   }
   for (const polygon of drawing.cutPolygons) {
     const rings = [polygon.polygon.outer, ...polygon.polygon.holes].filter((ring) => ring.length >= 3)
     const path = rings
-      .map((ring) => ring.map((point, i) => { const at = sheet.place(point); return `${i ? 'L' : 'M'}${at.x * PT_PER_MM} ${at.y * PT_PER_MM}` }).join(' ') + ' Z')
+      .map((ring) => ring.map((point, i) => { const at = place(point); return `${i ? 'L' : 'M'}${at.x * PT_PER_MM} ${at.y * PT_PER_MM}` }).join(' ') + ' Z')
       .join(' ')
     if (path) page.drawSvgPath(path, { x: 0, y: pageHeight, color: rgb(0.8, 0.8, 0.8), borderWidth: 0 })
   }

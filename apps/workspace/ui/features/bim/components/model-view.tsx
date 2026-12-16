@@ -50,8 +50,11 @@ function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
-  const planTitle = [model.model?.filename?.replace(/\.(ifc|ifczip)$/i, ''), model.storey, model.t('view.plan')].filter(Boolean).join(' · ')
-  const plan = usePlanDownload(model.model?.filename ?? null, planTitle)
+  const camera = model.viewport.camera
+  const kind = camera.section?.axis ? 'section' : 'plan'
+  const drawn = kind === 'plan' ? [model.storey, model.t('view.plan')] : [model.t('view.section'), model.t(`viewer.view.${camera.view}`)]
+  const planTitle = [model.model?.filename?.replace(/\.(ifc|ifczip)$/i, ''), ...drawn].filter(Boolean).join(' · ')
+  const plan = usePlanDownload(model.model?.filename ?? null, planTitle, kind)
   return (
     <div
       ref={model.stageRef}
@@ -423,6 +426,18 @@ function ModelBar({ model, plan }: { model: ModelViewController; plan: PlanDownl
                     <DropdownMenuItem onSelect={() => plan.request('dxf')} data-attr="model-plan-dxf">
                       <FileDown className="size-3.5" aria-hidden />
                       {plan.failed === 'dxf' ? t('viewer.planExport.failed') : t('viewer.planExport.action')}
+                    </DropdownMenuItem>
+                  </>
+                )}
+                {viewport.camera.section?.axis && (
+                  <>
+                    <DropdownMenuItem onSelect={() => plan.request('pdf')} data-attr="model-section-pdf">
+                      <FileDown className="size-3.5" aria-hidden />
+                      {plan.failed === 'pdf' ? t('viewer.sectionExport.failed') : t('viewer.sectionExport.pdf')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => plan.request('dxf')} data-attr="model-section-dxf">
+                      <FileDown className="size-3.5" aria-hidden />
+                      {plan.failed === 'dxf' ? t('viewer.sectionExport.failed') : t('viewer.sectionExport.dxf')}
                     </DropdownMenuItem>
                   </>
                 )}

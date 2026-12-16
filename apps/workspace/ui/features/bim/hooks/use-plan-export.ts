@@ -4,13 +4,14 @@ import { useEffect, useRef } from 'react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { BimViewerElement } from '../lib/model-index'
-import { drawPlan } from '../lib/plan-drawing'
+import { drawPlan, drawSection } from '../lib/plan-drawing'
 import { clearSpot, labelObstacles } from '../lib/plan-label-spot'
 import type { Line2D } from '@ifc-lite/drawing-2d'
-import { planRoomLabels, planToWorld, type PlanExport, type PlanRoomLabel } from '../lib/plan-export'
+import { planRoomLabels, planToWorld, sectionToWorld, type PlanExport, type PlanRoomLabel } from '../lib/plan-export'
 import type { PlanOpenings } from '../lib/plan-openings'
 import { frameOf } from '../lib/render-frame'
 import type { RoomStamp } from '../lib/room-stamps'
+import type { BimSection } from '../lib/viewer-camera'
 
 const ROOM_NAME_METRES = 0.25
 const ROOM_AREA_METRES = 0.2
@@ -28,21 +29,23 @@ function roomTexts(rooms: readonly PlanRoomLabel[], obstacles: readonly Line2D[]
   })
 }
 
-/** Hands the Grundriss the viewer shows back as DXF or PDF, with its rooms named. */
+/** Hands the Grundriss the viewer shows back as DXF or PDF with its rooms named, or the Schnitt an elevation cuts. */
 export function usePlanExport({
   rendererRef,
   openingsRef,
   request,
-  cutMetres,
+  cut,
   hidden,
+  isolated,
   rooms,
   elements,
 }: {
   rendererRef: { current: RendererLike | null }
   openingsRef: { current: PlanOpenings | null }
   request: PlanExport | undefined
-  cutMetres: number | null
+  cut: BimSection | null
   hidden: ReadonlySet<number> | null | undefined
+  isolated?: ReadonlySet<number> | null
   rooms: readonly RoomStamp[]
   elements: readonly BimViewerElement[]
 }): void {
@@ -51,10 +54,12 @@ export function usePlanExport({
     if (!request || request.nonce === 0 || request.nonce === answered.current) return
     answered.current = request.nonce
     const renderer = rendererRef.current
-    if (!renderer || cutMetres === null) return request.onPlan(null)
+    if (!renderer || cut === null) return request.onPlan(null)
+    const { axis, atMetres, flipped } = cut
     const scene = renderer.getScene()
-    const labels = planRoomLabels(rooms, elements, (id) => scene.getEntityBoundingBox(id), cutMetres, hidden)
-    void drawPlan(renderer, cutMetres, hidden, openingsRef.current)
+    const labels = axis ? [] : planRoomLabels(rooms, elements, (id) => scene.getEntityBoundingBox(id), atMetres, hidden)
+    const drawn = axis ? drawSection(renderer, { axis, atMetres, flipped }, { hidden, isolated }) : drawPlan(renderer, atMetres, hidden, openingsRef.current)
+    void drawn
       .then(async (drawing) => {
         if (request.format === 'pdf') {
           const { planPdf } = await import('../lib/plan-pdf')
@@ -62,7 +67,7 @@ export function usePlanExport({
         }
         const { encodeDxfCp1252, exportToDXF } = await import('@ifc-lite/drawing-2d')
         const dxf = exportToDXF(drawing, {
-          coordinateTransform: planToWorld(frameOf(renderer), cutMetres),
+          coordinateTransform: axis ? sectionToWorld(frameOf(renderer), { axis, atMetres, flipped }) : planToWorld(frameOf(renderer), atMetres),
           showHiddenLines: false,
           textLayers: labels.length > 0 ? [{ name: 'IFC-ROOMS', color: '#000000', texts: roomTexts(labels, labelObstacles(drawing)) }] : [],
         })
@@ -72,5 +77,5 @@ export function usePlanExport({
         capturePosthogException(error, { source: 'ifc-viewer-plan-export' })
         request.onPlan(null)
       })
-  }, [rendererRef, openingsRef, request, cutMetres, hidden, rooms, elements])
+  }, [rendererRef, openingsRef, request, cut, hidden, isolated, rooms, elements])
 }
