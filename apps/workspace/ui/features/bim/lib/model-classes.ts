@@ -22,8 +22,12 @@ export type NamedClass = (typeof NAMED_CLASSES)[number]
 
 const NAMED = new Set<string>(NAMED_CLASSES)
 
+/** IFC4 subtypes a reader counts as their parent: IFC4 splits furniture out of IfcFurnishingElement. */
+const FAMILY: Readonly<Record<string, string>> = { Furniture: 'FurnishingElement', SystemFurnitureElement: 'FurnishingElement' }
+
 export function classKey(ifcType: string): string {
-  return readableIfcType(ifcType)
+  const key = readableIfcType(ifcType)
+  return FAMILY[key] ?? key
 }
 
 export function namedClass(ifcType: string): NamedClass | null {

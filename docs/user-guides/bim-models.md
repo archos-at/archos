@@ -98,7 +98,7 @@ Resting the pointer on a component outlines it and says what it is, with its
 storey when the pane is wide enough. The pointer, a click and the right-click
 look through rooms and openings to the component you see behind them, so
 pointing at a room's floor finds the floor; a room itself is picked once only
-rooms are shown (**Alle Räume isolieren**). A click names it in a small pill above the
+rooms are shown, as after a search for Räume whose first row isolates them all. A click names it in a small pill above the
 bar and offers
 **Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
 **Eigenschaften**, which stays open while you click one component after
@@ -122,8 +122,9 @@ the furniture leaves the floor and walls it crosses alone.
 A right-click on a component selects it and opens a short menu, also by a long
 press on a tablet or the context-menu key on the selected component:
 **Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
-zeigen**), **Alle Wände isolieren (12)** for every component of its class, which stay
-isolated as you move between storeys, **Box um Auswahl**, which cuts away everything outside a
+zeigen**), **Alle Wände auswählen (12)**, which selects every component of its class in the
+model so the pill can isolate them, and they stay isolated as you move between
+storeys, or hide them all, **Box um Auswahl**, which cuts away everything outside a
 box around the component and zooms to it, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
 Schnitt at the height you clicked. The box shows as **Box um …** at the bottom of the model;
 its × or Escape takes it off again. Below them, and alone on empty space, sit

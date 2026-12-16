@@ -1,4 +1,4 @@
-import { BoxSelect, Crosshair, EyeOff, Home, Info, Layers, MessageSquare, Ruler, Scan, Scissors, Trash2 } from 'lucide-react'
+import { BoxSelect, Crosshair, EyeOff, Home, Info, Layers, MessageSquare, Ruler, Scan, ListChecks, Scissors, Trash2 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import type { Translator } from '@/i18n'
 import type { ViewerContextTarget } from '../components/ifc-viewer-canvas-contract'
@@ -38,7 +38,7 @@ export interface ModelMenuActions {
   ask: (() => void) | null
   focus: () => void
   isolate: (expressId: number) => void
-  isolateMany: (expressIds: readonly number[]) => void
+  selectMany: (expressIds: readonly number[]) => void
   hide: (expressId: number) => void
   box: (expressId: number) => void
   removeBox: () => void
@@ -90,10 +90,10 @@ export function modelMenuEntries(
           ? [
               {
                 type: 'item',
-                id: 'isolate-class',
-                label: t('menu.isolateClass', { class: state.classmates.label, count: state.classmates.count }),
-                icon: Scan,
-                onSelect: () => state.classmates && actions.isolateMany(state.classmates.expressIds),
+                id: 'select-class',
+                label: t('menu.selectClass', { class: state.classmates.label, count: state.classmates.count }),
+                icon: ListChecks,
+                onSelect: () => state.classmates && actions.selectMany(state.classmates.expressIds),
               } as const,
             ]
           : []),

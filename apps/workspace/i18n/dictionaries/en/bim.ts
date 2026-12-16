@@ -514,7 +514,7 @@ export const bim = {
     other: 'elements of type {type}',
   },
   menu: {
-    isolateClass: 'Isolate all {class} ({count})',
+    selectClass: 'Select all {class} ({count})',
     focus: 'Zoom to',
     unisolate: 'Show the rest again',
     cutHere: 'Cut at this height',

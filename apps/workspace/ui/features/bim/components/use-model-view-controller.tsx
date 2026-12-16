@@ -491,12 +491,10 @@ export function useModelViewController(options: ModelViewOptions) {
   )
   const classmatesOf = useCallback(
     (element: BimViewerElement) => {
-      const count = classmates(elementList, element.ifcType, storey).length
-      return count > 1
-        ? { label: className(element.ifcType), count, expressIds: classmates(elementList, element.ifcType, null) }
-        : null
+      const expressIds = classmates(elementList, element.ifcType, null)
+      return expressIds.length > 1 ? { label: className(element.ifcType), count: expressIds.length, expressIds } : null
     },
-    [elementList, storey, className]
+    [elementList, className]
   )
   const search = useModelSearch(viewport, handleSelect, focusViewport)
   const boxed = useMemo(() => {
@@ -534,8 +532,8 @@ export function useModelViewController(options: ModelViewOptions) {
             : null,
         focus,
         isolate: (expressId) => visibility.isolate([expressId]),
-        isolateMany: (expressIds) => {
-          visibility.isolate(expressIds)
+        selectMany: (expressIds) => {
+          if (element) viewport.picks.select(expressIds, element.expressId)
           focusViewport()
         },
         hide: (expressId) => {
@@ -559,7 +557,7 @@ export function useModelViewController(options: ModelViewOptions) {
       },
       t
     )
-  }, [menuTarget, state, visibility, measure, section, classmatesOf, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
+  }, [menuTarget, state, visibility, viewport.picks, measure, section, classmatesOf, openProperties, ask, focus, asOneStep, setView, focusViewport, setSection, fit, t])
   const onMenuOpenChange = useCallback(
     (open: boolean) => {
       const element = menuTarget?.element
