@@ -5,6 +5,8 @@ from agent.common.merged_routes import route_of
 from agent.common.status_keys import OPERATION_STATUS_KEYS
 from agent.common.steering import is_write_call
 from agent.common.tool_calls import action_status_key
+from agent.tools.canvas import writes as canvas_writes
+from agent.tools.workspace import presenters as workspace_presenters
 
 
 def _door(name: str, given: dict) -> dict:
@@ -39,8 +41,14 @@ class TestAMergedCallKeepsWhatItsRouteShows:
         )
 
     def test_its_hold_while_the_person_adds_something(self):
-        assert is_write_call(_door("memory-change", {"act": "create"}))
-        assert is_write_call(_door("issue-change", {"act": "update"}))
+        assert route_of("issue-change", {"act": "update"}) == canvas_writes.UPDATE
+        assert route_of("task-change", {"act": "delegate"}) == workspace_presenters.TASK_DELEGATE_OPERATION
+        for name, given in (
+            ("memory-change", {"act": "create"}),
+            ("issue-change", {"act": "update"}),
+            ("task-change", {"act": "delegate"}),
+        ):
+            assert is_write_call(_door(name, given))
         assert not is_write_call(_door("issue-get", {"view": "list"}))
 
     def test_its_card_runs_on_the_route_input_without_the_value(self):
