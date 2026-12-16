@@ -17,6 +17,7 @@ import {
   isMerged,
   isShelfRoutes,
   routesOf,
+  shelvesOf,
   type VariantRoutes,
 } from '@/lib/agent-api/operation'
 import { visibleOperations, visibleVariants } from '@/lib/agent-api/policy'
@@ -103,7 +104,7 @@ function variantsOf(op: DoorOperation) {
         domains: [...new Set(routesOf(routes).map((route) => route.domain))],
         readOnly: annotationsOf(isShelfRoutes(routes) ? routes.project : routes).readOnlyHint,
         destructive: isDestructiveVariant(routes),
-        routes: isShelfRoutes(routes) ? { project: routes.project.name, office: routes.office.name } : { any: routes.name },
+        routes: isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : { any: routes.name },
         describe: describeText(op.name, value),
       },
     ]),

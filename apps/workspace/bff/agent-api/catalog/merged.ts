@@ -32,7 +32,13 @@ export const MERGED_OPERATIONS = [
 
 type Merged = (typeof MERGED_OPERATIONS)[number]
 
-type RouteNamesOf<R> = R extends ShelfRoutes ? R['project']['name'] | R['office']['name'] : R extends AgentOperation ? R['name'] : never
+type PersonalRouteNameOf<R> = R extends { readonly personal: AgentOperation } ? R['personal']['name'] : never
+
+type RouteNamesOf<R> = R extends ShelfRoutes
+  ? R['project']['name'] | R['office']['name'] | PersonalRouteNameOf<R>
+  : R extends AgentOperation
+    ? R['name']
+    : never
 
 type VariantsOf<M> = M extends MergedOperation<string, infer V> ? V : never
 

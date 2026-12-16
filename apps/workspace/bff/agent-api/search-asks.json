@@ -1406,66 +1406,82 @@
     },
     "folder-change#bin": {
       "en": [
-        "move a folder to the bin"
+        "move a folder to the bin",
+        "move a folder of my personal shelf to the bin"
       ],
       "de": [
-        "Ordner in den Papierkorb"
+        "Ordner in den Papierkorb",
+        "Ordner der persönlichen Ablage in den Papierkorb"
       ]
     },
     "folder-change#create": {
       "en": [
-        "create folder"
+        "create folder",
+        "create a folder on my personal shelf"
       ],
       "de": [
-        "Ordner anlegen"
+        "Ordner anlegen",
+        "Ordner in der persönlichen Ablage anlegen"
       ]
     },
     "folder-change#ensure": {
       "en": [
-        "ensure folder path exists"
+        "ensure folder path exists",
+        "ensure folder path exists on my personal shelf"
       ],
       "de": [
-        "Ordnerpfad anlegen falls er fehlt"
+        "Ordnerpfad anlegen falls er fehlt",
+        "Ordnerpfad in der persönlichen Ablage anlegen falls er fehlt"
       ]
     },
     "folder-change#purge": {
       "en": [
-        "delete folder"
+        "delete folder",
+        "permanently delete a folder from my personal shelf"
       ],
       "de": [
-        "Ordner endgültig löschen"
+        "Ordner endgültig löschen",
+        "Ordner der persönlichen Ablage endgültig löschen"
       ]
     },
     "folder-change#restore": {
       "en": [
-        "restore a deleted folder"
+        "restore a deleted folder",
+        "restore a deleted folder on my personal shelf"
       ],
       "de": [
-        "gelöschten Ordner wiederherstellen"
+        "gelöschten Ordner wiederherstellen",
+        "gelöschten Ordner der persönlichen Ablage wiederherstellen"
       ]
     },
     "folder-change#update": {
       "en": [
-        "rename a folder"
+        "rename a folder",
+        "rename a folder on my personal shelf"
       ],
       "de": [
-        "Ordner umbenennen"
+        "Ordner umbenennen",
+        "Ordner in der persönlichen Ablage umbenennen"
       ]
     },
     "folder-list#bin": {
       "en": [
-        "list the bin of the project"
+        "list the bin of the project",
+        "list the bin of my personal shelf"
       ],
       "de": [
-        "Papierkorb des Projekts anzeigen"
+        "Papierkorb des Projekts anzeigen",
+        "Papierkorb der persönlichen Ablage anzeigen"
       ]
     },
     "folder-list#folders": {
       "en": [
-        "list folders of the project"
+        "list folders of the project",
+        "list the folders of my personal shelf"
       ],
       "de": [
-        "Ordnerstruktur des Projekts anzeigen"
+        "Ordnerstruktur des Projekts anzeigen",
+        "Ordner der persönlichen Ablage anzeigen"
       ]
     },
     "ifc-measure": {

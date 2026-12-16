@@ -9,7 +9,7 @@ import type { ContextAudience, WorkspaceRead } from '@/lib/conversation-context/
 import { audienceReachAmong } from '@/lib/cross-project/audience-reach'
 import { withTenant } from '@/lib/db/tenant-context'
 import { decisionAllowsPersonalShelf, personalShelfUseOf } from '@/lib/conversations/personal-shelf-use'
-import type { AgentOperation } from './operation'
+import { type AgentOperation, servesOwnShelf } from './operation'
 import {
   type OperationTarget,
   type TargetInput,
@@ -173,7 +173,11 @@ export async function judgeWorkspaceRead(
     const own = readsAll(audience) && touchesOwn && principal.projectId ? await ownFolders() : []
     return {
       handOut: { projectIds: handOut.handOut.projectIds, folderIds: [...own, ...handOut.handOut.folderIds] },
-      personalShelf: readsShelf || namesPersonalScope(input) || places.some((place) => place?.document?.personal === true),
+      personalShelf:
+        readsShelf ||
+        namesPersonalScope(input) ||
+        (op !== null && servesOwnShelf(op)) ||
+        places.some((place) => place?.document?.personal === true),
     }
   })
 }
@@ -187,7 +191,7 @@ export async function judgeTurnWithoutConversation(
   if (!own) return READ_REFUSALS.ownProjectOnly
   const targets = namedTargets(principal, op, input)
   if (typeof targets === 'string') return targets
-  if (namesPersonalScope(input)) return READ_REFUSALS.ownProjectOnly
+  if (namesPersonalScope(input) || servesOwnShelf(op)) return READ_REFUSALS.ownProjectOnly
   const { organizationId, userId } = principal.session
   const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
   for (const place of places) {
