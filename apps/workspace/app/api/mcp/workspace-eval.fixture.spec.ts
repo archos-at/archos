@@ -10,7 +10,7 @@ import { expectGenerated } from '@/test-utils/generated-file'
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 
 import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib/agent-api/discovery'
-import { annotationsOf } from '@/lib/agent-api/operation'
+import { annotationsOf, type DoorOperation, isMerged, isShelfRoutes } from '@/lib/agent-api/operation'
 import { visibleOperations } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
@@ -79,10 +79,26 @@ function searchNames(query: string): string[] {
   return operations.map((op) => op.name)
 }
 
-function describeText(name: string): string {
-  const result = describeOperation(ctx, { name })
+function describeText(name: string, variant?: string): string {
+  const result = describeOperation(ctx, { name, ...(variant ? { variant } : {}) })
   const first = result.content[0]
   return first && first.type === 'text' ? first.text : ''
+}
+
+function variantsOf(op: DoorOperation) {
+  if (!isMerged(op)) return {}
+  const variants = Object.fromEntries(
+    Object.entries(op.variants).map(([value, routes]) => [
+      value,
+      {
+        summary: routes.summary,
+        readOnly: annotationsOf(isShelfRoutes(routes) ? routes.project : routes).readOnlyHint,
+        routes: isShelfRoutes(routes) ? { project: routes.project.name, office: routes.office.name } : { any: routes.name },
+        describe: describeText(op.name, value),
+      },
+    ]),
+  )
+  return { discriminator: op.discriminator, defaultValue: op.defaultValue ?? null, variants }
 }
 
 function render(): string {
@@ -96,6 +112,7 @@ function render(): string {
       readOnly: annotations.readOnlyHint,
       destructive: annotations.destructiveHint,
       describe: describeText(op.name),
+      ...variantsOf(op),
     }
   })
   const search = Object.fromEntries(SEARCH_QUERIES.map((query) => [query, searchNames(query)]))

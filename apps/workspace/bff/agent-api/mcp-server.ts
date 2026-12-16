@@ -33,7 +33,7 @@ import {
   runOperation,
   searchOperations,
 } from './discovery'
-import { type AgentOperation, annotationsOf } from './operation'
+import { type DoorOperation, annotationsOf } from './operation'
 import { type AgentDoor, doorOfPrincipal, findVisibleOperation, visibleBackendOperations, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { CATALOG_URI, GLOSSARY_URI, GUIDE_URI, offersDoorGuide, offersProjectResource, readableProjectUris, registerDoorGuide } from './door'
@@ -91,7 +91,7 @@ type JsonSchemaInput = Parameters<typeof fromJsonSchema>[0]
 
 const operationSchemas = new Map<string, StandardSchemaWithJSON>()
 
-function operationSchema(op: AgentOperation): StandardSchemaWithJSON {
+function operationSchema(op: DoorOperation): StandardSchemaWithJSON {
   let schema = operationSchemas.get(op.name)
   if (!schema) {
     schema = fromJsonSchema(inputSchemaOf(op) as JsonSchemaInput)
@@ -181,7 +181,7 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
   )
 }
 
-function registerOperationTool(server: McpServer, ctx: McpCallContext, era: McpEra, op: AgentOperation): void {
+function registerOperationTool(server: McpServer, ctx: McpCallContext, era: McpEra, op: DoorOperation): void {
   const view = viewMetaOf(ctx, op.name)
   const meta = { ...(ALWAYS_LOAD.has(op.name) ? ALWAYS_LOAD_META : {}), ...(view ?? {}) }
   const config = {

@@ -1,5 +1,5 @@
 import type { BackendOperationName } from './backend-operations'
-import type { OperationName } from './catalog'
+import type { DoorOperationName, MergedOperationName, VariantKey } from './catalog'
 import type { AppToolName } from './catalog/app-views'
 import {
   ANSWER_ANNOTATION,
@@ -177,30 +177,22 @@ export const EXPOSURE = {
   'saved-search-list': OFFERED,
   'saved-search-update': OFFERED,
 
-  'office-shelf-folder-create': OFFERED,
-  'office-shelf-folder-bin-list': OFFERED,
-  'office-shelf-folder-bin-purge': OFFERED,
-  'office-shelf-folder-delete': OFFERED,
-  'office-shelf-folder-restore': OFFERED,
   'office-shelf-folder-norms-list': OFFERED,
   'office-shelf-folder-norms-decide': externalOnly(
     'whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision',
   ),
-  'office-shelf-folder-ensure': OFFERED,
-  'office-shelf-folder-list': OFFERED,
-  'office-shelf-folder-update': OFFERED,
   'office-shelf-root-sort-get': OFFERED,
   'office-shelf-root-sort-start': OFFERED,
+  'folder-list#folders': OFFERED,
+  'folder-list#bin': OFFERED,
+  'folder-change#create': OFFERED,
+  'folder-change#ensure': OFFERED,
+  'folder-change#update': OFFERED,
+  'folder-change#bin': OFFERED,
+  'folder-change#restore': OFFERED,
+  'folder-change#purge': OFFERED,
   'project-folder-access-get': OFFERED,
   'project-folder-access-set': SENSITIVE,
-  'project-folder-bin-list': OFFERED,
-  'project-folder-bin-purge': OFFERED,
-  'project-folder-create': OFFERED,
-  'project-folder-delete': OFFERED,
-  'project-folder-ensure': OFFERED,
-  'project-folder-list': OFFERED,
-  'project-folder-restore': OFFERED,
-  'project-folder-update': OFFERED,
   'project-root-sort-get': OFFERED,
   'project-root-sort-start': OFFERED,
   'root-sort-run-apply': OFFERED,
@@ -541,6 +533,6 @@ export const EXPOSURE = {
 
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,
-} as const satisfies Record<OperationName | BackendOperationName | AppToolName, Exposure>
+} as const satisfies Record<Exclude<DoorOperationName, MergedOperationName> | VariantKey | BackendOperationName | AppToolName, Exposure>
 
 export type ExposedName = keyof typeof EXPOSURE

@@ -28,12 +28,10 @@ import { PRODUCT_NAME } from '@/lib/brand'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
 const folderParams = projectParams.extend({
-  folderId: z
-    .string()
-    .describe('The folder id, from project-folder-list or project-folder-bin-list.'),
+  folderId: z.string().describe('The folder id, from folder-list.'),
 })
 const officeFolderParams = z.object({
-  folderId: z.string().describe('The office shelf folder id, from office-shelf-folder-list.'),
+  folderId: z.string().describe('The folder id, from folder-list.'),
 })
 const bindingParams = projectParams.extend({
   bindingId: z.string().describe('The role binding id, from document-role-list.'),
@@ -54,7 +52,7 @@ export const foldersOperations = [
     description:
       "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and " +
       "the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. " +
-      'Folder ids feed project-folder-update, project-folder-delete and `folderId` of document-list.',
+      'Folder ids feed folder-change and `folderId` of document-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders',
     params: projectParams,
@@ -67,7 +65,7 @@ export const foldersOperations = [
     summary: 'Create a folder in a project',
     description:
       'Creates one folder under `parentId` (null or absent: the project root). Refused with a message ' +
-      'when a sibling already has the name; to get-or-create whole paths use project-folder-ensure. ' +
+      'when a sibling already has the name; to get-or-create whole paths use `act: ensure`. ' +
       'Returns `{ folder }`. Needs write access on the parent folder.',
     method: 'POST',
     path: '/api/projects/[id]/folders',
@@ -109,7 +107,7 @@ export const foldersOperations = [
     summary: 'Move a project folder to the bin',
     description:
       "Moves the folder with its subfolders and documents to the project's bin. It stays " +
-      'restorable (project-folder-restore) until the `purgeAfter` date the response names, then is ' +
+      'restorable (`act: restore`) until the `purgeAfter` date the response names, then is ' +
       'purged. Returns `{ documentsBinned, foldersBinned, purgeAfter }`. Needs write access on the ' +
       'folder and everything below it.',
     method: 'DELETE',
@@ -123,8 +121,7 @@ export const foldersOperations = [
     summary: 'List the office shelf folders',
     description:
       'Every folder of the office shelf, in the same shape as ' +
-      'project-folder-list. Any member may read. Folder ids feed office-shelf-folder-update, ' +
-      'office-shelf-folder-delete and the `folderId` filter of document-list.',
+      'a project’s. Any member may read. Folder ids feed folder-change and the `folderId` filter of document-list.',
     method: 'GET',
     path: '/api/office-shelf/folders',
     load: () => import('@/app/api/office-shelf/folders/route'),
@@ -135,7 +132,7 @@ export const foldersOperations = [
     summary: 'Create an office shelf folder',
     description:
       'Creates one folder under `parentId` (null or absent: the shelf root). Needs ' +
-      'org:office_shelf:manage. Refused when a sibling has the name; use office-shelf-folder-ensure to ' +
+      'org:office_shelf:manage. Refused when a sibling has the name; use `act: ensure` to ' +
       'get-or-create paths. Returns `{ folder }`.',
     method: 'POST',
     path: '/api/office-shelf/folders',
@@ -176,10 +173,10 @@ export const foldersOperations = [
     summary: 'Move an office shelf folder to the bin',
     description:
       "Moves the folder with its subfolders and documents to the office shelf's bin, restorable " +
-      '(office-shelf-folder-restore) until the `purgeAfter` the response names: `{ documentsBinned, foldersBinned, ' +
+      '(`act: restore`) until the `purgeAfter` the response names: `{ documentsBinned, foldersBinned, ' +
       'purgeAfter }`. A topic of the base knowledge (under its root) is deleted as before: its norms and subtopics move ' +
       'up, `{ documentsMoved, foldersMoved }`. A legal hold or a norm in the folder refuses it (409). Folder ids come ' +
-      'from office-shelf-folder-list. Needs org:office_shelf:manage.',
+      'from folder-list. Needs org:office_shelf:manage.',
     method: 'DELETE',
     path: '/api/office-shelf/folders/[folderId]',
     params: officeFolderParams,
@@ -436,7 +433,7 @@ export const foldersOperations = [
     description:
       'The folder’s access as it is now: `{ mode: "inherit" }`, or `{ mode: "custom", everyoneReads, people: [{ userId, level }] }`. ' +
       'Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. ' +
-      'Folder ids come from project-folder-list.',
+      'Folder ids come from folder-list.',
     method: 'GET',
     path: '/api/projects/[id]/folders/[folderId]/access',
     params: folderParams,

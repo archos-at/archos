@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Exposure } from './exposure.config'
-import type { AgentOperation } from './operation'
+import type { AgentOperation, DoorOperation, MergedOperation } from './operation'
+import { mergeOperations, variantKey, variantsOfRoutes } from './variants'
 
 const load = async () => ({})
 
@@ -127,6 +128,68 @@ export const PINNED_EXPOSURE: Readonly<Record<string, Exposure>> = {
   'task-delegate': { external: true, agent: 'tool', agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
 }
 
+const labelRoute = (name: string, method: AgentOperation['method'], summary: string): AgentOperation => ({
+  name,
+  domain: 'documents',
+  summary,
+  description: `${summary} on one document, by its id from document-list.`,
+  method,
+  path: `/api/documents/[id]/labels/${name}`,
+  params: z.object({ id: z.string() }),
+  ...(method === 'DELETE' ? {} : { body: z.object({ label: z.string() }).strict() }),
+  load,
+})
+
+export const LABEL_ROUTES: readonly AgentOperation[] = [
+  labelRoute('label-add', 'POST', 'Add a label'),
+  labelRoute('label-remove', 'DELETE', 'Remove a label'),
+  labelRoute('label-lock', 'POST', 'Lock the labels'),
+]
+
+export const LABEL_CHANGE = mergeOperations({
+  name: 'label-change',
+  domain: 'documents',
+  summary: 'Add, remove or lock a document’s labels',
+  description: 'Changes the labels of one document: `act` add puts one on, remove takes it off, lock freezes them.',
+  discriminator: 'act',
+  variants: {
+    add: LABEL_ROUTES[0] as AgentOperation,
+    remove: LABEL_ROUTES[1] as AgentOperation,
+    lock: LABEL_ROUTES[2] as AgentOperation,
+  },
+})
+
+export const LABEL_EXPOSURE: Readonly<Record<string, Exposure>> = {
+  [variantKey('label-change', 'add')]: { external: true, agent: true },
+  [variantKey('label-change', 'remove')]: { external: true, agent: true },
+  [variantKey('label-change', 'lock')]: {
+    external: false,
+    agent: false,
+    withheld: { category: 'ui-state', reason: 'a lock a person sets in the label picker of the document view' },
+  },
+}
+
+export function fakeCatalog(operations: readonly AgentOperation[], merged: readonly MergedOperation[] = []) {
+  const variants = variantsOfRoutes(merged)
+  const door: readonly DoorOperation[] = [...operations.filter((op) => !variants.has(op.name)), ...merged]
+  const findOperation = (name: string) => operations.find((op) => op.name === name)
+  const findMergedOperation = (name: string) => merged.find((op) => op.name === name)
+  const variantOfRoute = (name: string) => variants.get(name)
+  return {
+    AGENT_OPERATIONS: operations,
+    MERGED_OPERATIONS: merged,
+    DOOR_OPERATIONS: door,
+    findOperation,
+    findMergedOperation,
+    findDoorOperation: (name: string): DoorOperation | undefined => findMergedOperation(name) ?? findOperation(name),
+    variantOfRoute,
+    variantKeyOfRoute: (name: string) => {
+      const of = variants.get(name)
+      return of && variantKey(of.operation, of.variant)
+    },
+  }
+}
+
 export function withFakeExposure<T extends { EXPOSURE: Readonly<Record<string, Exposure>> }>(real: T): T {
-  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...FAKE_EXPOSURE } }
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...FAKE_EXPOSURE, ...LABEL_EXPOSURE } }
 }

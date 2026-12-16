@@ -16,9 +16,8 @@ vi.mock('jose', async (original) => ({
   },
 }))
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  const all = [...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS]
-  return { AGENT_OPERATIONS: all, findOperation: (name: string) => all.find((op) => op.name === name) }
+  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS])
 })
 vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))

@@ -23,11 +23,8 @@ vi.mock('./catalog', async () => {
     },
     load: async () => ({}),
   }
-  const operations = [...FAKE_OPERATIONS, personDecides]
-  return {
-    AGENT_OPERATIONS: operations,
-    findOperation: (name: string) => operations.find((op) => op.name === name),
-  }
+  const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, personDecides, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
@@ -229,6 +226,43 @@ describe('a client that declares elicitation, on a destructive write', () => {
     const second = await modernCall(outside, DELETE_P1, { mode: 'tools', extra: { inputResponses: accept(true), requestState: state } })
     expect(second.result?.content?.[0].text).toBe('{"deleted":true}')
     expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('an operation with variants is judged by the variant its input names', () => {
+  const label = (act: string) => ({
+    name: 'label-change',
+    arguments: { name: 'label-change', input: { act, params: { id: 'd-1' }, ...(act === 'add' ? { body: { label: 'Statik' } } : {}) } },
+  })
+
+  it('runs a variant that is not destructive at once, though another variant of the operation is', async () => {
+    const first = await modernCall(outside, label('add'))
+    expect(first.result?.resultType).toBe('complete')
+    expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-add')
+  })
+
+  it('asks the person before a destructive variant, and runs that one route on their yes', async () => {
+    const first = await modernCall(outside, label('remove'))
+    expect(first.result?.resultType).toBe('input_required')
+    expect(callOperation).not.toHaveBeenCalled()
+    const state = first.result?.requestState as string
+    const second = await modernCall(outside, label('remove'), { extra: { inputResponses: accept(true), requestState: state } })
+    expect(second.result?.isError).toBeUndefined()
+    expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-remove')
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: 'd-1' } })
+  })
+
+  it('lists the operation as destructive, the worst of its variants', async () => {
+    const response = await handler.fetch(
+      new Request('https://app.example.test/api/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      }),
+      { authInfo: { token: '', clientId: 'client_a', scopes: [], extra: { principal: outside, mode: 'tools' } } },
+    )
+    const tools = (JSON.parse(await response.text()) as { result: { tools: { name: string; annotations: Record<string, unknown> }[] } }).result.tools
+    expect(tools.find((tool) => tool.name === 'label-change')?.annotations).toMatchObject({ destructiveHint: true })
   })
 })
 

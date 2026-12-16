@@ -4,11 +4,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('./test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 
 import { FAKE_OPERATIONS } from './test-operations'

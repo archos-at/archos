@@ -188,15 +188,15 @@ describe('what a client loads up front', () => {
 })
 
 describe('what tools mode costs a client', () => {
-  const MAX_AVERAGE_CHARS = 1_110
+  const MAX_TOTAL_CHARS = 410_000
   const MAX_OPERATION_CHARS = 10_000
 
-  it(`stays under ${MAX_AVERAGE_CHARS} characters a tool on average, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
+  it(`stays under ${MAX_TOTAL_CHARS} characters for every tool together, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
     vi.stubEnv('REQUIRE_AUTH', 'true')
     const tools = await listTools('tools', everyFlag)
     const sizes = tools.map((tool) => [tool.name, JSON.stringify(tool).length] as const)
     const total = sizes.reduce((sum, [, size]) => sum + size, 0)
-    expect(total / tools.length).toBeLessThan(MAX_AVERAGE_CHARS)
+    expect(total).toBeLessThan(MAX_TOTAL_CHARS)
     const backend = new Set(BACKEND_OPERATIONS.map((op) => op.name))
     expect(sizes.filter(([name, size]) => !backend.has(name) && size > MAX_OPERATION_CHARS)).toEqual([])
   })

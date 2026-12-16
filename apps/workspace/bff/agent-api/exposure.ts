@@ -1,4 +1,6 @@
+import { findMergedOperation, variantKeyOfRoute } from './catalog'
 import { type AgentWrites, EXPOSURE, type Exposure } from './exposure.config'
+import { variantRoutesOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { isAgentKind } from '@/lib/agent-kind'
 
@@ -15,11 +17,21 @@ export function audienceOf(principal: Pick<AgentPrincipal, 'actor' | 'door'>): A
   return isAgentKind(principal.actor) ? 'agent' : 'external'
 }
 
-function exposureOf(name: string): Exposure | undefined {
-  return Object.hasOwn(EXPOSURE, name) ? (EXPOSURE as Readonly<Record<string, Exposure>>)[name] : undefined
+const ROWS = EXPOSURE as Readonly<Record<string, Exposure>>
+
+export function exposureOf(name: string): Exposure | undefined {
+  const key = Object.hasOwn(ROWS, name) ? name : variantKeyOfRoute(name)
+  return key === undefined ? undefined : ROWS[key]
+}
+
+function anyVariant(name: string, test: (route: string) => boolean): boolean | undefined {
+  const merged = findMergedOperation(name)
+  return merged && variantRoutesOf(merged).some((route) => test(route.name))
 }
 
 export function isExposedTo(audience: Audience, name: string): boolean {
+  const merged = anyVariant(name, (route) => isExposedTo(audience, route))
+  if (merged !== undefined) return merged
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   if (audience === 'external') return entry.external
@@ -28,6 +40,8 @@ export function isExposedTo(audience: Audience, name: string): boolean {
 }
 
 export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
+  const merged = anyVariant(name, (route) => isOnDoor(route, door))
+  if (merged !== undefined) return merged
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   return door === 'platform' ? entry.platform === true : entry.external || entry.agent !== false

@@ -192,7 +192,7 @@ export const fileDraftBodySchema = z
       .guid()
       .nullable()
       .optional()
-      .describe('The folder to file into, from project-folder-list; null files at the project root; omit for the default folder.'),
+      .describe('The folder to file into, from folder-list; null files at the project root; omit for the default folder.'),
     folder: z
       .string()
       .trim()

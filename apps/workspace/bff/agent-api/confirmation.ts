@@ -23,7 +23,7 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
-import { callDecision, findVisibleOperation } from './policy'
+import { callDecision, findVisibleOperation, visibleRoute } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -36,6 +36,17 @@ export const CONFIRMATION_TTL_SECONDS = 300
 export interface PendingCall {
   readonly operation: string
   readonly input: OperationInput
+}
+
+interface Judged {
+  readonly op: AgentOperation
+  readonly input: OperationInput
+}
+
+function routedCall(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const found = findVisibleOperation(principal, call.operation)
+  const routed = found && visibleRoute(principal, found, call.input)
+  return routed && !('refusal' in routed) ? routed : null
 }
 
 export interface Confirmation {
@@ -84,12 +95,13 @@ export function declaresFormElicitation(req: ServerContext): boolean {
   return elicitation.form !== undefined || elicitation.url === undefined
 }
 
-function operationToConfirm(principal: AgentPrincipal, call: PendingCall): AgentOperation | null {
-  const op = findVisibleOperation(principal, call.operation)
-  if (!op || callDecision(principal, op) !== 'run') return null
-  if (op.requiresPersonConfirmation || op.personDecides || op.personDecidesWhen?.(call.input)) return op
+function operationToConfirm(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const routed = routedCall(principal, call)
+  if (!routed || callDecision(principal, routed.op) !== 'run') return null
+  const { op, input } = routed
+  if (op.requiresPersonConfirmation || op.personDecides || op.personDecidesWhen?.(input)) return routed
   const annotations = annotationsOf(op)
-  return !annotations.readOnlyHint && annotations.destructiveHint ? op : null
+  return !annotations.readOnlyHint && annotations.destructiveHint ? routed : null
 }
 
 export function needsThePerson(principal: AgentPrincipal, call: PendingCall): boolean {
@@ -122,19 +134,20 @@ export function personRequiredResult(op: string, url: string | null): CallToolRe
 
 function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallToolResult | null {
   if (ctx.principal.actor !== 'external_agent') return null
-  const op = findVisibleOperation(ctx.principal, call.operation)
+  const routed = routedCall(ctx.principal, call)
+  const op = routed?.op
   const confirmation = op?.requiresPersonConfirmation
-  if (!op || !confirmation || callDecision(ctx.principal, op) !== 'run') return null
+  if (!routed || !op || !confirmation || callDecision(ctx.principal, op) !== 'run') return null
   let input: OperationInput
   try {
-    input = validateOperationInput(op, call.input)
+    input = validateOperationInput(op, routed.input)
   } catch (error) {
     if (error instanceof OperationInputError) return null
     throw error
   }
   const origin = configuredAppOrigin()
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
-  return personRequiredResult(op.name, origin ? `${origin}${confirmation.decideAt(input)}` : null)
+  return personRequiredResult(call.operation, origin ? `${origin}${confirmation.decideAt(input)}` : null)
 }
 
 async function namedTargets(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string[]> {
@@ -265,27 +278,28 @@ export async function confirmThenRun(
   const pending = req.mcpReq.requestState<PendingCall>()
   if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PendingCall, run)
   if (!call || !declaresFormElicitation(req)) return run(ctx)
-  const op = operationToConfirm(ctx.principal, call)
-  if (!op) return run(ctx)
+  const judged = operationToConfirm(ctx.principal, call)
+  if (!judged) return run(ctx)
   try {
-    validateOperationInput(op, call.input)
+    validateOperationInput(judged.op, judged.input)
   } catch (error) {
     if (error instanceof OperationInputError) return run(ctx)
     throw error
   }
-  return ask(ctx, req, confirmation, op, call)
+  return ask(ctx, req, confirmation, judged, call)
 }
 
 async function ask(
   ctx: McpCallContext,
   req: ServerContext,
   confirmation: Confirmation,
-  op: AgentOperation,
+  judged: Judged,
   call: PendingCall,
 ): Promise<InputRequiredResult> {
   const startedAt = Date.now()
-  const requestState = await confirmation.codec.mint({ operation: op.name, input: call.input }, req)
-  const message = await confirmationMessage(ctx.principal, op, call.input)
+  const { op, input } = judged
+  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input }, req)
+  const message = await confirmationMessage(ctx.principal, op, input)
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'confirm', status: 202, startedAt })
   return inputRequired({
     inputRequests: { [CONFIRM_INPUT]: inputRequired.elicit({ message, requestedSchema: confirmSchema() }) },
@@ -304,16 +318,17 @@ async function answered(
   if (!call || call.operation !== pending.operation || !isDeepStrictEqual(call.input ?? {}, pending.input ?? {})) {
     return { isError: true, content: [{ type: 'text', text: MISMATCH }] }
   }
-  const op = operationToConfirm(ctx.principal, call)
-  if (!op) return run(ctx)
+  const judged = operationToConfirm(ctx.principal, call)
+  if (!judged) return run(ctx)
+  const { op, input } = judged
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
-  if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, op, call)
+  if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 200, startedAt: Date.now() })
-    auditDecision(ctx.principal, op, call.input, 'declined')
-    return declinedResult(op.name)
+    auditDecision(ctx.principal, op, input, 'declined')
+    return declinedResult(call.operation)
   }
   const result = await run({ ...ctx, decisionSource: 'elicitation' })
-  auditDecision(ctx.principal, op, call.input, result.isError ? 'failed' : 'applied')
+  auditDecision(ctx.principal, op, input, result.isError ? 'failed' : 'applied')
   return result
 }

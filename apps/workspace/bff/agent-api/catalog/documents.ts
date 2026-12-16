@@ -49,7 +49,7 @@ const revisionOfField = z
 const uploadBody = uploadBodySchemaWith({
   scope: z.enum(SHELF_SCOPES).optional(),
   projectId: z.string().optional(),
-  folderId: z.string().optional().describe('From project-folder-list or office-shelf-folder-list; omit for the root.'),
+  folderId: z.string().optional().describe('From folder-list; omit for the root.'),
   revisionOf: revisionOfField,
   olderRevision: z
     .enum(OLDER_REVISION_CHOICES)
@@ -135,7 +135,7 @@ export const documentsOperations = [
     summary: 'Restore a deleted document from the bin',
     description:
       'Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that ' +
-      'went with its folder is refused (409, `details.folderId`): use project-folder-restore.',
+      'went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.',
     method: 'POST',
     path: '/api/documents/[id]/restore',
     params: documentParams,

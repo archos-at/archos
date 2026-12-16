@@ -11,7 +11,7 @@ vi.mock('@/lib/agent-api/dispatch', async () => {
 
 import { UnprocessableError } from '@/lib/api/errors'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { callDecision, findVisibleOperation, visibleOperations } from '@/lib/agent-api/policy'
+import { callDecision, findVisibleOperation, findVisibleRouteOperation, visibleOperations } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import { requireProposable } from '@/lib/proposals/kinds'
@@ -51,7 +51,7 @@ describe('the agent does not see an ask', () => {
   it.each(AGENT_ASK_OPERATIONS)('%s is absent from the agent’s catalog and offered to an external agent', (name) => {
     expect(visibleOperations(officeAgent).map((op) => op.name)).not.toContain(name)
     expect(findVisibleOperation(officeAgent, name)).toBeUndefined()
-    const offered = findVisibleOperation(agent, name)
+    const offered = findVisibleRouteOperation(agent, name)
     expect(offered?.name).toBe(name)
     expect(callDecision(agent, offered!)).toBe('run')
   })

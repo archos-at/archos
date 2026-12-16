@@ -169,7 +169,7 @@ export const baseKnowledgeOperations = [
     summary: 'List the folders of the office’s base knowledge',
     description:
       'The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below ' +
-      'it. They are office shelf folders: rename or delete one with office-shelf-folder-update or -delete; the root ' +
+      'it. They are office shelf folders: rename or bin one with folder-change (`shelf: office_shelf`); the root ' +
       'keeps its name and place. Any member may read.',
     method: 'GET',
     path: '/api/base-knowledge/folders',

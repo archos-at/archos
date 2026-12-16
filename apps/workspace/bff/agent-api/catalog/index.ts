@@ -1,4 +1,13 @@
-import { AGENT_DOMAINS, type AgentOperation, type OperationExample } from '../operation'
+import {
+  AGENT_DOMAINS,
+  type AgentOperation,
+  type DoorOperation,
+  type MergedOperation,
+  type OperationExample,
+  type ShelfRoutes,
+} from '../operation'
+import { type VariantOfRoute, variantKey, variantsOfRoutes } from '../variants'
+import { folderMergedOperations } from './folder-operations'
 import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
@@ -118,6 +127,51 @@ export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(
 
 const byName = new Map(AGENT_OPERATIONS.map((op) => [op.name, op]))
 
+export const MERGED_OPERATIONS = [...folderMergedOperations] as const
+
+type Merged = (typeof MERGED_OPERATIONS)[number]
+
+type RouteNamesOf<R> = R extends ShelfRoutes ? R['project']['name'] | R['office']['name'] : R extends AgentOperation ? R['name'] : never
+
+type VariantsOf<M> = M extends MergedOperation<string, infer V> ? V : never
+
+export type VariantRouteName = Merged extends infer M ? (M extends Merged ? RouteNamesOf<VariantsOf<M>[keyof VariantsOf<M>]> : never) : never
+
+export type VariantKey = Merged extends infer M
+  ? M extends Merged
+    ? `${M['name']}#${keyof VariantsOf<M> & string}`
+    : never
+  : never
+
+export type MergedOperationName = Merged['name']
+
+export type DoorOperationName = Exclude<OperationName, VariantRouteName> | MergedOperationName
+
+const VARIANTS_OF_ROUTES = variantsOfRoutes(MERGED_OPERATIONS)
+
+export function variantOfRoute(name: string): VariantOfRoute | undefined {
+  return VARIANTS_OF_ROUTES.get(name)
+}
+
+export function variantKeyOfRoute(name: string): string | undefined {
+  const of = VARIANTS_OF_ROUTES.get(name)
+  return of && variantKey(of.operation, of.variant)
+}
+
+const mergedByName = new Map<string, MergedOperation>(MERGED_OPERATIONS.map((op) => [op.name, op]))
+
+export const DOOR_OPERATIONS: readonly DoorOperation[] = [
+  ...AGENT_OPERATIONS.filter((op) => !VARIANTS_OF_ROUTES.has(op.name)),
+  ...MERGED_OPERATIONS,
+].sort(
+  (a, b) =>
+    AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
+)
+
+export function findMergedOperation(name: string): MergedOperation | undefined {
+  return mergedByName.get(name)
+}
+
 export interface RenamedWithInput {
   readonly to: string
   readonly input: OperationExample
@@ -178,6 +232,10 @@ export const RENAMED_OPERATIONS: Readonly<Record<string, string | RenamedWithInp
 export function renamedTo(name: string): string | undefined {
   const renamed = RENAMED_OPERATIONS[name]
   return typeof renamed === 'string' ? renamed : renamed?.to
+}
+
+export function findDoorOperation(name: string): DoorOperation | undefined {
+  return mergedByName.get(name) ?? findOperation(name)
 }
 
 export function findOperation(name: string): AgentOperation | undefined {

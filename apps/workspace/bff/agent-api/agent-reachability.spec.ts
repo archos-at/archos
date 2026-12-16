@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
-import { AGENT_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo } from './catalog'
-import { isOnDoor } from './exposure'
-import { EXPOSURE, type Exposure, type WithheldCategory } from './exposure.config'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
+import { exposureOf, isOnDoor } from './exposure'
+import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
-import { type Sensitivity, pathParams, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, isMerged, isShelfRoutes, pathParams, routesOf, withInputDefaults } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -383,8 +383,50 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   })
 })
 
+describe('every person-facing route method is exactly one variant of one agent operation (ADR-0223)', () => {
+  const doorRoutes = new Set(DOOR_OPERATIONS.filter((op) => !isMerged(op)).map((op) => op.name))
+
+  it('a catalog operation is either an operation of the door or one variant of one merged operation, never both', () => {
+    for (const op of AGENT_OPERATIONS) {
+      expect(doorRoutes.has(op.name) !== (variantOfRoute(op.name) !== undefined), op.name).toBe(true)
+    }
+  })
+
+  it('a merged operation runs only catalog operations, each one route method', () => {
+    const catalog = new Set(AGENT_OPERATIONS)
+    for (const merged of MERGED_OPERATIONS) {
+      for (const routes of Object.values(merged.variants)) {
+        for (const route of routesOf(routes)) expect(catalog.has(route), `${merged.name}: ${route.name}`).toBe(true)
+      }
+    }
+  })
+
+  it('the two shelves of a variant take one input and are judged alike', () => {
+    const judged = (op: AgentOperation) => ({
+      readOnly: op.readOnly ?? op.method === 'GET',
+      destructive: op.destructive ?? op.method === 'DELETE',
+      sensitivity: op.sensitivity,
+      feature: op.feature,
+      personDecides: op.personDecides,
+      confirms: op.requiresPersonConfirmation !== undefined,
+      body: op.body !== undefined,
+    })
+    for (const merged of MERGED_OPERATIONS) {
+      for (const [value, routes] of Object.entries(merged.variants)) {
+        if (!isShelfRoutes(routes)) continue
+        const label = `${merged.name} ${value}`
+        expect(routes.project.path.startsWith('/api/projects/[id]'), label).toBe(true)
+        expect(Object.keys(routes.project.params?.shape ?? {}).filter((key) => key !== 'id').sort(), label).toEqual(
+          Object.keys(routes.office.params?.shape ?? {}).sort(),
+        )
+        expect(judged(routes.office), label).toEqual(judged(routes.project))
+      }
+    }
+  })
+})
+
 describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
-  const entry = (name: string): Exposure => (EXPOSURE as Readonly<Record<string, Exposure>>)[name] as Exposure
+  const entry = (name: string): Exposure => exposureOf(name) as Exposure
   const offered = AGENT_OPERATIONS.filter((op) => isOnDoor(op.name))
 
   it('withholds an operation only with a category and a reason of its own', () => {
@@ -423,10 +465,13 @@ describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
 
   it('never sends an agent to a withheld operation: no offered text names one', () => {
     const withheld = AGENT_OPERATIONS.filter((op) => entry(op.name).withheld).map((op) => op.name)
-    for (const op of offered) {
-      const text = [op.summary, op.description, ...[op.params, op.query, op.body].map((schema) => (schema ? JSON.stringify(toJsonSchema(schema)) : ''))].join(' ')
-      const named = withheld.filter((name) => new RegExp(`(^|[^a-z-])${name}($|[^a-z-])`).test(text))
-      expect(named, op.name).toEqual([])
+    const texts = [
+      ...offered.map((op) => [op.name, [op.summary, op.description, ...[op.params, op.query, op.body].map((schema) => (schema ? JSON.stringify(toJsonSchema(schema)) : ''))].join(' ')] as const),
+      ...MERGED_OPERATIONS.map((op) => [op.name, [op.summary, op.description, ...Object.values(op.variants).map((routes) => routes.summary)].join(' ')] as const),
+    ]
+    for (const [name, text] of texts) {
+      const named = withheld.filter((withheldName) => new RegExp(`(^|[^a-z-])${withheldName}($|[^a-z-])`).test(text))
+      expect(named, name).toEqual([])
     }
   })
 })
@@ -463,7 +508,7 @@ describe('the catalog is well formed', () => {
   const loads = loadedRoutes()
 
   it('names are unique kebab-case <entity>-<verb>, at most 52 characters', () => {
-    const names = AGENT_OPERATIONS.map((op) => op.name)
+    const names = [...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name)
     expect(new Set(names).size).toBe(names.length)
     for (const name of names) {
       expect(name, name).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)+$/)
@@ -514,7 +559,7 @@ describe('the catalog is well formed', () => {
 
 describe('renamed operations (one release)', () => {
   it('lead from a name no operation has to one that exists, and resolve to it', () => {
-    const names = new Set(AGENT_OPERATIONS.map((op) => op.name))
+    const names = new Set([...AGENT_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name))
     for (const old of Object.keys(RENAMED_OPERATIONS)) {
       const current = renamedTo(old) ?? ''
       expect(names.has(current), `${old} -> ${current}`).toBe(true)

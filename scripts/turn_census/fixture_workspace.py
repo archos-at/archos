@@ -27,6 +27,8 @@ PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
 PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
+OFFICE_SHELF = "office_shelf"
+SHELF_REFUSAL = 'needs shelf: "office_shelf" for the office shelf, or a project id from project-list'
 
 _NOT_ALNUM = re.compile(r"[^a-z0-9]+")
 
@@ -187,6 +189,14 @@ def _missing(schema: dict[str, Any], value: Any, where: str) -> list[str]:
     return gaps
 
 
+def _value_refusal(op: dict[str, Any]) -> str:
+    values = ", ".join(op["variants"])
+    return (
+        f"{op['name']} needs {op['discriminator']}: one of {values}. "
+        f'describe-operation with {{ name: "{op["name"]}", variant }} shows the input of one.'
+    )
+
+
 class FixtureWorkspace:
     def __init__(self, directory: Path = FIXTURES) -> None:
         catalog = json.loads((directory / "catalog.json").read_text(encoding="utf-8"))
@@ -250,10 +260,16 @@ class FixtureWorkspace:
         op = self.by_name.get(name)
         if op is None:
             return self._unknown(name)
+        value = arguments.get("variant")
+        if value is not None:
+            variant = (op.get("variants") or {}).get(value)
+            if variant is None:
+                return _failure(_value_refusal(op))
+            op = variant
         return {"content": [{"type": "text", "text": op["describe"]}], "structuredContent": json.loads(op["describe"])}
 
-    def _read(self, op: dict[str, Any], call_input: dict[str, Any]) -> dict[str, Any]:
-        data = (self.office.get("reads") or {}).get(op["name"])
+    def _read(self, op: dict[str, Any], call_input: dict[str, Any], route: str) -> dict[str, Any]:
+        data = (self.office.get("reads") or {}).get(route)
         if data is None:
             return _failure(f"{op['name']} failed on the server. Try again; if it persists, report it.")
         params = call_input.get("params") or {}
@@ -302,9 +318,22 @@ class FixtureWorkspace:
         if op is None:
             return self._unknown(name)
         call_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
-        if op["readOnly"]:
-            return self._read(op, call_input)
-        return self._propose(op, call_input, conversation)
+        if "variants" not in op:
+            if op["readOnly"]:
+                return self._read(op, call_input, op["name"])
+            return self._propose(op, call_input, conversation)
+        variant = op["variants"].get(call_input.get(op["discriminator"]) or op.get("defaultValue"))
+        if variant is None:
+            return _failure(_value_refusal(op))
+        routes = variant["routes"]
+        shelf = call_input.get("shelf") or (call_input.get("params") or {}).get("id")
+        if "any" not in routes and not shelf:
+            return _failure(f"{op['name']} {SHELF_REFUSAL}.")
+        route = routes.get("any") or (routes["office"] if shelf == OFFICE_SHELF else routes["project"])
+        if variant["readOnly"]:
+            on_project = {**call_input, "params": {**(call_input.get("params") or {}), "id": shelf}}
+            return self._read(op, on_project if route == routes.get("project") else call_input, route)
+        return self._propose({**variant, "name": op["name"]}, call_input, conversation)
 
     def handle(self, body: dict[str, Any], conversation: str | None) -> dict[str, Any]:
         params = body.get("params") if isinstance(body.get("params"), dict) else {}

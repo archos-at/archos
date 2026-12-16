@@ -4,12 +4,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./catalog', async () => {
-  const { FAKE_OPERATIONS, PINNED_OPERATION } = await import('./test-operations')
-  const operations = [...FAKE_OPERATIONS, PINNED_OPERATION]
-  return {
-    AGENT_OPERATIONS: operations,
-    findOperation: (name: string) => operations.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES, PINNED_OPERATION, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, PINNED_OPERATION, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const { PINNED_EXPOSURE, withFakeExposure } = await import('./test-operations')
@@ -50,7 +46,7 @@ import {
   searchOperations,
 } from './discovery'
 import type { AgentOperation } from './operation'
-import { FAKE_OPERATIONS } from './test-operations'
+import { FAKE_OPERATIONS, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
@@ -113,7 +109,7 @@ describe('search-operations', () => {
 
   it('narrows by domain and lists a whole domain for an empty query', () => {
     const result = searchOperations(ctx(person), { query: '', domain: 'documents' })
-    expect(names(result)).toEqual(['workspace-search', 'dxf-measure'])
+    expect(names(result)).toEqual(['workspace-search', 'label-change', 'dxf-measure'])
   })
 
   it('carries the annotations a client needs to choose', () => {
@@ -623,5 +619,56 @@ describe('the Python agent’s read tools', () => {
     expect(result.isError).toBe(true)
     expect((result.content[0] as { text: string }).text).toBe(nativeToolRefusal('knowledge-search', 'knowledge_search'))
     expect(callBackendOperation).not.toHaveBeenCalled()
+  })
+})
+
+describe('an operation with variants', () => {
+  const [add, remove] = LABEL_ROUTES as [AgentOperation, AgentOperation, AgentOperation]
+
+  it('is listed once under its own name, not by the operations it runs', () => {
+    const listed = structured(searchOperations(ctx(person), { query: '', domain: 'documents' })).operations.map((op) => op.name)
+    expect(listed).toContain('label-change')
+    expect(listed).not.toContain('label-add')
+  })
+
+  it('describes its values one line each, and the input of the one asked for', () => {
+    const all = structured(describeOperation(ctx(person), { name: 'label-change' }))
+    expect(all.discriminator).toBe('act')
+    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label' })
+    const one = structured(describeOperation(ctx(person), { name: 'label-change', variant: 'remove' }))
+    expect(one).toMatchObject({ variant: 'remove', annotations: { destructiveHint: true } })
+    expect(one.inputSchema).toMatchObject({ properties: { act: { const: 'remove' }, params: { properties: { id: {} } } } })
+    expect(describeOperation(ctx(person), { name: 'label-change', variant: 'lock' }).isError).toBe(true)
+  })
+
+  it('runs the one route its value names, with the rest of the input', async () => {
+    const input = { act: 'add', params: { id: 'doc_1' }, body: { label: 'Statik' } }
+    const result = await callOperationTool(ctx(person), { name: 'label-change', input })
+    expect(result.isError).toBeFalsy()
+    expect(vi.mocked(callOperation).mock.calls.at(-1)?.[0]).toBe(add)
+    expect(vi.mocked(callOperation).mock.calls.at(-1)?.[1]).toEqual({ params: { id: 'doc_1' }, body: { label: 'Statik' } })
+    await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'remove', params: { id: 'doc_1' } } })
+    expect(vi.mocked(callOperation).mock.calls.at(-1)?.[0]).toBe(remove)
+  })
+
+  it('refuses a call without a value, naming the values', async () => {
+    vi.mocked(callOperation).mockClear()
+    const result = await callOperationTool(ctx(person), { name: 'label-change', input: { params: { id: 'doc_1' } } })
+    expect(result.isError).toBe(true)
+    expect(text(result)).toContain('act: one of add, remove, lock')
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('refuses a withheld value as it refuses an unknown operation, and runs nothing', async () => {
+    vi.mocked(callOperation).mockClear()
+    const result = await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'lock', params: { id: 'doc_1' } } })
+    expect(structured(result).problem).toMatchObject({ code: 'UNKNOWN_OPERATION', status: 404 })
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('records the call under the operation and its variant', async () => {
+    vi.mocked(recordOperationCalled).mockClear()
+    await callOperationTool(ctx(person), { name: 'label-change', input: { act: 'add', params: { id: 'doc_1' }, body: { label: 'A' } } })
+    expect(vi.mocked(recordOperationCalled).mock.calls.at(-1)?.[1]).toMatchObject({ operation: 'label-add', decision: 'run' })
   })
 })

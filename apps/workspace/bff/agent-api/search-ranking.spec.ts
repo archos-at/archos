@@ -52,6 +52,14 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['E-Mail-Anhang ablegen', 'inbound-mail-file'],
   ['email thread of the project', 'mail-thread-list'],
   ['stop following email thread', 'mail-thread-unfollow'],
+  ['create folder', 'folder-change'],
+  ['Ordner anlegen', 'folder-change'],
+  ['rename a folder', 'folder-change'],
+  ['restore a deleted folder', 'folder-change'],
+  ['delete folder', 'folder-change'],
+  ['ensure folder path exists', 'folder-change'],
+  ['list folders of the project', 'folder-list'],
+  ['list the bin of the project', 'folder-list'],
 ]
 
 describe('search-operations for the requests agents typed', () => {

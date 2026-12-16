@@ -3,7 +3,16 @@ import 'server-only'
 import { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
 import { IDEMPOTENCY_KEY_SCHEMA } from './door-idempotency'
-import { type AgentOperation, annotationsOf } from './operation'
+import {
+  type AgentOperation,
+  type DoorOperation,
+  type MergedOperation,
+  OFFICE_SHELF,
+  type VariantRoutes,
+  annotationsOf,
+  isMerged,
+  isShelfRoutes,
+} from './operation'
 
 export const IF_MATCH_MAX_LENGTH = 256
 
@@ -24,12 +33,99 @@ function part(schema: Parameters<typeof toJsonSchema>[0]): { node: JsonSchemaNod
   }
 }
 
-export function inputSchemaOf(op: AgentOperation): JsonSchemaNode {
-  const cached = schemaCache.get(op.name)
+function cachedSchema(key: string, build: () => JsonSchemaNode): JsonSchemaNode {
+  const cached = schemaCache.get(key)
   if (cached) return cached
-  const schema = schemaOf(op)
-  schemaCache.set(op.name, schema)
+  const schema = build()
+  schemaCache.set(key, schema)
   return schema
+}
+
+export function inputSchemaOf(op: DoorOperation): JsonSchemaNode {
+  if (!isMerged(op)) return cachedSchema(op.name, () => schemaOf(op))
+  return cachedSchema(op.name, () => ({
+    ...outlineSchemaOf(op),
+    oneOf: Object.keys(op.variants).map((value) => branchOf(op, variantSchemaOf(op, value))),
+  }))
+}
+
+const SHARED_FIELDS = new Set(['shelf', 'ifMatch', 'idempotencyKey'])
+
+function branchOf(op: MergedOperation, schema: JsonSchemaNode): JsonSchemaNode {
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties as Record<string, JsonSchemaNode>)
+      .filter(([name]) => !SHARED_FIELDS.has(name))
+      .map(([name, node]) => [name, name === op.discriminator ? { const: node.const } : node]),
+  )
+  const required = ((schema.required as string[] | undefined) ?? []).filter((name) => !SHARED_FIELDS.has(name))
+  return { properties, ...(required.length > 0 ? { required } : {}) }
+}
+
+export const SHELF_SCHEMA = {
+  type: 'string',
+  minLength: 1,
+  description: `Whose folders: a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf.`,
+} as const
+
+function discriminatorSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
+  const lines = values.map((value) => `${value}: ${(op.variants[value] as VariantRoutes).summary}`).join('; ')
+  const defaulted = op.defaultValue ? ` Default ${op.defaultValue}.` : ''
+  return { type: 'string', enum: [...values], description: `${lines}.${defaulted}` }
+}
+
+export function outlineSchemaOf(op: MergedOperation): JsonSchemaNode {
+  const values = Object.keys(op.variants)
+  const routes = Object.values(op.variants).map((routes) => (isShelfRoutes(routes) ? routes.project : routes))
+  const slots = (['params', 'query', 'body'] as const).filter((slot) => routes.some((route) => route[slot]))
+  const properties: Record<string, JsonSchemaNode> = {
+    [op.discriminator]: discriminatorSchema(op, values),
+    ...(op.onShelf ? { shelf: SHELF_SCHEMA } : {}),
+    ...Object.fromEntries(
+      slots.map((slot) => [slot, { description: `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.` }]),
+    ),
+  }
+  if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
+  if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
+  const required = [...(op.defaultValue ? [] : [op.discriminator]), ...(op.onShelf ? ['shelf'] : [])]
+  return { type: 'object', properties, ...(required.length > 0 ? { required } : {}), additionalProperties: false }
+}
+
+function withoutShelfId(schema: JsonSchemaNode): JsonSchemaNode {
+  const properties = { ...(schema.properties as Record<string, JsonSchemaNode>) }
+  const required = ((schema.required as string[] | undefined) ?? []).filter((name) => name !== 'params')
+  const params = properties.params
+  if (params) {
+    const fields = { ...(params.properties as Record<string, JsonSchemaNode>) }
+    delete fields.id
+    const needed = ((params.required as string[] | undefined) ?? []).filter((name) => name !== 'id')
+    if (Object.keys(fields).length === 0) delete properties.params
+    else {
+      properties.params = { ...params, properties: fields, ...(needed.length > 0 ? { required: needed } : {}) }
+      if (needed.length === 0) delete (properties.params as Record<string, unknown>).required
+      else required.push('params')
+    }
+  }
+  const { examples: _examples, required: _required, ...rest } = schema
+  return { ...rest, properties, ...(required.length > 0 ? { required } : {}) }
+}
+
+export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
+  return cachedSchema(`${op.name}#${value}`, () => {
+    const routes = op.variants[value] as VariantRoutes
+    const route = isShelfRoutes(routes) ? routes.project : routes
+    const base = op.onShelf ? withoutShelfId(schemaOf(route)) : schemaOf(route)
+    const properties: Record<string, JsonSchemaNode> = {
+      [op.discriminator]: { type: 'string', const: value, description: routes.summary },
+      ...(op.onShelf ? { shelf: SHELF_SCHEMA } : {}),
+      ...(base.properties as Record<string, JsonSchemaNode>),
+    }
+    const required = [
+      ...(value === op.defaultValue ? [] : [op.discriminator]),
+      ...(op.onShelf ? ['shelf'] : []),
+      ...((base.required as string[] | undefined) ?? []),
+    ]
+    return { ...base, properties, required }
+  })
 }
 
 export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {
