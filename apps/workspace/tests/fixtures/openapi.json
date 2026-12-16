@@ -8200,7 +8200,7 @@
       "post": {
         "operationId": "document-upload",
         "summary": "Upload a file to a project or the office shelf",
-        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-get `view: status`.",
+        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -8248,6 +8248,17 @@
                     "type": "string",
                     "maxLength": 128
                   },
+                  "stagedFileId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The `stagedFileId` an upload link answered, once its PUT succeeded: files those bytes instead of `files`. Send `name` with it."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "description": "The file name, with its extension, for the bytes `stagedFileId` names."
+                  },
                   "originPath": {
                     "description": "Where the file sat before upload, e.g. \"Drawings/GF/floor-plan.pdf\". Only for a folder upload; it is screened by name.",
                     "type": "string",
@@ -8271,9 +8282,7 @@
                     ]
                   }
                 },
-                "required": [
-                  "file"
-                ]
+                "required": []
               }
             }
           }
@@ -8305,6 +8314,81 @@
         },
         "x-mcp-annotations": {
           "title": "Upload a file to a project or the office shelf",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/documents/upload-links": {
+      "post": {
+        "operationId": "document-upload-link",
+        "summary": "Get a short-lived URL to PUT a file from your own disk, for a file too large to send as base64",
+        "description": "For a file on the caller’s own disk, of any size up to the office’s document limit: answers `put` (method, `url`, `headers`), a `curl` line doing the same, `stagedFileId`, `expiresAt` (fifteen minutes) and `then`, the call that files it. PUT exactly `size` bytes to the URL once; the URL is a credential, so hand it to no one. Then call document-upload with `then.input` plus `projectId` (from project-list) or `scope`. Type, size and quota are checked here and again on filing, with the screening, folder and write rights of any upload. Stores nothing until the PUT.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255,
+                    "description": "The file name, with its extension, e.g. \"Grundriss EG.pdf\"."
+                  },
+                  "size": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "description": "The file’s size in bytes. The PUT must send exactly this many, with this Content-Length."
+                  },
+                  "mimeType": {
+                    "description": "The media type, e.g. \"application/pdf\". Defaults to application/octet-stream.",
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^[A-Za-z0-9!#$&^_.+-]+\\/[A-Za-z0-9!#$&^_.+-]+$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "size"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Get a short-lived URL to PUT a file from your own disk, for a file too large to send as base64",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,

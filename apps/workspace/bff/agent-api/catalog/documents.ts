@@ -15,6 +15,7 @@ import { resolveDocumentMoveRunSchema, startDocumentMoveRunSchema } from '@/lib/
 import { resolveDocumentCopyRunSchema, startDocumentCopyRunSchema } from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
+import { stagedFileIdField, stagedFileNameField, uploadLinkRequestSchema } from '@/lib/documents/upload-link-wire'
 import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
 import {
   searchBodyInputSchema,
@@ -49,13 +50,20 @@ const uploadBody = uploadBodySchemaWith({
     .optional()
     .describe('Default accept; warn answers 409 older_title_block for an older title block.'),
   originConversationId: z.string().max(128).optional().describe('Set by the server to your conversation; a value you send is replaced.'),
+  stagedFileId: stagedFileIdField.optional(),
+  name: stagedFileNameField.optional(),
   ...documentUploadFields,
   ...uploadConflictField,
-})
+}, { file: 'optional' })
 const projectUploadExample = {
   body: {
     files: [{ name: 'site-notes.txt', mimeType: 'text/plain', contentBase64: 'U2l0ZSB2aXNpdCAyMSBPY3RvYmVy' }],
     fields: { projectId: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11' },
+  },
+}
+const stagedUploadExample = {
+  body: {
+    fields: { projectId: '0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11', stagedFileId: '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b', name: 'Grundriss EG.pdf' },
   },
 }
 const sessionUploadBody = uploadBodySchemaWith({
@@ -576,13 +584,31 @@ export const documentsOperations = [
     summary: 'Upload a file to a project or the office shelf',
     description:
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
-      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-get `view: status`.',
+      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. A file sent through an ' +
+      'upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once ' +
+      'it is filed. Follow it with document-get `view: status`.',
     method: 'POST',
     path: '/api/documents/upload',
     body: uploadBody,
     bodyEncoding: 'multipart',
-    examples: [projectUploadExample],
+    examples: [projectUploadExample, stagedUploadExample],
     load: () => import('@/app/api/documents/upload/route'),
+  },
+  {
+    name: 'document-upload-link',
+    domain: 'documents',
+    summary: 'Get a short-lived URL to PUT a file from your own disk, for a file too large to send as base64',
+    description:
+      'For a file on the caller’s own disk, of any size up to the office’s document limit: answers `put` (method, `url`, ' +
+      '`headers`), a `curl` line doing the same, `stagedFileId`, `expiresAt` (fifteen minutes) and `then`, the call that ' +
+      'files it. PUT exactly `size` bytes to the URL once; the URL is a credential, so hand it to no one. Then call ' +
+      'document-upload with `then.input` plus `projectId` (from project-list) or `scope`. Type, size and quota are checked ' +
+      'here and again on filing, with the screening, folder and write rights of any upload. Stores nothing until the PUT.',
+    method: 'POST',
+    path: '/api/documents/upload-links',
+    body: uploadLinkRequestSchema,
+    examples: [{ body: { name: 'Grundriss EG.pdf', size: 48_234_112, mimeType: 'application/pdf' } }],
+    load: () => import('@/app/api/documents/upload-links/route'),
   },
   {
     name: 'session-document-upload',

@@ -16,15 +16,30 @@ import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { forgetLinkedUpload, linkedUploadFile } from '@/lib/documents/upload-links'
 
 const text = (value: FormDataEntryValue | null): string | undefined =>
   typeof value === 'string' && value ? value : undefined
 
+type FileSource = File | { stagedFileId: string; name: string }
+
+function fileSource(formData: FormData): FileSource {
+  const file = formData.get('file')
+  const stagedFileId = text(formData.get('stagedFileId'))
+  if (stagedFileId === undefined) {
+    if (!(file instanceof File)) throw new BadRequestError('file is required')
+    return file
+  }
+  if (file !== null) throw new BadRequestError('send either file or stagedFileId, not both')
+  const name = text(formData.get('name'))
+  if (!name) throw new BadRequestError('name is required with stagedFileId')
+  return { stagedFileId, name }
+}
+
 export const POST = apiRoute(
   async ({ session, request }) => {
     const formData = await parseFormData(request)
-    const file = formData.get('file')
-    if (!(file instanceof File)) throw new BadRequestError('file is required')
+    const source = fileSource(formData)
     const scope = text(formData.get('scope'))
     if (scope !== undefined && !(SHELF_SCOPES as readonly string[]).includes(scope)) {
       throw new BadRequestError(`scope must be one of ${SHELF_SCOPES.join(', ')}`)
@@ -55,11 +70,15 @@ export const POST = apiRoute(
         },
       )
     }
-    if (shelf.kind === 'personal') return uploadToPersonalShelf(session, file, request, input)
+    const file = source instanceof File ? source : await linkedUploadFile(session, source.stagedFileId, source.name)
     const uploaded =
-      shelf.kind === 'project'
-        ? await uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
-        : await uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
+      shelf.kind === 'personal'
+        ? await uploadToPersonalShelf(session, file, request, input)
+        : shelf.kind === 'project'
+          ? await uploadDocument(session, { projectId: shelf.projectId, file, ...input }, request)
+          : await uploadToOfficeShelf(session, file, request, { ...input, asNorm: text(formData.get('asNorm')) === 'true' })
+    if (!(source instanceof File)) await forgetLinkedUpload(session, source.stagedFileId)
+    if (shelf.kind === 'personal') return uploaded
     announceNormReadingAtUpload(session, {
       shelf: shelf.kind === 'project' ? 'project' : 'office_shelf',
       fileName: file.name,

@@ -1269,8 +1269,26 @@ not fit an operation comes back with the reason and, when it is short, the input
 The schemas are `uploadBodySchemaWith({ ...fields })` and `rawBodySchema` in
 `lib/agent-api/upload-wire.ts`: one file per call, at most 32 MiB decoded (the mail import's part
 size). The route's own parsing stays the gate, so name the real form fields in `fields` and add a
-`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser. An
-Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
+`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser.
+
+**A file on the caller's own disk** goes up by link instead, since no model writes out a plan of
+many megabytes as base64. `document-upload` `as: link` takes `{ name, size, mimeType? }`, runs the
+type, size and quota admission of an upload, and answers `put` (`PUT`, a URL, the `Content-Type`
+to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-upload` `as: file`
+with `body.fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
+whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
+the staged file id, the exact size and the media type, valid fifteen minutes
+(`bff/documents/upload-links.ts`); its route (`PUT /api/documents/upload-links/[id]`, a
+`publicApiRoute` the sign-in middleware lets past) streams exactly that many bytes once into the
+file service, under the person's own upload home. Filing them is the person's upload route, with
+the session: it reads the bytes back only from that home and runs the same shelf write, folder
+access, screening and quota checks as any upload, then forgets the staged copy. Every client gets
+the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
+a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
+Base64 stays the way for a small file. Staged bytes never filed stay in the file service, counted
+against the office's quota, until a sweep forgets them; that sweep is not built yet.
+
+An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
 send, and a part is far past what a proposal may carry (`MAX_PROPOSED_INPUT_CHARS`).
 Their routes live in the `mail` domain (`catalog/mail.ts`) with project mail's routes.
