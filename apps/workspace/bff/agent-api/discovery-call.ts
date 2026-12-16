@@ -21,6 +21,7 @@ import {
 } from './dispatch'
 import { READ_GATE_DETAIL, problemFailure, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
+import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { failure, fromBackendResult, fromOperationResult, isRecord } from './discovery-results'
 import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
@@ -116,6 +117,10 @@ export function unknownOperation(ctx: McpCallContext, name: string): CallToolRes
   return problemFailure(`Unknown operation "${name}".${hint} Use search-operations to find the right name.`, 404, 'UNKNOWN_OPERATION')
 }
 
+export function featureValueResult(refusal: string, feature: KnownFeatureFlag): CallToolResult {
+  return refusalResult({ status: 403, ok: false, body: { ...featureDisabledProblem(feature), detail: refusal, error: refusal } })
+}
+
 export function refusalStatusOf(result: CallToolResult): number {
   const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
   return isRecord(problem) && typeof problem.status === 'number' ? problem.status : 404
@@ -183,8 +188,9 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   }
   const routed = visibleRoute(ctx.principal, found, given)
   if ('refusal' in routed) {
-    const status = routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
+    const status = routed.feature ? 403 : routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
     recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt })
+    if (routed.feature) return featureValueResult(routed.refusal, routed.feature)
     return problemFailure(routed.refusal, status, routed.code)
   }
   const { op, input } = routed

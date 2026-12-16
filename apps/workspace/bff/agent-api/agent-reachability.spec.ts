@@ -14,7 +14,7 @@ import { exposureOf, isOnDoor, isRouteOnPlatform, nativeToolOf, rowOfferedTo } f
 import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
-import { type AgentOperation, type Sensitivity, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, descriptionOf, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -485,7 +485,7 @@ describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
     const withheld = AGENT_OPERATIONS.filter((op) => entry(op.name).withheld).map((op) => op.name)
     const texts = [
       ...offered.map((op) => [op.name, [op.summary, op.description, ...[op.params, op.query, op.body].map((schema) => (schema ? JSON.stringify(toJsonSchema(schema)) : ''))].join(' ')] as const),
-      ...MERGED_OPERATIONS.map((op) => [op.name, [op.summary, op.description, ...Object.values(op.variants).map((routes) => routes.summary)].join(' ')] as const),
+      ...MERGED_OPERATIONS.map((op) => [op.name, [op.summary, descriptionOf(op, Object.keys(op.variants)), ...Object.values(op.variants).map((routes) => routes.summary)].join(' ')] as const),
     ]
     for (const [name, text] of texts) {
       const named = withheld.filter((withheldName) => new RegExp(`(^|[^a-z-])${withheldName}($|[^a-z-])`).test(text))

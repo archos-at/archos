@@ -18,6 +18,7 @@ import { callOperation } from './dispatch'
 import { callOperationTool, describeOperation, searchOperations } from './discovery'
 import { visibleBackendOperations, visibleOperations, visibleVariants } from './policy'
 import { documentRead } from './catalog/document-operations'
+import { reviewChange } from './catalog/review-operations'
 import type { AgentPrincipal } from './principal'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 
@@ -106,5 +107,55 @@ describe('an operation behind a feature flag on the door', () => {
     await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
     expect(describeOperation(ctx(holding), { name: 'drawing-change', variant: 'rooms-keep' }).isError).toBeUndefined()
+  })
+})
+
+describe('an operation whose values sit behind feature flags the office does not hold', () => {
+  const reviewing = personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.reviewInvites, FEATURE_FLAGS.reviewMeetings])
+  const GATED = ['start', 'meeting-start', 'meeting-change', 'meeting-record', 'minutes-save'] as const
+
+  const describedText = (principal: AgentPrincipal) =>
+    (describeOperation(ctx(principal), { name: 'review-change' }).structuredContent as { description: string }).description
+
+  it('offers review-change with change and respond only', () => {
+    expect(visibleVariants(without, reviewChange)).toEqual(['change', 'respond'])
+    expect(visibleVariants(reviewing, reviewChange)).toEqual(expect.arrayContaining([...GATED]))
+  })
+
+  it('names in its description only the values the reader may run', () => {
+    const text = describedText(without)
+    for (const value of GATED) expect(text, value).not.toContain(`\`${value}\``)
+    expect(text).toContain('`change`')
+    const held = describedText(reviewing)
+    for (const value of GATED) expect(held, value).toContain(`\`${value}\``)
+  })
+
+  it('refuses a value behind a flag by naming the flag, what to do, and the values that run here', async () => {
+    const result = await callOperationTool(ctx(without), {
+      name: 'review-change',
+      input: { act: 'start', params: { id: DOCUMENT }, body: { people: [] }, idempotencyKey: 'k1' },
+    })
+    expect(result.isError).toBe(true)
+    expect(problemOf(result)).toMatchObject({ status: 403, code: 'feature_disabled', type: 'urn:problem-type:feature-disabled' })
+    const text = (result.content as { text: string }[])[0]?.text ?? ''
+    expect(text).toContain('review-change with act start needs the review-invites feature')
+    expect(text).toContain('tell the person it is off for their office')
+    expect(text).toContain('Here review-change runs act: change, respond.')
+    const meeting = await callOperationTool(ctx(without), { name: 'review-change', input: { act: 'minutes-save', params: { id: DOCUMENT } } })
+    expect(problemOf(meeting)).toMatchObject({ status: 403, code: 'feature_disabled' })
+    expect((meeting.content as { text: string }[])[0]?.text).toContain('needs the review-meetings feature')
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
+  it('refuses to describe a value behind a flag the same way', () => {
+    const result = describeOperation(ctx(without), { name: 'review-change', variant: 'meeting-start' })
+    expect(problemOf(result)).toMatchObject({ status: 403, code: 'feature_disabled' })
+    expect(describeOperation(ctx(reviewing), { name: 'review-change', variant: 'meeting-start' }).isError).toBeUndefined()
+  })
+
+  it('still names an unknown value as unknown, with the values that run here', async () => {
+    const result = await callOperationTool(ctx(without), { name: 'review-change', input: { act: 'open', params: { id: DOCUMENT } } })
+    expect(problemOf(result)).toMatchObject({ status: 404, code: 'UNKNOWN_OPERATION' })
+    expect((result.content as { text: string }[])[0]?.text).toContain('one of change, respond')
   })
 })

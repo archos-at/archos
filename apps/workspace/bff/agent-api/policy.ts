@@ -115,9 +115,26 @@ export function visibleVariants(principal: AgentPrincipal, op: MergedOperation):
     .map(([value]) => value)
 }
 
+export function withheldValueFeature(principal: AgentPrincipal, op: MergedOperation, value: unknown): KnownFeatureFlag | undefined {
+  if (typeof value !== 'string' || !Object.hasOwn(op.variants, value)) return undefined
+  const routes = routesOf(op.variants[value] as VariantRoutes)
+  if (routes.some((route) => canSee(principal, route))) return undefined
+  return routes.map((route) => withheldFeature(principal, route.name)).find((feature) => feature !== undefined)
+}
+
+export function featureValueRefusal(principal: AgentPrincipal, op: MergedOperation, value: string, feature: KnownFeatureFlag): string {
+  const runs = visibleVariants(principal, op)
+  return (
+    `${op.name} with ${op.discriminator} ${value} needs the ${feature} feature, which is not switched on for this ` +
+    `organization. A platform operator switches it on per organization (feature flag \`${feature}\`); tell the ` +
+    `person it is off for their office. Here ${op.name} runs ${op.discriminator}: ${runs.join(', ')}.`
+  )
+}
+
 export interface RouteRefusal {
   readonly refusal: string
   readonly code: 'VALIDATION_ERROR' | 'UNKNOWN_OPERATION'
+  readonly feature?: KnownFeatureFlag
 }
 
 export function visibleRoute(
@@ -126,6 +143,11 @@ export function visibleRoute(
   input: OperationInput,
 ): RoutedCall | RouteRefusal {
   const shown = isMerged(op) ? new Set(visibleVariants(principal, op)) : undefined
+  if (isMerged(op)) {
+    const value = (input as Readonly<Record<string, unknown>>)[op.discriminator]
+    const feature = withheldValueFeature(principal, op, value)
+    if (feature) return { refusal: featureValueRefusal(principal, op, value as string, feature), code: 'UNKNOWN_OPERATION', feature }
+  }
   const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
   if ('refusal' in routed) return { refusal: routed.refusal, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
   if (!isMerged(op) || canSee(principal, routed.op)) return routed
