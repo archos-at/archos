@@ -654,7 +654,8 @@ unchanged (0.18–0.20 on `varianten`, 0.59–0.69 on `oib2`), and fps, long tas
 and main-thread time were within run-to-run noise. That CLS came from the card
 placeholder leaving and the Herleitung's height animation, both at the settle.
 Neither happens there any more: the Herleitung opens only when the reader
-asks, so nothing above the answer changes height by itself, and a
+asks, and then grows out of its line while the answer slides down by
+`translate` (`useMorph`), so nothing above the answer changes height by itself, and a
 place is held or folded away while the reader watches
 ([The turn on screen](#the-turn-on-screen)). `measure-stream-socket.mjs` now
 splits CLS at the settle (`clsBeforeSettle`, `clsAfterSettle`) and observes
@@ -728,7 +729,8 @@ reader sees what is being done, and longer when a clock is the thing that
 moves. So the live line names the work: a search says what it looks for
 („Sucht nach „OIB-Richtlinie 2 Geltungsbereich“ …“) when the backend kept the
 query whole and it is not the asker's own question; a clipped query
-(`clip`, 32 characters) or the question echoed back says where it searches
+(`clip`, 32 characters), the question echoed back, or a line that does not
+know the question (a document review's run) says where it searches
 instead („Sucht in den Dokumenten …“), since a cut word or one's own words
 quoted back read as a machine (`stepEventLiveText`). Three searches under one
 unchanging phrase read as a stall (the replay of 2026-12-16: 13 s of „Sucht in

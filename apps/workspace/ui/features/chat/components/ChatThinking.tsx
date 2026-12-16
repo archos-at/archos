@@ -19,6 +19,7 @@ import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { SlideBelowScope, useSlideBelow } from '@/components/motion/slide-below'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { useMorph } from '@/components/motion/morph'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -143,6 +144,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const showTechnicalSteps = useLayoutStore((s) => s.showTechnicalReasoning)
 
   const [open, setOpen] = useState(defaultOpen)
+  useMorph(panelRef, open, '[data-derivation-trigger]')
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
     if (next && !isThinking) startOpening(() => setOpen(next))
@@ -167,7 +169,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
-  const liveActivity = liveLine(steps, t, userQuestion)
+  const liveActivity = liveLine(steps, t, userQuestion || null)
   const activityLabel = useThrottledText(liveActivity ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
   const elapsedSeconds = useElapsedSeconds(isThinking || isWaiting, since)
   const [sawLive, setSawLive] = useState(isThinking)

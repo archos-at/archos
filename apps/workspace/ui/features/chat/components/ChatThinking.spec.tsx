@@ -54,8 +54,8 @@ describe('ChatThinking', () => {
       const searching = (round: number, query: string) =>
         storedStep({ id: `status:retrieval:${round}`, kind: 'retrieval', round, key: 'status.retrieval.withQuery', values: { corpus: 'knowledge', query } })
       const first = [searching(0, 'Fluchtweg')]
-      const { rerender } = render(<ChatThinking steps={first} isThinking />)
-      rerender(<ChatThinking steps={[...first, searching(1, 'Brandabschnitt')]} isThinking />)
+      const { rerender } = render(<ChatThinking steps={first} userQuestion="Wo müssen die Fluchtwege hin?" isThinking />)
+      rerender(<ChatThinking steps={[...first, searching(1, 'Brandabschnitt')]} userQuestion="Wo müssen die Fluchtwege hin?" isThinking />)
       expect(header().queryByText('Searching for “Brandabschnitt” …')).not.toBeInTheDocument()
 
       act(() => vi.advanceTimersByTime(1200))
@@ -96,7 +96,7 @@ describe('ChatThinking', () => {
         createStep({ id: 'tool:1', tool: 'knowledge_search' }),
       ]
 
-      render(<ChatThinking steps={steps} isThinking={true} />)
+      render(<ChatThinking steps={steps} userQuestion="Wo müssen die Fluchtwege hin?" isThinking={true} />)
 
       expect(screen.getByText('Searching for “Fluchtweg” …')).toBeInTheDocument()
     })

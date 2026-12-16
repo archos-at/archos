@@ -1061,6 +1061,31 @@ provenance or error content is tween-only; and anything appearing more than
 about five times per screenful is tween-only, because a spring repeated thirty
 times stops being a physical cue and becomes texture.
 
+### A box that opens grows out of what it was (the morph)
+
+A disclosure whose closed form is a line, a pill or a chip opens the way the
+Dynamic Island does: the box grows out of that shape, and what stands below
+it moves down with it, so nothing appears in one frame and nothing jumps.
+`useMorph(boxRef, open, anchor)` in `ui/components/motion/morph.ts` is the one
+way to do it; the Herleitung uses it first.
+
+- The box's `clip-path` opens from the anchor's rect to the whole box, and
+  every element after it inside the nearest `data-morph-flow` container
+  starts where it stood and slides down by the box's growth. Both are WAAPI on
+  `clip-path` and `translate`: nothing is laid out per frame.
+- The curve is `motionDeliberateMove`, a tween. The travel is the box's
+  height, hundreds of pixels, past any spring's pixel budget (Springs), and
+  what such a box holds is often provenance, which is tween-only. The ease-in-out of
+  the move curve is what keeps the frames in between: on the entrance curve a
+  900px slide is mostly done in its first 80ms and reads as a jump.
+- What is uncovered comes into focus: `morphContentFrom` → `morphContentTo`
+  (opacity, a 6px blur to sharp, an 8px rise) on `morphContentTransition`. It
+  is Apple's blur-replace, a focus pull, not motion blur.
+- A box that measures itself after mounting (a graph) re-aims the morph from
+  where it stands on screen, so the content below never overshoots its place.
+- Closing is a plain fold on `motionQuickExit`; under reduced motion the box
+  stands open at once.
+
 ### Fixed choreography
 
 - **A keyboard-summoned overlay does not animate.** The ⌘K palette and the

@@ -300,7 +300,6 @@ export const chat = {
     wholeDocument: 'Whole document',
     openAtPage: 'Open at this passage',
     notOpenable: 'No file for this source is available in {productName}.',
-    marker: 'Source {number}',
     sheetDescription: 'The cited passage and the way into the document.',
     noInlineViewer:
       'This file format cannot be shown inside {productName}. Download the document and open it in your own application.',
@@ -1692,6 +1691,7 @@ export const chat = {
       roundFold: 'Collapse step {n}',
       roundUnfold: 'Expand step {n}',
       roundDocRepeat: 'already retrieved',
+      roundDocReread: 're-read',
       workspaceRead: 'Read from the workspace',
       contextLabel: 'Context',
       sourcesTab: 'Sources',

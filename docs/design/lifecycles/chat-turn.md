@@ -155,6 +155,7 @@ shoving another's content.
 | E14 | `interaction_resolved` | The prompt resolves | Prompt row | Buttons cross-fade to a receipt in a fixed slot. | — |
 | E15 | `heartbeat` | Nothing | — | The timer is clock-driven. | fold only |
 | E16 | `scope: deep` step | Nothing in the graph; counted into its subagent's group (E25) when it carries `subagent_run_id` | Run block; panel, under the graph | — | — |
+| E27 | Reader opens the Herleitung | The panel under its line | Under the question, above the answer | It grows out of its line (`useMorph`): its clip opens from the line's rect to its whole box, and the answer below starts where it stood and slides down by the panel's height, both on `motionDeliberateMove`; the content comes into focus (opacity, a 6px blur to sharp, 8px rise). A panel that measures itself after mounting re-aims the morph from where it stands. Closing folds on `motionQuickExit`. Reduced motion: it stands open at once. | `clip-path` and `translate`, no layout per frame |
 | E17 | Reader opens a step's gist or folds a round | The step's calls show under its gist („3 Aktionen · 1 ohne Ergebnis“); a fan becomes its scent (count and top file) | Graph layer | Chevron rotates on `duration-quick`; pane height glides. | layout pass |
 | E18 | First answer word, masthead or card | The label becomes the summary | Header | The label rolls; nothing changes height. | — |
 | E19 | Settle | The spinner becomes a check; the label stays the summary | Header | Same frame as the answer's settle. No clock: it left at the first word. No "Fertig". | — |

@@ -111,6 +111,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   initial={switchedFrom === null ? false : { opacity: 0 }}
                   animate={{ opacity: 1, transition: controller.arrivalFade }}
                   data-testid="thread-turns"
+                  data-morph-flow
                 >
                 <AnimatePresence initial={false} presenceAffectsLayout={false}>
                   {controller.displayableMessages.map((message) => {
@@ -415,6 +416,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           <SpectatedTurn
                             turn={spectatedTurn}
                             label={controller.turnInFlightLabel}
+                            question={controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.content}
                             since={
                               controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.timestamp
                             }

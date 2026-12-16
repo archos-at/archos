@@ -23,13 +23,14 @@ import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
 
 const MARKER_PILL =
-  'mx-0.5 inline-flex h-5 items-center whitespace-nowrap rounded-full px-2 align-[1px] text-xs leading-none tabular-nums'
-const BARE_NUMBER = 'min-w-5 justify-center px-1.5 pointer-coarse:h-11 pointer-coarse:min-w-11'
+  'mx-0.5 inline-flex h-5 min-w-5 items-center justify-center whitespace-nowrap rounded-control px-1.5 align-[1px] text-xs font-semibold leading-none tabular-nums'
+/** Out of running text a marker takes a whole touch target; in a sentence it keeps to its line. */
+const OUT_OF_TEXT = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
 
-export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: boolean }> = ({
+export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
   href,
   fallback,
-  worded = true,
+  inText = true,
 }) => {
   const scope = useCitationScope()
   const t = useTranslations(chatCopy)
@@ -41,7 +42,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
   const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
-  if (pending != null) return live ? <PendingCitationMarker number={pending} worded={worded} /> : <>{`[${pending}]`}</>
+  if (pending != null) return live ? <PendingCitationMarker number={pending} inText={inText} /> : <>{`[${pending}]`}</>
   const number = scope ? numberFromHref(href, scope.anchorPrefix) : null
   const ref = number != null ? scope?.referenceFor(number) : undefined
   if (!scope || number == null || !ref) return <>{fallback}</>
@@ -70,7 +71,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
         })}
         className={cn(
           MARKER_PILL,
-          !worded && BARE_NUMBER,
+          !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
@@ -80,7 +81,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode; worded?: bo
           color: `var(--source-${ref.document.tint}-text, var(--muted-foreground))`,
         }}
       >
-        <MarkerFace number={number} worded={worded} />
+        {number}
       </button>
       {/* Beside the marker, not around it, and mounted on first engagement:
           see `HoverPeekPanel`. A read answer holds dozens of these. On a touch
@@ -145,7 +146,7 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
             key={number}
             href={`#${scope.anchorPrefix}${number}`}
             fallback={<>{`[${number}]`}</>}
-            worded={false}
+            inText={false}
           />
         ) : (
           <span key={number}>{`[${number}]`}</span>
@@ -188,25 +189,16 @@ export const CitationSheet: FC<{
   )
 }
 
-const MarkerFace: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
-  const t = useTranslations(chatCopy)
-  return worded ? (
-    <span className="font-medium">{t('citationPeek.marker', { number })}</span>
-  ) : (
-    <span className="font-semibold">{number}</span>
-  )
-}
-
-const PendingCitationMarker: FC<{ number: number; worded: boolean }> = ({ number, worded }) => {
+const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number, inText }) => {
   const t = useTranslations(chatCopy)
   return (
     <span
       data-citation-pending={number}
       role="img"
       aria-label={t('citationPeek.pendingAria', { number })}
-      className={cn(MARKER_PILL, !worded && BARE_NUMBER, 'bg-muted text-muted-foreground')}
+      className={cn(MARKER_PILL, !inText && OUT_OF_TEXT, 'bg-muted text-muted-foreground')}
     >
-      <MarkerFace number={number} worded={worded} />
+      {number}
     </span>
   )
 }

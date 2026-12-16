@@ -99,8 +99,10 @@ const SEARCH_KEY = 'status.retrieval.withQuery'
 const CLIPPED = '…'
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
-/** A search's query, only when the backend kept it whole and it is not the asker's own question. */
-const searchedQuery = (step: Pick<StoredThinkingStep, 'turnEvent'>, question: string): string | undefined => {
+/** A search's query, only when the backend kept it whole and it is not the asker's own question
+ *  (`null`: the question is unknown, so the query is never quoted). */
+const searchedQuery = (step: Pick<StoredThinkingStep, 'turnEvent'>, question: string | null): string | undefined => {
+  if (question === null) return undefined
   if (!step.turnEvent || modernizeTurnEventKey(step.turnEvent.key) !== SEARCH_KEY) return undefined
   const query = step.turnEvent.values?.query?.trim()
   if (!query || query.endsWith(CLIPPED) || words(query) === words(question)) return undefined
@@ -110,7 +112,7 @@ const searchedQuery = (step: Pick<StoredThinkingStep, 'turnEvent'>, question: st
 export const stepEventLiveText = (
   step: Pick<StoredThinkingStep, 'turnEvent'>,
   t: StepEventTranslator,
-  question = ''
+  question: string | null = null
 ): string | null => {
   const query = searchedQuery(step, question)
   if (query) return t('thinking.turnStatus.status.retrieval.query', { query })
