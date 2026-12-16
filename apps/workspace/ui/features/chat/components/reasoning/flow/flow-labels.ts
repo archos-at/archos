@@ -1,6 +1,6 @@
 import type { Translator } from '@/i18n'
 import { citedLoci, type CitedDocument, type CitationLocus } from '../../../lib/citations'
-import { documentShortName } from '../../../lib/document-names'
+import { personShortName } from '../../../lib/document-names'
 import { locusLabel } from '../../../lib/derivation-basis'
 import { type AnswerDegradation, type DeepResearchCutoff } from '../../../lib/turn-events'
 import { type FanCard } from '../../../lib/retrieval-rounds'
@@ -73,11 +73,13 @@ function foldLocusLabel(doc: CitedDocument, t: Translator): string | undefined {
   return undefined
 }
 
-const foldName = (slot: FanCard, t: Translator): string => {
+export const fanName = (slot: FanCard, t: Translator): string => {
   if (slot.workspace) return workspaceReadName(t, slot.name, slot.title)
-  return slot.card
-    ? documentShortName(slot.card.fileName ?? slot.card.title, slot.card.title)
-    : documentShortName(slot.name, slot.title)
+  return (
+    personShortName(slot.card?.fileName ?? slot.name, slot.card?.title) ??
+    personShortName(slot.name, slot.title) ??
+    t('answerActions.untitledSource')
+  )
 }
 
 const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
@@ -89,7 +91,7 @@ const foldLocus = (slot: FanCard, t: Translator): string | undefined => {
 }
 
 export function foldSummary(roundCards: FanCard[], t: Translator): string {
-  const names = roundCards.map((slot) => foldName(slot, t))
+  const names = roundCards.map((slot) => fanName(slot, t))
   if (names.length === 0) return ''
   if (names.length === 1) {
     const locus = foldLocus(roundCards[0]!, t)

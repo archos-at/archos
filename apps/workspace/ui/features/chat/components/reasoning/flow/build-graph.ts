@@ -16,8 +16,6 @@ import {
 } from '../../../lib/work-list'
 import { basisLines, cardForTarget, cardName, openPoints } from '../../../lib/derivation-basis'
 import { isCited, normalizeFileName, type CitedDocument } from '../../../lib/citations'
-import { documentShortName } from '../../../lib/document-names'
-import { workspaceReadName } from '../../../lib/workspace-operations'
 import { type CardLink } from '../SourceCard'
 import {
   answerDegradations,
@@ -43,7 +41,7 @@ import {
 } from './flow-node-data'
 import { GROUPED_MAX_W, GUTTER, FanLayout, packSlots } from './flow-layout'
 import { edge, type FlowEdge } from './flow-edges'
-import { LIMIT, limitations, foldSummary } from './flow-labels'
+import { LIMIT, fanName, limitations, foldSummary } from './flow-labels'
 import { roundKind, SpineFolding, GraphInteraction, NO_INTERACTION } from './round-kind'
 
 export interface BuiltGraph {
@@ -129,11 +127,7 @@ export function buildGraph(
         type: 'fold',
         key: fanKey,
         count: folded.length,
-        names: folded.map((fan) =>
-          fan.workspace
-            ? workspaceReadName(t, fan.name, fan.title)
-            : documentShortName(fan.card?.fileName ?? fan.name, fan.card?.title ?? fan.title)
-        ),
+        names: [...new Set(folded.map((fan) => fanName(fan, t)))],
         folded,
         live,
         expanded: open,

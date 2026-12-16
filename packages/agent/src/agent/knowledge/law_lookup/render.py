@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from types import SimpleNamespace
 
 from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_hits
 
 from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
@@ -186,6 +187,10 @@ def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
 
 
 def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
+    return trace_lanes_for_hits(list(hits))
+
+
+def citation_lanes(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
     chunks = [
         SimpleNamespace(
             file_name=hit.file_name,
