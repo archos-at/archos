@@ -420,6 +420,11 @@ export const bim = {
       action: 'Save floor plan as DXF',
       failed: 'The floor plan could not be drawn',
     },
+    sectionExport: {
+      pdf: 'Save section as PDF',
+      dxf: 'Save section as DXF',
+      failed: 'The section could not be drawn',
+    },
     capture: {
       action: 'Save image',
       failed: 'The image could not be captured',

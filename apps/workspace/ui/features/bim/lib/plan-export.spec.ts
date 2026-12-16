@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planFilename, planRoomLabels, planToWorld } from './plan-export'
+import { planFilename, planRoomLabels, planToWorld, sectionToWorld } from './plan-export'
 
 describe('planToWorld', () => {
   it('keeps north up: the exporter hands over plan y already flipped to IFC north', () => {
@@ -9,10 +9,31 @@ describe('planToWorld', () => {
   })
 })
 
+describe('sectionToWorld', () => {
+  it('writes the model height up and runs along the cut to the right, from whichever side it is seen', () => {
+    for (const section of [
+      { axis: 'z', atMetres: 2, flipped: false },
+      { axis: 'z', atMetres: 2, flipped: true },
+      { axis: 'x', atMetres: 2, flipped: false },
+      { axis: 'x', atMetres: 2, flipped: true },
+    ] as const) {
+      const toWorld = sectionToWorld(null, section)
+      const left = toWorld({ x: 1, y: 2.5 })
+      const right = toWorld({ x: 4, y: 2.5 })
+      expect(left.y).toBeCloseTo(2.5)
+      expect(right.x - left.x).toBeCloseTo(3)
+    }
+  })
+})
+
 describe('planFilename', () => {
   it('names the drawing after the model', () => {
     expect(planFilename('Haus A.ifc', 'dxf')).toBe('Haus A-grundriss.dxf')
     expect(planFilename('Haus.IFCZIP', 'pdf')).toBe('Haus-grundriss.pdf')
+  })
+
+  it('names a section as one', () => {
+    expect(planFilename('Haus.ifc', 'pdf', 'section')).toBe('Haus-schnitt.pdf')
   })
 
   it('falls back to a plain name without a file', () => {

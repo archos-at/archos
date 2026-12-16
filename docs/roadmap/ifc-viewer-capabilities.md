@@ -48,6 +48,7 @@ knowing what is *there*.
 | room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
 | Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, door operations and window partitionings read from the file at load, `exportToDXF` with the room names as a text layer, encoded with `encodeDxfCp1252`; the PDF drawn with `pdf-lib` | `plan-export.ts`, `plan-pdf.ts`, `plan-label-spot.ts`, `plan-openings.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
+| Schnitt as PDF to scale and as DXF | `Drawing2DGenerator` on the elevation's cut plane, projecting the whole depth behind it, of the shown and isolated elements; the PDF stood up and an x section mirrored as drawing-2d's own sheets do; the DXF in model elevations | `plan-drawing.ts`, `plan-pdf.ts`, `plan-export.ts`, `use-plan-export.ts` |
 
 ## What is there and unused
 

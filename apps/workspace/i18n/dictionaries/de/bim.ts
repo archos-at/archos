@@ -424,6 +424,11 @@ export const bim: typeof en.bim = {
       action: 'Grundriss als DXF speichern',
       failed: 'Der Grundriss konnte nicht gezeichnet werden',
     },
+    sectionExport: {
+      pdf: 'Schnitt als PDF speichern',
+      dxf: 'Schnitt als DXF speichern',
+      failed: 'Der Schnitt konnte nicht gezeichnet werden',
+    },
     capture: {
       action: 'Bild speichern',
       failed: 'Das Bild konnte nicht erstellt werden',

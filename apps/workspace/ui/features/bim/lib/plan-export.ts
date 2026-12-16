@@ -20,8 +20,22 @@ export function planToWorld(frame: RenderFrameInfo | null, cutMetres: number): (
   }
 }
 
-export function planFilename(filename: string | null, format: PlanFormat): string {
-  return `${(filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-grundriss.${format}`
+export function sectionToWorld(
+  frame: RenderFrameInfo | null,
+  section: { axis: 'x' | 'z'; atMetres: number; flipped: boolean }
+): (point: { x: number; y: number }) => { x: number; y: number } {
+  const sign = section.flipped ? -1 : 1
+  return ({ x: right, y: height }) => {
+    const world =
+      section.axis === 'z'
+        ? worldPoint({ x: sign * right, y: height, z: section.atMetres }, frame)
+        : worldPoint({ x: section.atMetres, y: height, z: -sign * right }, frame)
+    return { x: sign * (section.axis === 'z' ? world.x : world.y), y: world.z }
+  }
+}
+
+export function planFilename(filename: string | null, format: PlanFormat, kind: 'plan' | 'section' = 'plan'): string {
+  return `${(filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-${kind === 'plan' ? 'grundriss' : 'schnitt'}.${format}`
 }
 
 export interface PlanRoomLabel {
