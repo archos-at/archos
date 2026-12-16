@@ -46,13 +46,13 @@ export const folderList = mergeOperations({
 export const folderChange = mergeOperations({
   name: 'folder-change',
   domain: 'folders',
-  summary: 'Create, ensure, rename, move, bin, restore or purge a folder',
+  summary: 'Create, ensure, rename, move, bin, restore or permanently delete a folder',
   description:
     `Changes the folders of one shelf. ${SHELF} \`act\` says what: \`create\` makes one folder under \`parentId\` (null: ` +
     'the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, ' +
     'safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves ' +
     'a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; ' +
-    '`restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ' +
+    '`restore` brings a deleted folder back from the bin; `purge` permanently deletes a binned folder, which cannot be undone. Folder ' +
     'ids come from folder-list.',
   discriminator: 'act',
   variants: {
@@ -77,7 +77,7 @@ export const folderChange = mergeOperations({
       ...onShelves(CHANGE.restore),
     },
     purge: {
-      summary: 'Delete a binned folder for good',
+      summary: 'Permanently delete a binned folder',
       ...onShelves(CHANGE.purge),
     },
   },

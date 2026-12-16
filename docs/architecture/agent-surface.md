@@ -388,6 +388,18 @@ built from an agent's text would let one catastrophic pattern hold the event loo
 for every tenant). Words of one letter are dropped, a query is at most 200
 characters, and text with no usable word matches nothing.
 
+Every value search offers (`searchableValues`, keyed `operation#value`, an
+unmerged operation by its name) is asked for in English and in German, the
+German as an architect types it, in `bff/agent-api/search-asks.json`. A hit
+names the operation, never the value, so each ask wants its operation in the
+first three, for the outside agent and the agent in-product wherever each
+reaches the value (`search-ranking.spec.ts`). A value only the person runs (a
+`sensitivity` route the agent is not offered) is asked for under `persons`, and
+its search must list none of it and say that such a change matched
+(`SENSITIVE_MATCH_NOTE`). A new value fails that spec until it has both asks; a
+German ask that finds nothing needs its word in
+`operation-search-vocabulary.json` or in the value's summary.
+
 What a client pays up front, measured with `tools/list` in October 2026 (about
 four characters a token): 4 tools, 3.5k characters for the agent; the same for an
 external agent, plus `proposal-get` and the card's two app-only tools since
