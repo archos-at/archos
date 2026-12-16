@@ -106,11 +106,13 @@ canvas frees the buffer after `processAdaptive` on purpose — these are
 
 ### 6. Diagnostics
 
-`getFrameStats()`, `getDiagnostics()` and
-`onPersistentRenderDegradation` report frame timings, resident GPU
-bytes, dropped frames and a renderer that is quietly failing. We surface
-none of it, which means a user reporting "it is slow" gives us nothing
-to work with.
+Wired up: after 120 frames drawn while someone drags the model, the viewer
+sends `ifc_viewer_frame_pace` once, with the median and 95th-percentile time
+between frames, the share over 50 ms, the last frame's draw calls and the
+GPU memory the scene holds (`lib/frame-pace.ts`). A viewport that
+`onPersistentRenderDegradation` calls stuck reports as the exception source
+`ifc-viewer-degraded`, beside `ifc-viewer-device-lost`. GPU frame timing
+(`setGpuFrameTiming`) stays off: it costs a query set per frame.
 
 ### 7. Federation and point clouds
 

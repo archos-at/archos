@@ -176,6 +176,9 @@ vi.mock('@ifc-lite/renderer', () => ({
     onDeviceLost() {
       return () => {}
     }
+    onPersistentRenderDegradation() {
+      return () => {}
+    }
   },
 }))
 

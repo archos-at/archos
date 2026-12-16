@@ -53,6 +53,7 @@ export type PostHogEvent =
   | 'ifc_model_opened'
   | 'ifc_model_load_failed'
   | 'ifc_model_load_stopped'
+  | 'ifc_viewer_frame_pace'
   | 'product_feedback_submitted'
   | 'document_uploaded'
   | 'chat_message_sent'

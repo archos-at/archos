@@ -121,6 +121,9 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             capturePosthogException(new Error(info.message), { source: 'ifc-viewer-device-lost' })
             report({ phase: 'error', percent: null, meshCount: 0, cause: 'device-lost' })
           })
+          renderer.onPersistentRenderDegradation((info) => {
+            capturePosthogException(new Error(info.detail), { source: 'ifc-viewer-degraded', frames: info.consecutiveDegradedFrames, origin: info.origin })
+          })
 
           let count = 0
           for await (const event of geometry.processAdaptive(buffer)) {
