@@ -4256,6 +4256,10 @@
     "de": "Messen funktioniert also auch auf einer Seite ohne Maßstab: Bis Sie den Maßstab unter „Maßstab prüfen“ festlegen, misst es auf dem Blatt in Millimetern."
   },
   {
+    "en": "Messen in the model viewer chains points like the drawing view's tape, and a click on the first point closes the chain into an area in square metres. In the Grundriss lines read as plan dimensions, since every point takes the first one's height.",
+    "de": "Beim Messen im Modellviewer verbinden Sie Punkte wie mit dem Maßband in der Zeichenansicht. Klicken Sie auf den ersten Punkt, um die Kette zu schließen und eine Fläche in Quadratmetern zu erhalten. Im Grundriss werden Linien als Planmaße angezeigt, da jeder Punkt die Höhe des ersten Punkts übernimmt."
+  },
+  {
     "en": "Messen measures an area when you click back on the first point (on a tablet, „Fläche schließen“) or drag a rectangle with the mouse, and shows the area while you do.",
     "de": "Messen misst eine Fläche, wenn Sie erneut auf den ersten Punkt klicken (auf einem Tablet: „Fläche schließen“) oder mit der Maus ein Rechteck aufziehen, und zeigt die Fläche dabei an."
   },
