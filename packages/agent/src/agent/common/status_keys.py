@@ -53,12 +53,6 @@ KEY_ACTION_FILE_RETRY = "status.action.fileRetry"
 KEY_ACTION_CALCULATION = "status.action.calculation"
 
 
-KEY_ACTION_RESULTS_READ = "status.action.resultsRead"
-
-
-KEY_ACTION_HISTORY_READ = "status.action.historyRead"
-
-
 KEY_CITATIONS = "status.citations"
 
 
@@ -90,8 +84,6 @@ _TURN_STATUS_KEYS: tuple[str, ...] = (
     "status.action.fileCheck",
     "status.action.fileRetry",
     "status.action.calculation",
-    "status.action.resultsRead",
-    "status.action.historyRead",
     "status.citations",
     "status.repair",
     "status.escalation",

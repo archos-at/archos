@@ -6,6 +6,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common import turn_status
+from agent.common.estate_paths import reaches_scratch
 from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
@@ -109,7 +110,7 @@ def _describe_calls(calls: list[dict[str, Any]]) -> dict[str, Any]:
     action_key: str | None = None
     for call in calls:
         base = tool_basename(str(call.get("name") or ""))
-        if not base or is_skill_read(call):
+        if not base or is_skill_read(call) or reaches_scratch(base, call.get("args")):
             continue
         tools.append(base)
         corpus = call_corpus(base, call.get("args"))

@@ -161,6 +161,10 @@ def reaches_agent_files_only(tool: str, args: Any) -> bool:
     return call_mount(tool, args) in AGENT_FILE_MOUNTS
 
 
+def reaches_scratch(tool: str, args: Any) -> bool:
+    return call_mount(tool, args) in AGENT_FILE_ROOTS
+
+
 @dataclass(frozen=True)
 class EstatePath:
     path: str
