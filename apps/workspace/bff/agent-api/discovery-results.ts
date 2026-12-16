@@ -153,7 +153,7 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections'] as const
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections', 'looks'] as const
 
 export function recordsOf(op: BackendOperation, body: unknown): Record<string, unknown> | undefined {
   if (!op.answersWithRecords || !isRecord(body)) return undefined
