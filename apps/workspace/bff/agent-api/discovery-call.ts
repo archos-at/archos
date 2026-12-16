@@ -184,6 +184,10 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     return problemFailure(routed.refusal, status, routed.code)
   }
   const { op, input } = routed
+  if (op.tier === 'code' && !ctx.codeRun) {
+    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt })
+    return problemFailure(codeModeRefusal(found.name, routed.variant), 400, CODE_MODE_ONLY)
+  }
   const decision = callDecision(ctx.principal, op)
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision, status, startedAt })
@@ -202,6 +206,20 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   }
   const presented = audienceOf(ctx.principal) === 'agent'
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
+}
+
+export const CODE_MODE_ONLY = 'CODE_MODE_ONLY'
+
+export const CODE_RUN_META_KEY = 'workspace/code-run'
+
+export function codeModeRefusal(name: string, variant: string | undefined): string {
+  const merged = findMergedOperation(name)
+  const what = merged && variant ? `${name} with ${merged.discriminator} ${variant}` : name
+  return `${what} runs only from code mode: name ${name} in a script-run script's operations and call it there. describe-operation shows its input.`
+}
+
+export function codeRunOf(ctx: McpCallContext, meta: Readonly<Record<string, unknown>> | undefined): McpCallContext {
+  return meta?.[CODE_RUN_META_KEY] === true ? { ...ctx, codeRun: true } : ctx
 }
 
 function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {

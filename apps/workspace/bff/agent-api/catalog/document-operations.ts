@@ -43,7 +43,7 @@ const DOCUMENT_ID = '`params.id`, a document id from document-list, workspace-se
 export const documentList = mergeOperations({
   name: 'document-list',
   domain: 'documents',
-  summary: 'List what a shelf holds: its documents, counts per folder, the sheet index, the upload history, held files and pending deletions',
+  summary: 'List what a shelf holds: its documents, counts per folder, the sheet index, the upload history, and held files',
   description:
     'What a project, the office shelf or the person’s own shelf holds, a page at a time (pass `nextCursor` back as ' +
     '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, by ' +
@@ -53,8 +53,8 @@ export const documentList = mergeOperations({
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
     '`uploads` says who brought how many files into a project and when; `upload-batch` what one upload held and what ' +
     'the screening kept back (`params.id`, the batch id; only its uploader reads it). `quarantine` lists the ' +
-    'documents upload screening holds back that the person may allow or delete; `deletions` the office’s pending and ' +
-    'failed deletions (compliance permission). To find documents by what they say, use workspace-search.',
+    'documents upload screening holds back that the person may allow or delete. To find documents by what they say, ' +
+    'use workspace-search.',
   discriminator: 'view',
   defaultValue: 'documents',
   variants: {
@@ -221,14 +221,11 @@ export const documentUpdate = mergeOperations({
 export const documentReingest = mergeOperations({
   name: 'document-reingest',
   domain: 'documents',
-  summary: 'Read a document again or stop its reading; rebuild a project’s search index; read every failed document again',
+  summary: 'Read a document again or stop its reading',
   description:
     'Reading (ingestion) turns a file into the text, facts and passages answers draw on. `act`: `reingest` (the ' +
     'default) queues one document again, after a failed read (`params.id`, a document id); `cancel` stops one still ' +
-    'queued or being read, the file kept; `reindex-project` rebuilds the search passages of every document of a ' +
-    'project (`params.id`, a project id) when answers miss documents on its shelf; `reingest-failed` queues every ' +
-    'document of the office that could not be read (settings permission). Each answers at once; follow a document ' +
-    'with document-get `view: status`.',
+    'queued or being read, the file kept. Each answers at once; follow a document with document-get `view: status`.',
   discriminator: 'act',
   defaultValue: 'reingest',
   variants: {

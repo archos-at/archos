@@ -6,8 +6,15 @@ import { CORE_WORKFLOWS, type CoreWorkflowStep } from '../core-workflows'
 import { readOperationBody } from '../discovery'
 import { audienceOf } from '../exposure'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
-import { AGENT_DOMAINS, annotationsOf } from '../operation'
-import { doorOfPrincipal, findVisibleOperation, findVisibleRouteOperation, visibleBackendOperations, visibleOperations } from '../policy'
+import { AGENT_DOMAINS, annotationsOf, codeValuesOf, isCodeOperation, isMerged } from '../operation'
+import {
+  doorOfPrincipal,
+  findVisibleOperation,
+  findVisibleRouteOperation,
+  visibleBackendOperations,
+  visibleOperations,
+  visibleVariants,
+} from '../policy'
 import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -16,6 +23,9 @@ import { DEPLOY_TEXT, PERSON_SURFACE } from './cache-hints'
 export const GUIDE_URI = 'workspace://guide'
 export const GLOSSARY_URI = 'workspace://glossary'
 export const CATALOG_URI = 'workspace://catalog'
+
+export const CODE_MODE_NOTE =
+  'Rare bulk and maintenance values run only from code mode (script-run); search-operations with `code: true` ranks them.'
 export const PROJECT_URI_TEMPLATE = 'workspace://project/{projectId}'
 
 const PLACEHOLDER = /\{\{(\w+)\}\}/g
@@ -48,7 +58,9 @@ export function guideText(): string {
 
 export function catalogText(ctx: McpCallContext): string {
   const rows = [
-    ...visibleOperations(ctx.principal).map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: annotationsOf(op).readOnlyHint === true })),
+    ...visibleOperations(ctx.principal)
+      .filter((op) => !isCodeOperation(op, isMerged(op) ? visibleVariants(ctx.principal, op) : undefined))
+      .map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: annotationsOf(op).readOnlyHint === true })),
     ...visibleBackendOperations(ctx.principal).map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: op.annotations.readOnlyHint === true })),
   ]
   const domains = [...new Set<string>([...AGENT_DOMAINS, ...rows.map((row) => row.domain)])]
@@ -57,7 +69,11 @@ export function catalogText(ctx: McpCallContext): string {
     if (ops.length === 0) return []
     return [`## ${domain}\n\n${ops.map((op) => `- \`${op.name}\` (${op.read ? 'read' : 'write'}): ${op.summary}`).join('\n')}\n`]
   })
-  return `# Operations you can run\n\nRun one with call-operation; describe-operation shows its input.\n\n${sections.join('\n')}`
+  const code = visibleOperations(ctx.principal).some((op) =>
+    isMerged(op) ? codeValuesOf(op, visibleVariants(ctx.principal, op)).length > 0 : op.tier === 'code',
+  )
+  const codeLine = code ? `\n${CODE_MODE_NOTE}\n` : ''
+  return `# Operations you can run\n\nRun one with call-operation; describe-operation shows its input.\n\n${sections.join('\n')}${codeLine}`
 }
 
 interface DoorPrompt {

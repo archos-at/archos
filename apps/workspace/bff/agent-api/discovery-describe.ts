@@ -7,7 +7,16 @@ import { layerSchema, resolveField } from './layered-schema'
 import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
+import {
+  CODE_MODE_LINE,
+  type MergedOperation,
+  type VariantRoutes,
+  annotationsOf,
+  codeValuesOf,
+  isCodeOperation,
+  isCodeTier,
+  isShelfRoutes,
+} from './operation'
 import { findCallableOperation, findVisibleBackendOperation, visibleVariants } from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -27,12 +36,26 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
 
+const CODE_TIER = { tier: 'code', runsFrom: CODE_MODE_LINE } as const
+
+function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
+  return codeOnly ? CODE_TIER : {}
+}
+
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
   const values = visibleVariants(ctx.principal, op)
   if (variant === undefined) {
     const view = schemaView(op.name, outlineSchemaOf(op, values), field)
     if ('refusal' in view) return view
-    const variants = Object.fromEntries(values.map((value) => [value, (op.variants[value] as VariantRoutes).summary]))
+    const code = codeValuesOf(op, values)
+    const variants = Object.fromEntries(
+      values.map((value) => [value, `${(op.variants[value] as VariantRoutes).summary}${code.includes(value) ? ' (code mode only)' : ''}`]),
+    )
+    const marks = isCodeOperation(op, values)
+      ? CODE_TIER
+      : code.length > 0
+        ? { codeOnly: code, runsFrom: `${op.discriminator} ${code.join(', ')}: ${CODE_MODE_LINE}` }
+        : {}
     return {
       described: {
         name: op.name,
@@ -43,6 +66,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         sensitivity: null,
         discriminator: op.discriminator,
         variants,
+        ...marks,
         next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
         ...view.shown,
       },
@@ -64,6 +88,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       description: routeDescription(routes),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
+      ...codeTierOf(isCodeTier(routes)),
       ...view.shown,
     },
   }
@@ -99,6 +124,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       description: op.description,
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
+      ...codeTierOf(op.tier === 'code'),
       ...view.shown,
     },
   }

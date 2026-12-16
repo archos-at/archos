@@ -8,6 +8,7 @@ import {
   type AgentDomain,
   type AgentOperation,
   type DoorOperation,
+  type OperationTier,
   type Sensitivity,
   isMerged,
   variantRoutesOf,
@@ -18,11 +19,13 @@ interface OfferedRoute {
   readonly domain: AgentDomain
   readonly sensitivity?: Sensitivity
   readonly feature?: KnownFeatureFlag
+  readonly tier?: OperationTier
 }
 
 const seenByEveryCaller = (route: OfferedRoute): boolean =>
   !route.sensitivity &&
   !route.feature &&
+  route.tier !== 'code' &&
   isRouteExposedTo('external', route.name) &&
   isRouteExposedTo('agent', route.name)
 

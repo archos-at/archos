@@ -136,6 +136,17 @@ async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatc
     }
 
 
+async def test_a_call_from_a_code_run_says_so_in_its_meta_and_no_other_call_does(monkeypatch, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    with client.code_run():
+        await workspace.run_call("document-reingest", {"act": "reindex-project", "params": {"id": "p1"}})
+    await workspace.run_call("project-get", {"params": {"id": "p1"}})
+
+    inside, outside = (json.loads(request.data)["params"] for request in sent)
+    assert inside["_meta"] == {client.CODE_RUN_META_KEY: True}
+    assert "_meta" not in outside
+
+
 async def test_each_call_names_the_answer_its_turn_writes(monkeypatch, sent) -> None:
     from agent.turn.response import turn_answer_message_id
 

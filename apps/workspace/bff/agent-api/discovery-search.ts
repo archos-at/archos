@@ -8,7 +8,17 @@ import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { type DoorOperation, type MergedOperation, type VariantRoutes, annotationsOf, destructiveWhen, isMerged, routesOf } from './operation'
+import {
+  type DoorOperation,
+  type MergedOperation,
+  type VariantRoutes,
+  annotationsOf,
+  codeValuesOf,
+  destructiveWhen,
+  isCodeOperation,
+  isMerged,
+  routesOf,
+} from './operation'
 import { audienceOf, isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -25,7 +35,34 @@ interface Hit {
   readOnly: boolean
   destructive: boolean
   destructiveWhen?: string
+  codeOnly?: true
+  codeOnlyWhen?: string
   score: number
+}
+
+export interface SearchScope {
+  readonly code: boolean
+  readonly query: string
+}
+
+const NO_CODE: SearchScope = { code: false, query: '' }
+
+function namesOf(op: DoorOperation): string[] {
+  if (!isMerged(op)) return [op.name]
+  return [op.name, ...Object.values(op.variants).flatMap((routes) => routesOf(routes as VariantRoutes).map((route) => route.name))]
+}
+
+function asksFor(scope: SearchScope, op: DoorOperation): boolean {
+  if (scope.code) return true
+  const query = scope.query.trim().toLowerCase()
+  return query !== '' && namesOf(op).includes(query)
+}
+
+function rankedValues(principal: AgentPrincipal, op: MergedOperation, scope: SearchScope): string[] {
+  const values = visibleVariants(principal, op)
+  if (asksFor(scope, op)) return values
+  const code = new Set(codeValuesOf(op, values))
+  return values.filter((value) => !code.has(value))
 }
 
 function searchable(principal: AgentPrincipal) {
@@ -36,9 +73,9 @@ function searchable(principal: AgentPrincipal) {
   }
 }
 
-function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation): SearchableOperation {
+function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
   if (!('variants' in op)) return op
-  const variants = visibleVariants(principal, op).map((value) => op.variants[value] as VariantRoutes)
+  const variants = rankedValues(principal, op, scope).map((value) => op.variants[value] as VariantRoutes)
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
@@ -46,20 +83,33 @@ function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | Merge
   }
 }
 
-function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation | MergedOperation) => number {
+function scorerFor(ctx: McpCallContext, query: string, scope: SearchScope = NO_CODE): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
-  const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op)
+  const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op, scope)
   const score = operationScorer(query, [...catalog.map(textOf), ...backend])
   return (op) => score(textOf(op))
 }
 
-function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string): boolean {
+function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string, scope: SearchScope): boolean {
   if (op.domain === domain) return true
   if (!isMerged(op)) return false
-  return visibleVariants(principal, op).some((value) => routesOf(op.variants[value] as VariantRoutes).some((route) => route.domain === domain))
+  return rankedValues(principal, op, scope).some((value) => routesOf(op.variants[value] as VariantRoutes).some((route) => route.domain === domain))
 }
 
-function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number): Hit {
+function codeMarks(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope): Pick<Hit, 'codeOnly' | 'codeOnlyWhen'> {
+  if (!asksFor(scope, op)) return {}
+  if (!isMerged(op)) return op.tier === 'code' ? { codeOnly: true } : {}
+  const values = visibleVariants(principal, op)
+  if (isCodeOperation(op, values)) return { codeOnly: true }
+  const code = codeValuesOf(op, values)
+  return code.length > 0 ? { codeOnlyWhen: `${op.discriminator}: ${code.join(', ')}` } : {}
+}
+
+function ranksBy(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope): boolean {
+  return asksFor(scope, op) || !isCodeOperation(op, isMerged(op) ? visibleVariants(principal, op) : undefined)
+}
+
+function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number, scope: SearchScope): Hit {
   const annotations = annotationsOf(op)
   const when = isMerged(op) ? destructiveWhen(op, visibleVariants(principal, op)) : undefined
   return {
@@ -69,16 +119,19 @@ function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number)
     readOnly: annotations.readOnlyHint,
     destructive: annotations.destructiveHint,
     ...(when ? { destructiveWhen: when } : {}),
+    ...codeMarks(principal, op, scope),
     score,
   }
 }
 
-export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
-  const score = scorerFor(ctx, query)
+export function rank(ctx: McpCallContext, query: string, domain: string | undefined, code = false): Hit[] {
+  const scope: SearchScope = { code, query }
+  const score = scorerFor(ctx, query, scope)
   const offered = searchable(ctx.principal)
   const catalog: Hit[] = offered.catalog
-    .filter((op) => !domain || inDomain(ctx.principal, op, domain))
-    .map((op) => catalogHit(ctx.principal, op, score(op)))
+    .filter((op) => ranksBy(ctx.principal, op, scope))
+    .filter((op) => !domain || inDomain(ctx.principal, op, domain, scope))
+    .map((op) => catalogHit(ctx.principal, op, score(op), scope))
   const backend: Hit[] = offered.backend
     .filter((op) => !domain || op.domain === domain)
     .map((op) => ({
@@ -100,6 +153,7 @@ function searchInput(principal: AgentPrincipal) {
     query: z.string().max(MAX_SEARCH_QUERY_LENGTH),
     domain: z.enum(domains).optional(),
     limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).optional(),
+    code: z.boolean().optional(),
   })
 }
 
@@ -150,8 +204,8 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
   if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
-  const { query, domain, limit = DEFAULT_SEARCH_LIMIT } = parsed.data
-  const hits = rank(ctx, query, domain)
+  const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
+  const hits = rank(ctx, query, domain, code)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
   const clear = clearMatch(hits.slice(0, limit), query)

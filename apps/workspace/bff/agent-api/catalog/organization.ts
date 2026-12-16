@@ -612,6 +612,7 @@ export const organizationOperations = [
   },
   {
     name: 'organization-failed-document-reingest',
+    tier: 'code',
     domain: 'organization',
     summary: 'Re-read every document that failed ingestion',
     description:

@@ -4,6 +4,9 @@ import base64
 import binascii
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +26,26 @@ REQUEST_TIMEOUT_SECONDS = 30
 ERROR_PREFIX = "Error: "
 
 CALL_OPERATION = "call-operation"
+
+CODE_RUN_META_KEY = "workspace/code-run"
+
+_in_code_run: ContextVar[bool] = ContextVar("workspace_in_code_run", default=False)
+
+
+@contextmanager
+def code_run() -> Iterator[None]:
+    token = _in_code_run.set(True)
+    try:
+        yield
+    finally:
+        _in_code_run.reset(token)
+
+
+def tools_call_body(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    params: dict[str, Any] = {"name": name, "arguments": arguments}
+    if _in_code_run.get():
+        params["_meta"] = {CODE_RUN_META_KEY: True}
+    return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
 
 
 @dataclass(frozen=True)
@@ -133,7 +156,7 @@ def call_tool(
 def call_tool_result(
     name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
 ) -> ToolResult:
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    body = tools_call_body(name, arguments)
     try:
         response = bff_http.send(
             "POST",

@@ -333,8 +333,8 @@ The door ignores `?mode=` and serves search mode whatever it says.
 So that an agent knows what to search for, the office door's server
 instructions end with a list generated from the catalog: one line per domain,
 naming the nouns of the operations every caller of the door sees (on the door
-for outside agents and the agent in-product alike, behind no feature flag and no
-sensitivity), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
+for outside agents and the agent in-product alike, behind no feature flag, no
+sensitivity and no [code-mode tier](#the-code-mode-tier)), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
 nouns from `AGENT_NOUNS` in `agent-nouns.ts`). A noun only some callers see is
 left out, so the list names nothing withheld from the reader.
 `mcp-server.spec.ts` holds the whole instructions under 2,000 characters.
@@ -743,6 +743,53 @@ because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
 per pod, and cancelling the MCP request ends the run.
 
+### The code-mode tier
+
+A few values are rare bulk or maintenance work that has no place in a
+conversation. They carry `tier: 'code'` (`AgentOperation`, `operation.ts`) and
+run only from code mode. The tier sits on the route, so in a merged operation it
+marks the values whose route carries it. The operation decides it, never the
+caller: it is the same for every agent and every credential, and it is not an
+access rule, since the person's rights are unchanged. The first values:
+`document-reingest` `act: reindex-project` and `act: reingest-failed`, and
+`document-list` `view: deletions`. The merged summaries and descriptions do not
+name them.
+
+What each part of the door does with one:
+
+- `search-operations` leaves code-only values out of its ranking text and its
+  domain match, and an operation whose every visible value is code-only out of
+  its hits. Its input `code: true` ranks them, and so does a query that is
+  exactly the operation's name or one of its routes' old names. A hit then
+  carries `codeOnly: true` (the whole operation) or `codeOnlyWhen` (`"act:
+  reindex-project, reingest-failed"`).
+- `describe-operation` without a `variant` lists `codeOnly` (the values) and
+  `runsFrom` (how to run them), and each such value's line ends "(code mode
+  only)"; with one such `variant`, or for a code-only operation, it answers
+  `tier: 'code'` and `runsFrom`.
+- `call-operation` refuses a code-only value with `CODE_MODE_ONLY` (400) and
+  points at `script-run`, unless the call is a step of a code run. The refusal
+  for a retired route name (`retiredNameRefusal`) says the same.
+- `workspace://catalog` lists no code-only operation and ends with a line
+  pointing at `code: true`; the capability list of the server instructions
+  counts no code-tier route.
+
+A call is a step of a code run when `codeRun` is set on its `McpCallContext`.
+`script-run` sets it for every call its script makes. Any client's own code
+runner sets it by sending a `tools/call` with `params._meta["workspace/code-run"]:
+true` (`codeRunOf`, `discovery-call.ts`). The in-product agent's `execute`
+sends that marker on every door call its run makes (`code_run()` in
+`packages/agent/src/agent/tools/workspace/client.py`, used by
+`tools/execute/code_tools.py`), so `execute` reaches what `script-run`
+reaches.
+
+To add a value, put `tier: 'code'` on its route and add the value to
+`CODE_VALUES` in `code-tier.spec.ts`. A code-tier route is never destructive,
+sensitive or the person's decision. `script-run` refuses a destructive write
+and a decision only the person makes, so such a value would run nowhere. The
+spec checks that no code-tier route is destructive, sensitive or the person's
+decision, and every door path for a person and a turn credential.
+
 ## Surface parity: canvas and chat
 
 The exposure config says who is offered a capability; the parity registry says
@@ -801,7 +848,7 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 |---|---|
 | `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
-| `workspace://catalog` | Every operation this caller may run, by domain, read or write; generated per caller |
+| `workspace://catalog` | Every operation this caller may run, by domain, read or write, except code-only ones, with a line on how to find those ([code-mode tier](#the-code-mode-tier)); generated per caller |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
 
 Prompts: `project-briefing`, `building-law-check`, `my-day` (each
@@ -1083,7 +1130,8 @@ at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
 destructive values, and a search hit says `destructiveWhen` when only some are.
 Search finds it under the domain of any value it runs, and by the summaries and
-descriptions of the values the caller may see; its own summary and description
+descriptions of the values the caller may see, code-only values aside
+([code-mode tier](#the-code-mode-tier)); its own summary and description
 name no value withheld from an audience (`variants.spec.ts`). Telemetry
 records `operation` and `variant`. A route keeps its own name as its identity
 (OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.

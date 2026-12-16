@@ -104,7 +104,7 @@ describe('script-run, code mode for an outside agent', () => {
     const result = await runScript(outside, { source: 'export default async () => 1', operations: ['project-list'], input: { a: 1 } })
 
     expect(received[0]).toMatchObject({ type: 'run', tools: ['project_list'], input: { a: 1 }, timeoutMs: 60_000 })
-    expect(callOperationTool).toHaveBeenCalledWith(outside, { name: 'project-list', input: { query: { nameContains: 'Holz' } } })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...(outside as object), codeRun: true }, { name: 'project-list', input: { query: { nameContains: 'Holz' } } })
     expect(result.isError).toBeUndefined()
     expect(result.structuredContent).toMatchObject({ status: 'ok', value: { projects: [{ id: 'p1' }] }, calls: [{ operation: 'project-list', ok: true }] })
   })
@@ -113,7 +113,7 @@ describe('script-run, code mode for an outside agent', () => {
     callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: 'passages' }] })
     script = callsThen([{ name: 'knowledge_search', args: { query: 'Brandabschottung' } }], (replies) => ({ status: 'ok', value: replies, files: [] }))
     await runScript(outside, { source: 'x', operations: ['knowledge-search'] })
-    expect(callOperationTool).toHaveBeenCalledWith(outside, { name: 'knowledge-search', input: { query: 'Brandabschottung' } })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...(outside as object), codeRun: true }, { name: 'knowledge-search', input: { query: 'Brandabschottung' } })
   })
 
   it('refuses inside a script what needs the person, and an operation it did not declare, without running either', async () => {

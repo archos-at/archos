@@ -17,6 +17,7 @@ from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import not_script_callable
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
+from agent.tools.workspace.client import code_run
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,8 @@ class CodeTools:
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
         try:
-            output = await tool.ainvoke(call)
+            with code_run():
+                output = await tool.ainvoke(call)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:

@@ -20,6 +20,7 @@ export interface McpCallContext {
   protocol?: McpProtocol
   via?: CallVia
   askPath?: AskPath
+  codeRun?: true
 }
 
 export interface McpProtocol {
