@@ -6569,7 +6569,7 @@
     "/api/documents/{id}/file": {
       "get": {
         "operationId": "document-file-get",
-        "summary": "Read a document’s or a version’s bytes",
+        "summary": "Read the file of a document or of one of its versions",
         "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link.",
         "tags": [
           "documents"
@@ -6652,7 +6652,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Read a document’s or a version’s bytes",
+          "title": "Read the file of a document or of one of its versions",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -10534,8 +10534,8 @@
     "/api/office-shelf/bin/{folderId}": {
       "delete": {
         "operationId": "office-shelf-folder-bin-purge",
-        "summary": "Purge an office shelf folder from the bin now",
-        "description": "Deletes a binned office shelf folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`.",
+        "summary": "Permanently delete an office shelf folder from the bin now",
+        "description": "Permanently deletes a binned office shelf folder, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`.",
         "tags": [
           "folders"
         ],
@@ -10577,7 +10577,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Purge an office shelf folder from the bin now",
+          "title": "Permanently delete an office shelf folder from the bin now",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -11484,8 +11484,8 @@
     "/api/projects/{id}/bin/{folderId}": {
       "delete": {
         "operationId": "project-folder-bin-purge",
-        "summary": "Purge a folder from the bin now",
-        "description": "Deletes a binned folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`.",
+        "summary": "Permanently delete a folder from the bin now",
+        "description": "Permanently deletes a binned folder, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`.",
         "tags": [
           "folders"
         ],
@@ -11537,7 +11537,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Purge a folder from the bin now",
+          "title": "Permanently delete a folder from the bin now",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -14241,7 +14241,7 @@
     "/api/projects/{id}/mail-threads/{threadId}/follow": {
       "post": {
         "operationId": "mail-thread-follow",
-        "summary": "Follow an email thread",
+        "summary": "Follow an email thread so its later replies are filed",
         "description": "A standing decision: a later reply’s text from a verified domain already in the thread is filed as you; attachments wait for review. Again renews; mail-thread-change `act: unfollow` ends.",
         "tags": [
           "mail"
@@ -14314,7 +14314,7 @@
         },
         "x-sensitivity": "control",
         "x-mcp-annotations": {
-          "title": "Follow an email thread",
+          "title": "Follow an email thread so its later replies are filed",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -17022,7 +17022,7 @@
     "/api/documents/{id}/quarantine/release": {
       "post": {
         "operationId": "document-quarantine-allow",
-        "summary": "Allow a held document through screening",
+        "summary": "Allow a held document out of quarantine through screening",
         "description": "A reviewer allows a held file through screening so it reads like any other document. Needs the reviewer permission (see document-get `view: quarantine`). No body; the decision cannot be taken back.",
         "tags": [
           "review"
@@ -17066,7 +17066,7 @@
         },
         "x-sensitivity": "control",
         "x-mcp-annotations": {
-          "title": "Allow a held document through screening",
+          "title": "Allow a held document out of quarantine through screening",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
@@ -18932,6 +18932,96 @@
         }
       }
     },
+    "/api/documents/{id}/versions/{versionId}/file": {
+      "post": {
+        "operationId": "document-version-file-replace",
+        "summary": "Replace the file of a draft version",
+        "description": "Replaces the file of a draft that is not text (a PDF, a drawing, an image) with `files[0]` of the same kind, over `fields.ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the person files or submits it.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The version id, from document-version-get `view: list`."
+            },
+            "description": "The version id, from document-version-get `view: list`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "A multipart form: the file in the `file` part, the route’s text fields as their own parts. Over MCP send body.files[0] = { name, mimeType, contentBase64 } and body.fields instead.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "ifMatch": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The draft’s `contentHash`, from document-version-get `view: one`."
+                  }
+                },
+                "required": [
+                  "file",
+                  "ifMatch"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Replace the file of a draft version",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/versions": {
       "post": {
         "operationId": "document-version-fork",
@@ -20786,7 +20876,7 @@
     "/api/documents/{id}/review/guests": {
       "post": {
         "operationId": "review-guest-invite",
-        "summary": "Invite someone outside the office into a drawing’s review by link",
+        "summary": "Invite a guest from outside the office into a drawing’s review by link",
         "description": "A link for one guest to this sheet only; `email` finds a known guest again, `label` is their trade, `role` `responds` owes a response. They join the open round. `url` is the whole link, shown this once; it ends after `expiresInDays` (30, at most 90).",
         "tags": [
           "review"
@@ -20900,7 +20990,7 @@
         },
         "x-sensitivity": "access",
         "x-mcp-annotations": {
-          "title": "Invite someone outside the office into a drawing’s review by link",
+          "title": "Invite a guest from outside the office into a drawing’s review by link",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
@@ -28609,7 +28699,7 @@
       },
       "patch": {
         "operationId": "sharing-visibility-set",
-        "summary": "Set who beyond the invited people may see a resource",
+        "summary": "Set who beyond the invited people may see a document or conversation",
         "description": "Sets the resource’s `visibility`: `private` (only the people with a grant), `project` (every member of its project) or `organization` (every member). Only the resource owner may change it. Returns the sharing state as people-list `of: shares` does. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
@@ -28693,7 +28783,7 @@
         },
         "x-sensitivity": "access",
         "x-mcp-annotations": {
-          "title": "Set who beyond the invited people may see a resource",
+          "title": "Set who beyond the invited people may see a document or conversation",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -28704,7 +28794,7 @@
     "/api/sharing/{resourceType}/{resourceId}/grants": {
       "post": {
         "operationId": "sharing-grant-add",
-        "summary": "Give a person access to a resource",
+        "summary": "Grant a person access to a document or conversation",
         "description": "Grants `subjectUserId` (from people-list `of: share-candidates`) a `role` on the resource: `viewer`, `collaborator` (default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator owner of a resource they can read but do not own, as its own recorded act, and tells its owners; otherwise it answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
@@ -28809,7 +28899,7 @@
         },
         "x-sensitivity": "access",
         "x-mcp-annotations": {
-          "title": "Give a person access to a resource",
+          "title": "Grant a person access to a document or conversation",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
@@ -28818,7 +28908,7 @@
       },
       "patch": {
         "operationId": "sharing-grant-update",
-        "summary": "Change a person’s role on a resource",
+        "summary": "Change the role a person was granted on a document or conversation",
         "description": "Sets the `role` (`viewer`, `collaborator`, `owner`) of a person who already has a grant, named by `subjectUserId` as people-list `of: shares` lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
@@ -28905,7 +28995,7 @@
         },
         "x-sensitivity": "access",
         "x-mcp-annotations": {
-          "title": "Change a person’s role on a resource",
+          "title": "Change the role a person was granted on a document or conversation",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -28916,7 +29006,7 @@
     "/api/sharing/{resourceType}/{resourceId}/grants/{subjectUserId}": {
       "delete": {
         "operationId": "sharing-grant-revoke",
-        "summary": "Take away a person’s access to a resource",
+        "summary": "Revoke a person’s access to a document or conversation",
         "description": "Removes the grant of `subjectUserId`, as people-list `of: shares` lists them. Naming the person themselves leaves the resource, which needs no ownership; removing somebody else needs the owner. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
@@ -28984,7 +29074,7 @@
         },
         "x-sensitivity": "access",
         "x-mcp-annotations": {
-          "title": "Take away a person’s access to a resource",
+          "title": "Revoke a person’s access to a document or conversation",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -34289,7 +34379,7 @@
       "get": {
         "operationId": "bim-model-list",
         "summary": "List the BIM models in scope for a project",
-        "description": "The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
+        "description": "The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building), and a short summary: storeys, totals and floor areas. `detail: \"full\"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and `cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
         "tags": [
           "bim"
         ],
@@ -34303,6 +34393,41 @@
               "description": "The project id, from project-list."
             },
             "description": "The project id, from project-list."
+          },
+          {
+            "name": "detail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`summary` (the default): each model’s header with its storeys and totals. `full` adds the whole extracted summary: spatial tree, type counts, property set and material names, health (large; bim-model-get `view: one` reads it for one model).",
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ]
+            },
+            "description": "`summary` (the default): each model’s header with its storeys and totals. `full` adds the whole extracted summary: spatial tree, type counts, property set and material names, health (large; bim-model-get `view: one` reads it for one model)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
           }
         ],
         "responses": {

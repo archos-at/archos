@@ -13,15 +13,14 @@ import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
-import { fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
+import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
-import type { Credential } from './exposure'
-import type { SignedTurn } from './principal'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
-import type { ContextEdition } from '@/lib/base-knowledge/context/wire'
+import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
+import type { SignedTurn } from './principal'
 
 export type { OperationResult }
 
@@ -47,6 +46,9 @@ export interface BackendOperation {
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
   readonly carriesEditions?: true
+  readonly doorArguments?: readonly string[]
+  readonly readsKnowledgeContext?: true
+  readonly answersWithSources?: true
 }
 
 interface FixtureTool {
@@ -69,6 +71,9 @@ interface Entry {
   readonly statedKinds?: readonly string[]
   readonly chatOnlyArguments?: readonly string[]
   readonly carriesEditions?: true
+  readonly doorArguments?: Readonly<Record<string, unknown>>
+  readonly readsKnowledgeContext?: true
+  readonly answersWithSources?: true
 }
 
 const ENTRIES = [
@@ -99,7 +104,8 @@ const ENTRIES = [
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
-      'Returns the platform’s configured number of excerpts (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
+      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
+      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their header only; \`excerpts\` sets how many carry it. ` +
       'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with files-list or `folder`, never a source. ' +
       'A hit marked as a document ' + PRODUCT_NAME + ' wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, call passage-read instead; for the law itself call law-lookup. Never invent a ' +
@@ -107,6 +113,16 @@ const ENTRIES = [
     needsProject: true,
     projectOptionalForBase: true,
     carriesEditions: true,
+    doorArguments: {
+      excerpts: {
+        type: 'integer',
+        minimum: 0,
+        maximum: MAX_EXCERPTS,
+        description:
+          `Ranked search only: how many of the ranked hits carry their passage text, from the top (default ${DEFAULT_EXCERPTS}). ` +
+          'The others show their header: source, page, clause and Citation. Raise it to read more passages in one answer.',
+      },
+    },
   },
   {
     name: 'passage-read',
@@ -230,15 +246,25 @@ const ENTRIES = [
     description:
       'Answers a legal question with the provisions themselves, from the official law database of the site’s country: ' +
       'statutes (building codes among them), court decisions, and a guideline a law makes binding, for its binding force; ' +
-      'a guideline’s content and the office’s documents are knowledge-search’s. One call finds the law, reads at most two ' +
-      'documents and cuts out the provisions. `question`: as the person means it, in the law’s language, not search terms. ' +
-      '`jurisdiction`: the state or province, if named. `instrument`: a law’s name or a section citation (up to six a call), ' +
-      'a document number or a source URL. `application`: only for case law, gazettes, drafts or decrees. `as_of`: ' +
-      'YYYY-MM-DD, the version in force that day; today or later reads today’s text; a past day with no version is a miss. ' +
-      'Returns numbered passages: source, type, clause, a Citation key to quote verbatim, text; a miss says what was searched ' +
-      'and how to retry.',
+      'a guideline’s content and the office’s own documents are searched in the knowledge base, not here. ' +
+      'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
+      'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
+      '`question`: as the person means it, in the law’s language, not search terms. ' +
+      '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
+      'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
+      'in verbatim. `jurisdiction`: the state or province; omitted, it comes from ' +
+      '`instrument`, the question, then the site, and the answer says which. `as_of`: YYYY-MM-DD, the version ' +
+      'in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that ' +
+      'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
+      'database’s collection id, which a miss names when it is the retry. ' +
+      'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
+      'the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, ' +
+      'versionDate, url). A miss says what was searched, which state was assumed and from where, what matched but was ' +
+      'not read, and one concrete retry: make that retry once, not a variation of the same call.',
     needsProject: false,
     openWorld: true,
+    readsKnowledgeContext: true,
+    answersWithSources: true,
   },
 ] as const satisfies readonly Entry[]
 
@@ -347,7 +373,8 @@ function build(entry: Entry): BackendOperation {
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
   const dropped = new Set([...STATUS_ONLY_ARGUMENTS, ...(entry.chatOnlyArguments ?? [])])
-  const inputSchema = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
+  const own = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
+  const inputSchema = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
   return {
     name: entry.name,
     domain: entry.domain,
@@ -363,6 +390,9 @@ function build(entry: Entry): BackendOperation {
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
     ...(entry.carriesEditions ? { carriesEditions: true as const } : {}),
+    ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
+    ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
+    ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
   }
 }
 
@@ -380,7 +410,8 @@ export function doorText(
   const named = withOperationNames(text, OPERATION_NAMES)
   const literal = args.match === 'exact' || args.match === 'regex'
   if (op.name !== 'knowledge-search') return named
-  return literal ? named : fittedHits(withRankedOrderNote(named, args.group_by === 'document'))
+  if (literal) return named
+  return fittedHits(withRankedOrderNote(named, args.group_by === 'document'), HIT_TEXT_BUDGET, excerptsOf(args.excerpts))
 }
 
 function withDoorText(op: BackendOperation, args: Record<string, unknown>, body: unknown): unknown {
@@ -454,7 +485,7 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; credential?: Credential; turn?: ForwardedTurn; traceparent?: string }
+  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -485,12 +516,15 @@ export async function callBackendOperation(
   if (!secret) return refusal(503, 'backend_not_configured', 'The BFF cannot sign a request to the backend')
 
   const tenant = { organizationId: session.organizationId, userId: session.userId }
-  let envelope: Record<string, string>
+  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext }
   try {
-    envelope = await withTenant(tenant, async () => {
+    signed = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      if (turn) return forwardedHeaders(turn.signed)
-      return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+      const envelope = turn
+        ? forwardedHeaders(turn.signed)
+        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+      if (!op.readsKnowledgeContext) return { envelope }
+      return { envelope, knowledgeContext: await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation') }
     })
   } catch (error) {
     if (error instanceof TurnBudgetExhaustedError)
@@ -501,7 +535,9 @@ export async function callBackendOperation(
     throw error
   }
 
-  const { projectId: _ignored, ...toolArguments } = args
+  const { projectId: _ignored, ...given } = args
+  const doorOnly = new Set(op.doorArguments ?? [])
+  const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
   const editions = op.carriesEditions ? await editionsFor(session, projectId ?? null) : []
 
   try {
@@ -510,7 +546,7 @@ export async function callBackendOperation(
       headers: {
         'content-type': 'application/json',
         ...(options.traceparent ? { traceparent: options.traceparent } : {}),
-        ...envelope,
+        ...signed.envelope,
         ...tokenHeaders,
       },
       body: JSON.stringify({
@@ -518,6 +554,7 @@ export async function callBackendOperation(
         door_operation: op.name,
         ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
         ...(editions.length > 0 ? { knowledge_editions: editions } : {}),
+        ...(signed.knowledgeContext ? { knowledge_context: signed.knowledgeContext } : {}),
       }),
       cache: 'no-store',
       redirect: 'error',
@@ -525,7 +562,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: options.credential === 'turn' ? body : withDoorText(op, toolArguments, body) }
+      ? { status: response.status, ok: true, body: withDoorText(op, given, body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

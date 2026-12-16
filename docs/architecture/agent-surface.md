@@ -388,6 +388,18 @@ built from an agent's text would let one catastrophic pattern hold the event loo
 for every tenant). Words of one letter are dropped, a query is at most 200
 characters, and text with no usable word matches nothing.
 
+Every value search offers (`searchableValues`, keyed `operation#value`, an
+unmerged operation by its name) is asked for in English and in German, the
+German as an architect types it, in `bff/agent-api/search-asks.json`. A hit
+names the operation, never the value, so each ask wants its operation in the
+first three, for the outside agent and the agent in-product wherever each
+reaches the value (`search-ranking.spec.ts`). A value only the person runs (a
+`sensitivity` route the agent is not offered) is asked for under `persons`, and
+its search must list none of it and say that such a change matched
+(`SENSITIVE_MATCH_NOTE`). A new value fails that spec until it has both asks; a
+German ask that finds nothing needs its word in
+`operation-search-vocabulary.json` or in the value's summary.
+
 What a client pays up front, measured with `tools/list` in October 2026 (about
 four characters a token): 4 tools, 3.5k characters for the agent; the same for an
 external agent, plus `proposal-get` and the card's two app-only tools since
@@ -710,8 +722,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
-| `agent: 'native:…'` | 12 |
+| `agent: 'tool'` | 6 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `pinned_tools.json`) |
+| `agent: 'native:…'` | 11 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -719,9 +731,10 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 36, each for a property
+A person's token and a turn see the same office rows except 35, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-9 `native:` shortcuts, which go with one-client step 4.
+8 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
 
 | The agent uses | Instead of |
 |---|---|
@@ -729,7 +742,7 @@ of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`,
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
-| `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
+| `read_file`, `list_files`, `look` | `passage-read`, `files-list`, `document-look` |
 | `drawing_measure` | `drawing-measure`, `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
@@ -759,7 +772,11 @@ An outside agent has the same code mode as `script-run` (`script-run.ts`), offer
 the office door whenever `CODE_RUNNER_URL` is set. The module runs in
 the same runner and calls the operations it names in `operations` through
 `callOperationTool`, so each call is the call `call-operation` makes: the person's
-rights, the exposure config, the read gate. Inside a script an operation the
+rights, the exposure config, the read gate. A call resolves to the result's
+`structuredContent`, the same value `call-operation` answers: the operation's JSON
+object, or `{ result }` for a list, a text or any other value. The 40,000-character
+text cap does not cut it (the call is marked `via: 'script'`, a property of the call,
+not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
@@ -858,7 +875,10 @@ own and the page that runs it is the asker's. Regenerate it with
 The Python-only reads (`knowledge_search`, `read_passage`, `list_files`,
 `look`, `ifc_measure`, `dxf_measure`, `law_lookup`) reach the
 server in phase 2 through an internal backend endpoint, so an external agent
-searches with the retrieval the agent uses.
+searches with the retrieval the agent uses. Our own agent reads the law the same
+way: its `law_lookup` is the pinned tool `ops__law_lookup`, which calls the door's
+`law-lookup` (one-client step 4); the native `law_lookup` is now only the engine
+that endpoint runs.
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -910,8 +930,18 @@ reads a body with its own `read_file` (ADR-0135).
 
 `search-operations`, `describe-operation` and `report-missing-operation` declare
 an `outputSchema` (`lib/agent-api/meta-output-schemas.ts`), so a client can
-validate and type what they answer. `call-operation` declares none: its result
-is whatever the operation answers. `success()` drops `structuredContent` when the
+validate and type what they answer. `call-operation` declares none, because no
+operation declares the shape of its answer: the routes' response types are
+TypeScript, not zod, and the catalog holds none of them. What every answer shares
+is stated once, in `describe-operation`'s `answer` (`discovery-describe.ts`):
+`structuredContent` is the operation's JSON object, or `{ result }` for a list,
+a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
+block is the same JSON, so a model that reads the text and a script that reads
+`structuredContent` see one shape. A text answer (the agent read tools) is the text
+itself, with `{ result }` holding it; a file is a resource item without
+`structuredContent`. The next step is an optional zod `output` on the operations
+agents chain most (`project-list` first), surfaced as `outputSchema` in
+`describe-operation`. `success()` drops `structuredContent` when the
 text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
 error; `meta-output-schemas.spec.ts` holds that these three never get near the
 cap (every operation's description is run). The schemas are not part of
@@ -1300,10 +1330,16 @@ is read and the agent is told to narrow the call. The backend operations' answer
 same reader (`readResponseBody`), and their refusals are normalised once, in
 `callBackendOperation`, to the routes' error envelope (`{ error, code, details }`), so the agent
 reads a refusal from either the same way. The tool result shows `MAX_RESULT_CHARS` (40k
-characters) of compact JSON: the one cap, which the agent's client does not cut again. A cut answer ends
+characters) of compact JSON: the one cap, which the agent's client does not cut again.
+A call a `script-run` script makes keeps its whole `structuredContent` past it. A cut answer ends
 with a hint built from the operation's own input (`narrowingHint`): the query parameters it takes, or a
 plain statement that it has no filter and a narrower operation is needed. A list route returns lean rows
-by default (`project-list`: `view=summary`, `view=full` opts in) and never an embedding vector. Input that does
+by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
+totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
+A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
+only (source, page, clause, Citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
+many carry it, and the passages shown share 38,000 characters, each cut inside its fence (`fittedHits`, `door-text.ts`).
+Every hit keeps its citation, so nothing is withheld; a header-only hit is read with `passage-read`. Input that does
 not fit an operation comes back with the reason and, when it is short, the input schema itself.
 
 **In.** An operation says `bodyEncoding`:
@@ -1326,15 +1362,25 @@ to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-u
 with `body.fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
 whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
 the staged file id, the exact size and the media type, valid fifteen minutes
-(`bff/documents/upload-links.ts`); its route (`PUT /api/documents/upload-links/[id]`, a
-`publicApiRoute` the sign-in middleware lets past) streams exactly that many bytes once into the
-file service, under the person's own upload home. Filing them is the person's upload route, with
-the session: it reads the bytes back only from that home and runs the same shelf write, folder
-access, screening and quota checks as any upload, then forgets the staged copy. Every client gets
+(`bff/documents/upload-links.ts`). It is signed with a key of its own, an HMAC of the internal
+secret under a fixed label (`uploadLinkSigningKey`), never the raw secret. Minting the link writes
+its row in `upload_link_stagings` (`bff/documents/upload-link-stagings.ts`). Its route
+(`PUT /api/documents/upload-links/[id]`, a `publicApiRoute` the sign-in middleware lets past) claims
+that row before it stores a byte, so a link stores once: a second PUT with the same still-valid
+token is `409`, also after its bytes were filed and forgotten, and a token without a row is `403`.
+It streams exactly that many bytes into the file service, under the person's own upload home.
+Filing them is the person's upload route, with the session: it claims the row's filing (a second
+filing of the same staged copy finds nothing), reads the bytes back only from that home and runs
+the same shelf write, folder access, screening and quota checks as any upload, then forgets the
+staged copy; a refused filing releases its claim so the call can be repeated. Every client gets
 the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
 a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
-Base64 stays the way for a small file. Staged bytes never filed stay in the file service, counted
-against the office's quota, until a sweep forgets them; that sweep is not built yet.
+The token stays out of logs: the edge's access log writes the path without its query
+(`EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY`, `deploy/pulumi/src/platform/gateway.ts`), the BFF's spans carry
+`token=REDACTED` (`observability/otel-traces.js`), and a failed request logs only its path.
+Base64 stays the way for a small file. Staged bytes never filed are forgotten by the
+`upload-link-sweep` Hatchet task an hour after the link expired, with the link's row, so an
+abandoned upload stops counting against the office's quota.
 
 An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
@@ -1515,6 +1561,14 @@ on `internalApiRoute`; on `apiRoute` the walker would demand an operation.
 - an offered operation sits on a product-configuration path without a reason
   in its exposure entry, an `/api/platform` operation is not the `platform`
   domain (or the reverse), or an offered operation's text names a withheld one.
+- a person's route is neither a door value (its operation, or the `op#value`
+  that runs it, is offered to a person's token or a turn, served by a native
+  tool, or on the platform door) nor the person's alone with a reason
+  (`withheld`, or `office: false`); and a route that is the person's alone is
+  offered to no token and no turn, so it is the person's for every agent alike;
+- a path the UI reaches through the `/api/v1` proxy (`PROXY_ROUTES` in
+  `bff/proxy/v1-allowlist.ts`) has no entry with its reason in
+  `PROXIED_BACKEND_PATHS`.
 
 `exposure.config.spec.ts` holds the exposure config itself
 ([below](#the-exposure-config)).
@@ -1544,11 +1598,20 @@ The agent reaches the workspace through the same server, as one more client. In 
 turn it echoes the turn's signed request-context envelope; the BFF resolves the
 person it names and builds the pinned session. Python never signs an envelope. A
 read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)).
-A read of an engine in the agent host (`callBackendOperation`) of the turn's own
-project carries the turn's own envelope and decision, unchanged, so it keeps the
-conversation's shelves; any other is signed afresh for its project, without the
-conversation. Its text reaches the agent as the tool wrote it; only an outside
-agent's is renamed and fitted (`withDoorText`). A
+A read of an engine in the agent host (`callBackendOperation`) inside a turn
+always carries the turn's own envelope and decision, unchanged, so it keeps the
+conversation's shelves; one that names another project is refused (`other_project`,
+one-client step 3). Every client reads one text:
+renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
+that answers with sources (`answersWithSources`, today `law-lookup`) also returns
+`structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
+`locus`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`) and quotable
+`text`, built by `door_sources.py` from the engine's own grounding block; past the
+40,000-character cap the text is cut and `sources` stays. Our agent's client turns
+those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
+that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
+the knowledge context the BFF resolves for the call, so every client's lookup reads
+the released source record and edition ids. A
 write runs only when its entry says `agentWrites: 'direct'`; any other becomes an `operation` proposal, shown as a card,
 that the person accepts or dismisses (ADR-0105). The accepting person's session is
 the one the operation runs in. A turn in no project files the proposal on the

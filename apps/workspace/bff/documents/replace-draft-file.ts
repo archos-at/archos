@@ -5,6 +5,7 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { assertWithinStorageQuota } from '@/lib/storage/service'
 import { normalizeContentType } from './agent-file-types'
 import { contentDigest } from './content-digest'
+import { draftWriteOf, draftWriter } from './draft-writer'
 import { replaceVersionFile } from './lifecycle'
 import { admitFileBeforeReading } from './upload-admission'
 
@@ -19,7 +20,7 @@ export async function replaceDraftFile(
   await admitFileBeforeReading(session, { filename: upload.name, size: upload.size })
   await assertWithinStorageQuota(session.organizationId, upload.size)
   const bytes = Buffer.from(await upload.arrayBuffer())
-  return replaceVersionFile(session, documentId, versionId, ifMatch, { request, op: 'replace_file', supplier: 'person' }, (document, version) => {
+  return replaceVersionFile(session, documentId, versionId, ifMatch, { request, op: 'replace_file', ...draftWriteOf(await draftWriter()) }, (document, version) => {
     const kind = normalizeContentType(version.contentType ?? document.contentType ?? '')
     const sent = normalizeContentType(upload.type || kind)
     if (kind && sent !== kind) {

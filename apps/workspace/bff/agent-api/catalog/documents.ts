@@ -540,7 +540,7 @@ export const documentsOperations = [
   {
     name: 'document-file-get',
     domain: 'documents',
-    summary: 'Read a document’s or a version’s bytes',
+    summary: 'Read the file of a document or of one of its versions',
     description:
       'The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), ' +
       'or with `versionId` that version’s ' +

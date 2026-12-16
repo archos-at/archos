@@ -210,6 +210,8 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         return RATE_LIMITED
     if presenter is not None:
         text = await presenter.present(result, arguments, observed)
+        if isinstance(observed.get("hits"), int):
+            outcome.hits = observed["hits"]
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)
     return text
 
@@ -284,7 +286,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
     outcome = ActionOutcome()
-    row = ActionRow("workspace", target=route_of(name, input))
+    own_row = presenter_for(name).row
+    row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))
     try:
         result = await run_workspace("call", {"name": name, "input": input or {}}, outcome)
     except BaseException:

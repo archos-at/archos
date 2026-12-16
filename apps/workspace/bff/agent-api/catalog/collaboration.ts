@@ -230,7 +230,7 @@ export const collaborationOperations = [
   {
     name: 'sharing-visibility-set',
     domain: 'collaboration',
-    summary: 'Set who beyond the invited people may see a resource',
+    summary: 'Set who beyond the invited people may see a document or conversation',
     description:
       'Sets the resource’s `visibility`: `private` (only the people with a grant), `project` (every member of its project) or ' +
       '`organization` (every member). Only the resource owner may change it. Returns the sharing state as people-list `of: shares` does. ' +
@@ -246,7 +246,7 @@ export const collaborationOperations = [
   {
     name: 'sharing-grant-add',
     domain: 'collaboration',
-    summary: 'Give a person access to a resource',
+    summary: 'Grant a person access to a document or conversation',
     description:
       'Grants `subjectUserId` (from people-list `of: share-candidates`) a `role` on the resource: `viewer`, `collaborator` ' +
       '(default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator ' +
@@ -264,7 +264,7 @@ export const collaborationOperations = [
   {
     name: 'sharing-grant-update',
     domain: 'collaboration',
-    summary: 'Change a person’s role on a resource',
+    summary: 'Change the role a person was granted on a document or conversation',
     description:
       'Sets the `role` (`viewer`, `collaborator`, `owner`) of a person who already has a grant, named by `subjectUserId` as ' +
       'people-list `of: shares` lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the ' +
@@ -280,7 +280,7 @@ export const collaborationOperations = [
   {
     name: 'sharing-grant-revoke',
     domain: 'collaboration',
-    summary: 'Take away a person’s access to a resource',
+    summary: 'Revoke a person’s access to a document or conversation',
     description:
       'Removes the grant of `subjectUserId`, as people-list `of: shares` lists them. Naming the person themselves leaves the resource, ' +
       'which needs no ownership; removing somebody else needs the owner. Returns the sharing state. ' +

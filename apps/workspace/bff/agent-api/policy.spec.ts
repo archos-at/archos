@@ -169,11 +169,15 @@ describe('the guards on a sensitive operation (ADR-0122, ADR-0225)', () => {
 })
 
 describe('backend operations', () => {
-  it('are shown to a person and hidden from the in-product agent, which has them as native tools', () => {
+  it('are shown to a person and hidden from the in-product agent while it has them as native tools', () => {
     expect(visibleBackendOperations(person()).map((o) => o.name)).toContain('knowledge-search')
     expect(findVisibleBackendOperation(person(), 'knowledge-search')?.name).toBe('knowledge-search')
-    expect(visibleBackendOperations(inProduct)).toEqual([])
     expect(findVisibleBackendOperation(inProduct, 'knowledge-search')).toBeUndefined()
+  })
+
+  it('offer the in-product agent only the ones that moved through the door (one-client step 4)', () => {
+    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['law-lookup'])
+    expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 
   it('answer to a renamed one’s old name for one release, without listing it under that name', () => {

@@ -22,6 +22,7 @@ import { MAX_TEXT_BYTES } from './dispatch'
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
 const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
+const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
@@ -72,7 +73,7 @@ beforeEach(() => {
     projectId: PROJECT,
     memoryReflectionEnabled: false,
   })
-  knowledgeContextForTurn.mockResolvedValue({ editions: [] })
+  knowledgeContextForTurn.mockResolvedValue(KNOWLEDGE_CONTEXT)
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
 
@@ -119,7 +120,8 @@ describe('the operations', () => {
       const op = BACKEND_OPERATIONS.find((candidate) => candidate.tool === tool.name)
       expect(op?.description.length).toBeGreaterThan(200)
       expect(op?.description).not.toBe(tool.description)
-      const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId')
+      const doorOnly = op?.doorArguments ?? []
+      const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId' && !doorOnly.includes(key))
       const chatOnly = op?.name === 'document-look' ? ['contact_sheet'] : []
       expect(own).toEqual(
         Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion' && !chatOnly.includes(key))
@@ -289,6 +291,25 @@ describe('callBackendOperation', () => {
     expect((literal.body as { result: string }).result).not.toContain('final order')
   })
 
+  it('keeps the door’s own excerpts argument from the tool, and shows that many passages with every header', async () => {
+    const hit = (n: number) =>
+      `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\n\n<document_content>\npassage ${n}\n</document_content>\n\n`
+    backendAnswers(200, { tool: 'knowledge_search', result: `Found 8 relevant document(s):\n\n${Array.from({ length: 8 }, (_, i) => hit(i + 1)).join('')}` })
+
+    const ranked = await callBackendOperation('knowledge-search', { query: 'x', excerpts: 2 }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { query: 'x' }, door_operation: 'knowledge-search' })
+    const text = (ranked.body as { result: string }).result
+    expect(text).toContain('passage 2')
+    expect(text).not.toContain('passage 3')
+    for (let n = 1; n <= 8; n++) expect(text).toContain(`Citation: doc-${n}.pdf, p.${n}`)
+    expect(text).toContain('Hits 3 to 8 show their header only')
+  })
+
   describe('for the in-product agent, the turn’s own signed envelope (ADR-0221)', () => {
     const signed = { envelope: { header: 'turn-env', signature: 'turn-sig' }, decision: { header: 'turn-dec', signature: 'turn-dsig' } }
     const sentHeaders = () => (fetchMock.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>
@@ -297,7 +318,6 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -315,7 +335,6 @@ describe('callBackendOperation', () => {
       const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: 'proj_turn' },
       })
 
@@ -329,7 +348,6 @@ describe('callBackendOperation', () => {
       const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: null },
       })
 
@@ -340,7 +358,6 @@ describe('callBackendOperation', () => {
     it('reads the turn’s own project when the call names none, on the turn’s envelope', async () => {
       await callBackendOperation('passage-read', { document: 'OIB 2' }, session, {
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -349,18 +366,40 @@ describe('callBackendOperation', () => {
       expect(sentHeaders()['x-request-context']).toBe('turn-env')
     })
 
-    it('leaves the agent’s text as the tool wrote it, unclipped and unrenamed', async () => {
+    it('gets the one text every client reads, with operation names (one-client step 4)', async () => {
       const raw = 'Found 3 relevant document(s):\n\nOpen with `read_passage(document=…, page=…)`.'
       backendAnswers(200, { tool: 'knowledge_search', result: raw })
-
-      const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
+      const asTurn = await callBackendOperation('knowledge-search', { query: 'x', match: 'exact' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
+        turn: { signed, projectId: PROJECT },
+      })
+      backendAnswers(200, { tool: 'knowledge_search', result: raw })
+      const asPerson = await callBackendOperation('knowledge-search', { query: 'x', match: 'exact' }, session, {
+        projectId: PROJECT,
+        kind: 'external',
+      })
+
+      expect((asTurn.body as { result: string }).result).toContain('passage-read')
+      expect(asTurn.body).toEqual(asPerson.body)
+    })
+
+    it('carries the law sources of the turn’s own project to a law lookup, which names none', async () => {
+      backendAnswers(200, { tool: 'law_lookup', result: 'Par. 1', sources: [] })
+      await callBackendOperation('law-lookup', { question: 'Par. 1 BO' }, session, {
+        kind: 'chat',
         turn: { signed, projectId: PROJECT },
       })
 
-      expect((result.body as { result: string }).result).toBe(raw)
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(sentHeaders()).toMatchObject({ 'x-request-context': 'turn-env', 'x-turn-decision': 'turn-dec' })
+      expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(JSON.parse(init.body as string)).toEqual({
+        arguments: { question: 'Par. 1 BO' },
+        door_operation: 'law-lookup',
+        knowledge_context: KNOWLEDGE_CONTEXT,
+      })
     })
   })
 
@@ -396,6 +435,19 @@ describe('callBackendOperation', () => {
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe(
       'http://aiq-api:8000/v1/internal/tools/law_lookup'
     )
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('reads the knowledge context only for an operation that needs it', async () => {
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+
+    await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('knowledge_context')
   })
 
   it('answers an unknown name without calling anything', async () => {

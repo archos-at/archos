@@ -25,7 +25,7 @@ export const reviewGuestOperations = [
   {
     name: 'review-guest-invite',
     domain: 'review',
-    summary: 'Invite someone outside the office into a drawing’s review by link',
+    summary: 'Invite a guest from outside the office into a drawing’s review by link',
     description:
       'A link for one guest to this sheet only; `email` finds a known guest again, `label` is their trade, `role` ' +
       '`responds` owes a response. They join the open round. `url` is the whole link, shown this once; it ends after ' +

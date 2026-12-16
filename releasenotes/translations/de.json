@@ -276,6 +276,10 @@
     "de": "Eine Quellenangabe markiert nun die zitierte Passage auch dann, wenn sie weit von der zitierten Seite entfernt steht, und „Ansehen“ bei einer Vorschrift öffnet diese an der zitierten Satzstelle statt auf Seite 1."
   },
   {
+    "en": "A citation of a guideline or its Erläuterungen now names the Punkt whose text it quotes and the pages that text is on, where a long Punkt could before be cited under an earlier Punkt or by its first page only.",
+    "de": "Ein Zitat aus einer Richtlinie oder ihren Erläuterungen nennt jetzt den Punkt, aus dessen Text zitiert wird, sowie die Seiten, auf denen der Text steht; zuvor konnte ein umfangreicher Punkt unter einem früheren Punkt oder nur mit seiner ersten Seite zitiert werden."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
@@ -1508,6 +1512,10 @@
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
   },
   {
+    "en": "A script your connected AI client runs in the workspace now receives the same answer the client reads, so a list of projects is no longer read as empty.",
+    "de": "Ein Skript, das Ihr verbundener KI-Client im Workspace ausführt, erhält jetzt dieselbe Antwort wie der Client selbst, sodass eine Projektliste nicht mehr als leer eingelesen wird."
+  },
+  {
     "en": "A search for a word no document contains no longer fills the list with unrelated files, while a question asked in other words still finds the passages that answer it.",
     "de": "Eine Suche nach einem Wort, das in keinem Dokument vorkommt, füllt die Liste nicht mehr mit irrelevanten Dateien, während eine anders formulierte Frage weiterhin die passenden Passagen findet."
   },
@@ -1932,6 +1940,10 @@
     "de": "Ein Agent kann einmal für einen ganzen Plansatz nachfragen, ob ein Upload die nächste Revision eines früheren Plans ist. Mit Ja werden die Pläne verknüpft; mit Nein wird nicht erneut gefragt."
   },
   {
+    "en": "An agent can now replace the file of a draft that is not text, such as a PDF or a drawing, with a new file of the same kind, as you can in the version panel. The ARCHOS agent in your chat asks you first on a card.",
+    "de": "Ein Agent kann jetzt die Datei eines nicht-textbasierten Entwurfs, etwa eines PDFs oder einer Zeichnung, wie im Versionsbereich durch eine neue Datei desselben Typs ersetzen. Der ARCHOS-Agent in Ihrem Chat fragt Sie vorher über eine Karte."
+  },
+  {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
@@ -1958,6 +1970,10 @@
   {
     "en": "An agent you connect to ARCHOS now finds conversations, proposals, people, the inbox, memory, tasks, skills and BIM models in twenty tools instead of more than a hundred: people-list answers every \"who\" question, from project members to reviewers. It finds them more often when you ask in German, and the tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Unterhaltungen, Angebote, Personen, den Posteingang, Erinnerungen, Aufgaben, Fähigkeiten und BIM-Modelle jetzt in zwanzig statt in mehr als hundert Tools: people-list beantwortet jede „Wer“-Frage – von Projektmitgliedern bis zu Prüfer:innen. Auf Fragen auf Deutsch findet der Agent häufiger die passenden Personen, und die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now finds every action it may take when you ask in your own words, German or English: \"Plan\", \"Planstand\", \"Bauordnung\", \"Raumbuch\" or \"Fläche messen\" lead it to the right step.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet jetzt bei Fragen in Ihren eigenen Worten – auf Deutsch oder Englisch – alle Aktionen, die er ausführen kann: „Plan“, „Planstand“, „Bauordnung“, „Raumbuch“ oder „Fläche messen“ führen ihn zum richtigen Schritt."
   },
   {
     "en": "An agent you connect to ARCHOS now finds every folder task in two tools: folder-list shows a project's or the Bürobibliothek's folders or bin, and folder-change creates, renames, moves, deletes, restores or purges a folder. The sixteen folder tools it used before still work.",
@@ -4242,6 +4258,10 @@
   {
     "en": "Interactive views that ARCHOS builds in the chat draw on the latest icon set, so newer icons are available in them.",
     "de": "Interaktive Ansichten, die ARCHOS im Chat erstellt, verwenden das neueste Icon-Set, sodass darin auch neuere Icons verfügbar sind."
+  },
+  {
+    "en": "It also reads the law sources your office is entitled to, as ARCHOS does, and its description says how to ask and how to retry once after a miss.",
+    "de": "Es liest außerdem wie ARCHOS die Rechtsquellen, auf die Ihr Büro zugriffsberechtigt ist. In der Beschreibung erfahren Sie, wie Sie Fragen stellen und nach einem erfolglosen Versuch einmal erneut suchen."
   },
   {
     "en": "Jobs and Skills now sit together in one Automation section, as two tabs instead of two places in the sidebar. Jobs comes first, since a job is the instruction this project runs on a timer, and Skills is one click away.",
@@ -6624,6 +6644,10 @@
     "de": "Die Befunde eines Berichts werden als Fakten und offene Punkte im Projektgedächtnis gespeichert."
   },
   {
+    "en": "The first PDF uploaded after a restart now has its cover page and title block read like every later one. Loading the PDF reader no longer counts against the time allowed to read the page.",
+    "de": "Beim ersten PDF, das nach einem Neustart hochgeladen wird, werden Deckblatt und Plankopf jetzt genauso ausgelesen wie bei allen folgenden PDFs. Das Laden des PDF-Readers wird nicht mehr auf die für das Auslesen der Seite verfügbare Zeit angerechnet."
+  },
+  {
     "en": "The first message of a new chat is saved even when Piloti is briefly busy. Before, such a chat could be missing from your history after reloading the page.",
     "de": "Die erste Nachricht eines neuen Chats wird auch dann gespeichert, wenn Piloti kurz ausgelastet ist. Bisher konnte ein solcher Chat nach dem Neuladen der Seite im Verlauf fehlen."
   },
@@ -7852,6 +7876,14 @@
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
   },
   {
+    "en": "When an AI client you connected, such as Claude or Cursor, looks up a provision of the law, it now gets each passage also as a record: the law, the section, the version date and the link to the official source, so it can cite the provision exactly.",
+    "de": "Wenn ein von Ihnen angebundener AI-Client wie Claude oder Cursor eine Gesetzesbestimmung nachschlägt, erhält er jede Passage jetzt auch als Datensatz mit dem Gesetz, dem Paragraphen, dem Versionsdatum und dem Link zur offiziellen Quelle, damit er die Bestimmung exakt zitieren kann."
+  },
+  {
+    "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
+    "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
     "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
     "de": "Wenn ein von Ihnen verbundener Agent einem E-Mail-Thread nicht mehr folgt, die Normen eines Büroordners festlegt, den Maßstab einer Zeichnung festlegt oder entfernt, eine Änderung eines Agenten rückgängig macht oder auf eine Zeichnungsprüfung antwortet, fragt ARCHOS Sie jetzt zuerst."
   },
@@ -7922,6 +7954,10 @@
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",
     "de": "Sobald alles gelesen ist, was ein Upload gebracht hat, meldet es Ihr Postfach – mit einer Zusammenfassung, was angekommen ist, wo es abgelegt wurde, was jede Datei ist und was zurückgehalten wurde oder fehlgeschlagen ist. Die Projekteinstellungen listen jeden Upload mit seinem Ergebnis und der Person, die ihn hochgeladen hat."
+  },
+  {
+    "en": "When it lists a project's building models, it gets each model's storeys and totals instead of the whole model structure, a page at a time.",
+    "de": "Beim Auflisten der Gebäudemodelle eines Projekts werden die Geschosse und Summen jedes Modells statt der gesamten Modellstruktur seitenweise abgerufen."
   },
   {
     "en": "When many files finish reading, one message counts them instead of one message per file.",

@@ -116,7 +116,7 @@ def tool_basename(tool_name: str) -> str:
 
 
 def _search_corpus(base: str) -> str | None:
-    tool = declared_tool(base)
+    tool = declared_tool(base) or declared_member(base)
     if tool is not None:
         return tool.corpus
     for prefix, corpus in _search_prefixes():

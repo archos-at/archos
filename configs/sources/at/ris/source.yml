@@ -128,6 +128,7 @@ access:
         Bks: EntscheidungsdatumVon
         BgblAuth: Kundmachung.Von
         BrKons: Fassung.FassungVom
+        LrKons: Fassung.FassungVom
     provision_type:
       values: {"§": Paragraph, Art: Artikel}
     date_to_param:

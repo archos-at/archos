@@ -5,13 +5,16 @@ mod section;
 mod split;
 mod table;
 
-use leaf::Leaf;
+use leaf::{Flow, Leaf};
 use reader::Page;
 use serde::{Serialize, Serializer};
+use std::ops::Range;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 2;
+pub const CUT_VERSION: u16 = 3;
+
+pub const MAX_PASSAGE_PAGES: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -99,6 +102,14 @@ impl Place {
 
     fn page_label(&self) -> String {
         self.pages().first.to_string()
+    }
+
+    fn spanning(&self, pages: Pages) -> Self {
+        let mut place = self.clone();
+        if let Self::Clause { pages: own, .. } | Self::Section { pages: own, .. } | Self::CaptionedTable { pages: own, .. } = &mut place {
+            *own = pages;
+        }
+        place
     }
 
     fn content(&self) -> Content {
@@ -221,6 +232,49 @@ impl Passage {
 struct Draft {
     text: String,
     place: Place,
+    starts: Vec<(usize, u32)>,
+}
+
+impl Draft {
+    fn new(text: String, place: Place) -> Self {
+        Self { text, place, starts: Vec::new() }
+    }
+
+    fn flowing(lead: &str, flow: &Flow, span: Range<usize>, place: Place) -> Self {
+        let (text, starts) = flow.under(lead, span, place.pages().first);
+        Self { text, place, starts }
+    }
+
+    fn page_at(&self, at: usize) -> Option<u32> {
+        let after = self.starts.partition_point(|(start, _)| *start <= at);
+        self.starts.get(after.checked_sub(1)?).map(|(_, page)| *page)
+    }
+
+    fn written(&self, span: &Range<usize>) -> Option<Range<usize>> {
+        let text = self.text.get(span.clone())?;
+        let first = span.start + (text.len() - text.trim_start().len());
+        let end = span.start + text.trim_end().len();
+        (first < end).then_some(first..end)
+    }
+
+    fn pages_of(&self, written: &Range<usize>) -> Option<Pages> {
+        let first = self.page_at(written.start)?;
+        let last = self.page_at(written.end.saturating_sub(1)).unwrap_or(first).max(first);
+        Some(Pages { first, last })
+    }
+
+    fn within_page_bound(&self, span: Range<usize>) -> Vec<Range<usize>> {
+        let mut cuts = vec![span.start];
+        let mut opened = self.page_at(span.start);
+        for (start, page) in self.starts.iter().filter(|(start, _)| span.start < *start && *start < span.end) {
+            if opened.is_some_and(|first| page.saturating_sub(first) >= MAX_PASSAGE_PAGES) {
+                cuts.push(*start);
+                opened = Some(*page);
+            }
+        }
+        cuts.push(span.end);
+        cuts.windows(2).filter_map(|pair| if let [from, to] = pair { self.written(&(*from..*to)) } else { None }).collect()
+    }
 }
 
 pub fn cut_named(pages: &[Page], source: Source, label: Label<'_>) -> Vec<Passage> {
@@ -238,7 +292,7 @@ pub fn drawings(drawn: Vec<Drawn>, label: Label<'_>) -> Vec<Passage> {
         let index = index_on.entry(one.page).or_default();
         let region = Region { kind: one.kind.clone(), scale: one.scale.clone(), data: one.data.clone(), index: *index, of: on_page(one.page) };
         *index += 1;
-        Draft { text: format!("[DRAWING from page {}]\n\n{}", one.page, one.text), place: Place::Drawing { page: one.page, region } }
+        Draft::new(format!("[DRAWING from page {}]\n\n{}", one.page, one.text), Place::Drawing { page: one.page, region })
     });
     parted(drafts.collect(), label)
 }
@@ -247,8 +301,11 @@ fn parted(drafts: Vec<Draft>, label: Label<'_>) -> Vec<Passage> {
     let mut passages = Vec::with_capacity(drafts.len());
     for draft in drafts {
         let room = split::LIMIT.saturating_sub(header::tokens(&draft.place, label.file_name, label.doc_class));
-        let page = draft.place.pages().first;
-        passages.extend(split::parts(&draft.text, room).into_iter().map(|text| Passage { text, page, place: draft.place.clone() }));
+        for written in split::spans(&draft.text, room).into_iter().flat_map(|span| draft.within_page_bound(span)) {
+            let Some(text) = draft.text.get(written.clone()) else { continue };
+            let place = draft.pages_of(&written).map_or_else(|| draft.place.clone(), |pages| draft.place.spanning(pages));
+            passages.push(Passage { text: text.to_owned(), page: place.pages().first, place });
+        }
     }
     passages
 }
@@ -266,5 +323,5 @@ fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Vec<Draf
 fn whole_page(leaf: &Leaf<'_>) -> Option<Draft> {
     let text = table::page_text(leaf);
     let filled = !text.trim().is_empty();
-    filled.then_some(Draft { text, place: Place::Page { page: leaf.number } })
+    filled.then_some(Draft::new(text, Place::Page { page: leaf.number }))
 }

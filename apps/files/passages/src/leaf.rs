@@ -1,6 +1,7 @@
 use super::table::{self, Fragment};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use reader::{Block, Page, Table};
+use std::ops::Range;
 
 const CAPTION_REACH: f32 = 72.0;
 const CONTINUATION_TOP: f32 = 140.0;
@@ -128,6 +129,13 @@ impl Flow {
         let written = self.text.get(at..).map_or(at, |rest| at + rest.len() - rest.trim_start().len());
         let after = self.starts.partition_point(|(start, _)| *start <= written);
         self.starts.get(after.checked_sub(1)?).map(|(_, page)| *page)
+    }
+
+    pub(super) fn under(&self, lead: &str, span: Range<usize>, opening: u32) -> (String, Vec<(usize, u32)>) {
+        let body = self.text.get(span.clone()).unwrap_or_default();
+        let (text, shift) = if lead.is_empty() { (body.to_owned(), 0) } else { (format!("{lead}\n\n{body}").trim_end().to_owned(), lead.len() + 2) };
+        let inside = self.starts.iter().filter(|(start, _)| span.contains(start)).map(|(start, page)| (start - span.start + shift, *page));
+        (text, std::iter::once((0, opening)).chain(inside).collect())
     }
 }
 

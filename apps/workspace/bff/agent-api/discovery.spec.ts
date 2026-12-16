@@ -530,6 +530,26 @@ describe('call-operation', () => {
     const result = await callOperationTool(ctx(person), { name: 'project-list' })
     expect(structured(result)).toEqual({ result: [1, 2] })
   })
+
+  it('says the same JSON in its text as in structuredContent, so a script and a reader see one shape', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: [{ id: 'p1' }] })
+    const result = await callOperationTool(ctx(person), { name: 'project-list' })
+    expect(JSON.parse(text(result))).toEqual(structured(result))
+  })
+
+  it('keeps the whole value for a call a script makes, past the text cap', async () => {
+    const rows = Array.from({ length: 2 }, () => 'x'.repeat(MAX_RESULT_CHARS))
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: rows })
+    const outside = await callOperationTool(ctx(person), { name: 'project-list' })
+    const inScript = await callOperationTool({ ...ctx(person), codeRun: true }, { name: 'project-list' })
+    expect(outside.structuredContent).toBeUndefined()
+    expect(text(inScript)).toMatch(/Truncated/)
+    expect(inScript.structuredContent).toEqual({ result: rows })
+  })
+
+  it('states the shape of the answer when it describes an operation', () => {
+    expect(structured(describeOperation(ctx(person), { name: 'project-list' })).answer).toMatch(/\{ result \} for a list/)
+  })
 })
 
 describe('call-operation with a file in the answer', () => {
@@ -606,7 +626,6 @@ describe('the Python agent’s read tools', () => {
       expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({
         projectId: PROJECT,
         kind,
-        credential: 'person',
         traceparent: expect.stringMatching(TRACEPARENT),
       })
     }
@@ -622,7 +641,7 @@ describe('the Python agent’s read tools', () => {
       'knowledge-search',
       { projectId: PROJECT, query: 'Stellplätze' },
       session,
-      { projectId: PROJECT, kind: 'external', credential: 'person', traceparent: expect.stringMatching(TRACEPARENT) },
+      { projectId: PROJECT, kind: 'external', traceparent: expect.stringMatching(TRACEPARENT) },
     )
     expect(callOperation).not.toHaveBeenCalled()
     expect(result.structuredContent).toEqual({ result: 'a passage' })
@@ -636,7 +655,7 @@ describe('the Python agent’s read tools', () => {
     expect(forwarded).toBe(`00-${recorded?.traceId}-${recorded?.spanId}-01`)
   })
 
-  it('forward the in-product agent’s own signed turn, and leave its text to it', async () => {
+  it('forward the in-product agent’s own signed turn', async () => {
     vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'a passage' } })
     const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
     const agent: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
@@ -647,9 +666,58 @@ describe('the Python agent’s read tools', () => {
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toEqual({
       projectId: PROJECT,
       kind: 'chat',
-      credential: 'turn',
       traceparent: expect.stringMatching(TRACEPARENT),
       turn: { signed: signedTurn, projectId: PROJECT },
+    })
+  })
+
+  describe('law-lookup, which every client reads through the door (one-client step 4)', () => {
+    const SOURCE = {
+      citation: '§ 63 BO für Wien',
+      title: 'Bauordnung für Wien',
+      locus: '§ 63 Abs. 1',
+      versionDate: '2025-06-30',
+      url: 'https://www.ris.bka.gv.at/x',
+      text: 'Die Bauwerber haben …',
+    }
+    const ANSWER = 'Found 1 relevant passage(s) in 1 document(s):\n--- Result 1 ---\nCitation: § 63 BO für Wien'
+
+    it('answers one text and its sources in structuredContent, alike for a person’s token and a turn', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'law_lookup', result: ANSWER, sources: [SOURCE] } })
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const agent: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
+      const input = { name: 'law-lookup', input: { question: 'Was ist beizulegen?' } }
+
+      const asPerson = await callOperationTool(ctx(person), input)
+      const asTurn = await callOperationTool(ctx(agent), input)
+
+      expect(asPerson.isError).toBeFalsy()
+      expect(text(asPerson)).toBe(ANSWER)
+      expect(asPerson.structuredContent).toEqual({ result: ANSWER, sources: [SOURCE] })
+      expect(asTurn).toEqual(asPerson)
+    })
+
+    it('keeps the sources when the text is cut at the cap', async () => {
+      const long = 'x'.repeat(MAX_RESULT_CHARS + 10)
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: long, sources: [SOURCE] } })
+
+      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
+
+      expect(text(result)).toMatch(/Truncated/)
+      expect(result.structuredContent).toEqual({ sources: [SOURCE] })
+    })
+
+    it('answers a miss with its text and no sources', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'No RIS passage answered.', sources: [] } })
+
+      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
+
+      expect(result.structuredContent).toEqual({ result: 'No RIS passage answered.', sources: [] })
+    })
+
+    it('is our agent’s own named tool, so search leaves it out for a turn and a call by name runs', async () => {
+      expect(structured(searchOperations(ctx(inProduct), { query: 'law lookup' })).operations.map((op) => op.name)).not.toContain('law-lookup')
+      expect(structured(searchOperations(ctx(person), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
     })
   })
 

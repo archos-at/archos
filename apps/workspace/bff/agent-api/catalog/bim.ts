@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { bimQuerySchema } from '@/lib/bim/query'
 import { confirmCheckSchema, withdrawCheckSchema } from '@/lib/bim/checks-wire'
 import { fileDiagramSchema } from '@/lib/diagrams/diagram-wire'
+import { bimModelListQuerySchema } from '@/lib/bim/model-list'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
@@ -24,12 +25,15 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'List the BIM models in scope for a project',
     description:
-      'The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or ' +
-      '`office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and ' +
+      'The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or ' +
+      '`office` (the office shelf’s, never the project’s building), and a short summary: storeys, totals and floor areas. ' +
+      '`detail: "full"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and ' +
+      '`cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and ' +
       'bim-check-change `act: confirm`.',
     method: 'GET',
     path: '/api/projects/[id]/bim/models',
     params: projectParams,
+    query: bimModelListQuerySchema,
     load: () => import('@/app/api/projects/[id]/bim/models/route'),
   },
   {

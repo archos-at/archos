@@ -345,7 +345,6 @@ describe('in a conversation that is the requester’s alone', () => {
 
     expect(recordWorkspaceHandOut).toHaveBeenCalled()
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toMatchObject({
-      credential: 'turn',
       turn: { signed: signedTurn, projectId: 'proj_1' },
     })
   })

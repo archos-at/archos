@@ -19,6 +19,7 @@ import {
   isMerged,
   routesOf,
 } from './operation'
+import { variantKey } from './variants'
 import { isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -71,6 +72,14 @@ function searchable(principal: AgentPrincipal) {
     catalog: visibleOperations(principal).filter(unpinned),
     backend: visibleBackendOperations(principal).filter(unpinned),
   }
+}
+
+export function searchableValues(principal: AgentPrincipal, scope: SearchScope = NO_CODE): string[] {
+  const { catalog, backend } = searchable(principal)
+  return [
+    ...catalog.flatMap((op) => (isMerged(op) ? rankedValues(principal, op, scope).map((value) => variantKey(op.name, value)) : [op.name])),
+    ...backend.map((op) => op.name),
+  ]
 }
 
 function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {

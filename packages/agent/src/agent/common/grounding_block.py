@@ -7,6 +7,7 @@ import re
 import uuid
 from collections import OrderedDict
 from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from contextvars import Token
 
@@ -139,7 +140,12 @@ def render_grounding_block(block: GroundingBlock) -> str:
     if block.trailer:
         lines.append(block.trailer)
     rendered = block.degraded_banner + "\n".join(lines)
-    record_grounding_block(block, rendered)
+    adopt_grounding_block(block, rendered)
+    return rendered
+
+
+def adopt_grounding_block(block: GroundingBlock, text: str) -> None:
+    record_grounding_block(block, text)
     from agent.knowledge.restricted_use import note_collections_read
 
     note_collections_read(hit.collection for hit in block.hits)
@@ -156,7 +162,6 @@ def render_grounding_block(block: GroundingBlock) -> str:
                 call_id=current_action_call(),
             )
         )
-    return rendered
 
 
 def _nameable_lanes(block: GroundingBlock) -> list[TraceLane]:
@@ -307,6 +312,15 @@ _captured_blocks: ContextVar[OrderedDict[str, GroundingBlock] | None] = ContextV
 
 def begin_grounding_capture(*, licensed_text: bool = False) -> tuple[Token, Token]:
     return _captured_blocks.set(OrderedDict()), begin_licensed_capture(text_allowed=licensed_text)
+
+
+@contextmanager
+def capturing_grounding_blocks() -> Iterator[None]:
+    token = _captured_blocks.set(OrderedDict())
+    try:
+        yield
+    finally:
+        _captured_blocks.reset(token)
 
 
 def end_grounding_capture(token: tuple[Token, Token]) -> None:
