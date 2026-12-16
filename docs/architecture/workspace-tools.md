@@ -267,6 +267,14 @@ retrieval ledger, the result kept for `execute`). `call_operation` and a
 pinned tool use the same one. `test_pinned_tools.py` pins the envelope, the
 key, the schema round trip and the presenter.
 
+`PRESENTERS`, the chat's labels (`OPERATION_STATUS_KEYS`) and the steering hold
+are keyed by route name. A call to a merged operation (ADR-0223) is matched by
+the route its value runs, from `common/merged_routes.json`, which
+`merged-routes-fixture.spec.ts` writes from the catalog: `memory-change` with
+`act: create` shows the note's label, is held like `memory-note-create`, and,
+because that route has a presenter, is sent as `memory-note-create` with the
+value taken out of its input (`as_route_call`, `test_merged_routes.py`).
+
 ## Content from another project is recorded by the BFF before it arrives
 
 The `cross-project-search`, `cross-project-projects` and `cross-project-brief`
