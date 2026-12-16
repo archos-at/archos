@@ -285,6 +285,7 @@ export const bim: typeof en.bim = {
     elements: 'Bauteile',
     missing: 'Bauteile ohne Wert für diese Menge: {count}.',
     rowMissing: '({count} ohne Wert)',
+    withoutValue: 'Ohne Wert',
     empty: 'Kein Bauteil führt diese Menge.',
     failed: 'Die Massenermittlung konnte nicht berechnet werden.',
   },
