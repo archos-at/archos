@@ -28,6 +28,7 @@ export type SourceColumnData = {
   groupLabel: string
   colW?: number
   live: boolean
+  brief: boolean
   onSelect: (selection: LinkSelection | null) => void
   onToggleFold: (key: string) => void
 }
@@ -72,6 +73,8 @@ export type RoundData = {
   compact: boolean
   live: boolean
   everyStep: boolean
+  stepOpen: boolean
+  onToggleStep: () => void
   linking: RowLinking
   foldable: boolean
   folded: boolean

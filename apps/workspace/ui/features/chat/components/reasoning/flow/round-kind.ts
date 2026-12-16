@@ -76,6 +76,8 @@ export interface GraphInteraction {
   openFolds: ReadonlySet<string>
   onToggleFold: (key: string) => void
   everyStep: boolean
+  openSteps: ReadonlySet<number>
+  onToggleStep: (step: number) => void
 }
 
 export const NO_INTERACTION: GraphInteraction = {
@@ -84,4 +86,6 @@ export const NO_INTERACTION: GraphInteraction = {
   openFolds: new Set<string>(),
   onToggleFold: () => {},
   everyStep: false,
+  openSteps: new Set<number>(),
+  onToggleStep: () => {},
 }

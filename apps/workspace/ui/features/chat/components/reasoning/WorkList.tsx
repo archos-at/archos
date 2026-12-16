@@ -310,10 +310,14 @@ export const RoundCalls: FC<{
   eager?: boolean
   ruled?: boolean
   foldable?: boolean
-}> = ({ round, compact, linking, eager, ruled = true, foldable = false }) => {
+  opened?: boolean
+  onOpenedChange?: (opened: boolean) => void
+}> = ({ round, compact, linking, eager, ruled = true, foldable = false, opened: heldOpen, onOpenedChange }) => {
   const t = useTranslations(chatCopy)
   const [showMore, setShowMore] = useState(false)
-  const [opened, setOpened] = useState(false)
+  const [ownOpened, setOwnOpened] = useState(false)
+  const opened = heldOpen ?? ownOpened
+  const setOpened = onOpenedChange ?? setOwnOpened
   const listId = useId()
   const strays = useMemo(() => lookStepGroups(round.strayLooks), [round.strayLooks])
   const gist = useMemo(() => roundGist(round), [round])
@@ -388,7 +392,7 @@ export const RoundCalls: FC<{
         data-testid="work-round-gist"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => setOpened((value) => !value)}
+        onClick={() => setOpened(!opened)}
         className={cn(
           'text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap rounded-control -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 px-2 text-left text-[13px] leading-[19px] transition-[color,background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
           FOCUS_RING

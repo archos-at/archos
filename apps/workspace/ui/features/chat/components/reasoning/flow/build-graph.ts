@@ -3,6 +3,7 @@ import type { Translator } from '@/i18n'
 import { type RowLinking } from '../WorkList'
 import { quoteQuery } from '../../../lib/work-sentence'
 import {
+  allRows,
   callIdsByDocument,
   isLinked,
   operationStep,
@@ -237,7 +238,7 @@ export function buildGraph(
       })
     : []
 
-  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[]) => {
+  const pushColumns = (ids: string[], packed: FanLayout, slots: ColumnSlot[], brief = false) => {
     if (ids.length === 0) return
     const xOf = (i: number) => GUTTER + i * (packed.colW + packed.gap)
     packed.columns.slice(0, ids.length).forEach((indices, i) => {
@@ -247,6 +248,7 @@ export function buildGraph(
         grouped: packed.grouped,
         groupLabel: t('thinking.sourcesFanOut'),
         live,
+        brief,
         colW: packed.colW,
         onSelect: interaction.onSelect,
         onToggleFold: interaction.onToggleFold,
@@ -292,6 +294,10 @@ export function buildGraph(
       const documentCount = fan.roundCards.length
       const accounted = props.retrievalLedger?.some((entry) => entry.index === round.index) ?? false
       const calls = work.find((entry) => entry.round === round.index)
+      const stepOpen =
+        interaction.everyStep ||
+        interaction.openSteps.has(i) ||
+        (calls ? allRows(calls).some((row) => isLinked(selection, row.callIds)) : false)
       const roundData: RoundData = {
         label: t('thinking.node.stepTab', { n: i + 1 }),
         step: i + 1,
@@ -304,6 +310,8 @@ export function buildGraph(
         compact,
         live,
         everyStep: interaction.everyStep,
+        stepOpen,
+        onToggleStep: () => interaction.onToggleStep(i),
         linking,
         foldable: !calls && documentCount > 0,
         folded: fan.folded,
@@ -319,7 +327,7 @@ export function buildGraph(
         position: { x: 0, y: 0 },
         data: roundData as unknown as Record<string, unknown>,
       })
-      pushColumns(fan.ids, fan.packed, fan.slots)
+      pushColumns(fan.ids, fan.packed, fan.slots, Boolean(calls) && !live && !stepOpen)
     })
   } else if (turnFan) {
     pushColumns(columnIds, turnFan.packed, turnFan.slots)

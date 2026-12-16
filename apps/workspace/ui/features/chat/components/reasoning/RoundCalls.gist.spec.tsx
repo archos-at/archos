@@ -98,6 +98,19 @@ describe('a settled step says its work in one line and opens to every call', () 
     restore()
   })
 
+  test('a folded step shows each document on one line; opening the step shows the whole card', async () => {
+    const restore = installLayoutObservers()
+    const { container } = herleitung(false)
+    const brief = () => container.querySelectorAll('[data-source-card][data-brief]').length
+    expect(brief()).toBeGreaterThan(0)
+    expect(container.querySelector('[data-source-card][data-brief] [data-source-kind]')).toBeNull()
+
+    await userEvent.click(screen.getByTestId('reasoning-every-step'))
+    expect(brief()).toBe(0)
+    expect(container.querySelectorAll('[data-source-card] [data-source-kind]').length).toBeGreaterThan(0)
+    restore()
+  })
+
   test('a live turn offers no control to open what is already open', () => {
     const restore = installLayoutObservers()
     herleitung(true)

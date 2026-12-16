@@ -100,9 +100,27 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
     []
   )
   const [everyStep, setEveryStep] = useState(false)
+  const [openSteps, setOpenSteps] = useState<ReadonlySet<number>>(new Set())
+  const toggleStep = useCallback(
+    (step: number) =>
+      setOpenSteps((prev) => {
+        const next = new Set(prev)
+        if (!next.delete(step)) next.add(step)
+        return next
+      }),
+    []
+  )
   const interaction = useMemo<GraphInteraction>(
-    () => ({ selection, onSelect: setSelection, openFolds, onToggleFold: toggleOpenFold, everyStep }),
-    [selection, openFolds, toggleOpenFold, everyStep]
+    () => ({
+      selection,
+      onSelect: setSelection,
+      openFolds,
+      onToggleFold: toggleOpenFold,
+      everyStep: everyStep || showTechnicalReasoning,
+      openSteps,
+      onToggleStep: toggleStep,
+    }),
+    [selection, openFolds, toggleOpenFold, everyStep, showTechnicalReasoning, openSteps, toggleStep]
   )
 
   const built = useMemo(
@@ -152,7 +170,10 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           type="button"
           data-testid="reasoning-every-step"
           aria-pressed={everyStep}
-          onClick={() => setEveryStep((on) => !on)}
+          onClick={() => {
+            setEveryStep(!everyStep)
+            setOpenSteps(new Set())
+          }}
           style={{ marginLeft: SHEET_EDGE + GUTTER }}
           className={cn(
             'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs outline-none transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',

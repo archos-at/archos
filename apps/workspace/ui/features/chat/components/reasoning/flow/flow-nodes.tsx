@@ -131,6 +131,8 @@ const RoundFlowNode: FC<{ data: RoundData }> = ({ data }) => {
         linking={data.linking}
         ruled={false}
         foldable={!data.live && !everyDetail && !data.everyStep}
+        opened={data.stepOpen}
+        onOpenedChange={data.onToggleStep}
       />
     ) : null}
     {/* Folded: the fan collapses to its scent — the count plus the top
@@ -154,9 +156,9 @@ const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
           className="flex flex-col"
         >
           {slot.type === 'fold' ? (
-            <UncitedFoldCard slot={slot} onToggle={() => data.onToggleFold(slot.key)} />
+            <UncitedFoldCard slot={slot} brief={data.brief} onToggle={() => data.onToggleFold(slot.key)} />
           ) : (
-            <FanSlotCard slot={slot} live={data.live} onSelect={data.onSelect} />
+            <FanSlotCard slot={slot} live={data.live} brief={data.brief} onSelect={data.onSelect} />
           )}
         </div>
       ))}
@@ -176,8 +178,9 @@ const SourceColumnFlowNode: FC<{ data: SourceColumnData }> = ({ data }) => {
 const FanSlotCard: FC<{
   slot: Extract<ColumnSlot, { type: 'card' }>
   live: boolean
+  brief: boolean
   onSelect: (selection: LinkSelection | null) => void
-}> = ({ slot, live, onSelect }) => {
+}> = ({ slot, live, brief, onSelect }) => {
   const { fan, callIds, link } = slot
   const select =
     callIds.length > 0
@@ -187,6 +190,7 @@ const FanSlotCard: FC<{
     <SourceCard
       document={fan.card}
       live={live}
+      brief={brief}
       {...(fan.loci ? { loci: fan.loci } : {})}
       {...(link ? { link } : {})}
       {...(select ? { onSelect: select } : {})}
@@ -202,8 +206,9 @@ const FanSlotCard: FC<{
 
 const UncitedFoldCard: FC<{
   slot: Extract<ColumnSlot, { type: 'fold' }>
+  brief: boolean
   onToggle: () => void
-}> = ({ slot, onToggle }) => {
+}> = ({ slot, brief, onToggle }) => {
   const t = useTranslations(chatCopy)
   const tabId = useId()
   const U = 'thinking.node.uncited.'
@@ -240,21 +245,28 @@ const UncitedFoldCard: FC<{
         aria-expanded={false}
         aria-describedby={tabId}
         className={cn(
-          'duration-snap pointer-fine:hover:bg-hover flex min-h-11 w-full min-w-0 flex-col rounded-surface px-3 py-2.5 text-left transition-[background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none',
+          brief ? 'min-h-10 justify-center py-2 pointer-coarse:min-h-11' : 'min-h-11 py-2.5',
+          'duration-snap pointer-fine:hover:bg-hover flex w-full min-w-0 flex-col rounded-surface px-3 text-left transition-[background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none',
           FOCUS_RING
         )}
       >
         <span
           id={tabId}
           aria-hidden="true"
-          className="text-muted-foreground mb-0.5 text-xs leading-4 font-medium"
+          className={cn('text-muted-foreground text-xs leading-4 font-medium', !brief && 'mb-0.5')}
         >
           {t(`${U}${slot.live ? 'pillLive' : 'pill'}`)}
+          {brief && ` · ${t(`${U}${slot.live ? 'nameLive' : 'name'}`, { count: slot.count })}`}
         </span>
-        <span className="text-foreground/80 text-sm leading-5 font-medium">
+        <span className={cn('text-foreground/80 text-sm leading-5 font-medium', brief && 'sr-only')}>
           {t(`${U}${slot.live ? 'nameLive' : 'name'}`, { count: slot.count })}
         </span>
-        <span className="text-muted-foreground line-clamp-2 text-[13px] leading-[19px] [overflow-wrap:break-word] hyphens-auto [hyphenate-limit-chars:10_4_4]">
+        <span
+          className={cn(
+            'text-muted-foreground line-clamp-2 text-[13px] leading-[19px] [overflow-wrap:break-word] hyphens-auto [hyphenate-limit-chars:10_4_4]',
+            brief && 'sr-only'
+          )}
+        >
           {slot.names.join(', ')}
         </span>
       </button>

@@ -65,8 +65,9 @@ export const SourceCard: FC<{
   live?: boolean
   loci?: RoundLocus[]
   link?: CardLink
+  brief?: boolean
   onSelect?: () => void
-}> = ({ document: doc, live = false, loci, link, onSelect }) => {
+}> = ({ document: doc, live = false, loci, link, brief = false, onSelect }) => {
   const t = useTranslations(chatCopy)
   const tabLabel = documentTabLabel(doc, t)
   const Icon = SIGNAL_ICON[KIND_TO_SIGNAL[doc.kind]]
@@ -81,11 +82,43 @@ export const SourceCard: FC<{
     ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).filter(Boolean).join(', ')
     : (documentLocation(t, doc) ?? '')
   const locationDetail = loci ? undefined : documentLocationDetail(t, doc)
+  const kind = showAuthority ? (
+    <AuthorityTag authority={doc.authority} label={tabLabel} />
+  ) : (
+    <Icon className="size-3 shrink-0" style={{ color: `var(--source-${doc.tint})` }} aria-hidden="true" />
+  )
+  const toggle = onSelect && (
+    <button
+      type="button"
+      aria-pressed={link === 'selected'}
+      aria-label={t('thinking.node.cardLink', {
+        name: [named.title, edition].filter(Boolean).join(', '),
+      })}
+      data-source-card-toggle=""
+      className={cn('absolute inset-0 cursor-pointer rounded-control outline-none', FOCUS_RING)}
+    />
+  )
+  const markers = numbers.length > 0 && (
+    <span
+      data-source-card-markers=""
+      className="text-foreground relative z-10 ml-auto shrink-0 text-[15px] font-medium tabular-nums"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <CitationMarkers numbers={numbers} />
+    </span>
+  )
+  const sheet = cn(
+    'bg-card relative min-w-0 flex-1 rounded-surface px-3 shadow-xs',
+    !used && !live && 'border-base border bg-transparent shadow-none',
+    !used && !live && link !== 'receded' && UNCITED_DIM,
+    link === 'selected' && 'ring-foreground ring-1'
+  )
 
   return (
     <div
       role="listitem"
       data-source-card
+      data-brief={brief ? '' : undefined}
       data-link={link}
       onClick={onSelect}
       className={cn(
@@ -96,49 +129,39 @@ export const SourceCard: FC<{
       {/* The kind is the card's first line: its glyph in the kind's hue,
           its word in muted ink. A document read but never cited lies flat on
           the desk with its hairline; the one the reader tapped wears a full
-          outline. */}
+          outline. In a folded step the card is one line, glyph, name and
+          markers; both forms are one tree, so the toggle keeps its focus when
+          a press opens the step and the card grows. */}
       <div
+        title={brief ? tabLabel : undefined}
         className={cn(
-          'bg-card relative min-w-0 flex-1 rounded-surface px-3 py-2.5 shadow-xs hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]',
-          !used && !live && 'border-base border bg-transparent shadow-none',
-          !used && !live && link !== 'receded' && UNCITED_DIM,
-          link === 'selected' && 'ring-foreground ring-1'
+          sheet,
+          brief
+            ? 'flex items-center gap-2 py-2'
+            : 'py-2.5 hyphens-auto [overflow-wrap:break-word] [hyphenate-limit-chars:10_4_4]'
         )}
       >
-        <span
-          data-source-kind=""
-          className="text-muted-foreground mb-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 font-medium"
-        >
-          {/* "RIS" carries the provenance in TEXT, so a badge replaces the
-              glyph (colour is never the only carrier). */}
-          {showAuthority ? (
-            <AuthorityTag authority={doc.authority} label={tabLabel} />
-          ) : (
-            <Icon
-              className="size-3 shrink-0"
-              style={{ color: `var(--source-${doc.tint})` }}
-              aria-hidden="true"
-            />
-          )}
-          <span className="truncate">{tabLabel}</span>
-        </span>
+        {brief ? (
+          kind
+        ) : (
+          <span
+            data-source-kind=""
+            className="text-muted-foreground mb-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 font-medium"
+          >
+            {/* "RIS" carries the provenance in TEXT, so a badge replaces the
+                glyph (colour is never the only carrier). */}
+            {kind}
+            <span className="truncate">{tabLabel}</span>
+          </span>
+        )}
+        {brief && <span className="sr-only">{tabLabel}</span>}
 
         {/* The keyboard's way to the card's own toggle: a real button under the
             content, named by the document as the card names it, pressed while the card is the
             selection. The chip and the markers sit above it (`relative z-10`),
             so it wraps neither; a press anywhere else on the card lands on it,
             and its click bubbles to the card like any other tap there. */}
-        {onSelect && (
-          <button
-            type="button"
-            aria-pressed={link === 'selected'}
-            aria-label={t('thinking.node.cardLink', {
-              name: [named.title, edition].filter(Boolean).join(', '),
-            })}
-            data-source-card-toggle=""
-            className={cn('absolute inset-0 cursor-pointer rounded-control outline-none', FOCUS_RING)}
-          />
-        )}
+        {toggle}
 
         {/* The card IS the citation — clicking it opens the document at the
             page the answer used, exactly as the chip under the answer does. */}
@@ -146,11 +169,14 @@ export const SourceCard: FC<{
           citation={{ document: named }}
           variant="card"
           detail="name-only"
-          className="relative z-10 border-0 bg-transparent p-0 shadow-none hover:bg-transparent pointer-coarse:-my-2 pointer-coarse:min-h-11 pointer-coarse:items-center focus-visible:ring-offset-card"
+          className={cn(
+            'relative z-10 border-0 bg-transparent p-0 shadow-none hover:bg-transparent pointer-coarse:-my-2 pointer-coarse:min-h-11 pointer-coarse:items-center focus-visible:ring-offset-card',
+            brief && 'min-w-0 shrink [&_span[title]]:line-clamp-1 [&_span[title]]:[word-break:break-all]'
+          )}
         />
-        {edition && <p className="text-muted-foreground text-[13px] leading-[19px]">{edition}</p>}
+        {!brief && edition && <p className="text-muted-foreground text-[13px] leading-[19px]">{edition}</p>}
 
-        {(location || allRepeat || numbers.length > 0) && (
+        {!brief && (location || allRepeat || numbers.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] leading-[19px]">
             {location && (
               <span
@@ -184,17 +210,10 @@ export const SourceCard: FC<{
                 a press on the marker (or inside the peek and the viewer it
                 opens, which bubble through React's tree from their portals)
                 is not a tap on the card. */}
-            {numbers.length > 0 && (
-              <span
-                data-source-card-markers=""
-                className="text-foreground relative z-10 ml-auto text-[15px] font-medium tabular-nums"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <CitationMarkers numbers={numbers} />
-              </span>
-            )}
+            {markers}
           </div>
         )}
+        {brief && markers}
         {/* "abgerufen, nicht zitiert" is a claim about the FINISHED answer, so
             it waits for the turn to land. Said to a screen reader; the dashed
             hairline says it to the eye. */}
