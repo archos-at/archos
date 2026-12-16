@@ -2,6 +2,7 @@ import type { Vec3 } from './viewpoint'
 
 const HEAD_BYTES = 4 * 1024 * 1024
 const CONTEXT = /IFCGEOMETRICREPRESENTATIONCONTEXT\s*\(([^;]*)\)\s*;/gi
+const DIRECTION = /(#\d+)\s*=\s*IFCDIRECTION\s*\(\s*\(([^)]*)\)/gi
 
 export interface TrueNorth {
   eastward: number
@@ -14,8 +15,8 @@ export function trueNorthOf(bytes: Uint8Array): TrueNorth | null {
   for (const match of text.matchAll(CONTEXT)) {
     const ref = /,\s*(#\d+)\s*$/.exec(match[1] ?? '')?.[1]
     if (!ref) continue
-    const direction = new RegExp(`${ref}\\s*=\\s*IFCDIRECTION\\s*\\(\\s*\\(([^)]*)\\)`, 'i').exec(text)
-    const [x, y] = (direction?.[1] ?? '').split(',').map((ratio) => Number.parseFloat(ratio))
+    const direction = [...text.matchAll(DIRECTION)].find((candidate) => candidate[1] === ref)
+    const [x, y] = (direction?.[2] ?? '').split(',').map((ratio) => Number.parseFloat(ratio))
     const length = Math.hypot(x ?? NaN, y ?? NaN)
     if (Number.isFinite(length) && length > 1e-9) return { eastward: x! / length, northward: y! / length }
   }
