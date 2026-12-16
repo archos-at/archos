@@ -31,6 +31,7 @@ describe('the scheduling tasks', () => {
       'reconcile-background-work': '* * * * *',
       'inbound-mail-sweep': '* * * * *',
       'upload-sweep': '* * * * *',
+      'upload-link-sweep': '*/10 * * * *',
       'folder-placement-sweep': '* * * * *',
       'conversation-trace-erasure': '* * * * *',
       'source-monitor': '*/15 * * * *',
