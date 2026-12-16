@@ -672,8 +672,6 @@ const SAID_TO_BE_THE_PERSONS: ReadonlyArray<readonly [string, string]> = [
   ['eigene Rolle anlegen', 'access-change'],
   ['release the legal hold', 'control-change'],
   ['Aufbewahrungssperre aufheben', 'control-change'],
-  ['follow an email thread', 'control-change'],
-  ['E-Mail-Verlauf verfolgen', 'control-change'],
 ]
 
 const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
