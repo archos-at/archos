@@ -399,7 +399,7 @@ impl Index {
         }
         self.qdrant.upsert_points_chunked(UpsertPointsBuilder::new(collection.alias(), points).wait(true), WRITE_BATCH).await?;
         if others == Others::Removed {
-            let older = Filter { must_not: vec![Condition::has_id(written)], ..of_document(entry.scope, entry.id) };
+            let older = older_than(entry, written);
             self.qdrant.delete_points(DeletePointsBuilder::new(collection.alias()).points(older).wait(true)).await?;
         }
         self.raise_version(entry.scope.as_str()).await;
@@ -618,6 +618,25 @@ pub(crate) fn folder_ancestors(folder: &str) -> Vec<String> {
 
 fn of_document(scope: &Scope, id: DocumentId) -> Filter {
     Filter::must([Condition::matches(TENANT_FIELD, scope.as_str().to_owned()), Condition::matches("document_id", id.0.to_string())])
+}
+
+const CORPUS_SCOPE: &str = "base_corpus";
+const LEGACY_CORPUS_SCOPE: &str = "oib_knowledge"; // drop after 2027-W02, with the Python ingest's points that carry no document_id
+
+fn older_than(entry: Entry<'_>, written: Vec<String>) -> Filter {
+    let stamped = of_document(entry.scope, entry.id);
+    if entry.scope.as_str() != CORPUS_SCOPE {
+        return Filter { must_not: vec![Condition::has_id(written)], ..stamped };
+    }
+    let unstamped = Filter {
+        must: vec![
+            Condition::matches(TENANT_FIELD, vec![CORPUS_SCOPE.to_owned(), LEGACY_CORPUS_SCOPE.to_owned()]),
+            Condition::matches("file_name", entry.name.to_owned()),
+            Condition::is_empty("document_id"),
+        ],
+        ..Filter::default()
+    };
+    Filter { should: vec![Condition::from(stamped), Condition::from(unstamped)], must_not: vec![Condition::has_id(written)], ..Filter::default() }
 }
 
 fn stored_doc_class(class: &str) -> &str {
