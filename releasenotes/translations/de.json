@@ -796,6 +796,10 @@
     "de": "Ein als PDF oder DXF gespeicherter Grundriss zeigt nun jede Tür entsprechend ihrer Einstellung an der Tür oder am Türtyp im Modell geöffnet mit Öffnungsbogen. Bisher waren Türen geschlossen in der Wand dargestellt, sodass eine Eingangstür wie eine massive Wand wirkte."
   },
   {
+    "en": "A floor plan saved as PDF or DXF now names each room with its net floor area, placed clear of door swings and walls. Umlauts and the square-metre sign in a DXF now open correctly in CAD programs.",
+    "de": "Ein als PDF oder DXF gespeicherter Grundriss benennt jetzt jeden Raum mit seiner Nettofläche, so positioniert, dass Türöffnungsbereiche und Wände frei bleiben. Umlaute und das Quadratmetersymbol in einer DXF-Datei werden jetzt in CAD-Programmen korrekt dargestellt."
+  },
+  {
     "en": "A folder can now say what belongs in it, in Dateien and in the Büroablage, and Piloti reads that when it works with your files.",
     "de": "Ein Ordner kann jetzt angeben, welche Inhalte hineingehören – in Dateien und in der Büroablage – und Piloti berücksichtigt das bei der Arbeit mit Ihren Dateien."
   },
