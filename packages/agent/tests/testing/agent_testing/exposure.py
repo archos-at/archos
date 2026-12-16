@@ -35,10 +35,9 @@ def chat_tool_names() -> set[str]:
     groups = config.get("function_groups") or {}
     names: set[str] = set()
     agent = config["functions"][CHAT_AGENT]
-    if agent.get("filesystem"):
-        from agent.tools.documents.tools import ESTATE_TOOL_NAMES
+    from agent.tools.documents.tools import CHAT_FILESYSTEM_TOOLS
 
-        names.update(ESTATE_TOOL_NAMES)
+    names.update(CHAT_FILESYSTEM_TOOLS)
     from agent.common.tool_declaration import chat_tool_refs
 
     for tool in agent.get("tools") or chat_tool_refs():

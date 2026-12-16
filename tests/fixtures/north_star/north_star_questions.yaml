@@ -33,7 +33,7 @@ questions:
     needs: [view]
     question: Ich übernehme die Hubergasse ab morgen. Was liegt da alles, und wo steht das Projekt?
     expect:
-      tools: {must: [{list_files: {view: tree}}], must_not: [look]}
+      tools: {must: [{files_browse: {how: tree}}], must_not: [look]}
       max_research_calls: 3
       mentions: [Einreichung, Bestand, Behörde, Nachbarn, Gutachten, Korrespondenz, "Index B"]
 
@@ -45,7 +45,7 @@ questions:
     needs: [view]
     question: Wie viele Unterlagen liegen in der Einreichung, und welcher Index der Grundrisse gilt?
     expect:
-      tools: {must: [{list_files: {view: tree}}], must_not: [read_passage, look]}
+      tools: {must: [{files_browse: {how: tree}}], must_not: [read_passage, look]}
       max_research_calls: 2
       mentions: [["6", "sechs"], "Index B", ["03.02.2026", "3. Februar 2026"]]
 

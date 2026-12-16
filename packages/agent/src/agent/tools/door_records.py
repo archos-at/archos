@@ -51,6 +51,8 @@ LOOKS_KEY = "looks"
 SPANS_KEY = "spans"
 LITERAL_KEY = "literal"
 
+COUNTED = ("documents", "searched", "files", "folders")
+
 
 _LANE_FIELDS = ("name", "title", "detail", "shelf")
 
@@ -127,6 +129,7 @@ class Replayed:
     status: str | None
     placed: dict[str, Any]
     hits: int | None
+    counts: dict[str, int]
 
 
 def _replay_reads(structured: dict[str, Any]) -> None:
@@ -213,6 +216,7 @@ async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
         status=status,
         placed=_placed(read),
         hits=hits if isinstance(hits, int) else None,
+        counts={key: value for key, value in counts.items() if key in COUNTED and isinstance(value, int)},
     )
 
 
@@ -226,6 +230,8 @@ async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict
         observed["placed"] = replayed.placed
     if replayed.hits is not None:
         observed["hits"] = replayed.hits
+    if replayed.counts:
+        observed[COUNTS_KEY] = replayed.counts
     return replayed.text
 
 

@@ -69,7 +69,7 @@ def personal_shelf_paragraph() -> str | None:
     return (
         "**Meine Ablage** (personal). "
         "The user's own files. This chat may draw on them because it is theirs alone and outside any project. "
-        '`list_files(shelf="personal")` lists them and '
-        '`knowledge_search(shelf="personal")` reads them. When the user asks about their own files or '
+        "`document-list` with `shelf: personal` lists them and "
+        "`knowledge-search` with `shelf: personal` reads them. When the user asks about their own files or "
         "„meine Ablage“, look there before saying a file does not exist."
     )

@@ -224,7 +224,7 @@ _REASONS = {
     "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",
     "read_failed": "The stored PDF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
-    "no_such_version": "That version of '{name}' does not exist. list_files(revisions_of=\"{name}\") lists them.",
+    "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
     "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
     "no_pdf_form": (
         f"'{{name}}' has no pages to read: {TOOL} reads a PDF, a picture, an Office file or a DXF drawing as the "

@@ -99,12 +99,14 @@ def test_the_chat_agent_can_show_a_file_and_not_only_cite_it(config: dict):
     assert "surface_documents" in _tools(config, "shallow_research_agent")
 
 
-def test_the_locator_is_declared_and_reached_through_the_filesystem(config: dict, functions: dict):
-    entry = functions.get("read_passage")
-    assert entry is not None, "read_passage must be declared under `functions:`"
-    assert entry["_type"] == "read_passage"
-    assert "read_passage" not in _tools(config, "shallow_research_agent")
-    assert config["functions"]["shallow_research_agent"]["filesystem"] == "knowledge_search"
+def test_the_locator_and_the_files_are_declared_and_reached_through_the_door(config: dict, functions: dict):
+    for name in ("read_passage", "files_browse"):
+        entry = functions.get(name)
+        assert entry is not None, f"{name} must be declared under `functions:`"
+        assert entry["_type"] == name
+        assert entry["knowledge_search"] == "knowledge_search"
+        assert name not in _tools(config, "shallow_research_agent")
+    assert "filesystem" not in config["functions"]["shallow_research_agent"]
 
 
 def test_the_agent_learns_a_card_shape_without_a_round_trip(config: dict):

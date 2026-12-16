@@ -2,12 +2,12 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_EXCERPTS, excerptsOf, fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
+import { DEFAULT_EXCERPTS, excerptsOf, FILES_BROWSE_NAMES, fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
 
 const NAMES = {
   knowledge_search: 'knowledge-search',
   read_passage: 'passage-read',
-  list_files: 'files-list',
+  grep: { operation: 'files-browse', discriminator: 'how', value: 'grep', positional: 'pattern' },
   look: 'document-look',
   law_lookup: 'law-lookup',
 }
@@ -19,9 +19,31 @@ describe('withOperationNames', () => {
     ).toBe('Open another match with `passage-read` with input {document=…, page=…}.')
   })
 
+  it('spells a call of a value with the value that picks it', () => {
+    expect(withOperationNames('Narrow it with `grep("Sprinkler", path="/project/")`.', NAMES)).toBe(
+      'Narrow it with `files-browse` with input {how: "grep", pattern: "Sprinkler", path="/project/"}.'
+    )
+    expect(withOperationNames('Use `grep` for the wording.', NAMES)).toBe('Use `files-browse` (`how: "grep"`) for the wording.')
+  })
+
+  it('spells a file listing as the files-browse value its arguments pick', () => {
+    expect(withOperationNames('Open one with `list_files(folder="Einreichung", view="tree")`.', FILES_BROWSE_NAMES)).toBe(
+      'Open one with `files-browse` with input {how: "tree", path="Einreichung"}.'
+    )
+    expect(withOperationNames('Call `list_files(revisions_of=…, compare_to=…)`.', FILES_BROWSE_NAMES)).toBe(
+      'Call `files-browse` with input {how: "revisions", path=…, compare_to=…}.'
+    )
+    expect(withOperationNames('The files of a folder: `list_files(folder="…", shelf=…)`.', FILES_BROWSE_NAMES)).toBe(
+      'The files of a folder: `files-browse` with input {how: "list", path="…", shelf=…}.'
+    )
+    expect(withOperationNames('Find it with `list_files(name_contains=…)`.', FILES_BROWSE_NAMES)).toBe(
+      'Find it with `files-browse` with input {how: "list", name_contains=…}.'
+    )
+  })
+
   it('renames a backticked or bare tool and leaves other words alone', () => {
-    expect(withOperationNames('`list_files` shows it; knowledge_search finds it.', NAMES)).toBe(
-      '`files-list` shows it; knowledge-search finds it.'
+    expect(withOperationNames('`read_passage` shows it; knowledge_search finds it.', NAMES)).toBe(
+      '`passage-read` shows it; knowledge-search finds it.'
     )
     expect(withOperationNames('Look at the page; `look` shows it. law_lookup', NAMES)).toBe(
       'Look at the page; `document-look` shows it. law-lookup'

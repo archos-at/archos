@@ -42,7 +42,7 @@ with the reason. The design text stays as written; this section is the delta.
 | The tools, the `CompositeBackend`, the `/drafts/` route | `packages/agent/src/agent/tools/documents/filesystem.py`, `tools.py` |
 | Citations on `ToolMessage.artifact` | `packages/agent/src/agent/common/citation_collector.py`; read first by `extract_sources_from_tool_result` |
 | `ToolStep.mount` | `common/wire_v2.py`, `action_rows.ToolStepCallback`; the UI's `executed-steps.ts` |
-| Config | `filesystem: knowledge_search` on `shallow_research_agent` (`configs/config_oib_openrouter.yml`) |
+| Config | was `filesystem: knowledge_search` on `shallow_research_agent`; since ADR-0226 the estate is the door's `files_browse` function (`configs/config_oib_openrouter.yml`) |
 
 Departures, each with its reason:
 
@@ -146,7 +146,7 @@ the evidence tool surface went from 5,560 to 3,111 tokens per call (o200k).
 | Piece | Where |
 |---|---|
 | The descriptions, bare schema fields, `conclusion` on `grep` and `read_file` | `packages/agent/src/agent/tools/documents/tools.py` (`_ESTATE_DESCRIPTIONS`), `filesystem.py` |
-| `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | `packages/knowledge-layer/src/knowledge_layer/chat_binding.py`, applied in `core/register._chat_bound` only when `filesystem` is set (`estate_paths.reads_the_estate`) |
+| `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | retired with the chat's own estate tools ([ADR-0226](../adr/0226-the-estate-is-read-at-the-door.md)): the chat reads through the door, whose operations carry their full contracts |
 | A retired argument is an error that names it and its replacement | the chat schemas forbid unknown arguments; `packages/agent/src/agent/common/retired_calls.py` adds the replacement in `tool_errors.render_tool_error` |
 | Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `revision_diff.py` |
 | A citation written as a path resolves to its key | `citations/citation_keys.py::citation_key_of_path` |
@@ -175,6 +175,37 @@ Departures, each with its reason:
 6. **Not run:** the answer suite on this slice (no model access in the build container). The
    history-with-retired-calls row (a pre-slice conversation resumed on each provider path) is not
    added yet.
+
+**The estate at the door, `files-browse`** ([ADR-0226](../adr/0226-the-estate-is-read-at-the-door.md), built 2026-12-16).
+The four verbs over the estate moved off the chat's own tools onto one backend operation every
+agent reaches: `files-browse`, with `how` (`list`, `tree`, `revisions`, `glob`, `grep`, `read`)
+picking the verb and the verb's arguments beside it (`path`, `pattern`, `depth`, `output_mode`,
+`pages`, `clause`, …). It runs the same `EstateBackend` over the same scope, so a restricted path
+reads as a miss and a read or a `content` grep answers with the same grounding block, sources and
+Herleitung rows. `tree` (the folder cards with the current revision), `revisions` (a document's
+Fassungen and, with `compare_to`, what changed) and a `list` narrowed by `files-list`'s filters
+(`shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort`, `offset`) or given a
+folder that is no mount path run `list_files`' code, so nothing `files-list` did is lost.
+
+| Piece | Where |
+|---|---|
+| The NAT function the door serves | `packages/knowledge-layer/src/knowledge_layer/estate/tool.py` (`files_browse`), listed in `BACKEND_READ_TOOLS` |
+| The operation, its summary and its input | `apps/workspace/bff/agent-api/backend-operations.ts`; `projectId` is optional (`backend-project-id.ts`): without it there is no `/project/` |
+| Our agent's call to it | `agent/common/door_operations.py` (`FILES_BROWSE_VALUES`: the value names the verb the estate logic already keys on; `files_browse_member` and `listing_arguments` send `tree`, `revisions` and a narrowed `list` to `list_files`, for the server and the records alike); `agent/knowledge/files_door.py` presents it with the rows `EstateBackend` wrote; `ToolStepCallback` steps it as that verb on its mount |
+| The chat's own files | `agent/tools/documents/tools.py::chat_filesystem` binds `ls`, `glob`, `grep`, `read_file`, `write_file` and `edit_file` over the drafts, skills, context files, offloaded results and history only; an office path is refused by `core/deep/backend.at_the_door` with a notice that names `files-browse` |
+| An old `files-list` call | `apps/workspace/bff/agent-api/policy.ts` (`backendInputOf`): `view: "tree"` is `how: "tree"`, `revisions_of` is `how: "revisions"`, any other listing the narrowed `list` |
+| How it is found and named | `search-asks.json` (`files-browse`), `operation-search-vocabulary.json` (`liegen`, `Seite`, `Wortlaut`, `Namensmuster`, `Dokument lesen`), `shared/operation-wording.ts` (`filesBrowse`) |
+
+Departures, each with its reason:
+
+1. **It replaces `files-list` at the door.** Both browse the files, and the door offers exactly
+   the operations its ceiling allows. Everything `files-list` did is a value of `files-browse`,
+   and the old name answers for one release as `files-browse` with its input carried over.
+   `list_files` stays a function for the intake agent, and the code behind three of the values.
+2. **`passage-read` is a door read for our agent too**, as it is for every other: no operation is
+   held back for a tool our agent binds (`shortcut` is set on no row).
+3. **Not measured:** the answer suite and the golden run on this change (no model access in the
+   build container).
 
 **The Herleitung rows** ([ADR-0132](../adr/0132-the-herleitung-shows-the-work-one-row-per-call.md),
 amendment of 2026-10-27). §6's table as built, where it departs:
@@ -601,8 +632,9 @@ names the tools there are; a retired argument (`match`, `stemmed`, `context`, `v
 rejected by the schema with its replacement named (`common/retired_calls.py`). `list_files` keeps
 every filter and its paging. The old names stay registered, because stored and replayed turns
 name them, the read side reads them for good, and the answer suite's matcher maps old to new so
-before and after compare. The MCP door keeps its operations (`files-list`,
-`passage-read`, `knowledge-search`) and gains `path`. Deep research and intake keep the
+before and after compare. Since ADR-0226 the chat reads the estate at the door, like every
+agent: `files-browse` (which replaced `files-list`), `passage-read` and `knowledge-search`; its own
+four verbs reach its own folders only. Deep research and intake keep the
 old names until each is measured on the new ones; deep research never mounts the estate
 as a backend route.
 

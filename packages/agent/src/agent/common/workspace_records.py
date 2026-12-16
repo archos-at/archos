@@ -8,6 +8,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common.agent_kind import AGENT_KINDS
+from agent.common.door_operations import as_handled
 from agent.common.door_operations import handle_of
 from agent.common.door_operations import is_workspace_call
 from agent.common.door_operations import tool_calls_by_id
@@ -53,16 +54,21 @@ def is_listing_call(tool_name: str) -> bool:
 ESTATE_LISTING_TOOLS = ("ls", "glob")
 
 
-def is_estate_listing(tool_name: str, call: dict[str, Any] | None) -> bool:
+def estate_listing(tool_name: str, call: dict[str, Any] | None) -> str | None:
     from agent.common.estate_paths import AGENT_FILE_MOUNTS
     from agent.common.estate_paths import call_mount
     from agent.common.tool_calls import tool_basename
 
-    base = tool_basename(tool_name or "")
-    if base not in ESTATE_LISTING_TOOLS or call is None:
-        return False
-    mount = call_mount(base, call.get("args"))
-    return mount is not None and mount not in AGENT_FILE_MOUNTS
+    if call is None:
+        return None
+    handled = as_handled({"name": tool_name or "", "args": call.get("args")})
+    base = tool_basename(str(handled.get("name") or ""))
+    if base == LISTING_TOOL:
+        return base
+    if base not in ESTATE_LISTING_TOOLS:
+        return None
+    mount = call_mount(base, handled.get("args"))
+    return base if mount is not None and mount not in AGENT_FILE_MOUNTS else None
 
 
 def listing_record(text: str, tool: str = LISTING_TOOL) -> WorkspaceRecord | None:
@@ -142,10 +148,11 @@ def records_from_messages(messages: Sequence[Any]) -> list[WorkspaceRecord]:
     for message in messages:
         name = getattr(message, "name", "") or ""
         listed = calls.get(str(getattr(message, "tool_call_id", "") or ""))
-        if is_listing_call(name) or is_estate_listing(name, listed):
+        listed_by = name.rsplit("__", 1)[-1] if is_listing_call(name) else estate_listing(name, listed)
+        if listed_by is not None:
             if getattr(message, "status", None) == "error":
                 continue
-            listing = listing_record(_content_text(getattr(message, "content", "")), name.rsplit("__", 1)[-1])
+            listing = listing_record(_content_text(getattr(message, "content", "")), listed_by)
             if listing is not None:
                 records.append(listing)
             continue

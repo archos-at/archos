@@ -11,7 +11,10 @@ from workspace_eval import Judge
 from workspace_eval import run_conversation  # noqa: F401  (the rows run as the workspace set's do)
 from workspace_eval import turns_of  # noqa: F401
 
+from agent.common.door_operations import FILES_BROWSE
+from agent.common.door_operations import FILES_BROWSE_TOOL
 from agent.common.door_operations import as_handled
+from agent.common.door_operations import operation_of
 
 QUESTIONS = ROOT / "tests" / "fixtures" / "files_eval" / "files_questions.yaml"
 MEANING_CHECKS = ("none_found",)
@@ -26,7 +29,7 @@ LITERAL_TOOLS = frozenset({"list_files", "read_passage", "ls", "glob", "grep", "
 NEEDS: dict[str, tuple[str, str]] = {
     "pages": ("read_passage", "pages"),
     "cursor": ("read_passage", "cursor"),
-    "view": ("list_files", "view"),
+    "view": (FILES_BROWSE_TOOL, 'how="tree"'),
     "group_by": ("knowledge_search", "group_by"),
     "context": ("knowledge_search", "context"),
     "regex": ("knowledge_search", 'match="regex"'),
@@ -73,11 +76,11 @@ def arms_of(arm: str) -> list[str]:
 
 _TOOLS_KEY = "functions.shallow_research_agent.tools"
 _MODES_KEY = "functions.knowledge_search.match_modes"
-_FILESYSTEM_KEY = "functions.shallow_research_agent.filesystem"
 DOOR_GROUP = "workspace"
 _WITHHELD_KEY = f"function_groups.{DOOR_GROUP}.withheld_operations"
 SEARCH = "knowledge_search"
 SEARCH_OPERATION = "knowledge-search"
+LITERAL_OPERATIONS = ("files-browse", "passage-read")
 
 
 def searches(tools: list[str]) -> bool:
@@ -89,10 +92,9 @@ def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
     if arm == "hybrid":
         return []
     if arm == "semantic":
-        pairs = [
-            [_TOOLS_KEY, ",".join(name for name in tools if name not in LITERAL_TOOLS)],
-            [_FILESYSTEM_KEY, "null"],
-        ]
+        pairs = [[_TOOLS_KEY, ",".join(name for name in tools if name not in LITERAL_TOOLS)]]
+        if DOOR_GROUP in tools:
+            pairs.append([_WITHHELD_KEY, ",".join(LITERAL_OPERATIONS)])
         return [*pairs, [_MODES_KEY, "meaning"]] if searches(tools) else pairs
     without = [[_TOOLS_KEY, ",".join(name for name in tools if name != SEARCH)]]
     return [*without, [_WITHHELD_KEY, SEARCH_OPERATION]] if DOOR_GROUP in tools else without
@@ -179,12 +181,21 @@ def _present(arguments: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in arguments.items() if value is not None}
 
 
+def _listed_in(arguments: dict[str, Any]) -> dict[str, Any]:
+    folder = arguments.get("folder")
+    if not isinstance(folder, str) or not folder.startswith("/"):
+        return arguments
+    return _present({**arguments, "folder": path_scope(folder.rstrip("/") + "/").get("folder")})
+
+
 def aliases(call: dict[str, Any]) -> list[dict[str, Any]]:
     name, args = _basename(call["name"]), call.get("arguments") or {}
     handled = as_handled({"name": name, "args": args})
     if handled["name"] != name:
-        door_read = {"name": handled["name"], "arguments": _present(handled["args"])}
-        return [door_read, *aliases(door_read)]
+        door_read = {"name": handled["name"], "arguments": _listed_in(_present(handled["args"]))}
+        given = args.get("input") if isinstance(args.get("input"), dict) else {}
+        browsed = [{"name": FILES_BROWSE_TOOL, "arguments": given}] if operation_of(name, args) == FILES_BROWSE else []
+        return [*browsed, door_read, *aliases(door_read)]
     if name == "read_file" and not _is_draft(args.get("file_path")):
         scope = path_scope(args.get("file_path"))
         leaf = str(args.get("file_path") or "").rstrip("/").rsplit("/", 1)[-1]

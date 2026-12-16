@@ -74,7 +74,7 @@ Each row says what happens to the item: KEEP (stays as is), MW (moves into a dee
 
 ## 2. Target design
 
-**One graph, built once at boot, one thread per conversation.** `core/deep/build.py: build_deep_chat(config, builder)` runs from `chat_deepresearcher_agent` when `chat_harness` is `deep` or `compare`. It reuses `_load_tools`, `_chat_bound` and `_estate_backend` from `core/register.py` on the `shallow_research_agent` function's config, read with `builder.get_function_config`.
+**One graph, built once at boot, one thread per conversation.** `core/deep/build.py: build_deep_chat(config, builder)` runs from `chat_deepresearcher_agent` when `chat_harness` is `deep` or `compare`. It reuses `_load_tools` from `core/register.py` on the `shallow_research_agent` function's config, read with `builder.get_function_config`.
 
 ```
 create_deep_agent(

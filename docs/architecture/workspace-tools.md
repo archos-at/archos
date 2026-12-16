@@ -13,7 +13,7 @@ table to the receipt card: [`proposed-changes.md`](proposed-changes.md).
 |---|---|---|
 | `bim/` | `ifc_measure`, and the presenter of `bim_model_query` | The BIM surface ([below](#the-bim-surface)) |
 | `drawings/` | `dxf_measure` | A project's DXF drawing as a site the agent can measure (ADR-0153) |
-| `documents/` | `ls`, `read_file`, `write_file`, `edit_file`, `present_draft` | The conversation's working directory; `filing_door.py` presents the pinned `conversation_draft_file`, its one door into the project |
+| `documents/` | `ls`, `glob`, `grep`, `read_file`, `write_file`, `edit_file`, `present_draft` | The agent's own folders: the conversation's working directory, the skills, the context files, offloaded results and the history. The office's documents are not among them: `files-browse` reads them at the door (ADR-0226). `filing_door.py` presents the pinned `conversation_draft_file`, its one door into the project |
 | `files/` | `propose_file_change` | The write-side workspace verbs, as proposals |
 | `look/` | `look` | Bound in every context (ADR-0128): a page, a region of it or an embedded image as an image the model sees. It resolves the document the way the canvas tools do and makes the box glow on the canvas for a workspace document. Every look leaves a `look` Herleitung step at once and, once the answer is final, an item on the document's `look` card if the answer relies on it (`look/cards.py`) |
 | `canvas/` | the `document_canvas` group | The review canvas: the room, pointing and highlighting, and Anmerkungen. The agent's own findings are born proposals a person takes over or dismisses. What the person asks for (set a mark, change one, delete one they set) the agent does in their name, under their rights, with a note in the mark's thread. It acts on a document the model names, the one open on the canvas, or the conversation's subject, each checked by the BFF from the envelope. Details: the module docstring of `canvas/register.py` |
@@ -248,7 +248,8 @@ the turn's own context, and nothing is connected or cached between calls.
 Every operation the agent uses is reached through `call_operation`: no operation is a named tool of its own. The client
 reads an operation's status, step, corpus, source and whether it writes from the operation inside the call
 (`common/door_operations.py`: measuring, look, knowledge and law reads, the model query, the reads of other projects,
-`annotation-create` and `conversation-message-change` `act: draft-file`), so retrieval rounds, the source gate,
+`annotation-create` and `conversation-message-change` `act: draft-file`; a `files-browse` call by its `how`, as the
+estate verb it runs or `list_files` for `tree`, `revisions` and a narrowed `list`, `files_browse_member`), so retrieval rounds, the source gate,
 steering, the citations and the chat rows work as they did for the named tools. A write carries an `idempotencyKey`
 made of the answer's id and the tool call's id (`common/tool_call_scope.py`, bound around each call in
 `ToolGuardMiddleware`), so a repeated call changes nothing twice. What happens around a call is the operation's

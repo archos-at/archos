@@ -9,11 +9,13 @@ from deepagents.middleware.filesystem import FilesystemMiddleware
 from deepagents.middleware.filesystem import FilesystemPermission
 from langchain_core.tools import BaseTool
 
+from agent.common.door_operations import FILES_BROWSE
+from agent.common.estate_paths import CONTEXT_ROOT
+from agent.common.estate_paths import OFFICE_ROOTS
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ThroughMounts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
 from agent.project_context import get_conversation_id_from_context
@@ -25,6 +27,8 @@ from .draft_store import get_draft_backend
 from .filesystem import DocumentFilesystem
 from .filesystem import composite_backend
 from .filesystem import with_bare_schema
+from .scratch import HISTORY_ROOT
+from .scratch import LARGE_RESULTS_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -35,35 +39,24 @@ ESTATE_TOOL_NAMES = ("ls", "read_file", "glob", "grep")
 DRAFT_ONLY_TOOL_NAMES = ("write_file", "edit_file")
 
 
-_READS_MOUNTS = ThroughMounts(
-    "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+_READS_OWN_FILES = NotASource(
+    "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents "
+    f"are read through {FILES_BROWSE}"
 )
 _WRITES_DRAFTS = NotASource("writes the conversation's own working directory, which only the agent reads")
 _RESTRICTED = {
-    "ls": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist",
-    ),
-    "glob": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too",
-    ),
-    "grep": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist",
-    ),
-    "read_file": Restricted(
-        RestrictedKind.LISTS_NOTHING_RESTRICTED,
-        "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss",
-    ),
+    "ls": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "lists the agent's own files"),
+    "glob": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "finds the agent's own files by name"),
+    "grep": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "searches the agent's own files"),
+    "read_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "reads the agent's own files"),
     "write_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "writes the conversation's own working directory"),
     "edit_file": Restricted(RestrictedKind.NO_COLLECTION_CONTENT, "edits the conversation's own working directory"),
 }
 _FILESYSTEM_VERBS = (
-    ("ls", _READS_MOUNTS, "status.action.draftList", "draft"),
-    ("read_file", _READS_MOUNTS, "status.action.draftRead", "draft"),
-    ("glob", _READS_MOUNTS, None, None),
-    ("grep", _READS_MOUNTS, None, None),
+    ("ls", _READS_OWN_FILES, "status.action.draftList", "draft"),
+    ("read_file", _READS_OWN_FILES, "status.action.draftRead", "draft"),
+    ("glob", _READS_OWN_FILES, None, None),
+    ("grep", _READS_OWN_FILES, None, None),
     ("write_file", _WRITES_DRAFTS, "status.action.draftWrite", "draft"),
     ("edit_file", _WRITES_DRAFTS, "status.action.draftEdit", "draft"),
 )
@@ -263,16 +256,37 @@ _CHAT_PERMISSIONS = [
     FilesystemPermission(operations=["write"], paths=["/**"], mode="deny"),
 ]
 
+_OWN_FOLDERS = (
+    f"{DRAFT_ROOT} (this conversation's drafts), {SKILLS_ROOT} (procedures), {CONTEXT_ROOT} (the project "
+    f"facts and standing notes), {LARGE_RESULTS_ROOT} (tool results too long to keep in the conversation) and "
+    f"{HISTORY_ROOT} (earlier turns of a long conversation)"
+)
 
-def chat_filesystem(backend: BackendProtocol, estate: Any, *, evict_tokens: int) -> DocumentFilesystem:
-    descriptions = (
-        dict(_ESTATE_DESCRIPTIONS) if estate is not None else {**_TOOL_DESCRIPTIONS, "read_file": _READ_WITH_SKILLS}
-    )
+_AT_THE_DOOR = (
+    f"The office's documents ({', '.join(OFFICE_ROOTS)}) are not your own files: `call_operation` with "
+    f"`{FILES_BROWSE}` lists, finds, greps and reads them."
+)
+
+_OWN_FILES_DESCRIPTIONS = {
+    "ls": f'Lists one of your own folders: {_OWN_FOLDERS}; `ls("/")` lists them. {_AT_THE_DOOR}',
+    "read_file": (
+        f"Reads one of your own files: a draft under {DRAFT_ROOT}, a context file, an offloaded result, an "
+        "earlier turn, or "
+        f"{_SKILL_READ} The output starts with a header line `@@ lines … @@` that belongs to the display and not "
+        "to the file; the lines below it are the file verbatim, so `old_string` for edit_file comes from them. "
+        f"A draft is what the answer wrote, never evidence. {_AT_THE_DOOR}"
+    ),
+    "glob": f"Finds your own files by name under `path`, one of {_OWN_FOLDERS}. {_AT_THE_DOOR}",
+    "grep": f"Finds wording in your own files under `path`, one of {_OWN_FOLDERS}. {_AT_THE_DOOR}",
+    **_WRITE_DESCRIPTIONS,
+}
+
+
+def chat_filesystem(backend: BackendProtocol, *, evict_tokens: int) -> DocumentFilesystem:
     return DocumentFilesystem(
-        estate=estate,
         drafts=True,
         backend=backend,
-        custom_tool_descriptions=descriptions,
+        custom_tool_descriptions=dict(_OWN_FILES_DESCRIPTIONS),
         permissions=list(_CHAT_PERMISSIONS),
         tools=list(CHAT_FILESYSTEM_TOOLS),
         tool_token_limit_before_evict=evict_tokens,

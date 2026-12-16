@@ -1404,12 +1404,25 @@
         "Büroablage sortieren"
       ]
     },
-    "files-list": {
+    "files-browse": {
       "en": [
-        "browse the project files by folder"
+        "browse the project files by folder",
+        "find files by name pattern",
+        "grep the fire-safety concept for Sprinkler",
+        "find wording across documents",
+        "read page 3 of a document by its path",
+        "see the folder tree of a project with the current revisions",
+        "list the revisions of a file by its path",
+        "browse the files of a folder by document type, newest first"
       ],
       "de": [
-        "Projektdateien nach Ordner durchsehen"
+        "Welche Dokumente liegen im Projekt",
+        "Dateien nach Namensmuster finden",
+        "Wortlaut in Dokumenten finden",
+        "Dokument lesen Seite 3",
+        "Ordner des Projekts mit aktueller Fassung durchsehen",
+        "Fassungen einer Datei nach Pfad auflisten",
+        "Dateien im Ordner nach Dokumentart durchsehen"
       ]
     },
     "folder-change#bin": {

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -56,25 +58,34 @@ def _framing(structured: dict[str, Any]) -> dict[str, str]:
     return {key: value for key, value in framing.items() if isinstance(value, str)}
 
 
-async def present(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
-    if result.is_error:
-        return result.text
-    structured = result.structured or {}
-    hits = hits_from_door_sources(structured)
-    framing = _framing(structured)
-    _file_licensed(hits)
-    if hits or framing.get("coverageGap"):
-        adopt_grounding_block(
-            GroundingBlock(
-                preamble=framing.get("preamble", ""),
-                degraded_banner=framing.get("degradedBanner", ""),
-                hits=hits,
-                lanes=lanes_for_hits(hits),
-                tool=KNOWLEDGE_SEARCH_TOOL,
-                trailer=framing.get("trailer", ""),
-                coverage_gap=framing.get("coverageGap"),
-            ),
-            result.text,
-        )
-    observed["hits"] = len(hits)
-    return await door_records.present(result, arguments, observed)
+Present = Callable[["ToolResult", dict[str, Any], dict[str, Any]], Awaitable[str]]
+
+
+def presenting_grounded(tool_of: Callable[[dict[str, Any]], str]) -> Present:
+    async def present(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
+        if result.is_error:
+            return result.text
+        structured = result.structured or {}
+        hits = hits_from_door_sources(structured)
+        framing = _framing(structured)
+        _file_licensed(hits)
+        if hits or framing.get("coverageGap"):
+            adopt_grounding_block(
+                GroundingBlock(
+                    preamble=framing.get("preamble", ""),
+                    degraded_banner=framing.get("degradedBanner", ""),
+                    hits=hits,
+                    lanes=lanes_for_hits(hits),
+                    tool=tool_of(arguments),
+                    trailer=framing.get("trailer", ""),
+                    coverage_gap=framing.get("coverageGap"),
+                ),
+                result.text,
+            )
+        observed["hits"] = len(hits)
+        return await door_records.present(result, arguments, observed)
+
+    return present
+
+
+present = presenting_grounded(lambda _arguments: KNOWLEDGE_SEARCH_TOOL)

@@ -142,7 +142,7 @@ _REASONS = {
     "too_large": "The DXF is larger than 150 MB; ask for an extract of the area in question.",
     "read_failed": "The stored DXF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
-    "no_such_version": "That version of '{name}' does not exist. list_files(revisions_of=\"{name}\") lists them.",
+    "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
     "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
 }
 

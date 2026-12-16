@@ -108,7 +108,7 @@ def _refusal_reason(refusal: bff_http.BffRefusedError) -> str | None:
 def version_refusal_message(file_name: str, version: VersionSelector | None, reason: str) -> str:
     asked = f"{file_name}@{version.shown()}" if version is not None else file_name
     if reason == "no_such_version":
-        return f"'{asked}' does not exist. List the versions with list_files(revisions_of=\"{file_name}\")."
+        return f"'{asked}' does not exist. List the versions with `document-version-get` and `view: list`."
     return f"The bytes of '{asked}' have not passed screening, so no model may read them; tell the person."
 
 

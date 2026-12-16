@@ -11,6 +11,7 @@ from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
+from agent.knowledge import files_door
 from agent.knowledge import search_door
 from agent.knowledge.law_lookup import door as law_door
 from agent.memory import notes as memory_notes
@@ -261,6 +262,20 @@ PRESENTERS: dict[str, Presenter] = {
         row=search_row,
         schema=door_records.in_the_turns_project,
         evidence=search_door.EVIDENCE,
+    ),
+    files_door.FILES_BROWSE_OPERATION: Presenter(
+        prepare=law_door.without_conclusion,
+        present=files_door.present_files,
+        row=files_door.files_row,
+        schema=files_door.read_schema,
+        evidence=files_door.EVIDENCE,
+    ),
+    files_door.PASSAGE_READ_OPERATION: Presenter(
+        prepare=law_door.without_conclusion,
+        present=files_door.present_passage,
+        row=files_door.passage_row,
+        schema=files_door.read_schema,
+        evidence=files_door.EVIDENCE,
     ),
     DOCUMENT_LOOK: Presenter(
         prepare=_as_asked, present=door_records.present, row=look_row, schema=door_records.in_the_turns_project

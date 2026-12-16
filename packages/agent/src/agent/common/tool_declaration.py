@@ -63,12 +63,7 @@ class NotASource:
             raise ValueError("NotASource needs the reason the tool's output is never evidence")
 
 
-@dataclass(frozen=True)
-class ThroughMounts:
-    reason: str
-
-
-Evidence = Source | NotASource | ThroughMounts
+Evidence = Source | NotASource
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -188,14 +183,10 @@ def _member(record: dict[str, Any]) -> Member:
 def _evidence_record(evidence: Evidence) -> dict[str, Any]:
     if isinstance(evidence, Source):
         return {"source": evidence.source, "records": evidence.records}
-    if isinstance(evidence, ThroughMounts):
-        return {"through_mounts": evidence.reason}
     return {"not_a_source": evidence.reason}
 
 
 def _evidence(record: dict[str, Any]) -> Evidence:
-    if "through_mounts" in record:
-        return ThroughMounts(record["through_mounts"])
     if "not_a_source" in record:
         return NotASource(record["not_a_source"])
     return Source(source=record["source"], records=record["records"])

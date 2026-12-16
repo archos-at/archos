@@ -55,7 +55,6 @@ import {
   metaToolsFor,
   narrowingHint,
   readOperationBody,
-  nativeToolRefusal,
   runBackendOperation,
   searchOperations,
 } from './discovery'
@@ -127,7 +126,7 @@ describe('search-operations', () => {
 
   it('narrows by domain and lists a whole domain for an empty query', () => {
     const result = searchOperations(ctx(person), { query: '', domain: 'documents' })
-    expect(names(result)).toEqual(['workspace-search', 'label-change', 'dxf-measure'])
+    expect(names(result)).toEqual(['workspace-search', 'label-change', 'files-browse', 'dxf-measure'])
   })
 
   it('carries the annotations a client needs to choose', () => {
@@ -841,7 +840,7 @@ describe('the Python agent’s read tools', () => {
     it('sends no look budget with a read that shows no page', async () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'x' } })
 
-      await callOperationTool(ctx(person), { name: 'files-list', input: { projectId: PROJECT } })
+      await callOperationTool(ctx(person), { name: 'files-browse', input: { projectId: PROJECT, how: 'list', path: '/project/' } })
 
       expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3].looks).toBeUndefined()
     })
@@ -960,15 +959,12 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
-  it('are absent for the in-product agent, which has them natively', async () => {
-    expect(structured(searchOperations(ctx(inProduct), { query: 'files list' })).operations.map((op) => op.name)).not.toContain(
-      'files-list',
-    )
-    expect(describeOperation(ctx(inProduct), { name: 'files-list' }).isError).toBe(true)
-    const result = await callOperationTool(ctx(inProduct), { name: 'files-list', input: { projectId: PROJECT } })
-    expect(result.isError).toBe(true)
-    expect((result.content[0] as { text: string }).text).toBe(nativeToolRefusal('files-list', 'list_files'))
-    expect(callBackendOperation).not.toHaveBeenCalled()
+  it('are described to the in-product agent like to every agent, the files of the office included', () => {
+    for (const name of ['files-browse', 'passage-read']) {
+      expect(describeOperation(ctx(inProduct), { name }).isError, name).toBeFalsy()
+    }
+    const found = structured(searchOperations(ctx(inProduct), { query: 'grep wording across documents' })).operations.map((op) => op.name)
+    expect(found).toContain('files-browse')
   })
 })
 
