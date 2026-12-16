@@ -1794,7 +1794,7 @@ endpoint records them while the engine runs (`agent/tools/door_records.py`); our
 agent's client replays them into the turn: the activity row, the sources step, the
 measurement sources, the count rings and the data `execute` reads. A look (`document-look`, `countsLooks`) is counted by the door for the call's
 turn: the BFF keeps the looks spent (`look-budget.ts`) under the turn's answer
-message on a turn credential, or under the person's client per hour on a token,
+message on a turn credential, or under the person's client per 5 minutes on a token,
 sends them with the call, and keeps what the endpoint answers; the endpoint runs
 the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
 answer says how many are left. Each look is in `structuredContent.looks`, which our

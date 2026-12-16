@@ -786,8 +786,8 @@ describe('the Python agent’s read tools', () => {
 
       const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks)
       expect(sent).toEqual([
-        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'hour' },
-        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'hour' },
+        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'five_minutes' },
+        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'five_minutes' },
       ])
     })
 

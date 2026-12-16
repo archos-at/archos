@@ -198,7 +198,7 @@ const ENTRIES = [
       'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
-      'at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per hour): at most 12, ' +
+      'at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per 5 minutes): at most 12, ' +
       'at most 4 of them whole pages and 3 contact sheets; every answer says how many are left. A look at a document is ' +
       'headed by its id, and `structuredContent.looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',

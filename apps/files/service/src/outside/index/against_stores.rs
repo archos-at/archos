@@ -11,9 +11,10 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use passages::{Label, Passage, Source, cut_named};
 use qdrant_client::Qdrant;
+use qdrant_client::qdrant::r#match::MatchValue;
 use qdrant_client::qdrant::point_id::PointIdOptions;
 use qdrant_client::qdrant::vector_output::Vector as Stored;
-use qdrant_client::qdrant::{Condition, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::qdrant::{Condition, CountPointsBuilder, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
 use reader::Pdf;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -370,6 +371,40 @@ async fn index_replace_keeps_unchanged_passages_and_removes_older_ones() -> Fall
     assert_eq!(world.write(&file, &Facts::default(), &[]).await?, 0);
     assert_eq!(world.written(&file).await?.len(), 0);
     assert_eq!(world.written(&untouched).await?.len(), first.len());
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_replace_in_the_corpus_removes_the_older_points_the_python_ingest_wrote_without_a_document_id() -> Fallible<()> {
+    let world = World::open().await?;
+    let passages = passages_of(&THREE_PAGES)?;
+    let office = scope("proj_");
+    for (corpus, unstamped_go) in [("base_corpus", true), (office.as_str(), false)] {
+        let (file, other) = (a_file(corpus, "OIB-Richtlinie 2 Erlaeuterungen.pdf", "")?, a_file(corpus, "Anderes.pdf", "")?);
+        world.write(&file, &Facts::default(), &passages).await?;
+        world.write(&other, &Facts::default(), &passages).await?;
+        let alias = Collection::of(corpus).alias();
+        let unstamped = |name: &str| Filter::must([Condition::matches("file_name", MatchValue::Keyword(name.to_owned())), Condition::is_empty("document_id")]);
+        for id in [&file, &other] {
+            let of_id = Filter::must([Condition::matches("document_id", id.id.0.to_string())]);
+            world.qdrant.delete_payload(DeletePayloadPointsBuilder::new(alias, vec!["document_id".to_owned()]).points_selector(of_id).wait(true)).await?;
+        }
+        let count = |name: String| {
+            let counted = world.qdrant.count(CountPointsBuilder::new(alias).filter(unstamped(&name)).exact(true));
+            async move { Fallible::Ok(counted.await?.result.map_or(0, |counted| counted.count)) }
+        };
+        let (old, kept) = (count(file.name.clone()).await?, count(other.name.clone()).await?);
+        assert!(old >= passages.len() as u64 && kept >= passages.len() as u64);
+
+        let mut second = passages.clone();
+        second.truncate(2);
+        assert_eq!(world.write(&file, &Facts::default(), &second).await?, 2);
+
+        let remaining = count(file.name.clone()).await?;
+        assert_eq!(remaining == 0, unstamped_go, "{corpus}: {remaining} unstamped points of the file are left");
+        assert_eq!(world.written(&file).await?.len(), 2);
+        assert_eq!(count(other.name.clone()).await?, kept, "{corpus}: another file is untouched");
+    }
     Ok(())
 }
 

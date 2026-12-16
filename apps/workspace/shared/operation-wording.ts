@@ -78,6 +78,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'conversation-draft-file': { step: 'filing', phrase: 'draftFiled', card: 'document_draft' },
   'conversation-draft-get': { step: 'draft', phrase: 'draftRead', card: null },
   'conversation-draft-rendition-get': { step: 'draft', phrase: 'draftRead', card: null },
+  'run-file-rendition-get': { step: 'draft', phrase: 'draftRead', card: null },
   'conversation-get': { step: 'conversation', phrase: 'chatRead', card: null },
   'conversation-list': { step: 'conversation', phrase: 'chatsList', card: null },
   'conversation-mention-candidate-list': { step: 'people', phrase: 'peopleRead', card: null },
