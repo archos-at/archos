@@ -408,7 +408,7 @@ answer still current and asks again only what an older version of a step gave
 same round (a move, a rename) is cut again from its kept page reads. Every other document
 cut by an older version is cut again by the service's own sweep
 (`read/recut.rs`), so after a deploy that raised it the index holds both cuts
-only until the sweep is through:
+only until the sweep is through (for the base corpus too: a write into `base_corpus` also deletes the older points of the same `file_name` that carry no `document_id`, in `base_corpus` and the legacy `oib_knowledge`, which the retired Python ingest wrote and the document-id match never reached; an office scope keeps them, as names repeat across folders):
 
 - It works only while no read is queued or running, a batch of 4 documents at a
   time, one after the other, and rests a minute when it finds nothing or a
@@ -433,6 +433,7 @@ only until the sweep is through:
   ends the service cannot keep a replica restarting.
   `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
   counts both, and every batch logs how many it cut, skipped and left for later.
+- A document read before screening existed (`screened` NULL, as the base corpus's older files) is cut again like any other and recorded as `unchecked`; one without `learned` is skipped as `kept_reads_missing`. A document holding passages of an older cut that the sweep does not take (a read queued or running, or its shown file or round not the declared one) shows as `unswept`, so no document stays on an older cut unseen.
 
 ---
 

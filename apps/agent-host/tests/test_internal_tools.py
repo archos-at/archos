@@ -604,7 +604,7 @@ def test_a_counted_look_records_the_budget_on_its_step_for_every_client(
 
     monkeypatch.setattr(fake_function, "ainvoke", look)
     headers = {**_headers(), "traceparent": f"00-{TRACE_ID}-{DOOR_SPAN}-01"}
-    spent = {"looks": 2, "pages": 1, "sheets": 1, "regions": 0, "period": "hour"}
+    spent = {"looks": 2, "pages": 1, "sheets": 1, "regions": 0, "period": "five_minutes"}
 
     assert (
         _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, headers).status_code
@@ -614,7 +614,7 @@ def test_a_counted_look_records_the_budget_on_its_step_for_every_client(
     attributes = traced()["tool.knowledge_search"].attributes
     metadata = {key.removeprefix("langfuse.observation.metadata."): value for key, value in attributes.items()}
     assert {key: metadata[key] for key in ("look_period", "looks_used", "looks_left")} == {
-        "look_period": "hour",
+        "look_period": "five_minutes",
         "looks_used": 3,
         "looks_left": 9,
     }
@@ -685,7 +685,7 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
     }
 
 
-def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
+def test_a_look_on_a_persons_token_names_the_five_minutes_it_is_counted_over(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):
     from agent.common.image_view_budget import remaining_views_text
@@ -698,17 +698,17 @@ def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
         return "a page"
 
     monkeypatch.setattr(fake_function, "ainvoke", look)
-    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "hour"}
+    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "five_minutes"}
 
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
 
-    assert seen == [True, "11 looks left this hour (4 of them whole pages, 3 contact sheets)."]
+    assert seen == [True, "11 looks left in these 5 minutes (4 of them whole pages, 3 contact sheets)."]
     assert response.json()["look_budget"] == {
         "looks": 1,
         "pages": 0,
         "sheets": 0,
         "regions": 0,
-        "period": "hour",
+        "period": "five_minutes",
         "looks_left": 11,
         "pages_left": 4,
         "sheets_left": 3,

@@ -270,7 +270,7 @@ user only with `TRACE_IDENTITY_ATTRIBUTES=true`. Never the input or the
 answer, except `law-lookup`: its observation holds the question and arguments as input and a compact outcome as output (`hits`, `laws` named, and for a miss its first line as `miss`, for a refusal `status` and `reason`), never a passage's text. No score.
 
 A look the door counts (`document-look`, `countsLooks` in `backend-operations.ts`) also carries the
-image budget it ran under, for every client alike: `look_period` (`turn` on a turn credential, `hour`
+image budget it ran under, for every client alike: `look_period` (`turn` on a turn credential, `five_minutes`
 on a person's token, `look-budget.ts`), `looks_used` and `looks_left`, `whole_pages_used` and
 `whole_pages_left`, `contact_sheets_used` and `contact_sheets_left`, and `regions_viewed`, on the
 `mcp.document-look` observation and on its `tool.look` step. Before the deploy after 2026-12-16 the

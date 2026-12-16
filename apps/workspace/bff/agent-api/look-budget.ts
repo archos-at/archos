@@ -12,7 +12,7 @@ export interface LooksSpent {
 
 export const LOOK_BUDGET_KEY = 'look_budget'
 
-export const LOOK_WINDOW_MS = 60 * 60 * 1000
+export const LOOK_WINDOW_MS = 5 * 60 * 1000
 
 const NOTHING_SPENT: LooksSpent = { looks: 0, pages: 0, sheets: 0, regions: 0 }
 
@@ -33,10 +33,10 @@ export function spentOf(body: unknown): LooksSpent | undefined {
   return { looks: count(record.looks), pages: count(record.pages), sheets: count(record.sheets), regions: count(record.regions) }
 }
 
-export type LookPeriod = 'turn' | 'hour'
+export type LookPeriod = 'turn' | 'five_minutes'
 
 export function lookPeriodOf(principal: AgentPrincipal): LookPeriod {
-  return principal.credential === 'turn' && (principal.answerMessageId || principal.conversationId) ? 'turn' : 'hour'
+  return principal.credential === 'turn' && (principal.answerMessageId || principal.conversationId) ? 'turn' : 'five_minutes'
 }
 
 export async function looksSpent(principal: AgentPrincipal, now: number): Promise<LooksSpent & { readonly period: LookPeriod }> {

@@ -807,8 +807,8 @@ describe('the Python agent’s read tools', () => {
 
       const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks)
       expect(sent).toEqual([
-        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'hour' },
-        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'hour' },
+        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'five_minutes' },
+        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'five_minutes' },
       ])
     })
 
@@ -849,7 +849,7 @@ describe('the Python agent’s read tools', () => {
     })
 
     it('records the look budget the backend answers on the door span, for every client', async () => {
-      const budget = { looks: 2, pages: 1, sheets: 0, regions: 0, period: 'hour', looks_left: 10, pages_left: 3, sheets_left: 3 }
+      const budget = { looks: 2, pages: 1, sheets: 0, regions: 0, period: 'five_minutes', looks_left: 10, pages_left: 3, sheets_left: 3 }
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'page', looks: [], look_budget: budget } })
 
       await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
@@ -859,7 +859,7 @@ describe('the Python agent’s read tools', () => {
         expect.objectContaining({
           operation: 'document-look',
           status: 200,
-          looks: expect.objectContaining({ look_period: 'hour', looks_used: 2, looks_left: 10, whole_pages_left: 3, contact_sheets_left: 3 }),
+          looks: expect.objectContaining({ look_period: 'five_minutes', looks_used: 2, looks_left: 10, whole_pages_left: 3, contact_sheets_left: 3 }),
         }),
       )
     })
