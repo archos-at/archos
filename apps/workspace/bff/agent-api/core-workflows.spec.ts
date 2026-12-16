@@ -25,7 +25,7 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
 
 const MAX_STEPS = 6
