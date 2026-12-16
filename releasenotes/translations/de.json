@@ -6464,8 +6464,16 @@
     "de": "Der Assistent erledigt seine Arbeit jetzt im Workspace – etwa Notizen, Aufgaben, Markierungen im Plan und Modellfragen – über dieselben Vorgänge wie ein externer Agent. Was er für Sie tun darf, wird an einer Stelle geprüft und unterliegt denselben Berechtigungen wie für alle anderen."
   },
   {
+    "en": "The assistant now looks up building law, searches your documents, looks at pages and measures drawings and models the same way every other connected assistant does. Answers, sources and the status lines in the chat look as before, and a source you switched off is still not consulted.",
+    "de": "Der Assistent recherchiert jetzt im Baurecht, durchsucht Ihre Dokumente, sieht sich Seiten an und misst Zeichnungen und Modelle – genau wie jeder andere verbundene Assistent. Antworten, Quellen und Statuszeilen im Chat sehen wie bisher aus, und eine von Ihnen deaktivierte Quelle wird weiterhin nicht herangezogen."
+  },
+  {
     "en": "The assistant now reads your folders, marks and file versions through the same checks as everyone else, so an answer that saw a restricted folder is always marked as such before it can be shared.",
     "de": "Der Assistent liest Ihre Ordner, Markierungen und Dateiversionen jetzt nach denselben Zugriffsprüfungen wie alle anderen. Antworten, die einen eingeschränkten Ordner einsehen, werden vor dem Teilen immer entsprechend gekennzeichnet."
+  },
+  {
+    "en": "The assistant now reads your office's ways of working the same way every other connected assistant does, so each of them sees the same ones. The choice between \"Chat agent\" and \"Deep research agent\" is gone from a way of working's settings: nobody uses it any more, and a way of working that was limited to deep research is now offered to the assistant too.",
+    "de": "Der Assistent greift jetzt genauso auf die Arbeitsweisen Ihres Büros zu wie alle anderen verbundenen Assistenten, sodass alle dieselben sehen. Die Auswahl zwischen „Chat-Agent“ und „Deep-Research-Agent“ gibt es in den Einstellungen einer Arbeitsweise nicht mehr: Sie wird nicht mehr verwendet, und eine Arbeitsweise, die bisher auf Deep Research beschränkt war, steht jetzt auch dem Assistenten zur Verfügung."
   },
   {
     "en": "The assistant you connected to Piloti, such as Claude or Cursor, can now ask Piloti a question for you and gets Piloti's own answer, with your rights; each question and answer is kept in a private conversation of yours. Agents built on the Agent2Agent standard can ask Piloti the same way.",
