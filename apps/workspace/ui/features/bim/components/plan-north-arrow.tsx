@@ -37,7 +37,7 @@ export function PlanNorthArrow({
       data-testid="model-north-arrow"
       role="img"
       aria-label={t(trueNorth ? 'viewer.north.true' : 'viewer.north.project')}
-      className="text-foreground/70 pointer-events-none absolute top-4 right-4 z-10 flex flex-col items-center select-none"
+      className="text-foreground/70 pointer-events-none absolute right-4 bottom-12 z-10 flex flex-col items-center select-none"
       style={{ visibility: 'hidden' }}
     >
       <svg ref={needleRef} viewBox="0 0 24 24" className="size-6" aria-hidden="true">

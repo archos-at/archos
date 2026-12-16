@@ -73,7 +73,7 @@ alone, and the cut moves with you: from **EG** at +1,00 to **1. OG** lands at
 +1,00 over the 1. OG floor. In 3D, a second click or **Alle Geschoße** shows the
 whole building again; a Grundriss always shows one storey. A scale bar at the
 bottom right of the Grundriss gives a round length, such as **2 m**, and
-grows and shrinks as you zoom. A north arrow at the top right points to
+grows and shrinks as you zoom. A north arrow above it points to
 true north when the file states it (its TrueNorth), and to the project's north otherwise.
 
 While something is isolated, a pill above the bar says what, such as **Nur
