@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
+import { DOUBLE_TAP_DISTANCE_PX, DOUBLE_TAP_MS, dragSlopFor, isDoubleTap, pointerDragged, clampCut, defaultCut, defaultCutForStorey, downloadWithProgress, encodeCameraState, keyboardCameraStep, parseCameraState, rendererSectionPlane, framedBounds, keptBySection, wheelZoomDelta, wheelZooms, continuesWheelGesture, WHEEL_GESTURE_GAP_MS, type BimViewerCameraState } from './viewer-camera'
 
 const roundTrip = (state: BimViewerCameraState): BimViewerCameraState => {
   const params = new URLSearchParams()
@@ -536,5 +536,19 @@ describe('what Home frames', () => {
 
   it('falls back to the model when nothing isolated has geometry', () => {
     expect(framedBounds(model, new Set([99]), boxOf)).toBe(model)
+  })
+})
+
+describe('keptBySection', () => {
+  const house = { min: { x: 0, y: -0.5, z: 0 }, max: { x: 17, y: 3.4, z: 9 } }
+
+  it('frames what lies below a plan cut, not the roof it hides', () => {
+    expect(keptBySection(house, { atMetres: 1, flipped: false })?.max.y).toBe(1)
+    expect(keptBySection(house, { atMetres: 1, flipped: true })?.min.y).toBe(1)
+  })
+
+  it('keeps the box whole for a vertical cut, or a cut that misses the model', () => {
+    expect(keptBySection(house, { atMetres: 4, flipped: false, axis: 'x' })).toBe(house)
+    expect(keptBySection(house, { atMetres: -2, flipped: false })).toBe(house)
   })
 })

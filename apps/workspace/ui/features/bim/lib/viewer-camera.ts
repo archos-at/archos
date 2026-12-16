@@ -301,6 +301,15 @@ export function wheelZooms(
 }
 
 /** What Home frames: the isolated components when some are, else the whole model. */
+/** What a horizontal cut leaves of the box: below it, or above it when flipped; a vertical cut keeps the box whole. */
+export function keptBySection(box: WorldBox | null, section: BimSection | null | undefined): WorldBox | null {
+  if (!box || !section || section.axis || !Number.isFinite(section.atMetres)) return box
+  const kept = section.flipped
+    ? { min: { ...box.min, y: Math.max(box.min.y, section.atMetres) }, max: box.max }
+    : { min: box.min, max: { ...box.max, y: Math.min(box.max.y, section.atMetres) } }
+  return kept.max.y > kept.min.y ? kept : box
+}
+
 export function framedBounds(
   model: WorldBox | null,
   isolated: ReadonlySet<number> | null | undefined,
