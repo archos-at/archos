@@ -24,6 +24,10 @@ from nat.plugin_api import register_function
 
 logger = logging.getLogger(__name__)
 
+SearchShelf = Literal["project", "office", "office_shelf", "session", "base", "personal"]
+
+MatchMode = Literal["meaning", "exact", "regex"]
+
 SCOPE_PARAGRAPH = (
     "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
     "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
@@ -480,11 +484,11 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         title_contains: str | None = None,
         file_name: str | None = None,
         folder: str | None = None,
-        match: str = "meaning",
+        match: MatchMode = "meaning",
         context: int | str | None = None,
         group_by: Literal["document"] | None = None,
         stemmed: bool = False,
-        shelf: str | None = None,
+        shelf: SearchShelf | None = None,
         document_type: str | None = None,
         refers_to: str | None = None,
         conclusion: str = "",
