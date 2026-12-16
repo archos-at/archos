@@ -72,6 +72,10 @@
     "de": "Der Filter „Freigabe ausstehend“ steht neben „Unvergeben“ und „Von Piloti“ und lässt sich mit beiden kombinieren."
   },
   {
+    "en": "A Grundriss or Schnitt saved as PDF hatches what the cut passes through by element type, walls with diagonal lines and slabs with a concrete pattern, as a printed plan shows them.",
+    "de": "Ein als PDF gespeicherter Grundriss oder Schnitt schraffiert die Schnittflächen je nach Bauteiltyp: Wände mit diagonalen Linien, Decken mit einem Betonmuster – wie in einem ausgedruckten Plan."
+  },
+  {
     "en": "A JPG, PNG or WebP now opens like a PDF: zoom in, move around, set „Anmerkungen“ and open the review, and its marks show up wherever a PDF's do. A phone photo stands upright, as it was taken.",
     "de": "JPG-, PNG- oder WebP-Dateien öffnen sich jetzt wie PDFs: Sie können hineinzoomen, den Bildausschnitt verschieben, „Anmerkungen“ setzen und das Review öffnen. Die Markierungen erscheinen überall dort, wo auch PDF-Markierungen angezeigt werden. Ein Smartphone-Foto wird aufrecht angezeigt, so wie es aufgenommen wurde."
   },
