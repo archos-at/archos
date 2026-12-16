@@ -52,8 +52,6 @@ const BIM_CHECK_CHANGE = MERGED_ROUTES['bim-check-change']
 const DRAWING_CHANGE = MERGED_ROUTES['drawing-change']
 const DRAWING_CALIBRATION_CHANGE = MERGED_ROUTES['drawing-calibration-change']
 
-const ONE_ACT = 'describe-operation with `variant` shows one value’s input.'
-
 export const documentVersionGet = mergeOperations({
   name: 'document-version-get',
   domain: 'review',
@@ -65,8 +63,7 @@ export const documentVersionGet = mergeOperations({
     'and `contentHash`, the `ifMatch` of every edit and decision (`params.versionId`); `content` a version’s full text; ' +
     '`diff` two versions side by side (`query.from`, `query.to`). Draft and submit with document-version-change, ' +
     'decide with document-version-decide. The successive uploaded revisions (Fassungen) of a sheet are ' +
-    'document-revision-get. ' +
-    ONE_ACT,
+    'document-revision-get.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -88,8 +85,7 @@ export const documentVersionChange = mergeOperations({
     'approval (reviewers from document-version-reviewer-list); `withdraw` takes it back out of review; `publish` ' +
     'files a draft as the current version; `discard` drops a draft nobody will sign off. A reviewer approves, rejects ' +
     'or asks for changes with document-version-decide. Edits carry `ifMatch`, the `contentHash` last read; a mismatch ' +
-    'is 409. A 409 `stale_draft` means a newer version exists: ask the person. ' +
-    ONE_ACT,
+    'is 409. A 409 `stale_draft` means a newer version exists: ask the person.',
   discriminator: 'act',
   variants: {
     fork: route(DOCUMENT_VERSION_CHANGE.fork),
@@ -111,8 +107,7 @@ export const documentVersionDecide = mergeOperations({
     'document-version-get). `act`: `approve` makes it the current version; `reject` refuses it and ' +
     '`request-changes` sends it back for rework, both with a `comment` saying why. Every decision carries `ifMatch`, ' +
     'the `contentHash` the reviewer read; a mismatch is 409, and a 409 `stale_draft` means a newer version exists: ' +
-    'ask the person. Drafts and submitting are document-version-change. ' +
-    ONE_ACT,
+    'ask the person. Drafts and submitting are document-version-change.',
   discriminator: 'act',
   variants: {
     approve: route(DOCUMENT_VERSION_DECIDE.approve),
@@ -133,8 +128,7 @@ export const documentRevisionGet = mergeOperations({
     'person once; `changes` what changed since the revision before, page by page, each change in words with its box; ' +
     '`compare` marks what changed on one page against an older document (`body.older`), or lays a consultant’s plan ' +
     'on ours (openings, moved parts), and stores nothing. Link, answer, align or note with document-revision-change; ' +
-    'upload the next revision with document-revision-upload. ' +
-    ONE_ACT,
+    'upload the next revision with document-revision-upload.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -155,8 +149,7 @@ export const documentRevisionChange = mergeOperations({
     'that it replaces `body.older` (`linked: true`) or takes that back (`linked: false`); `answer` answers ' +
     'document-revision-get `view: question` once the person said yes or no (yes links every sheet it named, compares ' +
     'them and carries open issues over); `align` gives two matching points on a page when two revisions could not be ' +
-    'laid over each other; `seen` notes change items (from `view: changes`) as seen. ' +
-    ONE_ACT,
+    'laid over each other; `seen` notes change items (from `view: changes`) as seen.',
   discriminator: 'act',
   variants: {
     link: route(DOCUMENT_REVISION_CHANGE.link),
@@ -177,10 +170,8 @@ export const issueGet = mergeOperations({
     'open points across its documents (`params.id`, a project id; filter by status, assignee, due; paged by ' +
     '`cursor`); `one` one issue with its thread (`params.annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`body.older`); `site-photo-check` which marks a site photo was found ' +
-    'to show; `answer-draft` drafts the issue an answer in a conversation would set (`params.id`, the conversation). ' +
-    'Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
-    'annotation-create, issue-change and issue-import, their threads with issue-comment-change. ' +
-    ONE_ACT,
+    'to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
+    'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {
@@ -203,8 +194,7 @@ export const issueFileGet = mergeOperations({
     '(`params.photoId`); `viewpoint` the camera a mark on a building model was set in, `viewpoint-snapshot` its ' +
     'picture; `export` a document’s issues (`params.id`, a document id) as a PDF, Word or Markdown file; ' +
     '`project-export` a project’s open points (`params.id`, a project id) the same way; `bcf` downloads a building ' +
-    'model’s marks as a BCF file for Revit, ArchiCAD or Solibri. The issues themselves: issue-get. ' +
-    ONE_ACT,
+    'model’s marks as a BCF file for Revit, ArchiCAD or Solibri. The issues themselves: issue-get.',
   discriminator: 'view',
   variants: {
     photo: route(ISSUE_FILE_GET.photo),
@@ -227,9 +217,8 @@ export const issueChange = mergeOperations({
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
     'items you marked done to `body.to` to check; `site-photo-check` asks which open marks a site photo shows, ' +
     '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word. Place one issue ' +
-    'with annotation-create, many or from a BCF file or an answer with issue-import; replies and photos: ' +
-    'issue-comment-change. ' +
-    ONE_ACT,
+    'with annotation-create, many or from a BCF file with issue-import; replies and photos: ' +
+    'issue-comment-change.',
   discriminator: 'act',
   variants: {
     update: route(ISSUE_CHANGE.update),
@@ -246,13 +235,11 @@ export const issueChange = mergeOperations({
 export const issueImport = mergeOperations({
   name: 'issue-import',
   domain: 'review',
-  summary: 'Set many issues (Anmerkungen) at once: from a list, a BCF file, or a conversation’s answer',
+  summary: 'Set many issues (Anmerkungen) at once, from a list or a BCF file',
   description:
     'Makes issues from something else. `from`: `list` places up to 200 issues on a document at once (`params.id`, ' +
     'a document id), all or none, each like annotation-create; `bcf` brings the topics of a BCF file onto a building ' +
-    'model; `answer` sets a conversation’s answer as an issue (`params.id`, the conversation; issue-get ' +
-    '`view: answer-draft` shows what it would set), the person’s own step. One issue: annotation-create. ' +
-    ONE_ACT,
+    'model. One issue: annotation-create.',
   discriminator: 'from',
   variants: {
     list: route(ISSUE_IMPORT.list),
@@ -264,14 +251,12 @@ export const issueImport = mergeOperations({
 export const issueCommentChange = mergeOperations({
   name: 'issue-comment-change',
   domain: 'review',
-  summary: 'Reply in an issue’s thread, reword or take back your reply, add or remove a photo',
+  summary: 'Reply in an issue’s thread, reword or take back your reply, remove a photo you added',
   description:
     'The thread of one issue (`params.id`, the document; `params.annotationId` from issue-get). `act`: `add` ' +
     'replies (a flag or mention that addresses the agent asks it to answer); `reword` and `take-back` change or ' +
     'delete your own reply (`params.replyId` from issue-get `view: one`) while the issue is live and nobody took it ' +
-    'up; `photo-add` uploads a JPEG, PNG or WebP photo as your unsent draft on the document (multipart), whose id ' +
-    'goes into `photoIds` when you create an issue or reply; `photo-remove` removes one of your own photos for good. ' +
-    ONE_ACT,
+    'up; `photo-remove` removes one of your own photos for good.',
   discriminator: 'act',
   variants: {
     add: route(ISSUE_COMMENT_CHANGE.add),
@@ -292,8 +277,7 @@ export const reviewGet = mergeOperations({
     'reviews, drafts, responds or follows, their responses, the due day; `meeting` the review meeting (Besprechung) ' +
     'running on a drawing and its past minutes, `meeting-proposal` the sheets and people a new one would walk; ' +
     '`minutes-draft` the minutes (Protokoll) the ended meeting would keep, `minutes` kept minutes (`params.minutesId` ' +
-    'from `meeting`), `minutes-bcf` them as BCF. Act with review-change; the BIM check register is bim-check-get. ' +
-    ONE_ACT,
+    'from `meeting`), `minutes-bcf` them as BCF. Act with review-change; the BIM check register is bim-check-get.',
   discriminator: 'view',
   variants: {
     queue: route(REVIEW_GET.queue),
@@ -309,16 +293,14 @@ export const reviewGet = mergeOperations({
 export const reviewChange = mergeOperations({
   name: 'review-change',
   domain: 'review',
-  summary: 'Run a review: start or close a round, respond to a revision, hold a meeting and record decisions, keep minutes',
+  summary: 'Run a review: start, change or close a round, hold a meeting and record decisions, keep minutes',
   description:
     '`act` on a drawing (`params.id`, a document id): `start` opens a review round with the people taking part ' +
     '(ids from project-member-list, guests from review-guest-link-list) and a due day; `change` sets the due day, ' +
-    'note or people, or closes the round; `respond` gives the response the round owes from the person ' +
-    '(`no_comments`, `comments_proceed`, `comments_revise`); `meeting-start` starts a meeting (Besprechung) that ' +
+    'note or people, or closes the round; `meeting-start` starts a meeting (Besprechung) that ' +
     'walks the open items, `meeting-change` sets who is present or ends it, `meeting-record` records what it ' +
     'decided on an item; `minutes-save` keeps the ended meeting’s minutes (Protokoll) and can send them. Read the ' +
-    'state with review-get. ' +
-    ONE_ACT,
+    'state with review-get.',
   discriminator: 'act',
   variants: {
     start: route(REVIEW_CHANGE.start),
@@ -339,8 +321,7 @@ export const bimCheckGet = mergeOperations({
     'The check register of a project’s building models (`params.id`, a project id). `view`: `list` (the default) ' +
     'the verdicts people recorded on the project’s building rules, which rule, which model revision, who; `export` ' +
     'the whole check register of one model as a BCF archive, a topic per finding. Confirm or withdraw a verdict with ' +
-    'bim-check-change. ' +
-    ONE_ACT,
+    'bim-check-change.',
   discriminator: 'view',
   defaultValue: 'list',
   variants: {
@@ -356,8 +337,7 @@ export const bimCheckChange = mergeOperations({
   description:
     'A person’s verdict on a building rule of a project (`params.id`, a project id). `act`: `confirm` records that ' +
     'the person judged the rule satisfied for a model revision; `withdraw` takes that back. Read the register with ' +
-    'bim-check-get. ' +
-    ONE_ACT,
+    'bim-check-get.',
   discriminator: 'act',
   variants: {
     confirm: route(BIM_CHECK_CHANGE.confirm),
@@ -368,13 +348,12 @@ export const bimCheckChange = mergeOperations({
 export const drawingChange = mergeOperations({
   name: 'drawing-change',
   domain: 'review',
-  summary: 'Work on the rooms of a PDF drawing: read and keep rooms, correct a room or revert its correction',
+  summary: 'Work on the rooms (Räume) of a PDF drawing: read a page’s rooms, keep the rooms a measurement detected',
   description:
     'Changes the rooms (Räume) kept on the current version of a PDF drawing (`params.id`, a document id). `act`: ' +
     '`rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each ' +
-    'a polygon with its area; `room-correct` redraws a room’s outline (`params.roomId` from document-rooms-list), ' +
-    '`room-revert` undoes its latest correction. The scale (Maßstab) of a drawing: drawing-calibration-change. ' +
-    ONE_ACT,
+    'a polygon with its area. Read the rooms kept with document-rooms-list; the scale (Maßstab) of a drawing: ' +
+    'drawing-calibration-change.',
   discriminator: 'act',
   variants: {
     'rooms-read': route(DRAWING_CHANGE['rooms-read']),
@@ -389,10 +368,9 @@ export const drawingCalibrationChange = mergeOperations({
   domain: 'review',
   summary: 'Set or withdraw the scale calibration (Maßstab) of a PDF drawing',
   description:
-    'The scale (Maßstab) of a region of a page of a PDF drawing (`params.id`, a document id). `act`: `set` ' +
-    'calibrates it from two points and the true length between them in metres; `withdraw` withdraws a calibration. ' +
-    'Rooms on the drawing: drawing-change. ' +
-    ONE_ACT,
+    'The scale (Maßstab) of a region of a page of a PDF drawing (`params.id`, a document id): `act` calibrates it from ' +
+    'two points and the true length between them in metres, or withdraws a calibration (ids from ' +
+    'drawing-calibration-list). Rooms on the drawing: drawing-change.',
   discriminator: 'act',
   variants: {
     set: route(DRAWING_CALIBRATION_CHANGE.set),
