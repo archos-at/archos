@@ -182,37 +182,38 @@ describe('the platform door, through the real MCP server', () => {
     vi.mocked(callOperation).mockReset().mockResolvedValue({ status: 200, ok: true, body: {} })
   })
 
-  async function rpc(mode: 'search' | 'tools', method: string, params: object = {}): Promise<string> {
+  async function rpc(method: string, params: object = {}): Promise<string> {
     const response = await handler.fetch(
       new Request('https://app.example.test/api/platform/mcp', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       }),
-      { authInfo: { token: '', clientId: 'client_claude', scopes: [], extra: { principal: operatorAgent, mode } } },
+      { authInfo: { token: '', clientId: 'client_claude', scopes: [], extra: { principal: operatorAgent } } },
     )
     return response.text()
   }
   const mentionsTenantContent = (text: string) => TENANT_CONTENT.filter((name) => text.includes(name))
 
   it('lists the platform’s own operations and none of the tenant-content ones', async () => {
-    const listed = await rpc('tools', 'tools/list')
-    expect(listed).toContain('"platform-norm-registry-get"')
+    const listed = await rpc('tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } })
+    expect(listed).toContain('platform-')
     expect(mentionsTenantContent(listed)).toEqual([])
+    expect(await rpc('tools/call', { name: 'search-operations', arguments: { query: 'norm registry' } })).toContain('platform-norm-registry-get')
   })
 
   it('finds none of them by search, however the query is put', async () => {
     for (const query of ['feedback', 'conversation', 'profiler', 'lesson', 'answer ratings', 'citation health', 'usage', 'quality scope']) {
-      const found = await rpc('search', 'tools/call', { name: 'search-operations', arguments: { query } })
+      const found = await rpc('tools/call', { name: 'search-operations', arguments: { query } })
       expect(mentionsTenantContent(found), query).toEqual([])
     }
   })
 
   it('describes and calls none of them: each reads as unknown, and no route runs', async () => {
     for (const name of TENANT_CONTENT) {
-      const described = await rpc('search', 'tools/call', { name: 'describe-operation', arguments: { name } })
-      const called = await rpc('search', 'tools/call', { name: 'call-operation', arguments: { name, input: {} } })
-      const direct = await rpc('tools', 'tools/call', { name, arguments: {} })
+      const described = await rpc('tools/call', { name: 'describe-operation', arguments: { name } })
+      const called = await rpc('tools/call', { name: 'call-operation', arguments: { name, input: {} } })
+      const direct = await rpc('tools/call', { name, arguments: {} })
       for (const text of [described, called]) expect(text, name).toContain(`Unknown operation`)
       expect(direct, name).toContain(`Tool ${name} not found`)
       for (const text of [described, called, direct]) expect(mentionsTenantContent(text.replaceAll(name, '')), name).toEqual([])
@@ -221,9 +222,9 @@ describe('the platform door, through the real MCP server', () => {
   })
 
   it('finds and runs the read of rated turns', async () => {
-    const found = await rpc('search', 'tools/call', { name: 'search-operations', arguments: { query: 'answer feedback' } })
+    const found = await rpc('tools/call', { name: 'search-operations', arguments: { query: 'answer feedback' } })
     expect(found).toContain('platform-answer-feedback-get')
-    const called = await rpc('search', 'tools/call', {
+    const called = await rpc('tools/call', {
       name: 'call-operation',
       arguments: { name: 'platform-answer-feedback-get', input: { query: { verdict: 'down' } } },
     })

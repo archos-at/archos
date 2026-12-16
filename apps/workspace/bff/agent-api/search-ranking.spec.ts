@@ -27,7 +27,7 @@ const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags:
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
 function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
-  const result = searchOperations({ principal, mode: 'search' }, { query, limit })
+  const result = searchOperations({ principal }, { query, limit })
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
 }
 

@@ -117,6 +117,14 @@ async function toolsOf(post: typeof POST, url: string, headers: Record<string, s
   return (await messageOf<{ result: { tools: Tool[] } }>(response)).result.tools
 }
 
+async function searched(post: typeof POST, url: string, headers: Record<string, string>): Promise<string[]> {
+  const response = await post(rpc(url, 'tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } }, headers))
+  expect(response.status).toBe(200)
+  return (await messageOf<{ result: { structuredContent: { operations: { name: string }[] } } }>(response)).result.structuredContent.operations.map(
+    (op) => op.name,
+  )
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   platformOverviewCalls.length = 0
@@ -242,14 +250,16 @@ describe('what it offers', () => {
     expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(operator))
   })
 
-  it('lists exactly the platform domain in tools mode: no office operation, no agent read tool', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    expect(tools.map((tool) => tool.name)).toEqual(['platform-overview-get', 'platform-model-defaults-update', 'report-missing-operation'])
+  it('finds exactly the platform domain: no office operation, no agent read tool', async () => {
+    expect((await searched(POST, PLATFORM, await bearer())).sort()).toEqual(['platform-model-defaults-update', 'platform-overview-get'])
   })
 
   it('marks a fleet-wide write destructive, so the client asks the person', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    expect(tools.find((tool) => tool.name === 'platform-model-defaults-update')?.annotations).toMatchObject({ destructiveHint: true })
+    const response = await POST(
+      rpc(PLATFORM, 'tools/call', { name: 'describe-operation', arguments: { name: 'platform-model-defaults-update' } }, await bearer()),
+    )
+    const body = await messageOf<{ result: { structuredContent: { annotations: Record<string, unknown> } } }>(response)
+    expect(body.result.structuredContent.annotations).toMatchObject({ destructiveHint: true })
   })
 
   it('offers only the platform domain to search', async () => {
@@ -283,8 +293,7 @@ describe('what it offers', () => {
 
 describe('the office door, for the same operator', () => {
   it('does not list the platform domain', async () => {
-    const tools = await toolsOf(officePOST, `${OFFICE}?mode=tools`, await bearer({ aud: OFFICE }))
-    const names = tools.map((tool) => tool.name)
+    const names = await searched(officePOST, OFFICE, await bearer({ aud: OFFICE }))
     expect(names).toContain('workspace-search')
     expect(names.filter((name) => name.startsWith('platform-'))).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', PLATFORM_ORG)

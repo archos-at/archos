@@ -79,7 +79,7 @@ class TestTheReadingOperations:
 
         assert reply.ok and reply.body["mode"] == "active"
         (request,) = fake.requests
-        assert request.full_url == "http://bff.test" + DOOR_PATH + "?mode=search"
+        assert request.full_url == "http://bff.test" + DOOR_PATH
         message = json.loads(request.data)
         assert message["params"]["name"] == "call-operation"
         assert message["params"]["arguments"] == {

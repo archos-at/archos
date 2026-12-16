@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { isTerminalAskState, type AskView } from '@/lib/agent-asks/ask-wire'
 import { TASKS_EXTENSION, askOperationsFor, detailedTaskOf, readTask, type AskOperations } from '../ask-calls'
 import type { AgentPrincipal } from '../principal'
-import type { McpCallContext, McpMode } from '../telemetry'
+import type { McpCallContext } from '../telemetry'
 
 export const MAX_LISTENED_TASKS = 20
 
@@ -60,7 +60,7 @@ async function readable(listener: Listener, taskId: string, waitSeconds: number)
 
 export async function serveTaskListen(
   body: unknown,
-  door: { principal: AgentPrincipal; mode: McpMode },
+  door: { principal: AgentPrincipal },
   signal: AbortSignal,
   onerror: (error: Error) => void,
 ): Promise<Response> {
@@ -81,7 +81,6 @@ export async function serveTaskListen(
         ops,
         ctx: {
           principal: door.principal,
-          mode: door.mode,
           via: 'subscriptions/listen',
           protocol: { era: 'modern', tasks: true, ...(typeof traceparent === 'string' ? { traceparent } : {}) },
         },

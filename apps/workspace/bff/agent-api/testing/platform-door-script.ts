@@ -75,7 +75,7 @@ export function doorScript(handler: () => Handler) {
           },
         }),
       }),
-      { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode: 'search' } } },
+      { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
     )
     return JSON.parse(await response.text()) as Rpc
   }

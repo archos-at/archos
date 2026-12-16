@@ -32,7 +32,7 @@ beforeAll(() => {
 })
 
 async function rpc(principal: AgentPrincipal, method: string, params: Record<string, unknown> = {}) {
-  const handler = createMcpHandler(() => buildMcpServer(principal, 'search'), { responseMode: 'json' })
+  const handler = createMcpHandler(() => buildMcpServer(principal), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',

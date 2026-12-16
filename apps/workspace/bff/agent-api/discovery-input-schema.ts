@@ -5,14 +5,12 @@ import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
 import { IDEMPOTENCY_KEY_SCHEMA } from './door-idempotency'
 import {
   type AgentOperation,
-  type DoorOperation,
   type MergedOperation,
   OFFICE_SHELF,
   type OperationExample,
   type VariantRoutes,
   annotationsOf,
   isDestructiveVariant,
-  isMerged,
   isShelfRoutes,
 } from './operation'
 
@@ -43,11 +41,8 @@ function cachedSchema(key: string, build: () => JsonSchemaNode): JsonSchemaNode 
   return schema
 }
 
-export function inputSchemaOf(op: AgentOperation): JsonSchemaNode
-export function inputSchemaOf(op: DoorOperation, shown: readonly string[]): JsonSchemaNode
-export function inputSchemaOf(op: DoorOperation, shown: readonly string[] = []): JsonSchemaNode {
-  if (!isMerged(op)) return cachedSchema(op.name, () => schemaOf(op))
-  return cachedSchema(`${op.name}(${shown.join(',')})`, () => toolSchemaOf(op, shown))
+export function inputSchemaOf(op: AgentOperation): JsonSchemaNode {
+  return cachedSchema(op.name, () => schemaOf(op))
 }
 
 const SLOTS = ['params', 'query', 'body'] as const
@@ -56,33 +51,6 @@ type Slot = (typeof SLOTS)[number]
 
 function slotOf(op: MergedOperation, value: string, slot: Slot): JsonSchemaNode | undefined {
   return (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
-}
-
-function toolSchemaOf(op: MergedOperation, shown: readonly string[]): JsonSchemaNode {
-  const outline = mergedSchema(op, shown, 'tool')
-  const properties = { ...(outline.properties as Record<string, JsonSchemaNode>) }
-  for (const slot of SLOTS) {
-    if (!properties[slot]) continue
-    properties[slot] = { description: properties[slot].description, anyOf: branchesOf(op, shown, slot) }
-  }
-  const examples = shown.flatMap((value) => (variantSchemaOf(op, value).examples as JsonSchemaNode[] | undefined) ?? [])
-  return { ...outline, properties, ...(examples.length > 0 ? { examples: examples as unknown as JsonSchemaNode } : {}) }
-}
-
-function branchesOf(op: MergedOperation, shown: readonly string[], slot: Slot): JsonSchemaNode[] {
-  const alike = new Map<string, { node: JsonSchemaNode; values: string[] }>()
-  for (const value of shown) {
-    const node = slotOf(op, value, slot)
-    if (!node) continue
-    const key = JSON.stringify(node)
-    const same = alike.get(key)
-    if (same) same.values.push(value)
-    else alike.set(key, { node, values: [value] })
-  }
-  return [...alike.values()].map(({ node, values }) => {
-    const said = node.description ? ` ${String(node.description)}` : ''
-    return { ...node, description: `With ${op.discriminator} ${values.join(', ')}.${said}` }
-  })
 }
 
 const SHELF_MEANING = `a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf`
@@ -104,34 +72,25 @@ export function routeDescription(routes: VariantRoutes): string {
   return `On a project: ${routes.project.description} On the office shelf: ${routes.office.description}`
 }
 
-type Reader = 'outline' | 'tool'
-
-function valueLine(op: MergedOperation, value: string, reader: Reader): string {
+function valueLine(op: MergedOperation, value: string): string {
   const routes = op.variants[value] as VariantRoutes
-  return `${value}${isDestructiveVariant(routes) ? ' (destructive)' : ''}: ${reader === 'tool' ? routeDescription(routes) : routes.summary}`
+  return `${value}${isDestructiveVariant(routes) ? ' (destructive)' : ''}: ${routes.summary}`
 }
 
 function defaultShown(op: MergedOperation, values: readonly string[]): boolean {
   return op.defaultValue !== null && op.defaultValue !== undefined && values.includes(op.defaultValue)
 }
 
-function discriminatorSchema(op: MergedOperation, values: readonly string[], reader: Reader): JsonSchemaNode {
-  const lines = values.map((value) => valueLine(op, value, reader))
+function discriminatorSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
+  const lines = values.map((value) => valueLine(op, value))
   const defaulted = defaultShown(op, values) ? ` Default ${op.defaultValue}.` : ''
-  const description = reader === 'tool' ? `${lines.map((line) => `- ${line}`).join('\n')}\n${defaulted.trim()}` : `${lines.join('; ')}.${defaulted}`
-  return { type: 'string', enum: [...values], description: description.trim() }
+  return { type: 'string', enum: [...values], description: `${lines.join('; ')}.${defaulted}`.trim() }
 }
 
-const SLOT_GUIDE: Record<Reader, (op: MergedOperation, slot: Slot) => string> = {
-  outline: (op, slot) => `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.`,
-  tool: (op, slot) => `The ${slot} of the chosen ${op.discriminator}: the branch whose "With ${op.discriminator}" names it.`,
-}
+const slotGuide = (op: MergedOperation, slot: Slot): string =>
+  `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.`
 
 export function outlineSchemaOf(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
-  return mergedSchema(op, values, 'outline')
-}
-
-function mergedSchema(op: MergedOperation, values: readonly string[], reader: Reader): JsonSchemaNode {
   const routes = values.map((value) => {
     const variant = op.variants[value] as VariantRoutes
     return isShelfRoutes(variant) ? variant.project : variant
@@ -139,9 +98,9 @@ function mergedSchema(op: MergedOperation, values: readonly string[], reader: Re
   const slots = SLOTS.filter((slot) => values.some((value) => slotOf(op, value, slot)))
   const shelf = shelfSchema(op, values)
   const properties: Record<string, JsonSchemaNode> = {
-    [op.discriminator]: discriminatorSchema(op, values, reader),
+    [op.discriminator]: discriminatorSchema(op, values),
     ...(shelf ? { shelf } : {}),
-    ...Object.fromEntries(slots.map((slot) => [slot, { description: SLOT_GUIDE[reader](op, slot) }])),
+    ...Object.fromEntries(slots.map((slot) => [slot, { description: slotGuide(op, slot) }])),
   }
   if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
