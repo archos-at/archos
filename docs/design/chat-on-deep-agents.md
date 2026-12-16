@@ -134,7 +134,7 @@ Overrides by name land in the deepagents slots; the rest is in our section, oute
   - `office.md`: org instructions, platform lessons, per-tenant switches.
   - `project.md`: profile and project memory, jurisdiction and parcel notes, the bounded inventory.
   - `me.md`: personal memory.
-- `/large_tool_results/` and `/conversation_history/` → a `StoreBackend` namespace `("conversation", id, "scratch")`. It is erased with the conversation, like `delete_conversation_tool_data`.
+- `/large_tool_results/` and `/conversation_history/` → a `StoreBackend` namespace `("conversation", id, "scratch")`. It is erased with the conversation, like `delete_conversation_tool_data`. The read tools reach it with an estate bound too: a path the composite routes never goes to the estate ([agent-filesystem.md](../architecture/agent-filesystem.md#6-herleitung-and-wire)), and a read there is no step in the Herleitung.
 
 `artifacts_root` must not be `/drafts/`, because today's `composite_backend` (`filesystem.py:141`) would put offloads into drafts the person sees.
 

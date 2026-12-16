@@ -14,6 +14,7 @@ from uuid import uuid4
 from langchain_core.callbacks import AsyncCallbackHandler
 
 from agent.common import turn_status
+from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
@@ -157,6 +158,8 @@ class ToolStepCallback(AsyncCallbackHandler):
     async def on_tool_start(self, serialized: dict[str, Any], input_str: str, *, run_id: UUID, **kwargs: Any) -> None:
         tool = tool_basename(str(serialized.get("name") or kwargs.get("name") or "")) or "tool"
         mount = _tool_mount(tool, kwargs.get("inputs"))
+        if mount in AGENT_FILE_ROOTS:
+            return
         subagent = _tool_subagent(kwargs.get("tool_call_id"))
         self._running[run_id] = (tool, mount, subagent)
         turn_status.emit_step(
