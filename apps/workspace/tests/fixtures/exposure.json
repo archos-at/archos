@@ -1633,6 +1633,17 @@
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
   },
+  "annotation-create": {
+   "kind": "catalog",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": "tool",
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
+  },
   "document-measure": {
    "kind": "catalog",
    "domain": "review",
@@ -5466,48 +5477,6 @@
     "document-version-withdraw"
    ]
   },
-  "document-version-change#approve": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "document-version-approve"
-   ]
-  },
-  "document-version-change#reject": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "document-version-reject"
-   ]
-  },
-  "document-version-change#request-changes": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "document-version-request-changes"
-   ]
-  },
   "document-version-change#publish": {
    "kind": "variant",
    "domain": "review",
@@ -5534,6 +5503,48 @@
    "reason": "The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work",
    "routes": [
     "document-version-discard"
+   ]
+  },
+  "document-version-decide#approve": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-approve"
+   ]
+  },
+  "document-version-decide#reject": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-reject"
+   ]
+  },
+  "document-version-decide#request-changes": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-request-changes"
    ]
   },
   "document-revision-get#list": {
@@ -5704,90 +5715,6 @@
     "annotation-get"
    ]
   },
-  "issue-get#photo": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "annotation-photo-get"
-   ]
-  },
-  "issue-get#viewpoint": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "annotation-viewpoint-get"
-   ]
-  },
-  "issue-get#viewpoint-snapshot": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "annotation-viewpoint-snapshot-get"
-   ]
-  },
-  "issue-get#export": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "document-annotations-export"
-   ]
-  },
-  "issue-get#project-export": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "project-annotations-export"
-   ]
-  },
-  "issue-get#bcf": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "model-marks-bcf-export"
-   ]
-  },
   "issue-get#recheck": {
    "kind": "variant",
    "domain": "review",
@@ -5847,32 +5774,88 @@
     "inbox-unread-anchor-list"
    ]
   },
-  "issue-change#create": {
-   "kind": "variant",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": "tool",
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
-   "routes": [
-    "annotation-create"
-   ]
-  },
-  "issue-change#create-many": {
+  "issue-file-get#photo": {
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,
    "external": true,
    "agent": true,
-   "agentWrites": "direct",
+   "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "reason": null,
    "routes": [
-    "annotation-batch-create"
+    "annotation-photo-get"
+   ]
+  },
+  "issue-file-get#viewpoint": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-viewpoint-get"
+   ]
+  },
+  "issue-file-get#viewpoint-snapshot": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-viewpoint-snapshot-get"
+   ]
+  },
+  "issue-file-get#export": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-annotations-export"
+   ]
+  },
+  "issue-file-get#project-export": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-annotations-export"
+   ]
+  },
+  "issue-file-get#bcf": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "model-marks-bcf-export"
    ]
   },
   "issue-change#update": {
@@ -5959,20 +5942,6 @@
     "annotation-send-done"
    ]
   },
-  "issue-change#import-bcf": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "model-marks-bcf-import"
-   ]
-  },
   "issue-change#site-photo-check": {
    "kind": "variant",
    "domain": "review",
@@ -6001,7 +5970,35 @@
     "site-photo-proposal-decide"
    ]
   },
-  "issue-change#from-answer": {
+  "issue-import#list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "annotation-batch-create"
+   ]
+  },
+  "issue-import#bcf": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "model-marks-bcf-import"
+   ]
+  },
+  "issue-import#answer": {
    "kind": "variant",
    "domain": "conversations",
    "sensitivity": null,
@@ -6183,34 +6180,6 @@
     "review-minutes-bcf"
    ]
   },
-  "review-get#bim-checks": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "bim-check-list"
-   ]
-  },
-  "review-get#bim-checks-export": {
-   "kind": "variant",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null,
-   "routes": [
-    "bim-checks-export"
-   ]
-  },
   "review-change#start": {
    "kind": "variant",
    "domain": "review",
@@ -6309,7 +6278,35 @@
     "review-minutes-save"
    ]
   },
-  "review-change#bim-check-confirm": {
+  "bim-check-get#list": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-check-list"
+   ]
+  },
+  "bim-check-get#export": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-checks-export"
+   ]
+  },
+  "bim-check-change#confirm": {
    "kind": "variant",
    "domain": "bim",
    "sensitivity": null,
@@ -6323,7 +6320,7 @@
     "bim-check-confirm"
    ]
   },
-  "review-change#bim-check-withdraw": {
+  "bim-check-change#withdraw": {
    "kind": "variant",
    "domain": "bim",
    "sensitivity": null,
@@ -6393,7 +6390,7 @@
     "document-room-correction-revert"
    ]
   },
-  "drawing-change#calibrate": {
+  "drawing-calibration-change#set": {
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,
@@ -6407,7 +6404,7 @@
     "drawing-calibration-set"
    ]
   },
-  "drawing-change#calibration-withdraw": {
+  "drawing-calibration-change#withdraw": {
    "kind": "variant",
    "domain": "review",
    "sensitivity": null,

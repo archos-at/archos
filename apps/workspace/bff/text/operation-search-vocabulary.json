@@ -32,7 +32,7 @@
     "bearbeit": ["update"],
     "aktualisier": ["update"],
     "setze": ["set", "update"],
-    "setzen": ["set", "update"],
+    "setzen": ["set", "update", "place"],
     "umbenenn": ["rename"],
     "verschieb": ["move"],
     "liste": ["list"],
@@ -172,6 +172,7 @@
     "verknuepf": ["link"],
     "ausricht": ["align"],
     "gesehen": ["seen"],
-    "verlauf": ["thread"]
+    "verlauf": ["thread"],
+    "warte": ["wait", "waiting"]
   }
 }

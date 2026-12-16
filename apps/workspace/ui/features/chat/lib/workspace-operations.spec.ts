@@ -54,6 +54,7 @@ describe('a workspace step says what it does', () => {
     expect(workPartsText(workParts(tDe, call('task-delegate')))).toBe('Legt eine Aufgabe an')
     expect(workPartsText(workParts(tEn, call('annotation-list')))).toBe('Reads the annotations')
     expect(workPartsText(workParts(tEn, call('issue-get')))).toBe('Reads the annotations')
+    expect(workPartsText(workParts(tEn, call('issue-import')))).toBe('Sets annotations')
     expect(workPartsText(workParts(tDe, call('bim-model-query')))).toBe('Fragt das Gebäudemodell ab')
   })
 

@@ -26,7 +26,7 @@ export const bimOperations = [
     description:
       'The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or ' +
       '`office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and ' +
-      'review-change `act: bim-check-confirm`.',
+      'bim-check-change `act: confirm`.',
     method: 'GET',
     path: '/api/projects/[id]/bim/models',
     params: projectParams,
@@ -107,7 +107,7 @@ export const bimOperations = [
     summary: 'Withdraw a confirmed OIB rule',
     description:
       'Take back the confirmation of `ruleId` for one model revision `modelId`; confirmations are keyed per ' +
-      'revision, so both are required. Needs project:edit. Re-confirm with `act: bim-check-confirm`.',
+      'revision, so both are required. Needs project:edit. Re-confirm with `act: confirm`.',
     method: 'DELETE',
     path: '/api/projects/[id]/bim/checks',
     params: projectParams,
@@ -151,7 +151,7 @@ export const bimOperations = [
     description:
       'The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by ' +
       '`modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them ' +
-      'stand down. Attached up to 5 MiB; beyond that use review-get `view: bim-checks`. The most expensive read: it runs the whole' +
+      'stand down. Attached up to 5 MiB; beyond that use `view: list`. The most expensive read: it runs the whole' +
       ' catalogue and is rate limited. Needs the ifc-models feature.',
     method: 'GET',
     path: '/api/projects/[id]/bim/checks/export',

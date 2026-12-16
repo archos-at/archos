@@ -35,6 +35,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'annotation-get': ANNOTATIONS_READ,
   'annotation-create': ANNOTATIONS_SET,
   'annotation-batch-create': ANNOTATIONS_SET,
+  'issue-import': ANNOTATIONS_SET,
   'annotation-update': { step: 'annotations', phrase: 'annotationsUpdate' },
   'annotation-delete': { step: 'annotations', phrase: 'annotationsDelete' },
   'annotation-reply-create': { step: 'annotations', phrase: 'annotationsReply' },

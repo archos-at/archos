@@ -68,7 +68,7 @@ export const reviewOperations = [
     summary: 'List what waits for the person’s review, across projects',
     description:
       'Versions in review waiting for the person’s decision (`role: reviewer`, default) or sent by them (`submitter`), newest first, ' +
-      'across projects. `documentId` and `versionId` feed document-version-get and the decisions of document-version-change.',
+      'across projects. `documentId` and `versionId` feed document-version-get and the decisions of document-version-decide.',
     method: 'GET',
     path: '/api/review/queue',
     query: reviewQueueQuerySchema,
@@ -483,7 +483,7 @@ export const reviewOperations = [
     summary: 'Export a document’s annotations as a file',
     description:
       'The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or ' +
-      'every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use `view: list`.',
+      'every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use issue-get `view: list`.',
     method: 'GET',
     path: '/api/documents/[id]/annotations/export',
     params: documentParams,
@@ -501,7 +501,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Export a project’s open items as a file',
     description:
-      'The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like `view: project-list`. ' +
+      'The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like issue-get `view: project-list`. ' +
       'An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.',
     method: 'GET',
     path: '/api/projects/[id]/annotations/export',
@@ -522,7 +522,7 @@ export const reviewOperations = [
       'drawing-change `act: rooms-keep`), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; ' +
       '`count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places ' +
       '(`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number ' +
-      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with issue-change `act: create` (a room as a `polygon` on its `points`).',
+      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,

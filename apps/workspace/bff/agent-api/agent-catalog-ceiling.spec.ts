@@ -7,7 +7,7 @@ import { BACKEND_OPERATIONS } from './backend-operations'
 import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 
-const AGENT_OPERATION_CEILING = 320
+const AGENT_OPERATION_CEILING = 327
 
 const PLATFORM_OPERATION_CEILING = 78
 
