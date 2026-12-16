@@ -1413,6 +1413,7 @@ export const chat = {
         mailThreadsRead: { doing: 'Reads the email threads', done: 'Email threads read', name: 'Read the email threads' },
         mailDetach: { doing: 'Moves an email to another thread', done: 'Email moved', name: 'Move an email to another thread' },
         knowledgeRead: { doing: 'Reads the base knowledge', done: 'Base knowledge read', name: 'Read the base knowledge' },
+        lawLookup: { doing: 'Looks up the law', done: 'Law looked up', name: 'Look up the law' },
         normsRead: { doing: 'Reads the norms', done: 'Norms read', name: 'Read the norms' },
         citationStyle: { doing: 'Reads the citation style', done: 'Citation style read', name: 'Read the citation style' },
         editionAsOf: { doing: 'Finds the edition that applied', done: 'Applicable edition found', name: 'Find the applicable edition' },

@@ -13877,28 +13877,28 @@
     }
   },
   "tool:chat:law_lookup": {
-    "description": "Answers a legal question from RIS with the provisions themselves: the national statutes, each Bundesland's statutes (building codes among them) and court decisions. Office uploads and the technical guidelines are knowledge_search's.\nOne call reads the address out of the question (§/Artikel, the named law, the Bundesland), finds the law in the verified catalogue or searches RIS live, reads at most two documents and cuts out the provisions that answer; no document number is needed.\n`question`: in German, as the person means it, not a search string. `instrument`: a law's name (\"Bauordnung für Wien\"), with a § (\"§ 63 Bauordnung für Wien\"; up to six, \"§§ 75 und 81 Bauordnung für Wien\", and past six it names those it did not read), a RIS document number or a www.ris.bka.gv.at URL; a § named is cut out by its number; a route address from the project's legal basis goes in verbatim. `jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …); omitted, it comes from `instrument`, the question, then the project's site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today's text and says so; a past day is read only from RIS version documents of that day, a miss rather than today's text; which law binds that day is the project's legal basis (`project-get` `view: base` with asOf). `application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees.\nReturns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, Citation and the provision's text. A miss says what was searched, which Bundesland was assumed and where that came from, what matched but was not read, and one concrete retry.",
+    "description": "Answers a legal question with the provisions themselves, from the official law database of the site’s country: statutes (building codes among them), court decisions, and a guideline a law makes binding, for its binding force; a guideline’s content and the office’s own documents are searched in the knowledge base, not here. One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database live, reads at most two documents and cuts out the provisions that answer; no document number is needed. `question`: as the person means it, in the law’s language, not search terms. `instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes in verbatim. `jurisdiction`: the state or province; omitted, it comes from `instrument`, the question, then the site, and the answer says which. `as_of`: YYYY-MM-DD, the version in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the database’s collection id, which a miss names when it is the retry. Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, versionDate, url). A miss says what was searched, which state was assumed and from where, what matched but was not read, and one concrete retry: make that retry once, not a variation of the same call.",
     "schema": {
       "properties": {
         "application": {
-          "default": "",
+          "default": null,
           "type": "string"
         },
         "as_of": {
-          "default": "",
+          "default": null,
           "type": "string"
         },
         "conclusion": {
-          "default": "",
+          "default": null,
           "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
           "type": "string"
         },
         "instrument": {
-          "default": "",
+          "default": null,
           "type": "string"
         },
         "jurisdiction": {
-          "default": "",
+          "default": null,
           "type": "string"
         },
         "question": {

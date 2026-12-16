@@ -1423,6 +1423,7 @@ export const chat: typeof en.chat = {
         mailThreadsRead: { doing: 'Liest die E-Mail-Verläufe', done: 'E-Mail-Verläufe gelesen', name: 'E-Mail-Verläufe lesen' },
         mailDetach: { doing: 'Löst eine E-Mail aus ihrem Verlauf heraus', done: 'E-Mail herausgelöst', name: 'E-Mail herauslösen' },
         knowledgeRead: { doing: 'Liest das Basiswissen', done: 'Basiswissen gelesen', name: 'Basiswissen lesen' },
+        lawLookup: { doing: 'Schlägt im Gesetz nach', done: 'Im Gesetz nachgeschlagen', name: 'Im Gesetz nachschlagen' },
         normsRead: { doing: 'Liest die Normen', done: 'Normen gelesen', name: 'Normen lesen' },
         citationStyle: { doing: 'Liest die Zitierweise', done: 'Zitierweise gelesen', name: 'Zitierweise lesen' },
         editionAsOf: { doing: 'Ermittelt die anzuwendende Ausgabe', done: 'Anzuwendende Ausgabe ermittelt', name: 'Anzuwendende Ausgabe ermitteln' },

@@ -6,10 +6,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.action_rows import ActionRow
 from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_declaration import Source
 from agent.common.turn_status import record_lane_hit
+from agent.knowledge.law_lookup import door as law_door
 from agent.memory import notes as memory_notes
 from agent.memory import presenting as memory
 from agent.memory import scoped_notes
@@ -50,6 +52,7 @@ Prepare = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 Present = Callable[[ToolResult, dict[str, Any], dict[str, Any]], Awaitable[str]]
 ShowCard = Callable[[ToolResult, dict[str, Any], str, dict[str, Any]], str]
 Schema = Callable[[dict[str, Any]], dict[str, Any]]
+Row = Callable[[dict[str, Any]], ActionRow]
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class Presenter:
     schema: Schema | None = None
     evidence: Source | None = None
     description: str | None = None
+    row: Row | None = None
 
 
 async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -229,6 +233,13 @@ PRESENTERS: dict[str, Presenter] = {
         present=cross_project.present_lookup,
         evidence=cross_project.LOOKUP_EVIDENCE,
         description=cross_project.BRIEF_DESCRIPTION,
+    ),
+    law_door.LAW_LOOKUP_OPERATION: Presenter(
+        prepare=law_door.without_conclusion,
+        present=law_door.present,
+        schema=law_door.with_conclusion,
+        evidence=law_door.EVIDENCE,
+        row=law_door.law_row,
     ),
 }
 

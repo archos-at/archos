@@ -1940,6 +1940,10 @@
     "de": "Ein Agent kann einmal für einen ganzen Plansatz nachfragen, ob ein Upload die nächste Revision eines früheren Plans ist. Mit Ja werden die Pläne verknüpft; mit Nein wird nicht erneut gefragt."
   },
   {
+    "en": "An agent can now replace the file of a draft that is not text, such as a PDF or a drawing, with a new file of the same kind, as you can in the version panel. The ARCHOS agent in your chat asks you first on a card.",
+    "de": "Ein Agent kann jetzt die Datei eines nicht-textbasierten Entwurfs, etwa eines PDFs oder einer Zeichnung, wie im Versionsbereich durch eine neue Datei desselben Typs ersetzen. Der ARCHOS-Agent in Ihrem Chat fragt Sie vorher über eine Karte."
+  },
+  {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
@@ -4250,6 +4254,10 @@
   {
     "en": "Interactive views that ARCHOS builds in the chat draw on the latest icon set, so newer icons are available in them.",
     "de": "Interaktive Ansichten, die ARCHOS im Chat erstellt, verwenden das neueste Icon-Set, sodass darin auch neuere Icons verfügbar sind."
+  },
+  {
+    "en": "It also reads the law sources your office is entitled to, as ARCHOS does, and its description says how to ask and how to retry once after a miss.",
+    "de": "Es liest außerdem wie ARCHOS die Rechtsquellen, auf die Ihr Büro zugriffsberechtigt ist. In der Beschreibung erfahren Sie, wie Sie Fragen stellen und nach einem erfolglosen Versuch einmal erneut suchen."
   },
   {
     "en": "Jobs and Skills now sit together in one Automation section, as two tabs instead of two places in the sidebar. Jobs comes first, since a job is the instruction this project runs on a timer, and Skills is one click away.",
@@ -7858,6 +7866,10 @@
   {
     "en": "When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as part of the title block change instead of listing it as a separate change.",
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
+  },
+  {
+    "en": "When an AI client you connected, such as Claude or Cursor, looks up a provision of the law, it now gets each passage also as a record: the law, the section, the version date and the link to the official source, so it can cite the provision exactly.",
+    "de": "Wenn ein von Ihnen angebundener AI-Client wie Claude oder Cursor eine Gesetzesbestimmung nachschlägt, erhält er jede Passage jetzt auch als Datensatz mit dem Gesetz, dem Paragraphen, dem Versionsdatum und dem Link zur offiziellen Quelle, damit er die Bestimmung exakt zitieren kann."
   },
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
