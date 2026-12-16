@@ -46,8 +46,8 @@ export const documentList = mergeOperations({
   summary: 'List what a shelf holds: its documents, counts per folder, the sheet index, the upload history, and held files',
   description:
     'What a project, the office shelf or the person’s own shelf holds, a page at a time (pass `nextCursor` back as ' +
-    '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, by ' +
-    '`query.projectId` (from project-list) or `query.scope` (`office_shelf`, `personal`), narrowed by `folderId`, `q` ' +
+    '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, of one ' +
+    '`shelf`, narrowed by `folderId`, `q` ' +
     'or `state`; their ids feed document-get, document-read and document-update. `summary` counts them per folder ' +
     'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`params.id`, a project id): ' +
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
@@ -124,8 +124,7 @@ export const documentFind = mergeOperations({
   domain: 'documents',
   summary: 'Find documents by file name, check which file names a shelf already holds before an upload, find what a new file replaces or passages like one; complete or export a search',
   description:
-    'Read-only lookups beside workspace-search. With `names` on a project (`projectId`, from project-list) or the ' +
-    'office shelf (`scope: office_shelf`), `mode`: `name` resolves exact file names to listing rows (a name without a ' +
+    'Read-only lookups beside workspace-search. With `names` on one `shelf`, `mode`: `name` resolves exact file names to listing rows (a name without a ' +
     'match is absent); `name-match` says which names the shelf already holds, with id, size and content hash, before ' +
     'files are added; `revision-candidates` lists the documents each new file could be the next revision of (link one ' +
     'with document-revision-change). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
@@ -149,7 +148,7 @@ export const documentUpload = mergeOperations({
   summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
     'Stores one file, `body.files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
-    '`file` (the default) onto a shelf, `body.fields.projectId` (from project-list) or `scope: office_shelf`, ' +
+    '`file` (the default) onto one `shelf`, ' +
     'optionally into `folderId` (from folder-list); `conversation` onto one conversation only, outside every shelf ' +
     '(`body.fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`params.id`, ' +
     'the older document); `draft` replaces the file of a draft version that is not text (`params.id`, `params.versionId` ' +

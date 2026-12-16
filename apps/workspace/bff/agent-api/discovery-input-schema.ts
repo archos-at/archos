@@ -17,6 +17,7 @@ import {
   isShelfRoutes,
   shelvesOf,
 } from './operation'
+import { SHELF_WORD, shelfChoices } from './shelf-word'
 
 export const IF_MATCH_MAX_LENGTH = 256
 
@@ -57,10 +58,7 @@ function slotOf(op: MergedOperation, value: string, slot: Slot): JsonSchemaNode 
   return (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
 }
 
-const shelfMeaning = (personal: boolean): string =>
-  personal
-    ? `a project id, from project-list, "${OFFICE_SHELF}" for the office shelf, or "${PERSONAL_SHELF}" for the caller’s own shelf, which only its owner reaches`
-    : `a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf`
+const shelfMeaning = (personal: boolean): string => shelfChoices(personal)
 
 const shelfSchemaOf = (personal: boolean): JsonSchemaNode =>
   ({ type: 'string', minLength: 1, description: `Which shelf: ${shelfMeaning(personal)}.` })
@@ -184,15 +182,38 @@ export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {
   return op.agentBody ? schemaOf({ ...op, body: op.agentBody }) : inputSchemaOf(op)
 }
 
+const OLD_SHELF_FIELDS = ['scope', 'projectId'] as const
+
+function withoutOldShelf(node: JsonSchemaNode): JsonSchemaNode {
+  const properties = { ...(node.properties as Record<string, JsonSchemaNode> | undefined) }
+  for (const field of OLD_SHELF_FIELDS) delete properties[field]
+  const required = ((node.required as string[] | undefined) ?? []).filter((name) => !(OLD_SHELF_FIELDS as readonly string[]).includes(name))
+  const { required: _required, ...rest } = node
+  return { ...rest, properties, ...(required.length > 0 ? { required } : {}) }
+}
+
+function withoutOldShelfIn(node: JsonSchemaNode, where: 'query' | 'body' | 'fields'): JsonSchemaNode {
+  if (where !== 'fields') return withoutOldShelf(node)
+  const properties = { ...(node.properties as Record<string, JsonSchemaNode> | undefined) }
+  if (properties.fields) properties.fields = withoutOldShelf(properties.fields)
+  return { ...node, properties }
+}
+
 function schemaOf(op: AgentOperation): JsonSchemaNode {
   const properties: Record<string, JsonSchemaNode> = {}
   const required: string[] = []
+  const selector = op.shelfSelector
   for (const key of ['params', 'query', 'body'] as const) {
     const schema = op[key]
     if (!schema) continue
     const { node, required: isRequired } = part(schema)
-    properties[key] = node
+    const named = selector && (selector.in === 'query' ? key === 'query' : key === 'body')
+    properties[key] = named ? withoutOldShelfIn(node, selector.in) : node
     if (isRequired) required.push(key)
+  }
+  if (selector) {
+    properties[SHELF_WORD] = { type: 'string', minLength: 1, description: `Which shelf: ${shelfMeaning(true)}.` }
+    if (selector.required) required.push(SHELF_WORD)
   }
   if (op.ifMatchHeader) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA

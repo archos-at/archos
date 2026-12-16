@@ -1272,7 +1272,22 @@ operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
 picked by `shelf` (a project id, or `office_shelf`); where the person's own shelf
 has the same route, it is the third (`personal`), and a variant without one
-refuses `shelf: personal` naming the shelves it has. One call runs exactly one
+refuses `shelf: personal` naming the shelves it has. Every operation that targets
+a shelf takes that one word, `shelf`, with the same three values (a project id
+from `project-list`, `office_shelf`, `personal`): the routes with a selector in
+their own input (`query.scope` and `projectId`, `body.fields`, a search's query)
+declare `shelfSelector` (`operation.ts`: where the selector sits and whether it is
+required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
+(`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
+form and `shelf` reach the same route with the same input. The old fields keep
+answering, but `describe-operation` and the descriptions name only `shelf`; a call
+that names two different shelves is refused. `knowledge-search` (a backend
+operation) takes it too: a project id becomes `shelf: project` with that
+`projectId` before the call leaves the BFF (`shelfWordOfSearch`). One refusal text
+(`shelfRefusalText`) answers a missing or wrong shelf everywhere and names the
+three choices and `project-list`. `shelf-word.spec.ts` fails on a route that has a
+`scope` enum with `office_shelf` and a `projectId` and no `shelfSelector`, so a new
+operation cannot drift. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
