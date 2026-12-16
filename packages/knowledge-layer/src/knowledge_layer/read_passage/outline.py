@@ -59,8 +59,10 @@ def _covers_page(chunk: Any, page: int) -> bool:
 
 def _addresses(chunk: Any, clause: str | None, page: int | None) -> bool:
     metadata = getattr(chunk, "metadata", None) or {}
-    if clause and str(metadata.get("clause_id") or "") not in _clause_spellings(clause):
-        return False
+    if clause:
+        named = {str(metadata.get("clause_id") or ""), *map(str, metadata.get("clause_ids") or [])}
+        if named.isdisjoint(_clause_spellings(clause)):
+            return False
     return page is None or _covers_page(chunk, page)
 
 

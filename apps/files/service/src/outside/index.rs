@@ -74,12 +74,13 @@ const STEMMED_FIELD: &str = "text_stem";
 const CONTENT_HASH_FIELD: &str = "content_hash";
 const READ_FROM_A_DIGEST: [&str; 1] = ["ifc"];
 const STEMMER_LANGUAGE: &str = "german";
-const KEYWORD_FIELDS: [&str; 51] = [
+const KEYWORD_FIELDS: [&str; 52] = [
     "approved_by",
     "authored_by",
     "chunk_id",
     "chunking",
     "clause_id",
+    "clause_ids",
     "clause_parent_id",
     "clause_path",
     "clause_title",

@@ -33,7 +33,11 @@ fn lines(place: &Place, file_name: &str, doc_class: Option<&str>) -> Vec<(&'stat
     let position = [("page_label", place.page_label()), ("content_type", content.to_owned())];
     let class = ("doc_class", doc_class.unwrap_or("None").to_owned());
     let head = |heading: &Heading, order: [usize; 3]| {
-        let fields = [("clause_id", heading.id.clone()), ("clause_title", heading.title.clone()), ("clause_path", heading.path.clone())];
+        let fields = [
+            ("clause_id", if heading.ids.len() > 1 { heading.ids.join(", ") } else { heading.id.clone() }),
+            ("clause_title", heading.title.clone()),
+            ("clause_path", heading.path.clone()),
+        ];
         order.map(|at| fields.get(at).cloned().unwrap_or_default())
     };
     let mut lines = vec![name];
