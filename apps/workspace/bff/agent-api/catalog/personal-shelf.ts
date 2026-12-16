@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createFolderSchema, ensureFoldersSchema, updateFolderSchema } from '@/lib/documents/folder-wire'
+import { createFolderSchema, ensureFoldersSchema, shelfFolderListQuerySchema, updateFolderSchema } from '@/lib/documents/folder-wire'
 import { binListQuerySchema } from '@/lib/projects/folder-bin-wire'
 import type { AgentOperation } from '../operation'
 
@@ -14,10 +14,11 @@ export const personalShelfOperations = [
     summary: 'List the folders of the caller’s own shelf',
     description:
       'Every folder of the caller’s own shelf („Meine Ablage“), in the same shape as a project’s. Only its owner reaches it: ' +
-      'no call names another person’s shelf. Folder ids feed folder-change and the `folderId` filter of document-list with ' +
+      'it names no one else’s shelf. Folder ids feed folder-change and the `folderId` filter of document-list with ' +
       '`scope: personal`.',
     method: 'GET',
     path: '/api/personal-shelf/folders',
+    query: shelfFolderListQuerySchema,
     load: () => import('@/app/api/personal-shelf/folders/route'),
   },
   {
@@ -51,7 +52,7 @@ export const personalShelfOperations = [
     summary: 'Rename, move or describe a folder on the caller’s own shelf',
     description:
       "Changes a folder's `name`, `parentId` (null: the shelf root) or `description` (null clears it) on the caller’s own " +
-      'shelf; send only what changes. A folder of another person’s shelf is not found.',
+      'shelf; send only what changes. A folder on someone else’s shelf is not found.',
     method: 'PATCH',
     path: '/api/personal-shelf/folders/[folderId]',
     params: folderParams,

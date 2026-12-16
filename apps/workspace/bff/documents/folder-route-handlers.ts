@@ -1,8 +1,9 @@
 import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
-import { parseJsonBody, type ApiContext } from '@/lib/api/handler'
+import { parseJsonBody, parseQuery, type ApiContext } from '@/lib/api/handler'
+import { DEFAULT_PAGE_LIMIT, offsetPageOf, pageOfList } from '@/lib/api/offset-page'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { createFolderSchema, ensureFoldersSchema, updateFolderSchema } from './folder-wire'
+import { createFolderSchema, ensureFoldersSchema, shelfFolderListQuerySchema, updateFolderSchema } from './folder-wire'
 import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { FOLDER_NAME_TAKEN, type DeleteFolderResult, type FolderRow } from './shelf-folders'
@@ -27,10 +28,17 @@ export async function foldersForReader<T extends { description: string | null }>
   )
 }
 
+export function pageOfFolders<T>(folders: T[], query: { limit?: number; cursor?: string }): { folders: T[]; nextCursor?: string | null } {
+  if (query.limit === undefined && !query.cursor) return { folders }
+  const { rows, nextCursor } = pageOfList(folders, offsetPageOf({ limit: query.limit ?? DEFAULT_PAGE_LIMIT, cursor: query.cursor }))
+  return { folders: rows, nextCursor }
+}
+
 export function listFoldersHandler<P>(list: (params: P, session: AuthorizedSession) => Promise<FolderRow[]>) {
-  return async ({ session, params }: ApiContext<P>): Promise<unknown> => ({
-    folders: await foldersForReader(session.organizationId, await list(params, session)),
-  })
+  return async ({ session, params, request }: ApiContext<P>): Promise<unknown> => {
+    const query = parseQuery(request, shelfFolderListQuerySchema)
+    return pageOfFolders(await foldersForReader(session.organizationId, await list(params, session)), query)
+  }
 }
 
 export function createFolderHandler<P>(
