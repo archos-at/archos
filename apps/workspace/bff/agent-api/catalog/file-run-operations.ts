@@ -17,7 +17,7 @@ const onShelves = <const P extends FileRunRouteName, const O extends FileRunRout
 })
 
 const START = MERGED_ROUTES['file-run-start']
-const GET = MERGED_ROUTES['file-run-get']
+const RUN_GET = MERGED_ROUTES['file-run-get']
 const CHANGE = MERGED_ROUTES['file-run-change']
 
 const A_RUN =
@@ -65,16 +65,16 @@ export const fileRunGet = mergeOperations({
     `one (\`shelf\`: ${SHELF_IS}); \`bin-terms\` is the date until which a file deleted now stays restorable.`,
   discriminator: 'kind',
   variants: {
-    move: route(GET.move),
-    copy: route(GET.copy),
-    bin: route(GET.bin),
-    'bin-entries': route(GET['bin-entries']),
-    'root-sort': route(GET['root-sort']),
+    move: route(RUN_GET.move),
+    copy: route(RUN_GET.copy),
+    bin: route(RUN_GET.bin),
+    'bin-entries': route(RUN_GET['bin-entries']),
+    'root-sort': route(RUN_GET['root-sort']),
     'shelf-root': {
       summary: 'What a shelf root holds and the person’s latest root sort there',
-      ...onShelves(GET['shelf-root']),
+      ...onShelves(RUN_GET['shelf-root']),
     },
-    'bin-terms': route(GET['bin-terms']),
+    'bin-terms': route(RUN_GET['bin-terms']),
   },
 })
 

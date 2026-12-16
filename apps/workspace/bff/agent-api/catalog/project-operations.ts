@@ -22,7 +22,7 @@ type ProjectRouteName = (typeof ROUTES)[number]['name']
 const route = <const N extends ProjectRouteName>(name: N) => routeNamed(ROUTES, name)
 
 const LIST = MERGED_ROUTES['project-list']
-const GET = MERGED_ROUTES['project-get']
+const PROJECT_GET = MERGED_ROUTES['project-get']
 const UPDATE = MERGED_ROUTES['project-update']
 const CHECK = MERGED_ROUTES['project-check']
 const INTAKE = MERGED_ROUTES['project-intake-change']
@@ -66,17 +66,17 @@ export const projectGet = mergeOperations({
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
-    row: route(GET.row),
-    overview: route(GET.overview),
-    profile: route(GET.profile),
-    record: route(GET.record),
-    intake: route(GET.intake),
-    'intake-definition': route(GET['intake-definition']),
-    'intake-needs': route(GET['intake-needs']),
-    base: route(GET.base),
-    findings: route(GET.findings),
-    'document-roles': route(GET['document-roles']),
-    brief: route(GET.brief),
+    row: route(PROJECT_GET.row),
+    overview: route(PROJECT_GET.overview),
+    profile: route(PROJECT_GET.profile),
+    record: route(PROJECT_GET.record),
+    intake: route(PROJECT_GET.intake),
+    'intake-definition': route(PROJECT_GET['intake-definition']),
+    'intake-needs': route(PROJECT_GET['intake-needs']),
+    base: route(PROJECT_GET.base),
+    findings: route(PROJECT_GET.findings),
+    'document-roles': route(PROJECT_GET['document-roles']),
+    brief: route(PROJECT_GET.brief),
   },
 })
 
