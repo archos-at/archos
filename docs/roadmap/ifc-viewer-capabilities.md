@@ -47,7 +47,7 @@ knowing what is *there*.
 | door swings on the Grundriss | `generateFloorPlan` of the door meshes with opening symbols, `Camera.projectToScreen` each frame | `plan-drawing.ts`, `plan-doors.tsx` |
 | room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
-| Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, door operations and window partitionings read from the file at load, `exportToDXF`; the PDF drawn with `pdf-lib` | `plan-export.ts`, `plan-pdf.ts`, `plan-openings.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
+| Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, door operations and window partitionings read from the file at load, `exportToDXF` with the room names as a text layer, encoded with `encodeDxfCp1252`; the PDF drawn with `pdf-lib` | `plan-export.ts`, `plan-pdf.ts`, `plan-label-spot.ts`, `plan-openings.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
 
 ## What is there and unused
 

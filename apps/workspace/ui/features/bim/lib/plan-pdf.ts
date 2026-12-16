@@ -1,5 +1,7 @@
 import type { Bounds2D, Drawing2D, Point2D } from '@ifc-lite/drawing-2d'
-import { PDFDocument, StandardFonts, rgb, type PDFPage } from 'pdf-lib'
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import type { PlanRoomLabel } from './plan-export'
+import { clearSpot, labelObstacles } from './plan-label-spot'
 
 const PAPERS = [
   { name: 'A4', widthMm: 297, heightMm: 210 },
@@ -13,6 +15,8 @@ const MARGIN_MM = 15
 const FOOTER_MM = 14
 const PT_PER_MM = 72 / 25.4
 const WEIGHT_MM = { cut: 0.5, symbol: 0.25, other: 0.18 } as const
+const ROOM_NAME_PT = 7
+const ROOM_AREA_PT = 6
 
 export interface PlanSheet {
   paper: (typeof PAPERS)[number]
@@ -50,7 +54,7 @@ export function winAnsi(text: string): string {
 }
 
 /** The Grundriss as a vector PDF at a true scale: cut walls filled and drawn heavy, everything below thin, doors with their swing. */
-export async function planPdf(drawing: Drawing2D, title: string): Promise<Uint8Array> {
+export async function planPdf(drawing: Drawing2D, title: string, rooms: readonly PlanRoomLabel[] = []): Promise<Uint8Array> {
   const sheet = planSheet(drawing.bounds)
   const document = await PDFDocument.create()
   document.setTitle(winAnsi(title))
@@ -75,6 +79,13 @@ export async function planPdf(drawing: Drawing2D, title: string): Promise<Uint8A
     for (const line of symbol.lines) stroke(page, toPage(line.start), toPage(line.end), WEIGHT_MM.symbol)
   }
   const font = await document.embedFont(StandardFonts.Helvetica)
+  const obstacles = labelObstacles(drawing)
+  const metresPerPt = sheet.scale / 1000 / PT_PER_MM
+  for (const room of rooms) {
+    const label = labelOf(font, room)
+    const size = { width: (label.width + 4) * metresPerPt, height: (label.height + 2) * metresPerPt }
+    drawLabel(page, font, toPage(clearSpot(room.at, room.span, size, obstacles)), label)
+  }
   const caption = winAnsi(`${title} · 1:${Math.round(sheet.scale)}`)
   const size = 9
   page.drawText(caption, {
@@ -86,6 +97,26 @@ export async function planPdf(drawing: Drawing2D, title: string): Promise<Uint8A
   })
   scaleBar(page, font, sheet)
   return document.save()
+}
+
+function labelOf(font: PDFFont, room: PlanRoomLabel) {
+  const rows = [
+    { text: winAnsi(room.name), size: ROOM_NAME_PT },
+    ...(room.area ? [{ text: winAnsi(room.area), size: ROOM_AREA_PT }] : []),
+  ]
+  const width = Math.max(...rows.map((row) => font.widthOfTextAtSize(row.text, row.size)))
+  const height = rows.reduce((sum, row) => sum + row.size * 1.2, 0)
+  return { rows, width, height }
+}
+
+function drawLabel(page: PDFPage, font: PDFFont, at: { x: number; y: number }, { rows, width, height }: ReturnType<typeof labelOf>): void {
+  const top = at.y + height / 2
+  page.drawRectangle({ x: at.x - width / 2 - 2, y: top - height - 1, width: width + 4, height: height + 2, color: rgb(1, 1, 1) })
+  let baseline = top
+  for (const row of rows) {
+    baseline -= row.size * 1.2
+    page.drawText(row.text, { x: at.x - font.widthOfTextAtSize(row.text, row.size) / 2, y: baseline + row.size * 0.25, size: row.size, font, color: rgb(0, 0, 0) })
+  }
 }
 
 function stroke(page: PDFPage, start: { x: number; y: number }, end: { x: number; y: number }, weightMm: number): void {
