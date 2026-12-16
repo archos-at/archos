@@ -1,10 +1,25 @@
 import { z } from 'zod'
+import { MAX_PAGE_LIMIT, pageQueryShape } from '@/lib/api/offset-page'
+
+export const folderPageShape = {
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_PAGE_LIMIT)
+    .optional()
+    .describe(`Folders per page, at most ${MAX_PAGE_LIMIT}. Without it, every folder.`),
+  cursor: pageQueryShape.cursor,
+}
+
+export const shelfFolderListQuerySchema = z.object(folderPageShape)
 
 export const folderListQuerySchema = z.object({
   counts: z
     .literal('true')
     .optional()
     .describe('Adds `documentCount` (filed directly in it) per folder.'),
+  ...folderPageShape,
 })
 
 export const createFolderSchema = z.object({

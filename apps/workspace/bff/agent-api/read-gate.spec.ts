@@ -250,6 +250,16 @@ describe('in a conversation that is the requester’s alone', () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
   })
 
+  it('admits the owner’s shelf before it reads that shelf’s folders or bin, or refuses the read', async () => {
+    for (const route of ['personal-shelf-folder-list', 'personal-shelf-folder-bin-list']) {
+      expect((await runOperation(ctx(inProduct()), ...doorCall(route))).isError, route).toBeUndefined()
+      vi.mocked(admitPersonalShelfRead).mockResolvedValueOnce(false)
+      expect(text(await runOperation(ctx(inProduct()), ...doorCall(route))), route).toBe(READ_REFUSALS.personalShelf)
+    }
+    expect(admitPersonalShelfRead).toHaveBeenCalledTimes(4)
+    expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name)).toEqual(['personal-shelf-folder-list', 'personal-shelf-folder-bin-list'])
+  })
+
   it('records each read before it runs, with the own project’s folders computed once per request', async () => {
     const principal = inProduct()
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
@@ -377,6 +387,10 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'feedback-office-report-list': "the office's product feedback to the product team, which belongs to no project",
   'office-shelf-folder-list': 'the office shelf, which belongs to no project',
   'office-shelf-folder-bin-list': 'the office shelf’s bin, which belongs to no project',
+  'personal-shelf-folder-list':
+    'the caller’s own shelf, which belongs to no project; the gate admits that shelf first (servesOwnShelf), as it does a read naming `scope: personal`',
+  'personal-shelf-folder-bin-list':
+    'the caller’s own shelf’s bin, which belongs to no project; the gate admits that shelf first (servesOwnShelf), as it does a read naming `scope: personal`',
   'document-list': SHELF_SCOPED,
   'document-summary-get': SHELF_SCOPED,
   'document-by-name-resolve': SHELF_SCOPED,
@@ -474,6 +488,13 @@ describe('outside a conversation', () => {
       vi.mocked(placesOf).mockResolvedValue([place])
       const result = await runOperation(ctx(headless()), ...doorCall('project-get', { params: { id: 'proj_b' } }))
       expect(text(result)).toBe(READ_REFUSALS.ownProjectOnly)
+      expect(callOperation).not.toHaveBeenCalled()
+    })
+
+    it('refuses a read of the person’s own shelf’s folders or bin', async () => {
+      for (const route of ['personal-shelf-folder-list', 'personal-shelf-folder-bin-list']) {
+        expect(text(await runOperation(ctx(headless()), ...doorCall(route))), route).toBe(READ_REFUSALS.ownProjectOnly)
+      }
       expect(callOperation).not.toHaveBeenCalled()
     })
 

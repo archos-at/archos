@@ -40,6 +40,11 @@ vulnerabilities:
       carry the fix (clickhouse 26.8.59.11 of 2026-12-08, rabbitmq of
       2026-12-04) are under two weeks old on 2026-12-09, and pgbouncer's
       newest build is our pin. Move those pins too before deleting this entry.
+
+      It also matches both Langfuse 4.92.0 images (glibc 2.34-290.el9_9, fixed
+      in el9_9.2; UBI 9), read from a local trivy 0.61.1 scan with this file
+      EMPTY on 2026-12-16. `deploy/pulumi/src/platform/langfuse.ts` sets no
+      OUTPUT_CHARSET either.
   - id: CVE-2026-84782
     expired_at: 2026-12-23
     statement: |
@@ -96,33 +101,11 @@ vulnerabilities:
 
   # ── Langfuse web/worker images (ADR-0044) ─────────────────────────────────
   #
-  # An npm dependency bundled INSIDE ghcr.io/langfuse/langfuse and
-  # langfuse-worker, not a package this repo references. Langfuse 4.54.0
-  # cleared the rest of this block (fast-uri, js-yaml, nanoid, sharp, undici,
-  # next, nodemailer, and the Go standard library in `usr/bin/migrate`); the
-  # entry below is the one it did not, and no release through 4.68.0 has.
-  #
-  # 4.56.0 also moved both images from node:24-alpine to UBI 9 micro. Every
-  # Alpine package finding is gone with that base, and any UBI 9 (RHEL)
-  # finding is new to this file: scan the 4.56.0 digests with the Langfuse
-  # entries removed before boxing anything against the new base.
-  #
-  # The pin moved 4.56.0 -> 4.63.0 on 2026-10-18 (see the config.ts comment),
-  # which took the three unboxed pcre2 HIGH findings with it, and 4.63.0 ->
-  # 4.68.0 on 2026-10-22 for five more that landed in the DB unboxed:
-  # @modelcontextprotocol/sdk 1.31.0 (CVE-2026-111767/111768), follow-redirects
-  # 1.16.0 (CVE-2026-111755/111756), both images, and go1.26.9 in the web
-  # image's `usr/bin/migrate` (CVE-2026-111943). 4.64.0-4.67.0 carry all five.
-  # Re-verified on 2026-10-22 by a local trivy 0.61.1 scan of the 4.63.0 and
-  # 4.68.0 digests with this file EMPTY: 4.68.0 reports only CVE-2026-40345
-  # below (sdk 1.32.0, follow-redirects 1.16.1, migrate go1.26.10), and
-  # neither digest carries CVE-2026-104850 (sdk 1.29.0; 4.63.0 already shipped
-  # 1.31.0), so that box is gone.
-  # 4.71.0 -> 4.74.0 on 2026-11-03 cleared follow-redirects 1.16.1
-  # (CVE-2026-116689, HIGH, never boxed: it kept develop's CI, and so the
-  # staging deploy, red) and dd-trace 5.109.0 (CVE-2026-116693, boxed to
-  # 2026-11-11), both images. Verified by a local trivy 0.61.1 scan of the
-  # 4.74.0 digests with this file EMPTY: only CVE-2026-40345 below remains.
+  # Packages bundled INSIDE ghcr.io/langfuse/langfuse and langfuse-worker,
+  # none of them referenced by this repo. Both images run on UBI 9 micro, so
+  # their OS findings are RHEL packages. Every box was read from a local trivy
+  # 0.61.1 scan of the pinned digests with this file EMPTY; bump the pin before
+  # boxing, as 4.92.0 did for the eight Node.js 24.22.1 entries (2026-12-16).
   #
   # Shared context: the Langfuse UI is reachable only through the Envoy
   # Gateway behind an OIDC flow gated on `platform:organizations:view` or
@@ -189,6 +172,10 @@ vulnerabilities:
       prisma/orm#30052 (open). Re-check on expiry and do not extend again
       without a newer Langfuse image read.
 
+      Langfuse 4.92.0, pinned on 2026-12-16, still carries both copies under
+      `prisma` and `app/node_modules/.pnpm`, read from a local trivy 0.61.1
+      scan of its web digest (`sha256:70d350ba…`) with this file EMPTY.
+
   - id: CVE-2026-121707
     expired_at: 2027-01-06
     statement: |
@@ -228,67 +215,10 @@ vulnerabilities:
       takes 3.22.1 (7.10.1, `latest`, pins 3.20.0); upstream issue
       prisma/orm#31125 (open). The exit is unchanged.
 
-  - id: CVE-2026-116592
-    expired_at: 2026-12-18
-    statement: |
-      undici (bundled in Node.js): cache poisoning via an intermediate redirect. Both Langfuse images (4.91.0, `sha256:89e3523e…` web,
-      `sha256:3927458c…` worker) run the UBI9 nodejs:24 module at 1:24.22.1,
-      fixed in 24.22.3. Langfuse pinned 24.22.1 on purpose (langfuse#21216):
-      Red Hat's stream names 24.22.3 RPMs that were never published to its CDN,
-      so no Langfuse release can clear this or the seven Node.js entries below
-      yet. Found by the prod promotion of develop 372b2c9a (#2159).
+      Langfuse 4.92.0, pinned on 2026-12-16, still carries effect 3.21.0 under
+      `usr/local/lib/node_modules/prisma` only, read from the same empty-file
+      scan as CVE-2026-40345.
 
-      Not reachable by a customer: the Langfuse UI sits behind the Envoy
-      Gateway's OIDC flow for platform staff, and its in-cluster API admits
-      only the pods its NetworkPolicy names (shared Langfuse context above).
-
-      Boxed seven days on the owner's decision (2026-12-01): bump both Langfuse
-      pins to a release built on Node.js >= 24.22.3 and delete these eight
-      entries; do not extend them.
-
-      Extended ten days on 2026-12-09, when the expiry of 2026-12-08 left the
-      weekly Security run red. A fixed release exists but is too young to pin:
-      Langfuse dropped its 24.22.1 pin (langfuse#21218), and 4.92.0
-      (2026-12-02) is the first release whose worker scans clean of all eight
-      (4.92.0 to 4.95.0 read by a local scan on 2026-12-09). Our pins take a
-      release once it is two weeks old, and 4.92.0 is on 2026-12-16. Move both
-      Langfuse pins to 4.92.0 or later between 2026-12-16 and this expiry,
-      scan them with these entries removed, and delete all eight.
-  - id: CVE-2026-123863
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via improper HTTP/2 handling, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123864
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: information disclosure via the HTTPS parser, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123865
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via the HTTP/2 session, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123866
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: information disclosure via a use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123872
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: client certificate authentication bypass, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123874
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via an HTTP/2 use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-126051
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via a premature socket close, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-124709
     expired_at: 2026-12-23
     statement: |
@@ -309,6 +239,14 @@ vulnerabilities:
       Alpine and Debian packages arrive with the next rebuild of each
       (Cisco-Talos/clamav-docker, cloudnative-pg/pgbouncer-containers). Move
       both pins to those rebuilds and delete these three entries.
+
+      Both ids also match both Langfuse 4.92.0 images (openssl-libs
+      1:3.5.9-1.el9_9, fixed in 3.5.10-1.el9_9; UBI 9), read from a local
+      trivy 0.61.1 scan of the new digests with this file EMPTY on
+      2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and
+      only the pods its NetworkPolicy names reach Langfuse (shared Langfuse
+      context above). Move the Langfuse pins to a release on the fixed
+      openssl-libs, at least two weeks old, before deleting these entries.
 
   - id: CVE-2026-107494
     expired_at: 2026-12-23

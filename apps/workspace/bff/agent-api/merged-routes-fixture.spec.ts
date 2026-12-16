@@ -7,15 +7,15 @@ import { resolve } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 import { MERGED_OPERATIONS } from './catalog'
-import { isShelfRoutes } from './operation'
+import { isShelfRoutes, shelvesOf } from './operation'
 
 const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/merged_routes.json')
 
-function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string | { project: string; office: string }> {
+function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string | Record<string, string>> {
   return Object.fromEntries(
     Object.entries(op.variants).map(([value, routes]) => [
       value,
-      isShelfRoutes(routes) ? { project: routes.project.name, office: routes.office.name } : routes.name,
+      isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : routes.name,
     ]),
   )
 }
