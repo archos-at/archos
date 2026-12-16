@@ -465,6 +465,7 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
           error={detail.error}
           projectId={model.projectId}
           modelFilename={shown?.filename ?? null}
+          units={shown?.summary?.units}
           sheet={{
             placement,
             collapse: {
