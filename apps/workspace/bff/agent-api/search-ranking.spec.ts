@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
@@ -9,6 +9,7 @@ import { searchOperations } from './discovery'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import type { AgentPrincipal } from './principal'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const session = {
   userId: 'user_eval',
@@ -22,6 +23,7 @@ const session = {
   featureFlags: null,
 }
 const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
 function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
@@ -47,7 +49,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['rename a document', 'document-rename'],
   ['undo deleting a document', 'document-restore'],
   ['create a task', 'task-create'],
-  ['open points of the project', 'project-annotation-list'],
   ['incoming email', 'inbound-mail-list'],
   ['file email attachment', 'inbound-mail-file'],
   ['project email address', 'inbound-mail-address-get'],
@@ -62,6 +63,146 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['ensure folder path exists', 'folder-change'],
   ['list folders of the project', 'folder-list'],
   ['list the bin of the project', 'folder-list'],
+  ['list the versions of a document', 'document-version-get'],
+  ['Versionen eines Dokuments anzeigen', 'document-version-get'],
+  ['read one version of a document', 'document-version-get'],
+  ['Stand einer Version lesen', 'document-version-get'],
+  ['read the text of a document version', 'document-version-get'],
+  ['Text einer Version lesen', 'document-version-get'],
+  ['compare two versions of a document', 'document-version-get'],
+  ['zwei Versionen vergleichen', 'document-version-get'],
+  ['start a new draft of a document', 'document-version-change'],
+  ['neuen Entwurf eines Dokuments beginnen', 'document-version-change'],
+  ['start a draft from an older version', 'document-version-change'],
+  ['alte Version wiederherstellen', 'document-version-change'],
+  ['edit the text of a draft', 'document-version-change'],
+  ['Text des Entwurfs einer Version bearbeiten', 'document-version-change'],
+  ['submit a draft for review', 'document-version-change'],
+  ['Freigabe anfordern', 'document-version-change'],
+  ['withdraw a draft from review', 'document-version-change'],
+  ['Entwurf aus der Freigabe zurückziehen', 'document-version-change'],
+  ['approve a version', 'document-version-decide'],
+  ['Version freigeben', 'document-version-decide'],
+  ['reject a version under review', 'document-version-decide'],
+  ['Version ablehnen', 'document-version-decide'],
+  ['request changes on a version', 'document-version-decide'],
+  ['Änderungen an einer Version anfordern', 'document-version-decide'],
+  ['publish a draft as the current version', 'document-version-change'],
+  ['Entwurf als aktuelle Version veröffentlichen', 'document-version-change'],
+  ['discard a draft', 'document-version-change'],
+  ['Entwurf einer Version verwerfen', 'document-version-change'],
+  ['list the revisions of a sheet', 'document-revision-get'],
+  ['Fassungen eines Plans anzeigen', 'document-revision-get'],
+  ['read one revision of a sheet as it stood', 'document-revision-get'],
+  ['eine Fassung eines Plans lesen', 'document-revision-get'],
+  ['is this the next revision of another document', 'document-revision-get'],
+  ['Frage zur neuen Fassung lesen', 'document-revision-get'],
+  ['what changed on a drawing since the last revision', 'document-revision-get'],
+  ['Änderungen seit der letzten Fassung', 'document-revision-get'],
+  ['compare a drawing visually with the older revision', 'document-revision-get'],
+  ['Plan mit alter Fassung vergleichen', 'document-revision-get'],
+  ['link a document as the next revision', 'document-revision-change'],
+  ['Fassung verknüpfen', 'document-revision-change'],
+  ['answer the revision question', 'document-revision-change'],
+  ['Frage zur Fassung beantworten', 'document-revision-change'],
+  ['align two revisions of a drawing', 'document-revision-change'],
+  ['zwei Fassungen ausrichten', 'document-revision-change'],
+  ['note changes as seen', 'document-revision-change'],
+  ['Änderungen als gesehen markieren', 'document-revision-change'],
+  ['list the annotations on a document', 'issue-get'],
+  ['Anmerkungen eines Dokuments anzeigen', 'issue-get'],
+  ['open points of the project', 'issue-get'],
+  ['offene Punkte des Projekts', 'issue-get'],
+  ['read one annotation with its thread', 'issue-get'],
+  ['Anmerkung mit Verlauf lesen', 'issue-get'],
+  ['photo on an annotation', 'issue-file-get'],
+  ['Foto einer Anmerkung ansehen', 'issue-file-get'],
+  ['viewpoint of a mark on a building model', 'issue-file-get'],
+  ['Ansicht einer Markierung im Modell', 'issue-file-get'],
+  ['picture of the view of a mark on the model', 'issue-file-get'],
+  ['Bild der Ansicht einer Modellmarkierung', 'issue-file-get'],
+  ['export the annotations of a document as PDF', 'issue-file-get'],
+  ['Anmerkungen als PDF exportieren', 'issue-file-get'],
+  ['export the open points of the project', 'issue-file-get'],
+  ['offene Punkte des Projekts exportieren', 'issue-file-get'],
+  ['download the marks on a model as BCF', 'issue-file-get'],
+  ['Markierungen als BCF herunterladen', 'issue-file-get'],
+  ['recheck open marks of an older revision', 'issue-get'],
+  ['offene Anmerkungen der alten Fassung prüfen', 'issue-get'],
+  ['which marks does a site photo show', 'issue-get'],
+  ['Baustellenfoto Prüfung lesen', 'issue-get'],
+  ['what would an answer set as an annotation', 'issue-get'],
+  ['Anmerkung aus einer Antwort entwerfen', 'issue-get'],
+  ['place an annotation on a document', 'annotation-create'],
+  ['Anmerkung setzen', 'annotation-create'],
+  ['place many annotations at once', 'issue-import'],
+  ['viele Anmerkungen auf einmal setzen', 'issue-import'],
+  ['resolve an annotation', 'issue-change'],
+  ['Anmerkung erledigen', 'issue-change'],
+  ['delete an annotation', 'issue-change'],
+  ['Anmerkung löschen', 'issue-change'],
+  ['set a finding aside', 'issue-change'],
+  ['Befund zurückstellen', 'issue-change'],
+  ['undo setting a finding aside', 'issue-change'],
+  ['Zurückstellen eines Befunds rückgängig machen', 'issue-change'],
+  ['remind whoever holds an item', 'issue-change'],
+  ['an offenen Punkt erinnern', 'issue-change'],
+  ['hand the items marked done back for checking', 'issue-change'],
+  ['erledigte Punkte zur Prüfung senden', 'issue-change'],
+  ['import a BCF file onto a model', 'issue-import'],
+  ['BCF Datei importieren', 'issue-import'],
+  ['check which open marks a site photo shows', 'issue-change'],
+  ['Baustellenfoto prüfen', 'issue-change'],
+  ['close a mark a site photo shows fixed', 'issue-change'],
+  ['Mangel laut Baustellenfoto schließen', 'issue-change'],
+  ['set an answer as an annotation', 'issue-import'],
+  ['Antwort als Anmerkung setzen', 'issue-import'],
+  ['annotation reply', 'issue-comment-change'],
+  ['Anmerkung beantworten', 'issue-comment-change'],
+  ['reword my reply', 'issue-comment-change'],
+  ['Antwort umformulieren', 'issue-comment-change'],
+  ['take back my reply', 'issue-comment-change'],
+  ['Antwort zurücknehmen', 'issue-comment-change'],
+  ['add a photo to an annotation', 'issue-comment-change'],
+  ['Foto zur Anmerkung hinzufügen', 'issue-comment-change'],
+  ['remove a photo I added', 'issue-comment-change'],
+  ['Foto entfernen', 'issue-comment-change'],
+  ['what waits for my review', 'review-get'],
+  ['was wartet auf meine Freigabe', 'review-get'],
+  ['read the review round of a drawing', 'review-get'],
+  ['Prüfrunde eines Plans lesen', 'review-get'],
+  ['meeting running on a drawing', 'review-get'],
+  ['laufende Besprechung lesen', 'review-get'],
+  ['propose sheets and people for a meeting', 'review-get'],
+  ['Besprechung vorschlagen', 'review-get'],
+  ['read the draft minutes of the meeting', 'review-get'],
+  ['Protokollentwurf lesen', 'review-get'],
+  ['read kept minutes', 'review-get'],
+  ['Protokoll lesen', 'review-get'],
+  ['download minutes as BCF', 'review-get'],
+  ['Protokoll als BCF herunterladen', 'review-get'],
+  ['list the BIM check verdicts', 'bim-check-get'],
+  ['BIM Prüfungen anzeigen', 'bim-check-get'],
+  ['export the check register as BCF', 'bim-check-get'],
+  ['Prüfregister als BCF exportieren', 'bim-check-get'],
+  ['start a review round on a drawing', 'review-change'],
+  ['Prüfrunde starten', 'review-change'],
+  ['change or close the review round', 'review-change'],
+  ['Prüfrunde schließen', 'review-change'],
+  ['give my response to a revision', 'review-change'],
+  ['Stellungnahme zur Fassung abgeben', 'review-change'],
+  ['start a meeting', 'review-change'],
+  ['Besprechung starten', 'review-change'],
+  ['end the meeting', 'review-change'],
+  ['Besprechung beenden', 'review-change'],
+  ['record what the meeting decided on an item', 'review-change'],
+  ['Beschluss der Besprechung festhalten', 'review-change'],
+  ['keep the minutes of the meeting', 'review-change'],
+  ['Protokoll speichern', 'review-change'],
+  ['confirm an OIB rule for a model', 'bim-check-change'],
+  ['OIB Regel bestätigen', 'bim-check-change'],
+  ['withdraw a confirmed OIB rule', 'bim-check-change'],
+  ['OIB Bestätigung zurückziehen', 'bim-check-change'],
   ['Projekte auflisten', 'project-list'],
   ['find projects at an address', 'project-list'],
   ['Projekte an dieser Adresse', 'project-list'],
@@ -182,6 +323,17 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Sortierung rückgängig machen', 'file-run-change'],
 ]
 
+const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
+  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
+  ['Räume eines Plans einlesen', 'drawing-change'],
+  ['keep detected rooms on the sheet', 'drawing-change'],
+  ['erkannte Räume übernehmen', 'drawing-change'],
+  ['correct a room outline', 'drawing-change'],
+  ['Raumumriss korrigieren', 'drawing-change'],
+  ['undo a room correction', 'drawing-change'],
+  ['Raumkorrektur rückgängig machen', 'drawing-change'],
+]
+
 const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
   ['other projects of the office', 'project-list'],
   ['andere Projekte des Büros', 'project-list'],
@@ -197,6 +349,14 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  describe('with the drawing-measure flag on', () => {
+    beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+    afterAll(() => vi.unstubAllEnvs())
+    it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
+      expect(topNames(query, 3, flagged)).toContain(wanted)
+    })
   })
 
   it('ranks the operation whose summary opens with the verb first among same-named ones', () => {

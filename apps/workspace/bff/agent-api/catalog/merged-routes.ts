@@ -15,6 +15,114 @@ export const MERGED_ROUTES = {
     restore: { project: 'project-folder-restore', office: 'office-shelf-folder-restore' },
     purge: { project: 'project-folder-bin-purge', office: 'office-shelf-folder-bin-purge' },
   },
+  'document-version-get': {
+    list: 'document-version-list',
+    one: 'document-version-state-get',
+    content: 'document-version-content-get',
+    diff: 'document-version-diff',
+  },
+  'document-version-change': {
+    fork: 'document-version-fork',
+    restore: 'document-version-restore',
+    edit: 'document-version-content-replace',
+    submit: 'document-version-submit',
+    withdraw: 'document-version-withdraw',
+    publish: 'document-version-publish',
+    discard: 'document-version-discard',
+  },
+  'document-version-decide': {
+    approve: 'document-version-approve',
+    reject: 'document-version-reject',
+    'request-changes': 'document-version-request-changes',
+  },
+  'document-revision-get': {
+    list: 'document-revision-list',
+    one: 'document-revision-state-get',
+    question: 'document-revision-question-get',
+    changes: 'revision-changes-get',
+    compare: 'document-revision-compare',
+  },
+  'document-revision-change': {
+    link: 'document-revision-link-set',
+    answer: 'document-revision-question-answer',
+    align: 'revision-change-align',
+    seen: 'revision-change-note',
+  },
+  'issue-get': {
+    list: 'annotation-list',
+    'project-list': 'project-annotation-list',
+    one: 'annotation-get',
+    recheck: 'annotation-recheck',
+    'site-photo-check': 'site-photo-check-get',
+    'answer-draft': 'answer-annotation-draft',
+    'unread-anchors': 'inbox-unread-anchor-list',
+  },
+  'issue-file-get': {
+    photo: 'annotation-photo-get',
+    viewpoint: 'annotation-viewpoint-get',
+    'viewpoint-snapshot': 'annotation-viewpoint-snapshot-get',
+    export: 'document-annotations-export',
+    'project-export': 'project-annotations-export',
+    bcf: 'model-marks-bcf-export',
+  },
+  'issue-change': {
+    update: 'annotation-update',
+    delete: 'annotation-delete',
+    'set-aside': 'annotation-set-aside',
+    'set-aside-undo': 'annotation-set-aside-undo',
+    remind: 'annotation-remind',
+    'send-done': 'annotation-send-done',
+    'site-photo-check': 'site-photo-check',
+    'site-photo-decide': 'site-photo-proposal-decide',
+  },
+  'issue-import': {
+    list: 'annotation-batch-create',
+    bcf: 'model-marks-bcf-import',
+    answer: 'answer-annotation-create',
+  },
+  'issue-comment-change': {
+    add: 'annotation-reply-create',
+    reword: 'annotation-reply-update',
+    'take-back': 'annotation-reply-delete',
+    'photo-add': 'annotation-photo-upload',
+    'photo-remove': 'annotation-photo-delete',
+  },
+  'review-get': {
+    queue: 'document-review-list',
+    round: 'drawing-review-get',
+    meeting: 'review-meeting-get',
+    'meeting-proposal': 'review-meeting-proposal-get',
+    'minutes-draft': 'review-minutes-draft-get',
+    minutes: 'review-minutes-get',
+    'minutes-bcf': 'review-minutes-bcf',
+  },
+  'review-change': {
+    start: 'drawing-review-start',
+    change: 'drawing-review-change',
+    respond: 'drawing-review-respond',
+    'meeting-start': 'review-meeting-start',
+    'meeting-change': 'review-meeting-change',
+    'meeting-record': 'review-meeting-record',
+    'minutes-save': 'review-minutes-save',
+  },
+  'bim-check-get': {
+    list: 'bim-check-list',
+    export: 'bim-checks-export',
+  },
+  'bim-check-change': {
+    confirm: 'bim-check-confirm',
+    withdraw: 'bim-check-withdraw',
+  },
+  'drawing-change': {
+    'rooms-read': 'document-rooms-read',
+    'rooms-keep': 'document-rooms-keep',
+    'room-correct': 'document-room-update',
+    'room-revert': 'document-room-correction-revert',
+  },
+  'drawing-calibration-change': {
+    set: 'drawing-calibration-set',
+    withdraw: 'drawing-calibration-withdraw',
+  },
   'project-list': {
     projects: 'project-list',
     'same-address': 'project-same-address-list',
@@ -125,10 +233,10 @@ export function routeNamesOf(merged: string): readonly string[] | undefined {
   return ROUTES_OF.get(merged)
 }
 
-export function routeNamesOfKey(key: string): readonly string[] | undefined {
-  return ROUTES_OF_KEY.get(key)
-}
-
 export function isVariantRoute(name: string): boolean {
   return OF_ROUTE.has(name)
+}
+
+export function routeNamesOfRow(row: string): readonly string[] {
+  return ROUTES_OF_KEY.get(row) ?? [row]
 }

@@ -30,7 +30,7 @@ export const documentRoomOperations = [
     summary: 'List the rooms read on the pages of a PDF drawing',
     description:
       'Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with ' +
-      'its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).',
+      'its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (drawing-change `act: rooms-read`).',
     method: 'GET',
     path: '/api/documents/[id]/rooms',
     params: documentParams,
@@ -76,7 +76,7 @@ export const documentRoomOperations = [
     summary: 'Correct a room’s outline on a PDF drawing',
     description:
       'Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; ' +
-      'undo with document-room-correction-revert.',
+      'undo with `act: room-revert`.',
     method: 'PATCH',
     path: '/api/documents/[id]/rooms/[roomId]',
     params: roomParams,

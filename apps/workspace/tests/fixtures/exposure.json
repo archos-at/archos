@@ -1006,17 +1006,6 @@
    "withheld": null,
    "reason": "a standing decision is the person’s own; the agent neither makes nor ends it"
   },
-  "annotation-batch-create": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
   "annotation-create": {
    "kind": "catalog",
    "domain": "review",
@@ -1027,182 +1016,6 @@
    "platform": false,
    "withheld": null,
    "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
-  "annotation-delete": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
-  "annotation-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-photo-delete": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-photo-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-photo-upload": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a photo comes from a person’s camera or disk into the item they write; the agent marks and replies with its own canvas tools, which carry none"
-  },
-  "annotation-recheck": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-remind": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-reply-create": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
-  "annotation-reply-delete": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-reply-update": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-send-done": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-set-aside": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-set-aside-undo": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-update": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
-  "document-annotations-export": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "document-measure": {
    "kind": "catalog",
@@ -1248,84 +1061,7 @@
    "withheld": null,
    "reason": null
   },
-  "document-review-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "document-revision-candidates": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-compare": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-link-set": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-question-answer": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-question-get": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -1347,40 +1083,7 @@
    "withheld": null,
    "reason": null
   },
-  "document-room-correction-revert": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them"
-  },
-  "document-room-update": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them"
-  },
   "document-rooms-export": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-rooms-keep": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -1402,150 +1105,7 @@
    "withheld": null,
    "reason": null
   },
-  "document-rooms-read": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "document-thread-ensure": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-approve": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-content-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-content-replace": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review"
-  },
-  "document-version-diff": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-discard": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work"
-  },
-  "document-version-fork": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation and held to its filing confinement, so a proposal would ask the person to confirm a step that decides nothing"
-  },
-  "document-version-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-publish": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-reject": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-request-changes": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-restore": {
    "kind": "catalog",
    "domain": "review",
    "sensitivity": null,
@@ -1567,28 +1127,6 @@
    "withheld": null,
    "reason": null
   },
-  "document-version-submit": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-version-withdraw": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": "direct",
-   "platform": false,
-   "withheld": null,
-   "reason": "The transition table lets the agent withdraw only a review it opened in the same conversation (agent_own); anything else the route refuses"
-  },
   "drawing-calibration-list": {
    "kind": "catalog",
    "domain": "review",
@@ -1599,94 +1137,6 @@
    "platform": false,
    "withheld": null,
    "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
-  },
-  "drawing-calibration-set": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
-  },
-  "drawing-calibration-withdraw": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
-  },
-  "drawing-review-change": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "drawing-review-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "drawing-review-respond": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them"
-  },
-  "drawing-review-start": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-annotation-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-annotations-export": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "quarantine-decide": {
    "kind": "catalog",
@@ -1732,171 +1182,6 @@
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
-  "review-meeting-change": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-meeting-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-meeting-proposal-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-meeting-record": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-meeting-start": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-minutes-bcf": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-minutes-draft-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-minutes-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "review-minutes-save": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "revision-change-align": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "revision-change-note": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "revision-changes-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "site-photo-check": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "site-photo-check-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "site-photo-proposal-decide": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "agent-ask-cancel": {
    "kind": "catalog",
    "domain": "conversations",
@@ -1929,28 +1214,6 @@
    "platform": false,
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
-  },
-  "answer-annotation-create": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
-  },
-  "answer-annotation-draft": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers"
   },
   "answer-feedback-list": {
    "kind": "catalog",
@@ -2486,20 +1749,6 @@
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": null
-  },
-  "inbox-unread-anchor-list": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "the unread markers the document viewer draws; screen state"
-   },
    "reason": null
   },
   "memory-note-create": {
@@ -3434,72 +2683,6 @@
    },
    "reason": null
   },
-  "annotation-viewpoint-get": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "annotation-viewpoint-snapshot-get": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bim-check-confirm": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bim-check-list": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bim-check-withdraw": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "bim-checks-export": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "bim-model-get": {
    "kind": "catalog",
    "domain": "bim",
@@ -3545,28 +2728,6 @@
    "reason": null
   },
   "diagram-file": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "model-marks-bcf-export": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "model-marks-bcf-import": {
    "kind": "catalog",
    "domain": "bim",
    "sensitivity": null,
@@ -6333,6 +5494,1073 @@
    "reason": "the intake reading’s own writes, which no person makes: it runs as a background job and reads or records a project’s setup with the job’s id, which only that run holds",
    "routes": [
     "project-intake-reading-withdraw"
+   ]
+  },
+  "document-version-get#list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-list"
+   ]
+  },
+  "document-version-get#one": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-state-get"
+   ]
+  },
+  "document-version-get#content": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-content-get"
+   ]
+  },
+  "document-version-get#diff": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-diff"
+   ]
+  },
+  "document-version-change#fork": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A fork only opens a draft, which changes nothing current and which the agent may discard again; it is stamped as made by the agent in this conversation and held to its filing confinement, so a proposal would ask the person to confirm a step that decides nothing",
+   "routes": [
+    "document-version-fork"
+   ]
+  },
+  "document-version-change#restore": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-restore"
+   ]
+  },
+  "document-version-change#edit": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "A draft is work in progress that only filing or approval makes current; the route lets the agent write only into a draft it made in the same conversation (agent_own), always over the ifMatch it read, and any other draft turns the call into a proposal, so the person decides once, on filing or review",
+   "routes": [
+    "document-version-content-replace"
+   ]
+  },
+  "document-version-change#submit": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-submit"
+   ]
+  },
+  "document-version-change#withdraw": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The transition table lets the agent withdraw only a review it opened in the same conversation (agent_own); anything else the route refuses",
+   "routes": [
+    "document-version-withdraw"
+   ]
+  },
+  "document-version-change#publish": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-publish"
+   ]
+  },
+  "document-version-change#discard": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The transition table lets the agent discard only a draft it made in the same conversation (agent_own); a proposal would ask the person to confirm the agent tidying up its own work",
+   "routes": [
+    "document-version-discard"
+   ]
+  },
+  "document-version-decide#approve": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-approve"
+   ]
+  },
+  "document-version-decide#reject": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-reject"
+   ]
+  },
+  "document-version-decide#request-changes": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-version-request-changes"
+   ]
+  },
+  "document-revision-get#list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-list"
+   ]
+  },
+  "document-revision-get#one": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-state-get"
+   ]
+  },
+  "document-revision-get#question": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-question-get"
+   ]
+  },
+  "document-revision-get#changes": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "revision-changes-get"
+   ]
+  },
+  "document-revision-get#compare": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-compare"
+   ]
+  },
+  "document-revision-change#link": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-link-set"
+   ]
+  },
+  "document-revision-change#answer": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-question-answer"
+   ]
+  },
+  "document-revision-change#align": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "revision-change-align"
+   ]
+  },
+  "document-revision-change#seen": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "revision-change-note"
+   ]
+  },
+  "issue-get#list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-list"
+   ]
+  },
+  "issue-get#project-list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-annotation-list"
+   ]
+  },
+  "issue-get#one": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-get"
+   ]
+  },
+  "issue-get#recheck": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-recheck"
+   ]
+  },
+  "issue-get#site-photo-check": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "site-photo-check-get"
+   ]
+  },
+  "issue-get#answer-draft": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers",
+   "routes": [
+    "answer-annotation-draft"
+   ]
+  },
+  "issue-get#unread-anchors": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "the unread markers the document viewer draws; screen state"
+   },
+   "reason": null,
+   "routes": [
+    "inbox-unread-anchor-list"
+   ]
+  },
+  "issue-file-get#photo": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-photo-get"
+   ]
+  },
+  "issue-file-get#viewpoint": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-viewpoint-get"
+   ]
+  },
+  "issue-file-get#viewpoint-snapshot": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-viewpoint-snapshot-get"
+   ]
+  },
+  "issue-file-get#export": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-annotations-export"
+   ]
+  },
+  "issue-file-get#project-export": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-annotations-export"
+   ]
+  },
+  "issue-file-get#bcf": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "model-marks-bcf-export"
+   ]
+  },
+  "issue-change#update": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "annotation-update"
+   ]
+  },
+  "issue-change#delete": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "annotation-delete"
+   ]
+  },
+  "issue-change#set-aside": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-set-aside"
+   ]
+  },
+  "issue-change#set-aside-undo": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-set-aside-undo"
+   ]
+  },
+  "issue-change#remind": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-remind"
+   ]
+  },
+  "issue-change#send-done": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-send-done"
+   ]
+  },
+  "issue-change#site-photo-check": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "site-photo-check"
+   ]
+  },
+  "issue-change#site-photo-decide": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "site-photo-proposal-decide"
+   ]
+  },
+  "issue-import#list": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "annotation-batch-create"
+   ]
+  },
+  "issue-import#bcf": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "model-marks-bcf-import"
+   ]
+  },
+  "issue-import#answer": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "Setting an answer as an annotation is the person’s step after reading it; the agent marks a place itself with its canvas tools while it answers",
+   "routes": [
+    "answer-annotation-create"
+   ]
+  },
+  "issue-comment-change#add": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": "direct",
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from",
+   "routes": [
+    "annotation-reply-create"
+   ]
+  },
+  "issue-comment-change#reword": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-reply-update"
+   ]
+  },
+  "issue-comment-change#take-back": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-reply-delete"
+   ]
+  },
+  "issue-comment-change#photo-add": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a photo comes from a person’s camera or disk into the item they write; the agent marks and replies with its own canvas tools, which carry none",
+   "routes": [
+    "annotation-photo-upload"
+   ]
+  },
+  "issue-comment-change#photo-remove": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "annotation-photo-delete"
+   ]
+  },
+  "review-get#queue": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-review-list"
+   ]
+  },
+  "review-get#round": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "drawing-review-get"
+   ]
+  },
+  "review-get#meeting": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-meeting-get"
+   ]
+  },
+  "review-get#meeting-proposal": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-meeting-proposal-get"
+   ]
+  },
+  "review-get#minutes-draft": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-minutes-draft-get"
+   ]
+  },
+  "review-get#minutes": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-minutes-get"
+   ]
+  },
+  "review-get#minutes-bcf": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-minutes-bcf"
+   ]
+  },
+  "review-change#start": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "drawing-review-start"
+   ]
+  },
+  "review-change#change": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "drawing-review-change"
+   ]
+  },
+  "review-change#respond": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "the person decides a proposal, or undoes a change, on its own card; the agent never decides it for them",
+   "routes": [
+    "drawing-review-respond"
+   ]
+  },
+  "review-change#meeting-start": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-meeting-start"
+   ]
+  },
+  "review-change#meeting-change": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-meeting-change"
+   ]
+  },
+  "review-change#meeting-record": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-meeting-record"
+   ]
+  },
+  "review-change#minutes-save": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "review-minutes-save"
+   ]
+  },
+  "bim-check-get#list": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-check-list"
+   ]
+  },
+  "bim-check-get#export": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-checks-export"
+   ]
+  },
+  "bim-check-change#confirm": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-check-confirm"
+   ]
+  },
+  "bim-check-change#withdraw": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "bim-check-withdraw"
+   ]
+  },
+  "drawing-change#rooms-read": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-rooms-read"
+   ]
+  },
+  "drawing-change#rooms-keep": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-rooms-keep"
+   ]
+  },
+  "drawing-change#room-correct": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person corrects a room outline they see on the sheet; the agent reports the rooms it read and never redraws one for them",
+   "routes": [
+    "document-room-update"
+   ]
+  },
+  "drawing-change#room-revert": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person undoes their own correction of a room outline; the agent never redraws or restores one for them",
+   "routes": [
+    "document-room-correction-revert"
+   ]
+  },
+  "drawing-calibration-change#set": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "routes": [
+    "drawing-calibration-set"
+   ]
+  },
+  "drawing-calibration-change#withdraw": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "routes": [
+    "drawing-calibration-withdraw"
    ]
   },
   "knowledge-search": {

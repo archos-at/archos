@@ -3,8 +3,14 @@ import { variantsOfRoutes } from '../variants'
 import { fileRunMergedOperations } from './file-run-operations'
 import { folderMergedOperations } from './folder-operations'
 import { projectMergedOperations } from './project-operations'
+import { reviewMergedOperations } from './review-operations'
 
-export const MERGED_OPERATIONS = [...fileRunMergedOperations, ...folderMergedOperations, ...projectMergedOperations] as const
+export const MERGED_OPERATIONS = [
+  ...fileRunMergedOperations,
+  ...folderMergedOperations,
+  ...projectMergedOperations,
+  ...reviewMergedOperations,
+] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]
 

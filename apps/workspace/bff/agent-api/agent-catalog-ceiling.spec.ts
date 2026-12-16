@@ -7,7 +7,7 @@ import { BACKEND_OPERATIONS } from './backend-operations'
 import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 
-const AGENT_OPERATION_CEILING = 337
+const AGENT_OPERATION_CEILING = 278
 
 const PLATFORM_OPERATION_CEILING = 78
 
@@ -38,12 +38,12 @@ const AGENT_NOUNS = [
   'ifc',
   'inbound-mail',
   'inbox',
+  'issue',
   'knowledge',
   'law',
   'mail',
   'memory',
   'mention',
-  'model-marks',
   'norm',
   'office',
   'organization',
@@ -54,7 +54,6 @@ const AGENT_NOUNS = [
   'quarantine',
   'release-note',
   'review',
-  'revision',
   'saved-search',
   'session-document',
   'sharing',

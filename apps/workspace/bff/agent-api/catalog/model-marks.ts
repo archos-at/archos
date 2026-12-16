@@ -10,7 +10,7 @@ const modelParams = z.object({
 })
 
 const markParams = modelParams.extend({
-  annotationId: z.string().describe('The id of a mark on the model, from annotation-list (anchor `view`).'),
+  annotationId: z.string().describe('The id of a mark on the model, from issue-get `view: list` (anchor `view`).'),
 })
 
 export const modelMarkOperations = [

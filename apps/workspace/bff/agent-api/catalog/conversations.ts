@@ -317,7 +317,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Draft an annotation from an answer',
     description:
-      'What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'What issue-import `from: answer` would set for one answer (messageId from conversation-message-list) on one document: ' +
       'the text (the answer’s point and its sources, naming only the document itself, building law and the web), the ' +
       'first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet ' +
       'once it is set there. Changes nothing; show it to the person to edit.',
@@ -333,7 +333,7 @@ export const conversationsOperations = [
     summary: 'Set an answer as an annotation on a document',
     description:
       'Sets one answer once as an annotation on the document’s current version, visible to everyone who may open it, and ' +
-      'returns it with its number. Omitted body and place come from answer-annotation-draft. Refused: 422 no_place or ' +
+      'returns it with its number. Omitted body and place come from issue-get `view: answer-draft`. Refused: 422 no_place or ' +
       'no_text, 409 already_set (with its id) or version_changed.',
     method: 'POST',
     path: '/api/conversations/[id]/messages/[messageId]/annotation',

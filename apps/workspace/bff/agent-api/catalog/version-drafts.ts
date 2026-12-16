@@ -9,7 +9,7 @@ import type { AgentOperation } from '../operation'
 
 const versionParams = z.object({
   id: z.string().describe('The document id, from a project document listing or workspace-search.'),
-  versionId: z.string().describe('The version id, from document-version-list.'),
+  versionId: z.string().describe('The version id, from document-version-get `view: list`.'),
 })
 
 export const versionDraftOperations = [
