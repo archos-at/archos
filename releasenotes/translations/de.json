@@ -5908,6 +5908,10 @@
     "de": "Die englische Website verwendet jetzt englische URLs, zum Beispiel /en/use-cases/ und /en/why-piloti/ statt deutscher Begriffe nach /en/. Links, die Sie zuvor gespeichert oder geteilt haben, funktionieren weiterhin und führen zur neuen Adresse."
   },
   {
+    "en": "The Grundriss and the elevations now fill the free space with a narrow margin, as a drawing fills a sheet, instead of a third of it staying empty. Opening the model and switching into an elevation frame it the same way as Einpassen, where before the switch to parallel undid the fit.",
+    "de": "Grundriss und Ansichten füllen den freien Platz jetzt mit schmalem Rand aus, wie eine Zeichnung ein Blatt ausfüllt, statt dass ein Drittel leer bleibt. Beim Öffnen des Modells und beim Wechsel zu einer Ansicht wird es nun wie mit „Einpassen“ angepasst; zuvor machte der Wechsel zu „parallel“ die Anpassung rückgängig."
+  },
+  {
     "en": "The Grundriss now shows a model's grid axes as dash-dot lines tagged at both ends. A tag whose end is off screen waits at the edge, so you always know which axis you are on.",
     "de": "Der Grundriss zeigt die Rasterachsen eines Modells jetzt als Strich-Punkt-Linien mit Markierungen an beiden Enden. Liegt ein Ende außerhalb des Bildschirms, bleibt die Markierung am Rand sichtbar, sodass Sie immer wissen, auf welcher Achse Sie sich befinden."
   },
