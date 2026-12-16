@@ -13,6 +13,8 @@ export const SEARCH_OUTPUT_SCHEMA = {
           readOnly: { type: 'boolean' },
           destructive: { type: 'boolean' },
           destructiveWhen: { type: 'string', description: 'Only these values of the discriminator are destructive; the rest are not.' },
+          codeOnly: { type: 'boolean', description: 'True when the operation runs only from code mode (script-run).' },
+          codeOnlyWhen: { type: 'string', description: 'These values of the discriminator run only from code mode (script-run).' },
         },
         required: ['name', 'summary', 'domain', 'readOnly', 'destructive'],
       },
@@ -37,6 +39,9 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     },
     field: { type: 'string', description: 'Set when the request named a field: inputSchema is that part of the input.' },
     layered: { type: 'boolean', description: 'True when inputSchema is an outline: each large field names its own describe-operation call.' },
+    tier: { type: 'string', enum: ['code'], description: 'Set when this operation or value runs only from code mode (script-run).' },
+    codeOnly: { type: 'array', items: { type: 'string' }, description: 'The discriminator values that run only from code mode (script-run).' },
+    runsFrom: { type: 'string', description: 'Where a code-mode operation or value runs.' },
   },
   required: ['name', 'domain', 'summary', 'description', 'annotations', 'sensitivity', 'inputSchema'],
 } as const

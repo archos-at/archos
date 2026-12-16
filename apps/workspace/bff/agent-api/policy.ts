@@ -12,12 +12,15 @@ import {
 import { type AgentDoor, agentWritesOf, isOnDoor, isRouteOfferedOnDoor } from './exposure'
 import {
   AGENT_DOMAINS,
+  CODE_MODE_LINE,
   type AgentDomain,
   type AgentOperation,
   type DoorOperation,
   type MergedOperation,
   type Sensitivity,
+  type VariantRoutes,
   annotationsOf,
+  isCodeTier,
   isMerged,
   routesOf,
   variantRoutesOf,
@@ -95,7 +98,8 @@ export function retiredNameRefusal(principal: AgentPrincipal, name: string): str
   const op = of && findMergedOperation(of.operation)
   if (!of || !op || !visibleVariants(principal, op).includes(of.variant)) return undefined
   const shelf = of.shelf === 'office' ? ' and `shelf: office_shelf`' : ''
-  return `"${name}" is now \`${op.name}\` with \`${op.discriminator}: ${of.variant}\`${shelf}. Call that.`
+  const code = isCodeTier(op.variants[of.variant] as VariantRoutes) ? ` ${CODE_MODE_LINE}` : ''
+  return `"${name}" is now \`${op.name}\` with \`${op.discriminator}: ${of.variant}\`${shelf}. Call that.${code}`
 }
 
 export function findVisibleRouteOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {

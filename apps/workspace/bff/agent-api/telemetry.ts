@@ -21,6 +21,7 @@ export interface McpCallContext {
   protocol?: McpProtocol
   via?: CallVia
   askPath?: AskPath
+  codeRun?: true
   proposals?: ProposalBudget
 }
 

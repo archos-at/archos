@@ -24,6 +24,7 @@ import {
   type MetaToolName,
   callOperationTool,
   catalogCallOf,
+  codeRunOf,
   describeOperation,
   inputSchemaOf,
   metaToolsFor,
@@ -114,7 +115,8 @@ function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext
   const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
   const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
   if (ask) return runAskCreate(ctx, ask, req)
-  return confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
+  const callCtx = codeRunOf(ctx, req.mcpReq._meta)
+  return confirmThenRun(callCtx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
 }
 
 function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra): void {
