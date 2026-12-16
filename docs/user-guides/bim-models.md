@@ -104,7 +104,8 @@ Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid st
 Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
 **Alle Bauteile wieder einblenden** once something is hidden, **Suchen**, **Einpassen**, and
 the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
-**Bild speichern** and **Ansicht kopieren**.
+**Bild speichern**, in the Grundriss **Grundriss als DXF speichern**, and
+**Ansicht kopieren**.
 
 In 3D a small cube at the top right turns with the model and shows where you
 look from: **Oben**, **N**, **S**, **O** and **W**. A click on a face turns the
@@ -401,6 +402,10 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   stamped to the second. The captured frame is drawn at full detail — the
   shortcuts the viewport takes to stay smooth while you orbit are switched off
   for it — so the image is complete enough to attach to a Befund.
+- **Grundriss als DXF speichern**, in the view menu of the Grundriss, draws the
+  floor you look at as a plan at the height of the cut: walls and columns cut
+  and filled, what lies below in projection. What you hid stays out. The DXF
+  is in metres on the model's own coordinates, north up, so it lands where the model sits when you reference it in a CAD drawing.
 - **Ausblenden / Isolieren**, on the card of a selected component, take that
   component out of the way or keep only it. They are different moves:
   *Ausblenden* removes the slab in front of the stair, *Isolieren* removes

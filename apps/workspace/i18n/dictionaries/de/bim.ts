@@ -419,6 +419,10 @@ export const bim: typeof en.bim = {
     projection: {
       parallel: 'Parallel',
     },
+    planExport: {
+      action: 'Grundriss als DXF speichern',
+      failed: 'Der Grundriss konnte nicht gezeichnet werden',
+    },
     capture: {
       action: 'Bild speichern',
       failed: 'Das Bild konnte nicht erstellt werden',

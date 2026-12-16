@@ -415,6 +415,10 @@ export const bim = {
     projection: {
       parallel: 'Parallel',
     },
+    planExport: {
+      action: 'Save floor plan as DXF',
+      failed: 'The floor plan could not be drawn',
+    },
     capture: {
       action: 'Save image',
       failed: 'The image could not be captured',
