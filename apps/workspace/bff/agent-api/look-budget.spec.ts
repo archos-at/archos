@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { LOOK_WINDOW_MS, lookBudgetKey, lookPeriodOf, spentOf } from './look-budget'
+import { LOOK_WINDOW_MS, lookBudgetKey, lookBudgetMetadata, lookPeriodOf, spentOf } from './look-budget'
 import type { AgentPrincipal } from './principal'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
@@ -37,5 +37,25 @@ describe('the look budget of a call', () => {
     expect(spentOf({ look_budget: { looks: 2, pages: 1, sheets: 0, regions: 1 } })).toEqual({ looks: 2, pages: 1, sheets: 0, regions: 1 })
     expect(spentOf({ look_budget: { looks: -1, pages: 'x' } })).toEqual({ looks: 0, pages: 0, sheets: 0, regions: 0 })
     expect(spentOf({ result: 'x' })).toBeUndefined()
+  })
+})
+
+describe('the look budget a door span records', () => {
+  it('names what a look used and what is left, under the span keys', () => {
+    const body = { look_budget: { looks: 3, pages: 2, sheets: 1, regions: 1, period: 'five_minutes', looks_left: 9, pages_left: 2, sheets_left: 2 } }
+    expect(lookBudgetMetadata(body)).toEqual({
+      look_period: 'five_minutes',
+      looks_used: 3,
+      looks_left: 9,
+      whole_pages_used: 2,
+      whole_pages_left: 2,
+      contact_sheets_used: 1,
+      contact_sheets_left: 2,
+      regions_viewed: 1,
+    })
+  })
+
+  it('is absent from an answer that counted no look', () => {
+    expect(lookBudgetMetadata({ result: 'x' })).toBeUndefined()
   })
 })

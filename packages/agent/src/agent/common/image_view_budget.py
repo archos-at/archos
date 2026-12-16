@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextvars
 from dataclasses import dataclass
+from typing import Any
 from typing import Literal
 
 MAX_IMAGE_VIEWS_PER_TURN = 12
@@ -105,6 +106,18 @@ def looks_spent() -> LooksSpent | None:
     return LooksSpent(
         looks=budget.used, pages=budget.overviews_used, sheets=budget.sheets_used, regions=budget.regions_viewed
     )
+
+
+def looks_left() -> dict[str, Any] | None:
+    budget = _budget_var.get()
+    if budget is None or not budget.of_a_turn:
+        return None
+    return {
+        "period": budget.period,
+        "looks_left": budget.remaining,
+        "pages_left": budget.overviews_remaining,
+        "sheets_left": budget.sheets_remaining,
+    }
 
 
 def end_image_view_budget(token: contextvars.Token) -> None:

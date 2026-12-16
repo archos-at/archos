@@ -180,10 +180,28 @@ def _metered_call(spent: LooksSpentIn | None) -> Iterator[None]:
 
 
 def _looks_spent(spent: LooksSpentIn | None) -> dict[str, Any]:
+    from agent.common.image_view_budget import looks_left
     from agent.common.image_view_budget import looks_spent
 
     now = looks_spent() if spent is not None else None
-    return {LOOK_BUDGET_KEY: asdict(now)} if now is not None else {}
+    return {LOOK_BUDGET_KEY: {**asdict(now), **(looks_left() or {})}} if now is not None else {}
+
+
+def look_budget_metadata(answer: dict[str, Any]) -> dict[str, str | int]:
+    budget = answer.get(LOOK_BUDGET_KEY)
+    if not isinstance(budget, dict):
+        return {}
+    keys = {
+        "period": "look_period",
+        "looks": "looks_used",
+        "looks_left": "looks_left",
+        "pages": "whole_pages_used",
+        "pages_left": "whole_pages_left",
+        "sheets": "contact_sheets_used",
+        "sheets_left": "contact_sheets_left",
+        "regions": "regions_viewed",
+    }
+    return {name: budget[key] for key, name in keys.items() if isinstance(budget.get(key), str | int)}
 
 
 @contextmanager
@@ -271,7 +289,11 @@ def add_internal_tool_routes(router: APIRouter) -> None:
             step_trace.observed_step(
                 f"tool.{name}",
                 trace_name=TOOL_TRACE_NAME,
-                metadata={"tool": name, "operation": call.door_operation or "unknown"},
+                metadata={
+                    "tool": name,
+                    "operation": call.door_operation or "unknown",
+                    "value": call.door_operation or "unknown",
+                },
             ) as step,
         ):
             try:
@@ -279,6 +301,7 @@ def add_internal_tool_routes(router: APIRouter) -> None:
             except HTTPException as exc:
                 _refused(step, exc)
                 raise
+            step.noted(look_budget_metadata(answer))
             if name == "law_lookup":
                 step.recorded(input=call.arguments, output=_law_lookup_outcome(answer))
             if name == "read_passage" and _record_read_passage(step, call, answer):

@@ -251,7 +251,11 @@ too, its observation `a2a.<operation>` (`agent-ask-create`, `agent-ask-get`,
 `agent-ask-cancel`); the polls a blocking call or a stream makes while it
 waits are not. A tool call on the platform door at `/api/platform/mcp`
 (ADR-0126) is the same trace, observation `mcp.<operation>`, door `platform`.
-Metadata on all: `operation`, `domain`, `door`
+Metadata on all: `operation`, `variant` (the value a merged operation ran as, `list` for `document-get`, `act: list`),
+`value` (the same as one key: `document-get#list`, or the operation itself when it has no variants, `unknown` for no
+operation; from the deploy after 2026-12-16), `outcome` (`answered` below HTTP 400, else `refused` with `problem_code`:
+the door's RFC 9457 problem code, `UNKNOWN_OPERATION`, `FORBIDDEN`, `CODE_MODE_ONLY`, the backend's own code such as
+`forbidden`, or `HTTP_<status>` when the call named none; from the same deploy), `domain`, `door`
 (`mcp`, `piloti`, `a2a` or `platform`; a trace before December 2026 also has `mode`, dropped with tools mode, ADR-0224), `decision` (`run`, `propose`,
 `refused`, `confirm` when an outside agent's destructive call was put to the person in their own chat, `declined` when they did not
 confirm it, `person_required` when it was not run because it needs the person's yes and the client cannot ask for it), `decision_source` (`elicitation`, only on the round that runs a call the person confirmed; `app`, a press on the agent's card inside the person's own assistant, an MCP App's app-only tool, from a client that declared MCP Apps; `app-unverified`, the same tool from a 2025-era client that declared nothing, ADR-0142), `status` (the route's HTTP status), `duration_ms`, `client_id`, and on the MCP doors the
@@ -264,6 +268,13 @@ Level `WARNING` for a 4xx, `ERROR` for a 5xx. Tags: `feature:agent-mcp`,
 The agent made the call, so the call sits beside the turn that asked for it; the
 user only with `TRACE_IDENTITY_ATTRIBUTES=true`. Never the input or the
 answer, except `law-lookup`: its observation holds the question and arguments as input and a compact outcome as output (`hits`, `laws` named, and for a miss its first line as `miss`, for a refusal `status` and `reason`), never a passage's text. No score.
+
+A look the door counts (`document-look`, `countsLooks` in `backend-operations.ts`) also carries the
+image budget it ran under, for every client alike: `look_period` (`turn` on a turn credential, `five_minutes`
+on a person's token, `look-budget.ts`), `looks_used` and `looks_left`, `whole_pages_used` and
+`whole_pages_left`, `contact_sheets_used` and `contact_sheets_left`, and `regions_viewed`, on the
+`mcp.document-look` observation and on its `tool.look` step. Before the deploy after 2026-12-16 the
+budget was only in the answer's text ("N looks left this turn"), so a door look's observation showed none.
 
 The BFF sends its traces (`agent-tool-call`, `source-monitor`, `mail-thread-match`,
 and the `inbound-mail-suggestion` event on a `filing-fit` trace) as OpenTelemetry
@@ -286,7 +297,8 @@ trace and span ids before it calls the backend, forwards them as a W3C
 records its `TOOL` observation under the same ids. The route
 (`apps/agent-host/src/agent_host/routes/internal_tools.py`) opens the span `tool.<tool>`
 under it (`step_trace.observed_step`), with observation metadata `tool`,
-`operation` (the door's name for it), `outcome` (`answered`, `refused` with
+`operation` (the door's name for it), `value` (the same name: a backend read has no variants, so a
+filter on `value` finds the door's observation and its step alike), `outcome` (`answered`, `refused` with
 level `WARNING` and `HTTP <status> <code>` as its status message, `failed` with
 level `ERROR`) and `duration_ms`; the `tool.law_lookup` and `tool.read_passage` spans also record the call's arguments as input and the same compact outcome as output (`step_trace.StepRecorder.recorded`); a `read_passage` call that returned no passage has `outcome` `no_passage` (level `WARNING`, its first line as status message and as `miss` in the output), so a miss no longer looks like a hit; the decisions the tool asks for
 (`decide.passages` and the like) are generations under that span, where they

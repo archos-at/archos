@@ -67,6 +67,38 @@ describe('toolCallSpan', () => {
     })
   })
 
+  it('names the value a call ran, op#variant for a merged operation, the operation itself otherwise', () => {
+    const merged = toolCallSpan({ ...call, operation: 'document-get', variant: 'list' }, ids).attributes
+    expect(merged['langfuse.observation.metadata.value']).toBe('document-get#list')
+    expect(toolCallSpan(call, ids).attributes['langfuse.observation.metadata.value']).toBe('project-rename')
+    expect(toolCallSpan({ ...call, operation: null }, ids).attributes['langfuse.observation.metadata.value']).toBe('unknown')
+  })
+
+  it('says whether the door answered or refused, and with which problem code', () => {
+    const answered = toolCallSpan({ ...call, status: 200 }, ids).attributes
+    expect(answered['langfuse.observation.metadata.outcome']).toBe('answered')
+    expect(answered).not.toHaveProperty('langfuse.observation.metadata.problem_code')
+    const refused = toolCallSpan({ ...call, decision: 'refused', status: 404, problemCode: 'UNKNOWN_OPERATION' }, ids).attributes
+    expect(refused).toMatchObject({
+      'langfuse.observation.metadata.outcome': 'refused',
+      'langfuse.observation.metadata.problem_code': 'UNKNOWN_OPERATION',
+    })
+    expect(toolCallSpan({ ...call, status: 502 }, ids).attributes['langfuse.observation.metadata.problem_code']).toBe('HTTP_502')
+  })
+
+  it('carries a counted look’s budget as metadata', () => {
+    const looks = { look_period: 'turn', looks_used: 3, looks_left: 9, whole_pages_left: 2, contact_sheets_left: 3 }
+    const attributes = toolCallSpan({ ...call, operation: 'document-look', status: 200, looks }, ids).attributes
+    expect(attributes).toMatchObject({
+      'langfuse.observation.metadata.look_period': 'turn',
+      'langfuse.observation.metadata.looks_used': 3,
+      'langfuse.observation.metadata.looks_left': 9,
+      'langfuse.observation.metadata.whole_pages_left': 2,
+      'langfuse.observation.metadata.contact_sheets_left': 3,
+    })
+    expect(toolCallSpan(call, ids).attributes).not.toHaveProperty('langfuse.observation.metadata.looks_left')
+  })
+
   it('carries the input and the compact output a door call was given, clipped, and none when it had none', () => {
     const observed = { ...call, operation: 'law-lookup', input: { question: 'Abstand?' }, output: { hits: 2, laws: ['NÖ BO 2014'] } }
     expect(toolCallSpan(observed, ids).attributes).toMatchObject({

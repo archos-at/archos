@@ -11,6 +11,8 @@ export const TOOL_CALL_TRACE_NAME = 'agent-tool-call'
 export interface ToolCallRecord {
   operation: string | null
   variant?: string | null
+  problemCode?: string
+  looks?: Readonly<Record<string, string | number>>
   domain: string | null
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
   decision: 'run' | 'propose' | 'refused' | 'confirm' | 'declined' | 'person_required'
@@ -94,10 +96,20 @@ const MAX_PAYLOAD_CHARS = 16_000
 
 const payload = (value: Record<string, unknown>): string => JSON.stringify(value).slice(0, MAX_PAYLOAD_CHARS)
 
+export const valueOf = (operation: string | null, variant?: string | null): string =>
+  operation === null ? 'unknown' : variant ? `${operation}#${variant}` : operation
+
+export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode'>): Metadata {
+  return call.status < 400 ? { outcome: 'answered' } : { outcome: 'refused', problem_code: call.problemCode ?? `HTTP_${call.status}` }
+}
+
 export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): LangfuseSpan {
   const metadata: Metadata = {
     operation: call.operation ?? 'unknown',
     ...(call.variant ? { variant: call.variant } : {}),
+    value: valueOf(call.operation, call.variant),
+    ...outcomeOf(call),
+    ...call.looks,
     domain: call.domain,
     door: call.door,
     decision: call.decision,
