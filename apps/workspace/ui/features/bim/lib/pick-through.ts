@@ -18,6 +18,17 @@ export function pickHiddenIds(
   return passed
 }
 
+export function drawHiddenIds(
+  hidden: ReadonlySet<number> | null | undefined,
+  volumes: ReadonlySet<number>,
+  isolated: ReadonlySet<number> | null | undefined,
+  shown: Iterable<number>
+): Set<number> {
+  const left = pickHiddenIds(hidden, volumes, isolated)
+  for (const id of shown) if (!hidden?.has(id)) left.delete(id)
+  return left
+}
+
 const UNDERFOOT_TYPES = new Set(['IFCSLAB', 'IFCCOVERING'])
 
 /** On the Grundriss the floor lies under every room: a hover over it would name the slab wherever the pointer goes. */

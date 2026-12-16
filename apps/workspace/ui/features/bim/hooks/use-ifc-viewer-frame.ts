@@ -7,7 +7,7 @@ import { axisOf, extentOf } from '../lib/section-axis'
 import { capStyle, selectedCapHighlight } from '../lib/plan-cut'
 import { notifyFrame } from '../lib/viewpoint-pins'
 import { notifyCameraFrame, pixelsPerMetre } from '../lib/camera-frame'
-import { pickHiddenIds, volumeIds } from '../lib/pick-through'
+import { drawHiddenIds, pickHiddenIds, volumeIds } from '../lib/pick-through'
 import type { Vec3 } from '../lib/viewpoint'
 import { interactiveFrameOptions } from '../lib/viewer-performance'
 import { FramePace, type FramePaceSummary } from '../lib/frame-pace'
@@ -58,12 +58,21 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     themeRef,
     xrayRef,
   } = viewer
-  const hiddenCopyRef = useRef<{ source: ReadonlySet<number>; copy: Set<number> } | null>(null)
-  const hiddenCopy = useCallback((): Set<number> => {
-    const source = hiddenRef.current as ReadonlySet<number>
-    if (hiddenCopyRef.current?.source !== source)
-      hiddenCopyRef.current = { source, copy: new Set(source) }
-    return hiddenCopyRef.current.copy
+  const drawnPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; selected: number | null; picked: unknown; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
+  const drawHiddenOption = useCallback((): { hiddenIds?: Set<number> } => {
+    const elements = elementsRef.current
+    const hidden = hiddenRef.current
+    const isolated = isolatedRef.current
+    const selected = selectedRef.current
+    const picked = pickedRef.current
+    const cached = drawnPastRef.current
+    if (cached?.elements !== elements || cached.hidden !== hidden || cached.isolated !== isolated || cached.selected !== selected || cached.picked !== picked) {
+      const volumes = cached?.elements === elements ? cached.volumes : volumeIds(elements)
+      const shown = [...(picked ?? []), ...(selected === null ? [] : [selected])]
+      drawnPastRef.current = { elements, hidden, isolated, selected, picked, volumes, ids: drawHiddenIds(hidden, volumes, isolated, shown) }
+    }
+    const ids = drawnPastRef.current?.ids
+    return ids && ids.size > 0 ? { hiddenIds: ids } : {}
   }, [])
   const pickedPastRef = useRef<{ elements: unknown; hidden: unknown; isolated: unknown; volumes: ReadonlySet<number>; ids: Set<number> } | null>(null)
   const hiddenPickOption = useCallback((): { hiddenIds?: Set<number> } => {
@@ -124,7 +133,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
     const box = sectionBox(renderer)
     return {
       isolatedIds: isolatedRef.current,
-      ...(hiddenRef.current && hiddenRef.current.size > 0 ? { hiddenIds: hiddenCopy() } : {}),
+      ...drawHiddenOption(),
       selectedId: selectedRef.current,
       hoverOutline:
         hoveredIdRef.current !== null && hoveredIdRef.current !== selectedRef.current
@@ -146,7 +155,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       capHighlight: section ? capHighlight(selectedRef.current, theme) : null,
       ...(box ? { clipBox: box } : {}),
     }
-  }, [capHighlight, hiddenCopy, sectionBox])
+  }, [capHighlight, drawHiddenOption, sectionBox])
 
   const frameRef = useRef<number | null>(null)
   const cameraLoopRef = useRef<number | null>(null)
