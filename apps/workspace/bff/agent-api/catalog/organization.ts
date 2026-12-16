@@ -3,7 +3,6 @@ import {
   budgetDeleteSchema,
   budgetPutSchema,
   confidentialReleaseSchema,
-  createOrgMemorySchema,
   deletedFolderContentSchema,
   downloadLogQuerySchema,
   downloadLogRetentionSchema,
@@ -18,7 +17,6 @@ import {
   zdrPutSchema,
 } from '@/lib/organizations/organization-wire'
 import { listOrganizationMemoryQuerySchema } from '@/lib/projects/project-memory-wire'
-import { agentOrganizationMemoryBodySchema } from '@/lib/projects/agent-memory-wire'
 import { decideConventionBodySchema } from '@/lib/office-conventions/office-conventions-wire'
 import { createRoleSchema, updateRoleSchema } from '@/lib/authz/role-wire'
 import { createCredentialSchema, providerModeSchema } from '@/lib/llm-credentials/credential-wire'

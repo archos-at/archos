@@ -15,12 +15,10 @@ import { createProjectSchema } from '@/lib/projects/create-project-schema'
 import { projectSiteSetBodySchema } from '@/lib/site-resolution/wire'
 import { addMemberSchema, listMembersQuerySchema } from '@/lib/projects/project-members-wire'
 import {
-  createMemorySchema,
   listMemoryQuerySchema,
   patchMemorySchema,
 } from '@/lib/projects/project-memory-wire'
 import { memoryTopicRenameSchema } from '@/lib/memory-topics/wire'
-import { agentProjectMemoryBodySchema } from '@/lib/projects/agent-memory-wire'
 import { projectPeriodSchema, projectPersonSchema } from '@/lib/projects/project-record-types'
 import {
   deleteProjectSchema,

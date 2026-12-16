@@ -14,8 +14,6 @@ import {
 } from '@/lib/inbox/inbox-wire'
 import { pushPreferencesPatchSchema } from '@/lib/inbox/push-categories'
 import {
-  agentPersonalMemoryBodySchema,
-  createPersonalMemorySchema,
   forgetPersonalMemorySchema,
   deletePersonalMemoryTopicSchema,
   listPersonalMemoryQuerySchema,
