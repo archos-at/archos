@@ -111,7 +111,7 @@ export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, 
             className={cn(
               'absolute top-0 left-0 max-w-40 rounded-sm px-1.5 py-0.5 text-center text-[11px] leading-tight shadow-xs transition-colors',
               'pointer-events-auto cursor-pointer disabled:pointer-events-none focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
-              selected ? 'bg-foreground text-background' : 'bg-background/85 text-foreground hover:bg-background'
+              selected ? 'bg-foreground text-background' : 'bg-background/85 text-foreground hover:bg-sheet-hover'
             )}
           >
             <span className="block truncate font-medium">{room.name}</span>

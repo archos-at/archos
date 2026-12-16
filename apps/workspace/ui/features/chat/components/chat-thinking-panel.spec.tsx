@@ -15,30 +15,25 @@ describe('ChatThinking', () => {
     motionPref.reduced = false
   })
 
-  describe('turn-driven autoOpen (live expands, done collapses)', () => {
+  describe('one line until the reader opens it', () => {
     const files = [{ id: 'file-1', fileName: 'plan.pdf' }]
 
-    test('a HITL wait does not force the panel open: the choice is answered in its prompt card', () => {
-      const { rerender } = render(
-        <ChatThinking steps={[createStep()]} isThinking autoOpen={false} messageFiles={files} />
-      )
-      rerender(
-        <ChatThinking steps={[createStep()]} isThinking={false} isWaiting autoOpen={false} messageFiles={files} />
-      )
+    test('a working turn, a wait and a settle all leave the panel closed', () => {
+      const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking messageFiles={files} />)
+      expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} isWaiting messageFiles={files} />)
+      expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
     })
 
-    test('a panel the reader opened is not folded or reopened by the turn', async () => {
+    test('a panel the reader opened stays open through the answer', async () => {
       const user = userEvent.setup()
-      const { rerender } = render(
-        <ChatThinking steps={[createStep()]} isThinking autoOpen={false} messageFiles={files} />
-      )
+      const { rerender } = render(<ChatThinking steps={[createStep()]} isThinking messageFiles={files} />)
       await user.click(screen.getByRole('button', { expanded: false }))
       expect(screen.getByTestId('reasoning-flow')).toBeInTheDocument()
-      rerender(<ChatThinking steps={[createStep()]} isThinking autoOpen messageFiles={files} />)
-      rerender(
-        <ChatThinking steps={[createStep()]} isThinking answering autoOpen={false} messageFiles={files} />
-      )
+      rerender(<ChatThinking steps={[createStep()]} isThinking answering messageFiles={files} />)
+      rerender(<ChatThinking steps={[createStep()]} isThinking={false} messageFiles={files} />)
       expect(screen.getByTestId('reasoning-flow')).toBeInTheDocument()
     })
   })

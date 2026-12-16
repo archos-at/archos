@@ -84,6 +84,13 @@ nothing in them says that code ran.
 | A calculation with no file | „Rechnet …“ (`calculation`) | „Berechnung · Ergebnis: Summe 92,87“, its documents under „Grundlage:“ |
 | Ready | (the file card arrives) | „Liegt als Entwurf in diesem Chat“ |
 
+The files and calculations of a turn are one step on the Herleitung's spine,
+numbered on from its searches and standing before the Basis, its node a ring
+like theirs and its name „Dateien“, „Berechnungen“ or „Dateien und
+Berechnungen“ (the `files` node of `build-graph.ts`). A turn that only made a
+file is that one step, without the question above it. It is never a block of
+its own under the graph: in 2026-12 the owner found the separate ruled section
+with its own heading read as a different product.
 Collapsed, each file is one line: „Raumbuch.xlsx erstellt · 2 Schritte“, the
 steps being the phases above; the Herleitung's header adds „1 Datei erstellt“.
 A press opens the phases (Radix Collapsible, a fade with a 4 px rise on
@@ -123,8 +130,8 @@ files. At the end the same step carries `status`, `made`, `changed`,
 `elapsed_ms`, a short `result`, and the input `documents` with their
 `document_ids`. The module's source and its stderr never leave the tool. The
 browser groups the steps by file (`ui/features/chat/lib/file-work.ts`) and
-draws them (`FileWorkList`); for a turn that only made files the graph,
-which would hold nothing but the question, stays out. Examples on
+draws them (`FileWorkList`) as the `files` step of the graph; for a turn
+that only made files the question, which would stand over nothing, stays out. Examples on
 `/dev/derivation-files` (`?variant=live`, `settled`, `failed`, `&open=1`).
 
 **Deliberately later.** Filing („Im Projekt abgelegt“) as a phase of the row:

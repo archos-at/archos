@@ -305,8 +305,6 @@ export function useChatAreaController({
   const {
     getStepsForUserMessage,
     answerHasBegun,
-    heldAnswerId,
-    renderedIdsRef,
     turnNote,
   } = useTurnStatus({
     displayableMessages,
@@ -314,8 +312,6 @@ export function useChatAreaController({
     currentUserMessageId,
     turns,
     turnLive,
-    hydratedIds,
-    prefersReducedMotion,
     failedTurnIdsRef,
     t,
   })
@@ -434,8 +430,6 @@ export function useChatAreaController({
     threadLayout,
     getStepsForUserMessage,
     answerHasBegun,
-    renderedIdsRef,
-    heldAnswerId,
     turnNote,
     handleScroll,
     anchorId,

@@ -61,12 +61,12 @@ export const technicalStep = (slot: string, detail: Record<string, unknown>): St
 export const DESKTOP_W = 680
 export const PHONE_W = 340
 
-export const framingHandles = (g: ReturnType<typeof buildGraph>): string[] =>
-  ((g.nodes.find((n) => n.id === 'framing')!.data as { sources: Array<{ id: string }> }).sources).map((h) => h.id)
-
 const isColumnId = (id: string) => /(^|-)col-\d+$/.test(id)
-export const columnToColumnEdges = (g: ReturnType<typeof buildGraph>) =>
-  g.edges.filter((e) => isColumnId(e.source) && isColumnId(e.target))
+export const columnEdges = (g: ReturnType<typeof buildGraph>) =>
+  g.edges.filter((e) => isColumnId(e.source) || isColumnId(e.target))
+
+export const spine = (g: ReturnType<typeof buildGraph>): string[][] =>
+  g.edges.map((e) => [e.source, e.target])
 
 type Slot = { type: 'card'; fan: FanCard } | { type: 'fold'; folded: FanCard[] }
 const slotsOf = (node: { data: unknown }): FanCard[] =>

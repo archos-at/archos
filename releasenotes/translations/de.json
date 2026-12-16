@@ -4744,6 +4744,10 @@
     "de": "Ein Klick in einen Raum auf einem PDF-Plan beginnt nun die Auswertung mit dem Raumstempel, z. B. „1.01 Wohnen 1“, und trägt den Namen in das Beschriftungsfeld ein. Wenn Sie ihn beibehalten, wird der Raum ohne weitere Eingabe auf dem Plan beschriftet. Der Umfang wird zentimetergenau angegeben."
   },
   {
+    "en": "One tap on „Alle Schritte aufklappen“ opens every step of the Herleitung at once, so you can read the whole derivation in one view.",
+    "de": "Ein Tipp auf „Alle Schritte aufklappen“ öffnet alle Schritte der Herleitung auf einmal, sodass Sie die gesamte Herleitung in einer Ansicht lesen können."
+  },
+  {
     "en": "Only name, function, company and period are kept for each person, and any person can be removed for good. Piloti does not use them in its answers.",
     "de": "Für jede Person werden nur Name, Funktion, Firma und Zeitraum gespeichert, und jede Person lässt sich endgültig entfernen. Piloti verwendet diese Angaben nicht in seinen Antworten."
   },
@@ -6014,6 +6018,10 @@
   {
     "en": "The Herleitung stands at its full size the moment it appears, and while the agent works, new steps and sources slide in instead of pushing the panel around.",
     "de": "Die Herleitung wird sofort in voller Größe angezeigt, und während der Agent arbeitet, gleiten neue Schritte und Quellen hinein, anstatt das Panel zu verschieben."
+  },
+  {
+    "en": "The Herleitung under an answer now stays one quiet line until you open it, and opened it reads as a single line of numbered steps from your question to the basis, each step folded to a short summary.",
+    "de": "Die Herleitung unter einer Antwort bleibt jetzt eine unauffällige einzelne Zeile, bis Sie sie öffnen. Geöffnet erscheint sie als einzeilige Folge nummerierter Schritte von Ihrer Frage zur Grundlage, wobei jeder Schritt auf eine kurze Zusammenfassung eingeklappt ist."
   },
   {
     "en": "The Herleitung under an answer stays inside its panel when the chat comes back into view or the page is captured whole. Before, its question, source cards and Grundlagen could run past the right edge and lose their last words.",
