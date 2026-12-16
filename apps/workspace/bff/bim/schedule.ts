@@ -222,6 +222,25 @@ export function buildQuantityTakeoff(
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.group.localeCompare(b.group))
 }
 
+/** One cell of a semicolon CSV as Excel in a German locale reads it, with formula injection defused. */
+export function csvCell(value: string | number | null): string {
+  if (value === null) return ''
+  const raw = typeof value === 'number' ? String(value).replace('.', ',') : String(value)
+  const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export function quantityTakeoffToCsv(
+  rows: readonly BimQuantityRow[],
+  columns: { group: string; elements: string; quantity: string },
+  notes: readonly string[] = []
+): string {
+  const lines = [[columns.group, columns.elements, columns.quantity].map(csvCell).join(';')]
+  for (const row of rows) lines.push([row.group, row.elements, round(row.value)].map(csvCell).join(';'))
+  for (const note of notes) lines.push(`${csvCell(note)};;`)
+  return lines.join('\n')
+}
+
 function withUnit(label: string, unit: string): string {
   return unit ? `${label} (${unit})` : label
 }
@@ -243,12 +262,6 @@ export function roomScheduleToCsv(
     withUnit('Höhe', schedule.units.length),
     'GlobalId',
   ]
-  const escape = (value: string | number | null): string => {
-    if (value === null) return ''
-    const raw = typeof value === 'number' ? String(value).replace('.', ',') : String(value)
-    const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
-    return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
   const lines = [header.join(';')]
   for (const storey of schedule.storeys) {
     for (const room of storey.rooms) {
@@ -263,7 +276,7 @@ export function roomScheduleToCsv(
           room.height,
           room.globalId,
         ]
-          .map(escape)
+          .map(csvCell)
           .join(';')
       )
     }
@@ -278,7 +291,7 @@ export function roomScheduleToCsv(
         '',
         '',
       ]
-        .map(escape)
+        .map(csvCell)
         .join(';')
     )
   }
@@ -307,20 +320,20 @@ export function roomScheduleToCsv(
       '',
       '',
     ]
-      .map(escape)
+      .map(csvCell)
       .join(';')
   )
 
   if (options.truncated) {
     lines.push(
-      escape(
+      csvCell(
         'Dieses Modell wurde nur teilweise eingelesen — die Summen oben sind keine Gebäudewerte.'
       ) + ';'.repeat(header.length - 1)
     )
   }
   if (written.roomsWithoutArea > 0) {
     lines.push(
-      escape(
+      csvCell(
         `Räume ohne Flächenangabe: ${written.roomsWithoutArea} — in diesen Summen nicht enthalten.`
       ) + ';'.repeat(header.length - 1)
     )

@@ -296,7 +296,9 @@ do real damage.
 
 **Massenermittlung** — one quantity (`NetSideArea`, `NetVolume`, …) summed per
 element type, optionally split by material for a Kostenschätzung. Same rule:
-each row states how many of its elements publish no value.
+each row states how many of its elements publish no value. **CSV** downloads
+the table as shown, with the quantity and unit in its header and the notes
+about missing values as its last lines.
 
 ### Revisionen
 
