@@ -1,19 +1,23 @@
 import 'server-only'
 
+import { basename } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import WebSocket from 'ws'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
+import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './discovery-results'
 import { problemFailure } from './door-problem'
-import { doorOfPrincipal, findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
+import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
+import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
+import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
 
-export const SCRIPT_RUN = 'script-run'
+export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
 
 export const SCRIPT_LIMITS = Object.freeze({
   maxSourceChars: 200_000,
@@ -24,6 +28,8 @@ export const SCRIPT_LIMITS = Object.freeze({
   maxToolResultBytes: 16 * 1024 * 1024,
 })
 
+const INLINE_MIB = SCRIPT_LIMITS.maxInlineFileBytes / (1024 * 1024)
+
 const OPEN_TIMEOUT_MS = 10_000
 const BUSY_RETRIES = 3
 const BUSY_BACKOFF_MS = 500
@@ -31,15 +37,6 @@ const RUNS_PER_PERSON = 2
 const TEXT_VALUE_CHARS = 64_000
 
 const runningFor = new Map<string, number>()
-
-export function codeRunnerUrl(): string | null {
-  const url = process.env.CODE_RUNNER_URL?.trim()
-  return url ? url : null
-}
-
-export function offersScriptRun(principal: Pick<AgentPrincipal, 'credential' | 'door'>): boolean {
-  return principal.credential !== 'turn' && doorOfPrincipal(principal) === 'office' && codeRunnerUrl() !== null
-}
 
 export function scriptToolName(operation: string): string {
   return operation.replaceAll('-', '_')
@@ -57,9 +54,14 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'operation’s JSON object, or `{ result }` for a list, a text or any other value (`(await tools.project_list({})).result`). ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
-    'its input, so running the script again repeats none of them. Files it writes under /workspace come ' +
-    'back base64 (4 MiB in all); docx, exceljs, pdf-lib, papaparse, mathjs, date-fns, jszip, vega-lite and pptxgenjs ' +
-    'can be imported. At most 50 calls and 180 s, and two runs at a time per person.',
+    'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
+    'read the office’s look first with design-system-get `view: resolved`; docx, exceljs, pdf-lib, papaparse, mathjs, ' +
+    'date-fns, jszip, vega-lite and pptxgenjs can be imported. Each file the run writes under /workspace comes back ' +
+    `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
+    `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes. structuredContent.files names each ` +
+    '(`path`, `size`, `mimeType`, and `resource` or `link`). A linked file is kept unfiled for the person: ' +
+    'document-upload `as: file` with `body.fields.stagedFileId` and `name` files it without sending it again. ' +
+    'At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -283,14 +285,80 @@ function runnerBody(body: unknown): RunnerBody {
   }
 }
 
-function inlineFiles(files: RunnerFile[]): Array<{ path: string; size: number; base64?: string }> {
-  let budget = SCRIPT_LIMITS.maxInlineFileBytes
-  return files.map((file) => {
-    if (file.base64.length > budget) return { path: file.path, size: file.size }
-    budget -= file.base64.length
-    return file
-  })
+const MEDIA_TYPES_BEYOND_UPLOADS: Readonly<Record<string, string>> = {
+  '.svg': 'image/svg+xml',
+  '.gif': 'image/gif',
+  '.zip': 'application/zip',
+  '.xml': 'application/xml',
 }
+
+export function mediaTypeOfRunFile(path: string): string {
+  const dot = path.lastIndexOf('.')
+  const extension = dot < 0 ? '' : path.slice(dot).toLowerCase()
+  return mimeTypeForFileName(path) || MEDIA_TYPES_BEYOND_UPLOADS[extension] || 'application/octet-stream'
+}
+
+const WORKSPACE_PREFIX = /^\/?workspace\//
+
+function resourceUriOf(path: string): string {
+  const segments = path.replace(WORKSPACE_PREFIX, '').split('/').filter(Boolean)
+  return `workspace://${SCRIPT_RUN}/${segments.map((segment) => segment.replace(/[^\w.-]+/g, '_')).join('/')}`
+}
+
+export interface HandedFile {
+  path: string
+  size: number
+  mimeType: string
+  resource?: string
+  link?: string
+  expiresAt?: string
+  stagedFileId?: string
+  notReturned?: string
+}
+
+type FileBlock = NonNullable<CallToolResult['content']>[number]
+
+async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[]): Promise<{ handed: HandedFile[]; blocks: FileBlock[] }> {
+  let budget = SCRIPT_LIMITS.maxInlineFileBytes
+  const handed: HandedFile[] = []
+  const blocks: FileBlock[] = []
+  for (const file of files) {
+    const shown = { path: file.path, size: file.size, mimeType: mediaTypeOfRunFile(file.path) }
+    if (file.base64.length <= budget) {
+      budget -= file.base64.length
+      const uri = resourceUriOf(file.path)
+      handed.push({ ...shown, resource: uri })
+      blocks.push({ type: 'resource', resource: { uri, mimeType: shown.mimeType, blob: file.base64 } })
+      continue
+    }
+    const name = basename(file.path) || 'file'
+    const answer = await linkRunFile(principal, { name, bytes: Buffer.from(file.base64, 'base64'), mimeType: shown.mimeType })
+    if ('refused' in answer) {
+      handed.push({ ...shown, notReturned: answer.refused })
+      continue
+    }
+    const { url, expiresAt, stagedFileId } = answer.linked
+    handed.push({ ...shown, link: url, expiresAt, stagedFileId })
+    blocks.push({
+      type: 'resource_link',
+      uri: url,
+      name,
+      mimeType: shown.mimeType,
+      description: `Download link, valid until ${expiresAt}. To keep it in a project: document-upload \`as: file\` with body.fields.stagedFileId ${stagedFileId}.`,
+    })
+  }
+  return { handed, blocks }
+}
+
+function fileLine(file: HandedFile): string {
+  if (file.resource) return `${file.path} (${file.size} bytes, ${file.mimeType}): attached as ${file.resource}`
+  if (file.link) return `${file.path} (${file.size} bytes, ${file.mimeType}): over the ${INLINE_MIB} MiB a result carries, so linked until ${file.expiresAt}; stagedFileId ${file.stagedFileId}`
+  return `${file.path} (${file.size} bytes): not returned (${file.notReturned})`
+}
+
+const NOT_RETURNED_NOTE =
+  'To get a file not returned: file it from the script with document-upload `as: file` ' +
+  '(`body.files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
 function valueText(value: unknown): string {
   const text = JSON.stringify(value) ?? 'null'
@@ -301,24 +369,23 @@ function callsText(calls: readonly ScriptCall[]): string {
   return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
 }
 
-export function scriptResult(body: RunnerBody, calls: ScriptCall[]): CallToolResult {
-  const files = inlineFiles(body.files)
-  const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files, calls, durationMs: body.durationMs }
-  const left = files.filter((file) => file.base64 === undefined).map((file) => file.path)
-  const note = left.length > 0 ? `\nOver the 4 MiB returned: ${left.join(', ')}. Write less, or file them from the script.` : ''
+export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, calls: ScriptCall[]): Promise<CallToolResult> {
+  const { handed, blocks } = await handOver(principal, body.files)
+  const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files: handed, calls, durationMs: body.durationMs }
   const failed = calls.filter((call) => !call.ok).length
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
-    `${head}${note}`,
+    head,
     `value: ${valueText(body.value)}`,
     ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
     ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
-    ...(files.length > 0 ? [`files: ${files.map((file) => `${file.path} (${file.size} bytes${file.base64 === undefined ? ', not returned' : ''})`).join(', ')}`] : []),
+    ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
+    ...(handed.some((file) => file.notReturned !== undefined) ? [NOT_RETURNED_NOTE] : []),
     ...(calls.length > 0 ? [`calls: ${callsText(calls)}`] : []),
   ]
   return {
     ...(body.status === 'ok' ? {} : { isError: true }),
-    content: [{ type: 'text', text: lines.join('\n') }],
+    content: [{ type: 'text', text: lines.join('\n') }, ...blocks],
     structuredContent: structured,
   }
 }
@@ -392,7 +459,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     }
     const body = runnerBody(answered.body)
     record(RUN_STATUS[body.status] ?? 500)
-    return scriptResult(body, calls)
+    return await scriptResult(ctx.principal, body, calls)
   } catch (error) {
     if (error instanceof RunCancelled) {
       record(499)

@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    A file an agent you connect to ARCHOS makes in a script, such as a
+    PowerPoint, Word or Excel file or a PDF, now comes back to it as the file
+    itself, not only its name and size. A file over 4 MiB comes back as a
+    download link valid for an hour, and the agent can file it into a project
+    without sending it again.
+improvements:
+  - >
+    When such an agent searches for how to make a presentation, a report or a
+    spreadsheet, the search now names the office's design system first and says
+    how to make the file in it.
