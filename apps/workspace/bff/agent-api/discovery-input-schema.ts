@@ -61,7 +61,7 @@ function branchOf(op: MergedOperation, schema: JsonSchemaNode): JsonSchemaNode {
   return { properties, ...(required.length > 0 ? { required } : {}) }
 }
 
-export const SHELF_SCHEMA = {
+const SHELF_SCHEMA = {
   type: 'string',
   minLength: 1,
   description: `Whose folders: a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf.`,

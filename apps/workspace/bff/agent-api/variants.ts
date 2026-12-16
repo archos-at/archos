@@ -31,12 +31,8 @@ export function variantKey(operation: string, variant: string): string {
   return `${operation}#${variant}`
 }
 
-export function variantValues(op: MergedOperation): string[] {
+function variantValues(op: MergedOperation): string[] {
   return Object.keys(op.variants)
-}
-
-export function variantSummary(routes: VariantRoutes): string {
-  return routes.summary
 }
 
 export function variantsOfRoutes(merged: readonly MergedOperation[]): ReadonlyMap<string, VariantOfRoute> {
