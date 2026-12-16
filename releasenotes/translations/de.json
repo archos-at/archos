@@ -5876,6 +5876,10 @@
     "de": "Die englische Website verwendet jetzt englische URLs, zum Beispiel /en/use-cases/ und /en/why-piloti/ statt deutscher Begriffe nach /en/. Links, die Sie zuvor gespeichert oder geteilt haben, funktionieren weiterhin und führen zur neuen Adresse."
   },
   {
+    "en": "The Grundriss now shows a model's grid axes as dash-dot lines tagged at both ends. A tag whose end is off screen waits at the edge, so you always know which axis you are on.",
+    "de": "Der Grundriss zeigt die Rasterachsen eines Modells jetzt als Strich-Punkt-Linien mit Markierungen an beiden Enden. Liegt ein Ende außerhalb des Bildschirms, bleibt die Markierung am Rand sichtbar, sodass Sie immer wissen, auf welcher Achse Sie sich befinden."
+  },
+  {
     "en": "The Grundriss of a model shows a north arrow that points to true north when the file states it.",
     "de": "Der Grundriss eines Modells zeigt einen Nordpfeil, der nach geografischem Norden weist, sofern die Datei dies angibt."
   },
