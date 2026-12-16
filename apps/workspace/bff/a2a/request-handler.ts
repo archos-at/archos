@@ -113,7 +113,7 @@ export class AgentA2ARequestHandler implements A2ARequestHandler {
     const startedAt = Date.now()
     const record = (status: number) =>
       recordOperationCalled(
-        { principal: this.principal, mode: null, door: 'a2a' },
+        { principal: this.principal, door: 'a2a' },
         { operation: name, domain: 'conversations', decision: 'run', status, startedAt },
       )
     try {

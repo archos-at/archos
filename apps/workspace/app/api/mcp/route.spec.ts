@@ -249,9 +249,8 @@ describe('MCP round trip as the agent', () => {
     ])
   })
 
-  it('lists one tool per operation in tools mode, chosen by the query', async () => {
-    const expected = ['project-list', 'project-member-add', 'project-delete', 'workspace-search', 'report-missing-operation']
-    expect(await toolNames(`${URL_}?mode=tools`)).toEqual(expected)
+  it('serves a client that still asks for ?mode=tools the same four meta-tools', async () => {
+    expect(await toolNames(`${URL_}?mode=tools`)).toEqual(await toolNames(URL_))
   })
 
   it('searches the catalog through tools/call', async () => {

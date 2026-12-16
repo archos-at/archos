@@ -27,7 +27,7 @@ describe('sessionSourceOf', () => {
 })
 
 describe('agent_operation_called', () => {
-  const ctx = { principal: { actor: 'external_agent', clientId: 'c', scopes: [], session: { userId: 'u', organizationId: 'o' } } as unknown as AgentPrincipal, mode: 'search' as const }
+  const ctx = { principal: { actor: 'external_agent', clientId: 'c', scopes: [], session: { userId: 'u', organizationId: 'o' } } as unknown as AgentPrincipal }
   const call = (operation: string) => recordOperationCalled(ctx, { operation, domain: 'folders', decision: 'run', status: 200, startedAt: Date.now() })
 
   test('names the merged operation and the variant a route ran as, the old name included', () => {

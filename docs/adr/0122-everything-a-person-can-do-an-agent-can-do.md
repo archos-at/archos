@@ -248,6 +248,8 @@ The server has two modes:
 - `tools`: one MCP tool per operation, with its own annotations, for clients and
   models that handle a long list.
 
+> Superseded in part by [ADR-0224](0224-retire-the-doors-tools-mode.md) (2026-12-16): tools mode is retired, and search mode is the only one.
+
 ### What deserves a tool
 
 Three layers, as in PostHog.

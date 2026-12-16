@@ -7,7 +7,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT, enforceLimit, memberSubject } from '@/lib/limits'
 import { principalOrRefusal } from './door-principal'
 import { allowedOriginHostnames } from './mcp-config'
-import { createAgentDoorHandler, resolveMode } from './mcp-server'
+import { createAgentDoorHandler } from './mcp-server'
 import { type AgentDoor, doorOfPrincipal } from './policy'
 
 async function isBatch(request: Request): Promise<boolean> {
@@ -55,7 +55,7 @@ export function mcpDoorPost(door: AgentDoor, label: string) {
       token: '',
       clientId: principal.clientId ?? 'piloti',
       scopes: principal.scopes,
-      extra: { principal, mode: resolveMode(request) },
+      extra: { principal },
     }
     return handler.fetch(request, { authInfo })
   })

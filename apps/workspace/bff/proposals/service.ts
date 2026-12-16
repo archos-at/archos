@@ -8,6 +8,7 @@ import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { findOperation } from '@/lib/agent-api/catalog'
+import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -315,6 +316,7 @@ export async function applyProposal(
   request: Request,
   options: ApplyProposalOptions = {}
 ): Promise<ProposedChangeView> {
+  requirePersonDecision('Applying a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)
@@ -347,6 +349,7 @@ export async function applyProposal(
 }
 
 export async function dismissProposal(session: AuthorizedSession, id: string): Promise<ProposedChangeView> {
+  requirePersonDecision('Dismissing a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)

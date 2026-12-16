@@ -1928,6 +1928,10 @@
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
   {
+    "en": "An agent connected to {productName} can no longer accept or dismiss a proposal on its own. Its client now has to ask you first; a client that cannot ask is told that you decide it in {productName} yourself, and nothing changes.",
+    "de": "Ein mit {productName} verbundener Agent kann einen Vorschlag nicht mehr selbst annehmen oder ablehnen. Sein Client muss Sie jetzt zuerst fragen; kann er das nicht, wird ihm mitgeteilt, dass Sie selbst in {productName} entscheiden und nichts geändert wird."
+  },
+  {
     "en": "An agent that lists a project's members now gets the people who hold a role, with the id it needs to remove one, and long memory lists come in pages.",
     "de": "Ein Agent, der die Mitglieder eines Projekts auflistet, erhält jetzt Personen mit einer Rolle samt der zum Entfernen benötigten ID; lange Listen aus dem Langzeitgedächtnis werden seitenweise ausgegeben."
   },
@@ -1954,6 +1958,10 @@
   {
     "en": "An agent you connect to ARCHOS now handles projects in five tools instead of thirty-seven: it finds, reads, changes and checks a project and runs its intake, and each change is still one step you confirm on its own. The tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, bearbeitet Projekte jetzt mit fünf statt siebenunddreißig Tools: Er findet, liest, ändert und prüft ein Projekt und führt die Projektaufnahme durch. Jede Änderung bestätigen Sie weiterhin einzeln in einem eigenen Schritt. Die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now learns, as it connects, what it can work on here, one line per area, so it looks for what you ask instead of assuming it cannot do it.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, erfährt jetzt beim Verbinden für jeden Bereich in einer eigenen Zeile, woran er hier arbeiten kann, und sucht so nach dem, was Sie anfordern, statt anzunehmen, dass er es nicht kann."
   },
   {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",

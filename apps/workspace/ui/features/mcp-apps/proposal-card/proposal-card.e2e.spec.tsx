@@ -69,7 +69,7 @@ afterEach(() => {
 
 async function connect() {
   const [doorSide, hostClientSide] = InMemoryTransport.createLinkedPair()
-  const door = buildMcpServer(outside, 'search')
+  const door = buildMcpServer(outside)
   await door.connect(doorSide)
   const client = new Client({ name: 'spec-host', version: '1.0.0' })
   await client.connect(hostClientSide)

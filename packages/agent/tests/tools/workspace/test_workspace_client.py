@@ -126,7 +126,7 @@ async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatc
     await workspace.run_call("project-get", {"params": {"id": "p1"}})
 
     (request,) = sent
-    assert request.full_url == "http://bff.test/api/mcp?mode=search"
+    assert request.full_url == "http://bff.test/api/mcp"
     assert header(request, "X-internal-token") == SECRET
     assert json.loads(request.data) == {
         "jsonrpc": "2.0",
