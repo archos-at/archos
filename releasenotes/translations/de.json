@@ -5460,6 +5460,10 @@
     "de": "Projekt-Admins können einen Ordner im Papierkorb sofort endgültig löschen. Eine rechtliche Sperre auf dem Ordner, seinem Projekt oder einem Dokument darin verhindert das."
   },
   {
+    "en": "Project documents you upload or read again are taken in again. Since the last update every one stopped with \"refused\", so search, facts and findings did not see it.",
+    "de": "Projektunterlagen, die Sie hochladen oder erneut lesen, werden erneut eingelesen. Seit dem letzten Update blieb jede einzelne mit „abgelehnt“ stehen, sodass Suche, Fakten und Erkenntnisse sie nicht erfassen konnten."
+  },
+  {
     "en": "Project mail now keeps only the text a person can see: hidden paragraphs, tracking images and invisible characters that split words or turn a file name around are left out of the mail text and its E-Mail-Verlauf. What you read in a mail is exactly what search and answers work from.",
     "de": "Projekt-Mail enthält jetzt nur noch den Text, den eine Person sehen kann: Ausgeblendete Absätze, Tracking-Bilder und unsichtbare Zeichen, die Wörter trennen oder Dateinamen verdrehen, werden aus dem Mailtext und dem E-Mail-Verlauf entfernt. Was Sie in einer Mail lesen, ist genau die Grundlage für Suche und Antworten."
   },
