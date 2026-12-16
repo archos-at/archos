@@ -208,7 +208,7 @@ describe('every other call answers one JSON body', () => {
 describe('the tasks extension (SEP-2663)', () => {
   it('is advertised on the 2026-07-28 era to an agent that may ask the in-product agent, and to nobody else', async () => {
     const offered = await modern('server/discover', {})
-    expect((last(offered.messages).result as { capabilities: { extensions?: object } }).capabilities.extensions).toEqual({
+    expect((last(offered.messages).result as { capabilities: { extensions?: object } }).capabilities.extensions).toMatchObject({
       [TASKS_EXTENSION]: {},
     })
     const own = await modern('server/discover', {}, { principal: inProduct })

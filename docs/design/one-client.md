@@ -182,7 +182,7 @@ rule. Step 2 implemented every settlement below except where a row says otherwis
 | `issue-comment-change#photo-add` | a photo comes from a person's camera | no needs, as the import rows |
 | `drawing-change#room-correct`, `drawing-change#room-revert` | a person corrects a room outline | no needs. A turn's write is a card the person accepts |
 | `task-change#create` | our agent hands work over with `task-delegate` | no needs |
-| `skill-get#search`, `skill-get#one` | our agent reads skills with `read_file` | no needs. The read gate records the read as it records `read_file` |
+| `skill-get#search`, `skill-get#one` | our agent reads skills with `read_file` | no needs. The read gate records the read as it records `read_file`. Both read every skill our agent follows, the always-on platform skills and the files beside each SKILL.md included; an outside client that loads MCP skills gets the same set natively ([the office's skills](../architecture/agent-surface.md#the-offices-skills)) |
 
 Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 
@@ -228,6 +228,11 @@ and `call_operation` through the door for `execute`. Our agent's client does not
 register `script-run`. The rule: what our agent's code mode reaches is exactly what
 `script-run` reaches for the same credential. Today `execute` also calls the
 native copies; that ends with step 4.
+
+A script reads a skill and each file beside it with `skill-get` (`file`). Our agent's
+`execute` also has the skills it was offered mounted under `/workspace/skills/`, so a format
+skill's script imports by path there; `script-run` mounts none yet, which is the one
+place a skill's script still serves our agent alone.
 
 A script on a turn credential turns each write into a proposal. Since step 2 one
 script run files at most 20 (`RUN_PROPOSAL_CAP`, `bff/agent-api/proposal-budget.ts`),

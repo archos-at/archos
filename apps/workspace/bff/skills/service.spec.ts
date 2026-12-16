@@ -31,6 +31,7 @@ vi.mock('./repository', () => ({
 vi.mock('./platform-repository', () => ({
   listPublishedRows: vi.fn(),
   listPlatformSkillManifests: vi.fn(async () => new Map()),
+  findPlatformSkillFile: vi.fn(async () => null),
 }))
 
 vi.mock('./skill-category-repository', () => ({
@@ -72,7 +73,9 @@ import {
   setCuratedSkillEnabled,
   searchSkills,
   readSkill,
+  readSkillFile,
 } from './service'
+import { serialiseSkillMd, sha256Hex } from './folder'
 
 type Session = Parameters<typeof listSkills>[0]
 
@@ -738,7 +741,7 @@ describe('skill category CRUD', () => {
   })
 })
 
-describe('searchSkills and readSkill: the office’s procedures, read by an agent', () => {
+describe('searchSkills and readSkill: the skills every agent reads, as ours follows them', () => {
   const STAIRS = makeSkill({
     id: 'skill-stairs',
     name: 'stair-check',
@@ -747,11 +750,16 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
   })
   const LETTER = makeSkill({ id: 'skill-letter', name: 'client-letter', description: 'Writes a letter to the client.', body: 'Be brief.' })
 
+  function skillMdOf(skill: { name: string; description: string; metadata: Record<string, string>; body: string }) {
+    const text = serialiseSkillMd({ name: skill.name, description: skill.description, metadata: skill.metadata }, skill.body)
+    return { text, entry: { path: 'SKILL.md', size: Buffer.byteLength(text, 'utf8'), sha256: sha256Hex(text) } }
+  }
+
   beforeEach(() => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([STAIRS, LETTER, makeSkill({ id: 'off', name: 'old-way', enabled: false })])
   })
 
-  it('ranks by the words of a task and shows the body lines that hold them, numbered', async () => {
+  it('ranks by the words of a task and shows the body lines that hold them, numbered, with the skill’s files', async () => {
     const { skills, total } = await searchSkills(session, 'riser height', 10)
     expect(total).toBe(1)
     expect(skills[0]).toEqual({
@@ -759,6 +767,8 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
       description: 'Checks stairs against OIB 4.',
       origin: 'org',
       scope: 'organization',
+      metadata: {},
+      files: [skillMdOf(STAIRS).entry],
       lines: [
         { line: 3, text: 'Measure every riser.' },
         { line: 4, text: 'Compare the riser height with OIB 4, 2.7.' },
@@ -775,28 +785,78 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
     expect(skills.map((s) => s.name)).toEqual(['client-letter', 'site-visit'])
   })
 
-  it('lists every enabled skill for an empty query, never a disabled one or an always skill, within the limit', async () => {
+  it('lists every enabled skill for an empty query, the always skills included, never a disabled one, within the limit', async () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
     const all = await searchSkills(session, '', 10)
-    expect(all.skills.map((s) => s.name)).toEqual(['client-letter', 'oib-fire-check', 'stair-check'])
+    expect(all.skills.map((s) => s.name)).toEqual(['client-letter', 'data-table-analysis', 'oib-fire-check', 'stair-check'])
     expect(all.skills.every((s) => s.lines.length === 0)).toBe(true)
     expect((await searchSkills(session, '', 1)).skills).toHaveLength(1)
   })
 
-  it('reads one skill by name, with its body, regardless of case', async () => {
+  it('finds an always skill by the words of its task, as an outside agent asks for it', async () => {
+    const { skills } = await searchSkills(session, 'analyze tables', 10)
+    expect(skills.map((s) => s.name)).toContain('data-table-analysis')
+  })
+
+  it('reads one skill by name, with its body and files, regardless of case', async () => {
     const { skill } = await readSkill(session, ' Stair-Check ')
     expect(skill).toEqual({
       name: 'stair-check',
       description: 'Checks stairs against OIB 4.',
       origin: 'org',
       scope: 'organization',
+      metadata: {},
+      files: [skillMdOf(STAIRS).entry],
       body: STAIRS.body,
     })
   })
 
-  it('answers 404 for a disabled skill, an always skill or an unknown name', async () => {
+  it('reads an always skill too, with the files the platform stores beside its SKILL.md', async () => {
+    vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValueOnce(
+      new Map([
+        [
+          'ps-machinery',
+          [
+            { path: 'SKILL.md', size: 3, sha256: 'stored', isText: true },
+            { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64), isText: true },
+          ],
+        ],
+      ]),
+    )
+    const { skill } = await readSkill(session, 'data-table-analysis')
+    expect(skill.origin).toBe('platform')
+    expect(skill.files).toEqual([
+      skillMdOf({ ...PLATFORM_SKILL, metadata: {} }).entry,
+      { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64) },
+    ])
+  })
+
+  it('reads one file of a skill: SKILL.md as served, a stored file by its path, and names what it holds on a miss', async () => {
+    expect((await readSkillFile(session, 'stair-check', 'SKILL.md')).file).toEqual({
+      skill: 'stair-check',
+      ...skillMdOf(STAIRS).entry,
+      text: skillMdOf(STAIRS).text,
+    })
+    await expect(readSkillFile(session, 'stair-check', 'scripts/x.mjs')).rejects.toThrow(/holds SKILL\.md/)
+
+    const script = new TextEncoder().encode('export default 1')
+    vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValueOnce(
+      new Map([['ps-machinery', [{ path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), isText: true }]]]),
+    )
+    vi.mocked(platformRepository.findPlatformSkillFile).mockResolvedValueOnce({
+      path: 'scripts/table.mjs',
+      content: script,
+      size: script.byteLength,
+      sha256: 'c'.repeat(64),
+      isText: true,
+    })
+    const { file } = await readSkillFile(session, 'data-table-analysis', 'scripts/table.mjs')
+    expect(file).toEqual({ skill: 'data-table-analysis', path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), text: 'export default 1' })
+    expect(platformRepository.findPlatformSkillFile).toHaveBeenCalledWith('ps-machinery', 'scripts/table.mjs')
+  })
+
+  it('answers 404 for a disabled skill or an unknown name', async () => {
     await expect(readSkill(session, 'old-way')).rejects.toBeInstanceOf(NotFoundError)
-    await expect(readSkill(session, 'data-table-analysis')).rejects.toBeInstanceOf(NotFoundError)
     await expect(readSkill(session, 'nope')).rejects.toBeInstanceOf(NotFoundError)
   })
 
@@ -804,6 +864,7 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
     vi.mocked(requireSkillsEnabled).mockReturnValue({ status: 403 } as Response)
     await expect(searchSkills(session, '', 10)).rejects.toBeInstanceOf(ForbiddenError)
     await expect(readSkill(session, 'stair-check')).rejects.toBeInstanceOf(ForbiddenError)
+    await expect(readSkillFile(session, 'stair-check', 'SKILL.md')).rejects.toBeInstanceOf(ForbiddenError)
   })
 })
 

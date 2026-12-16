@@ -35,6 +35,7 @@ import {
 } from './types'
 import { operationScorer, queryLineMatcher } from '@/lib/text/operation-search'
 import { findSkillNamed, readMetadata, skillNameFamily } from './legacy-names'
+import { SKILL_MD, decodeText, serialiseSkillMd, sha256Hex } from './folder'
 
 export type { SkillHolderScope }
 export {
@@ -257,11 +258,15 @@ export async function listInvocableSkills(
 export const SKILL_SEARCH_LINES = 3
 const SKILL_SEARCH_LINE_CHARS = 200
 
+export type SkillFileEntry = { path: string; size: number; sha256: string }
+
 export type SkillSearchHit = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
   scope: SkillHolderScope
+  metadata: Record<string, string>
+  files: SkillFileEntry[]
   lines: { line: number; text: string }[]
 }
 
@@ -277,15 +282,31 @@ function matchingLines(body: string, matches: (line: string) => boolean): SkillS
   return hits
 }
 
+async function readableSkills(session: AuthorizedSession, projectId?: string): Promise<ResolvedSkill[]> {
+  assertSkillsFeatureOn(session)
+  const reach = await reachFor(session, projectId)
+  return (await resolveAll(session.organizationId, undefined, reach)).skills
+}
+
+function skillDocumentOf(skill: ResolvedSkill): string {
+  return serialiseSkillMd({ name: skill.name, description: skill.description, metadata: skill.metadata }, skill.body)
+}
+
+function manifestOf(skill: ResolvedSkill): SkillFileEntry[] {
+  const document = skillDocumentOf(skill)
+  return [
+    { path: SKILL_MD, size: Buffer.byteLength(document, 'utf8'), sha256: sha256Hex(document) },
+    ...skill.files.filter((file) => file.path !== SKILL_MD).map(({ path, size, sha256 }) => ({ path, size, sha256 })),
+  ]
+}
+
 export async function searchSkills(
   session: AuthorizedSession,
   query: string,
   limit: number,
   projectId?: string,
 ): Promise<{ skills: SkillSearchHit[]; total: number }> {
-  assertSkillsFeatureOn(session)
-  const reach = await reachFor(session, projectId)
-  const { skills } = await resolveSelectableSkills(session.organizationId, undefined, reach)
+  const skills = await readableSkills(session, projectId)
   const searchable = skills.map((skill) => ({ skill, text: { name: skill.name, summary: skill.description, description: skill.body } }))
   const score = operationScorer(query, searchable.map((entry) => entry.text))
   const matchesLine = queryLineMatcher(query)
@@ -300,9 +321,20 @@ export async function searchSkills(
       description: skill.description,
       origin: skill.origin,
       scope: skill.scope,
+      metadata: { ...skill.metadata },
+      files: manifestOf(skill),
       lines: matchingLines(skill.body, matchesLine),
     })),
   }
+}
+
+async function findReadableSkill(session: AuthorizedSession, name: string, projectId?: string): Promise<ResolvedSkill> {
+  const skills = await readableSkills(session, projectId)
+  const wanted = name.trim().toLowerCase()
+  const skill =
+    skills.find((candidate) => candidate.name.toLowerCase() === wanted) ?? findSkillNamed(skills, wanted)
+  if (!skill) throw new NotFoundError(`Unknown skill "${name}".`)
+  return skill
 }
 
 export async function readSkill(
@@ -310,18 +342,50 @@ export async function readSkill(
   name: string,
   projectId?: string,
 ): Promise<{
-  skill: { name: string; description: string; origin: SkillOrigin | 'platform'; scope: SkillHolderScope; body: string }
-}> {
-  assertSkillsFeatureOn(session)
-  const reach = await reachFor(session, projectId)
-  const { skills } = await resolveSelectableSkills(session.organizationId, undefined, reach)
-  const wanted = name.trim().toLowerCase()
-  const skill =
-    skills.find((candidate) => candidate.name.toLowerCase() === wanted) ?? findSkillNamed(skills, wanted)
-  if (!skill) throw new NotFoundError(`Unknown skill "${name}".`)
-  return {
-    skill: { name: skill.name, description: skill.description, origin: skill.origin, scope: skill.scope, body: skill.body },
+  skill: {
+    name: string
+    description: string
+    origin: SkillOrigin | 'platform'
+    scope: SkillHolderScope
+    metadata: Record<string, string>
+    files: SkillFileEntry[]
+    body: string
   }
+}> {
+  const skill = await findReadableSkill(session, name, projectId)
+  return {
+    skill: {
+      name: skill.name,
+      description: skill.description,
+      origin: skill.origin,
+      scope: skill.scope,
+      metadata: { ...skill.metadata },
+      files: manifestOf(skill),
+      body: skill.body,
+    },
+  }
+}
+
+export type SkillFileRead = SkillFileEntry & { skill: string } & ({ text: string } | { base64: string })
+
+export async function readSkillFile(
+  session: AuthorizedSession,
+  name: string,
+  path: string,
+  projectId?: string,
+): Promise<{ file: SkillFileRead }> {
+  const skill = await findReadableSkill(session, name, projectId)
+  const entry = manifestOf(skill).find((file) => file.path === path)
+  if (!entry) {
+    const held = manifestOf(skill).map((file) => file.path).join(', ')
+    throw new NotFoundError(`The skill ${skill.name} holds no file "${path}"; it holds ${held}.`)
+  }
+  if (path === SKILL_MD) return { file: { skill: skill.name, ...entry, text: skillDocumentOf(skill) } }
+  const stored = skill.id ? await platformRepository.findPlatformSkillFile(skill.id, path) : null
+  if (!stored) throw new NotFoundError(`The file "${path}" of ${skill.name} changed while it was read; read the skill again.`)
+  const text = stored.isText ? decodeText(stored.content) : null
+  const read = { skill: skill.name, path: stored.path, size: stored.size, sha256: stored.sha256 }
+  return { file: text !== null ? { ...read, text } : { ...read, base64: Buffer.from(stored.content).toString('base64') } }
 }
 
 export async function createSkill(

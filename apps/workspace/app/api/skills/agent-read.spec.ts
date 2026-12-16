@@ -12,13 +12,13 @@ import { callOperation, type OperationInput } from '@/lib/agent-api/dispatch'
 import { visibleRoute } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 
-vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn() }))
+vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn(), readSkillFile: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
   requireSkillsEnabled: () => null,
 }))
 
-import { searchSkills } from '@/lib/skills/service'
+import { readSkill, readSkillFile, searchSkills } from '@/lib/skills/service'
 
 const session = {
   userId: 'user-1',
@@ -84,5 +84,21 @@ describe('skill-search', () => {
     expect(searchSkills).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'Stiegen prüfen', 5, undefined)
     await callOperation(operation('skill-search'), {}, session)
     expect(searchSkills).toHaveBeenLastCalledWith(expect.anything(), '', 10, undefined)
+  })
+})
+
+describe('skill-get', () => {
+  it('reads the skill, or with `file` one file beside its SKILL.md, for the same reach', async () => {
+    vi.mocked(readSkill).mockResolvedValue({
+      skill: { name: 'pptx', description: 'd', origin: 'platform', scope: 'platform', metadata: {}, files: [], body: 'b' },
+    })
+    vi.mocked(readSkillFile).mockResolvedValue({
+      file: { skill: 'pptx', path: 'scripts/deck.mjs', size: 1, sha256: 'a'.repeat(64), text: 'x' },
+    })
+    expect((await callOperation(operation('skill-get'), { params: { name: 'pptx' } }, session)).status).toBe(200)
+    expect(readSkill).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'pptx', undefined)
+    const file = await callOperation(operation('skill-get'), { params: { name: 'pptx' }, query: { file: 'scripts/deck.mjs' } }, session)
+    expect(file.status).toBe(200)
+    expect(readSkillFile).toHaveBeenCalledWith(expect.anything(), 'pptx', 'scripts/deck.mjs', undefined)
   })
 })
