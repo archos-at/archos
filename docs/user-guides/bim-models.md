@@ -401,6 +401,10 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   anything that is not a floor selects it as usual. Walls, railings and
   furniture stop you, and you slide along them; doors, openings and rooms let
   you through, and stairs and ramps carry you up and down.
+  While you stand, the corner shows the storey you are on as a small plan,
+  north up, with you as a dot and a cone for where you look; it redraws when
+  stairs take you a storey up or down. Click a spot on it to go there on the
+  same storey, still looking the same way.
   **Esc** or **Begehen** again glides back to where you started, with the cut
   as it was; switching to the Grundriss ends the walk too.
 - **Bild speichern** saves what is on screen as a PNG, named for the model and

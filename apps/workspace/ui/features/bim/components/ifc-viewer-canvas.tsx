@@ -9,6 +9,7 @@ import {
 import { IfcViewerCanvasView } from './ifc-viewer-canvas-view'
 import { useViewpointBridge } from './use-viewpoint-bridge'
 import { ViewCube } from './view-cube'
+import { WalkMap } from './walk-map'
 import { PlanScaleBar } from './plan-scale-bar'
 import { PlanNorthArrow } from './plan-north-arrow'
 import { PlanAxes } from './plan-axes'
@@ -50,7 +51,17 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], p
             {props.orthographic && !props.walking ? (
               <ElevationMarks canvasRef={controller.canvasRef} rendererRef={controller.rendererRef} levels={levels} axes={controller.axes} />
             ) : null}
-            {onCubeView && !props.compact ? <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} /> : null}
+            {props.walking && controller.standing && !props.compact ? (
+              <WalkMap
+                canvasRef={controller.canvasRef}
+                rendererRef={controller.rendererRef}
+                openingsRef={controller.openingsRef}
+                hidden={props.hiddenExpressIds}
+                onStand={controller.standAtPlan}
+              />
+            ) : onCubeView && !props.compact ? (
+              <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} />
+            ) : null}
           </>
         )
       }

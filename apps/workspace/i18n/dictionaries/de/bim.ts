@@ -442,6 +442,7 @@ export const bim: typeof en.bim = {
       start: 'Auf einen Boden klicken, um dort zu stehen',
       startTouch: 'Auf einen Boden tippen, um dort zu stehen',
       standing: 'Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet',
+      map: 'Lageplan des Geschoßes · klicken, um dorthin zu gehen',
     },
     measure: {
       toggle: 'Messen',

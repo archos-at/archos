@@ -438,6 +438,7 @@ export const bim = {
       start: 'Click a floor to stand there',
       startTouch: 'Tap a floor to stand there',
       standing: 'Drag to look around · W A S D to walk · Esc ends',
+      map: 'Map of the storey · click to walk there',
     },
     measure: {
       toggle: 'Measure',
