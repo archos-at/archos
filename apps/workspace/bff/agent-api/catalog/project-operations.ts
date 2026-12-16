@@ -90,7 +90,7 @@ export const projectUpdate = mergeOperations({
     'One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and ' +
     'confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and ' +
     '`endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null ' +
-    'clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; ' +
+    'clears; the end comes from closing); `site` takes an `addressId` from knowledge-get `view: site`, or a typed address; ' +
     '`profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact ' +
     '(project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes ' +
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +

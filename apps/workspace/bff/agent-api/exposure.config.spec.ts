@@ -93,7 +93,7 @@ describe('the exposure config', () => {
   it('keeps a held mail’s text and bytes from the agent, and evidence off every door (ADR-0137, D22)', () => {
     for (const name of ['inbound-mail-text-get', 'inbound-mail-part-content-get']) expect(entry(name), name).toMatchObject(externalOnly(HELD_MAIL))
     const evidence = Object.entries(entries).filter(([, exposure]) => exposure.withheld?.category === 'evidence').map(([name]) => name)
-    expect(evidence).toContain('inbound-mail-original-get')
+    expect(evidence).toContain('mail-get#held-original')
     for (const op of AGENT_OPERATIONS.filter((candidate) => /\/original$/.test(candidate.path))) {
       expect(entry(op.name).withheld?.category, op.name).toBe('evidence')
     }

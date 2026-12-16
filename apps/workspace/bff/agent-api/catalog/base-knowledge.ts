@@ -100,7 +100,7 @@ export const baseKnowledgeOperations = [
     method: 'POST',
     path: '/api/base-knowledge/upload',
     body: uploadBodySchemaWith({
-      folderId: z.string().optional().describe('From base-knowledge-folder-list; omit for the base-knowledge root folder.'),
+      folderId: z.string().optional().describe('From base-knowledge-get `view: folders`; omit for the base-knowledge root folder.'),
     }),
     bodyEncoding: 'multipart',
     load: () => import('@/app/api/base-knowledge/upload/route'),
@@ -139,7 +139,7 @@ export const baseKnowledgeOperations = [
   {
     name: 'base-knowledge-settle',
     domain: 'knowledge',
-    summary: 'Confirm or drop the proposals of base-knowledge-recognize',
+    summary: 'Confirm or drop the proposals of norm-sort `act: recognize`',
     description:
       'Per proposal: confirm into its topic folder (`topicId`; a new edition goes to its work’s folder), delete a ' +
       'duplicate, or `notNorm` to leave an ordinary file where it lies. ' +
@@ -194,7 +194,7 @@ export const baseKnowledgeOperations = [
     summary: 'Check, move or remove many base-knowledge entries at once',
     description:
       'One action over up to 50 entries: `check` records a check with its result, `move` files them into a folder ' +
-      'from base-knowledge-folder-list, `remove` deletes them and their documents. Answers one result per entry; a ' +
+      'from base-knowledge-get `view: folders`, `remove` deletes them and their documents. Answers one result per entry; a ' +
       'refused entry does not stop the others. Needs org:office_shelf:manage.',
     method: 'POST',
     path: '/api/base-knowledge/bulk',

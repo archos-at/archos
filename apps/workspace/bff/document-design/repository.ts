@@ -25,7 +25,7 @@ export interface DesignSystemWrite {
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
 
-const ALREADY_HELD = 'This office or project already has a design system; change that one with design-system-update.'
+const ALREADY_HELD = 'This office or project already has a design system; change that one with design-system-change `act: update`.'
 
 function fileRows(organizationId: string, designSystemId: string, files: StoredFiles) {
   return [...files].map(([path, content]) => ({

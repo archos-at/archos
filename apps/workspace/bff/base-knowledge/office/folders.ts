@@ -45,7 +45,7 @@ export async function createBaseKnowledgeFolder(session: AuthorizedSession, body
   if (!canManageOfficeShelf(session)) throw new ForbiddenError()
   const parentId = body.parentId ?? (await standardsRoot(session.organizationId)).id
   if (body.parentId && !(await isStandardsFolder(session, body.parentId))) {
-    throw new UnprocessableError('parentId is not a base-knowledge folder; take one from base-knowledge-folder-list.')
+    throw new UnprocessableError('parentId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`.')
   }
   const created = await createOfficeShelfFolder(session, { parentId, name: body.name, description: body.description ?? null })
   if (!created.ok) throw new UnprocessableError(created.error)

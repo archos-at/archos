@@ -1,7 +1,8 @@
 # Agent catalog consolidation: 460 office operations into 66
 
-**Status:** PRs 1, 2, 4, 5 and 6 of 9 built (the variant mechanism, folders, file runs, projects and
-intake, review, conversations, people, memory, tasks and skills). ADR-0223 decides the rule; this is the
+**Status:** PRs 1, 2, 4, 5, 6 and 7 of 9 built (the variant mechanism, folders, file runs, projects and
+intake, review, conversations, people, memory, tasks and skills, mail, knowledge, base knowledge, the
+organization, design systems and preferences). ADR-0223 decides the rule; this is the
 target and the order of work.
 **Related:** `apps/workspace/bff/agent-api/variants.ts`,
 `apps/workspace/bff/agent-api/catalog/folder-operations.ts`,
@@ -197,7 +198,7 @@ from an outside agent except browser plumbing and the intake job's own writes.
 | 4 | Projects and intake: `project-*`, `project-intake-change` | 37 |
 | 5 | Review: versions, revisions, `issue-*`, `review-*`, `bim-check-*`, `drawing-*`; pinned `annotation_create` stays its own operation (16 merged operations and 1 route) | 77 |
 | 6 | Conversations, feedback, ask, proposals, people, assignment, inbox, memory, tasks, skills, `bim-model-get`, `bim-model-query`; pinned `conversation_draft_file`, MCP App buttons. Built: 110 routes as 20 operations (`memory-change` split in two, `inbox-change` off the door while all its acts are withheld, `bim-model-query` unchanged); ceiling 278 → 198 | 112 |
-| 7 | Mail, knowledge, base knowledge, organization, design systems, preferences; offer the withheld ones | 108 |
+| 7 | Mail, knowledge, base knowledge, organization, design systems, preferences; offer the withheld ones. Built: 106 routes as 15 operations (`base-knowledge-decide` split from `base-knowledge-change` for the person's own statements, `confirm`, `licence` and `report`, so each stays under the tools-mode size cap; `organization-settings-get` off the door while all its views are withheld; `knowledge-search` and `law-lookup` wait for the backend variant kind of PR 3); exposure unchanged, the withheld ones still withheld; ceiling 198 → 140 | 108 |
 | 8 | The sensitive trio | 29 |
 | 9 | Move the Python callers, UI labels, door prompts, platform prompt and docs to the new names; scan stored skills; golden run | — |
 
