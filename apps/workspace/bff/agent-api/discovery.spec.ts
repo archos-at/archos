@@ -826,6 +826,40 @@ describe('the Python agent’s read tools', () => {
 
       expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3].looks).toBeUndefined()
     })
+
+    it('records the look budget the backend answers on the door span, for every client', async () => {
+      const budget = { looks: 2, pages: 1, sheets: 0, regions: 0, period: 'hour', looks_left: 10, pages_left: 3, sheets_left: 3 }
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'page', looks: [], look_budget: budget } })
+
+      await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
+
+      expect(recordOperationCalled).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          operation: 'document-look',
+          status: 200,
+          looks: expect.objectContaining({ look_period: 'hour', looks_used: 2, looks_left: 10, whole_pages_left: 3, contact_sheets_left: 3 }),
+        }),
+      )
+    })
+
+    it('records the backend’s problem code when it refuses a look', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 403, ok: false, body: { error: 'You cannot use this project', code: 'forbidden' } })
+
+      await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
+
+      expect(recordOperationCalled).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 403, problemCode: 'forbidden' }))
+      expect(vi.mocked(recordOperationCalled).mock.calls.at(-1)?.[1]).not.toHaveProperty('looks')
+    })
+  })
+
+  it('records an unknown operation’s refusal with its problem code', async () => {
+    await callOperationTool(ctx(person), { name: 'no-such-operation', input: {} })
+
+    expect(recordOperationCalled).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ decision: 'refused', status: 404, problemCode: 'UNKNOWN_OPERATION' }),
+    )
   })
 
   describe('passage-read, which quotes a document and answers its sources as law-lookup does', () => {

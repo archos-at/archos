@@ -61,6 +61,8 @@ export function recordOperationCalled(
     trace?: DoorCallTrace
     input?: Record<string, unknown>
     output?: Record<string, unknown>
+    problemCode?: string
+    looks?: Readonly<Record<string, string | number>>
   },
 ): void {
   const { principal } = ctx
@@ -71,6 +73,8 @@ export function recordOperationCalled(
   void recordToolCallTrace({
     operation,
     variant,
+    ...(call.problemCode ? { problemCode: call.problemCode } : {}),
+    ...(call.looks ? { looks: call.looks } : {}),
     domain: call.domain,
     door: callDoorOf(ctx),
     decision: call.decision,
