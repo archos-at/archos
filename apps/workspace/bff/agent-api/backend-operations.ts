@@ -428,6 +428,16 @@ function forwardedHeaders({ envelope, decision }: SignedTurn): Record<string, st
   }
 }
 
+function otherProjectRefusal(name: string, own: string | null): OperationResult {
+  return refusal(
+    403,
+    'other_project',
+    own
+      ? `${name} reads only this conversation's project (${own}) inside the conversation. Leave projectId out, or ask in that project.`
+      : `${name} reads no project inside this conversation, which belongs to none. Ask in the project's own conversation.`,
+  )
+}
+
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
@@ -437,7 +447,10 @@ export async function callBackendOperation(
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
 
-  const projectId = options.projectId?.trim() || undefined
+  const named = options.projectId?.trim() || undefined
+  const turn = options.turn
+  if (turn && named && named !== (turn.projectId ?? undefined)) return otherProjectRefusal(op.name, turn.projectId)
+  const projectId = named ?? turn?.projectId ?? undefined
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
   if (op.needsProject && !projectId && !baseOnly) {
     return refusal(
@@ -464,8 +477,7 @@ export async function callBackendOperation(
   try {
     envelope = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      const turn = options.turn
-      if (turn && (turn.projectId ?? undefined) === projectId) return forwardedHeaders(turn.signed)
+      if (turn) return forwardedHeaders(turn.signed)
       return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
     })
   } catch (error) {
