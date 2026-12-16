@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
+import { findBackendOperation } from '@/lib/agent-api/backend-operations'
 import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf } from '@/lib/agent-api/operation'
 import exposure from '../../../../tests/fixtures/exposure.json'
@@ -36,7 +37,7 @@ const round = (...actions: StoredAction[]): WorkRound => ({
 
 describe('the wording of a workspace operation', () => {
   test.each(Object.keys(OPERATION_WORDING))('%s is an operation of the catalog', (name) => {
-    expect((findOperation(name) ?? findDoorOperation(name))?.name).toBe(name)
+    expect((findOperation(name) ?? findDoorOperation(name) ?? findBackendOperation(name))?.name).toBe(name)
   })
 
   test.each(['de', 'en'] as const)('%s has words for every operation it names', (locale) => {

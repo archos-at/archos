@@ -7,7 +7,9 @@ import logging
 import re
 import urllib.parse
 from collections.abc import Iterable
+from collections.abc import Iterator
 from collections.abc import Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
@@ -201,6 +203,16 @@ def note_collections_read(collections: Iterable[str | None]) -> None:
     if reads is None:
         return
     reads.update(name for name in collections if isinstance(name, str) and name)
+
+
+@contextmanager
+def collecting_collections_read() -> Iterator[set[str]]:
+    reads: set[str] = set()
+    token = _call_reads.set(reads)
+    try:
+        yield reads
+    finally:
+        _call_reads.reset(token)
 
 
 async def report_collections_read(request: Any, execute: Any) -> Any:

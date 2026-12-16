@@ -148,11 +148,32 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections'] as const
+
+export function recordsOf(op: BackendOperation, body: unknown): Record<string, unknown> | undefined {
+  if (!op.answersWithRecords || !isRecord(body)) return undefined
+  return Object.fromEntries(RECORD_KEYS.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]])))
+}
+
+function withRecords(op: BackendOperation, value: unknown, records: Record<string, unknown>): CallToolResult {
+  const hint = narrowingHint(op)
+  if (!Array.isArray(value)) {
+    const { text, truncated } = renderText(value, hint)
+    return { content: [{ type: 'text', text }], structuredContent: truncated ? records : { result: value, ...records } }
+  }
+  const content = toMcpContent(value).map((block) =>
+    block.type === 'text' ? { type: 'text' as const, text: renderText(block.text, hint).text } : block,
+  )
+  return { content, structuredContent: records }
+}
+
 export function fromBackendResult(op: BackendOperation, result: OperationResult): CallToolResult {
   const hint = narrowingHint(op)
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
   const value = isRecord(result.body) && 'result' in result.body ? result.body.result : result.body
+  const records = recordsOf(op, result.body)
+  if (records) return withRecords(op, value, records)
   const sources = sourcesOf(op, result.body)
   if (sources && typeof value === 'string') {
     const { text, truncated } = renderText(value, hint)
