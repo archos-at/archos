@@ -243,22 +243,6 @@ export const projectsOperations = [
     load: () => import('@/app/api/projects/[id]/memory/route'),
   },
   {
-    name: 'project-memory-create',
-    domain: 'projects',
-    summary: 'Add a memory item',
-    description:
-      'Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. ' +
-      'Answers `{ item }` with its id. Needs project:memory:write. Check memory-get `scope: project` first so you do not repeat an item. ' +
-      'A note about the person asking goes to personal-memory-change `act: create`, a convention for every project to `act: organization-create`. ' +
-      'Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.',
-    method: 'POST',
-    path: '/api/projects/[id]/memory',
-    params: projectParams,
-    body: createMemorySchema,
-    agentBody: agentProjectMemoryBodySchema,
-    load: () => import('@/app/api/projects/[id]/memory/route'),
-  },
-  {
     name: 'project-memory-update',
     domain: 'projects',
     summary: 'Edit a memory item',

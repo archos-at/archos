@@ -490,23 +490,6 @@ export const collaborationOperations = [
     load: () => import('@/app/api/user/memory/route'),
   },
   {
-    name: 'personal-memory-create',
-    domain: 'collaboration',
-    summary: 'Add a personal memory note',
-    description:
-      'Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, ' +
-      'optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about ' +
-      'a project goes to memory-change `act: project-create`. A note saying what one already says returns that one: `{ item, ' +
-      'created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, ' +
-      'API key, account or identity number) or no letter or digit. To correct a note, remove it with `act: forget` first.',
-    method: 'POST',
-    path: '/api/user/memory',
-    body: createPersonalMemorySchema,
-    agentBody: agentPersonalMemoryBodySchema,
-    idempotent: true,
-    load: () => import('@/app/api/user/memory/route'),
-  },
-  {
     name: 'memory-note-create',
     domain: 'collaboration',
     summary: 'Remember a note in project, personal or organization memory',

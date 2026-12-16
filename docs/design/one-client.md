@@ -186,7 +186,7 @@ rule. Step 2 implemented every settlement below except where a row says otherwis
 
 Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 
-### The 13 our agent has and outside agents do not
+### The 10 our agent has and outside agents do not
 
 | Rows | Today's reason | Settlement |
 |---|---|---|
@@ -195,9 +195,8 @@ Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 | `drawing-calibration-list` | outside agents would set a calibration with no card | no needs: it is a read |
 | `drawing-calibration-change#set`, `drawing-calibration-change#withdraw` | as above | `confirm: 'person'`: a card for a turn, elicitation for a token, a refusal with a link without it |
 | `proposal-change#create` | our agent stores its suggestion as a proposal | `turn: 'only'` until a client may choose proposed writes ([Open questions](#open-questions-answered)) |
-| `memory-change#project-create`, `memory-change#organization-create`, `personal-memory-change#create` | superseded by `memory-change#create` for every agent | outside agents never see them: `memory-change#create` writes every scope for every client. Implemented as `turn: 'only'` with our client's native shortcut, so a card a turn filed before step 2 still applies; a turn does not see them either. The rows go when no stored card names them |
 
-Count: 3 + 3 + 1 + 2 + 1 + 3 = 13.
+Count: 3 + 3 + 1 + 2 + 1 = 10.
 
 ## Answers
 

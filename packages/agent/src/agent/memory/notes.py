@@ -26,13 +26,7 @@ from agent.tools.workspace.client import call_tool_result
 logger = logging.getLogger(__name__)
 
 MEMORY_NOTE = "memory-note-create"
-PROJECT_NOTE = "project-memory-create"
-OFFICE_NOTE = "organization-memory-create"
-PERSONAL_NOTE = "personal-memory-create"
 FORGET_PERSONAL_NOTE = "personal-memory-forget"
-
-SCOPE_OF = {PROJECT_NOTE: "project", OFFICE_NOTE: "organization", PERSONAL_NOTE: "personal"}
-NOTE_OF_SCOPE = {scope: operation for operation, scope in SCOPE_OF.items()}
 
 TEMPORARY_CONVERSATION = "TEMPORARY_CONVERSATION"
 CROSS_PROJECT_MEMORY = "CROSS_PROJECT_MEMORY"

@@ -727,10 +727,9 @@ client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
 `SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
 and `HELD_MAIL`. A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function by its own name (`annotation_list`). The three single-scope
-memory writes name `native:memory-note-create` with `turn: 'only'`: offered to no
-client, since `memory-change` `act: create` writes every scope, and kept on the
-door only so a card a person accepts from before still applies.
+group's function by its own name (`annotation_list`). Every client writes
+a memory note, at any scope, with `memory-change` `act: create`; no row of memory is a
+turn's alone, and the single-scope routes are gone from the catalog.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -783,7 +782,6 @@ the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, and its `look` is
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
