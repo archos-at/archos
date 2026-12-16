@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cameraMoveDuration } from '../lib/reduced-motion'
 import { floorAt, lookedAround, standingOn, walked, walkFrame, walkKeys, walksWith, WALK_FOV_RADIANS, type Pose } from '../lib/walk'
 import type { Vec3 } from '../lib/viewpoint'
-import type { CameraLike } from '../components/ifc-viewer-canvas-helpers'
+import { constrained, WalkSpace, type SolidMesh } from '../lib/walk-space'
+import type { CameraLike, RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
@@ -15,6 +16,12 @@ interface Before extends Pose {
 
 function poseOf(camera: CameraLike): Pose {
   return { position: camera.getPosition(), target: camera.getTarget() }
+}
+
+function spaceOf(renderer: RendererLike, passes: (expressId: number) => boolean): WalkSpace {
+  const meshes: SolidMesh[] = []
+  renderer.getScene().forEachMeshData((mesh) => meshes.push(mesh))
+  return new WalkSpace(meshes, passes)
 }
 
 function place(camera: CameraLike, { position, target }: Pose): void {
@@ -32,6 +39,7 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
   const heldRef = useRef(new Set<string>())
   const runRef = useRef(false)
   const loopRef = useRef<{ frame: number; at: number } | null>(null)
+  const spaceRef = useRef<WalkSpace | null>(null)
 
   const stand = useCallback((next: boolean) => {
     standingRef.current = next
@@ -56,6 +64,7 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
       return
     }
     release()
+    spaceRef.current = null
     const before = beforeRef.current
     beforeRef.current = null
     if (!standingRef.current) return
@@ -90,6 +99,10 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
       camera.setLensShift(0, 0)
       camera.setFOV(WALK_FOV_RADIANS)
       camera.setUp(0, 1, 0)
+      spaceRef.current = spaceOf(renderer, (expressId) => {
+        const isolated = isolatedRef.current
+        return Boolean(hiddenPickOption().hiddenIds?.has(expressId) || (isolated && !isolated.has(expressId)))
+      })
       stand(true)
     }
     const pose = standingOn(floor, poseOf(camera), camera.getUp())
@@ -98,10 +111,12 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
     return true
   }, [rendererRef, canvasRef, isolatedRef, hiddenPickOption, stand, runCameraLoop])
 
-  const move = useCallback((next: (pose: Pose) => Pose) => {
+  const move = useCallback((next: (pose: Pose) => Pose, ease?: number) => {
     const camera = rendererRef.current?.getCamera()
     if (!camera || !standingRef.current) return
-    place(camera, next(poseOf(camera)))
+    const from = poseOf(camera)
+    const space = spaceRef.current
+    place(camera, ease === undefined || !space ? next(from) : constrained(space, from, next(from), ease))
     requestFrame()
   }, [rendererRef, requestFrame])
 
@@ -113,13 +128,14 @@ export function useIfcViewerWalk(viewer: IfcViewerState & IfcViewerFrame) {
       loopRef.current = null
       return
     }
-    move((pose) => walkFrame(pose, keys, (now - loop.at) / 1000, runRef.current))
+    const seconds = (now - loop.at) / 1000
+    move((pose) => walkFrame(pose, keys, seconds, runRef.current), seconds * 12)
     loopRef.current = { frame: requestAnimationFrame(tick), at: now }
   }, [move])
 
   const lookBy = useCallback((dx: number, dy: number) => move((pose) => lookedAround(pose, dx, dy)), [move])
 
-  const stepBy = useCallback((deltaY: number) => move((pose) => walked(pose, -deltaY * WHEEL_METRES_PER_PIXEL, 0)), [move])
+  const stepBy = useCallback((deltaY: number) => move((pose) => walked(pose, -deltaY * WHEEL_METRES_PER_PIXEL, 0), 1), [move])
 
   const walkKeyDown = useCallback((event: React.KeyboardEvent<HTMLCanvasElement>): boolean => {
     runRef.current = event.shiftKey

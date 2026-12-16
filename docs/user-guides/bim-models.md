@@ -350,7 +350,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   walls and ceilings. Drag to look around, W A S D or the arrow keys to walk
   (the left and right arrows turn; Shift walks faster), the wheel to step;
   click another floor, a landing or the next storey to go there. A click on
-  anything that is not a floor selects it as usual. Walls do not stop you.
+  anything that is not a floor selects it as usual. Walls, railings and
+  furniture stop you, and you slide along them; doors, openings and rooms let
+  you through, and stairs and ramps carry you up and down.
   **Esc** or **Begehen** again glides back to where you started, with the cut
   as it was; switching to the Grundriss ends the walk too.
 - **Bild speichern** saves what is on screen as a PNG, named for the model and
