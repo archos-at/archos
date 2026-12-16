@@ -24,7 +24,7 @@ export const consultOperations = [
       'about one project: without it ' + PRODUCT_NAME + ' answers for the office as a whole, reads no project’s files, ' +
       'and files a new chat on the person’s personal side (personal=false: on none). ' +
       'conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass ' +
-      'an id from conversation-create. focus asks about one document (documentId), or one place on one of its ' +
+      'an id from conversation-change `act: create`. focus asks about one document (documentId), or one place on one of its ' +
       'pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.',
     method: 'POST',
     path: '/api/agent-asks',
@@ -38,7 +38,7 @@ export const consultOperations = [
     links: 'conversation',
     summary: 'Read an ask to ' + PRODUCT_NAME + ', and its answer once there',
     description:
-      'The ask agent-ask-create started, by its id: its state, the answer once "completed" (with its sources and confidence, as agent-ask-create), ' +
+      'The ask agent-ask started, by its id: its state, the answer once "completed" (with its sources and confidence, as agent-ask), ' +
       'the documents ' +
       `${PRODUCT_NAME} filed, or the reason it failed. Waits up to ${ASK_WAIT_SECONDS} s for the answer (waitSeconds: 0 ` +
       'does not); call again at once while "working". ' +
@@ -57,7 +57,7 @@ export const consultOperations = [
     description:
       'Stops the turn of an ask that is still "submitted" or "working"; the ask ends "canceled" and whatever ' +
       PRODUCT_NAME + ' already wrote stays in the conversation. Refused (409) once the ask has ended. The id comes ' +
-      'from agent-ask-create.',
+      'from `act: ask`.',
     method: 'POST',
     path: '/api/agent-asks/[id]/cancel',
     params: askParamsSchema,

@@ -445,8 +445,8 @@ export const foldersOperations = [
     summary: 'Set who may open a project folder',
     description:
       'Replaces the folder’s access: `{ mode: "inherit" }`, or `{ mode: "custom", everyoneReads, people: [{ userId, level }] }` ' +
-      '(`read` or `write`, at most 50 people, ids from organization-member-list). `failed` lists documents that did not move; ' +
-      'call again to retry. Read it first with project-folder-access-get. Sensitive: the person confirms every call.',
+      '(`read` or `write`, at most 50 people, ids from people-list `of: organization`). `failed` lists documents that did not move; ' +
+      'call again to retry. Read it first with people-list `of: folder-access`. Sensitive: the person confirms every call.',
     method: 'PUT',
     path: '/api/projects/[id]/folders/[folderId]/access',
     params: folderParams,

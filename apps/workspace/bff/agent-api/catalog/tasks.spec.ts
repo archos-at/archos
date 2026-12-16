@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
-import { EXPOSURE, type Exposure } from '../exposure.config'
-import { isPinnedForAgent, agentWritesOf } from '../exposure'
+import type { Exposure } from '../exposure.config'
+import { agentWritesOf, exposureOf, isPinnedForAgent } from '../exposure'
 import { findOperation } from './index'
 import { tasksOperations } from './tasks'
 
 const delegate = tasksOperations.find((op) => op.name === 'task-delegate')
-const exposure = (name: string) => (EXPOSURE as Readonly<Record<string, Exposure>>)[name]
+const exposure = (name: string) => exposureOf(name) as Exposure
 
 describe('the task-delegate operation', () => {
   it('is a project-scoped POST, gated on task automation, served from its route', async () => {

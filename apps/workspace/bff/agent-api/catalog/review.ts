@@ -162,7 +162,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Send a draft version to review',
     description:
-      'Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. ' +
+      'Submits a draft for review. `reviewerUserIds` (from people-list `of: reviewers`; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. ' +
       'Reviewers then approve, reject or request changes.',
     method: 'POST',
     path: '/api/documents/[id]/versions/[versionId]/submit',

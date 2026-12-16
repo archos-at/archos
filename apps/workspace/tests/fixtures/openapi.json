@@ -2449,7 +2449,7 @@
       "post": {
         "operationId": "project-member-add",
         "summary": "Add a member to a project with a role",
-        "description": "Assigns a project role (`project-viewer`, `project-contributor`, `project-editor`, `project-admin`) to an organization member, or an empty `roleSlug` to clear their project role. `organizationMembershipId` is members[].organizationMembershipId from project-member-list (`scope: \"organization\"` for someone without a role yet), not a user id. Needs project:members:manage. Check the result with project-member-list.",
+        "description": "Assigns a project role (`project-viewer`, `project-contributor`, `project-editor`, `project-admin`) to an organization member, or an empty `roleSlug` to clear their project role. `organizationMembershipId` is members[].organizationMembershipId from people-list `of: project-members` (`scope: \"organization\"` for someone without a role yet), not a user id. Needs project:members:manage. Check the result with people-list `of: project-members`.",
         "tags": [
           "projects"
         ],
@@ -2625,7 +2625,7 @@
       "delete": {
         "operationId": "project-member-remove",
         "summary": "Remove a member’s project role",
-        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from project-member-list. Needs project:members:manage. Re-adding is project-member-add.",
+        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. Needs project:members:manage. Re-adding is project-member-add.",
         "tags": [
           "projects"
         ],
@@ -2646,9 +2646,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The role assignment id of the member, from project-member-list (members[].roleAssignmentId)."
+              "description": "The role assignment id of the member, from people-list `of: project-members` (members[].roleAssignmentId)."
             },
-            "description": "The role assignment id of the member, from project-member-list (members[].roleAssignmentId)."
+            "description": "The role assignment id of the member, from people-list `of: project-members` (members[].roleAssignmentId)."
           }
         ],
         "responses": {
@@ -2690,7 +2690,7 @@
       "post": {
         "operationId": "project-memory-create",
         "summary": "Add a memory item",
-        "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
+        "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check memory-get `scope: project` first so you do not repeat an item. A note about the person asking goes to personal-memory-change `act: create`, a convention for every project to `act: organization-create`. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
         "tags": [
           "projects"
         ],
@@ -2796,7 +2796,7 @@
       "get": {
         "operationId": "project-memory-list",
         "summary": "List a project’s memory items",
-        "description": "The facts, decisions and notes ARCHOS keeps for the project, pinned first then newest, as `{ items, nextCursor }` (`limit` default 50; pass `nextCursor` as `cursor`). Pass `includeArchived: \"true\"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed project-memory-update and project-memory-delete.",
+        "description": "The facts, decisions and notes ARCHOS keeps for the project, pinned first then newest, as `{ items, nextCursor }` (`limit` default 50; pass `nextCursor` as `cursor`). Pass `includeArchived: \"true\"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed memory-change `act: project-update` and `act: project-delete`.",
         "tags": [
           "projects"
         ],
@@ -2898,7 +2898,7 @@
       "delete": {
         "operationId": "project-memory-delete",
         "summary": "Delete a memory item",
-        "description": "Removes one memory item for good; it cannot be undone. Prefer project-memory-update with status `dismissed` when the item may matter later. `itemId` is from project-memory-list.",
+        "description": "Removes one memory item for good; it cannot be undone. Prefer `act: project-update` with status `dismissed` when the item may matter later. `itemId` is from memory-get `scope: project`.",
         "tags": [
           "projects"
         ],
@@ -2919,9 +2919,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The memory item id, from project-memory-list (items[].id)."
+              "description": "The memory item id, from memory-get `scope: project` (items[].id)."
             },
-            "description": "The memory item id, from project-memory-list (items[].id)."
+            "description": "The memory item id, from memory-get `scope: project` (items[].id)."
           }
         ],
         "responses": {
@@ -2960,7 +2960,7 @@
       "patch": {
         "operationId": "project-memory-update",
         "summary": "Edit a memory item",
-        "description": "Changes any of a memory item’s kind, content, status, confidence, verification, pinned flag or `topic`; at least one field. Set `status` to `dismissed` or `superseded` rather than deleting when the item was only wrong for now. `itemId` is from project-memory-list. Answers `{ item }`.",
+        "description": "Changes any of a memory item’s kind, content, status, confidence, verification, pinned flag or `topic`; at least one field. Set `status` to `dismissed` or `superseded` rather than deleting when the item was only wrong for now. `itemId` is from memory-get `scope: project`. Answers `{ item }`.",
         "tags": [
           "projects"
         ],
@@ -2981,9 +2981,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The memory item id, from project-memory-list (items[].id)."
+              "description": "The memory item id, from memory-get `scope: project` (items[].id)."
             },
-            "description": "The memory item id, from project-memory-list (items[].id)."
+            "description": "The memory item id, from memory-get `scope: project` (items[].id)."
           }
         ],
         "requestBody": {
@@ -3367,7 +3367,7 @@
       "post": {
         "operationId": "project-person-add",
         "summary": "Add a name to the project record’s people list (grants no access)",
-        "description": "Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ARCHOS themselves. No e-mail or phone is kept. Pass `userId` (project-member-list) to describe a colleague of the office. Send all fields; null for unknown.",
+        "description": "Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ARCHOS themselves. No e-mail or phone is kept. Pass `userId` (people-list `of: project-members`) to describe a colleague of the office. Send all fields; null for unknown.",
         "tags": [
           "projects"
         ],
@@ -11176,7 +11176,7 @@
       "put": {
         "operationId": "project-folder-access-set",
         "summary": "Set who may open a project folder",
-        "description": "Replaces the folder’s access: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }` (`read` or `write`, at most 50 people, ids from organization-member-list). `failed` lists documents that did not move; call again to retry. Read it first with project-folder-access-get. Sensitive: the person confirms every call.",
+        "description": "Replaces the folder’s access: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }` (`read` or `write`, at most 50 people, ids from people-list `of: organization`). `failed` lists documents that did not move; call again to retry. Read it first with people-list `of: folder-access`. Sensitive: the person confirms every call.",
         "tags": [
           "folders"
         ],
@@ -19413,7 +19413,7 @@
       "post": {
         "operationId": "document-version-submit",
         "summary": "Send a draft version to review",
-        "description": "Submits a draft for review. `reviewerUserIds` (from document-version-reviewer-list; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
+        "description": "Submits a draft for review. `reviewerUserIds` (from people-list `of: reviewers`; empty asks the assignees) or `reviewer`, one colleague by name or email; `orderMessage` the one-sentence order, `dueAt` optional. Reviewers then approve, reject or request changes.",
         "tags": [
           "review"
         ],
@@ -20128,7 +20128,7 @@
       "post": {
         "operationId": "drawing-review-start",
         "summary": "Start a review round on a drawing",
-        "description": "Opens a round on the current revision with the people taking part (ids from project-member-list, or a guest from review-guest-link-list) and an optional due day. Each is told. Refused while a round is open.",
+        "description": "Opens a round on the current revision with the people taking part (ids from people-list `of: project-members`, or a guest from people-list `of: review-guests`) and an optional due day. Each is told. Refused while a round is open.",
         "tags": [
           "review"
         ],
@@ -20883,7 +20883,7 @@
       "delete": {
         "operationId": "review-guest-link-revoke",
         "summary": "End a guest’s link to a drawing’s review",
-        "description": "Revokes one link (id from review-guest-link-list); the guest’s session ends at their next request, their items stay. One already revoked answers 404.",
+        "description": "Revokes one link (id from people-list `of: review-guests`); the guest’s session ends at their next request, their items stay. One already revoked answers 404.",
         "tags": [
           "review"
         ],
@@ -22166,7 +22166,7 @@
       "post": {
         "operationId": "agent-ask-cancel",
         "summary": "Stop ARCHOS working on an ask",
-        "description": "Stops the turn of an ask that is still \"submitted\" or \"working\"; the ask ends \"canceled\" and whatever ARCHOS already wrote stays in the conversation. Refused (409) once the ask has ended. The id comes from agent-ask-create.",
+        "description": "Stops the turn of an ask that is still \"submitted\" or \"working\"; the ask ends \"canceled\" and whatever ARCHOS already wrote stays in the conversation. Refused (409) once the ask has ended. The id comes from `act: ask`.",
         "tags": [
           "conversations"
         ],
@@ -22221,7 +22221,7 @@
       "post": {
         "operationId": "agent-ask-create",
         "summary": "Ask ARCHOS a question and get its answer",
-        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with neither is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-create. focus asks about one document (documentId), or one place on one of its pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.",
+        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with neither is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-change `act: create`. focus asks about one document (documentId), or one place on one of its pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.",
         "tags": [
           "conversations"
         ],
@@ -22390,7 +22390,7 @@
       "get": {
         "operationId": "agent-ask-get",
         "summary": "Read an ask to ARCHOS, and its answer once there",
-        "description": "The ask agent-ask-create started, by its id: its state, the answer once \"completed\" (with its sources and confidence, as agent-ask-create), the documents ARCHOS filed, or the reason it failed. Waits up to 40 s for the answer (waitSeconds: 0 does not); call again at once while \"working\". Only the person the ask was made for can read it.",
+        "description": "The ask agent-ask started, by its id: its state, the answer once \"completed\" (with its sources and confidence, as agent-ask), the documents ARCHOS filed, or the reason it failed. Waits up to 40 s for the answer (waitSeconds: 0 does not); call again at once while \"working\". Only the person the ask was made for can read it.",
         "tags": [
           "conversations"
         ],
@@ -23718,7 +23718,7 @@
       "get": {
         "operationId": "conversation-draft-get",
         "summary": "Read an unfiled draft ARCHOS wrote",
-        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-draft-file.",
+        "description": "One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-message-change `act: draft-file`.",
         "tags": [
           "conversations"
         ],
@@ -24103,7 +24103,7 @@
       "post": {
         "operationId": "conversation-message-add",
         "summary": "Store a message in a conversation",
-        "description": "Appends one message, or an array of them, to a thread the person may write in; you supply each id. `mentions` (ids from conversation-mention-candidate-list) address colleagues, who get an inbox item. Stores only: it opens no turn with ARCHOS. Returns the stored rows.",
+        "description": "Appends one message, or an array of them, to a thread the person may write in; you supply each id. `mentions` (ids from people-list `of: mention-candidates`) address colleagues, who get an inbox item. Stores only: it opens no turn with ARCHOS. Returns the stored rows.",
         "tags": [
           "conversations"
         ],
@@ -24881,7 +24881,7 @@
       "get": {
         "operationId": "feedback-office-report-list",
         "summary": "List every feedback report of the organization",
-        "description": "Every product feedback report filed by anyone in the organization, newest first, with the reporter’s name, ticket status (`resolved` is done, every other status is an active case), ticket number and last activity. Needs `org:settings:manage` (403 otherwise). `mine: false` marks a colleague’s report: its thread reads with feedback-thread-get but only the reporter can answer it. Page with `nextCursor`.",
+        "description": "Every product feedback report filed by anyone in the organization, newest first, with the reporter’s name, ticket status (`resolved` is done, every other status is an active case), ticket number and last activity. Needs `org:settings:manage` (403 otherwise). `mine: false` marks a colleague’s report: its thread reads with `view: thread` but only the reporter can answer it. Page with `nextCursor`.",
         "tags": [
           "conversations"
         ],
@@ -24949,7 +24949,7 @@
       "get": {
         "operationId": "feedback-report-list",
         "summary": "List the person’s own feedback reports",
-        "description": "The person’s own product feedback reports, newest first, each with its ticket status (`resolved` is done, every other status is an active case), ticket number, last activity, and `hasUpdate` when the ARCHOS team replied or changed the status since the person last read the thread; `updatedCount` counts those on the page. `canViewOffice` says whether feedback-office-report-list is open to them. Page with `nextCursor`. Threads: feedback-thread-get.",
+        "description": "The person’s own product feedback reports, newest first, each with its ticket status (`resolved` is done, every other status is an active case), ticket number, last activity, and `hasUpdate` when the ARCHOS team replied or changed the status since the person last read the thread; `updatedCount` counts those on the page. `canViewOffice` says whether `view: office` is open to them. Page with `nextCursor`. Threads: `view: thread`.",
         "tags": [
           "conversations"
         ],
@@ -25015,7 +25015,7 @@
       "post": {
         "operationId": "feedback-report-submit",
         "summary": "Send product feedback to the ARCHOS team",
-        "description": "Sends a bug report, idea, praise or question to the ARCHOS team and opens a ticket. Not an answer vote (that is answer-feedback-submit).",
+        "description": "Sends a bug report, idea, praise or question to the ARCHOS team and opens a ticket. Not an answer vote (that is conversation-message-change `act: vote`).",
         "tags": [
           "conversations"
         ],
@@ -25163,9 +25163,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The feedback report id (a UUID), from feedback-report-list."
+              "description": "The feedback report id (a UUID), from feedback-get `view: mine`."
             },
-            "description": "The feedback report id (a UUID), from feedback-report-list."
+            "description": "The feedback report id (a UUID), from feedback-get `view: mine`."
           }
         ],
         "responses": {
@@ -25204,7 +25204,7 @@
       "post": {
         "operationId": "feedback-thread-reply",
         "summary": "Answer the ARCHOS team on a feedback report",
-        "description": "Posts the person’s answer on one of their own feedback reports; the ARCHOS team sees it on the ticket. Refused (409) when the report has no ticket to answer on (`canReply: false` in feedback-report-list). Returns the updated thread.",
+        "description": "Posts the person’s answer on one of their own feedback reports; the ARCHOS team sees it on the ticket. Refused (409) when the report has no ticket to answer on (`canReply: false` in feedback-get `view: mine`). Returns the updated thread.",
         "tags": [
           "conversations"
         ],
@@ -25216,9 +25216,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The feedback report id (a UUID), from feedback-report-list."
+              "description": "The feedback report id (a UUID), from feedback-get `view: mine`."
             },
-            "description": "The feedback report id (a UUID), from feedback-report-list."
+            "description": "The feedback report id (a UUID), from feedback-get `view: mine`."
           }
         ],
         "requestBody": {
@@ -25473,7 +25473,7 @@
       "post": {
         "operationId": "assignment-add",
         "summary": "Assign a person to a resource",
-        "description": "Assigns a person (`userId` from assignment-candidate-list); assignment is not access. Needs the collaborator role. Returns the assignees.",
+        "description": "Assigns a person (`userId` from people-list `of: assignee-candidates`); assignment is not access. Needs the collaborator role. Returns the assignees.",
         "tags": [
           "collaboration"
         ],
@@ -25624,7 +25624,7 @@
       "delete": {
         "operationId": "assignment-remove",
         "summary": "Release a person from a resource",
-        "description": "Removes the assignment of `userId` (from assignment-list). Returns the updated assignees.",
+        "description": "Removes the assignment of `userId` (from people-list `of: assignees`). Returns the updated assignees.",
         "tags": [
           "collaboration"
         ],
@@ -25701,7 +25701,7 @@
       "get": {
         "operationId": "assignment-candidate-list",
         "summary": "List who can be assigned to a resource",
-        "description": "Project members who may be assigned; `access: write` (documents) keeps those who may change the document. Ids feed assignment-add.",
+        "description": "Project members who may be assigned; `access: write` (documents) keeps those who may change the document. Ids feed assignment-change `act: add`.",
         "tags": [
           "collaboration"
         ],
@@ -25781,7 +25781,7 @@
       "get": {
         "operationId": "conversation-awaiting-get",
         "summary": "See whom a conversation is waiting on",
-        "description": "The open mention requests on a conversation, where it waits for a colleague. Ids feed mention-request-release.",
+        "description": "The open mention requests on a conversation, where it waits for a colleague. Ids feed conversation-change `act: release-mention`.",
         "tags": [
           "collaboration"
         ],
@@ -25835,7 +25835,7 @@
       "get": {
         "operationId": "conversation-mention-candidate-list",
         "summary": "List who can be mentioned in a conversation",
-        "description": "Who a message here may mention (people and ARCHOS). Use these `targetId` values in conversation-message-add, never typed names.",
+        "description": "Who a message here may mention (people and ARCHOS). Use these `targetId` values in conversation-message-change `act: add`, never typed names.",
         "tags": [
           "collaboration"
         ],
@@ -25889,7 +25889,7 @@
       "post": {
         "operationId": "inbox-archive-all",
         "summary": "Empty the inbox",
-        "description": "Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`. Returns the badge count and `archivedAt`, which inbox-restore-all takes to undo exactly this.",
+        "description": "Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`. Returns the badge count and `archivedAt`, which `act: restore-all` takes to undo exactly this.",
         "tags": [
           "collaboration"
         ],
@@ -25948,7 +25948,7 @@
       "delete": {
         "operationId": "inbox-restore-all",
         "summary": "Undo emptying the inbox",
-        "description": "Brings back every item that the inbox-archive-all answering this `archivedAt` put away.",
+        "description": "Brings back every item that the `act: archive-all` answering this `archivedAt` put away.",
         "tags": [
           "collaboration"
         ],
@@ -26010,7 +26010,7 @@
       "post": {
         "operationId": "inbox-item-archive",
         "summary": "Archive an inbox item",
-        "description": "Puts one inbox item (id from inbox-list) away. The row survives and can be brought back with inbox-item-restore.",
+        "description": "Puts one inbox item (id from inbox-get `view: list`) away. The row survives and can be brought back with `act: restore`.",
         "tags": [
           "collaboration"
         ],
@@ -26021,9 +26021,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The inbox item id (a UUID), from inbox-list."
+              "description": "The inbox item id (a UUID), from inbox-get `view: list`."
             },
-            "description": "The inbox item id (a UUID), from inbox-list."
+            "description": "The inbox item id (a UUID), from inbox-get `view: list`."
           }
         ],
         "responses": {
@@ -26062,7 +26062,7 @@
       "delete": {
         "operationId": "inbox-item-restore",
         "summary": "Take an inbox item out of the archive",
-        "description": "Brings an archived inbox item (id from inbox-list with filter `archived`) back into the inbox.",
+        "description": "Brings an archived inbox item (id from inbox-get `view: list` with filter `archived`) back into the inbox.",
         "tags": [
           "collaboration"
         ],
@@ -26073,9 +26073,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The inbox item id (a UUID), from inbox-list."
+              "description": "The inbox item id (a UUID), from inbox-get `view: list`."
             },
-            "description": "The inbox item id (a UUID), from inbox-list."
+            "description": "The inbox item id (a UUID), from inbox-get `view: list`."
           }
         ],
         "responses": {
@@ -26116,7 +26116,7 @@
       "post": {
         "operationId": "inbox-item-mark-read",
         "summary": "Mark inbox items read",
-        "description": "Marks read by `itemIds` (from inbox-list), or everything with `{ all: true }`, or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
+        "description": "Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). Returns the recomputed badge count.",
         "tags": [
           "collaboration"
         ],
@@ -26267,7 +26267,7 @@
       "post": {
         "operationId": "inbox-item-mark-unread",
         "summary": "Mark inbox items unread again",
-        "description": "The inverse of inbox-item-mark-read for `itemIds` from inbox-list. Returns the recomputed badge count.",
+        "description": "The inverse of `act: mark-read` for `itemIds` from inbox-get `view: list`. Returns the recomputed badge count.",
         "tags": [
           "collaboration"
         ],
@@ -26490,7 +26490,7 @@
       "get": {
         "operationId": "inbox-summary-get",
         "summary": "Read the inbox badge count",
-        "description": "Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than inbox-list.",
+        "description": "Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.",
         "tags": [
           "collaboration"
         ],
@@ -26532,7 +26532,7 @@
       "get": {
         "operationId": "inbox-unread-anchor-list",
         "summary": "List unread annotations inside a document",
-        "description": "The ids of the annotations (anchors) in one document whose news the person has not read, as `{ anchorIds }`. resourceId is a document id from document-list. Opening an annotation’s thread clears it (inbox-item-mark-read).",
+        "description": "The ids of the annotations (anchors) in one document whose news the person has not read, as `{ anchorIds }`. resourceId is a document id from document-list. Opening an annotation’s thread clears it.",
         "tags": [
           "collaboration"
         ],
@@ -26770,7 +26770,7 @@
       "delete": {
         "operationId": "personal-memory-clear",
         "summary": "Delete all personal memory notes",
-        "description": "Removes every personal note of the person for good, pinned ones included; it cannot be undone. Notes of the project and of the organization are not touched. Answers `{ removed }`, the number of notes removed (0 when there were none). To remove one note use personal-memory-delete.",
+        "description": "Removes every personal note of the person for good, pinned ones included; it cannot be undone. Notes of the project and of the organization are not touched. Answers `{ removed }`, the number of notes removed (0 when there were none). To remove one note use `act: delete`.",
         "tags": [
           "collaboration"
         ],
@@ -26810,7 +26810,7 @@
       "post": {
         "operationId": "personal-memory-create",
         "summary": "Add a personal memory note",
-        "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.",
+        "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to memory-change `act: project-create`. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with `act: forget` first.",
         "tags": [
           "collaboration"
         ],
@@ -26896,7 +26896,7 @@
       "get": {
         "operationId": "personal-memory-list",
         "summary": "List the person’s personal memory",
-        "description": "The notes kept about the person themself (how they want answers, their role and recurring topics), pinned first then newest, as `{ items, nextCursor }`. Only this person reads these notes: no colleague and no administrator of the organization sees them. `topics` counts all the person’s notes. Item ids feed personal-memory-update and personal-memory-delete.",
+        "description": "The notes kept about the person themself (how they want answers, their role and recurring topics), pinned first then newest, as `{ items, nextCursor }`. Only this person reads these notes: no colleague and no administrator of the organization sees them. `topics` counts all the person’s notes. Item ids feed personal-memory-change `act: update` and `act: delete`.",
         "tags": [
           "collaboration"
         ],
@@ -26984,7 +26984,7 @@
       "delete": {
         "operationId": "personal-memory-delete",
         "summary": "Delete a personal memory note",
-        "description": "Removes one personal note for good; it cannot be undone. `itemId` is from personal-memory-list.",
+        "description": "Removes one personal note for good; it cannot be undone. `itemId` is from memory-get `scope: personal`.",
         "tags": [
           "collaboration"
         ],
@@ -26995,9 +26995,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The personal memory note id (a UUID), from personal-memory-list."
+              "description": "The personal memory note id (a UUID), from memory-get `scope: personal`."
             },
-            "description": "The personal memory note id (a UUID), from personal-memory-list."
+            "description": "The personal memory note id (a UUID), from memory-get `scope: personal`."
           }
         ],
         "responses": {
@@ -27036,7 +27036,7 @@
       "patch": {
         "operationId": "personal-memory-update",
         "summary": "Edit a personal memory note",
-        "description": "Changes any of a personal note’s kind, content, pinned flag or `topic`; at least one field. `itemId` is from personal-memory-list. 409 when another note of the person already says the new content. Answers `{ item }`.",
+        "description": "Changes any of a personal note’s kind, content, pinned flag or `topic`; at least one field. `itemId` is from memory-get `scope: personal`. 409 when another note of the person already says the new content. Answers `{ item }`.",
         "tags": [
           "collaboration"
         ],
@@ -27047,9 +27047,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The personal memory note id (a UUID), from personal-memory-list."
+              "description": "The personal memory note id (a UUID), from memory-get `scope: personal`."
             },
-            "description": "The personal memory note id (a UUID), from personal-memory-list."
+            "description": "The personal memory note id (a UUID), from memory-get `scope: personal`."
           }
         ],
         "requestBody": {
@@ -27194,7 +27194,7 @@
       "delete": {
         "operationId": "personal-memory-topic-delete",
         "summary": "Delete a personal memory topic and its notes",
-        "description": "Deletes every personal note on topic `name` (from personal-memory-list), for good; it cannot be undone. Answers `{ removed }`. To keep the notes, use personal-memory-topic-rename with `to: null`.",
+        "description": "Deletes every personal note on topic `name` (from memory-get `scope: personal`), for good; it cannot be undone. Answers `{ removed }`. To keep the notes, use `act: topic-rename` with `to: null`.",
         "tags": [
           "collaboration"
         ],
@@ -27349,9 +27349,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The proposed change id, from proposal-list or the answer’s card."
+              "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
             },
-            "description": "The proposed change id, from proposal-list or the answer’s card."
+            "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
           }
         ],
         "requestBody": {
@@ -27955,9 +27955,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The proposed change id, from proposal-list or the answer’s card."
+              "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
             },
-            "description": "The proposed change id, from proposal-list or the answer’s card."
+            "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
           }
         ],
         "responses": {
@@ -28009,9 +28009,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The proposed change id, from proposal-list or the answer’s card."
+              "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
             },
-            "description": "The proposed change id, from proposal-list or the answer’s card."
+            "description": "The proposed change id, from proposal-get `view: list` or the answer’s card."
           }
         ],
         "responses": {
@@ -28508,7 +28508,7 @@
       "patch": {
         "operationId": "sharing-visibility-set",
         "summary": "Set who beyond the invited people may see a resource",
-        "description": "Sets the resource’s `visibility`: `private` (only the people with a grant), `project` (every member of its project) or `organization` (every member). Only the resource owner may change it. Returns the sharing state as sharing-get does. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Sets the resource’s `visibility`: `private` (only the people with a grant), `project` (every member of its project) or `organization` (every member). Only the resource owner may change it. Returns the sharing state as people-list `of: shares` does. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
         ],
@@ -28603,7 +28603,7 @@
       "post": {
         "operationId": "sharing-grant-add",
         "summary": "Give a person access to a resource",
-        "description": "Grants `subjectUserId` (from sharing-candidate-list) a `role` on the resource: `viewer`, `collaborator` (default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator owner of a resource they can read but do not own, as its own recorded act, and tells its owners; otherwise it answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Grants `subjectUserId` (from people-list `of: share-candidates`) a `role` on the resource: `viewer`, `collaborator` (default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator owner of a resource they can read but do not own, as its own recorded act, and tells its owners; otherwise it answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
         ],
@@ -28717,7 +28717,7 @@
       "patch": {
         "operationId": "sharing-grant-update",
         "summary": "Change a person’s role on a resource",
-        "description": "Sets the `role` (`viewer`, `collaborator`, `owner`) of a person who already has a grant, named by `subjectUserId` as sharing-get lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Sets the `role` (`viewer`, `collaborator`, `owner`) of a person who already has a grant, named by `subjectUserId` as people-list `of: shares` lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
         ],
@@ -28815,7 +28815,7 @@
       "delete": {
         "operationId": "sharing-grant-revoke",
         "summary": "Take away a person’s access to a resource",
-        "description": "Removes the grant of `subjectUserId`, as sharing-get lists them. Naming the person themselves leaves the resource, which needs no ownership; removing somebody else needs the owner. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Removes the grant of `subjectUserId`, as people-list `of: shares` lists them. Naming the person themselves leaves the resource, which needs no ownership; removing somebody else needs the owner. Returns the sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "collaboration"
         ],
@@ -28850,9 +28850,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The user id of the person whose grant ends, from sharing-get."
+              "description": "The user id of the person whose grant ends, from people-list `of: shares`."
             },
-            "description": "The user id of the person whose grant ends, from sharing-get."
+            "description": "The user id of the person whose grant ends, from people-list `of: shares`."
           }
         ],
         "responses": {
@@ -28995,7 +28995,7 @@
       "get": {
         "operationId": "project-task-run-list",
         "summary": "List the task runs of a project",
-        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-run-review). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
+        "description": "A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by `taskId`, `kind`, `status`, `review` (`none`: awaiting task-change `act: run-review`). Answers `{ runs, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
         "tags": [
           "tasks"
         ],
@@ -29125,7 +29125,7 @@
       "post": {
         "operationId": "task-create",
         "summary": "Create a standing or one-off task",
-        "description": "Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or a one-time `dueAt` (neither: it runs only by task-run-start). Each run files a report. Answers `{ task }`.",
+        "description": "Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or a one-time `dueAt` (neither: it runs only by `act: run`). Each run files a report. Answers `{ task }`.",
         "tags": [
           "tasks"
         ],
@@ -29435,7 +29435,7 @@
       "delete": {
         "operationId": "task-delete",
         "summary": "Delete a task",
-        "description": "Permanently delete a task; its runs stay, with `taskId` null. To pause it, task-update `enabled: false`.",
+        "description": "Permanently delete a task; its runs stay, with `taskId` null. To pause it, `act: update` `enabled: false`.",
         "tags": [
           "tasks"
         ],
@@ -29456,9 +29456,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task id, from task-list."
+              "description": "The task id, from task-get `view: list`."
             },
-            "description": "The task id, from task-list."
+            "description": "The task id, from task-get `view: list`."
           }
         ],
         "responses": {
@@ -29497,7 +29497,7 @@
       "get": {
         "operationId": "task-get",
         "summary": "Read one task",
-        "description": "One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: project-task-run-list with `taskId`.",
+        "description": "One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: `view: runs` with `taskId`.",
         "tags": [
           "tasks"
         ],
@@ -29518,9 +29518,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task id, from task-list."
+              "description": "The task id, from task-get `view: list`."
             },
-            "description": "The task id, from task-list."
+            "description": "The task id, from task-get `view: list`."
           }
         ],
         "responses": {
@@ -29580,9 +29580,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task id, from task-list."
+              "description": "The task id, from task-get `view: list`."
             },
-            "description": "The task id, from task-list."
+            "description": "The task id, from task-get `view: list`."
           }
         ],
         "requestBody": {
@@ -29702,7 +29702,7 @@
       "post": {
         "operationId": "task-run-cancel",
         "summary": "Stop a running task run",
-        "description": "Stop a running run; 409 when it can no longer stop. Answers the run view; the ledger turns `cancelled` later (task-run-get).",
+        "description": "Stop a running run; 409 when it can no longer stop. Answers the run view; the ledger turns `cancelled` later (task-get `view: run`).",
         "tags": [
           "tasks"
         ],
@@ -29723,9 +29723,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task run id, from project-task-run-list."
+              "description": "The task run id, from task-get `view: runs`."
             },
-            "description": "The task run id, from project-task-run-list."
+            "description": "The task run id, from task-get `view: runs`."
           }
         ],
         "responses": {
@@ -29787,9 +29787,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task run id, from project-task-run-list."
+              "description": "The task run id, from task-get `view: runs`."
             },
-            "description": "The task run id, from project-task-run-list."
+            "description": "The task run id, from task-get `view: runs`."
           }
         ],
         "requestBody": {
@@ -29882,9 +29882,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task run id, from project-task-run-list."
+              "description": "The task run id, from task-get `view: runs`."
             },
-            "description": "The task run id, from project-task-run-list."
+            "description": "The task run id, from task-get `view: runs`."
           },
           {
             "name": "include",
@@ -29938,7 +29938,7 @@
       "post": {
         "operationId": "task-run-review",
         "summary": "Accept or reject a finished task run",
-        "description": "Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. Judge its `report` from task-run-get. Answers `{ run }`.",
+        "description": "Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. Judge its `report` from task-get `view: run`. Answers `{ run }`.",
         "tags": [
           "tasks"
         ],
@@ -29959,9 +29959,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task run id, from project-task-run-list."
+              "description": "The task run id, from task-get `view: runs`."
             },
-            "description": "The task run id, from project-task-run-list."
+            "description": "The task run id, from task-get `view: runs`."
           }
         ],
         "requestBody": {
@@ -30028,7 +30028,7 @@
       "post": {
         "operationId": "task-run-start",
         "summary": "Run a task now",
-        "description": "Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-run-get.",
+        "description": "Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. Answers `{ run }`; poll task-get `view: run`.",
         "tags": [
           "tasks"
         ],
@@ -30049,9 +30049,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task id, from task-list."
+              "description": "The task id, from task-get `view: list`."
             },
-            "description": "The task id, from task-list."
+            "description": "The task id, from task-get `view: list`."
           }
         ],
         "responses": {
@@ -30092,7 +30092,7 @@
       "post": {
         "operationId": "task-run-write-now",
         "summary": "Tell a task run to write its report now",
-        "description": "Make a research run stop gathering and write its report now. Answers the run view; task-run-get shows the report.",
+        "description": "Make a research run stop gathering and write its report now. Answers the run view; task-get `view: run` shows the report.",
         "tags": [
           "tasks"
         ],
@@ -30113,9 +30113,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The task run id, from project-task-run-list."
+              "description": "The task run id, from task-get `view: runs`."
             },
-            "description": "The task run id, from project-task-run-list."
+            "description": "The task run id, from task-get `view: runs`."
           }
         ],
         "responses": {
@@ -30225,7 +30225,7 @@
       "get": {
         "operationId": "skill-category-list",
         "summary": "List the skill categories",
-        "description": "Platform categories first (read-only), then the organization’s. Ids feed skill-update and the category operations.",
+        "description": "Platform categories first (read-only), then the organization’s. Ids feed skill-change `act: update` and the category operations.",
         "tags": [
           "skills"
         ],
@@ -30278,9 +30278,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The org skill category id, from skill-category-list."
+              "description": "The org skill category id, from skill-get `view: categories`."
             },
-            "description": "The org skill category id, from skill-category-list."
+            "description": "The org skill category id, from skill-get `view: categories`."
           }
         ],
         "responses": {
@@ -30330,9 +30330,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The org skill category id, from skill-category-list."
+              "description": "The org skill category id, from skill-get `view: categories`."
             },
-            "description": "The org skill category id, from skill-category-list."
+            "description": "The org skill category id, from skill-get `view: categories`."
           }
         ],
         "requestBody": {
@@ -30512,7 +30512,7 @@
       "get": {
         "operationId": "skill-list",
         "summary": "List the skills in reach",
-        "description": "Every skill you can see: the platform’s, the office’s, yours and, with `projectId`, the project’s. Each row has `scope`, `enabled`, `canEdit` and `shadowedBy` when a narrower skill of that name wins (project, yours, office, platform). Ids feed skill-update and skill-delete; names feed task-create.",
+        "description": "Every skill you can see: the platform’s, the office’s, yours and, with `projectId`, the project’s. Each row has `scope`, `enabled`, `canEdit` and `shadowedBy` when a narrower skill of that name wins (project, yours, office, platform). Ids feed skill-change `act: update` and `act: delete`; names feed task-change `act: create`.",
         "tags": [
           "skills"
         ],
@@ -30567,7 +30567,7 @@
       "patch": {
         "operationId": "skill-curated-set-enabled",
         "summary": "Switch a platform skill on or off",
-        "description": "Turn a platform-curated skill on or off for this organization. Addressed by NAME (from skill-list), because a platform skill has no id; only curated skills can be switched, never the pipeline’s own machinery. Needs org:skills:manage.",
+        "description": "Turn a platform-curated skill on or off for this organization. Addressed by NAME (from skill-get `view: list`), because a platform skill has no id; only curated skills can be switched, never the pipeline’s own machinery. Needs org:skills:manage.",
         "tags": [
           "skills"
         ],
@@ -30578,9 +30578,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The platform skill name, from skill-list."
+              "description": "The platform skill name, from skill-get `view: list`."
             },
-            "description": "The platform skill name, from skill-list."
+            "description": "The platform skill name, from skill-get `view: list`."
           }
         ],
         "requestBody": {
@@ -30639,7 +30639,7 @@
       "delete": {
         "operationId": "skill-delete",
         "summary": "Delete a skill",
-        "description": "Delete a skill you may change. Tasks keep their copy. To keep it but switch it off, use skill-update with `enabled: false`.",
+        "description": "Delete a skill you may change. Tasks keep their copy. To keep it but switch it off, use `act: update` with `enabled: false`.",
         "tags": [
           "skills"
         ],
@@ -30650,9 +30650,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The skill id, from skill-list."
+              "description": "The skill id, from skill-get `view: list`."
             },
-            "description": "The skill id, from skill-list."
+            "description": "The skill id, from skill-get `view: list`."
           }
         ],
         "responses": {
@@ -30702,9 +30702,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The skill id, from skill-list."
+              "description": "The skill id, from skill-get `view: list`."
             },
-            "description": "The skill id, from skill-list."
+            "description": "The skill id, from skill-get `view: list`."
           }
         ],
         "requestBody": {
@@ -30804,9 +30804,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The skill name, from skill-search."
+              "description": "The skill name, from `view: search`."
             },
-            "description": "The skill name, from skill-search."
+            "description": "The skill name, from `view: search`."
           },
           {
             "name": "projectId",
@@ -33642,9 +33642,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
             },
-            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
           },
           {
             "name": "annotationId",
@@ -33727,9 +33727,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
             },
-            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
           },
           {
             "name": "annotationId",
@@ -33806,7 +33806,7 @@
       "post": {
         "operationId": "bim-check-confirm",
         "summary": "Confirm an OIB rule for a model revision",
-        "description": "Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-list), with an optional `note`. The confirming identity is the signed-in person, never the body. Needs project:edit. Only call it on the person’s explicit judgement.",
+        "description": "Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-get `view: list`), with an optional `note`. The confirming identity is the signed-in person, never the body. Needs project:edit. Only call it on the person’s explicit judgement.",
         "tags": [
           "bim"
         ],
@@ -34045,11 +34045,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "The model (revision) id, from bim-model-list. Give this or `model`.",
+              "description": "The model (revision) id, from bim-model-get `view: list`. Give this or `model`.",
               "type": "string",
               "format": "uuid"
             },
-            "description": "The model (revision) id, from bim-model-list. Give this or `model`."
+            "description": "The model (revision) id, from bim-model-get `view: list`. Give this or `model`."
           },
           {
             "name": "model",
@@ -34144,9 +34144,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The BIM model (revision) id, from bim-model-list."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
             },
-            "description": "The BIM model (revision) id, from bim-model-list."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
           }
         ],
         "responses": {
@@ -34979,7 +34979,7 @@
       "get": {
         "operationId": "bim-model-source-get",
         "summary": "Get a time-limited link to a model’s IFC file",
-        "description": "A presigned URL of the raw .ifc, valid for ten minutes and minted for this person only: treat it as a credential, do not store or share it, and call again for a fresh one. The file itself is not sent (models run to hundreds of MB); open the link, or ask exact questions with bim-model-query. Needs the ifc-models feature. Get the model id from bim-model-list.",
+        "description": "A presigned URL of the raw .ifc, valid for ten minutes and minted for this person only: treat it as a credential, do not store or share it, and call again for a fresh one. The file itself is not sent (models run to hundreds of MB); open the link, or ask exact questions with bim-model-query. Needs the ifc-models feature. Get the model id from `view: list`.",
         "tags": [
           "bim"
         ],
@@ -34990,9 +34990,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The BIM model (revision) id, from bim-model-list."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`."
             },
-            "description": "The BIM model (revision) id, from bim-model-list."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`."
           }
         ],
         "responses": {
@@ -35159,9 +35159,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
             },
-            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
           },
           {
             "name": "version",
@@ -35250,9 +35250,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+              "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
             },
-            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-list."
+            "description": "The document id of a building model (.ifc), from a project document listing or bim-model-get `view: list`."
           }
         ],
         "requestBody": {
@@ -36347,7 +36347,7 @@
       "delete": {
         "operationId": "organization-budget-remove",
         "summary": "Remove a member or project budget limit",
-        "description": "Deletes the limit of one member or one project so that the organization limits alone apply. The organization limits themselves are changed with organization-budget-set. subjectId is a user id from organization-member-list or a project id from project-list.",
+        "description": "Deletes the limit of one member or one project so that the organization limits alone apply. The organization limits themselves are changed with organization-budget-set. subjectId is a user id from people-list `of: organization` or a project id from project-list.",
         "tags": [
           "organization"
         ],
@@ -36415,7 +36415,7 @@
       "put": {
         "operationId": "organization-budget-set",
         "summary": "Set a budget limit",
-        "description": "Sets the daily and monthly limit (null means unlimited) for the organization, one member or one project. The unit follows the organization’s key mode. Organization and member scopes need budget admin rights; project scope also works for that project’s admins. subjectId is a user id from organization-member-list or a project id from project-list; omit it for the organization scope.",
+        "description": "Sets the daily and monthly limit (null means unlimited) for the organization, one member or one project. The unit follows the organization’s key mode. Organization and member scopes need budget admin rights; project scope also works for that project’s admins. subjectId is a user id from people-list `of: organization` or a project id from project-list; omit it for the organization scope.",
         "tags": [
           "organization"
         ],
@@ -36777,7 +36777,7 @@
       "get": {
         "operationId": "organization-download-log-list",
         "summary": "Read the download log",
-        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from organization-member-list.",
+        "description": "Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the audit trail. Rows in folders the caller may not read come without document and folder names. User ids come from people-list `of: organization`.",
         "tags": [
           "organization"
         ],
@@ -37460,7 +37460,7 @@
       "post": {
         "operationId": "organization-memory-create",
         "summary": "Add an organization memory item",
-        "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.",
+        "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check memory-get `scope: organization` first to avoid a duplicate.",
         "tags": [
           "organization"
         ],
@@ -37554,7 +37554,7 @@
       "get": {
         "operationId": "organization-memory-list",
         "summary": "List organization memory",
-        "description": "Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. `topics` counts active items; `topic` filters. Any member reads. Ids feed organization-memory-update and organization-memory-delete.",
+        "description": "Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. `topics` counts active items; `topic` filters. Any member reads. Ids feed memory-change `act: organization-update` and `act: organization-delete`.",
         "tags": [
           "organization"
         ],
@@ -37656,7 +37656,7 @@
       "delete": {
         "operationId": "organization-memory-delete",
         "summary": "Delete an organization memory item",
-        "description": "Permanently deletes one organization memory item; it cannot be undone. To keep it but stop using it, set its status with organization-memory-update instead. The id comes from organization-memory-list.",
+        "description": "Permanently deletes one organization memory item; it cannot be undone. To keep it but stop using it, set its status with `act: organization-update` instead. The id comes from memory-get `scope: organization`.",
         "tags": [
           "organization"
         ],
@@ -37667,9 +37667,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The organization memory item id, from organization-memory-list."
+              "description": "The organization memory item id, from memory-get `scope: organization`."
             },
-            "description": "The organization memory item id, from organization-memory-list."
+            "description": "The organization memory item id, from memory-get `scope: organization`."
           }
         ],
         "responses": {
@@ -37708,7 +37708,7 @@
       "patch": {
         "operationId": "organization-memory-update",
         "summary": "Edit an organization memory item",
-        "description": "Changes fields of one organization memory item (kind, content, status, confidence, verification, pinned, or `topic`). At least one field is required. The id comes from organization-memory-list.",
+        "description": "Changes fields of one organization memory item (kind, content, status, confidence, verification, pinned, or `topic`). At least one field is required. The id comes from memory-get `scope: organization`.",
         "tags": [
           "organization"
         ],
@@ -37719,9 +37719,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The organization memory item id, from organization-memory-list."
+              "description": "The organization memory item id, from memory-get `scope: organization`."
             },
-            "description": "The organization memory item id, from organization-memory-list."
+            "description": "The organization memory item id, from memory-get `scope: organization`."
           }
         ],
         "requestBody": {
@@ -38117,7 +38117,7 @@
       "post": {
         "operationId": "organization-role-create",
         "summary": "Define a custom role",
-        "description": "Creates a custom role from `name`, an optional `description` and `permissions`, at most 50, each one the editor holds; the `assignable` list of organization-role-list names them. The slug is derived from the name, once. Needs org:members:manage. Returns `{ role }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
+        "description": "Creates a custom role from `name`, an optional `description` and `permissions`, at most 50, each one the editor holds; the `assignable` list of people-list `of: roles` names them. The slug is derived from the name, once. Needs org:members:manage. Returns `{ role }`. Sensitive: the organization switches it on for agents, and the person confirms every call.",
         "tags": [
           "organization"
         ],
@@ -38253,9 +38253,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The custom role’s slug, from organization-role-list."
+              "description": "The custom role’s slug, from people-list `of: roles`."
             },
-            "description": "The custom role’s slug, from organization-role-list."
+            "description": "The custom role’s slug, from people-list `of: roles`."
           }
         ],
         "responses": {
@@ -38306,9 +38306,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The custom role’s slug, from organization-role-list."
+              "description": "The custom role’s slug, from people-list `of: roles`."
             },
-            "description": "The custom role’s slug, from organization-role-list."
+            "description": "The custom role’s slug, from people-list `of: roles`."
           }
         ],
         "requestBody": {

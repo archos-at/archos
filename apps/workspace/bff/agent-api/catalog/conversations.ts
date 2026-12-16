@@ -36,7 +36,7 @@ const conversationParams = z.object({
 })
 
 const feedbackReportParams = z.object({
-  reportId: z.guid().describe('The feedback report id (a UUID), from feedback-report-list.'),
+  reportId: z.guid().describe('The feedback report id (a UUID), from feedback-get `view: mine`.'),
 })
 
 const messageParams = z.object({
@@ -163,7 +163,7 @@ export const conversationsOperations = [
     summary: 'Store a message in a conversation',
     description:
       'Appends one message, or an array of them, to a thread the person may write in; you supply each id. `mentions` ' +
-      '(ids from conversation-mention-candidate-list) address colleagues, who get an inbox item. Stores only: it opens no ' +
+      '(ids from people-list `of: mention-candidates`) address colleagues, who get an inbox item. Stores only: it opens no ' +
       'turn with ' + PRODUCT_NAME + '. Returns the stored rows.',
     method: 'POST',
     path: '/api/conversations/[id]/messages',
@@ -240,7 +240,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read an unfiled draft ' + PRODUCT_NAME + ' wrote',
     description:
-      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-draft-file.',
+      'One draft in the conversation’s working directory, to read before filing; `path` is the one the answer’s card names. To keep it: conversation-message-change `act: draft-file`.',
     method: 'GET',
     path: '/api/conversations/[id]/draft',
     params: conversationParams,
@@ -382,7 +382,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Send product feedback to the ' + PRODUCT_NAME + ' team',
     description:
-      'Sends a bug report, idea, praise or question to the ' + PRODUCT_NAME + ' team and opens a ticket. Not an answer vote (that is answer-feedback-submit).',
+      'Sends a bug report, idea, praise or question to the ' + PRODUCT_NAME + ' team and opens a ticket. Not an answer vote (that is conversation-message-change `act: vote`).',
     method: 'POST',
     path: '/api/feedback/reports',
     body: submitProductFeedbackSchema,
@@ -396,7 +396,7 @@ export const conversationsOperations = [
       'The person’s own product feedback reports, newest first, each with its ticket status (`resolved` is done, every other ' +
       'status is an active case), ticket number, last activity, and `hasUpdate` when the ' + PRODUCT_NAME + ' team replied or changed the ' +
       'status since the person last read the thread; `updatedCount` counts those on the page. `canViewOffice` says whether ' +
-      'feedback-office-report-list is open to them. Page with `nextCursor`. Threads: feedback-thread-get.',
+      '`view: office` is open to them. Page with `nextCursor`. Threads: `view: thread`.',
     method: 'GET',
     path: '/api/feedback/reports',
     query: listOwnProductFeedbackQuerySchema,
@@ -410,7 +410,7 @@ export const conversationsOperations = [
       'Every product feedback report filed by anyone in the organization, newest first, with the reporter’s name, ticket ' +
       'status (`resolved` is done, every other status is an active case), ticket number and last activity. Needs ' +
       '`org:settings:manage` (403 otherwise). `mine: false` marks a colleague’s report: its thread reads with ' +
-      'feedback-thread-get but only the reporter can answer it. Page with `nextCursor`.',
+      '`view: thread` but only the reporter can answer it. Page with `nextCursor`.',
     method: 'GET',
     path: '/api/feedback/office-reports',
     query: listOfficeProductFeedbackQuerySchema,
@@ -436,7 +436,7 @@ export const conversationsOperations = [
     summary: 'Answer the ' + PRODUCT_NAME + ' team on a feedback report',
     description:
       'Posts the person’s answer on one of their own feedback reports; the ' + PRODUCT_NAME + ' team sees it on the ticket. Refused (409) when ' +
-      'the report has no ticket to answer on (`canReply: false` in feedback-report-list). Returns the updated thread.',
+      'the report has no ticket to answer on (`canReply: false` in feedback-get `view: mine`). Returns the updated thread.',
     method: 'POST',
     path: '/api/feedback/reports/[reportId]/messages',
     params: feedbackReportParams,

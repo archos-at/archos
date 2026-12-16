@@ -39,10 +39,10 @@ const projectParams = z.object({ id: z.string().describe('The project id, from p
 const memberParams = projectParams.extend({
   assignmentId: z
     .string()
-    .describe('The role assignment id of the member, from project-member-list (members[].roleAssignmentId).'),
+    .describe('The role assignment id of the member, from people-list `of: project-members` (members[].roleAssignmentId).'),
 })
 const memoryItemParams = projectParams.extend({
-  itemId: z.string().describe('The memory item id, from project-memory-list (items[].id).'),
+  itemId: z.string().describe('The memory item id, from memory-get `scope: project` (items[].id).'),
 })
 const personParams = projectParams.extend({
   personId: z
@@ -204,8 +204,8 @@ export const projectsOperations = [
     summary: 'Add a member to a project with a role',
     description:
       'Assigns a project role (`project-viewer`, `project-contributor`, `project-editor`, `project-admin`) to an organization member, ' +
-      'or an empty `roleSlug` to clear their project role. `organizationMembershipId` is members[].organizationMembershipId from project-member-list (`scope: "organization"` for someone without a role yet), not a user id. ' +
-      'Needs project:members:manage. Check the result with project-member-list.',
+      'or an empty `roleSlug` to clear their project role. `organizationMembershipId` is members[].organizationMembershipId from people-list `of: project-members` (`scope: "organization"` for someone without a role yet), not a user id. ' +
+      'Needs project:members:manage. Check the result with people-list `of: project-members`.',
     method: 'POST',
     path: '/api/projects/[id]/members',
     params: projectParams,
@@ -219,7 +219,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Remove a member’s project role',
     description:
-      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from project-member-list. ' +
+      'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. ' +
       'Needs project:members:manage. Re-adding is project-member-add.',
     method: 'DELETE',
     path: '/api/projects/[id]/members/[assignmentId]',
@@ -234,7 +234,7 @@ export const projectsOperations = [
     summary: 'List a project’s memory items',
     description:
       'The facts, decisions and notes ' + PRODUCT_NAME + ' keeps for the project, pinned first then newest, as `{ items, nextCursor }` (`limit` default 50; pass `nextCursor` as `cursor`). ' +
-      'Pass `includeArchived: "true"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed project-memory-update and project-memory-delete.',
+      'Pass `includeArchived: "true"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed memory-change `act: project-update` and `act: project-delete`.',
     method: 'GET',
     path: '/api/projects/[id]/memory',
     params: projectParams,
@@ -247,8 +247,8 @@ export const projectsOperations = [
     summary: 'Add a memory item',
     description:
       'Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. ' +
-      'Answers `{ item }` with its id. Needs project:memory:write. Check project-memory-list first so you do not repeat an item. ' +
-      'A note about the person asking goes to personal-memory-create, a convention for every project to organization-memory-create. ' +
+      'Answers `{ item }` with its id. Needs project:memory:write. Check memory-get `scope: project` first so you do not repeat an item. ' +
+      'A note about the person asking goes to personal-memory-change `act: create`, a convention for every project to `act: organization-create`. ' +
       'Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.',
     method: 'POST',
     path: '/api/projects/[id]/memory',
@@ -263,7 +263,7 @@ export const projectsOperations = [
     summary: 'Edit a memory item',
     description:
       'Changes any of a memory item’s kind, content, status, confidence, verification, pinned flag or `topic`; at least one field. ' +
-      'Set `status` to `dismissed` or `superseded` rather than deleting when the item was only wrong for now. `itemId` is from project-memory-list. Answers `{ item }`.',
+      'Set `status` to `dismissed` or `superseded` rather than deleting when the item was only wrong for now. `itemId` is from memory-get `scope: project`. Answers `{ item }`.',
     method: 'PATCH',
     path: '/api/projects/[id]/memory/[itemId]',
     params: memoryItemParams,
@@ -276,8 +276,8 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Delete a memory item',
     description:
-      'Removes one memory item for good; it cannot be undone. Prefer project-memory-update with status `dismissed` when the item may matter later. ' +
-      '`itemId` is from project-memory-list.',
+      'Removes one memory item for good; it cannot be undone. Prefer `act: project-update` with status `dismissed` when the item may matter later. ' +
+      '`itemId` is from memory-get `scope: project`.',
     method: 'DELETE',
     path: '/api/projects/[id]/memory/[itemId]',
     params: memoryItemParams,
@@ -469,7 +469,7 @@ export const projectsOperations = [
     description:
       'Writes someone into the project record’s list of people, such as an external planner: name, optional function, company, start and end month. ' +
       'It grants no access and adds nobody to the team: who may open the project is a project role, which the person may have to set in ' + PRODUCT_NAME + ' themselves. ' +
-      'No e-mail or phone is kept. Pass `userId` (project-member-list) to describe a colleague of the office. Send all fields; null for unknown.',
+      'No e-mail or phone is kept. Pass `userId` (people-list `of: project-members`) to describe a colleague of the office. Send all fields; null for unknown.',
     method: 'POST',
     path: '/api/projects/[id]/people',
     params: projectParams,

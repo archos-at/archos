@@ -7,7 +7,7 @@ import { BACKEND_OPERATIONS } from './backend-operations'
 import { DOOR_OPERATIONS, MERGED_OPERATIONS } from './catalog'
 import { isOnDoor } from './exposure'
 
-const AGENT_OPERATION_CEILING = 320
+const AGENT_OPERATION_CEILING = 240
 
 const PLATFORM_OPERATION_CEILING = 78
 
@@ -15,7 +15,6 @@ const VARIANTS_PER_OPERATION_CEILING = 13
 
 const AGENT_NOUNS = [
   'agent',
-  'answer',
   'assignment',
   'base-knowledge',
   'bim',
@@ -43,11 +42,11 @@ const AGENT_NOUNS = [
   'law',
   'mail',
   'memory',
-  'mention',
   'norm',
   'office',
   'organization',
   'passage',
+  'people',
   'personal-memory',
   'project',
   'proposal',

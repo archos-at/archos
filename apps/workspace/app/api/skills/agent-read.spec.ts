@@ -1,14 +1,15 @@
 /**
  * @vitest-environment node
  *
- * `skill-search` and `skill-get` (ADR-0122): an outside agent finds the office's
+ * `skill-get` (ADR-0122, ADR-0223): an outside agent finds the office's
  * procedures through search-operations, and call-operation reaches the routes
- * the operations name, as the person.
+ * its `view: search` and `view: one` name, as the person.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { findOperation } from '@/lib/agent-api/catalog'
+import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
 import { searchOperations } from '@/lib/agent-api/discovery'
-import { callOperation } from '@/lib/agent-api/dispatch'
+import { callOperation, type OperationInput } from '@/lib/agent-api/dispatch'
+import { visibleRoute } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 
 vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn() }))
@@ -48,16 +49,30 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+function routed(principal: AgentPrincipal, input: OperationInput & { readonly view?: string }): string {
+  const op = findDoorOperation('skill-get')
+  if (!op) throw new Error('skill-get is not on the door')
+  const route = visibleRoute(principal, op, input)
+  return 'refusal' in route ? 'refused' : route.op.name
+}
+
 describe('an outside agent finds the office’s procedures on its own', () => {
-  it('ranks skill-search and skill-get first for the words an agent uses', () => {
-    expect(found(outside, 'office procedure').slice(0, 2).sort()).toEqual(['skill-get', 'skill-search'])
-    expect(found(outside, 'find skill').slice(0, 3)).toContain('skill-search')
+  it('ranks skill-get first for the words an agent uses', () => {
+    expect(found(outside, 'office procedure')[0]).toBe('skill-get')
+    expect(found(outside, 'find skill').slice(0, 3)).toContain('skill-get')
     expect(found(outside, 'read skill').slice(0, 3)).toContain('skill-get')
   })
 
-  it('is not offered to the agent, which reads skills with its own read_file', () => {
+  it('reaches the search and one skill through skill-get, one skill by default', () => {
+    expect(routed(outside, { view: 'search' })).toBe('skill-search')
+    expect(routed(outside, { params: { name: 'stair-check' } })).toBe('skill-get')
+  })
+
+  it('does not run the search or one skill for the agent, which reads skills with its own read_file', () => {
     expect(found(agent, 'office procedure')).not.toContain('skill-search')
-    expect(found(agent, 'office procedure')).not.toContain('skill-get')
+    expect(routed(agent, { view: 'search' })).toBe('refused')
+    expect(routed(agent, { view: 'one', params: { name: 'stair-check' } })).toBe('refused')
+    expect(routed(agent, { view: 'list' })).toBe('skill-list')
   })
 })
 

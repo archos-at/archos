@@ -36,10 +36,10 @@ const resourceParams = z.object({
   resourceId: z.string().describe('The id of that resource, from its list operation.'),
 })
 
-const inboxItemParams = z.object({ id: z.string().describe('The inbox item id (a UUID), from inbox-list.') })
+const inboxItemParams = z.object({ id: z.string().describe('The inbox item id (a UUID), from inbox-get `view: list`.') })
 
 const personalMemoryParams = z.object({
-  itemId: z.string().describe('The personal memory note id (a UUID), from personal-memory-list.'),
+  itemId: z.string().describe('The personal memory note id (a UUID), from memory-get `scope: personal`.'),
 })
 
 const conversationParams = z.object({
@@ -47,7 +47,7 @@ const conversationParams = z.object({
 })
 
 const proposalParams = z.object({
-  id: z.string().describe('The proposed change id, from proposal-list or the answer’s card.'),
+  id: z.string().describe('The proposed change id, from proposal-get `view: list` or the answer’s card.'),
 })
 
 export const collaborationOperations = [
@@ -70,7 +70,7 @@ export const collaborationOperations = [
     name: 'inbox-summary-get',
     domain: 'collaboration',
     summary: 'Read the inbox badge count',
-    description: 'Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than inbox-list.',
+    description: 'Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.',
     method: 'GET',
     path: '/api/inbox/summary',
     load: () => import('@/app/api/inbox/summary/route'),
@@ -81,7 +81,7 @@ export const collaborationOperations = [
     summary: 'List unread annotations inside a document',
     description:
       'The ids of the annotations (anchors) in one document whose news the person has not read, as `{ anchorIds }`. ' +
-      'resourceId is a document id from document-list. Opening an annotation’s thread clears it (inbox-item-mark-read).',
+      'resourceId is a document id from document-list. Opening an annotation’s thread clears it.',
     method: 'GET',
     path: '/api/inbox/unread-anchors',
     query: unreadAnchorsQuerySchema,
@@ -92,7 +92,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Mark inbox items read',
     description:
-      'Marks read by `itemIds` (from inbox-list), or everything with `{ all: true }`, or the news on one document ' +
+      'Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document ' +
       'annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), ' +
       'or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). ' +
       'Returns the recomputed badge count.',
@@ -106,7 +106,7 @@ export const collaborationOperations = [
     name: 'inbox-item-mark-unread',
     domain: 'collaboration',
     summary: 'Mark inbox items unread again',
-    description: 'The inverse of inbox-item-mark-read for `itemIds` from inbox-list. Returns the recomputed badge count.',
+    description: 'The inverse of `act: mark-read` for `itemIds` from inbox-get `view: list`. Returns the recomputed badge count.',
     method: 'POST',
     path: '/api/inbox/unread',
     body: markUnreadSchema,
@@ -118,8 +118,8 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Archive an inbox item',
     description:
-      'Puts one inbox item (id from inbox-list) away. The row survives and can be brought back with ' +
-      'inbox-item-restore.',
+      'Puts one inbox item (id from inbox-get `view: list`) away. The row survives and can be brought back with ' +
+      '`act: restore`.',
     method: 'POST',
     path: '/api/inbox/[id]/archive',
     params: inboxItemParams,
@@ -130,7 +130,7 @@ export const collaborationOperations = [
     name: 'inbox-item-restore',
     domain: 'collaboration',
     summary: 'Take an inbox item out of the archive',
-    description: 'Brings an archived inbox item (id from inbox-list with filter `archived`) back into the inbox.',
+    description: 'Brings an archived inbox item (id from inbox-get `view: list` with filter `archived`) back into the inbox.',
     method: 'DELETE',
     path: '/api/inbox/[id]/archive',
     params: inboxItemParams,
@@ -144,7 +144,7 @@ export const collaborationOperations = [
     description:
       'Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads ' +
       'they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`. ' +
-      'Returns the badge count and `archivedAt`, which inbox-restore-all takes to undo exactly this.',
+      'Returns the badge count and `archivedAt`, which `act: restore-all` takes to undo exactly this.',
     method: 'POST',
     path: '/api/inbox/archive',
     body: archiveAllSchema,
@@ -155,7 +155,7 @@ export const collaborationOperations = [
     name: 'inbox-restore-all',
     domain: 'collaboration',
     summary: 'Undo emptying the inbox',
-    description: 'Brings back every item that the inbox-archive-all answering this `archivedAt` put away.',
+    description: 'Brings back every item that the `act: archive-all` answering this `archivedAt` put away.',
     method: 'DELETE',
     path: '/api/inbox/archive',
     body: unarchiveAllSchema,
@@ -233,7 +233,7 @@ export const collaborationOperations = [
     summary: 'Set who beyond the invited people may see a resource',
     description:
       'Sets the resource’s `visibility`: `private` (only the people with a grant), `project` (every member of its project) or ' +
-      '`organization` (every member). Only the resource owner may change it. Returns the sharing state as sharing-get does. ' +
+      '`organization` (every member). Only the resource owner may change it. Returns the sharing state as people-list `of: shares` does. ' +
       'Sensitive: the organization switches it on for agents, and the person confirms every call.',
     method: 'PATCH',
     path: '/api/sharing/[resourceType]/[resourceId]',
@@ -248,7 +248,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Give a person access to a resource',
     description:
-      'Grants `subjectUserId` (from sharing-candidate-list) a `role` on the resource: `viewer`, `collaborator` ' +
+      'Grants `subjectUserId` (from people-list `of: share-candidates`) a `role` on the resource: `viewer`, `collaborator` ' +
       '(default) or `owner`. Only the owner may grant. `{ escalate: true }` instead makes a project administrator ' +
       'owner of a resource they can read but do not own, as its own recorded act, and tells its owners; otherwise ' +
       'it answers 404. Returns the sharing state. Sensitive: the organization switches it on for agents, and the ' +
@@ -267,7 +267,7 @@ export const collaborationOperations = [
     summary: 'Change a person’s role on a resource',
     description:
       'Sets the `role` (`viewer`, `collaborator`, `owner`) of a person who already has a grant, named by `subjectUserId` as ' +
-      'sharing-get lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the ' +
+      'people-list `of: shares` lists them. Only the resource owner may change it, and the last owner cannot step down. Returns the ' +
       'sharing state. Sensitive: the organization switches it on for agents, and the person confirms every call.',
     method: 'PATCH',
     path: '/api/sharing/[resourceType]/[resourceId]/grants',
@@ -282,13 +282,13 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Take away a person’s access to a resource',
     description:
-      'Removes the grant of `subjectUserId`, as sharing-get lists them. Naming the person themselves leaves the resource, ' +
+      'Removes the grant of `subjectUserId`, as people-list `of: shares` lists them. Naming the person themselves leaves the resource, ' +
       'which needs no ownership; removing somebody else needs the owner. Returns the sharing state. ' +
       'Sensitive: the organization switches it on for agents, and the person confirms every call.',
     method: 'DELETE',
     path: '/api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]',
     params: resourceParams.extend({
-      subjectUserId: z.string().describe('The user id of the person whose grant ends, from sharing-get.'),
+      subjectUserId: z.string().describe('The user id of the person whose grant ends, from people-list `of: shares`.'),
     }),
     sensitivity: 'access',
     load: () => import('@/app/api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]/route'),
@@ -309,7 +309,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'List who can be assigned to a resource',
     description:
-      'Project members who may be assigned; `access: write` (documents) keeps those who may change the document. Ids feed assignment-add.',
+      'Project members who may be assigned; `access: write` (documents) keeps those who may change the document. Ids feed assignment-change `act: add`.',
     method: 'GET',
     path: '/api/assignments/[resourceType]/[resourceId]/candidates',
     params: resourceParams,
@@ -321,7 +321,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Assign a person to a resource',
     description:
-      'Assigns a person (`userId` from assignment-candidate-list); assignment is not access. Needs the collaborator role. Returns the assignees.',
+      'Assigns a person (`userId` from people-list `of: assignee-candidates`); assignment is not access. Needs the collaborator role. Returns the assignees.',
     method: 'POST',
     path: '/api/assignments/[resourceType]/[resourceId]',
     params: resourceParams,
@@ -333,7 +333,7 @@ export const collaborationOperations = [
     name: 'assignment-remove',
     domain: 'collaboration',
     summary: 'Release a person from a resource',
-    description: 'Removes the assignment of `userId` (from assignment-list). Returns the updated assignees.',
+    description: 'Removes the assignment of `userId` (from people-list `of: assignees`). Returns the updated assignees.',
     method: 'DELETE',
     path: '/api/assignments/[resourceType]/[resourceId]',
     params: resourceParams,
@@ -346,7 +346,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'See whom a conversation is waiting on',
     description:
-      'The open mention requests on a conversation, where it waits for a colleague. Ids feed mention-request-release.',
+      'The open mention requests on a conversation, where it waits for a colleague. Ids feed conversation-change `act: release-mention`.',
     method: 'GET',
     path: '/api/conversations/[id]/awaiting',
     params: conversationParams,
@@ -357,7 +357,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'List who can be mentioned in a conversation',
     description:
-      'Who a message here may mention (people and ' + PRODUCT_NAME + '). Use these `targetId` values in conversation-message-add, never typed names.',
+      'Who a message here may mention (people and ' + PRODUCT_NAME + '). Use these `targetId` values in conversation-message-change `act: add`, never typed names.',
     method: 'GET',
     path: '/api/conversations/[id]/mention-candidates',
     params: conversationParams,
@@ -482,7 +482,7 @@ export const collaborationOperations = [
     description:
       'The notes kept about the person themself (how they want answers, their role and recurring topics), ' +
       'pinned first then newest, as `{ items, nextCursor }`. Only this person reads these notes: no colleague and no administrator of the ' +
-      'organization sees them. `topics` counts all the person’s notes. Item ids feed personal-memory-update and personal-memory-delete.',
+      'organization sees them. `topics` counts all the person’s notes. Item ids feed personal-memory-change `act: update` and `act: delete`.',
     method: 'GET',
     path: '/api/user/memory',
     query: listPersonalMemoryQuerySchema,
@@ -495,9 +495,9 @@ export const collaborationOperations = [
     description:
       'Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, ' +
       'optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about ' +
-      'a project goes to project-memory-create. A note saying what one already says returns that one: `{ item, ' +
+      'a project goes to memory-change `act: project-create`. A note saying what one already says returns that one: `{ item, ' +
       'created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, ' +
-      'API key, account or identity number) or no letter or digit. To correct a note, remove it with personal-memory-forget first.',
+      'API key, account or identity number) or no letter or digit. To correct a note, remove it with `act: forget` first.',
     method: 'POST',
     path: '/api/user/memory',
     body: createPersonalMemorySchema,
@@ -537,7 +537,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Edit a personal memory note',
     description:
-      'Changes any of a personal note’s kind, content, pinned flag or `topic`; at least one field. `itemId` is from personal-memory-list. ' +
+      'Changes any of a personal note’s kind, content, pinned flag or `topic`; at least one field. `itemId` is from memory-get `scope: personal`. ' +
       '409 when another note of the person already says the new content. Answers `{ item }`.',
     method: 'PATCH',
     path: '/api/user/memory/[itemId]',
@@ -551,7 +551,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Delete a personal memory note',
     description:
-      'Removes one personal note for good; it cannot be undone. `itemId` is from personal-memory-list.',
+      'Removes one personal note for good; it cannot be undone. `itemId` is from memory-get `scope: personal`.',
     method: 'DELETE',
     path: '/api/user/memory/[itemId]',
     params: personalMemoryParams,
@@ -575,8 +575,8 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Delete a personal memory topic and its notes',
     description:
-      'Deletes every personal note on topic `name` (from personal-memory-list), for good; it cannot be undone. ' +
-      'Answers `{ removed }`. To keep the notes, use personal-memory-topic-rename with `to: null`.',
+      'Deletes every personal note on topic `name` (from memory-get `scope: personal`), for good; it cannot be undone. ' +
+      'Answers `{ removed }`. To keep the notes, use `act: topic-rename` with `to: null`.',
     method: 'DELETE',
     path: '/api/user/memory/topics',
     body: deletePersonalMemoryTopicSchema,
@@ -590,7 +590,7 @@ export const collaborationOperations = [
     description:
       'Removes every personal note of the person for good, pinned ones included; it cannot be undone. ' +
       'Notes of the project and of the organization are not touched. Answers `{ removed }`, the number of notes removed ' +
-      '(0 when there were none). To remove one note use personal-memory-delete.',
+      '(0 when there were none). To remove one note use `act: delete`.',
     method: 'DELETE',
     path: '/api/user/memory',
     destructive: true,

@@ -78,7 +78,7 @@ export const documentVersionChange = mergeOperations({
     'Moves a version of a document (`params.id`; `params.versionId` from document-version-get) through drafting and ' +
     'approval (Freigabe). `act`: `fork` starts a draft from the published version (no versionId); `restore` starts ' +
     'one from an older signed-off version; `edit` replaces a draft’s whole text; `submit` sends a draft to review, ' +
-    'asking for approval (reviewers from document-version-reviewer-list); `withdraw` takes it back out of review; `approve`, `reject` and ' +
+    'asking for approval (reviewers from people-list `of: reviewers`); `withdraw` takes it back out of review; `approve`, `reject` and ' +
     '`request-changes` decide a version in review, the last two with a `comment`; `publish` files a draft as the ' +
     'current version; `discard` drops a draft nobody will sign off. Edits and decisions carry `ifMatch`, the ' +
     '`contentHash` last read; a mismatch is 409. A 409 `stale_draft` means a newer version exists: ask the person. ' +
@@ -267,7 +267,7 @@ export const reviewChange = mergeOperations({
   summary: 'Run a review: start or close a round, respond, hold a meeting and record decisions, keep minutes, confirm a BIM rule',
   description:
     '`act` on a drawing (`params.id`, a document id): `start` opens a review round with the people taking part ' +
-    '(ids from project-member-list, guests from review-guest-link-list) and a due day; `change` sets the due day, ' +
+    '(ids from people-list `of: project-members`, guests from people-list `of: review-guests`) and a due day; `change` sets the due day, ' +
     'note or people, or closes the round; `respond` gives the response the round owes from the person ' +
     '(`no_comments`, `comments_proceed`, `comments_revise`); `meeting-start` starts a meeting (Besprechung) that ' +
     'walks the open items, `meeting-change` sets who is present or ends it, `meeting-record` records what it ' +

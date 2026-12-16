@@ -6,7 +6,7 @@ import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
 const modelParams = z.object({
-  modelId: z.string().describe('The BIM model (revision) id, from bim-model-list.'),
+  modelId: z.string().describe('The BIM model (revision) id, from bim-model-get `view: list`.'),
 })
 
 const queryParams = z.object({
@@ -92,7 +92,7 @@ export const bimOperations = [
     domain: 'bim',
     summary: 'Confirm an OIB rule for a model revision',
     description:
-      'Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-list), ' +
+      'Record that the person has judged `ruleId` satisfied for the model revision `modelId` (bim-model-get `view: list`), ' +
       'with an optional `note`. The confirming identity is the signed-in person, never the body. Needs ' +
       'project:edit. Only call it on the person’s explicit judgement.',
     method: 'POST',
@@ -138,7 +138,7 @@ export const bimOperations = [
     description:
       'A presigned URL of the raw .ifc, valid for ten minutes and minted for this person only: treat it as a credential, do not store ' +
       'or share it, and call again for a fresh one. The file itself is not sent (models run to hundreds of MB); open the link, or ' +
-      'ask exact questions with bim-model-query. Needs the ifc-models feature. Get the model id from bim-model-list.',
+      'ask exact questions with bim-model-query. Needs the ifc-models feature. Get the model id from `view: list`.',
     method: 'GET',
     path: '/api/bim/models/[modelId]/source',
     params: modelParams,
@@ -157,7 +157,7 @@ export const bimOperations = [
     path: '/api/projects/[id]/bim/checks/export',
     params: projectParams,
     query: z.object({
-      modelId: z.guid().optional().describe('The model (revision) id, from bim-model-list. Give this or `model`.'),
+      modelId: z.guid().optional().describe('The model (revision) id, from bim-model-get `view: list`. Give this or `model`.'),
       model: z.string().max(255).optional().describe('The model’s file name. Give this or `modelId`.'),
       buildingClass: z.number().int().min(1).max(5).optional().describe('The building class (OIB), 1 to 5.'),
       mainUse: z.string().max(100).optional().describe('The main use as in bim-model-query; an unknown value is treated as not stated.'),

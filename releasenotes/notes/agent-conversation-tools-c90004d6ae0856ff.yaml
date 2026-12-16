@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now finds conversations, proposals, people,
+    the inbox, memory, tasks, skills and BIM models in twenty tools instead of
+    more than a hundred: people-list answers every "who" question, from project
+    members to reviewers. It finds them more often when you ask in German, and
+    the tools it used before still work.

@@ -172,6 +172,27 @@
     "verknuepf": ["link"],
     "ausricht": ["align"],
     "gesehen": ["seen"],
-    "verlauf": ["thread"]
+    "verlauf": ["thread"],
+    "bewert": ["vote"],
+    "rueckmeld": ["feedback"],
+    "fehler": ["bug"],
+    "melden": ["report"],
+    "abbrech": ["cancel", "stop"],
+    "anwend": ["apply"],
+    "gaeste": ["guest"],
+    "anzahl": ["count"],
+    "persoenlich": ["personal"],
+    "notiz": ["note"],
+    "thema": ["topic"],
+    "themen": ["topic"],
+    "erfahrung": ["experience"],
+    "vergiss": ["forget"],
+    "vergess": ["forget"],
+    "bericht": ["report"],
+    "uebergeb": ["hand", "delegate"],
+    "pausier": ["pause"],
+    "ausfuehr": ["run"],
+    "kategorie": ["category"],
+    "agenten": ["agent"]
   }
 }
