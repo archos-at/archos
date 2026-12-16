@@ -53,6 +53,6 @@ describe('designSystemFile', () => {
   })
 
   it('answers no system for an id this office has none of', async () => {
-    await expect(getDesignSystem(SESSION, 'b2c3d4e5-0000-4000-8000-000000000000')).rejects.toThrow(/design-system-resolve/)
+    await expect(getDesignSystem(SESSION, 'b2c3d4e5-0000-4000-8000-000000000000')).rejects.toThrow(/design-system-get `view: resolved`/)
   })
 })
