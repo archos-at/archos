@@ -580,12 +580,12 @@ describe('listInvocableSkills', () => {
     })
   })
 
-  it('never offers a skill scoped away from the chat agent', async () => {
+  it('offers a skill alike whichever agent asks, whatever agents its stored metadata once named', async () => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ name: 'sandbox-writer', metadata: { 'grid-agents': 'deep_researcher' } }),
     ])
     const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('sandbox-writer')
+    expect(skills.map((s) => s.name)).toContain('sandbox-writer')
   })
 })
 
