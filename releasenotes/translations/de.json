@@ -4288,6 +4288,10 @@
     "de": "Beim Verschieben oder Umbenennen eines Ordners wird jetzt angezeigt, welcher Name am Zielort bereits vergeben ist, statt dass der Vorgang ohne Begründung fehlschlägt."
   },
   {
+    "en": "Moving the pointer across the Grundriss no longer names the floor slab wherever it goes. Walls, doors, windows and furniture still say what they are.",
+    "de": "Wenn Sie den Mauszeiger über den Grundriss bewegen, wird nicht mehr überall „Bodenplatte“ angezeigt. Wände, Türen, Fenster und Möbel werden weiterhin korrekt bezeichnet."
+  },
+  {
     "en": "My feedback now lists your open cases first, each with where it stands, its number and when it last moved. Office admins can switch to Our office and follow every case their colleagues reported.",
     "de": "Mein Feedback zeigt jetzt zuerst Ihre offenen Fälle an – jeweils mit Status, Nummer und Zeitpunkt der letzten Änderung. Büro-Admins können zu „Unser Büro“ wechseln und alle Fälle verfolgen, die ihre Kolleginnen und Kollegen gemeldet haben."
   },
