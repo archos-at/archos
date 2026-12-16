@@ -6488,6 +6488,10 @@
     "de": "Die Oberfläche wirkt ruhiger und reagiert schneller: Buttons geben bei jedem Klick dezent nach, beim Kopieren einer Antwort erscheint ein Häkchen, und Ladeplatzhalter schimmern, statt grau aufzublitzen."
   },
   {
+    "en": "The keyboard shortcuts overview lists the model viewer's own gestures, among them Shift-click to select more components and Command-drag to select everything inside a box.",
+    "de": "Die Übersicht der Tastenkombinationen führt auch die eigenen Gesten des Modell-Viewers auf, darunter Shift-Klick zum Auswählen weiterer Komponenten und Command-Ziehen zum Auswählen aller Komponenten innerhalb eines Auswahlrahmens."
+  },
+  {
     "en": "The keys under the @ list show only with a mouse or trackpad, not on a touch screen.",
     "de": "Die Tasten unter der @-Liste werden nur mit Maus oder Trackpad angezeigt, nicht auf einem Touchscreen."
   },
