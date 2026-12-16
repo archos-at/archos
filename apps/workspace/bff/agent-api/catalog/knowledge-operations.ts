@@ -96,7 +96,7 @@ export const baseKnowledgeChange = mergeOperations({
     'with its document, history and checks for good. `bulk` checks, moves or removes up to 50 entries at once, one ' +
     'result each; `folder-create` makes a folder under the base-knowledge root or one of its folders. Confirming an ' +
     'entry, its licence and reports of wrong law are base-knowledge-decide; a new file or edition is uploaded with ' +
-    'base-knowledge-upload or base-knowledge-edition-add.',
+    'document-upload `as: base-knowledge` or `as: edition`.',
   discriminator: 'act',
   variants: {
     propose: route(BASE_KNOWLEDGE_CHANGE.propose),
