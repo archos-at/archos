@@ -25,6 +25,8 @@ _MAX_RANGE_PAGES = 30
 
 _PAGE_SPAN_WINDOW = 8
 
+_PAGE_SPAN_REACH = 120
+
 
 def _range_filters(
     target: PassageTarget, first: int, last: int | None, window: int = _PAGE_SPAN_WINDOW
@@ -164,7 +166,7 @@ def _passage_filters(target: PassageTarget, clause: str | None, page: int | None
         spellings = _clause_spellings(clause)
         clauses.append({"clause_id": {"$eq": clause} if len(spellings) == 1 else {"$in": spellings}})
     if page is not None:
-        clauses.append({"page_label": {"$in": _page_window(page)}})
+        clauses.extend(_page_clauses(page))
     if len(clauses) == 1:
         return clauses[0]
     return {"$and": clauses}
@@ -194,5 +196,8 @@ def _clause_spellings(clause: str) -> list[str]:
     return sorted({clause, normalise_locator(clause)})
 
 
-def _page_window(page: int) -> list[str]:
-    return [str(number) for number in range(max(1, page - _PAGE_SPAN_WINDOW), page + 1)]
+def _page_clauses(page: int) -> list[dict[str, Any]]:
+    """A chunk reads on `page` when its span label..page_end holds it, however long the span is."""
+    started = {"page_label": {"$in": [str(number) for number in range(1, page + 1)]}}
+    ends_after = {"page_end": {"$in": [str(number) for number in range(page, page + _PAGE_SPAN_REACH + 1)]}}
+    return [started, {"$or": [{"page_label": {"$eq": str(page)}}, ends_after]}]

@@ -90,9 +90,9 @@ from .ranges import _is_text  # noqa: F401
 from .ranges import _locus_label  # noqa: F401
 from .ranges import _meets_range  # noqa: F401
 from .ranges import _neighbours  # noqa: F401
+from .ranges import _page_clauses  # noqa: F401
 from .ranges import _page_range_text  # noqa: F401
 from .ranges import _page_span  # noqa: F401
-from .ranges import _page_window  # noqa: F401
 from .ranges import _passage_filters  # noqa: F401
 from .ranges import _range_filters  # noqa: F401
 from .ranges import _range_label_filters  # noqa: F401
