@@ -66,14 +66,16 @@ export const taskChange = mergeOperations({
 export const skillGet = mergeOperations({
   name: 'skill-get',
   domain: 'skills',
-  summary: 'Find and read skills, the office’s written procedures: those in reach, those a turn may invoke, by task, one by name, the categories',
+  summary: 'Find and read skills, the office’s procedures and the platform’s ways of making PowerPoint, Word, Excel and PDF files: by task, one by name with its files, those you manage, the categories',
   description:
-    'Skills are the office’s ways of working (steps, checks, deliverables): find the procedure before office work and ' +
-    'follow it. `view`: `list` every skill in reach (platform, office, yours and, with `projectId`, the project’s) ' +
-    'with scope, enabled, whether you may edit it and which narrower skill shadows it; `invocable` the skills a ' +
+    'Skills are the office’s ways of working (steps, checks, deliverables) and the platform’s ways of making files: ' +
+    'find the one for the work before you start and follow it. A client that loads MCP skills has every one of them ' +
+    'as a skill (`skill://<name>/SKILL.md`). `view`: `list` the skills you manage (platform offers, office, yours ' +
+    'and, with `projectId`, the project’s) with scope, enabled, whether you may edit it and which narrower skill ' +
+    'shadows it; the always-on platform skills are not switched, so not listed; `invocable` the skills a ' +
     'conversation turn may invoke, the composer’s "/" menu; `categories` the skill categories, the platform’s first. ' +
-    'Ranking skills for a task and reading one skill’s full body are values of their own. Write skills with ' +
-    'skill-change.',
+    'Ranking skills for a task and reading one skill’s full body or one of its files are values of their own. ' +
+    'Write skills with skill-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
