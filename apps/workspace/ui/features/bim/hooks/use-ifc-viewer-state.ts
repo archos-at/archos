@@ -130,6 +130,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onStatus,
     view,
     orthographic,
+    planar,
     section,
     onBounds,
     viewNonce,

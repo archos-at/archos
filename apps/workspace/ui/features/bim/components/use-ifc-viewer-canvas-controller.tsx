@@ -8,6 +8,7 @@ import { useIfcViewerCamera } from '../hooks/use-ifc-viewer-camera'
 import { useIfcViewerMeasure } from '../hooks/use-ifc-viewer-measure'
 import { useIfcViewerInput } from '../hooks/use-ifc-viewer-input'
 import { useIfcViewerWalk } from '../hooks/use-ifc-viewer-walk'
+import { useIfcViewerAxes } from '../hooks/use-ifc-viewer-axes'
 
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './ifc-viewer-canvas-contract'
 
@@ -16,6 +17,7 @@ export function useIfcViewerCanvasController(props: IfcViewerCanvasProps) {
   const frame = useIfcViewerFrame(viewer)
   useIfcModelLoad({ ...viewer, ...frame })
   const cut = useIfcViewerCut({ ...viewer, ...frame })
+  useIfcViewerAxes({ ...viewer, ...frame })
   useIfcViewerScene({ ...viewer, ...frame, ...cut })
   const camera = useIfcViewerCamera({ ...viewer, ...frame })
   const measure = useIfcViewerMeasure({ ...viewer, ...frame })

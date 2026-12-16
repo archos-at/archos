@@ -86,6 +86,9 @@ The elevations (**Nord**, **Süd**, **Ost**, **West** under **Ansicht**) mark ea
 storey as a dash-dot line across the building, with its height above the line
 (**±0,00**, **+2,50**) and its name below. The grid axes the elevation looks
 along stand as vertical lines through the building, tagged at the top.
+In 3D the axes lie on the ground as thin lines the building hides where it
+stands in front of them, with their tags at the ends; a tag the building
+covers fades back once the view comes to rest.
 
 While something is isolated, a pill above the bar says what, such as **Nur
 Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid stays hidden.
@@ -333,7 +336,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   building upright instead, parallel to what you look at and through its
   middle: a Gebäudeschnitt, with the half in front of you taken away. The
   slider then reads **Schnitttiefe**, the distance behind the building's near
-  face, and has no arrow. The section stays when you turn to **Frei**, which
+  face, and has no arrow. Picking an elevation while a cut is on turns the cut
+  to face it, so a Grundriss cut becomes the section. The section stays when you turn to **Frei**, which
   gives a section perspective; the Grundriss always cuts horizontally.
 
   The cut face is **filled**, as on a drawn plan: walls, slabs and columns the

@@ -3,13 +3,24 @@
 import { useEffect, useRef, type JSX, type RefObject } from 'react'
 
 import { onCameraFrameOf } from '../lib/camera-frame'
-import { visibleSegment, type AxisLine } from '../lib/plan-axes'
+import { hiddenBehind, visibleSegment, type AxisLine } from '../lib/plan-axes'
+import { looksLevel } from '../lib/elevation-marks'
+import type { Vec3 } from '../lib/viewpoint'
+import type { RendererLike } from './ifc-viewer-canvas-helpers'
 import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
 
 const BUBBLE_RADIUS = 10
+const SETTLE_MS = 160
 
 /** The model's grid axes on the Grundriss, each tagged at both ends; a tag whose end is off screen waits at the edge. */
-export function PlanAxes({ canvasRef, axes }: { canvasRef: RefObject<HTMLCanvasElement | null>; axes: readonly AxisLine[] }): JSX.Element | null {
+interface PlanAxesProps {
+  canvasRef: RefObject<HTMLCanvasElement | null>
+  axes: readonly AxisLine[]
+  bubblesOnly?: boolean
+  rendererRef?: RefObject<Pick<RendererLike, 'raycastScene'> | null>
+}
+
+export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: PlanAxesProps): JSX.Element | null {
   const svgRef = useRef<SVGSVGElement | null>(null)
 
   useEffect(() => {
@@ -18,8 +29,12 @@ export function PlanAxes({ canvasRef, axes }: { canvasRef: RefObject<HTMLCanvasE
     if (!canvas || !svg || axes.length === 0) return
     const lines = Array.from(svg.querySelectorAll<SVGLineElement>('[data-axis-line]'))
     const bubbles = Array.from(svg.querySelectorAll<SVGGElement>('[data-axis-bubble]'))
-    return onCameraFrameOf(canvas, ({ project }) => {
+    let settle: ReturnType<typeof setTimeout> | undefined
+    const stop = onCameraFrameOf(canvas, (frame) => {
+      const { project } = frame
       if (!project) return
+      const anchors: { bubble: SVGGElement; point: Vec3; at: { x: number; y: number } }[] = []
+      const level = bubblesOnly && looksLevel(frame)
       const width = canvas.clientWidth
       const span = freeSpanAround(canvas)
       const inset = BUBBLE_RADIUS + 4
@@ -29,15 +44,15 @@ export function PlanAxes({ canvasRef, axes }: { canvasRef: RefObject<HTMLCanvasE
         const ends = [bubbles[index * 2], bubbles[index * 2 + 1]]
         const a = project(axis.start)
         const b = project(axis.end)
-        const seen = a && b ? visibleSegment(a, b, rect) : null
-        line?.setAttribute('display', seen ? 'inline' : 'none')
+        const seen = a && b && !level ? visibleSegment(a, b, rect) : null
+        line?.setAttribute('display', seen && !bubblesOnly ? 'inline' : 'none')
         ends.forEach((bubble) => bubble?.setAttribute('display', seen && axis.tag ? 'inline' : 'none'))
-        if (!seen || !a || !b || !line) return
+        if (!seen || !a || !b) return
         const [from, to] = seen
-        line.setAttribute('x1', String(from.x))
-        line.setAttribute('y1', String(from.y))
-        line.setAttribute('x2', String(to.x))
-        line.setAttribute('y2', String(to.y))
+        line?.setAttribute('x1', String(from.x))
+        line?.setAttribute('y1', String(from.y))
+        line?.setAttribute('x2', String(to.x))
+        line?.setAttribute('y2', String(to.y))
         const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
         const ux = (b.x - a.x) / length
         const uy = (b.y - a.y) / length
@@ -45,9 +60,24 @@ export function PlanAxes({ canvasRef, axes }: { canvasRef: RefObject<HTMLCanvasE
           point.x === exact.x && point.y === exact.y ? { x: point.x + sign * ux * BUBBLE_RADIUS, y: point.y + sign * uy * BUBBLE_RADIUS } : point
         const placed = [outward(from, a, -1), outward(to, b, 1)]
         ends.forEach((bubble, end) => bubble?.setAttribute('transform', `translate(${placed[end]!.x} ${placed[end]!.y})`))
+        const exact = [from.x === a.x && from.y === a.y, to.x === b.x && to.y === b.y]
+        ends.forEach((bubble, end) => {
+          if (bubble && exact[end]) anchors.push({ bubble, point: end ? axis.end : axis.start, at: end ? b : a })
+          else bubble?.removeAttribute('opacity')
+        })
       })
+      clearTimeout(settle)
+      const renderer = rendererRef?.current
+      if (renderer) settle = setTimeout(() => anchors.forEach(({ bubble, point, at }) => {
+        const hit = renderer.raycastScene(at.x, at.y)?.intersection.point ?? null
+        bubble.setAttribute('opacity', hiddenBehind(frame.position, point, hit) ? '0.25' : '1')
+      }), SETTLE_MS)
     })
-  }, [canvasRef, axes])
+    return () => {
+      clearTimeout(settle)
+      stop()
+    }
+  }, [canvasRef, axes, bubblesOnly, rendererRef])
 
   if (axes.length === 0) return null
   return (

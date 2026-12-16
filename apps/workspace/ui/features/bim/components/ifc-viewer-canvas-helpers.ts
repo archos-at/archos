@@ -21,6 +21,7 @@ export type RendererLike = Pick<
   | 'consumeRenderRequest'
   | 'uploadSection2DOverlay'
   | 'clearSection2DOverlay'
+  | 'setLineOverlay'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike
