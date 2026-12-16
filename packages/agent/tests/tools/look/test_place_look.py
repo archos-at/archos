@@ -166,7 +166,7 @@ class TestTheOpening:
 
         call, result = await place.place_look(Turn(), ("call_operation",))
 
-        assert call.tool_calls[0]["args"]["document"] == ""
+        assert call.tool_calls[0]["args"]["input"]["document"] == ""
         assert result.content == place.UNSHOWN
 
     async def test_the_place_is_shown_as_the_turns_model_sees_images(self, monkeypatch) -> None:

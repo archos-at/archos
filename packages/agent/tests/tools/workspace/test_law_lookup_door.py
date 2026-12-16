@@ -9,6 +9,7 @@ import pytest
 
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import bff_http
+from agent.common import law_gate
 from agent.common.door_operations import DOOR_READS
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import GroundingHit
@@ -79,6 +80,7 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         return _Response(seen["answer"])
 
     monkeypatch.setattr(bff_http._opener, "open", _open)
+    monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset())
     monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test/")
     bind(monkeypatch, turn_of("anna"))
@@ -119,6 +121,15 @@ async def test_law_lookup_asks_the_door_and_gets_its_text_and_its_sources(door) 
     )
     assert (entry.public_url, entry.revision_date) == (HIT.public_url, "2025-06-30")
     assert entry.chunk_text == HIT.body
+
+
+async def test_a_law_this_turn_does_not_read_is_refused_before_the_door(door, monkeypatch) -> None:
+    monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset({"ris"}))
+
+    text = await register.call_operation("law-lookup", {"question": "Stellplätze"})
+
+    assert text.startswith("Not executed:")
+    assert "request" not in door
 
 
 async def test_a_miss_is_the_doors_text_with_nothing_to_cite(door) -> None:

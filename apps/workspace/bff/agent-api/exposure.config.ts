@@ -228,7 +228,7 @@ export const EXPOSURE = {
   'issue-change#set-aside-undo': OFFERED,
   'issue-change#update': { agentWrites: 'direct', reason: CANVAS },
   'issue-file-get#export': OFFERED,
-  'document-read#measure': { shortcut: 'native:drawing_measure', reason: NATIVE_READ },
+  'document-read#measure': { reason: DOOR_READ },
   'drawing-change#rooms-keep': OFFERED,
   'document-read#rooms-export': OFFERED,
   'document-read#rooms': OFFERED,

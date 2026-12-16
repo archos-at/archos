@@ -1887,11 +1887,11 @@
    "domain": "review",
    "sensitivity": null,
    "external": true,
-   "agent": "native:drawing_measure",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat",
    "routes": [
     "document-measure"
    ]

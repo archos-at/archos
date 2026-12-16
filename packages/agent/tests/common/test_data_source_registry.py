@@ -48,7 +48,7 @@ class TestPopulateFromConfig:
 
         assert get_source_id_for_tool("web_search") == "web_search"
         assert get_source_id_for_tool("advanced_web_search_tool") == "web_search"
-        assert get_source_id_for_tool("knowledge_search") is None, "the door runs it now: see test_door_operations"
+        assert get_source_id_for_tool("knowledge_search") == "knowledge_layer"
 
     def test_default_enabled_false(self):
         populate_from_config(
