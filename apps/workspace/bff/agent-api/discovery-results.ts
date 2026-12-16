@@ -140,11 +140,27 @@ export function fromOperationResult(
   return withAiGeneratedMeta(op, result.body, success(withLinks(op, input, result.body, origin), narrowingHint(op), keep))
 }
 
+export const SOURCES_KEY = 'sources'
+
+export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<string, unknown>[] | undefined {
+  if (!op.answersWithSources || !isRecord(body)) return undefined
+  const sources = body[SOURCES_KEY]
+  return Array.isArray(sources) ? sources.filter(isRecord) : []
+}
+
 export function fromBackendResult(op: BackendOperation, result: OperationResult): CallToolResult {
   const hint = narrowingHint(op)
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
   const value = isRecord(result.body) && 'result' in result.body ? result.body.result : result.body
+  const sources = sourcesOf(op, result.body)
+  if (sources && typeof value === 'string') {
+    const { text, truncated } = renderText(value, hint)
+    return {
+      content: [{ type: 'text', text }],
+      structuredContent: truncated ? { [SOURCES_KEY]: sources } : { result: value, [SOURCES_KEY]: sources },
+    }
+  }
   if (!Array.isArray(value)) return success(value, hint)
   const content = toMcpContent(value).map((block) =>
     block.type === 'text' ? { type: 'text' as const, text: renderText(block.text, hint).text } : block,

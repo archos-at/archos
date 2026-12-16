@@ -3,8 +3,11 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agent.common.backend_tools import is_backend_read_tool
 from agent.common.data_source_registry import with_declared_tools
 from agent.common.tool_declaration import chat_tool_refs
+from agent.tools.workspace.pinned import GROUP_NAME
+from agent.tools.workspace.pinned import PINNED
 
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "config_oib_openrouter.yml"
 
@@ -56,7 +59,15 @@ def test_the_intake_agent_does_not_look(functions: dict):
 
 def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
-    assert {"knowledge_search", "look", "law_lookup"} <= shallow
+    assert {"knowledge_search", "look"} <= shallow
+
+
+def test_the_chat_agent_reads_the_law_through_the_door_and_the_door_runs_the_native_lookup(config: dict):
+    shallow = set(_tools(config, "shallow_research_agent"))
+    assert "law_lookup" not in shallow, "the chat's law_lookup is the door's law-lookup (one-client step 4)"
+    assert GROUP_NAME in shallow
+    assert "law_lookup" in {operation.tool for operation in PINNED}
+    assert is_backend_read_tool("law_lookup")
 
 
 def test_the_chat_surface_reaches_the_law_through_one_tool(config: dict, functions: dict):

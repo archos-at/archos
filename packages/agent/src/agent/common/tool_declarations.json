@@ -208,26 +208,6 @@
     "members": []
   },
   {
-    "name": "law_lookup",
-    "nat_type": "law_lookup",
-    "chat": true,
-    "evidence": {
-      "source": "ris",
-      "records": false
-    },
-    "corpus": "ris",
-    "status": null,
-    "step": "ris",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "external",
-      "proof": "a public law source, read through its source record"
-    },
-    "members": []
-  },
-  {
     "name": "list_files",
     "nat_type": "list_files",
     "chat": true,
@@ -347,6 +327,18 @@
         "step": "model",
         "writes_project_state": false,
         "scripts": "in_the_run"
+      },
+      {
+        "name": "law_lookup",
+        "status": null,
+        "step": "ris",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "evidence": {
+          "source": "ris",
+          "records": false
+        },
+        "corpus": "ris"
       }
     ]
   },

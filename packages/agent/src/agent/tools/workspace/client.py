@@ -23,7 +23,9 @@ RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
 
 run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
 
-REQUEST_TIMEOUT_SECONDS = 30
+BACKEND_READ_TIMEOUT_SECONDS = 120
+
+REQUEST_TIMEOUT_SECONDS = BACKEND_READ_TIMEOUT_SECONDS + 10
 
 ERROR_PREFIX = "Error: "
 

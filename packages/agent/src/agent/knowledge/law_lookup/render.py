@@ -183,3 +183,18 @@ def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
         for passage in passages
     ]
     return _trace_lanes_for_chunks(chunks, {}, {})
+
+
+def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
+    chunks = [
+        SimpleNamespace(
+            file_name=hit.file_name,
+            page_number=hit.page,
+            content=hit.body,
+            content_type=SimpleNamespace(value=hit.content_type),
+            score=hit.score,
+            metadata={"collection": hit.collection, "shelf": str(hit.shelf or Shelf.BASE), "doc_class": hit.doc_class},
+        )
+        for hit in hits
+    ]
+    return _trace_lanes_for_chunks(chunks, {}, {})

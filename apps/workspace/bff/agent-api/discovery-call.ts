@@ -76,7 +76,6 @@ export async function runBackendOperation(
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
-      credential: principal.credential,
       ...(turn ? { turn } : {}),
     })
     record(result.status)

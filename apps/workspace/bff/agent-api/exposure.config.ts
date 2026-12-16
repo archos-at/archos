@@ -15,6 +15,7 @@ import {
   PERSONAL_MEMORY,
   PROPOSAL_CREATE,
   NATIVE_READ,
+  DOOR_READ_AS_TOOL,
   OFFERED,
   SENSITIVE,
   TASK,
@@ -510,7 +511,7 @@ export const EXPOSURE = {
   'ifc-measure': { shortcut: 'native:ifc_measure', reason: NATIVE_READ },
   'dxf-measure': { shortcut: 'native:dxf_measure', reason: NATIVE_READ },
   'drawing-measure': { shortcut: 'native:drawing_measure', reason: NATIVE_READ },
-  'law-lookup': { shortcut: 'native:law_lookup', reason: NATIVE_READ },
+  'law-lookup': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
 
   'proposal-card-apply': APP_ONLY,
   'proposal-card-dismiss': APP_ONLY,

@@ -21,8 +21,11 @@ import { MAX_TEXT_BYTES } from './dispatch'
 
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
+const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
+const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,
@@ -70,6 +73,7 @@ beforeEach(() => {
     projectId: PROJECT,
     memoryReflectionEnabled: false,
   })
+  knowledgeContextForTurn.mockResolvedValue(KNOWLEDGE_CONTEXT)
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
 
@@ -256,7 +260,6 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -274,7 +277,6 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: 'proj_turn' },
       })
 
@@ -283,18 +285,39 @@ describe('callBackendOperation', () => {
       expect(sentHeaders()).not.toHaveProperty('x-turn-decision')
     })
 
-    it('leaves the agent’s text as the tool wrote it, unclipped and unrenamed', async () => {
+    it('gets the one text every client reads, with operation names (one-client step 4)', async () => {
       const raw = 'Found 3 relevant document(s):\n\nOpen with `read_passage(document=…, page=…)`.'
       backendAnswers(200, { tool: 'knowledge_search', result: raw })
-
-      const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
+      const asTurn = await callBackendOperation('knowledge-search', { query: 'x', match: 'exact' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
+        turn: { signed, projectId: PROJECT },
+      })
+      backendAnswers(200, { tool: 'knowledge_search', result: raw })
+      const asPerson = await callBackendOperation('knowledge-search', { query: 'x', match: 'exact' }, session, {
+        projectId: PROJECT,
+        kind: 'external',
+      })
+
+      expect((asTurn.body as { result: string }).result).toContain('passage-read')
+      expect(asTurn.body).toEqual(asPerson.body)
+    })
+
+    it('goes on, with its decision, to a read that names no project, which reads the turn’s own law sources', async () => {
+      backendAnswers(200, { tool: 'law_lookup', result: 'Par. 1', sources: [] })
+      await callBackendOperation('law-lookup', { question: 'Par. 1 BO' }, session, {
+        kind: 'chat',
         turn: { signed, projectId: PROJECT },
       })
 
-      expect((result.body as { result: string }).result).toBe(raw)
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(sentHeaders()).toMatchObject({ 'x-request-context': 'turn-env', 'x-turn-decision': 'turn-dec' })
+      expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(JSON.parse(init.body as string)).toEqual({
+        arguments: { question: 'Par. 1 BO' },
+        knowledge_context: KNOWLEDGE_CONTEXT,
+      })
     })
   })
 
@@ -330,6 +353,15 @@ describe('callBackendOperation', () => {
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe(
       'http://aiq-api:8000/v1/internal/tools/law_lookup'
     )
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('reads the knowledge context only for an operation that needs it', async () => {
+    await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
+
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
   })
 
   it('answers an unknown name without calling anything', async () => {

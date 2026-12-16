@@ -16,6 +16,15 @@ from pydantic import Field
 
 from agent.common.backend_tools import BACKEND_READ_TOOLS
 from agent.common.backend_tools import writes_refused
+from agent.common.door_sources import hits_from_door_sources
+from agent.common.grounding_block import GroundingBlock
+from agent.common.grounding_block import GroundingHit
+from agent.common.grounding_block import render_grounding_block
+from agent.common.knowledge_context import get_turn_knowledge_context
+from agent.common.knowledge_context import parse_knowledge_context
+from agent.common.knowledge_context import turn_knowledge_context
+from agent.common.source_kinds import Shelf
+from agent.common.source_records import SourceRevision
 from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
@@ -115,7 +124,7 @@ def test_it_runs_the_tool_for_the_person_the_envelope_names(client: TestClient, 
     response = _post(client, "knowledge_search", {"arguments": {"query": "Fluchtweg"}}, _headers())
 
     assert response.status_code == 200
-    assert response.json() == {"tool": "knowledge_search", "result": "passage text"}
+    assert response.json() == {"tool": "knowledge_search", "result": "passage text", "sources": []}
     assert fake_function.calls == [
         {
             "arguments": {"query": "Fluchtweg", "top_k": 3},
@@ -138,6 +147,68 @@ def test_it_drops_the_trace_lanes_the_product_keeps_for_its_own_trace(client: Te
     text = response.json()["result"]
     assert "Trace-Lanes" not in text and '"lanes"' not in text
     assert "--- Result 1 ---\nbody" in text and "## Gliederung\n1 A" in text
+
+
+def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
+    client: TestClient, fake_function: _FakeFunction
+):
+    hit = GroundingHit(
+        citation_key="§ 63 BO für Wien",
+        file_name="§ 63 BO für Wien",
+        page=None,
+        shelf=Shelf.BASE,
+        collection="ris_lrwien",
+        doc_class="law",
+        display_title="Bauordnung für Wien",
+        folder_path=None,
+        clause="§ 63 Abs. 1",
+        score=0.9,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body="Die Bauwerber haben ...",
+        public_url="https://www.ris.bka.gv.at/x",
+        revision=SourceRevision(date="2025-01-01"),
+        work_id="work_1",
+    )
+
+    async def answer(_value: Any) -> str:
+        return render_grounding_block(
+            GroundingBlock(preamble="Found 1 passage:", degraded_banner="", hits=(hit,), lanes=(), tool="law_lookup")
+        )
+
+    fake_function.ainvoke = answer  # type: ignore[method-assign]
+    response = _post(client, "knowledge_search", {"arguments": {"query": "Bauwerber"}}, _headers())
+
+    assert response.status_code == 200
+    assert "## Trace-Lanes" not in response.json()["result"]
+    [source] = response.json()["sources"]
+    assert source["citation"] == "§ 63 BO für Wien"
+    assert source["locus"] == "§ 63 Abs. 1"
+    assert source["versionDate"] == "2025-01-01"
+    assert source["url"] == "https://www.ris.bka.gv.at/x"
+    assert source["workId"] == "work_1"
+    assert source["text"] == "Die Bauwerber haben ..."
+    assert hits_from_door_sources(response.json()) == (hit.model_copy(update={"content_type": "text"}),)
+
+
+def test_it_binds_the_knowledge_context_the_bff_sends_for_the_call_alone(
+    client: TestClient, fake_function: _FakeFunction
+):
+    seen: list[Any] = []
+
+    async def answer(_value: Any) -> str:
+        seen.append(turn_knowledge_context())
+        return "ok"
+
+    fake_function.ainvoke = answer  # type: ignore[method-assign]
+    sent = {"gate": {"state": "site_unknown"}, "date": "2026-12-16"}
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "knowledge_context": sent}, _headers())
+
+    assert response.status_code == 200
+    assert seen[0] == parse_knowledge_context(sent)
+    assert get_turn_knowledge_context() is None
 
 
 def test_it_answers_content_blocks_as_blocks(client: TestClient, fake_function: _FakeFunction):

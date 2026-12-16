@@ -87,15 +87,21 @@ def _declared_by_source() -> dict[str, list[str]]:
     declared: dict[str, list[str]] = {}
     for declaration in declared_tools():
         if declaration.built_by_nat and isinstance(declaration.evidence, Source):
-            declared.setdefault(declaration.evidence.source, []).append(declaration.name)
+            _add(declared, declaration.evidence.source, declaration.name)
         _add_members(declared, declaration)
     return declared
+
+
+def _add(declared: dict[str, list[str]], source: str, name: str) -> None:
+    named = declared.setdefault(source, [])
+    if name not in named:
+        named.append(name)
 
 
 def _add_members(declared: dict[str, list[str]], declaration: Any) -> None:
     for member in declaration.members if declaration.built_by_nat else ():
         if member.evidence is not None:
-            declared.setdefault(member.evidence.source, []).append(member.name)
+            _add(declared, member.evidence.source, member.name)
 
 
 def with_declared_tools(entries: list[dict]) -> list[dict]:
