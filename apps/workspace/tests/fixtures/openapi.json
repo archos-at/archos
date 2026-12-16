@@ -9792,6 +9792,7 @@
                                 "storeys_above_ground",
                                 "storeys_below_ground",
                                 "building_height",
+                                "escape_level",
                                 "gross_floor_area",
                                 "usable_floor_area",
                                 "plot_area",
@@ -9920,7 +9921,7 @@
                       },
                       "changedFacts": {
                         "description": "Facts changed against the replaced revision.",
-                        "maxItems": 17,
+                        "maxItems": 18,
                         "type": "array",
                         "items": {
                           "type": "string",

@@ -172,6 +172,7 @@ pub(crate) enum FactKey {
     StoreysAboveGround,
     StoreysBelowGround,
     BuildingHeight,
+    EscapeLevel,
     GrossFloorArea,
     UsableFloorArea,
     PlotArea,
