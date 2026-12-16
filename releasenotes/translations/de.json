@@ -276,6 +276,10 @@
     "de": "Ein Klick auf eine Komponente zeigt ihren Namen an und bietet „Eigenschaften“; die seltener genutzten Werkzeuge („Struktur“, „Tabellen“, „Modell prüfen“, „BCF“) sind Zeilen in „Details“, das sich über dem Gebäude statt auf einer eigenen Seite öffnet."
   },
   {
+    "en": "A click on a room stamp in the Grundriss selects that room and opens its properties. Until now a click on a room's floor only ever reached the slab beneath.",
+    "de": "Ein Klick auf einen Raumstempel im Grundriss wählt den Raum aus und öffnet seine Eigenschaften. Bisher wurde bei einem Klick auf den Boden eines Raums immer nur die darunterliegende Decke ausgewählt."
+  },
+  {
     "en": "A click that opens the side panel no longer draws a focus ring along it. The zoom press reads „Einpassen 125 %“ and steps back under an open sheet, and a change's „△“ at sheet zoom is drawn light.",
     "de": "Ein Klick zum Öffnen des Seitenbereichs zeichnet dort keinen Fokusring mehr. Die Zoom-Schaltfläche zeigt „Einpassen 125 %“ an und tritt hinter ein geöffnetes Blatt zurück; außerdem wird das „△“ einer Änderung bei Blattzoom hell dargestellt."
   },
