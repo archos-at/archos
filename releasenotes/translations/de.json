@@ -372,6 +372,10 @@
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
   {
+    "en": "A deck, Word or Excel file that an outside assistant makes through ARCHOS now uses the office's design with its fonts, comes back without the design files it was given, and opens cleanly in Word, PowerPoint and Excel Online.",
+    "de": "Eine Präsentation sowie Word- oder Excel-Datei, die eine externe Assistenz über ARCHOS erstellt, verwendet jetzt das Bürodesign samt Schriftarten, kommt ohne die mitgegebenen Designdateien zurück und lässt sich problemlos in Word, PowerPoint und Excel Online öffnen."
+  },
+  {
     "en": "A deep research is marked finished as soon as the report is ready, and an answer revised after checking looks up its missing evidence at the same time.",
     "de": "Eine Tiefenrecherche gilt als abgeschlossen, sobald der Bericht fertig ist, und eine nach der Prüfung überarbeitete Antwort sucht fehlende Belege gleichzeitig nach."
   },
@@ -1768,6 +1772,10 @@
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
   },
   {
+    "en": "ARCHOS may now look at twice as many pages in one answer: twelve looks, four of them whole pages (it was six, two of them whole pages), so it can read a whole sheet and then several details on two or three plans.",
+    "de": "ARCHOS kann sich jetzt in einer Antwort doppelt so viele Seiten ansehen: zwölf, davon vier ganze Seiten (bisher sechs, davon zwei ganze Seiten). So kann es ein ganzes Blatt und anschließend mehrere Details auf zwei oder drei Plänen lesen."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
@@ -1918,6 +1926,10 @@
   {
     "en": "An AI assistant connected to your workspace now asks you in its own chat before it deletes or overwrites something, when the assistant supports such questions. Nothing changes unless you confirm, and your answer is recorded in your organization's audit log.",
     "de": "Ein mit Ihrem Workspace verbundener KI-Assistent fragt Sie jetzt in seinem eigenen Chat, bevor er etwas löscht oder überschreibt – sofern der Assistent solche Rückfragen unterstützt. Es wird erst etwas geändert, wenn Sie bestätigen, und Ihre Antwort wird im Audit-Log Ihrer Organisation protokolliert."
+  },
+  {
+    "en": "An AI client you connected, such as Claude or Cursor, now looks at pages under the same rule as ARCHOS: at most twelve looks, four of them whole pages, and every answer says how many are left, counted per hour for that client. It can also tile a draft's pages into one contact sheet.",
+    "de": "Ein von Ihnen verbundener KI-Client wie Claude oder Cursor betrachtet Seiten nun nach derselben Regel wie ARCHOS: höchstens zwölf Seitenansichten, davon vier vollständige Seiten. Jede Antwort gibt an, wie viele noch übrig sind; gezählt wird pro Stunde und Client. Außerdem kann er die Seiten eines Entwurfs zu einer einzigen Kontaktübersicht anordnen."
   },
   {
     "en": "An Anmerkung opened from the keyboard takes the focus, and closing it returns you to where you were, so Enter never resolves one by accident. A screen reader hears what colleagues and Piloti change on the drawing.",
@@ -8158,6 +8170,10 @@
   {
     "en": "When two documents in different folders share a name, {productName} now reads, searches and lists each one on its own: it opens the one you mean by its folder, asks which one when only the name is given, and counts search matches per document instead of adding them up under one name.",
     "de": "Wenn zwei Dokumente in unterschiedlichen Ordnern denselben Namen haben, liest, durchsucht und listet {productName} sie jetzt separat: Es öffnet das Dokument, das Sie anhand des Ordners meinen, fragt nach, welches Sie meinen, wenn Sie nur den Namen angeben, und zählt Suchtreffer pro Dokument, statt sie unter einem Namen zusammenzufassen."
+  },
+  {
+    "en": "When two files share a name, such as an IFC model in the project and one on the office shelf, the assistant now lists them with where each lives and its date instead of picking one silently. When a name did resolve to one of several, the answer says which file it read.",
+    "de": "Wenn zwei Dateien denselben Namen haben, etwa ein IFC-Modell im Projekt und eines in der Büroablage, listet der Assistent sie nun mit Speicherort und Datum auf, statt stillschweigend eine auszuwählen. Wird anhand eines Namens eine von mehreren Dateien ausgewählt, nennt die Antwort, welche Datei gelesen wurde."
   },
   {
     "en": "When two people open a draft of the same document at once, exactly one draft is created and the second person is told it already exists.",

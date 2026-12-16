@@ -29,6 +29,13 @@ vi.mock('./script-run-link', () => ({ RUN_FILE_LINK_SECONDS: 3600, linkRunFile: 
 const skillsForRun = vi.fn()
 vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
+const designForRun = vi.fn()
+vi.mock('./script-run-design', () => ({
+  RUN_DESIGN_ROOT: '/workspace/design/',
+  NO_DESIGN: { files: [], name: null, revision: null, leftOut: null },
+  designForRun: (...args: unknown[]) => designForRun(...args),
+}))
+
 const { offersScriptRun, runScript, scriptToolName } = await import('./script-run')
 
 type Received = { type: string; tools?: string[]; input?: unknown; timeoutMs?: number }
@@ -62,6 +69,8 @@ beforeEach(() => {
   linkRunFile.mockReset()
   skillsForRun.mockReset()
   skillsForRun.mockResolvedValue({ files: [], skills: [], leftOut: {} })
+  designForRun.mockReset()
+  designForRun.mockResolvedValue({ files: [], name: null, revision: null, leftOut: null })
 })
 
 afterEach(() => {
@@ -214,6 +223,40 @@ describe('script-run, code mode for an outside agent', () => {
     expect(result.structuredContent).toMatchObject({ files: [], skills: ['pptx'], skillsLeftOut: { ours: 'it holds no files beside its SKILL.md' } })
     expect(text).toContain('skills in the run: pptx at /workspace/skills/pptx/')
     expect(text).toContain('skill not in the run: ours (it holds no files beside its SKILL.md)')
+  })
+
+  it('mounts the design system under /workspace/design/ and returns none of its files, only what the script made', async () => {
+    const design = [
+      { path: '/workspace/design/design.json', base64: 'e30=' },
+      { path: '/workspace/design/fonts/GeneralSans-Regular.ttf', base64: 'dHRm' },
+    ]
+    designForRun.mockResolvedValue({ files: design, name: 'Büro Berger', revision: 'abcdef0123456789', leftOut: null })
+    script = callsThen([], () => ({
+      status: 'ok',
+      value: null,
+      files: [
+        ...design.map((file) => ({ ...file, size: 1 })),
+        { path: '/workspace/design/design.json', base64: 'e30=', size: 2 },
+        { path: '/workspace/out/deck.pptx', base64: 'UEs=', size: 2 },
+      ],
+    }))
+    const result = await runScript(outside, { source: 'x' })
+    const text = (result.content?.[0] as { text: string }).text
+
+    expect(received[0]).toMatchObject({ files: design })
+    expect((result.structuredContent as { files: Array<{ path: string }> }).files.map((file) => file.path)).toEqual(['/workspace/out/deck.pptx'])
+    expect(result.content).toHaveLength(2)
+    expect(text).toContain('design system in the run: Büro Berger (r abcdef01) at /workspace/design/')
+    expect(text).not.toContain('/workspace/design/design.json (')
+  })
+
+  it('names the design system it could not mount', async () => {
+    designForRun.mockResolvedValue({ files: [], name: null, revision: null, leftOut: 'the design system could not be read' })
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [] }))
+    const result = await runScript(outside, { source: 'x' })
+
+    expect((result.content?.[0] as { text: string }).text).toContain('design system not in the run: the design system could not be read')
+    expect(result.structuredContent).toMatchObject({ designLeftOut: 'the design system could not be read' })
   })
 
   it('reports a failed script as an error with its stderr', async () => {

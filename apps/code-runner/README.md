@@ -44,6 +44,8 @@ and answers `200` with
   hashed (SHA-256) before the run and compared after it.
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
+- An Office file a run wrote (`.pptx`, `.docx`, `.xlsx` and their template forms) comes back without ZIP directory
+  entries (`src/zip.js`): cloud services fail to open a file that has them. `test/zip-entries.test.mjs`.
 - A `.ttf` or `.otf` file sent under `/workspace/design/fonts/` is a face Typst can set text in
   ([Typst](#typst)). The runner treats `/workspace/design/` like any other input; the agent keeps it
   read-only and drops what a run changes there.

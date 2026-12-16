@@ -10,6 +10,7 @@ import TYPST_COMPILER from "./typst-compiler.wasm";
 import TYPST_FILES from "./typst-files.bin";
 import { LIMITS, WORKSPACE_ROOT } from "./limits.js";
 import { BadRequest, parseRunRequest } from "./request.js";
+import { isOfficeFile, withoutDirectoryEntries } from "./zip.js";
 
 const MiB = 1024 * 1024;
 const SCRIPT_FILE = /\.(c|m)?(j|t)sx?$/;
@@ -235,8 +236,9 @@ async function collectChanged(ws, sent) {
     if (entry.type !== "file") continue;
     const path = entry.path.startsWith("/") ? entry.path : `${WORKSPACE_ROOT}/${entry.path}`;
     present.add(path);
-    const bytes = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
-    if (sent.get(path) === (await sha256(bytes))) continue;
+    const stored = new Uint8Array(await new Response(await ws.fs.readFile(path)).arrayBuffer());
+    if (sent.get(path) === (await sha256(stored))) continue;
+    const bytes = isOfficeFile(path) ? withoutDirectoryEntries(stored) : stored;
     total += bytes.byteLength;
     if (total > LIMITS.maxOutputBytes) {
       return { error: `The files the run wrote exceed ${LIMITS.maxOutputBytes} bytes; none are returned.` };
