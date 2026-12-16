@@ -3,6 +3,12 @@
 import type { JSX, ReactNode } from 'react'
 import { ArrowLeft, Info, Maximize2, MessageSquareText, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DOCUMENT_HEADER_ICON,
+  DOCUMENT_HEADER_NAME,
+  DOCUMENT_HEADER_WORD,
+  DocumentHeader,
+} from '@/components/ui/document-frame'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -13,8 +19,6 @@ import { ProjectClosedChip } from '@/components/projects/project-status'
 import { Presence } from '../review/document-review'
 import type { DocumentViewState } from './use-document-view-state'
 
-const HEADER_PRESS = 'h-8 shrink-0 pointer-coarse:h-11'
-const HEADER_ICON = 'size-8 shrink-0 pointer-coarse:size-11'
 
 export interface ViewHeaderProps {
   state: DocumentViewState
@@ -30,10 +34,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
   const onPage = layout.placement === 'page'
   const asks = onPage && state.canAskDocument && !state.chatHosted
   return (
-    <header
-      data-testid="document-view-header"
-      className="flex min-h-12 shrink-0 items-center gap-3 pt-[max(0.625rem,env(safe-area-inset-top))] pr-3 pb-2.5 pl-4 @max-sm:pr-2 @max-sm:pl-3 @max-xs:pr-1 pointer-coarse:@max-sm:gap-1.5"
-    >
+    <DocumentHeader testId="document-view-header">
       <div data-testid="document-view-title" className="flex min-w-20 flex-1 items-center gap-1.5 @max-sm:min-w-12">
         {onPage && placeLabel && onClose && (
           <>
@@ -54,7 +55,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         )}
         <h2
           data-testid="document-view-name"
-          className="text-foreground min-w-0 truncate text-sm font-medium"
+          className={DOCUMENT_HEADER_NAME}
           title={actions.isRenamed ? `${actions.name}\n${file.filename}` : actions.name}
         >
           {actions.name}
@@ -90,7 +91,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
           type="button"
           variant="secondary"
           size="sm"
-          className={cn(HEADER_PRESS, '@max-xs:hidden @max-sm:w-8 @max-sm:px-0 pointer-coarse:@max-sm:w-11')}
+          className={cn(DOCUMENT_HEADER_WORD, '@max-xs:hidden')}
           title={state.discussHint}
           data-testid="document-view-ask"
           data-attr="document-view-ask"
@@ -104,7 +105,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         type="button"
         variant="secondary"
         size="sm"
-        className={cn(HEADER_PRESS, '@max-sm:w-8 @max-sm:px-0 pointer-coarse:@max-sm:w-11', state.detailsOpen && 'bg-accent text-foreground')}
+        className={cn(DOCUMENT_HEADER_WORD, state.detailsOpen && 'bg-accent text-foreground')}
         aria-expanded={state.detailsOpen}
         aria-controls={state.detailsOpen ? `document-details-${file.id}` : undefined}
         onClick={() => state.setDetailsOpen(!state.detailsOpen)}
@@ -118,7 +119,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         <Button
           variant="ghost"
           size="icon"
-          className={HEADER_ICON}
+          className={DOCUMENT_HEADER_ICON}
           onClick={onExpand}
           aria-label={t('preview.view.openPage')}
           title={t('preview.view.openPage')}
@@ -131,7 +132,7 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
         <Button
           variant="ghost"
           size="icon"
-          className={HEADER_ICON}
+          className={DOCUMENT_HEADER_ICON}
           onClick={onClose}
           aria-label={t('preview.closePreview')}
           data-testid="document-view-close"
@@ -139,6 +140,6 @@ export function ViewHeader({ state, placeLabel, onExpand, fileMenu, meeting = nu
           <X className="size-4" aria-hidden />
         </Button>
       )}
-    </header>
+    </DocumentHeader>
   )
 }

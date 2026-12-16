@@ -1616,6 +1616,10 @@
     "de": "Eine Quelle unter einer Antwort nennt ihren Namen jetzt nur einmal: „OIB-Richtlinie 2.1“ statt „OIB OIB-Richtlinie 2.1“ und zeigt den vollständigen Namen überall dort an, wo in der Zeile genug Platz ist."
   },
   {
+    "en": "A source you open from an answer now looks like a file opened from Dateien: the document fills the screen, opened at the cited passage and marked, with the copy actions under ⋯.",
+    "de": "Eine Quelle, die Sie aus einer Antwort öffnen, wird jetzt wie eine Datei aus Dateien angezeigt: Das Dokument füllt den Bildschirm, öffnet sich an der zitierten Stelle und ist markiert; die Kopieraktionen finden Sie unter ⋯."
+  },
+  {
     "en": "A standard in Grundlagen des Büros now opens as its file, in the same viewer as any document, with its edition, validity and last check beside it. Editing its details is one press away instead of the first thing you see.",
     "de": "Ein Standard unter Grundlagen des Büros öffnet sich jetzt als Datei im selben Viewer wie jedes Dokument, mit Ausgabe, Gültigkeit und letzter Prüfung daneben. Seine Details lassen sich mit einem Klick bearbeiten, statt dass die Bearbeitung das Erste ist, was Sie sehen."
   },
@@ -1938,6 +1942,10 @@
   {
     "en": "An agent you connect that reads one of your conversations back now gets each answer as plain text, the same as when it asked the question itself. Before, it saw placeholders such as [[card:1]] where the chat shows a card, and project values as their internal names.",
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now calls each action by its current name only. When it uses one of the names from before the tools were combined, ARCHOS answers with the name and setting to use instead, so the agent can correct itself on its next step.",
+    "de": "Ein mit ARCHOS verbundener Agent bezeichnet jede Aktion jetzt nur noch mit ihrem aktuellen Namen. Verwendet er einen Namen aus der Zeit vor der Zusammenführung der Tools, nennt ARCHOS den Namen und die Einstellung, die stattdessen zu verwenden sind, damit sich der Agent im nächsten Schritt korrigieren kann."
   },
   {
     "en": "An agent you connect to ARCHOS now finds conversations, proposals, people, the inbox, memory, tasks, skills and BIM models in twenty tools instead of more than a hundred: people-list answers every \"who\" question, from project members to reviewers. It finds them more often when you ask in German, and the tools it used before still work.",
@@ -7834,6 +7842,10 @@
   {
     "en": "When an answer proposes several actions one after another, they stand under one heading, and „Alle übernehmen“ applies each one you can apply as it stands; an action with a shortened value waits until you have read it.",
     "de": "Wenn eine Antwort mehrere Aktionen nacheinander vorschlägt, stehen diese unter einer gemeinsamen Überschrift, und „Alle übernehmen“ wendet jede Aktion an, die Sie unverändert übernehmen können; eine Aktion mit einem gekürzten Wert bleibt zurückgestellt, bis Sie sie gelesen haben."
+  },
+  {
+    "en": "When an answer read the same document in several places, the bar under the document steps through them, “‹ Passage 1 of 3 ›”, one press each, and the count opens them as a list.",
+    "de": "Wenn eine Antwort dasselbe Dokument an mehreren Stellen heranzieht, führt die Leiste unter dem Dokument mit jedem Klick eine Passage weiter („‹ Passage 1 von 3 ›“); über die Anzahl öffnen Sie die Passagen als Liste."
   },
   {
     "en": "When an answer rests on one place in a document, Piloti now opens it beside the chat once the answer is there, at that page with the passage or area marked, and a row under the answer undoes it in one click. It opens only what you may see yourself and never while you are typing, and a switch under the answer or on your profile page turns it off.",
