@@ -256,6 +256,11 @@ read, with the audience read once per MCP request):
   conversation, or lies outside every project. No backend read runs there, and
   no redirect or presigned link is handed on (`LINK_BEARING_OPERATIONS` are
   never listed).
+- **A backend read in a turn** (`knowledge-search`, `passage-read`,
+  `document-look` and the measures) is judged by the `projectId` it names, as
+  any read's target, and always rides the turn's own signed envelope: named
+  none, it reads the turn's project; named another, it is refused with
+  `other_project`. A turn never signs a new envelope.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -272,7 +277,11 @@ read, with the audience read once per MCP request):
   `resourceType` it cannot place) is refused, except the conversation's own id
   before its row exists. A read of another conversation that drew on other
   projects is refused: its record is not copied.
-- **No conversation** (an external agent, a run with no chat): nothing to judge.
+- **No conversation.** A person's token (an outside agent, a script) reads with the
+  person's reach: nothing to judge. A turn without a conversation (a run, a headless
+  turn) reads only the project it was started in: no other project, no conversation
+  and no one's own shelf (`judgeTurnWithoutConversation`), and one with no project
+  reads nothing that names a place.
 
 Every refusal is an English sentence in `READ_REFUSALS`, which the model words
 for the reader (see [English only](#english-only)). Not covered: in a
@@ -512,7 +521,7 @@ A withheld operation reads as an unknown name everywhere: `tools/list`,
 `call-operation`, the A2A door, the agent's proposals and the applier of an old
 one. The UI keeps every one of these settings; their routes are unchanged.
 
-- **One rule.** `isExposedTo(audience, name)` in `exposure.ts` reads the
+- **One rule.** `isOfferedTo(credential, name)` in `exposure.ts` reads the
   config; `canSee` (`policy.ts`) starts with it, so every listing, search,
   describe and call goes through it, `isOnDoor(name, door)` makes a name offered
   to nobody on a door an unknown one there (the applier refuses an old proposal
@@ -554,7 +563,7 @@ turns, project names, spend per named person, and the writes that change
 offices' own state: the kill switch and the vector reconcile) is `withheld`, category
 `tenant-content`, on no door for anyone. Every caller of the platform door is an
 outside agent, so this one rule is the whole split, read server-side by
-`isExposedTo`. Staff read tenant content in the console in the browser, where the
+`isOnDoor(name, 'platform')`. Staff read tenant content in the console in the browser, where the
 route's `platform:*` permission decides, as before. The gateway holds the same
 line per server: `tools` in `mcpServers` is `"all"` or an allowlist that
 agentgateway enforces (`mcpAuthorization`), and Langfuse's route offers its
@@ -594,7 +603,7 @@ no door at all (tenant content, above). None gained a `sensitivity`;
 `platform-audit-portal-link` keeps its `secret` and stays hidden while the
 step-up scope is not enforced. The OpenAPI document describes the console's
 platform-public operations to platform staff (`documentedOperations` asks
-`isExposedTo('platform', …)`), never the tenant-content ones.
+`isRouteOnPlatform`), never the tenant-content ones.
 
 Connecting: the server's URL is `https://<app-host>/api/platform/mcp`, and the
 client must sign in **in the platform organization**. The client steps are
@@ -636,35 +645,47 @@ is no operation, or an operation without an entry, does not compile (the object
 `satisfies Record<OperationName | BackendOperationName, Exposure>`), and
 `exposure.config.spec.ts` fails as well.
 
-**Reading an entry.**
+**Reading an entry.** A row states what the operation needs from the call, never
+which agent calls (ADR-0225). A row with no needs is offered to every client: a
+person's token (an outside agent, a script), a turn of our agent, the A2A door and
+the OpenAPI document.
 
-| Field | Audience | Values |
-|---|---|---|
-| `external` | an outside agent on an office door (`/api/mcp`, `/api/a2a`), and the OpenAPI document | `true` / `false` |
-| `agent` | the in-product agent on its workspace door | `true`; `false`; `'tool'`: served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
-| `agentWrites` | how a write by the in-product agent runs | `'propose'` (the default) or `'direct'`, with the `reason`; seeded with the writes its native tools already make directly (the canvas marks and replies) and its memory notes (ADR-0221) |
-| `platform` | platform staff on the platform door (ADR-0126) | `true` for the `platform` domain, absent elsewhere |
-| `app` | an MCP Apps view in an outside agent's host (ADR-0142) | `true` on an app-only tool (`catalog/app-views.ts`) only, with `external` and `piloti` false: a card's button, listed with `_meta.ui.visibility: ["app"]` |
-| `withheld` | nobody | `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
-| `reason` | the reviewer | why the entry is not simply offered to both office audiences |
+| Field | Values |
+|---|---|
+| `needs.turn` | absent for every client; `'never'`: no turn credential (an ask, the recursion lock; a decision on a proposal, since a card cannot decide a card); `'only'`: a turn credential alone (a turn's own proposal, `proposal-create`; the intake job's reads and writes, which it sends on a turn envelope with its job id until a job credential exists) |
+| `office` | `false`: on no office door for any client (held mail's text and bytes, the fraud report, an app-only tool) |
+| `shortcut` | our agent's client binds this one itself: `'tool'`, served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`, its client does the job with that tool, so the door hides the operation from a turn until the tool reads through the door (one-client steps 4 and 5) |
+| `agentWrites` | how a turn's write runs: `'propose'` (the default) or `'direct'`, with the `reason` |
+| `platform` | platform staff on the platform door (ADR-0126): `true` for the `platform` domain, absent elsewhere |
+| `app` | an MCP Apps view in an outside agent's host (ADR-0142): `true` on an app-only tool (`catalog/app-views.ts`), with `office: false`: a card's button, listed with `_meta.ui.visibility: ["app"]` |
+| `withheld` | nobody: `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
+| `reason` | the reviewer: why the row is not simply offered to every client |
 
-The constants at the top name the common rows: `OFFERED` (both office
-audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `SENSITIVE` (outside agents behind the guards, never
-the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
-recursion lock). A `native:<tool>` is the name the model binds: a function of
+Two needs live on the operation, not the row, and are read against the call for
+every client alike. Its `sensitivity` is seen only under the grant the call
+earned (`sensitiveGrant`), which a turn never holds. "The person decides"
+(`personDecides`, `requiresPersonConfirmation`, a destructive write) asks the
+person: a card for a turn, form elicitation for a person's token, a refusal with a
+link where the client cannot ask. `exposure.config.spec.ts` keeps such a write a
+proposal for a turn, never `'direct'`.
+
+The constants in `exposure-presets.ts` name the common rows: `OFFERED` (every
+client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
+`SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
+and `HELD_MAIL`. A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function by its own name (`annotation_list`). It may also name an
-operation the agent reaches through `call_operation` (`native:memory-note-create`
-for the three single-scope memory writes): the door then tells the agent to call
-that operation instead.
+group's function by its own name (`annotation_list`). The three single-scope
+memory writes name `native:memory-note-create` with `turn: 'only'`: offered to no
+client, since `memory-change` `act: create` writes every scope, and kept on the
+door only so a card a person accepts from before still applies.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
-OpenAPI document and the platform door offer, all through `isExposedTo` in
+OpenAPI document and the platform door offer, all through `isOfferedTo` in
 `exposure.ts`. It does not decide whether a proposal the agent filed may apply: the
 applier keeps its own reasons (an ask, a decision on a proposal, a sensitive
-operation, an operation off the door), so moving an operation to
-`native:<tool>` never fails a card the person is about to accept. A
+operation, an operation off the door), so giving an operation a
+`native:<tool>` shortcut never fails a card the person is about to accept. A
 `sensitivity` stays on the operation: whether a caller may see a sensitive one
 is decided per call from the grant the call earned when its credential was
 verified (`sensitiveGrant`, from the organization's opt-in flags and the token's
@@ -678,24 +699,29 @@ step-up scope), which no file can know; its entry states the ceiling.
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
    every `native:<tool>` is a tool the agent has or an operation on its door.
-4. A change to a `piloti` entry changes what the agent does: run the workspace set
+4. A change to what a turn is offered changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
 
-**What it holds today** (551 entries: 543 operations, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-15, which is the source when the two differ):
+**What it holds today** (545 entries: 537 operations and variants, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-16, which is the source when the two differ). The fixture keeps two derived columns: `external`, whether a person's token is offered the row, and `agent`, what a turn sees of it (a turn holds no sensitivity grant).
 
 | Column | Count |
 |---|---|
-| `external: true` | 384 |
-| `agent: true` | 335 |
+| `external: true` | 381 |
+| `agent: true` | 348 |
 | `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
 | `agent: 'native:…'` | 12 |
-| `agent: false` | 197 |
+| `agent: false` | 180 |
+| `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
 | `platform: true` | 78 |
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
+
+A person's token and a turn see the same office rows except 36, each for a property
+of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
+9 `native:` shortcuts, which go with one-client step 4.
 
 | The agent uses | Instead of |
 |---|---|
@@ -1173,7 +1199,7 @@ proposal stores the same original input.
 | Field | Set it when | Default |
 |---|---|---|
 | `readOnly: true` | A POST that only searches or computes. Read the route's service first: a row, a file, a grant or a credential is a write. Add the operation to `read-only-writes.spec.ts` with one line saying why it writes nothing | `method === 'GET'` |
-| `destructive: true` | A person confirms it in a dialog: delete, revoke, allow, purge | `method === 'DELETE'` |
+| `destructive: true` | A person confirms it in a dialog: delete (to a bin or for good), revoke, allow, purge. Every variant that bins or deletes carries it, whatever its method (`variants.spec.ts`) | `method === 'DELETE'` |
 | `idempotent: true` | Calling twice leaves the same state (a PUT-like PATCH) | GET, PUT, DELETE |
 | `requiresPersonConfirmation: { decideAt }` | The call carries a decision the product promises only a person makes, so an outside agent's client that cannot ask the person is refused ([A decision only the person makes](#a-decision-only-the-person-makes)). `decideAt(input)` names the app page where the person decides it. Writes only; say it in the description too | absent |
 

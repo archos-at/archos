@@ -97,8 +97,8 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 22 | `mcp-apps.ts:90`, `:108` | `audienceOf` for the app tools | as row 21 |
 | 23 | `door/index.ts:139-141` `offersDoorGuide` | prompts and resources only for the `external` audience | every client of the office door; our agent's client does not read them |
 | 24 | `openapi.ts:205` | the document lists `external` rows | rows without `turn: 'only'` |
-| 25 | `backend-operations.ts:466-469` | inside a turn, a backend read of another project is signed afresh, without the conversation | refused inside a turn: a turn credential never re-signs (step 3, before backend reads move in step 4) |
-| 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | the backend's `projectId` is judged and recorded like any read's target (step 3, before backend reads move in step 4) |
+| 25 | `backend-operations.ts:466-469` | inside a turn, a backend read of another project is signed afresh, without the conversation | done (step 3): inside a turn a backend read always rides the turn's own envelope, defaulting to the turn's project; another project is refused with `other_project` |
+| 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | done (step 3): `runBackendOperation` hands the read gate the named `projectId` (`backendReadShape`) |
 | 27 | `backend-operations.ts:494` | the `agent` audience gets the raw body; others `withDoorText` | one text for every client |
 | 28 | `own-shelf.ts:6-16` | door `mcp` reads the own shelf; agent-kind actor only under its signed decision; `a2a` and `platform` never | a `turn` credential reads the personal shelf only under its signed decision; a `person` credential reads its own shelf; `a2a` and `platform` stay closed |
 | 29 | `script-run.ts:40-41` `offersScriptRun` | never an agent-kind actor | offered on the office door to every credential; our agent's client does not register it ([Code mode](#code-mode)) |
@@ -127,35 +127,45 @@ production source and fails on a read of a principal's `actor`, and on the
 literal `'external_agent'` outside `principal.ts`, where a credential is
 verified, and the platform door's test script. After step 1 nothing reads the
 actor: rows 3, 7 to 13, 15, 17, 20, 28 to 31 and 39 read `credential` instead, with the
-same outcome for every caller. Step 2 extends the guard to `audienceOf(`,
-`callDoorOf(`, `actingDoor()`, `pinnedForTurn`, `LEGACY_AGENT_KIND` as a door,
-and `kindOf(` from `conversation-context`, each allow-list entry naming its row
-in the table above; when the plan is done it holds rows 1, 2, 31, 32, 39, 40
-and 41.
+same outcome for every caller. Step 2 extended the guard (`BRANCHES_ON_THE_DOOR`)
+to `callDoorOf(`, `actingDoor()` and `kindOf(` from `conversation-context`,
+each allow-list entry naming its row in the table above; `audienceOf` is gone.
+When the plan is done the list holds rows 1, 2, 31, 32, 39, 40 and 41.
 
 ## The exposure row
 
-Today a row says `external: boolean, agent: boolean | 'tool' | 'native:…'`. It
-becomes what the operation needs from the call:
+Before step 2 a row said `external: boolean, agent: boolean | 'tool' | 'native:…'`.
+Since step 2 it says only what the operation needs from the call, and where our
+own client keeps a shortcut:
 
 ```ts
-type Needs = {
-  confirm?: 'person'       // runs only on the person's yes: a card for a turn, elicitation for a token
-  sensitive?: Sensitivity  // runs only under that earned grant
-  turn?: 'only' | 'never'  // 'only': a turn credential alone; 'never': no turn credential
+interface Exposure {
+  office?: false                 // on no office door: app-only tools, held mail, the inbound-mail report
+  needs?: { turn?: 'only' | 'never' } // 'only': a turn credential alone; 'never': no turn credential
+  shortcut?: 'tool' | `native:${string}` // our client's own shortcut; a native row is hidden from a turn
+  agentWrites?, platform?, app?, withheld?, reason?
 }
 ```
 
-A row with no needs is offered to every client. `withheld` stays for what no
-agent gets. `agentWrites: 'direct'` stays as `direct`, read only when the call's
-`confirm` is `card`. Cross-project rows need nothing: a turn narrows them to its
-audience, and a person's token reads with the person's reach. A job is a
-credential, or its rows are withheld.
+A row with no needs is offered to every client. Confirmation and sensitivity are
+properties of the operation, not of the row, so every door reads them the same
+way: `personDecides` and `requiresPersonConfirmation` ask the person (a card for
+a turn, elicitation for a token), and `sensitivity` runs only under the earned
+grant, which a turn never holds. `exposure.config.spec.ts` fails a row that
+would let a turn write such an operation directly. `withheld` stays for what no
+agent gets. `agentWrites: 'direct'` stays, read only on a turn. Cross-project
+rows need nothing: a turn narrows them to its audience, and a person's token
+reads with the person's reach. A job is a credential, or its rows are withheld.
+
+Code reads a row through `rowOfferedTo(credential, row)`, `isOfferedTo`,
+`isRouteOfferedOnDoor(principal, name)` and `isRouteOnPlatform`
+(`apps/workspace/bff/agent-api/exposure.ts`).
 
 ## The 42 and the 13
 
-Rows where `external` and `agent` differ in `apps/workspace/tests/fixtures/exposure.json`
-(42 outside-only, 13 for our agent only), each settled under the rule.
+Rows where `external` and `agent` differed in `apps/workspace/tests/fixtures/exposure.json`
+before step 2 (42 outside-only, 13 for our agent only), each settled under the
+rule. Step 2 implemented every settlement below except where a row says otherwise.
 
 ### The 42 outside agents have and our agent does not
 
@@ -185,7 +195,7 @@ Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 | `drawing-calibration-list` | outside agents would set a calibration with no card | no needs: it is a read |
 | `drawing-calibration-change#set`, `drawing-calibration-change#withdraw` | as above | `confirm: 'person'`: a card for a turn, elicitation for a token, a refusal with a link without it |
 | `proposal-change#create` | our agent stores its suggestion as a proposal | `turn: 'only'` until a client may choose proposed writes ([Open questions](#open-questions-answered)) |
-| `memory-change#project-create`, `memory-change#organization-create`, `personal-memory-change#create` | superseded by `memory-change#create` for every agent | offered to no agent: `memory-change#create` writes every scope for every client. The routes stay for the UI |
+| `memory-change#project-create`, `memory-change#organization-create`, `personal-memory-change#create` | superseded by `memory-change#create` for every agent | outside agents never see them: `memory-change#create` writes every scope for every client. Implemented as `turn: 'only'` with our client's native shortcut, so a card a turn filed before step 2 still applies; a turn does not see them either. The rows go when no stored card names them |
 
 Count: 3 + 3 + 1 + 2 + 1 + 3 = 13.
 
@@ -208,9 +218,10 @@ register `script-run`. The rule: what our agent's code mode reaches is exactly w
 `script-run` reaches for the same credential. Today `execute` also calls the
 native copies; that ends with step 4.
 
-A script on a turn credential turns each write into a proposal, and nothing caps
-them. Step 2 caps the proposals one script run may file, for `script-run` and
-`execute` alike.
+A script on a turn credential turns each write into a proposal. Since step 2 one
+script run files at most 20 (`RUN_PROPOSAL_CAP`, `bff/agent-api/proposal-budget.ts`),
+for `script-run` and `execute` alike: `execute` sends what is left in
+`X-Run-Proposals-Left`, and the door refuses the 21st with `RUN_PROPOSALS_SPENT`.
 
 ## Order
 
@@ -227,17 +238,17 @@ them. Step 2 caps the proposals one script run may file, for `script-run` and
    They become: a principal from `agentPrincipal` carries no grant, and a
    principal with opt-ins and scope but no grant sees nothing. The guard spec
    lands with its allow-list.
-2. **Narrowing fixes and `Needs`.** Close the gaps the rule exposes: a turn
+2. **Done.** **Narrowing fixes and `Needs`.** Close the gaps the rule exposes: a turn
    without a conversation reads only its own project (row 9), an outside agent
    cannot force a room re-read (row 38), held mail leaves every token, and
    proposals per script run are capped. Then `audienceOf` and the exposure rows
    move to `Needs`, and `exposure.json` is regenerated: only the rows of the 42
    and the 13 change, each listed in the PR. The golden run on dev runs before
    and after this step.
-3. **Prerequisites of the backend reads.** The read gate judges and records a
+3. **Done.** **Prerequisites of the backend reads.** The read gate judges and records a
    backend read's `projectId` (row 26). A turn credential never re-signs: a
-   backend read of another project inside a turn is refused (row 25). Each
-   quality risk below is measured.
+   backend read of another project inside a turn is refused (row 25). The
+   quality risks below are measured before step 4 moves a read.
 4. **Backend reads through the door.** `law_lookup` first, with structured
    sources, the hop measured on dev and the golden run before and after. Then
    the other native copies, `knowledge_search` last.
@@ -254,7 +265,7 @@ Each is measured before the step that causes it.
 | 2 | The Python client times out at 30 s (`client.py:21`); the backend allows 120 s (`backend-operations.ts:399`) | step 4 | p95 and p99 of each native tool's duration from Langfuse on dev; the client's timeout set above the backend's |
 | 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95 |
 | 4 | The 40,000-character text cap (`discovery-results.ts:25`) truncates what our agent reads today in full | step 2 (row 16) and step 4 | answers over 40,000 characters per tool, counted from Langfuse over a week |
-| 5 | A fresh envelope checks a second turn budget (`TurnBudgetExhaustedError` on re-signing) | step 4 | a spec that a forwarded turn charges its own budget once; the budget charges per turn on dev |
+| 5 | A fresh envelope checks a second turn budget (`TurnBudgetExhaustedError` on re-signing) | step 4 | closed by step 3: a turn never re-signs, so a backend read charges the turn's own budget (`backend-operations.spec.ts`) |
 | 6 | Answer quality moves | steps 2 and 4 | the golden run on dev before and after each |
 
 ## Open questions, answered

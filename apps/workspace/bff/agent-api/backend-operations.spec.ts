@@ -152,6 +152,14 @@ describe('the operations', () => {
       }
     }
   })
+
+  it('offer every shelf and match mode as an enum, so a client sees the allowed values', () => {
+    const properties = (name: string) =>
+      BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
+    expect(properties('knowledge-search').shelf?.enum).toEqual(['project', 'office', 'office_shelf', 'session', 'base', 'personal'])
+    expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
+    expect(properties('files-list').shelf?.enum).toEqual(['project', 'office_shelf', 'session', 'base', 'personal'])
+  })
 })
 
 describe('callBackendOperation', () => {
@@ -256,7 +264,7 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -270,17 +278,42 @@ describe('callBackendOperation', () => {
       })
     })
 
-    it('is not carried to another project: that read is signed for its own project, without the turn decision', async () => {
-      await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+    it('never signs afresh: a read of another project inside the turn is refused before anything is sent', async () => {
+      const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: 'proj_turn' },
       })
 
-      expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: PROJECT, kind: 'chat' })
-      expect(sentHeaders()['x-request-context']).not.toBe('turn-env')
-      expect(sentHeaders()).not.toHaveProperty('x-turn-decision')
+      expect(result).toMatchObject({ status: 403, ok: false })
+      expect(JSON.stringify(result.body)).toContain('proj_turn')
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('refuses a named project inside a turn that belongs to none', async () => {
+      const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
+        projectId: PROJECT,
+        kind: 'chat',
+        credential: 'turn',
+        turn: { signed, projectId: null },
+      })
+
+      expect(result.status).toBe(403)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('reads the turn’s own project when the call names none, on the turn’s envelope', async () => {
+      await callBackendOperation('passage-read', { document: 'OIB 2' }, session, {
+        kind: 'chat',
+        credential: 'turn',
+        turn: { signed, projectId: PROJECT },
+      })
+
+      expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, expect.arrayContaining(['project:chat']))
+      expect(resolveTurnContext).not.toHaveBeenCalled()
+      expect(sentHeaders()['x-request-context']).toBe('turn-env')
     })
 
     it('leaves the agent’s text as the tool wrote it, unclipped and unrenamed', async () => {
@@ -290,7 +323,7 @@ describe('callBackendOperation', () => {
       const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 

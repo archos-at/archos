@@ -94,6 +94,7 @@ import {
 } from './service'
 import { updateEntryBodySchema } from '../wire'
 import { baseKnowledgeOperations } from '@/lib/agent-api/catalog/base-knowledge'
+import { rowOfferedTo } from '@/lib/agent-api/exposure'
 import { BASE_KNOWLEDGE_EXPOSURE } from '@/lib/agent-api/exposure-base-knowledge'
 
 const MANAGER: AuthorizedSession = {
@@ -607,13 +608,13 @@ describe('the licence, the person’s call alone', () => {
     expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
   })
 
-  it('is a decision only the person makes through the door', () => {
+  it('is a decision only the person makes, offered to every agent, which asks the person first', () => {
     for (const [name, row] of [
       ['base-knowledge-licence-set', 'base-knowledge-decide#licence'],
       ['base-knowledge-confirm', 'base-knowledge-decide#confirm'],
     ] as const) {
       expect(baseKnowledgeOperations.find((op) => op.name === name)).toMatchObject({ personDecides: true })
-      expect(BASE_KNOWLEDGE_EXPOSURE[row]).toMatchObject({ external: true, agent: false })
+      expect([rowOfferedTo('person', BASE_KNOWLEDGE_EXPOSURE[row]), rowOfferedTo('turn', BASE_KNOWLEDGE_EXPOSURE[row])]).toEqual([true, true])
     }
   })
 })

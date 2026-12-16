@@ -5660,7 +5660,7 @@
         "x-mcp-annotations": {
           "title": "Move a document to its shelf’s bin",
           "readOnlyHint": false,
-          "destructiveHint": false,
+          "destructiveHint": true,
           "idempotentHint": false,
           "openWorldHint": false
         }
