@@ -77,7 +77,7 @@ export function useIfcViewerFrame(viewer: IfcViewerState) {
       overlayRef.current?.update(project)
       notifyFrame(canvas, project, { width, height })
       const pose = { position: camera.getPosition(), target: camera.getTarget(), up: camera.getUp() }
-      notifyCameraFrame(canvas, { ...pose, pixelsPerMetre: pixelsPerMetre(pose, project) })
+      notifyCameraFrame(canvas, { ...pose, pixelsPerMetre: pixelsPerMetre(pose, project), project })
     } catch {
       // A camera mid-teardown is a frame without an overlay, not a crash.
     }

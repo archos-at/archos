@@ -73,7 +73,7 @@ export function RailTool({
           <span className="text-background/75 block font-normal">{hint}</span>
         </TooltipContent>
       </Tooltip>
-      {beside && <span className="absolute top-1/2 right-full mr-2 flex -translate-y-1/2">{beside}</span>}
+      {beside && <span data-rail-beside className="absolute top-1/2 right-full mr-2 flex -translate-y-1/2">{beside}</span>}
     </div>
   )
 }

@@ -38,6 +38,7 @@ knowing what is *there*.
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
+| grid axes on the Grundriss | `GeometryProcessor.parseGridAxes` | `plan-axes.ts`, `plan-axes.tsx` |
 | walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
@@ -60,14 +61,13 @@ stop it.
 
 ### 2. Grid axes and level lines
 
-`GeometryProcessor.parseGridAxes(buffer)` returns the IFC grid, and
-`Renderer.uploadGridLines3D(vertices)` draws it without expanding the
-model bounds (unlike `uploadAnnotationLines3D`, which does — that is why
-the measurement overlay is DOM and not GPU). Architects orient by grid
-references; we show none.
-
-Needs the source bytes after the parse, which the canvas currently drops
-— see §5.
+Grid axes are wired up on the Grundriss: the load reads them with
+`parseGridAxes` while it still holds the bytes, and only when the file names
+an `IFCGRID(` (`lib/plan-axes.ts`), moves them into the render frame, and
+`components/plan-axes.tsx` draws them as SVG with tag bubbles that wait at
+the edge of the free space. Still open: the grid in 3D, through
+`setLineOverlay('grid', …)`, which does not grow the model bounds; and level
+lines on the elevations.
 
 ### 3. Multi-select
 
@@ -97,7 +97,7 @@ and `exportKmz`, all taking the source buffer and honouring hidden /
 isolated id sets. "Give me the visible selection as GLB" and "give me
 the element table as CSV" are single calls.
 
-All of them, and §2, need the `.ifc` bytes to still be around. The
+All of them need the `.ifc` bytes to still be around. The
 canvas frees the buffer after `processAdaptive` on purpose — these are
 100–200 MB files. Retaining it must be a deliberate, bounded decision
 (re-fetch on demand through the presigned URL is the cheaper default).

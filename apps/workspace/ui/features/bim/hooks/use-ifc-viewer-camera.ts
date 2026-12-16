@@ -16,18 +16,18 @@ import {
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
-function freeSpanAround(canvas: HTMLCanvasElement | null) {
+export function freeSpanAround(canvas: HTMLCanvasElement | null) {
   const stage = canvas?.getBoundingClientRect()
   if (!canvas || !stage) return freeSpanOf({ left: 0, width: 0 }, [])
   const root = canvas.closest('[data-testid="model-view"]') ?? canvas.parentElement
   const covers: Cover[] = Array.from(
     root?.querySelectorAll<HTMLElement>('[data-viewer-cover]') ?? [],
     (element) => {
-      const rect = element.getBoundingClientRect()
+      const rects = [element, ...element.querySelectorAll('[data-rail-beside]')].map((part) => part.getBoundingClientRect())
       return {
         side: element.dataset.viewerCover === 'left' ? 'left' : 'right',
-        left: rect.left,
-        right: rect.right,
+        left: Math.min(...rects.map((rect) => rect.left)),
+        right: Math.max(...rects.map((rect) => rect.right)),
       }
     }
   )

@@ -6,6 +6,7 @@ import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { MeasureOverlay } from '../lib/measure-overlay'
 import type { MeasureAnchor } from '../lib/viewer-measure'
 import type { TrueNorth } from '../lib/true-north'
+import type { AxisLine } from '../lib/plan-axes'
 import type { IfcViewerCanvasProps } from '../components/ifc-viewer-canvas-contract'
 
 export function useIfcViewerState(props: IfcViewerCanvasProps) {
@@ -52,6 +53,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overlayBaseRef = useRef<OverlayTheme | null>(null)
   const [ready, setReady] = useState(false)
   const [trueNorth, setTrueNorth] = useState<TrueNorth | null>(null)
+  const [axes, setAxes] = useState<readonly AxisLine[]>([])
   const [hovering, setHovering] = useState(false)
   const [dragging, setDragging] = useState(false)
 
@@ -154,6 +156,8 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     setReady,
     trueNorth,
     setTrueNorth,
+    axes,
+    setAxes,
     hovering,
     setHovering,
     dragging,
