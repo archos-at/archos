@@ -5920,6 +5920,10 @@
     "de": "Der Grundriss eines IFC-Modells beschriftet jeden Raum wie ein gezeichneter Plan mit seinem Namen und seiner Netto-Grundfläche. Die Fläche entspricht dem in der Datei ausgewiesenen Wert und jener im Raumbuch."
   },
   {
+    "en": "The Grundriss saves as a DXF drawing from the view menu, with the cut walls, everything below in projection and the model's own coordinates, so it drops into a CAD drawing in place.",
+    "de": "Der Grundriss wird über das Ansichtsmenü als DXF-Zeichnung gespeichert – mit den geschnittenen Wänden, allem darunter in Projektion und den Modellkoordinaten, sodass er an der richtigen Stelle in eine CAD-Zeichnung eingefügt wird."
+  },
+  {
     "en": "The Grundriss writes the distance between neighbouring grid axes beside their tags, as a drawn plan dimensions its grid. A gap too narrow on screen shows its number once you zoom in.",
     "de": "Der Grundriss zeigt den Abstand zwischen benachbarten Rasterachsen neben deren Bezeichnungen an, wie ein gezeichneter Plan sein Raster bemaßt. Ist ein Abstand auf dem Bildschirm zu schmal, wird sein Maß erst angezeigt, sobald Sie hineinzoomen."
   },
