@@ -1278,8 +1278,8 @@ the staged file id, the exact size and the media type, valid fifteen minutes
 file service, under the person's own upload home. Filing them is the person's upload route, with
 the session: it reads the bytes back only from that home and runs the same shelf write, folder
 access, screening and quota checks as any upload, then forgets the staged copy. Every client gets
-the same answer and makes the same calls. The value is offered to outside agents only
-(`externalOnly`): the agent in the product holds no file on a disk, and the URL is a credential.
+the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
+a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
 Base64 stays the way for a small file. Staged bytes never filed stay in the file service, counted
 against the office's quota, until a sweep forgets them; that sweep is not built yet.
 
