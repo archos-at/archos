@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
+from pydantic import Field
 
 from agent import project_context
 from agent.common.action_outcome import ActionOutcome
@@ -145,7 +146,23 @@ declare(
 )
 
 
-class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"): ...
+class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"):
+    withheld_operations: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Operations this agent does not run through its door, such as a files-eval arm that measures reading "
+            "without the knowledge search. A call to one is refused with a plain notice; nothing reaches the door."
+        ),
+    )
+
+
+_withheld: frozenset[str] = frozenset()
+
+
+def withheld_notice(name: str) -> str | None:
+    if name.strip() not in _withheld:
+        return None
+    return f"Not executed: {name.strip()} is not offered to you here. Answer with the operations you have."
 
 
 def _envelope() -> SignedEnvelope | None:
@@ -296,7 +313,7 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
-    refused = refused_door_call(name, input)
+    refused = withheld_notice(name) or refused_door_call(name, input)
     if refused is not None:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "source_off"})
         return refused
@@ -332,6 +349,8 @@ def model_function(
 
 @register_function_group(config_type=WorkspaceConfig)
 async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
+    global _withheld
+    _withheld = frozenset(name.strip() for name in config.withheld_operations)
     group = FunctionGroup(config=config)
     for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, call_operation)):
         group.add_function(name, model_function(step, name, fn), description=DESCRIPTIONS[step])

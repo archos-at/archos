@@ -160,3 +160,12 @@ def test_the_person_sees_a_knowledge_search_as_before() -> None:
     assert declared_tool("knowledge_search") is None and declared_member("knowledge_search") is None
     assert member is not None and (member.status, member.step) == (None, "corpus")
     assert call_corpus("knowledge_search", {}) == "knowledge"
+
+
+async def test_a_withheld_operation_is_refused_before_the_door(door, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(register, "_withheld", frozenset({"knowledge-search"}))
+
+    text = await register.call_operation("knowledge-search", {"query": "Fluchtweg"})
+
+    assert text.startswith("Not executed: knowledge-search is not offered to you here.")
+    assert "request" not in door

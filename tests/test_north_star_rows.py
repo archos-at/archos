@@ -8,6 +8,8 @@ from typing import get_args
 
 import pytest
 
+from agent.common.door_operations import HANDLES
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
 
@@ -54,7 +56,9 @@ def _file_change_operations() -> set[str]:
 
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}
 ALIASED = {"read_passage"}
-TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *PINNED_TOOLS, *ESTATE_TOOLS, *ALIASED} - {"canvas"}
+TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *PINNED_TOOLS, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {
+    "canvas"
+}
 
 
 def _tool_items(row: dict) -> list:

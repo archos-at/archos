@@ -735,8 +735,8 @@ describe('the Python agent’s read tools', () => {
       expect(result.structuredContent).toEqual({ result: 'No RIS passage answered.', sources: [] })
     })
 
-    it('is our agent’s own named tool, so search leaves it out for a turn and a call by name runs', async () => {
-      expect(structured(searchOperations(ctx(inProduct), { query: 'law lookup' })).operations.map((op) => op.name)).not.toContain('law-lookup')
+    it('is found by a turn as by a person, since our agent runs it through the door like every agent', async () => {
+      expect(structured(searchOperations(ctx(inProduct), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
       expect(structured(searchOperations(ctx(person), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
     })
   })
@@ -953,10 +953,11 @@ describe('the Python agent’s read tools', () => {
       expect(answer.structuredContent).toEqual({ result: 'Plan EG', reads: RECORDS.reads })
     })
 
-    it('are our agent’s own named tools, so search leaves them out for a turn', async () => {
-      for (const name of ['ifc-measure', 'dxf-measure', 'drawing-measure']) {
+    it('are found by a turn, since our agent runs them through the door like every agent (drawing-measure waits on its feature flag)', async () => {
+      for (const name of ['ifc-measure', 'dxf-measure']) {
         const query = name.replace('-', ' ')
-        expect(structured(searchOperations(ctx(inProduct), { query })).operations.map((op) => op.name), name).not.toContain(name)
+        const found = structured(searchOperations(ctx(inProduct), { query })).operations.map((op) => op.name)
+        expect(found, `${name}: ${found.join(', ')}`).toContain(name)
       }
     })
   })

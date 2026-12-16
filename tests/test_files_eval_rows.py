@@ -238,14 +238,14 @@ class TestTheArms:
             if "functions.knowledge_search.match_modes" in pairs:
                 KnowledgeRetrievalConfig(match_modes=pairs["functions.knowledge_search.match_modes"])
         tools = files_eval.configured_tools()
-        assert {files_eval.PINNED_GROUP, "list_files"} <= set(tools) and files_eval.searches(tools)
+        assert {files_eval.DOOR_GROUP, "list_files"} <= set(tools) and files_eval.searches(tools)
         assert "read_passage" not in tools
         navigate = dict(files_eval.arm_overrides("navigate", tools))
         assert "knowledge_search" not in navigate["functions.shallow_research_agent.tools"].split(",")
-        assert navigate["function_groups.ops.exclude"] == "knowledge_search"
-        from agent.tools.workspace.pinned import PINNED
+        assert navigate["function_groups.workspace.withheld_operations"] == "knowledge-search"
+        from agent.tools.workspace.register import WorkspaceConfig
 
-        assert "knowledge_search" in {operation.tool for operation in PINNED}
+        assert WorkspaceConfig(withheld_operations=["knowledge-search"]).withheld_operations == ["knowledge-search"]
 
     def test_the_config_has_the_functions_the_overrides_path_through(self):
         import yaml

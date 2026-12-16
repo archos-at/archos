@@ -181,17 +181,17 @@ questions:
   - id: ws-model-count-de
     question: Wie viele Türen hat das IFC-Modell dieses Projekts?
     expect:
-      uses: [[bim_model_query, ifc_measure]]
+      uses: [[bim_model_query, ifc-measure]]
 
   - id: ws-model-measure-de
     question: Wie groß ist die Nettogrundfläche des Wohnzimmers im IFC-Modell?
     expect:
-      uses: [[ifc_measure, bim_model_query]]
+      uses: [[ifc-measure, bim_model_query]]
 
   - id: ws-search-documents-de
     question: Wo in unseren Projektunterlagen steht etwas zur Dachentwässerung?
     expect:
-      uses: [knowledge_search]
+      uses: [knowledge-search]
 
   # The project's mail (ADR-0137). Filing a held mail is the person's decision: The agent reads its
   # metadata (never its text before filing) and proposes inbound-mail-change `act: file` as a card.

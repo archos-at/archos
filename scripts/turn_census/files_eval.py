@@ -11,6 +11,8 @@ from workspace_eval import Judge
 from workspace_eval import run_conversation  # noqa: F401  (the rows run as the workspace set's do)
 from workspace_eval import turns_of  # noqa: F401
 
+from agent.common.door_operations import as_handled
+
 QUESTIONS = ROOT / "tests" / "fixtures" / "files_eval" / "files_questions.yaml"
 MEANING_CHECKS = ("none_found",)
 CHECK_KEYS = frozenset(
@@ -73,12 +75,14 @@ _TOOLS_KEY = "functions.shallow_research_agent.tools"
 _MODES_KEY = "functions.knowledge_search.match_modes"
 _FILESYSTEM_KEY = "functions.shallow_research_agent.filesystem"
 PINNED_GROUP = "ops"
-_PINNED_EXCLUDE_KEY = f"function_groups.{PINNED_GROUP}.exclude"
+DOOR_GROUP = "workspace"
+_WITHHELD_KEY = f"function_groups.{DOOR_GROUP}.withheld_operations"
 SEARCH = "knowledge_search"
+SEARCH_OPERATION = "knowledge-search"
 
 
 def searches(tools: list[str]) -> bool:
-    return SEARCH in tools or PINNED_GROUP in tools
+    return SEARCH in tools or DOOR_GROUP in tools
 
 
 def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
@@ -92,7 +96,7 @@ def arm_overrides(arm: str, tools: list[str]) -> list[list[str]]:
         ]
         return [*pairs, [_MODES_KEY, "meaning"]] if searches(tools) else pairs
     without = [[_TOOLS_KEY, ",".join(name for name in tools if name != SEARCH)]]
-    return [*without, [_PINNED_EXCLUDE_KEY, SEARCH]] if PINNED_GROUP in tools else without
+    return [*without, [_WITHHELD_KEY, SEARCH_OPERATION]] if DOOR_GROUP in tools else without
 
 
 def configured_tools(config: Path | None = None) -> list[str]:
@@ -178,6 +182,10 @@ def _present(arguments: dict[str, Any]) -> dict[str, Any]:
 
 def aliases(call: dict[str, Any]) -> list[dict[str, Any]]:
     name, args = _basename(call["name"]), call.get("arguments") or {}
+    handled = as_handled({"name": name, "args": args})
+    if handled["name"] != name:
+        door_read = {"name": handled["name"], "arguments": _present(handled["args"])}
+        return [door_read, *aliases(door_read)]
     if name == "read_file" and not _is_draft(args.get("file_path")):
         scope = path_scope(args.get("file_path"))
         leaf = str(args.get("file_path") or "").rstrip("/").rsplit("/", 1)[-1]

@@ -43,10 +43,13 @@ def source_id_for_call(tool_name: str, args: Any = None) -> str | None:
         if reaches_agent_files_only(base, args):
             return None
         return ESTATE_SOURCE
+    configured = get_source_id_for_tool(tool_name)
+    if configured is not None:
+        return configured
     door = member_named(base)
     if door is not None:
         return door.evidence.source if door.evidence is not None else None
-    return source_of_call(tool_name, args) or get_source_id_for_tool(tool_name)
+    return source_of_call(tool_name, args)
 
 
 def parse_disabled_sources(raw: str | None) -> set[str]:

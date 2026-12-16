@@ -80,7 +80,7 @@ def test_every_mechanism_is_enumerated(entries: dict) -> None:
         "card",
         "card_catalog",
     } <= prefixes
-    assert len([key for key in entries if key.startswith("tool:chat:")]) >= 20
+    assert len([key for key in entries if key.startswith("tool:chat:")]) >= 15
     assert len([key for key in entries if key.startswith("card:")]) >= 20
 
 

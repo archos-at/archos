@@ -66,7 +66,12 @@ class TestDocumentsLoading:
 class TestRetrieval:
     def test_it_names_the_corpus_by_ID_and_quotes_the_question(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
         )
         payload = _live(steps)[0]
@@ -96,7 +101,10 @@ class TestRetrieval:
     def test_a_parallel_batch_is_ONE_line(self, steps) -> None:
         retrieval_status.emit_retrieval(
             [
-                {"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                },
                 {"name": "ris_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
                 {"name": "web_search", "args": {"query": "Fluchtweglänge GK4"}},
             ],
@@ -255,7 +263,7 @@ class TestRetrieval:
         assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(
-                [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+                [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
                 round_index=0,
             )
             is True
@@ -268,7 +276,12 @@ class TestRetrieval:
 
     def test_a_conclusion_travels_as_reason_not_as_a_value(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
             conclusion="Fluchtweglänge hängt an Nutzung, GK und dem Treppenraum.",
         )
@@ -278,7 +291,7 @@ class TestRetrieval:
         assert "text" not in payload.model_dump()
 
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "x"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "x"}}}],
             round_index=1,
             conclusion="   ",
         )
@@ -292,7 +305,7 @@ class TestRetrieval:
 class TestCheckpointIsCountable:
     def test_a_search_round_records_that_its_checkpoint_has_a_body(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweg"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "Fluchtweg"}}}],
             round_index=0,
             conclusion="Die Grundregel steht.",
         )
@@ -302,9 +315,11 @@ class TestCheckpointIsCountable:
         assert _started(steps, "status:checkpoint") == ["status:checkpoint:0"]
 
     def test_a_round_the_model_wrote_no_thought_for_records_the_absence(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "knowledge_search_tool", "args": {"query": "q"}}], round_index=1)
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=1
+        )
+        retrieval_status.emit_retrieval(
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
             round_index=2,
             conclusion="   ",
         )
@@ -312,7 +327,12 @@ class TestCheckpointIsCountable:
 
     def test_it_counts_nothing_the_reader_wrote(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
             conclusion="Fluchtweglänge hängt an Nutzung und Geschoss.",
         )
@@ -385,7 +405,7 @@ class TestCheckpointIsCountable:
     def test_successive_rounds_each_leave_their_own_record(self, steps) -> None:
         for index in (0, 1, 2):
             retrieval_status.emit_retrieval(
-                [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+                [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
                 round_index=index,
                 conclusion="etwas" if index == 1 else None,
             )
@@ -440,7 +460,9 @@ class TestTheSubjectDocument:
 
 class TestChannels:
     def test_every_status_here_is_addressed_to_the_reader(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "knowledge_search_tool", "args": {"query": "q"}}], round_index=0)
+        retrieval_status.emit_retrieval(
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=0
+        )
         retrieval_status.emit_citation_check(source_count=3)
         retrieval_status.emit_escalation(None)
 
@@ -487,7 +509,7 @@ def _every_live_payload(steps) -> list:
     ]
     retrieval_status.emit_retrieval(
         [
-            {"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+            {"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}}},
             {"name": "ris_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
         ],
         round_index=0,
