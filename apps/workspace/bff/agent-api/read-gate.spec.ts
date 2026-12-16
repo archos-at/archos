@@ -413,7 +413,8 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'design-system-check': 'the compiler’s verdict on a proposed look, read against the office’s or the brand default’s files; no project’s content',
   'design-system-import':
     'the files the request carries, read against the brand default; a stored document only where `files[].documentId` names one, which the gate judges as any named document',
-  'design-system-resolve': 'which look a project’s files take (an id, a name, a revision), never a project’s content; project:view is checked first',
+  'design-system-resolve':
+    'which look a project’s files take (its slots and rules, as design-system-get answers them by id), never a project’s content; a named `projectId` is judged as any named project, and project:view is checked first',
   'office-conventions-list': 'the office’s conventions, counted as patterns over several projects and shown as shapes; every member reads them',
   'organization-storage-get': 'storage totals of the organization',
   'organization-countries-get': 'the organization’s home country and the countries it is entitled to',

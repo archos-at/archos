@@ -4,6 +4,7 @@ from public_sources.access.base import fold
 
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
+from agent.knowledge.law_lookup.candidates import signals_case_law
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
 
@@ -19,7 +20,7 @@ def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSo
     lines.extend(_as_of_lines(trace, law))
     lines.extend(_candidate_lines(trace))
     lines.extend(_headings_lines(trace, law))
-    lines.append(_retry_line(address, trace, law, example))
+    lines.append(_retry_line(question, address, trace, law, example))
     return "\n".join(lines)
 
 
@@ -67,18 +68,24 @@ def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
     ]
 
 
-def _retry_line(address: Address, trace: LookupTrace, law: LawSource, example: str) -> str:
+def _retry_line(question: str, address: Address, trace: LookupTrace, law: LawSource, example: str) -> str:
     wording = law.wording
     if not address.territory:
         return f"Retry once: name the {wording.subdivision}, e.g. jurisdiction='{wording.example_territory}'."
-    if not address.law and not trace.candidates:
-        return _name_the_law(address, law, example)
     case_law = law.lookup.case_law()[:3]
-    if case_law and (not trace.collection or trace.collection in law.lookup.consolidated()):
+    statute = not trace.collection or trace.collection in law.lookup.consolidated()
+    if case_law and statute and signals_case_law(question, law):
         others = "/".join(f"'{collection}'" for collection in case_law[1:])
         alternatives = f" (or {others})" if others else ""
         return f"Retry once with application='{case_law[0]}'{alternatives} if the answer is case law, not statute."
-    return f"Retry once with a different statutory term in the question, or name the {law.section_sign} directly."
+    if trace.headings:
+        return f"Retry once with a different statutory term in the question, or name the {law.section_sign} directly."
+    if address.law:
+        return (
+            f"Retry once: name the law of {address.territory} by its full title as {wording.source} states it "
+            f"(the search for {address.law!r} read nothing)."
+        )
+    return _name_the_law(address, law, example)
 
 
 def _name_the_law(address: Address, law: LawSource, example: str) -> str:

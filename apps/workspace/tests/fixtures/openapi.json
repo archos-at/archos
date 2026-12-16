@@ -30100,7 +30100,7 @@
       "post": {
         "operationId": "task-delegate",
         "summary": "Hand a piece of work to a task",
-        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), `revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
+        "description": "Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` (check the project against building law and norms), `submission_check` (is a permit submission complete), `document` (write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead (in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, `conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.",
         "tags": [
           "tasks"
         ],
@@ -36908,7 +36908,7 @@
       "get": {
         "operationId": "design-system-resolve",
         "summary": "Which design system a project’s files get",
-        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`. Then design-system-get `view: one` by `id`.",
+        "description": "Call before making a file for the office so it takes the office’s look. With `projectId` (project-list), the system that project’s files get; without, the office’s. Returns `designSystem`: `id`, `name`, `scope` (`project`, `organization`, `platform`), `revision`, `locale`, `design` (colour, type and layout slots, each with `usage`) and `readme` (the rules): enough to set a file in it. Fonts, logo and compiled files: design-system-get `view: one` by `id`.",
         "tags": [
           "organization"
         ],

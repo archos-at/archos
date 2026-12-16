@@ -32,6 +32,7 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     summary: { type: 'string' },
     description: { type: 'string' },
     annotations: { type: 'object', description: 'The MCP tool annotations: readOnlyHint, destructiveHint, idempotentHint, openWorldHint.' },
+    destructiveWhen: { type: 'string', description: 'Only these values of the discriminator are destructive; the rest are not.' },
     sensitivity: { type: ['string', 'null'], description: 'Why a call needs the person’s confirmation, or null.' },
     answer: { type: 'string', description: 'The shape of what call-operation answers for it: where the value is, and what a script receives.' },
     inputSchema: {

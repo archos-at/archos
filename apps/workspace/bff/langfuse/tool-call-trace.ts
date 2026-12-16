@@ -25,6 +25,8 @@ export interface ToolCallRecord {
   protocol?: Record<string, string | boolean | null>
   traceparent?: string
   trace?: DoorCallTrace
+  input?: Record<string, unknown>
+  output?: Record<string, unknown>
 }
 
 const TRACEPARENT = /^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/
@@ -88,6 +90,10 @@ export function traceAttributes(trace: {
 export const prefixed = (prefix: string, metadata: Metadata): Record<string, SpanAttribute> =>
   Object.fromEntries(Object.entries(metadata).map(([key, value]) => [`${prefix}${key}`, value]))
 
+const MAX_PAYLOAD_CHARS = 16_000
+
+const payload = (value: Record<string, unknown>): string => JSON.stringify(value).slice(0, MAX_PAYLOAD_CHARS)
+
 export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): LangfuseSpan {
   const metadata: Metadata = {
     operation: call.operation ?? 'unknown',
@@ -126,6 +132,8 @@ export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): Langfu
         userId: identity ? call.userId : null,
       }),
       'langfuse.observation.type': 'tool',
+      ...(call.input ? { 'langfuse.observation.input': payload(call.input) } : {}),
+      ...(call.output ? { 'langfuse.observation.output': payload(call.output) } : {}),
       'langfuse.observation.level': level,
       ...(call.status >= 400 ? { 'langfuse.observation.status_message': `HTTP ${call.status}` } : {}),
       ...prefixed('langfuse.observation.metadata.', metadata),

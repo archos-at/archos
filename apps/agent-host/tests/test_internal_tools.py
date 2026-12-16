@@ -633,3 +633,76 @@ def test_a_read_the_door_does_not_count_answers_no_look_budget(client: TestClien
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
 
     assert "look_budget" not in response.json()
+
+
+def _law_hit(title: str) -> GroundingHit:
+    return GroundingHit(
+        citation_key=f"§ 1 {title}",
+        file_name=title,
+        page=None,
+        shelf=Shelf.BASE,
+        collection="ris_lrnoe",
+        doc_class="law",
+        display_title=title,
+        folder_path=None,
+        clause="§ 1",
+        score=0.9,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body="Text",
+        public_url=None,
+        revision=SourceRevision(date="2025-01-01"),
+        work_id="work_1",
+    )
+
+
+def _law_client(monkeypatch: pytest.MonkeyPatch, answer: Any) -> TestClient:
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    monkeypatch.setenv("APP_ENV", "production")
+    function = _FakeFunction()
+    function.input_schema = _LawInput
+    function.ainvoke = answer  # type: ignore[method-assign]
+    builder = _FakeBuilder({"law_lookup": function})
+    monkeypatch.setattr(internal_tools, "get_active_builder", lambda: builder)
+    router = APIRouter()
+    add_internal_tool_routes(router)
+    app = FastAPI()
+    app.include_router(router)
+    return TestClient(app)
+
+
+class _LawInput(BaseModel):
+    question: str
+    instrument: str = ""
+
+
+def test_a_law_lookup_step_carries_the_question_and_the_laws_it_named(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        hits = (_law_hit("NÖ Bauordnung 2014"), _law_hit("NÖ Bauordnung 2014"), _law_hit("NÖ Raumordnungsgesetz"))
+        return render_grounding_block(
+            GroundingBlock(preamble="Found 3 passages:", degraded_banner="", hits=hits, lanes=(), tool="law_lookup")
+        )
+
+    client = _law_client(monkeypatch, answer)
+    body = {"arguments": {"question": "Abstand zur Grundgrenze", "instrument": "NÖ BO 2014"}}
+    assert _post(client, "law_lookup", body, _headers()).status_code == 200
+
+    step = traced()["tool.law_lookup"]
+    assert json.loads(step.attributes["langfuse.observation.input"]) == body["arguments"]
+    assert json.loads(step.attributes["langfuse.observation.output"]) == {
+        "hits": 3,
+        "laws": ["NÖ Bauordnung 2014", "NÖ Raumordnungsgesetz"],
+    }
+
+
+def test_a_law_lookup_miss_names_its_reason_on_the_step(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        return "No RIS passage answered 'x'.\nSearched: x."
+
+    client = _law_client(monkeypatch, answer)
+    assert _post(client, "law_lookup", {"arguments": {"question": "x"}}, _headers()).status_code == 200
+
+    output = json.loads(traced()["tool.law_lookup"].attributes["langfuse.observation.output"])
+    assert output == {"hits": 0, "laws": [], "miss": "No RIS passage answered 'x'."}

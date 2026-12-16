@@ -67,6 +67,17 @@ describe('toolCallSpan', () => {
     })
   })
 
+  it('carries the input and the compact output a door call was given, clipped, and none when it had none', () => {
+    const observed = { ...call, operation: 'law-lookup', input: { question: 'Abstand?' }, output: { hits: 2, laws: ['NÖ BO 2014'] } }
+    expect(toolCallSpan(observed, ids).attributes).toMatchObject({
+      'langfuse.observation.input': '{"question":"Abstand?"}',
+      'langfuse.observation.output': '{"hits":2,"laws":["NÖ BO 2014"]}',
+    })
+    expect(toolCallSpan(call, ids).attributes).not.toHaveProperty('langfuse.observation.input')
+    const long = toolCallSpan({ ...observed, input: { question: 'x'.repeat(20_000) } }, ids).attributes['langfuse.observation.input']
+    expect(String(long).length).toBeLessThanOrEqual(16_000)
+  })
+
   it('names an A2A door call for its door', () => {
     const a2a: ToolCallRecord = { ...call, operation: 'agent-ask-create', domain: 'conversations', door: 'a2a', decision: 'run' }
     const span = toolCallSpan(a2a, ids)

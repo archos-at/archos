@@ -10,12 +10,14 @@ from agent.knowledge.law_lookup.locus import Grammar
 SECTION_MAX_CHARS = 8000
 
 MAX_HEADINGS = 120
+PICKER_MAX_HEADINGS = 300
 
 SUBSECTION_LINE_RE = re.compile(r"(?m)^\(\s*(\d+[a-z]?)\s*\)")
 _HEADING_MAX_CHARS = 120
 
 __all__ = [
     "MAX_HEADINGS",
+    "PICKER_MAX_HEADINGS",
     "PASSAGE_MAX_CHARS",
     "SECTION_MAX_CHARS",
     "Section",
@@ -149,8 +151,8 @@ def cut_on_subsection(text: str, limit: int = PASSAGE_MAX_CHARS) -> str:
     return text[: cut if cut > 0 else limit].rstrip() + "... [truncated]"
 
 
-def headings_index(sections: list[Section], plural: str) -> str:
-    shown = sections[:MAX_HEADINGS]
+def headings_index(sections: list[Section], plural: str, limit: int = MAX_HEADINGS) -> str:
+    shown = sections[:limit]
     lines = [_index_line(section) for section in shown]
     if len(sections) > len(shown):
         lines.append(f"… and {len(sections) - len(shown)} more {plural} (index truncated)")

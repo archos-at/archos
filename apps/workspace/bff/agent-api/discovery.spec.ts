@@ -850,7 +850,8 @@ describe('an operation with variants', () => {
   it('describes its values one line each, and the input of the one asked for', () => {
     const all = structured(describeOperation(ctx(person), { name: 'label-change' }))
     expect(all.discriminator).toBe('act')
-    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label' })
+    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label (destructive)' })
+    expect(all.destructiveWhen).toBe('act: remove')
     const one = structured(describeOperation(ctx(person), { name: 'label-change', variant: 'remove' }))
     expect(one).toMatchObject({ variant: 'remove', annotations: { destructiveHint: true } })
     expect(one.inputSchema).toMatchObject({ properties: { act: { const: 'remove' }, params: { properties: { id: {} } } } })

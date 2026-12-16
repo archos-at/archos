@@ -41,7 +41,7 @@ vulnerabilities:
       2026-12-04) are under two weeks old on 2026-12-09, and pgbouncer's
       newest build is our pin. Move those pins too before deleting this entry.
 
-      It also matches both Langfuse 4.92.0 images (glibc 2.34-290.el9_9, fixed
+      It also matches both Langfuse 4.96.0 images (glibc 2.34-290.el9_9, fixed
       in el9_9.2; UBI 9), read from a local trivy 0.61.1 scan with this file
       EMPTY on 2026-12-16. `deploy/pulumi/src/platform/langfuse.ts` sets no
       OUTPUT_CHARSET either.
@@ -105,7 +105,7 @@ vulnerabilities:
   # none of them referenced by this repo. Both images run on UBI 9 micro, so
   # their OS findings are RHEL packages. Every box was read from a local trivy
   # 0.61.1 scan of the pinned digests with this file EMPTY; bump the pin before
-  # boxing, as 4.92.0 did for the eight Node.js 24.22.1 entries (2026-12-16).
+  # boxing, as 4.92.0 did for eight Node.js entries and 4.96.0 for five Go 1.26.11 ones.
   #
   # Shared context: the Langfuse UI is reachable only through the Envoy
   # Gateway behind an OIDC flow gated on `platform:organizations:view` or
@@ -172,9 +172,9 @@ vulnerabilities:
       prisma/orm#30052 (open). Re-check on expiry and do not extend again
       without a newer Langfuse image read.
 
-      Langfuse 4.92.0, pinned on 2026-12-16, still carries both copies under
+      Langfuse 4.96.0, pinned on 2026-12-16, still carries both copies under
       `prisma` and `app/node_modules/.pnpm`, read from a local trivy 0.61.1
-      scan of its web digest (`sha256:70d350ba…`) with this file EMPTY.
+      scan of its web digest (`sha256:11c3cbb0…`) with this file EMPTY.
 
   - id: CVE-2026-121707
     expired_at: 2027-01-06
@@ -215,7 +215,7 @@ vulnerabilities:
       takes 3.22.1 (7.10.1, `latest`, pins 3.20.0); upstream issue
       prisma/orm#31125 (open). The exit is unchanged.
 
-      Langfuse 4.92.0, pinned on 2026-12-16, still carries effect 3.21.0 under
+      Langfuse 4.96.0, pinned on 2026-12-16, still carries effect 3.21.0 under
       `usr/local/lib/node_modules/prisma` only, read from the same empty-file
       scan as CVE-2026-40345.
 
@@ -240,7 +240,7 @@ vulnerabilities:
       (Cisco-Talos/clamav-docker, cloudnative-pg/pgbouncer-containers). Move
       both pins to those rebuilds and delete these three entries.
 
-      Both ids also match both Langfuse 4.92.0 images (openssl-libs
+      Both ids also match both Langfuse 4.96.0 images (openssl-libs
       1:3.5.9-1.el9_9, fixed in 3.5.10-1.el9_9; UBI 9), read from a local
       trivy 0.61.1 scan of the new digests with this file EMPTY on
       2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and

@@ -70,8 +70,9 @@ export const tasksOperations = [
     summary: 'Hand a piece of work to a task',
     description:
       'Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` ' +
-      '(a norm check), `submission_check` (completeness of a submission), `document` (write a document and file it as a draft), ' +
-      '`revision` (revise a returned draft; takes the version it revises). `goal` is the work in the asker’s words. `due` is a ' +
+      '(check the project against building law and norms), `submission_check` (is a permit submission complete), `document` ' +
+      '(write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent ' +
+      'back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
       'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
       '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, ' +
       '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',

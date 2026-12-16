@@ -417,7 +417,9 @@ in the office's look. So `design-system-get` names those formats in its summary,
 search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
 word such as PowerPoint, presentation or slides, or Word, Excel, PDF, report with a verb
 of making) puts the way into `next` (`makingAFileHint`): read `design-system-get`
-`view: resolved`, then write the file in a `script-run` script, which answers it; the agent
+`view: resolved`, which answers the system's `design` slots and `readme` rules beside
+its id (fonts and compiled files stay with `view: one`), then write the file in a
+`script-run` script, which answers it; the agent
 in-product makes it with its `execute` tool instead, and an outside agent without
 `script-run` with its own tools.
 
@@ -483,6 +485,11 @@ ends with the sets, one line each, built from `CORE_WORKFLOWS` by `guideText`
 | Delegate a task | `project-list`, `task-change` `act: delegate`, `task-get` `view: runs`, `task-get` `view: run`, `task-change` `act: run-review` |
 | Draft and file | `project-list`, `design-system-get` `view: resolved`, `document-upload` |
 | BIM model | `project-list`, `bim-model-get` `view: list`, `bim-model-query`, `ifc-measure` |
+
+`act: delegate` takes the four kinds of work that each have an engine of their
+own (`DELEGATABLE_TASK_KINDS`, ADR-0051), the same four the person delegates
+through the chat; any other work is `act: create` with a prompt and an optional
+skill, as the task form in the UI makes it.
 
 A change that removes, renames or withholds an operation or a value in a set
 updates the set in the same commit; the spec fails until it does.
@@ -1255,7 +1262,9 @@ refuses `shelf: personal` naming the shelves it has. One call runs exactly one
 route; `describe-operation` with `variant` shows one branch, and a refusal points
 at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
-destructive values, and a search hit says `destructiveWhen` when only some are.
+destructive values, and a search hit and `describe-operation` without `variant`
+say `destructiveWhen` when only some are, so an agent asks before `task-change`
+`act: delete` and not before a rename (`call-operation` says to run the rest).
 Search finds it under the domain of any value it runs, and by the summaries and
 descriptions of the values the caller may see, code-only values aside
 ([code-mode tier](#the-code-mode-tier)); its own summary and description

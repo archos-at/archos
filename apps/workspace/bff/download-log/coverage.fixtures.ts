@@ -71,7 +71,6 @@ export const OBJECT_READERS: Record<string, Disposition> = {
       'reads a held mail’s attachment or its `read.json` for the filing job, which files the attachment as a document through the shelf’s upload; a file that is gone reads as nothing. Nobody receives the bytes.',
   },
   'lib/agent-api/script-run-link.ts::linkRunFile': {
-    servesPerson: true,
     exempt:
       'a file a code-mode script just made, staged under the caller’s own upload home and signed back to that caller for an hour. It is no office document and was never filed, so no one’s access to a document is handed over; once filed through document-upload it is a document like any other and its reads are logged.',
   },
