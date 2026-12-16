@@ -629,6 +629,14 @@
         "Name und Status eines Dokuments anzeigen"
       ]
     },
+    "document-get#run-file": {
+      "en": [
+        "pages of a file a script run returned"
+      ],
+      "de": [
+        "Seiten einer Datei aus einem Skriptlauf ansehen"
+      ]
+    },
     "document-get#status": {
       "en": [
         "ingestion status of a document"
