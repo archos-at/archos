@@ -314,7 +314,6 @@ describe('callBackendOperation', () => {
       const result = await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: null },
       })
 
@@ -325,7 +324,6 @@ describe('callBackendOperation', () => {
     it('reads the turn’s own project when the call names none, on the turn’s envelope', async () => {
       await callBackendOperation('passage-read', { document: 'OIB 2' }, session, {
         kind: 'chat',
-        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -352,7 +350,7 @@ describe('callBackendOperation', () => {
       expect(asTurn.body).toEqual(asPerson.body)
     })
 
-    it('goes on, with its decision, to a read that names no project, which reads the turn’s own law sources', async () => {
+    it('carries the law sources of the turn’s own project to a law lookup, which names none', async () => {
       backendAnswers(200, { tool: 'law_lookup', result: 'Par. 1', sources: [] })
       await callBackendOperation('law-lookup', { question: 'Par. 1 BO' }, session, {
         kind: 'chat',
@@ -365,6 +363,7 @@ describe('callBackendOperation', () => {
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
       expect(JSON.parse(init.body as string)).toEqual({
         arguments: { question: 'Par. 1 BO' },
+        door_operation: 'law-lookup',
         knowledge_context: KNOWLEDGE_CONTEXT,
       })
     })
