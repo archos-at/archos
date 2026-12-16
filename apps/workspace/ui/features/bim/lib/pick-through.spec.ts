@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BimViewerElement } from './model-index'
-import { pickHiddenIds, volumeIds } from './pick-through'
+import { pickHiddenIds, volumeIds, quietUnderfoot } from './pick-through'
 
 const element = (expressId: number, ifcType: string): BimViewerElement => ({
   globalId: `g${expressId}`,
@@ -33,5 +33,15 @@ describe('picking through rooms and openings', () => {
     const hidden = new Set([4])
     pickHiddenIds(hidden, volumeIds(elements), null)
     expect([...hidden]).toEqual([4])
+  })
+})
+
+describe('quietUnderfoot', () => {
+  it('quiets the floor on the Grundriss only, and nothing that stands on it', () => {
+    expect(quietUnderfoot('IfcSlab', true)).toBe(true)
+    expect(quietUnderfoot('IfcCovering', true)).toBe(true)
+    expect(quietUnderfoot('IfcSlab', false)).toBe(false)
+    expect(quietUnderfoot('IfcWall', true)).toBe(false)
+    expect(quietUnderfoot('IfcFurnishingElement', true)).toBe(false)
   })
 })

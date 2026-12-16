@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { prefersReducedMotion } from '../lib/reduced-motion'
 import type { BimViewerElement } from '../lib/model-index'
 import type { Vec3 } from '../lib/viewpoint'
+import { quietUnderfoot } from '../lib/pick-through'
 import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
 import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { completeMeasurement } from '../lib/viewer-measure'
@@ -192,8 +193,8 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
           ...hiddenPickOption(),
         })
         const expressId = hit?.intersection?.expressId
-        const element =
-          expressId === undefined ? null : (elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null)
+        const found = expressId === undefined ? null : elementsRef.current.find((candidate) => candidate.expressId === expressId)
+        const element = found && !quietUnderfoot(found.ifcType, planarRef.current) ? found : null
         setHovering(element !== null)
         outline(element?.expressId ?? null)
         onHoverRef.current?.(element ? { element, x: clientX - rect.left, y: clientY - rect.top } : null)

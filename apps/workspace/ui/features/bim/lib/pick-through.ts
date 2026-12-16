@@ -17,3 +17,10 @@ export function pickHiddenIds(
   if (!onlyVolumesShown) for (const id of volumes) passed.add(id)
   return passed
 }
+
+const UNDERFOOT_TYPES = new Set(['IFCSLAB', 'IFCCOVERING'])
+
+/** On the Grundriss the floor lies under every room: a hover over it would name the slab wherever the pointer goes. */
+export function quietUnderfoot(ifcType: string | undefined, planar: boolean): boolean {
+  return planar && UNDERFOOT_TYPES.has((ifcType ?? '').toUpperCase())
+}
