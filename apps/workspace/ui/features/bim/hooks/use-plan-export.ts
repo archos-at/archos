@@ -8,7 +8,7 @@ import { isVolume } from '../lib/plan-cut'
 import { planToWorld, type PlanExport } from '../lib/plan-export'
 import { frameOf } from '../lib/render-frame'
 
-/** Draws the Grundriss the viewer shows as a plan drawing, cut and projection, and hands it back as DXF. */
+/** Draws the Grundriss the viewer shows as a plan drawing, cut, projection and door swings, and hands it back as DXF or PDF. */
 export function usePlanExport(
   rendererRef: { current: RendererLike | null },
   request: PlanExport | undefined,
@@ -27,8 +27,13 @@ export function usePlanExport(
     })
     void import('@ifc-lite/drawing-2d')
       .then(async ({ exportToDXF, generateFloorPlan }) => {
-        const drawing = await generateFloorPlan(meshes, cutMetres, { useGPU: false, includeHiddenLines: false })
-        return exportToDXF(drawing, { coordinateTransform: planToWorld(frameOf(renderer), cutMetres), showHiddenLines: false })
+        const drawing = await generateFloorPlan(meshes, cutMetres, { useGPU: false, includeHiddenLines: false, openingSymbols: true, stairArrows: true })
+        if (request.format === 'pdf') {
+          const { planPdf } = await import('../lib/plan-pdf')
+          return new Blob([new Uint8Array(await planPdf(drawing, request.title))], { type: 'application/pdf' })
+        }
+        const dxf = exportToDXF(drawing, { coordinateTransform: planToWorld(frameOf(renderer), cutMetres), showHiddenLines: false })
+        return new Blob([dxf], { type: 'application/dxf' })
       })
       .then(request.onPlan, (error: unknown) => {
         capturePosthogException(error, { source: 'ifc-viewer-plan-export' })

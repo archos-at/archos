@@ -420,6 +420,7 @@ export const bim: typeof en.bim = {
       parallel: 'Parallel',
     },
     planExport: {
+      pdf: 'Grundriss als PDF speichern',
       action: 'Grundriss als DXF speichern',
       failed: 'Der Grundriss konnte nicht gezeichnet werden',
     },

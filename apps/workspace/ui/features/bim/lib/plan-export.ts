@@ -1,9 +1,13 @@
 import type { RenderFrameInfo } from '@ifc-lite/geometry/world-frame'
 import { worldPoint } from './viewpoint'
 
+export type PlanFormat = 'dxf' | 'pdf'
+
 export interface PlanExport {
   nonce: number
-  onPlan: (dxf: string | null) => void
+  format: PlanFormat
+  title: string
+  onPlan: (file: Blob | null) => void
 }
 
 /** A plan drawn in the render frame, written back in the model's own metres, so the DXF lies on the project's coordinates. */
@@ -14,6 +18,6 @@ export function planToWorld(frame: RenderFrameInfo | null, cutMetres: number): (
   }
 }
 
-export function planFilename(filename: string | null): string {
-  return `${(filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-grundriss.dxf`
+export function planFilename(filename: string | null, format: PlanFormat): string {
+  return `${(filename ?? 'modell').replace(/\.(ifc|ifczip)$/i, '')}-grundriss.${format}`
 }

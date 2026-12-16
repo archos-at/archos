@@ -11,11 +11,11 @@ describe('planToWorld', () => {
 
 describe('planFilename', () => {
   it('names the drawing after the model', () => {
-    expect(planFilename('Haus A.ifc')).toBe('Haus A-grundriss.dxf')
-    expect(planFilename('Haus.IFCZIP')).toBe('Haus-grundriss.dxf')
+    expect(planFilename('Haus A.ifc', 'dxf')).toBe('Haus A-grundriss.dxf')
+    expect(planFilename('Haus.IFCZIP', 'pdf')).toBe('Haus-grundriss.pdf')
   })
 
   it('falls back to a plain name without a file', () => {
-    expect(planFilename(null)).toBe('modell-grundriss.dxf')
+    expect(planFilename(null, 'dxf')).toBe('modell-grundriss.dxf')
   })
 })

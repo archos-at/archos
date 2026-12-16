@@ -416,6 +416,7 @@ export const bim = {
       parallel: 'Parallel',
     },
     planExport: {
+      pdf: 'Save floor plan as PDF',
       action: 'Save floor plan as DXF',
       failed: 'The floor plan could not be drawn',
     },

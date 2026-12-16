@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { planFilename, type PlanExport } from '../lib/plan-export'
+import { planFilename, type PlanExport, type PlanFormat } from '../lib/plan-export'
 
-function saveDxf(dxf: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([dxf], { type: 'application/dxf' }))
+function save(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = name
@@ -13,20 +13,21 @@ function saveDxf(dxf: string, name: string): void {
 }
 
 /** The menu asks, the canvas draws: a nonce between them, as the image capture has. */
-export function usePlanDownload(filename: string | null) {
-  const [nonce, setNonce] = useState(0)
-  const [failed, setFailed] = useState(false)
+export function usePlanDownload(filename: string | null, title: string) {
+  const [asked, setAsked] = useState<{ nonce: number; format: PlanFormat }>({ nonce: 0, format: 'dxf' })
+  const [failed, setFailed] = useState<PlanFormat | null>(null)
   const planExport = useMemo<PlanExport>(
     () => ({
-      nonce,
-      onPlan: (dxf) => {
-        setFailed(dxf === null)
-        if (dxf !== null) saveDxf(dxf, planFilename(filename))
+      ...asked,
+      title,
+      onPlan: (file) => {
+        setFailed(file === null ? asked.format : null)
+        if (file !== null) save(file, planFilename(filename, asked.format))
       },
     }),
-    [nonce, filename]
+    [asked, filename, title]
   )
-  const request = useCallback(() => setNonce((previous) => previous + 1), [])
+  const request = useCallback((format: PlanFormat) => setAsked((previous) => ({ nonce: previous.nonce + 1, format })), [])
   return { planExport, request, failed }
 }
 
