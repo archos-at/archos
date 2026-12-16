@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`) and `look` (their golden runs before and after are open); `passage_read` stays native; the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search` (their golden runs before and after are open); `passage_read` stays native; the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -331,24 +331,40 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
    `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
    read that is slower through the door without better answers does not move.
-   **`knowledge_search` waits on a licence decision.** The door is not slower
-   (native p50 1.45 s, p95 6.4 s on dev; the door's `knowledge-search` p50
-   0.86 s, p95 5.8 s), but a licensed passage (ADR-0164) reaches our agent
-   natively as a placeholder its turn holds and expands with the quote cap
-   (`licensed_body`, `licensed_text.py`). The backend endpoint binds no such
-   capture, so through the door every client gets the withheld note, and the
-   shared source record carries only the quotable part (`quotable`). Moving the
-   search would cost our agent the licensed text of an office's standards.
-   Carrying it across the door to a turn whose decision allows it is the
-   owner's decision: it hands licensed text to a credential through the MCP
-   door. The same seam holds `look`'s reading of a licensed copy. Two more
-   things the move needs: the shared source record lacks fields the citations
-   read (`folder_path`, `provenance`, `regions`, `version`, `licence`,
-   `stored_image_index`, `project`), and the engine's `retrieve.knowledge_search`
-   span and literal-search status, which the loop eval reads from the turn,
-   must be replayed into the turn. Our client would send `excerpts` at its
-   maximum: natively the model reads every ranked hit's passage (16 by
-   default), while the door shows 6 and only the headers of the rest.
+   **`knowledge_search` is built.** `knowledge-search` says `shortcut: 'tool'`,
+   `answersWithSources`, `answersWithRecords` and `licensedText: 'signed-turn'`;
+   our agent's `knowledge_search` is the pinned tool of that operation, with its
+   step (`corpus`) and activity row (`search_row_fields`, now in
+   `agent/common/search_row.py` for the engine and the client alike). The door is
+   not slower (native p50 1.45 s, p95 6.4 s on dev; the door's p50 0.86 s, p95
+   5.8 s). What the move needed:
+   - **Licensed text (ADR-0164), option (i).** A licensed passage's text reaches
+     only a call whose turn credential carries the signed turn decision that allows
+     it, under the same quote cap. The turn decision now says so
+     (`may.features.licensedText`, from the organization's `licensed-seam` flag,
+     `featureEntitlement`). The exposure row states the property
+     (`licensedText: 'signed-turn'`, `licensedTextFor`), the BFF asks for it only
+     then, and the endpoint binds the licensed capture only when the door asks and
+     the verified decision allows it (`_licensed`, `internal_tools.py`). The source
+     record then carries the passage in `licensedText` beside the capped `text`,
+     and our client files it into the turn's capture, so the answer's
+     `⟦licensed:…⟧` references expand as before (`knowledge/search_door.py`). A
+     person's token, and a turn without the decision, keep the withheld note: the
+     same reader as before, no wider.
+   - **The source record carries what the citations read:** `folderPath`,
+     `contentType`, `imageIndex`, `sourceFormat`, `path`, `provenance`,
+     `regions`, `version`, `project`, `licence` and `revision`
+     (`door_sources.py`); a hit read back is the hit the engine wrote. The
+     grounding block's `preamble`, `trailer` and `coverageGap` ride in
+     `grounding`, so "no supporting passage" still comes only from the coverage
+     gap (ADR-0064).
+   - **The loop eval reads the turn.** The endpoint records the engine's
+     `retrieve.*` spans and literal-search status (`spans`, `literal`), and our
+     client emits them into the turn again. The golden run and the citation
+     scores read the source registry, which the presenter fills.
+   - **Every passage, as before.** Natively the model read every ranked hit's
+     passage (16 by default); the door shows 6 unless asked, so our client sends
+     `excerpts: 50` unless the model asks for a number itself.
 5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
    and descriptions do their job.
 

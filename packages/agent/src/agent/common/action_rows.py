@@ -139,7 +139,23 @@ def _clip_action(fields: dict[str, Any]) -> dict[str, Any]:
 LITERAL_SEARCH_SLOT = "literal-search"
 
 
+_literal_for_the_door: ContextVar[list[str] | None] = ContextVar("literal_for_the_door", default=None)
+
+
+@contextmanager
+def recording_literal_searches() -> Iterator[list[str]]:
+    modes: list[str] = []
+    token = _literal_for_the_door.set(modes)
+    try:
+        yield modes
+    finally:
+        _literal_for_the_door.reset(token)
+
+
 def emit_literal_search(mode: str) -> None:
+    recorded = _literal_for_the_door.get()
+    if recorded is not None:
+        recorded.append(mode)
     turn_status.emit_technical(f"{LITERAL_SEARCH_SLOT}:{uuid4().hex[:12]}", match=mode)
 
 

@@ -131,26 +131,6 @@
     "members": []
   },
   {
-    "name": "knowledge_search",
-    "nat_type": "knowledge_retrieval",
-    "chat": true,
-    "evidence": {
-      "source": "knowledge_layer",
-      "records": false
-    },
-    "corpus": "knowledge",
-    "status": null,
-    "step": "corpus",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "reports",
-      "proof": "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names"
-    },
-    "members": []
-  },
-  {
     "name": "list_files",
     "nat_type": "list_files",
     "chat": true,
@@ -251,6 +231,18 @@
         "step": "model",
         "writes_project_state": false,
         "scripts": "in_the_run"
+      },
+      {
+        "name": "knowledge_search",
+        "status": null,
+        "step": "corpus",
+        "writes_project_state": false,
+        "scripts": "in_the_run",
+        "evidence": {
+          "source": "knowledge_layer",
+          "records": false
+        },
+        "corpus": "knowledge"
       },
       {
         "name": "look",

@@ -24,8 +24,12 @@ def test_every_lookup_runs_an_operation_the_door_offers_the_agent():
 
 
 def test_every_native_lookup_is_the_tool_the_catalog_names(operations):
+    from agent.tools.workspace.pinned import PINNED
+
+    pinned = {operation.name: operation.tool for operation in PINNED}
     for tool, operation in lookups.NATIVE_LOOKUPS.items():
-        assert operations[operation]["agent"] == f"native:{tool}"
+        agent = operations[operation]["agent"]
+        assert agent == f"native:{tool}" or (agent == "tool" and pinned.get(operation) == tool), operation
 
 
 async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):

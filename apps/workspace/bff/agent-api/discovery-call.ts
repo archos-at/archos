@@ -40,6 +40,7 @@ import {
   isPinnedForAgent,
   nativeToolOf,
   pinnedToolName,
+  licensedTextFor,
   visibleRoute,
   withheldFeature,
 } from './policy'
@@ -86,6 +87,7 @@ export async function runBackendOperation(
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
       ...(op.countsLooks ? { looks: await looksSpent(principal, looksAt) } : {}),
+      ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status, observes ? observedLawLookup(input, result) : undefined)

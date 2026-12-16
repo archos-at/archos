@@ -15,6 +15,7 @@ import {
   PROPOSAL_CREATE,
   NATIVE_READ,
   DOOR_READ_AS_TOOL,
+  DOOR_READ_WITH_LICENSED_TEXT,
   OFFERED,
   SENSITIVE,
   TASK,
@@ -59,7 +60,10 @@ export interface Exposure {
   readonly app?: true
   readonly withheld?: Withholding
   readonly reason?: string
+  readonly licensedText?: LicensedTextTo
 }
+
+export type LicensedTextTo = 'signed-turn'
 
 const withheld = (category: WithheldCategory, reason: string) =>
   ({ withheld: { category, reason } }) as const satisfies Exposure
@@ -506,7 +510,7 @@ export const EXPOSURE = {
   ...PLATFORM_KNOWLEDGE_EXPOSURE,
   ...PLATFORM_SKILL_EXPOSURE,
 
-  'knowledge-search': { shortcut: 'native:knowledge_search', reason: NATIVE_READ },
+  'knowledge-search': { shortcut: 'tool', licensedText: 'signed-turn', reason: DOOR_READ_WITH_LICENSED_TEXT },
   'passage-read': { shortcut: 'native:read_file', reason: NATIVE_READ },
   'files-list': { shortcut: 'native:list_files', reason: NATIVE_READ },
   'document-look': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },

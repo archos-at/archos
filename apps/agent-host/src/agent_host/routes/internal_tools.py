@@ -57,6 +57,8 @@ DOOR_LOOKS_PER_CALL = 1
 
 LOOK_BUDGET_KEY = "look_budget"
 
+GROUNDING_KEY = "grounding"
+
 INTERNAL_TOOL_PATH = "/v1/internal/tools/{name}"
 
 TOOL_TRACE_NAME = "backend-tool-call"
@@ -77,6 +79,7 @@ class ToolCall(BaseModel):
     knowledge_editions: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_EDITIONS)
     knowledge_context: dict[str, Any] | None = None
     look_budget: LooksSpentIn | None = None
+    licensed_text: bool = False
 
 
 def _verified_context(request: Request) -> RequestContext:
@@ -209,9 +212,41 @@ def _knowing(knowledge_context: dict[str, Any] | None) -> Iterator[None]:
         set_turn_knowledge_context(before)
 
 
-def _sources(result: Any) -> list[dict[str, Any]]:
+@contextmanager
+def _licensed(call: ToolCall, decision: TurnDecision | None) -> Iterator[None]:
+    from agent.common.licensed_text import begin_licensed_capture
+    from agent.common.licensed_text import end_licensed_capture
+
+    if not (call.licensed_text and decision is not None and decision.licensed_text):
+        yield
+        return
+    token = begin_licensed_capture(text_allowed=True)
+    try:
+        yield
+    finally:
+        end_licensed_capture(token)
+
+
+def _grounding(result: Any) -> dict[str, Any]:
     block = get_grounding_block(result) if isinstance(result, str) else None
-    return door_sources(block.hits) if block is not None else []
+    if block is None:
+        return {}
+    framing = {
+        "preamble": block.preamble,
+        "degradedBanner": block.degraded_banner,
+        "trailer": block.trailer,
+        "coverageGap": block.coverage_gap,
+    }
+    return {GROUNDING_KEY: {key: value for key, value in framing.items() if value}}
+
+
+def _sources(result: Any) -> list[dict[str, Any]]:
+    from agent.common.licensed_text import current_capture
+
+    block = get_grounding_block(result) if isinstance(result, str) else None
+    capture = current_capture()
+    licensed = capture is not None and capture.text_allowed
+    return door_sources(block.hits, licensed_text=licensed) if block is not None else []
 
 
 def _wire(result: Any) -> Any:
@@ -313,6 +348,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         _turn_decision(decision, context),
         _stated(call.stated_kinds),
         _knowing(call.knowledge_context),
+        _licensed(call, decision),
         _metered_call(call.look_budget),
         reading_only(),
         door_editions(parse_editions(call.knowledge_editions)),
@@ -327,4 +363,5 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         sources = _sources(result)
         records = recorded.records()
         spent = _looks_spent(call.look_budget)
-    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources, **records, **spent}
+        grounding = _grounding(result)
+    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources, **records, **spent, **grounding}

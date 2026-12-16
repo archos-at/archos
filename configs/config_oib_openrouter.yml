@@ -121,6 +121,7 @@ function_groups:
   ops:
     _type: workspace_operations
     memory_judge_llm: card_llm
+    exclude: []
 
 functions:
   data_sources:

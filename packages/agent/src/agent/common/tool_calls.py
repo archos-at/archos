@@ -47,7 +47,13 @@ def _search_prefixes() -> tuple[tuple[str, str], ...]:
     declared = tuple(
         (declaration.name, declaration.corpus) for declaration in declared_tools() if declaration.corpus is not None
     )
-    return (*declared, *_UNBOUND_SEARCH_CORPORA)
+    members = tuple(
+        (member.name, member.corpus)
+        for declaration in declared_tools()
+        for member in declaration.members
+        if member.corpus is not None
+    )
+    return (*declared, *members, *_UNBOUND_SEARCH_CORPORA)
 
 
 _AGENT_FILE_READ_KEYS = {"results": KEY_ACTION_RESULTS_READ, "history": KEY_ACTION_HISTORY_READ}

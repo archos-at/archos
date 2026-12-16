@@ -25,7 +25,7 @@ export const decisionMaySchema = z
     personalMemory: z.boolean(),
     personalShelf: z.boolean(),
     workspaceRead: z.enum(WORKSPACE_READS),
-    features: z.object({ deepResearch: z.boolean(), tasks: z.boolean() }).strict(),
+    features: z.object({ deepResearch: z.boolean(), tasks: z.boolean(), licensedText: z.literal(true).optional() }).strict(),
   })
   .strict()
 

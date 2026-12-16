@@ -14,7 +14,6 @@ import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
 import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
-import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
@@ -92,7 +91,7 @@ const ENTRIES = [
       'the project’s documents and the office shelf. The evidence tool: each hit is an excerpt with a citation key to quote verbatim. ' +
       'Call it for any question that needs a passage from a stored document. Rewrite the question into a search query (topic, ' +
       'jurisdiction, year); the documents are mostly German, so query in the documents’ language. Narrow with `file_name` (an ' +
-      'exact name from files-list), `doc_class` (a document type key such as `oib_guideline`), `title_contains` or `folder` (a ' +
+      'exact name as the file listing shows it), `doc_class` (a document type key such as `oib_guideline`), `title_contains` or `folder` (a ' +
       'folder path; it covers everything below it). `match: "exact"` finds every passage that contains the query literally, ' +
       'plus each matching file with its count and pages; use it for a number, a code, a name or to prove a term appears nowhere, ' +
       'with several spellings separated by `|`; `stemmed: true` also finds the inflected forms of each word (German stemming). ' +
@@ -103,20 +102,22 @@ const ENTRIES = [
       'only (`base` needs no `projectId`); a value outside the enum is refused; omitted, every shelf is read, the OIB corpus included, so pass `project` for whether something is in the ' +
       'project’s own documents; an exact or regex answer states per shelf how many documents were searched and how many matched. `context` (0 to 3, exact and regex only) adds the lines around every hit as an index. ' +
       '`document_type` (a type key such as `fire_safety_concept`) and `refers_to` (a norm, a law, a plan number or a kind of ' +
-      'document) narrow to the documents ' + PRODUCT_NAME + ' read to be that kind or to refer to that, inside the search. ' +
+      'document) narrow to the documents the reading of each upload found to be that kind or to refer to that, inside the search. ' +
       'A search that stops at its limit says its counts are lower bounds. `group_by: "document"` (ranked search only) returns one ' +
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
       'Returns the platform’s configured number of hits (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
       `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their header only; \`excerpts\` sets how many carry it. ` +
-      'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with files-list or `folder`, never a source. ' +
-      'A hit marked as a document ' + PRODUCT_NAME + ' wrote is knowledge the office approved, never a source for a normative value. When you know ' +
-      'which document holds the answer, call passage-read instead; for the law itself call law-lookup. Never invent a ' +
+      'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
+      'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
+      'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +
       'citation or a file name; an empty result says how to retry.',
     needsProject: true,
     projectOptionalForBase: true,
     carriesEditions: true,
+    answersWithSources: true,
+    answersWithRecords: true,
     doorArguments: {
       excerpts: {
         type: 'integer',
@@ -508,7 +509,14 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string; looks?: LooksSpent & { readonly period: LookPeriod } }
+  options: {
+    projectId?: string
+    kind: ContextKind
+    turn?: ForwardedTurn
+    traceparent?: string
+    looks?: LooksSpent & { readonly period: LookPeriod }
+    licensedText?: true
+  },
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -579,6 +587,7 @@ export async function callBackendOperation(
         ...(editions.length > 0 ? { knowledge_editions: editions } : {}),
         ...(signed.knowledgeContext ? { knowledge_context: signed.knowledgeContext } : {}),
         ...(op.countsLooks && options.looks ? { [LOOK_BUDGET_KEY]: options.looks } : {}),
+        ...(options.licensedText ? { licensed_text: true } : {}),
       }),
       cache: 'no-store',
       redirect: 'error',

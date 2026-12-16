@@ -15,7 +15,24 @@ logger = logging.getLogger(__name__)
 SOURCES_KEY = "sources"
 
 
-def door_source(hit: GroundingHit) -> dict[str, Any]:
+_NESTED = ("provenance", "regions", "version", "project", "licence", "revision")
+
+LICENSED_TEXT_KEY = "licensedText"
+
+
+def _nested(hit: GroundingHit) -> dict[str, Any]:
+    dumped = hit.model_dump(mode="json", include=set(_NESTED))
+    return {key: value for key, value in dumped.items() if value not in (None, [], ())}
+
+
+def _licensed_text(hit: GroundingHit, allowed: bool) -> str | None:
+    terms = hit.licence
+    if not allowed or terms is None or not terms.licensed or not terms.ai_processing:
+        return None
+    return hit.body or None
+
+
+def door_source(hit: GroundingHit, *, licensed_text: bool = False) -> dict[str, Any]:
     text = quotable(hit.body, hit.licence)
     source: dict[str, Any] = {
         "citation": hit.citation_key,
@@ -39,12 +56,19 @@ def door_source(hit: GroundingHit) -> dict[str, Any]:
         "score": hit.score,
         "text": text,
         "truncated": hit.body_truncated if text == hit.body else True,
+        "folderPath": hit.folder_path,
+        "contentType": hit.content_type,
+        "imageIndex": hit.stored_image_index,
+        "sourceFormat": hit.source_format,
+        "path": hit.path,
+        LICENSED_TEXT_KEY: _licensed_text(hit, licensed_text),
+        **_nested(hit),
     }
     return {key: value for key, value in source.items() if value is not None}
 
 
-def door_sources(hits: Iterable[GroundingHit]) -> list[dict[str, Any]]:
-    return [door_source(hit) for hit in hits]
+def door_sources(hits: Iterable[GroundingHit], *, licensed_text: bool = False) -> list[dict[str, Any]]:
+    return [door_source(hit, licensed_text=licensed_text) for hit in hits]
 
 
 def _text(value: Any) -> str | None:
@@ -66,31 +90,42 @@ def _hit(source: dict[str, Any]) -> GroundingHit:
         raise ValueError("a source without its citation")
     shelf = _text(source.get("shelf"))
     version_date = _text(source.get("versionDate"))
-    page, page_end, body = source.get("page"), source.get("pageEnd"), source.get("text")
-    return GroundingHit(
-        citation_key=citation,
-        file_name=_text(source.get("fileName")) or citation,
-        page=page if isinstance(page, int) else None,
-        page_end=page_end if isinstance(page_end, int) else None,
-        shelf=Shelf(shelf) if shelf else None,
-        collection=_text(source.get("collection")),
-        doc_class=_text(source.get("docClass")),
-        display_title=_text(source.get("title")) or citation,
-        folder_path=None,
-        clause=_text(source.get("locus")),
-        score=float(source.get("score") or 0.0),
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=_text(source.get("statusNote")),
-        body=body if isinstance(body, str) else "",
-        body_truncated=bool(source.get("truncated")),
-        public_url=_text(source.get("url")),
-        revision=SourceRevision(date=version_date) if version_date else None,
-        document_id=_text(source.get("documentId")),
-        work_id=_text(source.get("workId")),
-        edition_id=_text(source.get("editionId")),
-        version=_version(source),
+    licensed = source.get(LICENSED_TEXT_KEY)
+    page, page_end = source.get("page"), source.get("pageEnd")
+    body = licensed if isinstance(licensed, str) and licensed else source.get("text")
+    image_index = source.get("imageIndex")
+    nested = {key: source[key] for key in _NESTED if source.get(key) is not None}
+    if "revision" not in nested and version_date:
+        nested["revision"] = SourceRevision(date=version_date)
+    if "version" not in nested and (flat_version := _version(source)) is not None:
+        nested["version"] = flat_version
+    return GroundingHit.model_validate(
+        {
+            "citation_key": citation,
+            "file_name": _text(source.get("fileName")) or citation,
+            "page": page if isinstance(page, int) else None,
+            "page_end": page_end if isinstance(page_end, int) else None,
+            "shelf": Shelf(shelf) if shelf else None,
+            "collection": _text(source.get("collection")),
+            "doc_class": _text(source.get("docClass")),
+            "display_title": _text(source.get("title")) or citation,
+            "folder_path": _text(source.get("folderPath")),
+            "clause": _text(source.get("locus")),
+            "score": float(source.get("score") or 0.0),
+            "content_type": _text(source.get("contentType")) or "text",
+            "stored_image_index": image_index if isinstance(image_index, int) else None,
+            "status_note": _text(source.get("statusNote")),
+            "body": body if isinstance(body, str) else "",
+            "body_truncated": bool(source.get("truncated")) and not (isinstance(licensed, str) and licensed),
+            "public_url": _text(source.get("url")),
+            "document_id": _text(source.get("documentId")),
+            "work_id": _text(source.get("workId")),
+            "edition_id": _text(source.get("editionId")),
+            "source_format": _text(source.get("sourceFormat")),
+            "path": _text(source.get("path")),
+            "provenance": None,
+            **nested,
+        }
     )
 
 
@@ -100,6 +135,6 @@ def hits_from_door_sources(structured: dict[str, Any] | None) -> tuple[Grounding
     for source in sources if isinstance(sources, list) else ():
         try:
             hits.append(_hit(source) if isinstance(source, dict) else _hit({}))
-        except ValueError:
+        except ValueError, TypeError:
             logger.warning("A source on a door answer did not read as a passage", exc_info=True)
     return tuple(hits)

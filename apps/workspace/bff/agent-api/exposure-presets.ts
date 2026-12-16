@@ -47,6 +47,11 @@ export const DOOR_READ_AS_TOOL =
   'Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s ' +
   'structured sources and records to its citations and its chat (one-client step 4)'
 
+export const DOOR_READ_WITH_LICENSED_TEXT =
+  DOOR_READ_AS_TOOL +
+  '. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision ' +
+  'that allows it, under the same quote cap; every other call gets the withheld note'
+
 export const NATIVE_READ = 'The agent reads with this native tool itself; the door offers it to outside agents'
 export const MEMORY =
   'The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, ' +
