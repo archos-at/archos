@@ -153,8 +153,9 @@ export const documentUpload = mergeOperations({
     'the older document); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
     '(`params.id`, a project id; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
     'office’s base knowledge, read once a person confirms it; `edition` a newer edition of a base-knowledge entry ' +
-    '(`params.entryId`). Follow a stored file’s reading with document-get `view: status`; announce an upload of many ' +
-    'files with document-upload-batch.',
+    '(`params.entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
+    'PUTs the bytes to it, then files them with `as: file` and the `stagedFileId` it answered. Follow a stored file’s reading with ' +
+    'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   discriminator: 'as',
   defaultValue: 'file',
   variants: {
@@ -164,6 +165,7 @@ export const documentUpload = mergeOperations({
     diagram: route(UPLOAD_ROUTES.diagram),
     'base-knowledge': route(UPLOAD_ROUTES['base-knowledge']),
     edition: route(UPLOAD_ROUTES.edition),
+    link: route(UPLOAD_ROUTES.link),
   },
 })
 

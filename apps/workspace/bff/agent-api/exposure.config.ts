@@ -155,6 +155,9 @@ export const EXPOSURE = {
   'document-list#uploads': OFFERED,
   'document-list#quarantine': OFFERED,
   'document-upload#conversation': OFFERED,
+  'document-upload#link': externalOnly(
+    'a URL an outside agent PUTs a file to from its own disk, too large for base64; the agent in the product holds no such file, and the URL is a credential a shared conversation must not carry',
+  ),
   'document-list#upload-batch': OFFERED,
   'document-upload-batch#open': OFFERED,
   'document-upload-batch#seal': OFFERED,
