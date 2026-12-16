@@ -1369,6 +1369,7 @@ export const chat = {
         },
         retrieval: {
           withQuery: 'Searching {corpus} …',
+          query: 'Searching for “{query}” …',
           plain: 'Searching {corpus} …',
           clause: 'Reading {document}, Sec.\u00A0{clause} …',
           page: 'Reading {document} …',

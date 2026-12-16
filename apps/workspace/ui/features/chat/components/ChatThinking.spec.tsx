@@ -1,4 +1,4 @@
-import { render, screen, within } from '@/test-utils'
+import { act, render, screen, within } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
 import { useLayoutStore } from '@/features/layout/store'
@@ -34,10 +34,33 @@ describe('ChatThinking', () => {
     })
 
     test('the timer counts from the question, so a late mount does not restart it', () => {
-      const since = new Date(Date.now() - 12_000)
+      const since = new Date(Date.now() - 18_000)
       render(<ChatThinking steps={[createStep()]} isThinking since={since} />)
 
-      expect(screen.getByText('12s')).toBeInTheDocument()
+      expect(screen.getByText('18s')).toBeInTheDocument()
+    })
+
+    test('no clock in an ordinary wait, nor once the answer reads', () => {
+      const early = render(<ChatThinking steps={[createStep()]} isThinking since={new Date(Date.now() - 12_000)} />)
+      expect(screen.queryByText('12s')).not.toBeInTheDocument()
+      early.unmount()
+
+      render(<ChatThinking steps={[createStep()]} isThinking answering since={new Date(Date.now() - 18_000)} />)
+      expect(screen.queryByText('18s')).not.toBeInTheDocument()
+    })
+
+    test('each phrase holds long enough to be read before the next one replaces it', () => {
+      vi.useFakeTimers()
+      const searching = (round: number, query: string) =>
+        storedStep({ id: `status:retrieval:${round}`, kind: 'retrieval', round, key: 'status.retrieval.withQuery', values: { corpus: 'knowledge', query } })
+      const first = [searching(0, 'Fluchtweg')]
+      const { rerender } = render(<ChatThinking steps={first} isThinking />)
+      rerender(<ChatThinking steps={[...first, searching(1, 'Brandabschnitt')]} isThinking />)
+      expect(header().queryByText('Searching for “Brandabschnitt” …')).not.toBeInTheDocument()
+
+      act(() => vi.advanceTimersByTime(1200))
+      expect(header().getByText('Searching for “Brandabschnitt” …')).toBeInTheDocument()
+      vi.useRealTimers()
     })
 
     test('the trigger is named by the phase, not the per-step phrase, which is never announced', () => {
@@ -75,8 +98,7 @@ describe('ChatThinking', () => {
 
       render(<ChatThinking steps={steps} isThinking={true} />)
 
-      expect(screen.getByText('Searching the documents …')).toBeInTheDocument()
-      expect(screen.queryByText(/Fluchtweg/)).not.toBeInTheDocument()
+      expect(screen.getByText('Searching for “Fluchtweg” …')).toBeInTheDocument()
     })
 
     test.each([

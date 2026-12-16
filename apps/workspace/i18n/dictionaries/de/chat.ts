@@ -1370,6 +1370,7 @@ export const chat: typeof en.chat = {
         },
         retrieval: {
           withQuery: 'Sucht {corpus} …',
+          query: 'Sucht nach „{query}“ …',
           plain: 'Sucht {corpus} …',
           clause: 'Liest {document}, Pkt.\u00A0{clause} …',
           page: 'Liest {document} …',

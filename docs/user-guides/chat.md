@@ -287,8 +287,9 @@ an“, „Liest die Anmerkungen“), and a step of an operation the chat has no 
 says „Arbeitet im Arbeitsbereich“, never the operation's name. A step whose rows
 are all of one such kind is named for it („Schritt 2 · Anmerkungen“), and its card
 says what was done („Anmerkungen gelesen“). While the turn runs,
-the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
-OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
+the line at the top says the same: „Sucht nach „Fluchtwege Gebäudeklasse 4“ …“,
+„Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …“, each long enough to read, and a
+clock only when an answer takes longer than 15 seconds. A status is a shape and a word (a ring for no
 hit, a triangle for a failed call with what that means for the answer on a line
 under it, a quiet dot for a call still running, a hollow one and „abgebrochen“
 for a call the turn ended under); colour is kept for where a source comes from.

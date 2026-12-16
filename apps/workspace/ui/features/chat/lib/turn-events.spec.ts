@@ -67,6 +67,14 @@ describe('liveLine', () => {
     expect(liveLine(steps, tDe)).toBe('Formuliert die Antwort …')
   })
 
+  test('a search names what it looks for, unless the query was clipped or is the question itself', () => {
+    const searching = (query: string) => [retrieval(0, 'status.retrieval.withQuery', { corpus: 'knowledge', query })]
+    expect(liveLine(searching('Brandschutz Fluchtwege'), tDe)).toBe('Sucht nach „Brandschutz Fluchtwege“ …')
+    expect(liveLine(searching('Brandschutz Fluchtwege'), tEn)).toBe('Searching for “Brandschutz Fluchtwege” …')
+    expect(liveLine(searching('OIB-Richtlinie 2 Brandschutz Au…'), tDe)).toBe('Sucht in den Dokumenten …')
+    expect(liveLine(searching('Fluchtwege im Büro'), tDe, 'Fluchtwege im Büro?')).toBe('Sucht in den Dokumenten …')
+  })
+
   test('an unknown key renders NOTHING — never the key', () => {
     expect(liveLine([status('x', { key: 'status.nope' })], tDe)).toBeNull()
   })

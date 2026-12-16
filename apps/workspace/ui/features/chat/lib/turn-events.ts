@@ -14,9 +14,9 @@ const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
   return line ? `${line} …` : null
 }
 
-export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator): string | null => {
+export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question = ''): string | null => {
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const text = actionLine(steps[i], t) ?? stepEventLiveText(steps[i], t)
+    const text = actionLine(steps[i], t) ?? stepEventLiveText(steps[i], t, question)
     if (text) return text
   }
   return null

@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { motion, AnimatePresence, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
+import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { SlideBelowScope, useSlideBelow } from '@/components/motion/slide-below'
@@ -55,6 +55,7 @@ import {
 } from '../lib/derivation-header'
 import { splitCount } from '../lib/split-count-label'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
+import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
 import { RollingCount } from './chat-thinking/rolling-count'
 import { StatusIcon } from './chat-thinking/status-icon'
@@ -88,6 +89,8 @@ export interface ChatThinkingProps {
 const JOIN = '\u00A0· '
 
 const PHASE_NOTE_MIN_GAP_MS = 3000
+const ACTIVITY_MIN_HOLD_MS = 1200
+const CLOCK_FROM_SECONDS = 15
 
 type SettleVariant = 'panel' | 'single' | 'no-research'
 
@@ -164,8 +167,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
-  const liveActivity = liveLine(steps, t)
-  const activityLabel = liveActivity ?? t('thinking.working')
+  const liveActivity = liveLine(steps, t, userQuestion)
+  const activityLabel = useThrottledText(liveActivity ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
   const elapsedSeconds = useElapsedSeconds(isThinking || isWaiting, since)
   const [sawLive, setSawLive] = useState(isThinking)
   if (isThinking && !sawLive) setSawLive(true)
@@ -265,7 +268,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !isThinking && answerDurationMs !== undefined
       ? Math.max(Math.floor(answerDurationMs / 1000), sawLive ? elapsedSeconds : 0)
       : elapsedSeconds
-  const showElapsed = sawLive && shownSeconds > 2 && (isThinking || isWaiting)
+  const showElapsed = sawLive && shownSeconds >= CLOCK_FROM_SECONDS && (isWaiting || (isThinking && !answering))
 
   const enter = reducedMotion ? motionInstant : motionQuick
   const leave = reducedMotion ? motionInstant : motionQuickExit
@@ -274,6 +277,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     animate: { opacity: 1, transition: enter },
     exit: { opacity: 0, transition: leave },
   }
+  const glide = reducedMotion ? motionInstant : motionMove
   const roll: RollMotion = {
     initial: { opacity: 0, y: ROLL_OFFSET },
     animate: { opacity: 1, y: 0, transition: enter },
@@ -392,19 +396,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               <AnimatePresence mode="popLayout" initial={false}>
                 <StatusIcon key={status} status={status} t={t} enter={enter} leave={leave} />
               </AnimatePresence>
-              {/* The label rolls: the old one leaves upward, fading, while the
-                  new one rises into its place from below, overlapping
-                  (`popLayout`) inside a clip one line tall. Neither `wait` nor
-                  a cross-fade at one origin: `wait` left the header with no
-                  label for a few frames at the fold and the settle, and two
-                  phrases superimposed at one origin read as one garbled word
-                  („Fertigtung"). Offset vertically, they never share a
-                  position while both are legible.
-
-                  Keyed by the label's WORDS, not its count: when only the
-                  source count changes (it often does at the settle), this
-                  node stays and only the digits roll (`RollingCount`). */}
-              <span className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              {/* The label rolls (old one up and out, new one up from below,
+                  `popLayout`): `wait` left the header blank for frames, and two
+                  phrases at one origin read as one word („Fertigtung"). Its box
+                  opens to the new width. Keyed by the WORDS: a new count rolls
+                  only the digits (`RollingCount`). */}
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
@@ -432,7 +429,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     )}
                   </motion.span>
                 </AnimatePresence>
-              </span>
+              </WidthGlide>
               {warning && (
                 <span
                   data-testid="derivation-warning"
@@ -454,24 +451,25 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
-              {/* While the label is the activity, the summary sits here once
-                  the PANEL is 28rem wide: beside it, at 390 px, the label read
-                  only „Such…" (Herleitung audit, 2026-09). A container query,
-                  not `sm:`: a wide window with a narrow chat column is a phone
-                  to this header. From the answer's first word the label IS the
-                  summary, and this slot stays empty for good. */}
-              <AnimatePresence mode="popLayout" initial={false}>
-                {shimmer && (
-                  <motion.span
-                    key={`summary:${summaryLabel}`}
-                    data-derivation-summary
-                    className="hidden shrink-0 text-xs text-muted-foreground @md:inline"
-                    {...swap}
-                  >
-                    {summaryLabel}
-                  </motion.span>
-                )}
-              </AnimatePresence>
+              {/* Beside the activity once the PANEL (a container query, not `sm:`)
+                  is 28rem wide: at 390 px the label read „Such…" (Herleitung
+                  audit, 2026-09). From the answer's first word the label IS the
+                  summary, and this slot stays empty. */}
+              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-clip empty:hidden @md:block">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {shimmer && (
+                    <motion.span
+                      key={`summary:${summaryLabel}`}
+                      data-derivation-summary
+                      data-rides-glide
+                      className="block text-xs whitespace-nowrap text-muted-foreground"
+                      {...swap}
+                    >
+                      {summaryLabel}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </WidthGlide>
               {/* The ending word rolls like the label beside it. `wait` left
                   the slot empty for the whole exit before the next word came. */}
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
@@ -483,6 +481,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   )}
                 </AnimatePresence>
               </span>
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
               {(isThinking || isWaiting) && (
                 <span
                   data-derivation-elapsed
@@ -497,7 +496,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   </AnimatePresence>
                 </span>
               )}
-              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
             </span>
           </button>
         </CollapsibleTrigger>
