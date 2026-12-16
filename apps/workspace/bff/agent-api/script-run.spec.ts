@@ -24,6 +24,10 @@ vi.mock('./confirmation', () => ({
 const callOperationTool = vi.fn()
 vi.mock('./discovery-call', () => ({ callOperationTool: (...args: unknown[]) => callOperationTool(...args) }))
 vi.mock('./telemetry', () => ({ recordOperationCalled: () => undefined }))
+const linkRunFile = vi.fn()
+vi.mock('./script-run-link', () => ({ RUN_FILE_LINK_SECONDS: 3600, linkRunFile: (...args: unknown[]) => linkRunFile(...args) }))
+const skillsForRun = vi.fn()
+vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
 const { offersScriptRun, runScript, scriptToolName } = await import('./script-run')
 
@@ -55,6 +59,9 @@ beforeEach(() => {
   vi.stubEnv('CODE_RUNNER_URL', runnerUrl)
   received.length = 0
   callOperationTool.mockReset()
+  linkRunFile.mockReset()
+  skillsForRun.mockReset()
+  skillsForRun.mockResolvedValue({ files: [], skills: [], leftOut: {} })
 })
 
 afterEach(() => {
@@ -140,8 +147,22 @@ describe('script-run, code mode for an outside agent', () => {
     expect(received).toHaveLength(0)
   })
 
-  it('returns files up to 4 MiB of base64 in all and names the rest', async () => {
+  it('attaches each file as an MCP resource item in content, not as base64 in structuredContent', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/out/deck.pptx', base64: 'UEs=', size: 2 }] }))
+    const result = await runScript(outside, { source: 'x' })
+    const pptx = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+
+    expect(result.content?.[1]).toEqual({ type: 'resource', resource: { uri: 'workspace://script-run/out/deck.pptx', mimeType: pptx, blob: 'UEs=' } })
+    expect((result.structuredContent as { files: unknown[] }).files).toEqual([
+      { path: '/workspace/out/deck.pptx', size: 2, mimeType: pptx, resource: 'workspace://script-run/out/deck.pptx' },
+    ])
+    expect((result.content?.[0] as { text: string }).text).toContain('attached as workspace://script-run/out/deck.pptx')
+    expect(linkRunFile).not.toHaveBeenCalled()
+  })
+
+  it('links a file past the 4 MiB of base64 a run returns inline, staged for the person', async () => {
     const big = 4 * 1024 * 1024
+    linkRunFile.mockResolvedValue({ linked: { url: 'https://files.example/b.pdf?sig=1', expiresAt: '2026-12-16T13:00:00Z', stagedFileId: 'f-1' } })
     script = callsThen([], () => ({
       status: 'ok',
       value: null,
@@ -151,11 +172,48 @@ describe('script-run, code mode for an outside agent', () => {
       ],
     }))
     const result = await runScript(outside, { source: 'x' })
-    const files = (result.structuredContent as { files: Array<{ path: string; base64?: string }> }).files
+    const files = (result.structuredContent as { files: Array<Record<string, unknown>> }).files
 
-    expect(files[0].base64).toBe('YQ==')
-    expect(files[1]).toEqual({ path: '/workspace/b.pdf', size: (big / 4) * 3 })
-    expect((result.content?.[0] as { text: string }).text).toContain('/workspace/b.pdf')
+    expect(linkRunFile).toHaveBeenCalledTimes(1)
+    expect(linkRunFile.mock.calls[0]?.[1]).toMatchObject({ name: 'b.pdf', mimeType: 'application/pdf' })
+    expect(files[0]).toMatchObject({ path: '/workspace/a.csv', resource: 'workspace://script-run/a.csv' })
+    expect(files[1]).toEqual({
+      path: '/workspace/b.pdf',
+      size: (big / 4) * 3,
+      mimeType: 'application/pdf',
+      link: 'https://files.example/b.pdf?sig=1',
+      expiresAt: '2026-12-16T13:00:00Z',
+      stagedFileId: 'f-1',
+    })
+    expect(result.content?.[2]).toMatchObject({ type: 'resource_link', uri: 'https://files.example/b.pdf?sig=1', name: 'b.pdf', mimeType: 'application/pdf' })
+  })
+
+  it('says how to get a file it could neither attach nor link', async () => {
+    const big = 4 * 1024 * 1024
+    linkRunFile.mockResolvedValue({ refused: 'Storage quota exceeded' })
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/b.pdf', base64: 'e'.repeat(big + 4), size: 3 * 1024 * 1024 }] }))
+    const result = await runScript(outside, { source: 'x' })
+    const text = (result.content?.[0] as { text: string }).text
+
+    expect(result.content).toHaveLength(1)
+    expect((result.structuredContent as { files: unknown[] }).files[0]).toMatchObject({ path: '/workspace/b.pdf', notReturned: 'Storage quota exceeded' })
+    expect(text).toContain('not returned (Storage quota exceeded)')
+    expect(text).toContain('document-get `view: download`')
+  })
+
+  it('mounts the skills the source names under /workspace/skills/ and returns none of their files', async () => {
+    const mounted = [{ path: '/workspace/skills/pptx/scripts/deck.js', base64: 'eA==' }]
+    skillsForRun.mockResolvedValue({ files: mounted, skills: ['pptx'], leftOut: { ours: 'it holds no files beside its SKILL.md' } })
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/skills/pptx/scripts/deck.js', base64: 'eQ==', size: 1 }] }))
+    const source = 'import { deck } from "/workspace/skills/pptx/scripts/deck.js"; export default () => deck()'
+    const result = await runScript(outside, { source })
+    const text = (result.content?.[0] as { text: string }).text
+
+    expect(skillsForRun).toHaveBeenCalledWith((outside as { principal: unknown }).principal, source, expect.any(Number))
+    expect(received[0]).toMatchObject({ files: mounted })
+    expect(result.structuredContent).toMatchObject({ files: [], skills: ['pptx'], skillsLeftOut: { ours: 'it holds no files beside its SKILL.md' } })
+    expect(text).toContain('skills in the run: pptx at /workspace/skills/pptx/')
+    expect(text).toContain('skill not in the run: ours (it holds no files beside its SKILL.md)')
   })
 
   it('reports a failed script as an error with its stderr', async () => {

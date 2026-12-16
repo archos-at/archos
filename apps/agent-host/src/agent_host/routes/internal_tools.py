@@ -23,6 +23,9 @@ from agent.common.door_sources import door_sources
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import strip_trace_lanes
+from agent.common.knowledge_context import MAX_EDITIONS
+from agent.common.knowledge_context import door_editions
+from agent.common.knowledge_context import parse_editions
 from agent.common.turn_decision import DECISION_HEADER
 from agent.common.turn_decision import SIGNATURE_HEADER
 from agent.common.turn_decision import TurnDecision
@@ -69,6 +72,7 @@ class ToolCall(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     stated_kinds: list[str] = Field(default_factory=list, max_length=8)
     door_operation: str | None = Field(default=None, max_length=80)
+    knowledge_editions: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_EDITIONS)
     knowledge_context: dict[str, Any] | None = None
     look_budget: LooksSpentIn | None = None
 
@@ -277,6 +281,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         _knowing(call.knowledge_context),
         _metered_call(call.look_budget),
         reading_only(),
+        door_editions(parse_editions(call.knowledge_editions)),
         capturing_grounding_blocks(),
         recording_door_records() as recorded,
     ):

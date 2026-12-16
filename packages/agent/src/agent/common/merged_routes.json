@@ -419,27 +419,33 @@
       "routes": {
         "create": {
           "project": "project-folder-create",
-          "office": "office-shelf-folder-create"
+          "office": "office-shelf-folder-create",
+          "personal": "personal-shelf-folder-create"
         },
         "ensure": {
           "project": "project-folder-ensure",
-          "office": "office-shelf-folder-ensure"
+          "office": "office-shelf-folder-ensure",
+          "personal": "personal-shelf-folder-ensure"
         },
         "update": {
           "project": "project-folder-update",
-          "office": "office-shelf-folder-update"
+          "office": "office-shelf-folder-update",
+          "personal": "personal-shelf-folder-update"
         },
         "bin": {
           "project": "project-folder-delete",
-          "office": "office-shelf-folder-delete"
+          "office": "office-shelf-folder-delete",
+          "personal": "personal-shelf-folder-delete"
         },
         "restore": {
           "project": "project-folder-restore",
-          "office": "office-shelf-folder-restore"
+          "office": "office-shelf-folder-restore",
+          "personal": "personal-shelf-folder-restore"
         },
         "purge": {
           "project": "project-folder-bin-purge",
-          "office": "office-shelf-folder-bin-purge"
+          "office": "office-shelf-folder-bin-purge",
+          "personal": "personal-shelf-folder-bin-purge"
         }
       }
     },
@@ -449,11 +455,13 @@
       "routes": {
         "folders": {
           "project": "project-folder-list",
-          "office": "office-shelf-folder-list"
+          "office": "office-shelf-folder-list",
+          "personal": "personal-shelf-folder-list"
         },
         "bin": {
           "project": "project-folder-bin-list",
-          "office": "office-shelf-folder-bin-list"
+          "office": "office-shelf-folder-bin-list",
+          "personal": "personal-shelf-folder-bin-list"
         }
       }
     },

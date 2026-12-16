@@ -212,7 +212,11 @@ describe('review operations', () => {
   describe('routeNamesOfRow', () => {
     it('reads an exposure row as the routes it runs', () => {
       expect(routeNamesOfRow('issue-import#list')).toEqual(['annotation-batch-create'])
-      expect(routeNamesOfRow('folder-change#create')).toEqual(['project-folder-create', 'office-shelf-folder-create'])
+      expect(routeNamesOfRow('folder-change#create')).toEqual([
+        'project-folder-create',
+        'office-shelf-folder-create',
+        'personal-shelf-folder-create',
+      ])
       expect(routeNamesOfRow('project-get')).toEqual(['project-get'])
     })
   })

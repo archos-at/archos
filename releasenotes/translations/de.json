@@ -596,6 +596,10 @@
     "de": "Eine Datei, die Piloti gerade einliest, können Sie jetzt in der Upload-Liste oder im Menü der Datei stoppen. Was Piloti bis dahin noch nicht gelesen hat, wird nicht zu seiner Antwortgrundlage hinzugefügt. Die Datei bleibt im Projekt und Sie können sie jederzeit erneut einlesen lassen."
   },
   {
+    "en": "A file an agent you connect to ARCHOS makes in a script, such as a PowerPoint, Word or Excel file or a PDF, now comes back to it as the file itself, not only its name and size. A file over 4 MiB comes back as a download link valid for an hour, and the agent can file it into a project without sending it again.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, erhält eine per Skript erstellte Datei – etwa eine PowerPoint-, Word- oder Excel-Datei oder ein PDF – jetzt als Datei zurück und nicht nur deren Namen und Größe. Dateien über 4 MiB werden als eine Stunde gültiger Download-Link zurückgegeben; der Agent kann sie in einem Projekt ablegen, ohne sie erneut zu senden."
+  },
+  {
     "en": "A file cannot be uploaded over one waiting in quarantine, not even by its uploader, so the held-back version never becomes part of the file's history. Delete the quarantined file first, or have it released.",
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
@@ -1118,6 +1122,10 @@
   {
     "en": "A part of an Outlook archive that arrives cut short on its way to ARCHOS is now sent again by the browser, rather than stopping the import.",
     "de": "Ein Teil eines Outlook-Archivs, der auf dem Weg zu ARCHOS unvollständig ankommt, wird nun vom Browser erneut gesendet, statt den Import abzubrechen."
+  },
+  {
+    "en": "A passage from an OIB guideline now says which edition it comes from and in which Länder that edition is binding today, also when the project has no site yet and when an outside agent searches through the workspace.",
+    "de": "Eine Passage aus einer OIB-Richtlinie gibt jetzt an, aus welcher Ausgabe sie stammt und in welchen Ländern diese Ausgabe derzeit verbindlich ist – auch wenn das Projekt noch keinen Standort hat oder ein externer Beauftragter den Workspace durchsucht."
   },
   {
     "en": "A passage that runs over a page break now shows its page range, for example pages 4 to 5, instead of only the first page.",
@@ -1756,6 +1764,10 @@
     "de": "ARCHOS kann jetzt kleine interaktive Ansichten wie Tabellen, Diagramme und Vergleiche direkt im Chat anzeigen. HTML-Dateien und Mail-Anhänge werden in der Dokumentansicht als gerenderte Vorschau geöffnet; nichts darin kann auf Ihre Dokumente oder das Internet zugreifen."
   },
   {
+    "en": "ARCHOS can read the pages of an OIB guideline and the other laws and standards it knows again. Since yesterday such a read was refused with \"may not be read in this conversation\", and the answer had to rely on search hits alone.",
+    "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
@@ -1964,6 +1976,10 @@
     "de": "Ein mit {productName} verbundener Agent kann einen Vorschlag nicht mehr selbst annehmen oder ablehnen. Sein Client muss Sie jetzt zuerst fragen; kann er das nicht, wird ihm mitgeteilt, dass Sie selbst in {productName} entscheiden und nichts geändert wird."
   },
   {
+    "en": "An agent connected with your account can now keep the folders of your own shelf („Meine Ablage“): list, create, rename, move and bin them, and list, restore or empty its bin, and ARCHOS lists them in a chat of yours without a project that only you read. No agent ever reaches another person's shelf.",
+    "de": "Ein mit Ihrem Konto verbundener Agent kann jetzt die Ordner Ihrer eigenen Ablage („Meine Ablage“) verwalten: auflisten, erstellen, umbenennen, verschieben und in den Papierkorb legen sowie den Papierkorb anzeigen, Ordner wiederherstellen oder den Papierkorb leeren. ARCHOS listet sie in einem Ihrer Chats ohne Projekt auf, den nur Sie lesen können. Kein Agent greift jemals auf die Ablage einer anderen Person zu."
+  },
+  {
     "en": "An agent that lists a project's members now gets the people who hold a role, with the id it needs to remove one, and long memory lists come in pages.",
     "de": "Ein Agent, der die Mitglieder eines Projekts auflistet, erhält jetzt Personen mit einer Rolle samt der zum Entfernen benötigten ID; lange Listen aus dem Langzeitgedächtnis werden seitenweise ausgegeben."
   },
@@ -2094,6 +2110,10 @@
   {
     "en": "An answer shows a model element or a highlighted view only for elements {productName} actually found in the model, never for one it made up.",
     "de": "Eine Antwort zeigt ein Modellelement oder eine hervorgehobene Ansicht nur für Elemente von {productName}, die tatsächlich im Modell gefunden wurden – niemals für erfundene Elemente."
+  },
+  {
+    "en": "An answer that cites several points of one guideline from the same page now lists each source at its own point. Before, every source from that page showed the first point, for example \"Pkt. 11.2.2\" for the rows on 11.2.3 and 11.2.4.",
+    "de": "Eine Antwort, die mehrere Punkte einer Richtlinie auf derselben Seite zitiert, führt nun jede Quelle beim jeweiligen Punkt an. Bisher wurde bei allen Quellen von dieser Seite der erste Punkt angezeigt, z. B. „Pkt. 11.2.2“ für die Zeilen zu 11.2.3 und 11.2.4."
   },
   {
     "en": "An answer that counts symbols on a plan no longer shows an empty „Angesehen“ card: the places it counted are ringed on the plan.",
@@ -5820,6 +5840,10 @@
     "de": "Wenn Sie eine Antwort stoppen, bleibt genau der Text erhalten, den Sie in diesem Moment gesehen haben, mit der Markierung „Gestoppt“ und den bisherigen Quellenangaben."
   },
   {
+    "en": "Such an agent's scripts can now use the office's format skills for PowerPoint, Word, Excel and PDF the same way ARCHOS itself does, so the files it makes follow the same layouts.",
+    "de": "Die Skripte eines solchen Agenten können jetzt die Format-Skills des Büros für PowerPoint, Word, Excel und PDF genauso nutzen wie ARCHOS selbst, sodass die erstellten Dateien denselben Layouts folgen."
+  },
+  {
     "en": "Suggested follow-up questions now appear under every answer when your office has chosen a model that always thinks before it answers. Before, those suggestions quietly went missing on such models.",
     "de": "Wenn Ihr Büro ein Modell ausgewählt hat, das vor jeder Antwort immer nachdenkt, erscheinen jetzt unter jeder Antwort Folgefragen. Bisher wurden diese Vorschläge bei solchen Modellen nicht angezeigt."
   },
@@ -6546,6 +6570,10 @@
   {
     "en": "The description under Dateien is no longer squeezed into a narrow column of one or two words; the controls beside it wrap to a second line instead.",
     "de": "Die Beschreibung unter „Dateien“ wird nicht mehr zu einer schmalen Spalte aus ein, zwei Wörtern zusammengedrückt; die Bedienelemente daneben brechen stattdessen in eine zweite Zeile um."
+  },
+  {
+    "en": "The descriptions of these measuring operations now say everything ARCHOS itself is told: which operation answers what, how a scale is trusted, and that an undecidable answer is a finding about the file.",
+    "de": "Die Beschreibungen dieser Messoperationen sagen jetzt alles, was ARCHOS selbst mitgeteilt wird: welche Operation welche Frage beantwortet, wie ein Maßstab als verlässlich eingestuft wird und dass eine nicht entscheidbare Antwort ein Befund zur Datei ist."
   },
   {
     "en": "The detail view shows where the file sat inside the folder you uploaded, and one click copies that path.",
@@ -7896,6 +7924,10 @@
     "de": "Wenn ein von Ihnen angebundener AI-Client wie Claude oder Cursor eine Gesetzesbestimmung nachschlägt, erhält er jede Passage jetzt auch als Datensatz mit dem Gesetz, dem Paragraphen, dem Versionsdatum und dem Link zur offiziellen Quelle, damit er die Bestimmung exakt zitieren kann."
   },
   {
+    "en": "When an AI client you connected, such as Claude or Cursor, measures a building model, a DXF site plan or a PDF drawing, it now also gets what the measurement rests on as records: each value with its provenance and tolerance, the file and page it read, the measured line or area, and the places a count found. A plan of the building model reaches it as an image.",
+    "de": "Wenn ein von Ihnen verbundener KI-Client wie Claude oder Cursor ein Gebäudemodell, einen DXF-Lageplan oder eine PDF-Zeichnung ausmisst, erhält er jetzt auch die Grundlage der Messung als Datensätze: jeden Wert samt Herkunft und Toleranz, die gelesene Datei und Seite, die gemessene Linie oder Fläche sowie die Fundstellen einer Zählung. Ein Plan des Gebäudemodells wird ihm als Bild bereitgestellt."
+  },
+  {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
   },
@@ -8006,6 +8038,10 @@
   {
     "en": "When something fails, the error message now carries a short reference for support that you can copy with one click.",
     "de": "Schlägt etwas fehl, nennt die Fehlermeldung jetzt eine kurze Referenz für den Support, die sich mit einem Klick kopieren lässt."
+  },
+  {
+    "en": "When such an agent searches for how to make a presentation, a report or a spreadsheet, the search now names the office's design system first and says how to make the file in it.",
+    "de": "Wenn ein solcher Agent danach sucht, wie Sie eine Präsentation, einen Bericht oder eine Tabelle erstellen, nennt die Suche jetzt zuerst das Designsystem des Büros und erklärt, wie Sie die Datei damit erstellen."
   },
   {
     "en": "When the AI is at capacity, answers to your questions now go ahead of background work, such as a project's documents being processed again, so a large upload slows the chat down less.",

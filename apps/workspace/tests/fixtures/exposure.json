@@ -1469,7 +1469,8 @@
    "reason": null,
    "routes": [
     "project-folder-list",
-    "office-shelf-folder-list"
+    "office-shelf-folder-list",
+    "personal-shelf-folder-list"
    ]
   },
   "folder-list#bin": {
@@ -1484,7 +1485,8 @@
    "reason": null,
    "routes": [
     "project-folder-bin-list",
-    "office-shelf-folder-bin-list"
+    "office-shelf-folder-bin-list",
+    "personal-shelf-folder-bin-list"
    ]
   },
   "folder-change#create": {
@@ -1499,7 +1501,8 @@
    "reason": null,
    "routes": [
     "project-folder-create",
-    "office-shelf-folder-create"
+    "office-shelf-folder-create",
+    "personal-shelf-folder-create"
    ]
   },
   "folder-change#ensure": {
@@ -1514,7 +1517,8 @@
    "reason": null,
    "routes": [
     "project-folder-ensure",
-    "office-shelf-folder-ensure"
+    "office-shelf-folder-ensure",
+    "personal-shelf-folder-ensure"
    ]
   },
   "folder-change#update": {
@@ -1529,7 +1533,8 @@
    "reason": null,
    "routes": [
     "project-folder-update",
-    "office-shelf-folder-update"
+    "office-shelf-folder-update",
+    "personal-shelf-folder-update"
    ]
   },
   "folder-change#bin": {
@@ -1544,7 +1549,8 @@
    "reason": null,
    "routes": [
     "project-folder-delete",
-    "office-shelf-folder-delete"
+    "office-shelf-folder-delete",
+    "personal-shelf-folder-delete"
    ]
   },
   "folder-change#restore": {
@@ -1559,7 +1565,8 @@
    "reason": null,
    "routes": [
     "project-folder-restore",
-    "office-shelf-folder-restore"
+    "office-shelf-folder-restore",
+    "personal-shelf-folder-restore"
    ]
   },
   "folder-change#purge": {
@@ -1574,7 +1581,8 @@
    "reason": null,
    "routes": [
     "project-folder-bin-purge",
-    "office-shelf-folder-bin-purge"
+    "office-shelf-folder-bin-purge",
+    "personal-shelf-folder-bin-purge"
    ]
   },
   "document-list#documents": {

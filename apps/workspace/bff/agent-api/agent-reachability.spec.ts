@@ -14,7 +14,7 @@ import { exposureOf, isOnDoor, isRouteOnPlatform, nativeToolOf, rowOfferedTo } f
 import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
-import { type AgentOperation, type Sensitivity, isMerged, isShelfRoutes, pathParams, routesOf, withInputDefaults } from './operation'
+import { type AgentOperation, type Sensitivity, isMerged, isShelfRoutes, pathParams, routesOf, servesOwnShelf, withInputDefaults } from './operation'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const API_DIR = join(HERE, '../../app/api')
@@ -61,38 +61,6 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'POST /api/proposals/apply-many': {
     category: 'other',
     reason: '„Alle übernehmen“ on one answer’s cards: it walks the proposals the person picked through applyProposal and adds no capability; an agent applies each with proposal-apply, which the person decides',
-  },
-  'GET /api/personal-shelf/folders': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/folders': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'PATCH /api/personal-shelf/folders/[folderId]': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'DELETE /api/personal-shelf/folders/[folderId]': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/folders/ensure': {
-    category: 'other',
-    reason: 'the folders of the person’s own shelf (ADR-0193) are kept by the person; their own mcp agent reaches its files through document-list, document-upload and workspace-search with scope personal, and no other door reaches it',
-  },
-  'GET /api/personal-shelf/bin': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
-  },
-  'POST /api/personal-shelf/bin/[folderId]/restore': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
-  },
-  'DELETE /api/personal-shelf/bin/[folderId]': {
-    category: 'other',
-    reason: 'the bin of the person’s own shelf (ADR-0193) is kept by the person in Meine Ablage; their own mcp agent restores or empties it through file-run-start `kind: bin-entries` with scope personal and undoes a delete through document-restore, and no other door reaches it',
   },
   'GET /api/ris/document': {
     category: 'external-service',
@@ -447,7 +415,7 @@ describe('every person-facing route method is exactly one variant of one agent o
     }
   })
 
-  it('the two shelves of a variant take one input and are judged alike', () => {
+  it('the shelves of a variant take one input and are judged alike', () => {
     const judged = (op: AgentOperation) => ({
       readOnly: op.readOnly ?? op.method === 'GET',
       destructive: op.destructive ?? op.method === 'DELETE',
@@ -466,6 +434,10 @@ describe('every person-facing route method is exactly one variant of one agent o
           Object.keys(routes.office.params?.shape ?? {}).sort(),
         )
         expect(judged(routes.office), label).toEqual(judged(routes.project))
+        if (!routes.personal) continue
+        expect(servesOwnShelf(routes.personal), label).toBe(true)
+        expect(Object.keys(routes.personal.params?.shape ?? {}).sort(), label).toEqual(Object.keys(routes.office.params?.shape ?? {}).sort())
+        expect(judged(routes.personal), label).toEqual(judged(routes.office))
       }
     }
   })
