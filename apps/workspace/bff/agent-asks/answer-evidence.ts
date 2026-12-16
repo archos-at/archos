@@ -38,10 +38,11 @@ function sourcesOf(
     const loci = citedLoci(document)
     if (loci.length === 0) continue
     const outbound = document.url && isHttpUrl(document.url) ? document.url : null
-    const pages = new Set<number | undefined>()
+    const places = new Set<string>()
     for (const locus of loci) {
-      if (pages.has(locus.page)) continue
-      pages.add(locus.page)
+      const place = `${locus.page ?? ''}|${locus.clause ?? ''}`
+      if (places.has(place)) continue
+      places.add(place)
       sources.push({
         documentId: document.id,
         name: sourceTitle(document, UNTITLED_SOURCE),
