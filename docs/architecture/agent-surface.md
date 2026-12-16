@@ -1757,6 +1757,8 @@ A question of which edition of a guideline binds in a state is answered by `law-
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+The state in the question is read from the source record's `territory`: its `choices` and its `aliases` (English names and
+abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
 Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`, today the measuring reads) returns

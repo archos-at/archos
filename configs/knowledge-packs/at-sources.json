@@ -516,6 +516,20 @@
             "Vorarlberg",
             "Burgenland"
           ],
+          "aliases": {
+            "vienna": "Wien",
+            "lower austria": "Niederösterreich",
+            "noe": "Niederösterreich",
+            "upper austria": "Oberösterreich",
+            "ooe": "Oberösterreich",
+            "styria": "Steiermark",
+            "stmk": "Steiermark",
+            "carinthia": "Kärnten",
+            "tyrol": "Tirol",
+            "bgld": "Burgenland",
+            "vbg": "Vorarlberg",
+            "sbg": "Salzburg"
+          },
           "fact_keys": [
             "federal_state"
           ],
