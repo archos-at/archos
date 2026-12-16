@@ -1936,8 +1936,16 @@
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
   },
   {
+    "en": "An agent you connect to ARCHOS now finds conversations, proposals, people, the inbox, memory, tasks, skills and BIM models in twenty tools instead of more than a hundred: people-list answers every \"who\" question, from project members to reviewers. It finds them more often when you ask in German, and the tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Unterhaltungen, Angebote, Personen, den Posteingang, Erinnerungen, Aufgaben, Fähigkeiten und BIM-Modelle jetzt in zwanzig statt in mehr als hundert Tools: people-list beantwortet jede „Wer“-Frage – von Projektmitgliedern bis zu Prüfer:innen. Auf Fragen auf Deutsch findet der Agent häufiger die passenden Personen, und die bisher verwendeten Tools funktionieren weiterhin."
+  },
+  {
     "en": "An agent you connect to ARCHOS now finds every folder task in two tools: folder-list shows a project's or the Bürobibliothek's folders or bin, and folder-change creates, renames, moves, deletes, restores or purges a folder. The sixteen folder tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt alle Ordneraufgaben über zwei Tools erledigen: folder-list zeigt die Ordner oder den Papierkorb eines Projekts oder der Bürobibliothek an, und folder-change erstellt, benennt um, verschiebt, löscht, stellt wieder her oder löscht einen Ordner endgültig. Die sechzehn Ordner-Tools, die er bisher verwendet hat, funktionieren weiterhin."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now finds review work in 16 tools instead of more than seventy: versions and sheet revisions, issues, their files and replies, the review round, meeting and minutes, BIM checks, and the rooms on a PDF drawing. It finds them more often when you ask in German, and the tools it used before still work.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Review-Aufgaben jetzt in 16 Tools statt in mehr als siebzig: Versionen und Planrevisionen, Issues, zugehörige Dateien und Antworten, die Prüfrunde, Besprechung und Protokoll, BIM-Prüfungen sowie Räume auf einer PDF-Zeichnung. Wenn Sie auf Deutsch fragen, findet er diese Aufgaben häufiger. Die bisher verwendeten Tools funktionieren weiterhin."
   },
   {
     "en": "An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools: file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or undoes it. The 22 tools it used before still work.",
