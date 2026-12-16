@@ -5,8 +5,7 @@
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
-import { variantSchemaOf } from './discovery-input-schema'
+import { AGENT_OPERATIONS } from './catalog'
 import { buildMcpServer, createAgentDoorHandler, resolveMode } from './mcp-server'
 import { BACKEND_OPERATIONS } from './backend-operations'
 import { visibleBackendOperations, visibleOperations } from './policy'
@@ -199,19 +198,13 @@ describe('what tools mode costs a client', () => {
   const MAX_TOTAL_CHARS = 410_000
   const MAX_OPERATION_CHARS = 10_000
 
-  it(`stays under ${MAX_TOTAL_CHARS} characters for every tool together, and ${MAX_OPERATION_CHARS} for any catalog operation or variant`, async () => {
+  it(`stays under ${MAX_TOTAL_CHARS} characters for every tool together, and ${MAX_OPERATION_CHARS} for any catalog operation`, async () => {
     vi.stubEnv('REQUIRE_AUTH', 'true')
     const tools = await listTools('tools', everyFlag)
     const sizes = tools.map((tool) => [tool.name, JSON.stringify(tool).length] as const)
     const total = sizes.reduce((sum, [, size]) => sum + size, 0)
     expect(total).toBeLessThan(MAX_TOTAL_CHARS)
-    const unmerged = new Set([...BACKEND_OPERATIONS, ...MERGED_OPERATIONS].map((op) => op.name))
-    expect(sizes.filter(([name, size]) => !unmerged.has(name) && size > MAX_OPERATION_CHARS)).toEqual([])
-    const wideVariants = MERGED_OPERATIONS.flatMap((op) =>
-      Object.keys(op.variants)
-        .filter((value) => JSON.stringify(variantSchemaOf(op, value)).length > MAX_OPERATION_CHARS)
-        .map((value) => `${op.name}#${value}`),
-    )
-    expect(wideVariants).toEqual([])
+    const backend = new Set(BACKEND_OPERATIONS.map((op) => op.name))
+    expect(sizes.filter(([name, size]) => !backend.has(name) && size > MAX_OPERATION_CHARS)).toEqual([])
   })
 })
