@@ -891,7 +891,12 @@ renderer, `render_grounding_block`. Both producers build records and call it:
 (`_grounding_hit`, which is also where the Trace-Lanes fan-out reads a hit's
 shelf, Dokumentart and title from, so the header and the fan-out cannot
 disagree), and `ris_adapter.lookup.render.format_passages` turns `Passage`
-objects into the same records. Neither writes grammar text any more.
+objects into the same records. Neither writes grammar text any more. A
+knowledge search the agent runs through the workspace door gets those hits back
+as the answer's sources, and `knowledge/search_door.py` draws its fan-out from
+them with the same `trace_lanes_for_hits` (`law_lookup/render.lanes_for_hits`):
+rebuilt from bare chunks, a corpus document lost the title the server had
+resolved, and the Herleitung named it by its storage key.
 
 The fan-out is typed too: `GroundingBlock.lanes` holds `TraceLane` models
 (`common/wire_v2.py`) and `GroundingBlock.tool` names the tool. The renderer

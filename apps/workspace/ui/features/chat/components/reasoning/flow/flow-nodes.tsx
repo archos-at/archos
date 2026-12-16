@@ -8,11 +8,11 @@ import { useLayoutStore } from '@/features/layout/store'
 import { RoundCalls } from '../WorkList'
 import { FileWorkList } from '../FileWorkList'
 import { type LinkSelection } from '../../../lib/work-list'
-import { documentShortName } from '../../../lib/document-names'
 import { BareSourceCard, RECEDED, SourceCard } from '../SourceCard'
 import { CitationMarkers } from '../../CitationMarker'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SPINE_Y, GUTTER, SPINE_X } from './flow-layout'
+import { fanName } from './flow-labels'
 import {
   FramingData,
   SourceColumnData,
@@ -181,6 +181,7 @@ const FanSlotCard: FC<{
   brief: boolean
   onSelect: (selection: LinkSelection | null) => void
 }> = ({ slot, live, brief, onSelect }) => {
+  const t = useTranslations(chatCopy)
   const { fan, callIds, link } = slot
   const select =
     callIds.length > 0
@@ -197,7 +198,7 @@ const FanSlotCard: FC<{
     />
   ) : (
     <BareSourceCard
-      name={fan.workspace ? fan.name : documentShortName(fan.name, fan.title)}
+      name={fan.workspace ? fan.name : fanName(fan, t)}
       {...(fan.workspace ? { workspace: true, ...(fan.title ? { title: fan.title } : {}) } : {})}
       {...(fan.loci ? { loci: fan.loci } : {})}
     />

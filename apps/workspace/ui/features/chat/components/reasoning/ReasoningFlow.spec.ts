@@ -4,6 +4,7 @@
 import { describe, test, expect } from 'vitest'
 import { animateFrontier, buildGraph } from './flow/build-graph'
 import type { SpineFolding } from './flow/round-kind'
+import type { ColumnSlot } from './flow/flow-node-data'
 import { planFan } from './flow/flow-layout'
 import type { ReasoningFlowProps } from './flow/reasoning-flow-props'
 import type { CitedDocument } from '../../lib/citations'
@@ -417,6 +418,38 @@ describe('a ledger round draws its own fan', () => {
     expect(
       (legacy.nodes.find((n) => n.id === 'round-0')!.data as { sub: string }).sub
     ).not.toBe('thinking.node.stepKindNoHits')
+  })
+
+  test('an uncited corpus document is named by its title, never by its storage key', () => {
+    const titled = 'oib-rl-2-2019-text-4a5eab72c567'
+    const untitled = 'oib-rl-2-1-2019-text-66f337515389'
+    const graph = (folding?: SpineFolding) =>
+      buildGraph(
+        {
+          ...base,
+          steps,
+          answerConfidence: 'high',
+          retrievalLedger: [
+            entry(0, [{ name: titled, title: 'OIB-Richtlinie 2' }, { name: untitled }], [titled, untitled], [
+              'knowledge_search',
+            ]),
+          ],
+        },
+        createTranslator(de, 'chat') as Translator,
+        planFan(DESKTOP_W, 2),
+        [card('a'), card('b')],
+        folding
+      )
+    const folds = graph()
+      .nodes.filter((n) => n.id.startsWith('r0-col-'))
+      .flatMap((n) => (n.data as { cards: ColumnSlot[] }).cards)
+      .flatMap((slot) => (slot.type === 'fold' ? [slot] : []))
+    expect(folds.map((fold) => [fold.count, fold.names])).toEqual([[2, ['OIB-Richtlinie 2', 'Quelle ohne Titel']]])
+
+    const round0 = graph({ folded: new Set([0]), onToggle: () => {} }).nodes.find((n) => n.id === 'round-0')!
+    const summary = (round0.data as { foldSummary: string }).foldSummary
+    expect(summary).toContain('OIB-Richtlinie 2')
+    expect(summary).not.toMatch(/text-[0-9a-f]/i)
   })
 
   test('a folded ledger round folds to the locus IT read, never the turn aggregate', () => {
