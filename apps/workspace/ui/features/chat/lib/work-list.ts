@@ -75,7 +75,7 @@ const foldKey = (row: WorkRow): string | null =>
   Boolean(row.action.measure) ||
   opensFolder(row.action)
     ? null
-    : `${row.action.verb}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}`
+    : `${row.action.verb}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}`
 
 export function foldRows(rows: readonly WorkRow[]): WorkRow[] {
   const groups = new Map<string, WorkRow[]>()

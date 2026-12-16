@@ -3,15 +3,14 @@
  */
 import { describe, expect, test } from 'vitest'
 import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
-import { routeNamesOfRow } from '@/lib/agent-api/catalog/merged-routes'
-import { EXPOSURE } from '@/lib/agent-api/exposure.config'
 import { annotationsOf } from '@/lib/agent-api/operation'
+import exposure from '../../../../tests/fixtures/exposure.json'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
-import { operationStep, type WorkRound, type WorkRow } from './work-list'
+import { foldRows, operationStep, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { workspaceReadName } from './workspace-operations'
@@ -53,23 +52,26 @@ describe('the wording of a workspace operation', () => {
   })
 })
 
+interface Exposed {
+  readonly agent: unknown
+  readonly agentWrites: unknown
+  readonly routes?: readonly string[]
+}
+
 const callableRoutes = (): { route: string; agentWrites: unknown }[] =>
-  Object.entries(EXPOSURE).flatMap(([key, exposure]) => {
-    const { agent, agentWrites } = exposure as { agent: unknown; agentWrites?: unknown }
-    if (agent !== true && agent !== 'tool') return []
-    return routeNamesOfRow(key).map((route) => ({ route, agentWrites }))
-  })
+  Object.entries(exposure.operations as Readonly<Record<string, Exposed>>).flatMap(([key, { agent, agentWrites, routes }]) =>
+    agent === true || agent === 'tool' ? (routes ?? [key]).map((route) => ({ route, agentWrites })) : []
+  )
 
 describe('every operation and variant an agent can call', () => {
-  const routes = callableRoutes()
-
   test('has words in the chat', () => {
+    const routes = callableRoutes()
     expect(routes.length).toBeGreaterThan(300)
     expect(routes.filter(({ route }) => !OPERATION_WORDING[route]).map(({ route }) => route)).toEqual([])
   })
 
   test('shows the proposal card exactly when its write waits for the person', () => {
-    const wrong = routes.flatMap(({ route, agentWrites }) => {
+    const wrong = callableRoutes().flatMap(({ route, agentWrites }) => {
       const op = findOperation(route)
       const card = OPERATION_WORDING[route]?.card
       if (!op || card === undefined) return []
@@ -83,7 +85,7 @@ describe('every operation and variant an agent can call', () => {
   })
 
   test('is marked destructive exactly when the catalog says so', () => {
-    const wrong = routes.filter(({ route }) => {
+    const wrong = callableRoutes().filter(({ route }) => {
       const op = findOperation(route)
       return op && Boolean(OPERATION_WORDING[route]?.destructive) !== annotationsOf(op).destructiveHint
     })
@@ -128,6 +130,15 @@ describe('a workspace step says what it does', () => {
     expect(settledHead(tDe, call('memory-note-create'))).toBe('Notiz gespeichert')
     expect(settledHead(tDe, call('project-member-list'))).toBe('Projektmitglieder gelesen')
     expect(settledHead(tDe, call('no-such-route'))).toBe('Im Arbeitsbereich gearbeitet')
+  })
+
+  test('different calls stay their own rows, the same call folds', () => {
+    const rows = (...targets: string[]) => foldRows(targets.map((target, index) => ({ ...row(call(target)), id: `r${index}` })))
+    expect(rows('document-rename', 'project-member-list', 'inbound-mail-list', 'document-revision-list')).toHaveLength(4)
+    const folded = rows('task-list', 'task-get', 'task-run-get', 'project-task-run-list')
+    expect(folded).toHaveLength(1)
+    expect(folded[0]?.fold?.count).toBe(4)
+    expect(operationStep(round(call('document-rename'), call('project-member-list')))).toBeNull()
   })
 
   test('a round of one kind of operation is named for it, a mixed round for the workspace', () => {
