@@ -990,7 +990,16 @@ no switch and no model: the comparison is geometry only, from the two files.
 The panel reads it through `GET /api/documents/{id}/review/changes`
 (`readRevisionChanges`, the operation `revision-changes-get`): the current
 version's comparisons, the changes of the aligned pages, the answers on them,
-the revision's number and uploader, and the bulk notes. The
+the revision's number and uploader, and the bulk notes. Until a comparison is
+kept it says why the lists are empty: `status` is `reading` while the new
+revision is still read, `comparing` while its `revision_changes` job is queued
+or running (`comparedRevision`, with `askAgainInSeconds`), else `none`. A page's
+`differences` counts every change it found: those listed, `leftOut` past the
+page's limit, and `unlisted`, counted by a comparison made before each change
+was kept as a row (migration 0317), which lists none. The sheet's status
+(`getDocumentStatus`) reads the same `comparedRevision`: its `comparison` carries
+the status and the count, and once the comparison found changes its words
+replace the change summary (`withComparedChange`), so the two never disagree. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so
@@ -1181,8 +1190,9 @@ its rounds after `getAccessibleDocument` read the sheet. Per revision:
   anyone looked has none and the row says „uploaded“ instead of „issued“.
 - **Review.** The round whose revision number is this one, else a round started
   while this revision was current.
-- **What it brought** (`broughtBy` in `sheet-revision-facts.ts`): items of kind
-  `change` raised on it, and items marked done while it was current.
+- **What it brought** (`broughtBy` in `sheet-revision-facts.ts`): the
+  differences of the newest comparison laid on it, counted as the changes view
+  counts them (`comparedCounts`), and items marked done while it was current.
 
 **One revision** (`GET /api/documents/{id}/revisions/{versionId}`,
 `readSheetRevision`) answers its review read-only and its items: those raised on
@@ -1270,7 +1280,8 @@ still shows its code and date once the new file is current.
   for the Index and number the model reads, or for how many boxes land on the
   right spot. Treat both as suggestions, as the UI does.
 - **The change summary compares descriptions, not drawings.** It can miss a
-  changed dimension, and the UI says so. Only what a title block prints (number,
+  changed dimension, and the UI says so. On a drawing the comparison found
+  changes on, the sheet's status says what the comparison found instead. Only what a title block prints (number,
   Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
 - **A revision's title block is kept only once it was read.** Nothing stamps

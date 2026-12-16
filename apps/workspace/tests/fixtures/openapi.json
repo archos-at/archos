@@ -7809,7 +7809,7 @@
       "get": {
         "operationId": "document-status",
         "summary": "Read a document’s ingestion status",
-        "description": "Where the document is in reading and indexing: `status` is one of uploaded, pending, processing, completed, failed, quarantined, stored, cancelled. Poll it after an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`.",
+        "description": "Where the document is in reading and indexing: `status` is one of uploaded, pending, processing, completed, failed, quarantined, stored, cancelled. Poll it after an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`. `comparison` says where the drawing comparison of the current revision stands (`status` and `changes` as document-revision-get `view: changes` reads them); once it found changes, `revision.changeSummary` says what it found.",
         "tags": [
           "documents"
         ],
@@ -17536,7 +17536,7 @@
       "get": {
         "operationId": "document-revision-list",
         "summary": "List the revisions of a sheet",
-        "description": "Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review (`dueOn` open, `closedAt` closed, null none) and what it `brought`.",
+        "description": "Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review (`dueOn` open, `closedAt` closed, null none) and what it `brought`: `changes` the differences its comparison found, as document-revision-get `view: changes` counts them.",
         "tags": [
           "review"
         ],
@@ -22111,7 +22111,7 @@
       "get": {
         "operationId": "revision-changes-get",
         "summary": "List what changed on a drawing since the revision before",
-        "description": "How the current revision was compared with the one before, page by page: each comparison’s alignment, state, `olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the older strokes it replaced, in ten-thousandths of the newer page.",
+        "description": "How the current revision was compared with the one before, page by page: each comparison’s alignment, state, `olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the older strokes it replaced, in ten-thousandths of the newer page. `status`: `reading` the new revision is still being read, `comparing` the comparison is queued or running (ask again after `askAgainInSeconds`), `compared`, or `none` when there is nothing to compare. A comparison’s `differences` counts every change it found on the page: those in `changes`, `leftOut` past the page’s limit, and `unlisted`, found by a comparison made before changes were kept one by one, which lists none.",
         "tags": [
           "review"
         ],
