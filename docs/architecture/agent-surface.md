@@ -326,8 +326,8 @@ no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only
 `call_operation`, and reaches the other two by name through `call_operation`.
 
 Tools mode (`?mode=tools`, one MCP tool per operation, about 400k characters a
-client loaded in every conversation) was retired in December 2026 after no
-production call in 90 days ([ADR-0224](../adr/0224-retire-the-doors-tools-mode.md)).
+client loaded in every conversation) was retired in December 2026: the catalog's
+own search, schemas and code mode do its job ([ADR-0224](../adr/0224-retire-the-doors-tools-mode.md)).
 The door ignores `?mode=` and serves search mode whatever it says.
 
 So that an agent knows what to search for, the office door's server

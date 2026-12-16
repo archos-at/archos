@@ -83,7 +83,7 @@ gave a client.
 * Good, because the list is data the catalog already has; it moves with the
   catalog and has no prose to go stale.
 * Bad, because a client that relied on one tool per operation now searches
-  first. None did in 90 days.
+  first.
 * Bad, because the list names nouns, not acts: it says the workspace has
   saved searches, not what one can do with them. `search-operations` says that.
 * Bad, because a PostHog insight or Langfuse view over `mode` sees the field
