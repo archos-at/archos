@@ -104,7 +104,11 @@ def _render_trigger_table(*, include_ifc_triggers: bool, include_craft: bool) ->
     for trigger, card, craft in rows:
         lines.append(f"  {trigger.ljust(40)} -> {card}")
         if craft and include_craft:
-            lines.append(textwrap.fill(craft, width=99, initial_indent=" " * 6, subsequent_indent=" " * 6))
+            lines.append(
+                textwrap.fill(
+                    craft, width=99, initial_indent=" " * 6, subsequent_indent=" " * 6, break_on_hyphens=False
+                )
+            )
 
     return "\n".join(lines)
 
