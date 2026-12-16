@@ -11,10 +11,12 @@ import { expectGenerated } from '@/test-utils/generated-file'
 import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
 import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
-import { AGENT_OPERATIONS } from './catalog'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
+import { exposureOf } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
+import { variantKey } from './variants'
 import { APP_TOOLS } from './catalog/app-views'
-import { type AgentOperation, type Sensitivity, annotationsOf } from './operation'
+import { type AgentOperation, type Sensitivity, annotationsOf, isMerged, routesOf } from './operation'
 import { maySeeSensitive, SENSITIVE_SCOPE, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
 import { externalOnly, HELD_MAIL, SENSITIVE } from './exposure-presets'
@@ -25,13 +27,15 @@ const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
 const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
-const entry = (name: string): Exposure => entries[name] as Exposure
+const entry = (name: string): Exposure => exposureOf(name) as Exposure
+const variantKeys = MERGED_OPERATIONS.flatMap((op) => Object.keys(op.variants).map((value) => variantKey(op.name, value)))
 const plainlyOffered = (exposure: Exposure): boolean => exposure.external && exposure.agent === true
 
 describe('the exposure config', () => {
   it('has an entry for every operation, the read tools and the app-only tools, and for nothing else (no silent default)', () => {
     const names = [
-      ...AGENT_OPERATIONS.map((op) => op.name),
+      ...DOOR_OPERATIONS.filter((op) => !isMerged(op)).map((op) => op.name),
+      ...variantKeys,
       ...BACKEND_OPERATIONS.map((op) => op.name),
       ...APP_TOOLS.map((tool) => tool.name),
     ]
@@ -73,6 +77,13 @@ describe('the exposure config', () => {
   it('never offers the in-product agent what it may not propose: a sensitive operation, an ask, a decision on a proposal', () => {
     for (const op of AGENT_OPERATIONS) {
       if (op.sensitivity && !entry(op.name).withheld) expect(entry(op.name).agent, op.name).toBe(false)
+    }
+    for (const op of MERGED_OPERATIONS) {
+      for (const [value, routes] of Object.entries(op.variants)) {
+        expect(routesOf(routes).map((route) => entry(route.name)), variantKey(op.name, value)).toEqual(
+          routesOf(routes).map(() => entries[variantKey(op.name, value)]),
+        )
+      }
     }
     for (const name of [...AGENT_ASK_OPERATIONS, ...PROPOSAL_DECISION_OPERATIONS]) {
       expect(entry(name).agent, name).toBe(false)
@@ -139,7 +150,10 @@ describe('the exposure config', () => {
   })
 
   it('says how the agent writes only on a write the agent is offered, and why wherever it writes directly', () => {
-    const operations = new Map(AGENT_OPERATIONS.map((op) => [op.name, op]))
+    const operations = new Map<string, AgentOperation>(AGENT_OPERATIONS.map((op) => [op.name, op]))
+    for (const op of MERGED_OPERATIONS) {
+      for (const [value, routes] of Object.entries(op.variants)) operations.set(variantKey(op.name, value), routesOf(routes)[0] as AgentOperation)
+    }
     for (const [name, exposure] of Object.entries(entries)) {
       if (!exposure.agentWrites) continue
       const op = operations.get(name)
@@ -165,8 +179,8 @@ describe('the exposure config', () => {
 })
 
 function render(): string {
-  const row = (name: string, kind: 'catalog' | 'backend', domain: string, sensitivity: string | null) => {
-    const exposure = entry(name)
+  const row = (name: string, kind: 'catalog' | 'variant' | 'backend', domain: string, sensitivity: string | null) => {
+    const exposure = entries[name] as Exposure
     return [
       name,
       {
@@ -182,8 +196,15 @@ function render(): string {
       },
     ] as const
   }
+  const variantRow = (key: string, routes: readonly AgentOperation[]) => {
+    const [name, fields] = row(key, 'variant', routes[0]?.domain ?? '', routes[0]?.sensitivity ?? null)
+    return [name, { ...fields, routes: routes.map((route) => route.name) }] as const
+  }
   const operations = Object.fromEntries([
-    ...AGENT_OPERATIONS.map((op) => row(op.name, 'catalog', op.domain, op.sensitivity ?? null)),
+    ...AGENT_OPERATIONS.filter((op) => !variantOfRoute(op.name)).map((op) => row(op.name, 'catalog', op.domain, op.sensitivity ?? null)),
+    ...MERGED_OPERATIONS.flatMap((op) =>
+      Object.entries(op.variants).map(([value, routes]) => variantRow(variantKey(op.name, value), routesOf(routes))),
+    ),
     ...BACKEND_OPERATIONS.map((op) => row(op.name, 'backend', op.domain, null)),
   ])
   const appTools = Object.fromEntries(
@@ -195,7 +216,9 @@ function render(): string {
       '(`task generate`). `agent` is true, false, "tool" (served to the in-product agent as a named tool, pinned_tools.json) or ' +
       '"native:<tool>" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by ' +
       'the in-product agent runs: "direct", or null for a proposal. ' +
-      '`appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names.',
+      '`appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is ' +
+      'one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog ' +
+      'operations it runs, one per shelf where it has one.',
     operations,
     appTools,
   }

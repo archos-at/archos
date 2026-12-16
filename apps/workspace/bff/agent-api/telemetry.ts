@@ -3,6 +3,7 @@ import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
 import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
+import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -61,8 +62,12 @@ export function recordOperationCalled(
 ): void {
   const { principal, mode } = ctx
   const endedAt = Date.now()
+  const of = call.operation === null ? undefined : variantOfRoute(call.operation)
+  const operation = of?.operation ?? call.operation
+  const variant = of?.variant ?? null
   void recordToolCallTrace({
-    operation: call.operation,
+    operation,
+    variant,
     domain: call.domain,
     door: callDoorOf(ctx),
     mode,
@@ -83,7 +88,8 @@ export function recordOperationCalled(
     distinctId: principal.session.userId,
     organizationId: principal.session.organizationId,
     properties: {
-      operation: call.operation,
+      operation,
+      variant,
       domain: call.domain,
       door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),

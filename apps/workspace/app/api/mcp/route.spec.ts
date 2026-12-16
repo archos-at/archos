@@ -6,11 +6,8 @@ import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
   (await import('@/lib/agent-api/test-operations')).withFakeExposure(

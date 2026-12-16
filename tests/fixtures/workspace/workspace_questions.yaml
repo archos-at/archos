@@ -68,10 +68,11 @@ questions:
     question: Leg im Projekt einen Ordner Brandschutz an.
     expect:
       proposes:
-        - operation: project-folder-create
+        - operation: folder-change
           or_tool: propose_file_change
           input:
-            params.id: 3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+            act: create
+            shelf: 3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
             body.name: Brandschutz
 
   - id: ws-move-de
@@ -103,9 +104,10 @@ questions:
           input:
             params.id: c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f
             body.name: Statik_Vorbemessung_Rev1.pdf
-        - operation: project-folder-create
+        - operation: folder-change
           input:
-            params.id: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
+            act: create
+            shelf: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
             body.name: Ausschreibung
 
   - id: ws-jobs-de
@@ -143,9 +145,10 @@ questions:
       - Leg im Kindergarten-Projekt einen Ordner Fotos an.
     expect:
       proposes:
-        - operation: project-folder-create
+        - operation: folder-change
           input:
-            params.id: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
+            act: create
+            shelf: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
             body.name: Fotos
       no_repeat: [project-list]
 

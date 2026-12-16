@@ -118,6 +118,9 @@ vi.mock('./exposure.config', async (importOriginal) => {
 vi.mock('./catalog', () => ({
   AGENT_OPERATIONS: [],
   findOperation: (name: string) => catalog.find((op) => op.name === name),
+  findMergedOperation: () => undefined,
+  variantOfRoute: () => undefined,
+  variantKeyOfRoute: () => undefined,
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'

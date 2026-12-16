@@ -9,6 +9,7 @@ export const TOOL_CALL_TRACE_NAME = 'agent-tool-call'
 
 export interface ToolCallRecord {
   operation: string | null
+  variant?: string | null
   domain: string | null
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
   mode: 'search' | 'tools' | null
@@ -60,6 +61,7 @@ export function toolCallBatch(call: ToolCallRecord, ids: { traceId: string; obse
   const endTime = new Date(call.endedAt).toISOString()
   const metadata = {
     operation: call.operation ?? 'unknown',
+    ...(call.variant ? { variant: call.variant } : {}),
     domain: call.domain,
     door: call.door,
     mode: call.mode,

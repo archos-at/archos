@@ -58,8 +58,8 @@ def test_a_write_is_proposed_and_changes_nothing() -> None:
             "params": {
                 "name": "call-operation",
                 "arguments": {
-                    "name": "project-folder-create",
-                    "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Brandschutz"}},
+                    "name": "folder-change",
+                    "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Brandschutz"}},
                 },
             },
         },
@@ -68,16 +68,31 @@ def test_a_write_is_proposed_and_changes_nothing() -> None:
     result = answer["result"]
     assert result["content"][0]["text"] == PROPOSED_TEXT
     assert result["structuredContent"]["decision"] == "propose"
-    assert result["structuredContent"]["operation"] == "project-folder-create"
+    assert result["structuredContent"]["operation"] == "folder-change"
     assert "Brandschutz" in result["structuredContent"]["summary"]
 
 
 def test_a_write_missing_a_required_field_is_refused_with_the_schema_hint() -> None:
     door = FixtureWorkspace()
-    result = door.call({"name": "project-folder-create", "input": {"params": {"id": OFFICE["current"]}}}, "c")
+    result = door.call({"name": "folder-change", "input": {"act": "create", "shelf": OFFICE["current"]}}, "c")
     assert result["isError"]
     assert "body" in result["content"][0]["text"]
     assert "describe-operation" in result["content"][0]["text"]
+    no_act = door.call({"name": "folder-change", "input": {"shelf": OFFICE["current"]}}, "c")
+    assert no_act["isError"] and "act: one of create" in no_act["content"][0]["text"]
+    no_shelf = door.call({"name": "folder-change", "input": {"act": "create", "body": {"name": "X"}}}, "c")
+    assert no_shelf["isError"] and "needs shelf" in no_shelf["content"][0]["text"]
+
+
+def test_a_variant_is_described_and_read_through_its_route() -> None:
+    door = FixtureWorkspace()
+    outline = door.describe({"name": "folder-change"})["structuredContent"]
+    assert outline["discriminator"] == "act" and "restore" in outline["variants"]
+    branch = door.describe({"name": "folder-change", "variant": "update"})["structuredContent"]
+    assert "folderId" in branch["inputSchema"]["properties"]["params"]["properties"]
+    assert door.describe({"name": "folder-change", "variant": "nope"})["isError"]
+    folders = door.call({"name": "folder-list", "input": {"shelf": OFFICE["current"]}}, "c")
+    assert "Einreichung" in [folder["name"] for folder in folders["structuredContent"]["folders"]]
 
 
 def test_a_read_answers_from_the_office_by_project() -> None:
@@ -103,8 +118,8 @@ def test_the_agents_own_client_reads_the_doors_answer(tmp_path: Path, monkeypatc
         proposed = call_tool_result(
             "call-operation",
             {
-                "name": "project-folder-create",
-                "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Fotos"}},
+                "name": "folder-change",
+                "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Fotos"}},
             },
             envelope,
         )
@@ -125,8 +140,14 @@ def test_turn_context_carries_the_rendered_workspace_block() -> None:
 
 def test_every_question_names_operations_and_ids_the_fixture_holds() -> None:
     names = {op["name"] for op in CATALOG["operations"]}
+    routes = {
+        route
+        for op in CATALOG["operations"]
+        for variant in (op.get("variants") or {}).values()
+        for route in variant["routes"].values()
+    }
     tools = chat_tool_names()
-    assert set(OFFICE["reads"]) <= names, set(OFFICE["reads"]) - names
+    assert set(OFFICE["reads"]) <= names | routes, set(OFFICE["reads"]) - names - routes
     office_text = json.dumps(OFFICE, ensure_ascii=False)
     for question in workspace_eval.load_questions():
         expect = question.get("expect") or {}
@@ -233,7 +254,7 @@ def test_a_follow_up_turn_sees_the_proposal_the_conversation_filed() -> None:
     before = door.turn_context("conv-f")["data"].get("workspace") or ""
     assert "proposals made in this conversation: none" in before
     door.call(
-        {"name": "project-folder-create", "input": {"params": {"id": OFFICE["current"]}, "body": {"name": "Fotos"}}},
+        {"name": "folder-change", "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Fotos"}}},
         "conv-f",
     )
     after = door.turn_context("conv-f")["data"]["workspace"]

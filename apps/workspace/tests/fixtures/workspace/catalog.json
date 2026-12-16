@@ -645,10 +645,10 @@
    "name": "document-restore",
    "domain": "documents",
    "summary": "Restore a deleted document from the bin",
-   "description": "Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use project-folder-restore.",
+   "description": "Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-restore\",\"domain\":\"documents\",\"summary\":\"Restore a deleted document from the bin\",\"description\":\"Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use project-folder-restore.\",\"annotations\":{\"title\":\"Restore a deleted document from the bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"document-restore\",\"domain\":\"documents\",\"summary\":\"Restore a deleted document from the bin\",\"description\":\"Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.\",\"annotations\":{\"title\":\"Restore a deleted document from the bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "document-role-clear",
@@ -729,7 +729,7 @@
    "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.",
    "readOnly": false,
    "destructive": false,
-   "describe": "{\"name\":\"document-upload\",\"domain\":\"documents\",\"summary\":\"Upload a file to a project or the office shelf\",\"description\":\"Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.\",\"annotations\":{\"title\":\"Upload a file to a project or the office shelf\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\"},\"folderId\":{\"description\":\"From project-folder-list or office-shelf-folder-list; omit for the root.\",\"type\":\"string\"},\"revisionOf\":{\"description\":\"The id of the older document this file is the new revision of; the service checks the pair.\",\"type\":\"string\"},\"olderRevision\":{\"description\":\"Default accept; warn answers 409 older_title_block for an older title block.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]},\"originConversationId\":{\"description\":\"Set by the server to your conversation; a value you send is replaced.\",\"type\":\"string\",\"maxLength\":128},\"originPath\":{\"description\":\"Where the file sat before upload, e.g. \\\"Drawings/GF/floor-plan.pdf\\\". Only for a folder upload; it is screened by name.\",\"type\":\"string\",\"maxLength\":2000},\"screeningRelease\":{\"description\":\"Send \\\"name\\\" only when a reviewer released this file’s name from the upload screening.\",\"const\":\"name\"},\"uploadBatchId\":{\"description\":\"The batch uuid given to upload-batch-open, to file this upload under that batch.\",\"type\":\"string\",\"format\":\"uuid\"},\"onConflict\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"],\"examples\":[{\"body\":{\"files\":[{\"name\":\"site-notes.txt\",\"mimeType\":\"text/plain\",\"contentBase64\":\"U2l0ZSB2aXNpdCAyMSBPY3RvYmVy\"}],\"fields\":{\"projectId\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"}}}]}}"
+   "describe": "{\"name\":\"document-upload\",\"domain\":\"documents\",\"summary\":\"Upload a file to a project or the office shelf\",\"description\":\"Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.\",\"annotations\":{\"title\":\"Upload a file to a project or the office shelf\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"files\":{\"minItems\":1,\"maxItems\":1,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255,\"description\":\"The file name, with its extension, e.g. \\\"Grundriss EG.pdf\\\".\"},\"mimeType\":{\"description\":\"The media type, e.g. \\\"application/pdf\\\". Defaults to application/octet-stream.\",\"type\":\"string\",\"maxLength\":255},\"contentBase64\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":44739244,\"pattern\":\"^[A-Za-z0-9+/]*={0,2}$\",\"description\":\"The file's bytes as standard base64 (RFC 4648, with padding), at most 33554432 bytes decoded.\"}},\"required\":[\"name\",\"contentBase64\"]},\"description\":\"The file to upload. Exactly one file.\"},\"fields\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\"},\"folderId\":{\"description\":\"From folder-list; omit for the root.\",\"type\":\"string\"},\"revisionOf\":{\"description\":\"The id of the older document this file is the new revision of; the service checks the pair.\",\"type\":\"string\"},\"olderRevision\":{\"description\":\"Default accept; warn answers 409 older_title_block for an older title block.\",\"type\":\"string\",\"enum\":[\"warn\",\"accept\"]},\"originConversationId\":{\"description\":\"Set by the server to your conversation; a value you send is replaced.\",\"type\":\"string\",\"maxLength\":128},\"originPath\":{\"description\":\"Where the file sat before upload, e.g. \\\"Drawings/GF/floor-plan.pdf\\\". Only for a folder upload; it is screened by name.\",\"type\":\"string\",\"maxLength\":2000},\"screeningRelease\":{\"description\":\"Send \\\"name\\\" only when a reviewer released this file’s name from the upload screening.\",\"const\":\"name\"},\"uploadBatchId\":{\"description\":\"The batch uuid given to upload-batch-open, to file this upload under that batch.\",\"type\":\"string\",\"format\":\"uuid\"},\"onConflict\":{\"type\":\"string\",\"enum\":[\"replace\",\"keep_both\",\"skip\"]}},\"additionalProperties\":false,\"description\":\"The route’s text fields, sent beside the file as form parts.\"}},\"required\":[\"files\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"],\"examples\":[{\"body\":{\"files\":[{\"name\":\"site-notes.txt\",\"mimeType\":\"text/plain\",\"contentBase64\":\"U2l0ZSB2aXNpdCAyMSBPY3RvYmVy\"}],\"fields\":{\"projectId\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"}}}]}}"
   },
   {
    "name": "document-visual-details-get",
@@ -912,58 +912,102 @@
    "describe": "{\"name\":\"bin-entry-run-start\",\"domain\":\"folders\",\"summary\":\"Restore several bin entries, or empty a bin, at once\",\"description\":\"Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in `running`; follow with bin-entry-run-get. Entries under a legal hold or out of the caller’s reach are listed in `refused` with the reason.\",\"annotations\":{\"title\":\"Restore several bin entries, or empty a bin, at once\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"scope\":{\"type\":\"string\",\"enum\":[\"project\",\"office_shelf\",\"personal\"]},\"projectId\":{\"type\":\"string\",\"format\":\"uuid\"},\"kind\":{\"type\":\"string\",\"enum\":[\"restore\",\"purge\"]},\"folderIds\":{\"maxItems\":1000,\"type\":\"array\",\"items\":{\"type\":\"string\",\"format\":\"uuid\"}}},\"required\":[\"scope\",\"kind\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
   },
   {
-   "name": "office-shelf-folder-bin-list",
+   "name": "folder-change",
    "domain": "folders",
-   "summary": "List the office shelf’s bin: deleted folders and documents",
-   "description": "The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with office-shelf-folder-restore. Any member may read.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-bin-list\",\"domain\":\"folders\",\"summary\":\"List the office shelf’s bin: deleted folders and documents\",\"description\":\"The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with office-shelf-folder-restore. Any member may read.\",\"annotations\":{\"title\":\"List the office shelf’s bin: deleted folders and documents\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":200}}}},\"additionalProperties\":false}}"
-  },
-  {
-   "name": "office-shelf-folder-bin-purge",
-   "domain": "folders",
-   "summary": "Purge an office shelf folder from the bin now",
-   "description": "Deletes a binned office shelf folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from office-shelf-folder-bin-list.",
+   "summary": "Create, ensure, rename, move, bin, restore or purge a folder",
+   "description": "Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list. describe-operation with `variant` shows one act’s input.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"office-shelf-folder-bin-purge\",\"domain\":\"folders\",\"summary\":\"Purge an office shelf folder from the bin now\",\"description\":\"Deletes a binned office shelf folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from office-shelf-folder-bin-list.\",\"annotations\":{\"title\":\"Purge an office shelf folder from the bin now\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The deleted office shelf folder id, from office-shelf-folder-bin-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
+   "describe": "{\"name\":\"folder-change\",\"domain\":\"folders\",\"summary\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"description\":\"Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list. describe-operation with `variant` shows one act’s input.\",\"annotations\":{\"title\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"create\":\"Create one folder under parentId\",\"ensure\":\"Resolve folder paths, creating the missing ones\",\"update\":\"Rename, move or describe a folder\",\"bin\":\"Move a folder with its contents to the bin\",\"restore\":\"Bring a binned folder back\",\"purge\":\"Delete a binned folder for good\"},\"next\":\"describe-operation with { name: \\\"folder-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"create\",\"ensure\",\"update\",\"bin\",\"restore\",\"purge\"],\"description\":\"create: Create one folder under parentId; ensure: Resolve folder paths, creating the missing ones; update: Rename, move or describe a folder; bin: Move a folder with its contents to the bin; restore: Bring a binned folder back; purge: Delete a binned folder for good.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"shelf\"],\"additionalProperties\":false}}",
+   "discriminator": "act",
+   "defaultValue": null,
+   "variants": {
+    "create": {
+     "summary": "Create one folder under parentId",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-create",
+      "office": "office-shelf-folder-create"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"create\",\"domain\":\"folders\",\"summary\":\"Create one folder under parentId\",\"description\":\"On a project: Creates one folder under `parentId` (null or absent: the project root). Refused with a message when a sibling already has the name; to get-or-create whole paths use `act: ensure`. Returns `{ folder }`. Needs write access on the parent folder. On the office shelf: Creates one folder under `parentId` (null or absent: the shelf root). Needs org:office_shelf:manage. Refused when a sibling has the name; use `act: ensure` to get-or-create paths. Returns `{ folder }`.\",\"annotations\":{\"title\":\"Create one folder under parentId\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"create\",\"description\":\"Create one folder under parentId\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}},\"required\":[\"name\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"body\"]}}"
+    },
+    "ensure": {
+     "summary": "Resolve folder paths, creating the missing ones",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-ensure",
+      "office": "office-shelf-folder-ensure"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"ensure\",\"domain\":\"folders\",\"summary\":\"Resolve folder paths, creating the missing ones\",\"description\":\"On a project: Takes directory paths (relative to `parentId`, null: the root) and returns the folders plus `folderIdByPath`, creating what is missing; an existing folder is success. Safe to repeat. On the office shelf: Takes directory paths (relative to `parentId`, null: the shelf root), returns the folders plus `folderIdByPath`, and creates whatever is missing. An existing folder counts as success. Needs org:office_shelf:manage. Safe to repeat.\",\"annotations\":{\"title\":\"Resolve folder paths, creating the missing ones\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"ensure\",\"description\":\"Resolve folder paths, creating the missing ones\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"body\":{\"type\":\"object\",\"properties\":{\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"paths\":{\"maxItems\":300,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4096}}},\"required\":[\"paths\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"body\"]}}"
+    },
+    "update": {
+     "summary": "Rename, move or describe a folder",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-update",
+      "office": "office-shelf-folder-update"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"update\",\"domain\":\"folders\",\"summary\":\"Rename, move or describe a folder\",\"description\":\"On a project: Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what changes. A move that changes who can open the subtree needs project:manage. On the office shelf: Changes a folder's `name`, `parentId` (null: the shelf root) or `description` (null clears it); send only what changes. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Rename, move or describe a folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"update\",\"description\":\"Rename, move or describe a folder\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from folder-list.\"}},\"required\":[\"folderId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":2000},{\"type\":\"null\"}]}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"body\",\"params\"]}}"
+    },
+    "bin": {
+     "summary": "Move a folder with its contents to the bin",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-delete",
+      "office": "office-shelf-folder-delete"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"bin\",\"domain\":\"folders\",\"summary\":\"Move a folder with its contents to the bin\",\"description\":\"On a project: Moves the folder with its subfolders and documents to the project's bin. It stays restorable (`act: restore`) until the `purgeAfter` date the response names, then is purged. Returns `{ documentsBinned, foldersBinned, purgeAfter }`. Needs write access on the folder and everything below it. On the office shelf: Moves the folder with its subfolders and documents to the office shelf's bin, restorable (`act: restore`) until the `purgeAfter` the response names: `{ documentsBinned, foldersBinned, purgeAfter }`. A topic of the base knowledge (under its root) is deleted as before: its norms and subtopics move up, `{ documentsMoved, foldersMoved }`. A legal hold or a norm in the folder refuses it (409). Folder ids come from folder-list. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Move a folder with its contents to the bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"bin\",\"description\":\"Move a folder with its contents to the bin\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from folder-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"params\"]}}"
+    },
+    "restore": {
+     "summary": "Bring a binned folder back",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-restore",
+      "office": "office-shelf-folder-restore"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"restore\",\"domain\":\"folders\",\"summary\":\"Bring a binned folder back\",\"description\":\"On a project: Brings a deleted folder back with its access, subfolders and documents. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from folder-list `view: bin`. On the office shelf: Brings a deleted office shelf folder back with its subfolders and documents, which are read again. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from folder-list `view: bin`. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Bring a binned folder back\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"restore\",\"description\":\"Bring a binned folder back\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from folder-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"params\"]}}"
+    },
+    "purge": {
+     "summary": "Delete a binned folder for good",
+     "readOnly": false,
+     "routes": {
+      "project": "project-folder-bin-purge",
+      "office": "office-shelf-folder-bin-purge"
+     },
+     "describe": "{\"name\":\"folder-change\",\"variant\":\"purge\",\"domain\":\"folders\",\"summary\":\"Delete a binned folder for good\",\"description\":\"On a project: Deletes a binned folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`. On the office shelf: Deletes a binned office shelf folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs org:office_shelf:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from folder-list `view: bin`.\",\"annotations\":{\"title\":\"Delete a binned folder for good\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"purge\",\"description\":\"Delete a binned folder for good\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from folder-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"shelf\",\"params\"]}}"
+    }
+   }
   },
   {
-   "name": "office-shelf-folder-create",
+   "name": "folder-list",
    "domain": "folders",
-   "summary": "Create an office shelf folder",
-   "description": "Creates one folder under `parentId` (null or absent: the shelf root). Needs org:office_shelf:manage. Refused when a sibling has the name; use office-shelf-folder-ensure to get-or-create paths. Returns `{ folder }`.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-create\",\"domain\":\"folders\",\"summary\":\"Create an office shelf folder\",\"description\":\"Creates one folder under `parentId` (null or absent: the shelf root). Needs org:office_shelf:manage. Refused when a sibling has the name; use office-shelf-folder-ensure to get-or-create paths. Returns `{ folder }`.\",\"annotations\":{\"title\":\"Create an office shelf folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}},\"required\":[\"name\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
-  },
-  {
-   "name": "office-shelf-folder-delete",
-   "domain": "folders",
-   "summary": "Move an office shelf folder to the bin",
-   "description": "Moves the folder with its subfolders and documents to the office shelf's bin, restorable (office-shelf-folder-restore) until the `purgeAfter` the response names: `{ documentsBinned, foldersBinned, purgeAfter }`. A topic of the base knowledge (under its root) is deleted as before: its norms and subtopics move up, `{ documentsMoved, foldersMoved }`. A legal hold or a norm in the folder refuses it (409). Folder ids come from office-shelf-folder-list. Needs org:office_shelf:manage.",
-   "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"office-shelf-folder-delete\",\"domain\":\"folders\",\"summary\":\"Move an office shelf folder to the bin\",\"description\":\"Moves the folder with its subfolders and documents to the office shelf's bin, restorable (office-shelf-folder-restore) until the `purgeAfter` the response names: `{ documentsBinned, foldersBinned, purgeAfter }`. A topic of the base knowledge (under its root) is deleted as before: its norms and subtopics move up, `{ documentsMoved, foldersMoved }`. A legal hold or a norm in the folder refuses it (409). Folder ids come from office-shelf-folder-list. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Move an office shelf folder to the bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The office shelf folder id, from office-shelf-folder-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "office-shelf-folder-ensure",
-   "domain": "folders",
-   "summary": "Resolve office shelf folder paths, creating the missing",
-   "description": "Takes directory paths (relative to `parentId`, null: the shelf root), returns the folders plus `folderIdByPath`, and creates whatever is missing. An existing folder counts as success. Needs org:office_shelf:manage. Safe to repeat.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-ensure\",\"domain\":\"folders\",\"summary\":\"Resolve office shelf folder paths, creating the missing\",\"description\":\"Takes directory paths (relative to `parentId`, null: the shelf root), returns the folders plus `folderIdByPath`, and creates whatever is missing. An existing folder counts as success. Needs org:office_shelf:manage. Safe to repeat.\",\"annotations\":{\"title\":\"Resolve office shelf folder paths, creating the missing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"body\":{\"type\":\"object\",\"properties\":{\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"paths\":{\"maxItems\":300,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4096}}},\"required\":[\"paths\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"body\"]}}"
-  },
-  {
-   "name": "office-shelf-folder-list",
-   "domain": "folders",
-   "summary": "List the office shelf folders",
-   "description": "Every folder of the office shelf, in the same shape as project-folder-list. Any member may read. Folder ids feed office-shelf-folder-update, office-shelf-folder-delete and the `folderId` filter of document-list.",
+   "summary": "List the folders of a project or the office shelf, or its bin",
+   "description": "The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-restore.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-list\",\"domain\":\"folders\",\"summary\":\"List the office shelf folders\",\"description\":\"Every folder of the office shelf, in the same shape as project-folder-list. Any member may read. Folder ids feed office-shelf-folder-update, office-shelf-folder-delete and the `folderId` filter of document-list.\",\"annotations\":{\"title\":\"List the office shelf folders\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"folder-list\",\"domain\":\"folders\",\"summary\":\"List the folders of a project or the office shelf, or its bin\",\"description\":\"The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-restore.\",\"annotations\":{\"title\":\"List the folders of a project or the office shelf, or its bin\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"folders\":\"The shelf’s folder tree, with ids, paths and access\",\"bin\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"next\":\"describe-operation with { name: \\\"folder-list\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"folders\",\"bin\"],\"description\":\"folders: The shelf’s folder tree, with ids, paths and access; bin: The shelf’s bin: deleted folders and documents, newest first. Default folders.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen view; describe-operation with variant shows it.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"}},\"required\":[\"shelf\"],\"additionalProperties\":false}}",
+   "discriminator": "view",
+   "defaultValue": "folders",
+   "variants": {
+    "folders": {
+     "summary": "The shelf’s folder tree, with ids, paths and access",
+     "readOnly": true,
+     "routes": {
+      "project": "project-folder-list",
+      "office": "office-shelf-folder-list"
+     },
+     "describe": "{\"name\":\"folder-list\",\"variant\":\"folders\",\"domain\":\"folders\",\"summary\":\"The shelf’s folder tree, with ids, paths and access\",\"description\":\"On a project: The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed folder-change and `folderId` of document-list. On the office shelf: Every folder of the office shelf, in the same shape as a project’s. Any member may read. Folder ids feed folder-change and the `folderId` filter of document-list.\",\"annotations\":{\"title\":\"The shelf’s folder tree, with ids, paths and access\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"folders\",\"description\":\"The shelf’s folder tree, with ids, paths and access\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"query\":{\"type\":\"object\",\"properties\":{\"counts\":{\"description\":\"Adds `documentCount` (filed directly in it) per folder.\",\"const\":\"true\"}}}},\"additionalProperties\":false,\"required\":[\"shelf\"]}}"
+    },
+    "bin": {
+     "summary": "The shelf’s bin: deleted folders and documents, newest first",
+     "readOnly": true,
+     "routes": {
+      "project": "project-folder-bin-list",
+      "office": "office-shelf-folder-bin-list"
+     },
+     "describe": "{\"name\":\"folder-list\",\"variant\":\"bin\",\"domain\":\"folders\",\"summary\":\"The shelf’s bin: deleted folders and documents, newest first\",\"description\":\"On a project: The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with folder-change `act: restore`. On the office shelf: The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with folder-change `act: restore`. Any member may read.\",\"annotations\":{\"title\":\"The shelf’s bin: deleted folders and documents, newest first\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"bin\",\"description\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Whose folders: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"view\",\"shelf\"]}}"
+    }
+   }
   },
   {
    "name": "office-shelf-folder-norms-list",
@@ -972,25 +1016,7 @@
    "description": "Files in the folder whose name reads as a norm and that are neither base knowledge nor kept as ordinary files. A person decides whether they move. Needs org:office_shelf:manage.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-norms-list\",\"domain\":\"folders\",\"summary\":\"List the files in an office shelf folder that read as norms\",\"description\":\"Files in the folder whose name reads as a norm and that are neither base knowledge nor kept as ordinary files. A person decides whether they move. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"List the files in an office shelf folder that read as norms\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"An office shelf folder id, from office-shelf-folder-list.\"}},\"required\":[\"folderId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"default\":100,\"description\":\"Default and max 100.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"cursor\":{\"description\":\"The previous page’s `nextCursor`.\",\"type\":\"string\",\"pattern\":\"^\\\\d{1,4}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "office-shelf-folder-restore",
-   "domain": "folders",
-   "summary": "Restore an office shelf folder from the bin",
-   "description": "Brings a deleted office shelf folder back with its subfolders and documents, which are read again. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from office-shelf-folder-bin-list. Needs org:office_shelf:manage.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-restore\",\"domain\":\"folders\",\"summary\":\"Restore an office shelf folder from the bin\",\"description\":\"Brings a deleted office shelf folder back with its subfolders and documents, which are read again. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from office-shelf-folder-bin-list. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Restore an office shelf folder from the bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The deleted office shelf folder id, from office-shelf-folder-bin-list.\"}},\"required\":[\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "office-shelf-folder-update",
-   "domain": "folders",
-   "summary": "Rename, move or describe an office shelf folder",
-   "description": "Changes a folder's `name`, `parentId` (null: the shelf root) or `description` (null clears it); send only what changes. Needs org:office_shelf:manage.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"office-shelf-folder-update\",\"domain\":\"folders\",\"summary\":\"Rename, move or describe an office shelf folder\",\"description\":\"Changes a folder's `name`, `parentId` (null: the shelf root) or `description` (null clears it); send only what changes. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"Rename, move or describe an office shelf folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"description\":\"The office shelf folder id, from office-shelf-folder-list.\"}},\"required\":[\"folderId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":2000},{\"type\":\"null\"}]}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"office-shelf-folder-norms-list\",\"domain\":\"folders\",\"summary\":\"List the files in an office shelf folder that read as norms\",\"description\":\"Files in the folder whose name reads as a norm and that are neither base knowledge nor kept as ordinary files. A person decides whether they move. Needs org:office_shelf:manage.\",\"annotations\":{\"title\":\"List the files in an office shelf folder that read as norms\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"folderId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"An office shelf folder id, from folder-list.\"}},\"required\":[\"folderId\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"default\":100,\"description\":\"Default and max 100.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":100},\"cursor\":{\"description\":\"The previous page’s `nextCursor`.\",\"type\":\"string\",\"pattern\":\"^\\\\d{1,4}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "office-shelf-root-sort-get",
@@ -1014,82 +1040,10 @@
    "name": "project-folder-access-get",
    "domain": "folders",
    "summary": "Read who may open a project folder",
-   "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from project-folder-list.",
+   "description": "The folder’s access as it is now: `{ mode: \"inherit\" }`, or `{ mode: \"custom\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from folder-list.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-folder-access-get\",\"domain\":\"folders\",\"summary\":\"Read who may open a project folder\",\"description\":\"The folder’s access as it is now: `{ mode: \\\"inherit\\\" }`, or `{ mode: \\\"custom\\\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from project-folder-list.\",\"annotations\":{\"title\":\"Read who may open a project folder\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from project-folder-list or project-folder-bin-list.\"}},\"required\":[\"id\",\"folderId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-bin-list",
-   "domain": "folders",
-   "summary": "List a project’s bin: deleted folders and documents",
-   "description": "The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with project-folder-restore.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-bin-list\",\"domain\":\"folders\",\"summary\":\"List a project’s bin: deleted folders and documents\",\"description\":\"The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with project-folder-restore.\",\"annotations\":{\"title\":\"List a project’s bin: deleted folders and documents\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"type\":\"string\",\"maxLength\":200}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-bin-purge",
-   "domain": "folders",
-   "summary": "Purge a folder from the bin now",
-   "description": "Deletes a binned folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from project-folder-bin-list.",
-   "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"project-folder-bin-purge\",\"domain\":\"folders\",\"summary\":\"Purge a folder from the bin now\",\"description\":\"Deletes a binned folder for good, with its subfolders and documents, instead of waiting for the grace period. This cannot be undone. Needs project:manage; a legal hold refuses it with 409 without naming the hold. Folder ids come from project-folder-bin-list.\",\"annotations\":{\"title\":\"Purge a folder from the bin now\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from project-folder-list or project-folder-bin-list.\"}},\"required\":[\"id\",\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-create",
-   "domain": "folders",
-   "summary": "Create a folder in a project",
-   "description": "Creates one folder under `parentId` (null or absent: the project root). Refused with a message when a sibling already has the name; to get-or-create whole paths use project-folder-ensure. Returns `{ folder }`. Needs write access on the parent folder.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-create\",\"domain\":\"folders\",\"summary\":\"Create a folder in a project\",\"description\":\"Creates one folder under `parentId` (null or absent: the project root). Refused with a message when a sibling already has the name; to get-or-create whole paths use project-folder-ensure. Returns `{ folder }`. Needs write access on the parent folder.\",\"annotations\":{\"title\":\"Create a folder in a project\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]}},\"required\":[\"name\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-folder-delete",
-   "domain": "folders",
-   "summary": "Move a project folder to the bin",
-   "description": "Moves the folder with its subfolders and documents to the project's bin. It stays restorable (project-folder-restore) until the `purgeAfter` date the response names, then is purged. Returns `{ documentsBinned, foldersBinned, purgeAfter }`. Needs write access on the folder and everything below it.",
-   "readOnly": false,
-   "destructive": true,
-   "describe": "{\"name\":\"project-folder-delete\",\"domain\":\"folders\",\"summary\":\"Move a project folder to the bin\",\"description\":\"Moves the folder with its subfolders and documents to the project's bin. It stays restorable (project-folder-restore) until the `purgeAfter` date the response names, then is purged. Returns `{ documentsBinned, foldersBinned, purgeAfter }`. Needs write access on the folder and everything below it.\",\"annotations\":{\"title\":\"Move a project folder to the bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from project-folder-list or project-folder-bin-list.\"}},\"required\":[\"id\",\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-ensure",
-   "domain": "folders",
-   "summary": "Resolve folder paths, creating the missing",
-   "description": "Takes directory paths (relative to `parentId`, null: the root) and returns the folders plus `folderIdByPath`, creating what is missing; an existing folder is success. Safe to repeat.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-ensure\",\"domain\":\"folders\",\"summary\":\"Resolve folder paths, creating the missing\",\"description\":\"Takes directory paths (relative to `parentId`, null: the root) and returns the folders plus `folderIdByPath`, creating what is missing; an existing folder is success. Safe to repeat.\",\"annotations\":{\"title\":\"Resolve folder paths, creating the missing\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"paths\":{\"maxItems\":300,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":4096}}},\"required\":[\"paths\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
-  },
-  {
-   "name": "project-folder-list",
-   "domain": "folders",
-   "summary": "List a project’s folders",
-   "description": "The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed project-folder-update, project-folder-delete and `folderId` of document-list.",
-   "readOnly": true,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-list\",\"domain\":\"folders\",\"summary\":\"List a project’s folders\",\"description\":\"The project's folder tree in one call: every folder the person may read, with its id, name, parent, path and the person's own access, plus `rootAccess`. `counts: true` adds each folder's `documentCount` and `rootDocumentCount`. Folder ids feed project-folder-update, project-folder-delete and `folderId` of document-list.\",\"annotations\":{\"title\":\"List a project’s folders\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"query\":{\"type\":\"object\",\"properties\":{\"counts\":{\"description\":\"Adds `documentCount` (filed directly in it) per folder.\",\"const\":\"true\"}}}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-restore",
-   "domain": "folders",
-   "summary": "Restore a folder from the bin",
-   "description": "Brings a deleted folder back with its access, subfolders and documents. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from project-folder-bin-list.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-restore\",\"domain\":\"folders\",\"summary\":\"Restore a folder from the bin\",\"description\":\"Brings a deleted folder back with its access, subfolders and documents. The response says `restoredTo: 'root'` when its former parent no longer exists. Folder ids come from project-folder-bin-list.\",\"annotations\":{\"title\":\"Restore a folder from the bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from project-folder-list or project-folder-bin-list.\"}},\"required\":[\"id\",\"folderId\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
-  },
-  {
-   "name": "project-folder-update",
-   "domain": "folders",
-   "summary": "Rename, move or describe a project folder",
-   "description": "Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what changes. A move that changes who can open the subtree needs project:manage.",
-   "readOnly": false,
-   "destructive": false,
-   "describe": "{\"name\":\"project-folder-update\",\"domain\":\"folders\",\"summary\":\"Rename, move or describe a project folder\",\"description\":\"Changes a folder's `name`, `parentId` (null: the project root) or `description` (null clears it); send only what changes. A move that changes who can open the subtree needs project:manage.\",\"annotations\":{\"title\":\"Rename, move or describe a project folder\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from project-folder-list or project-folder-bin-list.\"}},\"required\":[\"id\",\"folderId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":255},\"parentId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\",\"maxLength\":2000},{\"type\":\"null\"}]}}},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"params\",\"body\"]}}"
+   "describe": "{\"name\":\"project-folder-access-get\",\"domain\":\"folders\",\"summary\":\"Read who may open a project folder\",\"description\":\"The folder’s access as it is now: `{ mode: \\\"inherit\\\" }`, or `{ mode: \\\"custom\\\", everyoneReads, people: [{ userId, level }] }`. Needs manage rights on the project and write access on the folder, as a change would. Change it with project-folder-access-set. Folder ids come from folder-list.\",\"annotations\":{\"title\":\"Read who may open a project folder\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"},\"folderId\":{\"type\":\"string\",\"description\":\"The folder id, from folder-list.\"}},\"required\":[\"id\",\"folderId\"]}},\"additionalProperties\":false,\"required\":[\"params\"]}}"
   },
   {
    "name": "project-root-sort-get",
@@ -2634,10 +2588,10 @@
    "name": "base-knowledge-folder-list",
    "domain": "knowledge",
    "summary": "List the folders of the office’s base knowledge",
-   "description": "The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below it. They are office shelf folders: rename or delete one with office-shelf-folder-update or -delete; the root keeps its name and place. Any member may read.",
+   "description": "The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below it. They are office shelf folders: rename or bin one with folder-change (`shelf: office_shelf`); the root keeps its name and place. Any member may read.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"base-knowledge-folder-list\",\"domain\":\"knowledge\",\"summary\":\"List the folders of the office’s base knowledge\",\"description\":\"The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below it. They are office shelf folders: rename or delete one with office-shelf-folder-update or -delete; the root keeps its name and place. Any member may read.\",\"annotations\":{\"title\":\"List the folders of the office’s base knowledge\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"default\":200,\"description\":\"Default and max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"description\":\"The previous page’s `nextCursor`.\",\"type\":\"string\",\"pattern\":\"^\\\\d{1,5}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false}}"
+   "describe": "{\"name\":\"base-knowledge-folder-list\",\"domain\":\"knowledge\",\"summary\":\"List the folders of the office’s base knowledge\",\"description\":\"The base-knowledge root folder on the office shelf (`rootId`, null until first used) and every folder below it. They are office shelf folders: rename or bin one with folder-change (`shelf: office_shelf`); the root keeps its name and place. Any member may read.\",\"annotations\":{\"title\":\"List the folders of the office’s base knowledge\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"object\",\"properties\":{\"limit\":{\"default\":200,\"description\":\"Default and max 200.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":200},\"cursor\":{\"description\":\"The previous page’s `nextCursor`.\",\"type\":\"string\",\"pattern\":\"^\\\\d{1,5}$\"}},\"additionalProperties\":false}},\"additionalProperties\":false}}"
   },
   {
    "name": "base-knowledge-get",
@@ -3124,8 +3078,8 @@
    "project-intake-building",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
+   "base-knowledge-edition-add",
    "task-run-document-add",
    "organization-member-list",
    "project-profile-patch"
@@ -3136,8 +3090,8 @@
    "project-intake-building",
    "project-create",
    "assignment-candidate-list",
-   "base-knowledge-edition-add",
    "project-record-get",
+   "base-knowledge-edition-add",
    "task-run-document-add",
    "organization-member-list",
    "project-profile-patch"
@@ -3147,12 +3101,12 @@
    "organization-member-list",
    "project-person-add",
    "inbound-mail-list",
-   "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
    "office-conventions-list",
-   "organization-memory-list"
+   "organization-memory-list",
+   "project-list"
   ],
   "Projektmitglieder anzeigen": [
    "project-member-list",
@@ -3160,35 +3114,35 @@
    "project-record-get",
    "project-person-add",
    "inbound-mail-list",
-   "office-shelf-folder-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
-   "office-conventions-list"
+   "office-conventions-list",
+   "organization-memory-list"
   ],
   "list projects": [
    "project-list",
    "project-member-list",
-   "project-folder-list",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
-   "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects"
+   "cross-project-projects",
+   "document-list",
+   "folder-list"
   ],
   "Projekte auflisten": [
    "project-list",
    "project-member-list",
-   "project-folder-list",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
-   "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects"
+   "cross-project-projects",
+   "document-list",
+   "folder-list"
   ],
   "create task": [
    "task-delegate",
@@ -3239,75 +3193,75 @@
   ],
   "rename document": [
    "document-rename",
+   "folder-change",
    "project-memory-topic-rename",
    "project-rename",
    "personal-memory-topic-rename",
    "saved-search-update",
    "project-intake-building",
-   "office-shelf-folder-update",
-   "project-folder-update",
    "conversation-update",
-   "document-archive"
+   "document-archive",
+   "document-bin"
   ],
   "Dokument umbenennen": [
    "document-rename",
+   "folder-change",
    "project-memory-topic-rename",
    "project-rename",
    "personal-memory-topic-rename",
    "saved-search-update",
    "project-intake-building",
-   "office-shelf-folder-update",
-   "project-folder-update",
    "conversation-update",
-   "document-archive"
+   "document-archive",
+   "document-bin"
   ],
   "move document folder": [
    "document-move-run-start",
    "document-move",
-   "office-shelf-folder-delete",
-   "project-folder-delete",
    "document-move-run-undo",
+   "folder-change",
    "document-bin-run-start",
    "document-move-run-get",
    "document-move-run-resolve",
-   "project-folder-update",
-   "document-bin-run-restore"
+   "document-bin-run-restore",
+   "base-knowledge-bulk",
+   "office-shelf-folder-norms-list"
   ],
   "Datei in Ordner verschieben": [
    "document-move-run-start",
    "document-move",
-   "office-shelf-folder-delete",
-   "project-folder-delete",
    "document-move-run-undo",
+   "folder-change",
    "office-shelf-folder-norms-list",
    "document-bin-run-start",
    "office-shelf-root-sort-start",
    "project-root-sort-start",
-   "document-move-run-get"
+   "document-move-run-get",
+   "document-move-run-resolve"
   ],
   "create folder": [
-   "office-shelf-folder-create",
-   "project-folder-create",
    "base-knowledge-folder-create",
-   "office-shelf-folder-ensure",
+   "folder-change",
    "hold-create",
    "project-create",
    "skill-category-create",
    "design-system-create",
-   "office-shelf-folder-bin-list",
-   "office-shelf-folder-bin-purge"
+   "folder-list",
+   "office-shelf-folder-norms-list",
+   "project-folder-access-get",
+   "base-knowledge-folder-list"
   ],
   "Ordner anlegen": [
-   "office-shelf-folder-create",
-   "project-folder-create",
    "base-knowledge-folder-create",
-   "office-shelf-folder-ensure",
+   "folder-change",
    "hold-create",
    "project-create",
    "skill-category-create",
    "design-system-create",
-   "office-shelf-folder-bin-list",
-   "office-shelf-folder-bin-purge"
+   "folder-list",
+   "office-shelf-folder-norms-list",
+   "project-folder-access-get",
+   "base-knowledge-folder-list"
   ],
   "document versions": [
    "document-version-list",
@@ -3486,14 +3440,14 @@
   "a project list": [
    "project-list",
    "project-member-list",
-   "project-folder-list",
    "project-memory-list",
    "project-sheet-list",
    "project-upload-list",
-   "project-folder-bin-list",
    "project-annotation-list",
    "project-task-run-list",
-   "cross-project-projects"
+   "cross-project-projects",
+   "document-list",
+   "folder-list"
   ],
   "(a+)+$": []
  }

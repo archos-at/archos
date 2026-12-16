@@ -1,5 +1,5 @@
 {
- "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false, \"tool\" (served to the in-product agent as a named tool, pinned_tools.json) or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by the in-product agent runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names.",
+ "comment": "Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts (`task generate`). `agent` is true, false, \"tool\" (served to the in-product agent as a named tool, pinned_tools.json) or \"native:<tool>\" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by the in-product agent runs: \"direct\", or null for a proposal. `appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog operations it runs, one per shelf where it has one.",
  "operations": {
   "classification-evaluate": {
    "kind": "catalog",
@@ -1209,72 +1209,6 @@
    "withheld": null,
    "reason": null
   },
-  "office-shelf-folder-bin-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-bin-purge": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-create": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-delete": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-ensure": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "office-shelf-folder-norms-decide": {
    "kind": "catalog",
    "domain": "folders",
@@ -1287,28 +1221,6 @@
    "reason": "whether a file in an ordinary folder becomes a norm the office relies on, or stays an ordinary file for good, is the person’s decision"
   },
   "office-shelf-folder-norms-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-restore": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "office-shelf-folder-update": {
    "kind": "catalog",
    "domain": "folders",
    "sensitivity": null,
@@ -1362,94 +1274,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-folder-bin-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-bin-purge": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-create": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-delete": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-ensure": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-list": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-restore": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-folder-update": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "project-root-sort-get": {
    "kind": "catalog",
@@ -6245,6 +6069,126 @@
     "reason": "changes what is searchable in every office at once, and its failures name the offices"
    },
    "reason": null
+  },
+  "folder-list#folders": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-list",
+    "office-shelf-folder-list"
+   ]
+  },
+  "folder-list#bin": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-bin-list",
+    "office-shelf-folder-bin-list"
+   ]
+  },
+  "folder-change#create": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-create",
+    "office-shelf-folder-create"
+   ]
+  },
+  "folder-change#ensure": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-ensure",
+    "office-shelf-folder-ensure"
+   ]
+  },
+  "folder-change#update": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-update",
+    "office-shelf-folder-update"
+   ]
+  },
+  "folder-change#bin": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-delete",
+    "office-shelf-folder-delete"
+   ]
+  },
+  "folder-change#restore": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-restore",
+    "office-shelf-folder-restore"
+   ]
+  },
+  "folder-change#purge": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-folder-bin-purge",
+    "office-shelf-folder-bin-purge"
+   ]
   },
   "knowledge-search": {
    "kind": "backend",

@@ -1,9 +1,21 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
-import { AGENT_OPERATIONS, findOperation } from './catalog'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS, findDoorOperation, findOperation } from './catalog'
 import { type AgentDoor, agentWritesOf, audienceOf, isExposedTo, isOnDoor } from './exposure'
-import { AGENT_DOMAINS, type AgentDomain, type AgentOperation, type Sensitivity, annotationsOf } from './operation'
+import {
+  AGENT_DOMAINS,
+  type AgentDomain,
+  type AgentOperation,
+  type DoorOperation,
+  type MergedOperation,
+  type Sensitivity,
+  annotationsOf,
+  isMerged,
+  variantRoutesOf,
+} from './operation'
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
+import type { OperationInput } from './dispatch'
+import { type RoutedCall, routeCall } from './variants'
 
 export const SENSITIVE_SCOPE = 'documents:sensitive'
 
@@ -20,7 +32,8 @@ interface Gated {
   readonly feature?: KnownFeatureFlag
 }
 
-export function canSee(principal: AgentPrincipal, op: Gated): boolean {
+export function canSee(principal: AgentPrincipal, op: Gated | MergedOperation): boolean {
+  if ('variants' in op) return variantRoutesOf(op).some((route) => canSee(principal, route))
   return offeredWithoutFeature(principal, op) && holdsFeature(principal, op)
 }
 
@@ -56,13 +69,33 @@ export function visibleDomains(door: AgentDoor = 'office'): readonly AgentDomain
   return AGENT_DOMAINS.filter((domain) => onDoor.has(domain))
 }
 
-export function visibleOperations(principal: AgentPrincipal): readonly AgentOperation[] {
-  return AGENT_OPERATIONS.filter((op) => canSee(principal, op))
+export function visibleOperations(principal: AgentPrincipal): readonly DoorOperation[] {
+  return DOOR_OPERATIONS.filter((op) => canSee(principal, op))
 }
 
-export function findVisibleOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {
-  const op = findOperation(name)
+export function findVisibleOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
+  const op = findDoorOperation(name)
   return op && canSee(principal, op) ? op : undefined
+}
+
+export function findVisibleRouteOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {
+  const op = findVisibleOperation(principal, name)
+  return op && !isMerged(op) ? op : undefined
+}
+
+export interface RouteRefusal {
+  readonly refusal: string
+  readonly code: 'VALIDATION_ERROR' | 'UNKNOWN_OPERATION'
+}
+
+export function visibleRoute(principal: AgentPrincipal, op: DoorOperation, input: OperationInput): RoutedCall | RouteRefusal {
+  const routed = routeCall(op, input)
+  if ('refusal' in routed) return { refusal: routed.refusal, code: 'VALIDATION_ERROR' }
+  if (!isMerged(op) || canSee(principal, routed.op)) return routed
+  return {
+    refusal: `Unknown operation "${op.name}" with ${op.discriminator} "${routed.variant}". Use search-operations to find the right name.`,
+    code: 'UNKNOWN_OPERATION',
+  }
 }
 
 export function visibleBackendOperations(principal: AgentPrincipal): readonly BackendOperation[] {

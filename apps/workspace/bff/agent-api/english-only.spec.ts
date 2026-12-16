@@ -11,7 +11,8 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import ts from 'typescript-api'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { germanProseWords } from '@/test-utils/german-words'
-import { AGENT_OPERATIONS } from './catalog'
+import { AGENT_OPERATIONS, DOOR_OPERATIONS } from './catalog'
+import { isMerged } from './operation'
 import { buildMcpServer } from './mcp-server'
 import { isExposedTo } from './exposure'
 import { buildOpenApiDocument } from './openapi'
@@ -146,7 +147,9 @@ describe('everything an agent reads is English', () => {
 
   it('in every tool of tools mode: names, titles, descriptions and input schemas', async () => {
     const listed = (await rpc('tools', 'tools/list', {})) as { tools: { name: string }[] }
-    const offered = AGENT_OPERATIONS.filter((op) => isExposedTo('external', op.name) && !op.sensitivity && !op.feature).length
+    const offered = DOOR_OPERATIONS.filter(
+      (op) => isExposedTo('external', op.name) && (isMerged(op) || (!op.sensitivity && !op.feature)),
+    ).length
     expect(listed.tools.length).toBeGreaterThan(offered)
     expect(germanIn(strings(listed, 'tools', []))).toEqual([])
   })

@@ -14,7 +14,7 @@ import { ASK_WAIT_SECONDS, type AskState, type AskView, isTerminalAskState } fro
 import { executeOperation, fromOperationResult, runOperation } from './discovery'
 import { type OperationInput, type OperationResult, OperationInputError, validateOperationInput } from './dispatch'
 import type { AgentOperation } from './operation'
-import { callDecision, findVisibleOperation } from './policy'
+import { callDecision, findVisibleRouteOperation } from './policy'
 import type { AgentPrincipal } from './principal'
 import type { CallVia, McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -30,9 +30,9 @@ export const PROGRESS_STEP_SECONDS = 5
 const DEFAULT_POLL_MS = 10_000
 
 function askOperations(principal: AgentPrincipal): AskOperations | null {
-  const create = findVisibleOperation(principal, ASK_CREATE)
-  const get = findVisibleOperation(principal, ASK_GET)
-  const cancel = findVisibleOperation(principal, ASK_CANCEL)
+  const create = findVisibleRouteOperation(principal, ASK_CREATE)
+  const get = findVisibleRouteOperation(principal, ASK_GET)
+  const cancel = findVisibleRouteOperation(principal, ASK_CANCEL)
   if (!create || !get || !cancel) return null
   if ([create, get, cancel].some((op) => callDecision(principal, op) !== 'run')) return null
   return { create, get, cancel }

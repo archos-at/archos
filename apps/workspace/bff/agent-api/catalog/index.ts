@@ -1,4 +1,10 @@
-import { AGENT_DOMAINS, type AgentOperation, type OperationExample } from '../operation'
+import {
+  AGENT_DOMAINS,
+  type AgentOperation,
+  type DoorOperation,
+  type OperationExample,
+} from '../operation'
+import { MERGED_OPERATIONS, type MergedOperationName, VARIANTS_OF_ROUTES, type VariantRouteName, findMergedOperation } from './merged'
 import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
@@ -118,6 +124,17 @@ export const AGENT_OPERATIONS: readonly AgentOperation[] = [...unordered].sort(
 
 const byName = new Map(AGENT_OPERATIONS.map((op) => [op.name, op]))
 
+export type DoorOperationName = Exclude<OperationName, VariantRouteName> | MergedOperationName
+
+export const DOOR_OPERATIONS: readonly DoorOperation[] = [
+  ...AGENT_OPERATIONS.filter((op) => !VARIANTS_OF_ROUTES.has(op.name)),
+  ...MERGED_OPERATIONS,
+].sort(
+  (a, b) =>
+    AGENT_DOMAINS.indexOf(a.domain) - AGENT_DOMAINS.indexOf(b.domain) || a.name.localeCompare(b.name),
+)
+
+
 export interface RenamedWithInput {
   readonly to: string
   readonly input: OperationExample
@@ -180,6 +197,10 @@ export function renamedTo(name: string): string | undefined {
   return typeof renamed === 'string' ? renamed : renamed?.to
 }
 
+export function findDoorOperation(name: string): DoorOperation | undefined {
+  return findMergedOperation(name) ?? findOperation(name)
+}
+
 export function findOperation(name: string): AgentOperation | undefined {
   const current = byName.get(name)
   if (current) return current
@@ -188,3 +209,15 @@ export function findOperation(name: string): AgentOperation | undefined {
   const op = byName.get(renamed.to)
   return op && { ...op, inputDefaults: renamed.input, ...(renamed.rewrite ? { rewriteInput: renamed.rewrite } : {}) }
 }
+
+export {
+  MERGED_OPERATIONS,
+  isVariantRoute,
+  routeNamesOf,
+  findMergedOperation,
+  variantKeyOfRoute,
+  variantOfRoute,
+  type MergedOperationName,
+  type VariantKey,
+  type VariantRouteName,
+} from './merged'

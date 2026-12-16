@@ -21,10 +21,11 @@ import {
 } from './dispatch'
 import { READ_GATE_DETAIL, problemFailure, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
-import { IF_MATCH_MAX_LENGTH, inputSchemaOf } from './discovery-input-schema'
+import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { failure, fromBackendResult, fromOperationResult, isRecord } from './discovery-results'
 import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
+import { findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import type { ActingTurn } from './acting-session'
 import { audienceOf } from './exposure'
@@ -35,6 +36,7 @@ import {
   isPinnedForAgent,
   nativeToolOf,
   pinnedToolName,
+  visibleRoute,
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -114,9 +116,13 @@ export function refusalStatusOf(result: CallToolResult): number {
 export async function readOperationBody(
   ctx: McpCallContext,
   name: string,
-  input: OperationInput,
+  given: OperationInput,
 ): Promise<{ body: unknown } | { refusal: string }> {
-  const op = findVisibleOperation(ctx.principal, name)
+  const found = findVisibleOperation(ctx.principal, name)
+  const routed = found ? visibleRoute(ctx.principal, found, given) : undefined
+  if (routed && 'refusal' in routed) return { refusal: routed.refusal }
+  const op = routed?.op
+  const input = routed?.input ?? {}
   if (!op || !annotationsOf(op).readOnlyHint || callDecision(ctx.principal, op) !== 'run') {
     return { refusal: `${name} is not a read this connection may run.` }
   }
@@ -157,26 +163,37 @@ export async function readOperationBody(
   }
 }
 
-export async function runOperation(ctx: McpCallContext, name: string, input: OperationInput): Promise<CallToolResult> {
+export async function runOperation(ctx: McpCallContext, name: string, given: OperationInput): Promise<CallToolResult> {
   const startedAt = Date.now()
-  const op = findVisibleOperation(ctx.principal, name)
-  if (!op) {
+  const found = findVisibleOperation(ctx.principal, name)
+  if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
-    if (backend) return runBackendOperation(ctx, backend, isRecord(input) ? { ...input } : {})
+    if (backend) return runBackendOperation(ctx, backend, isRecord(given) ? { ...given } : {})
     const refusal = unknownOperation(ctx, name)
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal
   }
+  const routed = visibleRoute(ctx.principal, found, given)
+  if ('refusal' in routed) {
+    const status = routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
+    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt })
+    return problemFailure(routed.refusal, status, routed.code)
+  }
+  const { op, input } = routed
   const decision = callDecision(ctx.principal, op)
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision, status, startedAt })
 
-  if (decision === 'propose') return proposeCall(ctx, op, input, record)
+  if (decision === 'propose') return proposeCall(ctx, op, input, record, found.name)
   const outcome = await executeOperation(ctx, op, input, startedAt)
   if ('refusal' in outcome) return outcome.refusal
   if (isOthersWorkRefusal(ctx.principal, outcome.result)) {
-    return proposeCall(ctx, op, input, (status) =>
-      recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
+    return proposeCall(
+      ctx,
+      op,
+      input,
+      (status) => recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
+      found.name,
     )
   }
   const presented = audienceOf(ctx.principal) === 'agent'
@@ -194,6 +211,7 @@ async function proposeCall(
   op: AgentOperation,
   input: OperationInput,
   record: (status: number) => void,
+  called: string,
 ): Promise<CallToolResult> {
   try {
     const parsed = validateOperationInput(op, input)
@@ -205,7 +223,7 @@ async function proposeCall(
         decision: 'propose',
         proposalId: proposal.proposalId,
         summary: proposal.summary,
-        operation: op.name,
+        operation: called,
       },
     }
   } catch (error) {
@@ -279,16 +297,24 @@ function failureOf(op: AgentOperation, error: unknown, record: (status: number) 
 const INLINE_SCHEMA_CHARS = 2_000
 
 function inputRefusal(op: AgentOperation, error: OperationInputError): string {
-  const schema = JSON.stringify(inputSchemaOf(op))
-  return schema.length <= INLINE_SCHEMA_CHARS
-    ? `${error.message}. The input schema of ${op.name}: ${schema}`
-    : `${error.message}. Use describe-operation for ${op.name} to see its input schema.`
+  const of = variantOfRoute(op.name)
+  const merged = of && findMergedOperation(of.operation)
+  if (!of || !merged) return schemaHint(error.message, op.name, inputSchemaOf(op))
+  const message = error.message.replace(`${op.name}:`, `${merged.name} (${merged.discriminator} ${of.variant}):`)
+  return schemaHint(message, `${merged.name} with variant ${of.variant}`, variantSchemaOf(merged, of.variant))
+}
+
+function schemaHint(message: string, of: string, schema: unknown): string {
+  const text = JSON.stringify(schema)
+  return text.length <= INLINE_SCHEMA_CHARS
+    ? `${message}. The input schema of ${of}: ${text}`
+    : `${message}. Use describe-operation for ${of} to see its input schema.`
 }
 
 const callInput = z.object({
   name: z.string().min(1),
   input: z
-    .object({
+    .looseObject({
       params: z.record(z.string(), z.string()).optional(),
       query: z.record(z.string(), z.unknown()).optional(),
       body: z.unknown().optional(),

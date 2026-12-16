@@ -990,7 +990,7 @@
                 "type": "boolean"
               },
               "folderId": {
-                "description": "The folder to file into, from project-folder-list; null files at the project root; omit for the default folder.",
+                "description": "The folder to file into, from folder-list; null files at the project root; omit for the default folder.",
                 "anyOf": [
                   {
                     "type": "string",

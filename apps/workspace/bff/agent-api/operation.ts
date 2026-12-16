@@ -89,7 +89,65 @@ export interface ToolAnnotations {
   readonly openWorldHint: false
 }
 
-export function annotationsOf(op: AgentOperation): ToolAnnotations {
+export const OFFICE_SHELF = 'office_shelf'
+
+export interface ShelfRoutes {
+  readonly summary: string
+  readonly project: AgentOperation
+  readonly office: AgentOperation
+}
+
+export type VariantRoutes = AgentOperation | ShelfRoutes
+
+export interface MergedOperation<
+  N extends string = string,
+  V extends Readonly<Record<string, VariantRoutes>> = Readonly<Record<string, VariantRoutes>>,
+> {
+  readonly name: N
+  readonly domain: AgentDomain
+  readonly summary: string
+  readonly description: string
+  readonly discriminator: string
+  readonly defaultValue?: string
+  readonly onShelf?: true
+  readonly variants: V
+}
+
+export type DoorOperation = AgentOperation | MergedOperation
+
+export function isMerged(op: DoorOperation): op is MergedOperation {
+  return 'variants' in op
+}
+
+export function isShelfRoutes(routes: VariantRoutes): routes is ShelfRoutes {
+  return 'project' in routes && 'office' in routes
+}
+
+export function routesOf(routes: VariantRoutes): readonly AgentOperation[] {
+  return isShelfRoutes(routes) ? [routes.project, routes.office] : [routes]
+}
+
+export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] {
+  return Object.values(op.variants).flatMap(routesOf)
+}
+
+export function annotationsOf(op: DoorOperation): ToolAnnotations {
+  if (isMerged(op)) return mergedAnnotations(op)
+  return routeAnnotations(op)
+}
+
+function mergedAnnotations(op: MergedOperation): ToolAnnotations {
+  const each = variantRoutesOf(op).map(routeAnnotations)
+  return {
+    title: op.summary,
+    readOnlyHint: each.every((annotations) => annotations.readOnlyHint),
+    destructiveHint: each.some((annotations) => annotations.destructiveHint),
+    idempotentHint: each.every((annotations) => annotations.idempotentHint),
+    openWorldHint: false,
+  }
+}
+
+function routeAnnotations(op: AgentOperation): ToolAnnotations {
   const readOnlyHint = op.readOnly ?? op.method === 'GET'
   return {
     title: op.summary,

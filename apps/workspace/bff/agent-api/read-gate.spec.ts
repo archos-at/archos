@@ -42,7 +42,7 @@ import {
   recordWorkspaceHandOut,
   shelfUseSinceJudged,
 } from './conversation-audience'
-import { callDecision, visibleOperations } from './policy'
+import { callDecision, canSee } from './policy'
 import { callOperation } from './dispatch'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
@@ -51,6 +51,8 @@ import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
 import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
+
+const visibleRoutes = (principal: AgentPrincipal) => AGENT_OPERATIONS.filter((op) => canSee(principal, op))
 
 const session = {
   userId: 'user_1',
@@ -103,7 +105,7 @@ describe('in a shared conversation', () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(false))
   })
 
-  const reads = visibleOperations(inProduct()).filter((op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run')
+  const reads = visibleRoutes(inProduct()).filter((op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run')
   const unlisted = reads.filter((op) => !AUDIENCE_READS[op.name] && !op.selfJudged)
 
   it('has reads to hold (the walk below is not vacuous)', () => {
@@ -187,7 +189,7 @@ describe('in a shared conversation', () => {
 
   it('still files a write as a proposal: it runs as whoever accepts it', async () => {
     vi.mocked(proposeOperation).mockResolvedValue({ proposalId: 'prop_1', summary: 'Rename' })
-    const write = visibleOperations(inProduct()).find((op) => callDecision(inProduct(), op) === 'propose' && !op.params)
+    const write = visibleRoutes(inProduct()).find((op) => callDecision(inProduct(), op) === 'propose' && !op.params)
     expect(write).toBeDefined()
     await runOperation(ctx(inProduct()), write!.name, {})
     expect(callOperation).not.toHaveBeenCalled()
@@ -408,7 +410,7 @@ describe('every read of no named place either spans projects or carries no proje
       Object.entries(schema.shape).some(([key, field]) => (key in KEY_TARGETS || key === 'resourceId' || key === 'entityId') && !(field as z.ZodType).isOptional()),
     )
   }
-  const unscoped = visibleOperations(inProduct()).filter(
+  const unscoped = visibleRoutes(inProduct()).filter(
     (op) => annotationsOf(op).readOnlyHint && callDecision(inProduct(), op) === 'run' && !op.spansProjects && !namesSomething(op),
   )
 

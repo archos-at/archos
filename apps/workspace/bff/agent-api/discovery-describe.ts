@@ -5,13 +5,18 @@ import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
 import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
-import { inputSchemaOf } from './discovery-input-schema'
+import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { annotationsOf } from './operation'
-import { findVisibleBackendOperation, findVisibleOperation } from './policy'
+import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
+import { canSee, findVisibleBackendOperation, findVisibleOperation } from './policy'
+import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
-const describeInput = z.object({ name: z.string().min(1), field: z.string().min(1).max(200).optional() })
+const describeInput = z.object({
+  name: z.string().min(1),
+  field: z.string().min(1).max(200).optional(),
+  variant: z.string().min(1).max(80).optional(),
+})
 
 function schemaView(opName: string, schema: JsonSchemaNode, field: string | undefined): { shown: Record<string, unknown> } | { refusal: CallToolResult } {
   const root = schema as Record<string, unknown>
@@ -23,7 +28,61 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
 
-function described(ctx: McpCallContext, name: string, field: string | undefined): Described | null {
+function routeDescription(routes: VariantRoutes): string {
+  if (!isShelfRoutes(routes)) return routes.description
+  if (routes.project.description === routes.office.description) return routes.project.description
+  return `On a project: ${routes.project.description} On the office shelf: ${routes.office.description}`
+}
+
+function visibleValues(principal: AgentPrincipal, op: MergedOperation): string[] {
+  return Object.entries(op.variants)
+    .filter(([, routes]) => (isShelfRoutes(routes) ? [routes.project, routes.office] : [routes]).some((route) => canSee(principal, route)))
+    .map(([value]) => value)
+}
+
+function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
+  const values = visibleValues(ctx.principal, op)
+  if (variant === undefined) {
+    const view = schemaView(op.name, outlineSchemaOf(op), field)
+    if ('refusal' in view) return view
+    const variants = Object.fromEntries(values.map((value) => [value, (op.variants[value] as VariantRoutes).summary]))
+    return {
+      described: {
+        name: op.name,
+        domain: op.domain,
+        summary: op.summary,
+        description: op.description,
+        annotations: annotationsOf(op),
+        sensitivity: null,
+        discriminator: op.discriminator,
+        variants,
+        next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
+        ...view.shown,
+      },
+    }
+  }
+  if (!values.includes(variant)) {
+    return { refusal: failure(`describe-operation ${op.name}: ${op.discriminator} is one of ${values.join(', ')}, not "${variant}".`) }
+  }
+  const routes = op.variants[variant] as VariantRoutes
+  const route = isShelfRoutes(routes) ? routes.project : routes
+  const view = schemaView(op.name, variantSchemaOf(op, variant), field)
+  if ('refusal' in view) return view
+  return {
+    described: {
+      name: op.name,
+      variant,
+      domain: op.domain,
+      summary: routes.summary,
+      description: routeDescription(routes),
+      annotations: { ...annotationsOf(route), title: routes.summary },
+      sensitivity: route.sensitivity ?? null,
+      ...view.shown,
+    },
+  }
+}
+
+function described(ctx: McpCallContext, name: string, field: string | undefined, variant?: string): Described | null {
   const backend = findVisibleBackendOperation(ctx.principal, name)
   if (backend) {
     const view = schemaView(backend.name, backend.inputSchema as JsonSchemaNode, field)
@@ -42,6 +101,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined)
   }
   const op = findVisibleOperation(ctx.principal, name)
   if (!op || pinnedToolRefusal(ctx, op.name)) return null
+  if ('variants' in op) return describedMerged(ctx, op, field, variant)
   const view = schemaView(op.name, inputSchemaOf(op), field)
   if ('refusal' in view) return view
   return {
@@ -65,8 +125,8 @@ export function describedForSearch(ctx: McpCallContext, name: string): Record<st
 export function describeOperation(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = describeInput.safeParse(args)
-  if (!parsed.success) return failure('describe-operation needs { name, field? }.')
-  const found = described(ctx, parsed.data.name, parsed.data.field)
+  if (!parsed.success) return failure('describe-operation needs { name, field?, variant? }.')
+  const found = described(ctx, parsed.data.name, parsed.data.field, parsed.data.variant)
   if (!found) {
     const op = findVisibleOperation(ctx.principal, parsed.data.name)
     const refusal = (op && pinnedToolRefusal(ctx, op.name)) || unknownOperation(ctx, parsed.data.name)
