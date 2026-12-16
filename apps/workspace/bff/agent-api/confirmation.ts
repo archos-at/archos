@@ -92,6 +92,10 @@ function operationToConfirm(principal: AgentPrincipal, call: PendingCall): Agent
   return !annotations.readOnlyHint && annotations.destructiveHint ? op : null
 }
 
+export function needsThePerson(principal: AgentPrincipal, call: PendingCall): boolean {
+  return operationToConfirm(principal, call) !== null
+}
+
 export function personRequiredResult(op: string, url: string | null): CallToolResult {
   const where = url
     ? ` Give the person this link, where they decide it in ${PRODUCT_NAME} themselves: ${url}`
