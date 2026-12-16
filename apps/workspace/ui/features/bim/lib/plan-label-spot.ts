@@ -10,9 +10,11 @@ interface Span {
   max: Point2D
 }
 
-const STEPS = [
-  [0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [0, 2], [-2, 0], [2, 0],
-] as const
+const REACH = 6
+const STEPS_PER_HEIGHT = 3
+const STEPS = Array.from({ length: (2 * REACH + 1) ** 2 }, (_, i) => [(i % (2 * REACH + 1)) - REACH, Math.floor(i / (2 * REACH + 1)) - REACH] as const).sort(
+  ([ax, ay], [bx, by]) => Math.abs(ay) + 1.5 * Math.abs(ax) - (Math.abs(by) + 1.5 * Math.abs(bx)) || ay - by
+)
 
 function crosses({ start, end }: Line2D, left: number, top: number, right: number, bottom: number): boolean {
   let from = 0
@@ -36,15 +38,17 @@ function crosses({ start, end }: Line2D, left: number, top: number, right: numbe
 export function clearSpot(at: Point2D, span: Span, size: LabelSize, lines: readonly Line2D[]): Point2D {
   const halfWidth = size.width / 2
   const halfHeight = size.height / 2
+  const step = size.height / STEPS_PER_HEIGHT
+  const near = lines.filter((line) => crosses(line, span.min.x, span.min.y, span.max.x, span.max.y))
   for (const [sx, sy] of STEPS) {
-    const x = at.x + sx * size.height
-    const y = at.y + sy * size.height
+    const x = at.x + sx * step
+    const y = at.y + sy * step
     const left = x - halfWidth
     const right = x + halfWidth
     const top = y - halfHeight
     const bottom = y + halfHeight
     if (left < span.min.x || right > span.max.x || top < span.min.y || bottom > span.max.y) continue
-    if (!lines.some((line) => crosses(line, left, top, right, bottom))) return { x, y }
+    if (!near.some((line) => crosses(line, left, top, right, bottom))) return { x, y }
   }
   return at
 }

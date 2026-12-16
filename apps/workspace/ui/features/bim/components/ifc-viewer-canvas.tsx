@@ -17,18 +17,28 @@ import { PlanRooms } from './plan-rooms'
 import { PlanDoors } from './plan-doors'
 import { ElevationMarks } from './elevation-marks'
 import { usePlanExport } from '../hooks/use-plan-export'
+import { usePlanDoorSwings } from '../hooks/use-plan-door-swings'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
 
 export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], planExport, ...props }: IfcViewerCanvasProps): JSX.Element {
   const controller = useIfcViewerCanvasController(props)
+  const planCut = props.planar ? (props.section?.atMetres ?? null) : null
   usePlanExport({
     rendererRef: controller.rendererRef,
     openingsRef: controller.openingsRef,
     request: planExport,
-    cutMetres: props.planar ? (props.section?.atMetres ?? null) : null,
+    cutMetres: planCut,
     hidden: props.hiddenExpressIds,
     rooms,
     elements: props.elements,
+  })
+  const doorSwings = usePlanDoorSwings({
+    rendererRef: controller.rendererRef,
+    openingsRef: controller.openingsRef,
+    ready: controller.ready,
+    cutMetres: planCut,
+    hidden: props.hiddenExpressIds,
+    isolated: props.isolatedExpressIds,
   })
   const pinLayerRef = useRef<HTMLDivElement | null>(null)
   useViewpointBridge(controller, bridge, pinLayerRef)
@@ -47,18 +57,11 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], p
               elements={props.elements}
               cutMetres={props.section?.atMetres ?? null}
               hidden={props.hiddenExpressIds}
+              obstacles={doorSwings}
               selectedId={props.selectedExpressId}
               onSelect={props.measuring ? undefined : props.onSelect}
             />
-            <PlanDoors
-              canvasRef={controller.canvasRef}
-              rendererRef={controller.rendererRef}
-              openingsRef={controller.openingsRef}
-              ready={controller.ready}
-              cutMetres={props.section?.atMetres ?? null}
-              hidden={props.hiddenExpressIds}
-              isolated={props.isolatedExpressIds}
-            />
+            <PlanDoors canvasRef={controller.canvasRef} lines={doorSwings} cutMetres={planCut} />
             <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} />
             <PlanScaleBar canvasRef={controller.canvasRef} />
             <PlanNorthArrow canvasRef={controller.canvasRef} trueNorth={controller.trueNorth} />

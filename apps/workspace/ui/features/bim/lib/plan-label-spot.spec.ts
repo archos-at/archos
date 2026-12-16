@@ -10,8 +10,11 @@ describe('clearSpot', () => {
     expect(clearSpot({ x: 2, y: 2 }, room, size, [])).toEqual({ x: 2, y: 2 })
   })
 
-  it('moves the label off a line through the middle, north first', () => {
-    expect(clearSpot({ x: 2, y: 2 }, room, size, [swing])).toEqual({ x: 2, y: 1.5 })
+  it('moves the label just far enough north to clear a line through the middle', () => {
+    const spot = clearSpot({ x: 2, y: 2 }, room, size, [swing])
+    expect(spot.x).toBe(2)
+    expect(spot.y + size.height / 2).toBeLessThan(swing.start.y)
+    expect(spot.y).toBeGreaterThan(1.5)
   })
 
   it('stays inside the room, and in the middle when no spot in it is clear', () => {

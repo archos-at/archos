@@ -2,15 +2,25 @@
 
 import { useEffect, useMemo, useRef, type JSX, type RefObject } from 'react'
 
-import { onCameraFrameOf } from '../lib/camera-frame'
+import { onCameraFrameOf, type CameraFrame } from '../lib/camera-frame'
 import { stampAt, type RoomStamp } from '../lib/room-stamps'
 import type { BimViewerElement } from '../lib/model-index'
 import { freeSpanAround } from '../hooks/use-ifc-viewer-camera'
 import type { RendererLike } from './ifc-viewer-canvas-helpers'
 import { cn } from '@/lib/utils'
+import type { Line2D } from '@ifc-lite/drawing-2d'
+import { clearSpot } from '../lib/plan-label-spot'
+import type { Vec3 } from '../lib/viewpoint'
 
 const ROOM_MIN_WIDTH_PX = 56
 const ROOM_MIN_HEIGHT_PX = 30
+const NONE: readonly Line2D[] = []
+
+function clearOf(stamp: HTMLElement, box: { min: Vec3; max: Vec3 }, at: Vec3, pixelsPerMetre: number, obstacles: readonly Line2D[]) {
+  const size = { width: stamp.offsetWidth / pixelsPerMetre, height: stamp.offsetHeight / pixelsPerMetre }
+  const span = { min: { x: box.min.x, y: box.min.z }, max: { x: box.max.x, y: box.max.z } }
+  return clearSpot({ x: at.x, y: at.z }, span, size, obstacles)
+}
 
 interface PlanRoomsProps {
   canvasRef: RefObject<HTMLCanvasElement | null>
@@ -19,13 +29,15 @@ interface PlanRoomsProps {
   elements: readonly BimViewerElement[]
   cutMetres: number | null
   hidden?: ReadonlySet<number> | null
+  obstacles?: readonly Line2D[]
   selectedId?: number | null
   onSelect?: (element: BimViewerElement) => void
 }
 
 /** Each room the Grundriss cuts through, stamped with its name and area as a drawn plan has it. */
-export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, hidden, selectedId, onSelect }: PlanRoomsProps): JSX.Element | null {
+export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, hidden, obstacles = NONE, selectedId, onSelect }: PlanRoomsProps): JSX.Element | null {
   const layerRef = useRef<HTMLDivElement | null>(null)
+  const lastFrameRef = useRef<CameraFrame | null>(null)
   const roomElements = useMemo(() => {
     const byGlobalId = new Map(elements.map((element) => [element.globalId, element]))
     return rooms.map((room) => byGlobalId.get(room.globalId) ?? null)
@@ -49,7 +61,7 @@ export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, 
     const layer = layerRef.current
     if (!canvas || !layer || rooms.length === 0 || cutMetres === null) return
     const stamps = Array.from(layer.querySelectorAll<HTMLElement>('[data-room-stamp]'))
-    return onCameraFrameOf(canvas, ({ project }) => {
+    const place = ({ project, pixelsPerMetre }: CameraFrame) => {
       const scene = rendererRef.current?.getScene()
       if (!project || !scene) return
       const span = freeSpanAround(canvas)
@@ -67,10 +79,18 @@ export function PlanRooms({ canvasRef, rendererRef, rooms, elements, cutMetres, 
         const shown = Boolean(centre && roomy && centre.x > left && centre.x < right)
         if (!stamp) return
         stamp.hidden = !shown
-        if (shown && centre) stamp.style.transform = `translate(${centre.x}px, ${centre.y}px) translate(-50%, -50%)`
+        if (!shown || !centre || !at || !box) return
+        const spot = obstacles.length > 0 && pixelsPerMetre ? clearOf(stamp, box, at, pixelsPerMetre, obstacles) : null
+        const placed = (spot && project({ x: spot.x, y: cutMetres, z: spot.y })) ?? centre
+        stamp.style.transform = `translate(${placed.x}px, ${placed.y}px) translate(-50%, -50%)`
       })
+    }
+    if (lastFrameRef.current) place(lastFrameRef.current)
+    return onCameraFrameOf(canvas, (frame) => {
+      lastFrameRef.current = frame
+      place(frame)
     })
-  }, [canvasRef, rendererRef, rooms, expressIds, cutMetres, hidden])
+  }, [canvasRef, rendererRef, rooms, expressIds, cutMetres, hidden, obstacles])
 
   if (rooms.length === 0) return null
   return (

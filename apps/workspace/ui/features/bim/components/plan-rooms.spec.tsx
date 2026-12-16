@@ -50,6 +50,22 @@ describe('PlanRooms', () => {
     expect(stamp.getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('steps a stamp clear of a door swing through the middle of its room as soon as the swings arrive, without waiting for the camera', () => {
+    const { canvas, rendererRef } = stage()
+    const swing = { start: { x: 1, y: 2.55 }, end: { x: 3, y: 2.55 } }
+    const rooms = [{ globalId: 'room-k', name: 'Küche', area: null }]
+    const { rerender } = render(<PlanRooms canvasRef={{ current: canvas }} rendererRef={rendererRef} rooms={rooms} elements={[kitchen]} cutMetres={1.2} />)
+    const stamp = screen.getByTestId('model-plan-rooms').querySelector<HTMLElement>('[data-room-stamp]')!
+    Object.defineProperty(stamp, 'offsetWidth', { value: 80 })
+    Object.defineProperty(stamp, 'offsetHeight', { value: 28 })
+    showFrame(canvas)
+    expect(stamp.style.transform).toBe('translate(480px, 400px) translate(-50%, -50%)')
+    rerender(<PlanRooms canvasRef={{ current: canvas }} rendererRef={rendererRef} rooms={rooms} elements={[kitchen]} cutMetres={1.2} obstacles={[swing]} />)
+    const [x, y] = /translate\(([\d.]+)px, ([\d.]+)px\)/.exec(stamp.style.transform)!.slice(1).map(Number)
+    expect(x).toBe(480)
+    expect(y + 28 / 2).toBeLessThan(300 + 2.55 * 40)
+  })
+
   it('hands a wheel over a stamp to the canvas, so zoom never stalls on a label', () => {
     const { canvas, rendererRef } = stage()
     const onWheel = vi.fn()
