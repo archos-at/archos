@@ -12,10 +12,11 @@ import { ViewCube } from './view-cube'
 import { PlanScaleBar } from './plan-scale-bar'
 import { PlanNorthArrow } from './plan-north-arrow'
 import { PlanAxes } from './plan-axes'
+import { PlanRooms } from './plan-rooms'
 import { ElevationMarks } from './elevation-marks'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
 
-export function IfcViewerCanvas({ bridge, onCubeView, levels = [], ...props }: IfcViewerCanvasProps): JSX.Element {
+export function IfcViewerCanvas({ bridge, onCubeView, levels = [], rooms = [], ...props }: IfcViewerCanvasProps): JSX.Element {
   const controller = useIfcViewerCanvasController(props)
   const pinLayerRef = useRef<HTMLDivElement | null>(null)
   useViewpointBridge(controller, bridge, pinLayerRef)
@@ -27,6 +28,14 @@ export function IfcViewerCanvas({ bridge, onCubeView, levels = [], ...props }: I
       chrome={
         props.planar ? (
           <>
+            <PlanRooms
+              canvasRef={controller.canvasRef}
+              rendererRef={controller.rendererRef}
+              rooms={rooms}
+              elements={props.elements}
+              cutMetres={props.section?.atMetres ?? null}
+              hidden={props.hiddenExpressIds}
+            />
             <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} />
             <PlanScaleBar canvasRef={controller.canvasRef} />
             <PlanNorthArrow canvasRef={controller.canvasRef} trueNorth={controller.trueNorth} />
