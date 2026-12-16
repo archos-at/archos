@@ -8128,6 +8128,10 @@
     "de": "Während die Recherche läuft, zeigt ihr Block je Runde die bisher gesammelten Belege. „Jetzt schreiben“ beendet die Recherche nach der laufenden Runde und schreibt den Bericht aus dem, was bisher gefunden wurde."
   },
   {
+    "en": "While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.",
+    "de": "Beim Schneiden des Modells wird jede Komponente in der Farbe dargestellt, die den größten Teil ihrer Oberfläche bedeckt. So wird ein blaues Sofa nicht mehr weiß und eine Holztür nicht mehr wegen ihres Griffs dunkel."
+  },
+  {
     "en": "While the sidebar loads your recent chats, grey placeholder rows stand in for them, and the rows are a little taller and easier to read. The list no longer appears late or out of nowhere.",
     "de": "Während die Seitenleiste Ihre letzten Chats lädt, erscheinen graue Platzhalterzeilen, die etwas höher und besser lesbar sind. Die Liste erscheint nicht mehr verspätet oder plötzlich."
   },
