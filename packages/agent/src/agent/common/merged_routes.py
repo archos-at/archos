@@ -9,7 +9,11 @@ MERGED_ROUTES_PATH = Path(__file__).with_name("merged_routes.json")
 
 OFFICE_SHELF = "office_shelf"
 
+PERSONAL_SHELF = "personal"
+
 SHELF = "shelf"
+
+SHELF_ROUTES = {OFFICE_SHELF: "office", PERSONAL_SHELF: "personal"}
 
 
 @cache
@@ -31,7 +35,7 @@ def route_of(name: str, given: Any) -> str:
     if isinstance(routes, dict):
         params = given.get("params")
         shelf = given.get(SHELF) or (params.get("id") if isinstance(params, dict) else None)
-        return routes["office"] if shelf == OFFICE_SHELF else routes["project"]
+        return routes.get(SHELF_ROUTES.get(shelf, "project")) or name
     return routes or name
 
 
@@ -41,7 +45,8 @@ MergedCall = tuple[str, dict[str, str]]
 def _value_calls(name: str, picked: dict[str, str], routes: str | dict[str, str]) -> dict[str, MergedCall]:
     if isinstance(routes, str):
         return {routes: (name, picked)}
-    return {routes["project"]: (name, picked), routes["office"]: (name, {**picked, SHELF: OFFICE_SHELF})}
+    on_shelves = {routes[key]: (name, {**picked, SHELF: shelf}) for shelf, key in SHELF_ROUTES.items() if key in routes}
+    return {routes["project"]: (name, picked), **on_shelves}
 
 
 @cache

@@ -27,6 +27,13 @@ class TestTheRouteAMergedCallRuns:
         project = route_of("folder-list", {"view": "folders", "params": {"id": "p1"}})
         assert (office, project) == ("office-shelf-folder-list", "project-folder-list")
 
+    def test_follows_the_shelf_to_the_persons_own_where_the_value_has_it(self):
+        assert route_of("folder-change", {"act": "purge", "shelf": "personal"}) == "personal-shelf-folder-bin-purge"
+        assert merged_call("personal-shelf-folder-list", {}) == (
+            "folder-list",
+            {"view": "folders", "shelf": "personal"},
+        )
+
     def test_is_the_name_itself_for_a_single_operation_or_an_unknown_value(self):
         assert route_of("bim-model-query", {}) == "bim-model-query"
         assert route_of("memory-change", {"act": "nonsense"}) == "memory-change"

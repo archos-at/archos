@@ -6,6 +6,7 @@ import {
   createFolderSchema,
   ensureFoldersSchema,
   folderListQuerySchema,
+  shelfFolderListQuerySchema,
   updateFolderSchema,
 } from '@/lib/documents/folder-wire'
 import { documentFindingsQuerySchema } from '@/lib/documents/findings-wire'
@@ -124,6 +125,7 @@ export const foldersOperations = [
       'a project’s. Any member may read. Folder ids feed folder-change and the `folderId` filter of document-list.',
     method: 'GET',
     path: '/api/office-shelf/folders',
+    query: shelfFolderListQuerySchema,
     load: () => import('@/app/api/office-shelf/folders/route'),
   },
   {
