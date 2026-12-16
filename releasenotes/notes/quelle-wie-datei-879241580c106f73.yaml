@@ -9,5 +9,4 @@ improvements:
   - >
     When an answer read the same document in several places, the bar under the
     document steps through them, “‹ Passage 1 of 3 ›”, one press each, and
-    the count opens them as a list. Each passage there looks like the card a
-    citation number shows on hover: its numbers, its page and its first lines.
+    the count opens them as a list.
