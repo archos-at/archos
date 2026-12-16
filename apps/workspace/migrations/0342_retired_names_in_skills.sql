@@ -452,8 +452,8 @@ BEGIN
   LOOP
     WITH "changed" AS (
       UPDATE "platform_skill_files"
-      SET "content" = replace("content", retired."old", retired."new")
-      WHERE "is_text" AND strpos("content", retired."old") > 0
+      SET "content" = convert_to(replace(convert_from("content", 'UTF8'), retired."old", retired."new"), 'UTF8')
+      WHERE "is_text" AND strpos(convert_from("content", 'UTF8'), retired."old") > 0
       RETURNING "skill_id"
     )
     SELECT array_agg("skill_id") INTO found FROM "changed";
@@ -471,7 +471,7 @@ BEGIN
   UPDATE "platform_skill_files"
   SET
     "size" = octet_length("content"),
-    "sha256" = encode(sha256(convert_to("content", 'UTF8')), 'hex')
+    "sha256" = encode(sha256("content"), 'hex')
   WHERE "is_text" AND "skill_id" = ANY(renamed);
 
   UPDATE "platform_skills"
