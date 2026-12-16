@@ -5786,7 +5786,7 @@
       "post": {
         "operationId": "document-by-name-resolve",
         "summary": "Find documents by file name",
-        "description": "Resolves exact file names (case-insensitive) to listing rows on a project (`projectId`) or the office shelf (`scope: office_shelf`). Use it when you know the file name but not the id; names without a match are absent. Read-only.",
+        "description": "Resolves exact file names (case-insensitive) to listing rows on one `shelf`. Use it when you know the file name but not the id; names without a match are absent. Read-only.",
         "tags": [
           "documents"
         ],
@@ -6612,7 +6612,7 @@
       "get": {
         "operationId": "document-list",
         "summary": "List the documents of a project or the office shelf",
-        "description": "One page of a shelf’s documents with name, folder, author, lifecycle and version state: a project’s (`projectId`, from project-list) or the office shelf’s (`scope: office_shelf`). 100 a page by default, `limit` up to 500; `folderId` (a folder id or `root`) reads one folder level, else the whole shelf. Filter with `q`, `state`, `authoredBy`; order with `sort` and `dir`. Follow `nextCursor` (pass it as `cursor`) until it is null.",
+        "description": "One page of a shelf’s documents with name, folder, author, lifecycle and version state, of one `shelf`. 100 a page by default, `limit` up to 500; `folderId` (a folder id or `root`) reads one folder level, else the whole shelf. Filter with `q`, `state`, `authoredBy`; order with `sort` and `dir`. Follow `nextCursor` (pass it as `cursor`) until it is null.",
         "tags": [
           "documents"
         ],
@@ -7241,7 +7241,7 @@
       "post": {
         "operationId": "document-name-match",
         "summary": "Check which file names a shelf already holds",
-        "description": "Before adding files, asks which of the given names a project (`projectId`) or the office shelf (`scope: office_shelf`) already holds, with the existing document’s id, size and content hash so identical bytes can be skipped. Read-only.",
+        "description": "Before adding files, asks which of the given names one `shelf` already holds, with the existing document’s id, size and content hash so identical bytes can be skipped. Read-only.",
         "tags": [
           "documents"
         ],
@@ -7757,7 +7757,7 @@
       "get": {
         "operationId": "document-summary-get",
         "summary": "Count a shelf’s documents per folder and state",
-        "description": "Counts per folder by reading state for a project (`projectId`) or the office shelf (`scope: office_shelf`), matching what document-list shows, plus the failed documents. Optionally filter by author kind or include archived documents.",
+        "description": "Counts per folder by reading state for one `shelf`, matching what document-list shows, plus the failed documents. Optionally filter by author kind or include archived documents.",
         "tags": [
           "documents"
         ],
@@ -8094,7 +8094,7 @@
       "post": {
         "operationId": "document-upload",
         "summary": "Upload a file to a project or the office shelf",
-        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
+        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and the `shelf`. A file sent through an upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once it is filed. Follow it with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -8219,7 +8219,7 @@
       "post": {
         "operationId": "document-upload-link",
         "summary": "Get a short-lived URL to PUT a file from your own disk, for a file too large to send as base64",
-        "description": "For a file on the caller’s own disk, of any size up to the office’s document limit: answers `put` (method, `url`, `headers`), a `curl` line doing the same, `stagedFileId`, `expiresAt` (fifteen minutes) and `then`, the call that files it. PUT exactly `size` bytes to the URL once; the URL is a credential, so hand it to no one. Then call document-upload with `then.input` plus `projectId` (from project-list) or `scope`. Type, size and quota are checked here and again on filing, with the screening, folder and write rights of any upload. Stores nothing until the PUT.",
+        "description": "For a file on the caller’s own disk, of any size up to the office’s document limit: answers `put` (method, `url`, `headers`), a `curl` line doing the same, `stagedFileId`, `expiresAt` (fifteen minutes) and `then`, the call that files it. PUT exactly `size` bytes to the URL once; the URL is a credential, so hand it to no one. Then call document-upload with `then.input` plus the `shelf`. Type, size and quota are checked here and again on filing, with the screening, folder and write rights of any upload. Stores nothing until the PUT.",
         "tags": [
           "documents"
         ],
@@ -9462,7 +9462,7 @@
       "post": {
         "operationId": "workspace-search",
         "summary": "Search everything the person may read, with filters",
-        "description": "Searches every shared shelf, a project (`projectId`), its folder (`folderId`), the office shelf (`office_shelf`) or yours (`personal`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage.",
+        "description": "Searches every shared shelf, or one `shelf` (a project id, `office_shelf` or `personal`), a project’s folder (`folderId`): documents by name, by what ingestion read (type, parties, facts, references, drawing number, revision, scale) and by content with passage and page; also annotations, folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per value, `cursor` pages one kind. Read the document before quoting a passage.",
         "tags": [
           "documents"
         ],
@@ -10281,7 +10281,7 @@
       "post": {
         "operationId": "bin-entry-run-start",
         "summary": "Restore several bin entries, or empty a bin, at once",
-        "description": "Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in `running`; follow with file-run-get `kind: bin-entries`. Entries under a legal hold or out of the caller’s reach are listed in `refused` with the reason.",
+        "description": "Starts a run over the bin of one `shelf`, one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); `kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers at once in `running`; follow with file-run-get `kind: bin-entries`. Entries under a legal hold or out of the caller’s reach are listed in `refused` with the reason.",
         "tags": [
           "folders"
         ],
@@ -17747,7 +17747,7 @@
       "post": {
         "operationId": "document-revision-candidates",
         "summary": "Find documents a new file could replace",
-        "description": "For file names about to be added to a project (`projectId`, `names`, optional target `folders`) or the office shelf (`scope: office_shelf`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.",
+        "description": "For file names about to be added to one `shelf` (`names`, optional target `folders`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.",
         "tags": [
           "review"
         ],

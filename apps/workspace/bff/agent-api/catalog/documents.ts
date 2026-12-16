@@ -17,13 +17,7 @@ import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
 import { stagedFileIdField, stagedFileNameField, uploadLinkRequestSchema } from '@/lib/documents/upload-link-wire'
 import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
-import {
-  searchBodyInputSchema,
-  searchBodySchema,
-  searchExportQuerySchema,
-  searchScopeQuerySchema,
-  suggestBodySchema,
-} from '@/lib/search/search-wire'
+import { workspaceSearchOperations } from './workspace-search-operations'
 import type { AgentOperation } from '../operation'
 import { MAX_UPLOAD_BYTES, documentUploadFields, uploadBodySchemaWith, uploadConflictField } from '../upload-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -436,65 +430,18 @@ export const documentsOperations = [
     idempotent: true,
     load: () => import('@/app/api/documents/[id]/cancel/route'),
   },
-  {
-    name: 'workspace-search',
-    domain: 'documents',
-    summary: 'Search everything the person may read, with filters',
-    description:
-      'Searches every shared shelf, a project (`projectId`), its folder (`folderId`), the office shelf ' +
-      '(`office_shelf`) or yours (`personal`): documents by name, by what ingestion read (type, parties, facts, ' +
-      'references, drawing number, revision, scale) and by content with passage and page; also annotations, ' +
-      'folders, projects and conversations (`kinds`). `sort` orders like a drawing register, `facets` counts per ' +
-      'value, `cursor` pages one kind. Read the document before quoting a passage.',
-    method: 'POST',
-    path: '/api/search',
-    query: searchScopeQuerySchema,
-    body: searchBodySchema,
-    readOnly: true,
-    spansProjects: 'unlessScoped',
-    load: () => import('@/app/api/search/route'),
-  },
-  {
-    name: 'workspace-search-suggest',
-    domain: 'documents',
-    summary: 'Complete a search filter from document values',
-    description:
-      'Values documents in reach hold for one workspace-search filter, starting as `prefix`, with document ' +
-      'counts, under the same scope and `filters`. `cites` values are tokens.',
-    method: 'POST',
-    path: '/api/search/suggest',
-    query: searchScopeQuerySchema,
-    body: suggestBodySchema,
-    readOnly: true,
-    spansProjects: 'unlessScoped',
-    load: () => import('@/app/api/search/suggest/route'),
-  },
-  {
-    name: 'workspace-search-export',
-    domain: 'documents',
-    summary: 'Export the documents a search finds as a drawing register file',
-    description:
-      'The documents of a search (same scope and body as workspace-search) as a drawing register, csv (semicolon) or xlsx, ' +
-      'one row per document in the search order. Refused above 5000 documents: narrow the filters.',
-    method: 'POST',
-    path: '/api/search/export',
-    query: searchExportQuerySchema,
-    body: searchBodyInputSchema,
-    readOnly: true,
-    spansProjects: 'unlessScoped',
-    binaryResponse: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-    load: () => import('@/app/api/search/export/route'),
-  },
+  ...workspaceSearchOperations,
   {
     name: 'document-summary-get',
     domain: 'documents',
     summary: 'Count a shelf’s documents per folder and state',
     description:
-      'Counts per folder by reading state for a project (`projectId`) or the office shelf (`scope: office_shelf`), matching ' +
+      'Counts per folder by reading state for one `shelf`, matching ' +
       'what document-list shows, plus the failed documents. Optionally filter by author kind or include archived documents.',
     method: 'GET',
     path: '/api/documents/summary',
     query: documentSummaryQuerySchema,
+    shelfSelector: { in: 'query', required: true },
     load: () => import('@/app/api/documents/summary/route'),
   },
   {
@@ -502,11 +449,12 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Find documents by file name',
     description:
-      'Resolves exact file names (case-insensitive) to listing rows on a project (`projectId`) or the office shelf ' +
-      '(`scope: office_shelf`). Use it when you know the file name but not the id; names without a match are absent. Read-only.',
+      'Resolves exact file names (case-insensitive) to listing rows on one `shelf`. ' +
+      'Use it when you know the file name but not the id; names without a match are absent. Read-only.',
     method: 'POST',
     path: '/api/documents/by-name',
     body: byNameRequestSchema,
+    shelfSelector: { in: 'body', required: true },
     readOnly: true,
     load: () => import('@/app/api/documents/by-name/route'),
   },
@@ -515,11 +463,12 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Check which file names a shelf already holds',
     description:
-      'Before adding files, asks which of the given names a project (`projectId`) or the office shelf (`scope: office_shelf`) ' +
+      'Before adding files, asks which of the given names one `shelf` ' +
       'already holds, with the existing document’s id, size and content hash so identical bytes can be skipped. Read-only.',
     method: 'POST',
     path: '/api/documents/name-matches',
     body: nameProbeRequestSchema,
+    shelfSelector: { in: 'body', required: true },
     readOnly: true,
     load: () => import('@/app/api/documents/name-matches/route'),
   },
@@ -586,13 +535,14 @@ export const documentsOperations = [
     summary: 'Upload a file to a project or the office shelf',
     description:
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
-      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. A file sent through an ' +
+      '{ name, mimeType, contentBase64 } and the `shelf`. A file sent through an ' +
       'upload link instead names its bytes with `body.fields.stagedFileId` and `name`, no `files`; the link is used up once ' +
       'it is filed. Follow it with document-get `view: status`.',
     method: 'POST',
     path: '/api/documents/upload',
     body: uploadBody,
     bodyEncoding: 'multipart',
+    shelfSelector: { in: 'fields', required: true },
     examples: [projectUploadExample, stagedUploadExample],
     load: () => import('@/app/api/documents/upload/route'),
   },
@@ -604,7 +554,7 @@ export const documentsOperations = [
       'For a file on the caller’s own disk, of any size up to the office’s document limit: answers `put` (method, `url`, ' +
       '`headers`), a `curl` line doing the same, `stagedFileId`, `expiresAt` (fifteen minutes) and `then`, the call that ' +
       'files it. PUT exactly `size` bytes to the URL once; the URL is a credential, so hand it to no one. Then call ' +
-      'document-upload with `then.input` plus `projectId` (from project-list) or `scope`. Type, size and quota are checked ' +
+      'document-upload with `then.input` plus the `shelf`. Type, size and quota are checked ' +
       'here and again on filing, with the screening, folder and write rights of any upload. Stores nothing until the PUT.',
     method: 'POST',
     path: '/api/documents/upload-links',

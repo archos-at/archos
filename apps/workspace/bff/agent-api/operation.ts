@@ -63,6 +63,13 @@ export interface AgentOperation {
   readonly links?: LinkKind
   readonly generatedContent?: GeneratedContent
   readonly tier?: OperationTier
+  readonly shelfSelector?: ShelfSelector
+}
+
+export interface ShelfSelector {
+  readonly in: 'query' | 'body' | 'fields'
+  readonly required: boolean
+  readonly scopeRequired?: true
 }
 
 export type OperationTier = 'code'

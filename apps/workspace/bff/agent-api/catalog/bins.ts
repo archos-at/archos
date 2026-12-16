@@ -98,7 +98,7 @@ export const binOperations = [
     domain: 'folders',
     summary: 'Restore several bin entries, or empty a bin, at once',
     description:
-      'Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), ' +
+      'Starts a run over the bin of one `shelf`, ' +
       'one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); ' +
       '`kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers' +
       ' at once in `running`; follow with file-run-get `kind: bin-entries`. Entries under a legal hold or out of the caller’s ' +
@@ -106,6 +106,7 @@ export const binOperations = [
     method: 'POST',
     path: '/api/documents/bin-entry-runs',
     body: startBinEntryRunSchema,
+    shelfSelector: { in: 'body', required: true, scopeRequired: true },
     destructive: true,
     load: () => import('@/app/api/documents/bin-entry-runs/route'),
   },
