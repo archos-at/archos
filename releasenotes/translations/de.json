@@ -8240,6 +8240,14 @@
     "de": "Wenn Ihr verbundener Assistent in Piloti ein Projekt, ein Dokument, eine Task-Ausführung oder eine Unterhaltung findet, kann er Ihnen jetzt einen Link bereitstellen, über den Sie den jeweiligen Eintrag direkt öffnen können."
   },
   {
+    "en": "When your connected assistant lists a project's files, each file and folder overview now says whether it lies in the project or in the Bürobibliothek. Moving a single file to the Papierkorb now asks you first, as moving a folder there already did.",
+    "de": "Wenn Ihr verbundener Assistent die Dateien eines Projekts auflistet, zeigt die Übersicht zu jeder Datei und jedem Ordner nun an, ob sie sich im Projekt oder in der Bürobibliothek befinden. Wenn Sie eine einzelne Datei in den Papierkorb verschieben, werden Sie nun vorher gefragt – wie bereits beim Verschieben eines Ordners."
+  },
+  {
+    "en": "When your connected assistant searches with a place or a kind of search that does not exist, it is now told the allowed choices instead of getting what looked like an empty result.",
+    "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
+  },
+  {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",
     "de": "Wenn Sie einem E-Mail-Verlauf nicht selbst entfolgen, sondern Ihre Verfolgung endet, erfahren Sie jetzt in einem Hinweis warum – und wissen, dass Antworten wieder in Ihrem E-Mail-Eingang landen. Hat der erste Follower keinen Zugriff mehr, wird die Antwort dem nächsten angehängt."
   },
