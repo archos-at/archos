@@ -25,6 +25,7 @@ from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.source_kinds import Shelf
 from agent.common.source_records import SourceRevision
+from agent.common.source_records import SourceVersion
 from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
@@ -191,6 +192,55 @@ def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
     assert source["workId"] == "work_1"
     assert source["text"] == "Die Bauwerber haben ..."
     assert hits_from_door_sources(response.json()) == (hit.model_copy(update={"content_type": "text"}),)
+
+
+def test_a_passage_read_carries_its_document_page_clause_and_version_as_sources(
+    client: TestClient, fake_function: _FakeFunction
+):
+    hit = GroundingHit(
+        citation_key="Brandschutzkonzept.pdf, p.12",
+        file_name="Brandschutzkonzept.pdf",
+        page=12,
+        page_end=13,
+        shelf=Shelf.PROJECT,
+        collection="p_proj_1",
+        doc_class="fire_safety_concept",
+        display_title="Brandschutzkonzept",
+        folder_path=None,
+        clause="11.2",
+        score=1.0,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body="11.2 Fluchtwege ...",
+        document_id="doc_1",
+        version=SourceVersion(content_hash="sha256:" + "a" * 64),
+    )
+
+    async def answer(_value: Any) -> str:
+        return render_grounding_block(
+            GroundingBlock(
+                preamble="Read 1 passage(s):", degraded_banner="", hits=(hit,), lanes=(), tool="read_passage"
+            )
+        )
+
+    fake_function.ainvoke = answer  # type: ignore[method-assign]
+    response = _post(client, "knowledge_search", {"arguments": {"query": "11.2"}}, _headers())
+
+    [source] = response.json()["sources"]
+    assert {
+        key: source[key] for key in ("citation", "documentId", "title", "locus", "page", "pageEnd", "contentHash")
+    } == {
+        "citation": "Brandschutzkonzept.pdf, p.12",
+        "documentId": "doc_1",
+        "title": "Brandschutzkonzept",
+        "locus": "11.2",
+        "page": 12,
+        "pageEnd": 13,
+        "contentHash": "sha256:" + "a" * 64,
+    }
+    assert hits_from_door_sources(response.json()) == (hit,)
 
 
 def test_it_binds_the_knowledge_context_the_bff_sends_for_the_call_alone(

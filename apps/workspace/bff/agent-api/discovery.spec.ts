@@ -721,6 +721,38 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('passage-read, which quotes a document and answers its sources as law-lookup does', () => {
+    const SOURCE = {
+      citation: 'OIB-RL-3.pdf, p.12',
+      title: 'OIB-Richtlinie 3, Ausgabe Mai 2023',
+      locus: '11.2',
+      page: 12,
+      documentId: 'doc_oib3',
+      contentHash: `sha256:${'a'.repeat(64)}`,
+      text: 'Aufenthaltsräume müssen …',
+    }
+    const ANSWER = 'Read 1 passage(s) of OIB-Richtlinie 3, in reading order:\nCitation: OIB-RL-3.pdf, p.12'
+
+    it('answers one text and its passages as sources in structuredContent', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'read_passage', result: ANSWER, sources: [SOURCE] } })
+
+      const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB-Richtlinie 3', clause: '11.2' } })
+
+      expect(result.isError).toBeFalsy()
+      expect(text(result)).toBe(ANSWER)
+      expect(result.structuredContent).toEqual({ result: ANSWER, sources: [SOURCE] })
+    })
+
+    it('answers a refusal with its text and no sources', async () => {
+      const refusal = "No document in scope is named 'OIB 3'."
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'read_passage', result: refusal, sources: [] } })
+
+      const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB 3' } })
+
+      expect(result.structuredContent).toEqual({ result: refusal, sources: [] })
+    })
+  })
+
   describe('the measuring reads, which every client reads through the door (one-client step 4)', () => {
     const MEASURED = { headline: 'Lichte Raumhöhe', statement: 'gemessen: 2.47 m (±5 mm)', provenance: 'computed', value: '2.47 m', method: 'clearHeight' }
     const RECORDS = {

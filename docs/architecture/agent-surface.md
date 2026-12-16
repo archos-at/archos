@@ -1631,9 +1631,10 @@ always carries the turn's own envelope and decision, unchanged, so it keeps the
 conversation's shelves; one that names another project is refused (`other_project`,
 one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
-that answers with sources (`answersWithSources`, today `law-lookup`) also returns
+that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
 `structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
-`locus`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`) and quotable
+`locus`, `page`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`), the
+version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
 40,000-character cap the text is cut and `sources` stays. Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation

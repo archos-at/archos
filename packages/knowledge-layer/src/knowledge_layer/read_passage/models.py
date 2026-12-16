@@ -31,6 +31,7 @@ class PassageTarget:
     mail_origin: Mapping[str, Any] | None = field(default=None, compare=False)
     document_id: str | None = None
     folder_path: str = field(default="", compare=False)
+    title: str | None = field(default=None, compare=False)
 
     @property
     def selector(self) -> dict[str, Any]:

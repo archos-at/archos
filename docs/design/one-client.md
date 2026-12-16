@@ -212,9 +212,10 @@ operation's JSON object or `{ result }`, the text block is the same JSON, and a
 `script-run` call receives `structuredContent` (`structuredOf`, `discovery-results.ts`).
 
 Structured sources ride in `structuredContent`. An operation marked
-`answersWithSources` (today `law-lookup`) answers `{ result, sources }`: each
-passage's `citation`, `title`, `locus`, `versionDate`, `url`, `documentId`,
-`workId`, `editionId`, `collection`, `shelf` and its quotable `text`
+`answersWithSources` (`law-lookup` and `passage-read`) answers `{ result, sources }`: each
+passage's `citation`, `title`, `locus`, `page`, `versionDate`, `url`, `documentId`,
+`workId`, `editionId`, the version read (`versionId` and `versionNumber`, or
+`contentHash`), `collection`, `shelf` and its quotable `text`
 (`packages/agent/src/agent/common/door_sources.py`, built by the backend endpoint
 from the engine's own grounding block). Past the 40,000-character cap the text is
 cut and `sources` stays, so a client still cites what it cannot read whole. The
