@@ -4248,6 +4248,10 @@
     "de": "In der Herleitung tragen gelesene, aber nicht zitierte Dokumente jetzt ebenfalls eine Kennzeichnung und Farbe, die zeigt, ob sie aus dem Projekt, dem Büroarchiv oder diesem Chat stammen."
   },
   {
+    "en": "In the Herleitung, sources that were consulted but not cited are listed by their title again, such as „OIB-Richtlinie 2“, instead of an internal code; a source without a title reads „Quelle ohne Titel“.",
+    "de": "In der Herleitung werden konsultierte, aber nicht zitierte Quellen erneut mit ihrem Titel aufgeführt, etwa „OIB-Richtlinie 2“, statt mit einem internen Code; eine Quelle ohne Titel lautet „Quelle ohne Titel“."
+  },
+  {
     "en": "In the IFC viewer, Einpassen frames only what is isolated while something is, so the camera no longer stays on the whole building. Isolating every search hit also zooms to them.",
     "de": "Im IFC-Viewer richtet „Einpassen“ während der Isolation die Ansicht nur auf die isolierten Elemente aus, sodass nicht mehr das gesamte Gebäude im Bild bleibt. Auch beim Isolieren jedes Suchtreffers wird auf diesen gezoomt."
   },
