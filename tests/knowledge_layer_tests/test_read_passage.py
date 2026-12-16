@@ -11,6 +11,7 @@ from knowledge_layer.read_passage import ReadPassageConfig
 from knowledge_layer.read_passage import _clause_sort_key
 from knowledge_layer.read_passage import _document_names
 from knowledge_layer.read_passage import _matches
+from knowledge_layer.read_passage import _page_clauses
 from knowledge_layer.read_passage import _passage_filters
 from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
@@ -209,18 +210,18 @@ class TestTheFilterIsTheAnswer:
         assert all(_addresses(chunk, clause, None) for clause in ("7.8.7", "7.8.9", "7.8.10"))
         assert not _addresses(chunk, "7.8.11", None)
 
-    def test_a_page_request_compares_page_label_as_a_STRING(self):
-        labels = [str(number) for number in range(4, 13)]
-        assert _passage_filters(OIB_TARGET, None, 12) == {
-            "$and": [{"file_name": {"$eq": OIB}}, {"page_label": {"$in": labels}}]
-        }
+    def test_a_page_request_compares_labels_as_STRINGS_and_reaches_every_span_that_holds_the_page(self):
+        clauses = _passage_filters(OIB_TARGET, None, 59)["$and"]
+        assert clauses[1]["page_label"]["$in"][0] == "1" and clauses[1]["page_label"]["$in"][-1] == "59"
+        assert {"page_label": {"$eq": "59"}} in clauses[2]["$or"]
+        assert "59" in clauses[2]["$or"][1]["page_end"]["$in"]
 
     def test_both_together_read_that_clause_on_that_page(self):
         clauses = _passage_filters(OIB_TARGET, "3.5.2", 12)["$and"]
         assert clauses == [
             {"file_name": {"$eq": OIB}},
             {"$or": [{"clause_id": {"$eq": "3.5.2"}}, {"clause_ids": {"$eq": "3.5.2"}}]},
-            {"page_label": {"$in": [str(number) for number in range(4, 13)]}},
+            *_page_clauses(12),
         ]
 
     async def test_a_clause_request_drops_the_page_beside_it(self, store):
@@ -255,7 +256,7 @@ class TestTheFilterIsTheAnswer:
         await _read(document=OIB, page=12)
 
         (call,) = store.calls
-        assert {"page_label": {"$in": [str(number) for number in range(4, 13)]}} in call["filters"]["$and"]
+        assert _page_clauses(12)[0] in call["filters"]["$and"]
 
     async def test_a_continuation_page_reaches_the_chunk_that_runs_onto_it(self, store):
         spans = [(1, 1), (1, 2), (3, 3), (3, 4), (4, 4), (4, 4)]

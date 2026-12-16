@@ -985,6 +985,16 @@ always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
 `document-design`) and `execute` among them, with the files beside each
 SKILL.md. Nothing about a skill is the in-product agent's alone.
 
+So a skill names the door's operations, never a tool only the in-product agent holds:
+`document-look` (which also tiles a contact sheet) for `look`, `script-run` for `execute`, `conversation-message-change`
+`act: draft-file` or `document-upload` `as: file` for `conversation_draft_file`,
+`bim-model-query` for `bim_model_query`. A tool only ARCHOS's own screen has
+(`present_draft`, `presence`) is named in a paragraph that
+says "in ARCHOS's own chat" and gives the way for every other client beside it.
+`apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
+names any other tool of the agent. A change to a platform skill's text ships as a
+migration that replaces the text and writes the revision again, as `apps/workspace/migrations/0345_door_names_in_skills.sql` did.
+
 A client that loads MCP skills gets them natively. The door serves the
 `io.modelcontextprotocol/skills` extension ([SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview),
 the shape Claude's "skills over MCP" loads) with the SDK's own
