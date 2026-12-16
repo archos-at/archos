@@ -58,6 +58,7 @@ export const MERGED_ROUTES = {
     diagram: 'diagram-file',
     'base-knowledge': 'base-knowledge-upload',
     edition: 'base-knowledge-edition-add',
+    link: 'document-upload-link',
   },
   'document-upload-batch': {
     open: 'upload-batch-open',

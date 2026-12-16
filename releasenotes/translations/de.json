@@ -1944,6 +1944,10 @@
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
   },
   {
+    "en": "An agent you connect to ARCHOS can now search across your projects, read a project's brief from another project, and list, set or withdraw a drawing's scale. Setting or withdrawing a scale asks you first.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt projektübergreifend suchen, das Briefing eines Projekts aus einem anderen Projekt lesen und den Maßstab einer Zeichnung anzeigen, festlegen oder entfernen. Beim Festlegen oder Entfernen eines Maßstabs fragt er Sie zuerst."
+  },
+  {
     "en": "An agent you connect to ARCHOS now calls each action by its current name only. When it uses one of the names from before the tools were combined, ARCHOS answers with the name and setting to use instead, so the agent can correct itself on its next step.",
     "de": "Ein mit ARCHOS verbundener Agent bezeichnet jede Aktion jetzt nur noch mit ihrem aktuellen Namen. Verwendet er einen Namen aus der Zeit vor der Zusammenführung der Tools, nennt ARCHOS den Namen und die Einstellung, die stattdessen zu verwenden sind, damit sich der Agent im nächsten Schritt korrigieren kann."
   },
@@ -4200,6 +4204,10 @@
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
   },
   {
+    "en": "Inside a conversation, the ARCHOS agent searches, reads and measures documents only in that conversation's project. When it names no project, it now reads the conversation's own instead of asking for one.",
+    "de": "Innerhalb einer Unterhaltung durchsucht, liest und misst der ARCHOS-Agent Dokumente ausschließlich im Projekt dieser Unterhaltung. Wird kein Projekt genannt, liest er jetzt stattdessen im eigenen Projekt der Unterhaltung, statt danach zu fragen."
+  },
+  {
     "en": "Inside a folder the Ablage keeps its header and shows the way there in one line under it, and the search says where it searches and shows its hits in place, Enter included, without opening a window.",
     "de": "In einem Ordner bleibt der Kopf der Ablage stehen, und eine Zeile darunter zeigt den Weg dorthin. Die Suche sagt, wo sie sucht, und zeigt ihre Treffer an Ort und Stelle, auch nach Enter, ohne ein Fenster zu öffnen."
   },
@@ -4426,6 +4434,10 @@
   {
     "en": "New tasks always deliver a researched report, filed in the project, and setting one up takes three steps instead of four. Existing tasks keep the kind of result they already deliver.",
     "de": "Neue Aufgaben liefern immer einen recherchierten Bericht, der im Projekt abgelegt wird, und Sie richten eine Aufgabe in drei statt vier Schritten ein. Bestehende Aufgaben behalten die Art ihres Ergebnisses."
+  },
+  {
+    "en": "No agent reads the text or attachments of mail that is held for your review any more, the agents you connect included. You read held mail in ARCHOS and release it yourself.",
+    "de": "Kein Agent liest mehr den Text oder die Anhänge von E-Mails, die zur Prüfung zurückgehalten werden – auch nicht die von Ihnen verbundenen Agents. Sie lesen zurückgehaltene E-Mails in ARCHOS und geben sie selbst frei."
   },
   {
     "en": "Normen & Richtlinien is one list: the categories with their counts, ochre where something waits for you, filters by topic and kind, and the topic as a column instead of tiles.",
@@ -4798,6 +4810,10 @@
   {
     "en": "One click into a room on a PDF plan now heads the reading with the room's stamp, such as \"1.01 Wohnen 1\", and puts that name in the label field, so keeping it labels the room on the sheet without typing. The perimeter is given to the centimetre.",
     "de": "Ein Klick in einen Raum auf einem PDF-Plan beginnt nun die Auswertung mit dem Raumstempel, z. B. „1.01 Wohnen 1“, und trägt den Namen in das Beschriftungsfeld ein. Wenn Sie ihn beibehalten, wird der Raum ohne weitere Eingabe auf dem Plan beschriftet. Der Umfang wird zentimetergenau angegeben."
+  },
+  {
+    "en": "One script run files at most 20 suggestions for you to accept. Ask again for the rest.",
+    "de": "Ein Skriptlauf bietet Ihnen maximal 20 Vorschläge zum Annehmen. Fordern Sie die übrigen erneut an."
   },
   {
     "en": "One tap on „Alle Schritte aufklappen“ opens every step of the Herleitung at once, so you can read the whole derivation in one view.",
@@ -5906,6 +5922,14 @@
   {
     "en": "The AI model settings now have three choices instead of six: Agent, which answers in the chat, Small, for the helpers around each answer, and Vision, which reads images and drawings. Every job now sits under the slot that names it, and the search and document summaries follow your choice too.",
     "de": "Bei den KI-Modelleinstellungen stehen jetzt drei statt sechs Optionen zur Auswahl: Agent beantwortet Fragen im Chat, Small unterstützt die Helfer rund um jede Antwort und Vision liest Bilder und Zeichnungen. Jede Aufgabe ist jetzt dem Slot zugeordnet, der sie bezeichnet, und auch Suche und Dokumentzusammenfassungen richten sich nach Ihrer Auswahl."
+  },
+  {
+    "en": "The ARCHOS agent can now create tasks, read the office's skills, correct a room outline, add a photo to an issue comment and import an Outlook archive. Each of its changes still arrives as a card you accept.",
+    "de": "Der ARCHOS-Agent kann jetzt Aufgaben erstellen, die Skills des Büros lesen, einen Raumumriss korrigieren, einem Issue-Kommentar ein Foto hinzufügen und ein Outlook-Archiv importieren. Jede Änderung erscheint weiterhin als Karte, die Sie annehmen."
+  },
+  {
+    "en": "The ARCHOS agent, working without a conversation, reads only the project it works in.",
+    "de": "Der ARCHOS-Agent liest ohne laufende Konversation nur das Projekt, in dem er arbeitet."
   },
   {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
@@ -7812,6 +7836,10 @@
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
   },
   {
+    "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
+    "de": "Wenn ein von Ihnen verbundener Agent einem E-Mail-Thread nicht mehr folgt, die Normen eines Büroordners festlegt, den Maßstab einer Zeichnung festlegt oder entfernt, eine Änderung eines Agenten rückgängig macht oder auf eine Zeichnungsprüfung antwortet, fragt ARCHOS Sie jetzt zuerst."
+  },
+  {
     "en": "When an answer cites one passage twice, as [2] and [3], both numbers now open that passage and both stand in the copied list of sources.",
     "de": "Wenn eine Antwort dieselbe Passage zweimal zitiert, etwa als [2] und [3], öffnen jetzt beide Nummern diese Passage und stehen beide in der kopierten Quellenliste."
   },
@@ -8210,6 +8238,14 @@
   {
     "en": "When your connected assistant finds a project, a document, a task run or a conversation in Piloti, it can now give you a link that opens it right there.",
     "de": "Wenn Ihr verbundener Assistent in Piloti ein Projekt, ein Dokument, eine Task-Ausführung oder eine Unterhaltung findet, kann er Ihnen jetzt einen Link bereitstellen, über den Sie den jeweiligen Eintrag direkt öffnen können."
+  },
+  {
+    "en": "When your connected assistant lists a project's files, each file and folder overview now says whether it lies in the project or in the Bürobibliothek. Moving a single file to the Papierkorb now asks you first, as moving a folder there already did.",
+    "de": "Wenn Ihr verbundener Assistent die Dateien eines Projekts auflistet, zeigt die Übersicht zu jeder Datei und jedem Ordner nun an, ob sie sich im Projekt oder in der Bürobibliothek befinden. Wenn Sie eine einzelne Datei in den Papierkorb verschieben, werden Sie nun vorher gefragt – wie bereits beim Verschieben eines Ordners."
+  },
+  {
+    "en": "When your connected assistant searches with a place or a kind of search that does not exist, it is now told the allowed choices instead of getting what looked like an empty result.",
+    "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
   },
   {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",

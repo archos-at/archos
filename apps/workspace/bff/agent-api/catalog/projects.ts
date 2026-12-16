@@ -175,6 +175,7 @@ export const projectsOperations = [
   },
   {
     name: 'project-reindex',
+    tier: 'code',
     domain: 'projects',
     summary: 'Rebuild a project’s document index',
     description:

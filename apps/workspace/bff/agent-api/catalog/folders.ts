@@ -403,6 +403,7 @@ export const foldersOperations = [
   },
   {
     name: 'deletion-list',
+    tier: 'code',
     domain: 'documents',
     summary: 'List pending and failed deletions',
     description:

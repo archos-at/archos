@@ -97,8 +97,8 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 22 | `mcp-apps.ts:90`, `:108` | `audienceOf` for the app tools | as row 21 |
 | 23 | `door/index.ts:139-141` `offersDoorGuide` | prompts and resources only for the `external` audience | every client of the office door; our agent's client does not read them |
 | 24 | `openapi.ts:205` | the document lists `external` rows | rows without `turn: 'only'` |
-| 25 | `backend-operations.ts:466-469` | inside a turn, a backend read of another project is signed afresh, without the conversation | refused inside a turn: a turn credential never re-signs (step 3, before backend reads move in step 4) |
-| 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | the backend's `projectId` is judged and recorded like any read's target (step 3, before backend reads move in step 4) |
+| 25 | `backend-operations.ts:466-469` | inside a turn, a backend read of another project is signed afresh, without the conversation | done (step 3): inside a turn a backend read always rides the turn's own envelope, defaulting to the turn's project; another project is refused with `other_project` |
+| 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | done (step 3): `runBackendOperation` hands the read gate the named `projectId` (`backendReadShape`) |
 | 27 | `backend-operations.ts:494` | the `agent` audience gets the raw body; others `withDoorText` | one text for every client |
 | 28 | `own-shelf.ts:6-16` | door `mcp` reads the own shelf; agent-kind actor only under its signed decision; `a2a` and `platform` never | a `turn` credential reads the personal shelf only under its signed decision; a `person` credential reads its own shelf; `a2a` and `platform` stay closed |
 | 29 | `script-run.ts:40-41` `offersScriptRun` | never an agent-kind actor | offered on the office door to every credential; our agent's client does not register it ([Code mode](#code-mode)) |
@@ -250,10 +250,10 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    move to `Needs`, and `exposure.json` is regenerated: only the rows of the 42
    and the 13 change, each listed in the PR. The golden run on dev runs before
    and after this step.
-3. **Prerequisites of the backend reads.** The read gate judges and records a
+3. **Done.** **Prerequisites of the backend reads.** The read gate judges and records a
    backend read's `projectId` (row 26). A turn credential never re-signs: a
-   backend read of another project inside a turn is refused (row 25). Each
-   quality risk below is measured.
+   backend read of another project inside a turn is refused (row 25). The
+   quality risks below are measured before step 4 moves a read.
 4. **Backend reads through the door.** `law_lookup` first, with structured
    sources, the hop measured on dev and the golden run before and after. Then
    the other native copies, `knowledge_search` last.
@@ -270,7 +270,7 @@ Each is measured before the step that causes it.
 | 2 | The Python client times out at 30 s (`client.py:21`); the backend allows 120 s (`backend-operations.ts:399`) | step 4 | p95 and p99 of each native tool's duration from Langfuse on dev; the client's timeout set above the backend's |
 | 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95 |
 | 4 | The 40,000-character text cap (`discovery-results.ts:25`) truncates what our agent reads today in full | step 2 (row 16) and step 4 | answers over 40,000 characters per tool, counted from Langfuse over a week |
-| 5 | A fresh envelope checks a second turn budget (`TurnBudgetExhaustedError` on re-signing) | step 4 | a spec that a forwarded turn charges its own budget once; the budget charges per turn on dev |
+| 5 | A fresh envelope checks a second turn budget (`TurnBudgetExhaustedError` on re-signing) | step 4 | closed by step 3: a turn never re-signs, so a backend read charges the turn's own budget (`backend-operations.spec.ts`) |
 | 6 | Answer quality moves | steps 2 and 4 | the golden run on dev before and after each |
 
 ## Open questions, answered

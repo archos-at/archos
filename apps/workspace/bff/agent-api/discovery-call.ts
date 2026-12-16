@@ -10,6 +10,7 @@ import { type BackendOperation, callBackendOperation } from './backend-operation
 import { actingDoorOf } from './call-origin'
 import { kindOf } from '@/lib/conversation-context/types'
 import { NOT_AGENT_OWN } from '@/lib/documents/lifecycle-types'
+import { doorCallTrace, traceparentOf } from '@/lib/langfuse/tool-call-trace'
 import {
   type OperationInput,
   OperationInputError,
@@ -42,7 +43,7 @@ import {
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
-import { readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
@@ -61,11 +62,12 @@ export async function runBackendOperation(
   input: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
+  const trace = doorCallTrace()
   const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace })
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
-    const refused = await readGateFor(ctx.principal).beforeRead(op)
+    const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
       record(403)
       return failure(refused)
@@ -77,10 +79,11 @@ export async function runBackendOperation(
       projectId,
       kind: kindOf(door, sessionSource),
       credential: principal.credential,
+      traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
     })
     record(result.status)
-    return fromBackendResult(op, result, ctx.via === 'script')
+    return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500)
@@ -184,6 +187,10 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     return problemFailure(routed.refusal, status, routed.code)
   }
   const { op, input } = routed
+  if (op.tier === 'code' && !ctx.codeRun) {
+    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt })
+    return problemFailure(codeModeRefusal(found.name, routed.variant), 400, CODE_MODE_ONLY)
+  }
   const decision = callDecision(ctx.principal, op)
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision, status, startedAt })
@@ -200,8 +207,22 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       found.name,
     )
   }
-  const whole = ctx.principal.credential === 'turn' || ctx.via === 'script'
+  const whole = ctx.principal.credential === 'turn' || ctx.codeRun === true
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), whole)
+}
+
+export const CODE_MODE_ONLY = 'CODE_MODE_ONLY'
+
+export const CODE_RUN_META_KEY = 'workspace/code-run'
+
+export function codeModeRefusal(name: string, variant: string | undefined): string {
+  const merged = findMergedOperation(name)
+  const what = merged && variant ? `${name} with ${merged.discriminator} ${variant}` : name
+  return `${what} runs only from code mode: name ${name} in a script-run script's operations and call it there. describe-operation shows its input.`
+}
+
+export function codeRunOf(ctx: McpCallContext, meta: Readonly<Record<string, unknown>> | undefined): McpCallContext {
+  return meta?.[CODE_RUN_META_KEY] === true ? { ...ctx, codeRun: true } : ctx
 }
 
 function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {

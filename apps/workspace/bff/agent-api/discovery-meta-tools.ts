@@ -79,6 +79,12 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
           },
           domain: { type: 'string', enum: [...visibleDomains(door)], description: 'Only operations of this area.' },
           limit: { type: 'integer', minimum: 1, maximum: MAX_SEARCH_LIMIT, description: `At most this many (default ${DEFAULT_SEARCH_LIMIT}).` },
+          code: {
+            type: 'boolean',
+            description:
+              'Also rank the rare values that run only from code mode (script-run), such as bulk and maintenance work. ' +
+              'Default false; an exact operation name finds them anyway.',
+          },
         },
         required: ['query'],
         additionalProperties: false,

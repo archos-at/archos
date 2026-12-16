@@ -89,7 +89,7 @@ const ENTRIES = [
       '`|` is alternation; for example `MA 37/\\d{6}`); it needs one literal whole word or number it must contain (`MA ?37` has ' +
       'none), or a `folder`, `file_name` or `doc_class` to read in, and a pattern that backtracks is refused. A regex answer also ' +
       'lists every distinct matched string with its count, files and pages. `shelf` (`project`, `office` or `base`) reads one shelf ' +
-      'only (`base` needs no `projectId`); omitted, every shelf is read, the OIB corpus included, so pass `project` for whether something is in the ' +
+      'only (`base` needs no `projectId`); a value outside the enum is refused; omitted, every shelf is read, the OIB corpus included, so pass `project` for whether something is in the ' +
       'project’s own documents; an exact or regex answer states per shelf how many documents were searched and how many matched. `context` (0 to 3, exact and regex only) adds the lines around every hit as an index. ' +
       '`document_type` (a type key such as `fire_safety_concept`) and `refers_to` (a norm, a law, a plan number or a kind of ' +
       'document) narrow to the documents ' + PRODUCT_NAME + ' read to be that kind or to refer to that, inside the search. ' +
@@ -149,10 +149,11 @@ const ENTRIES = [
       '`name_contains` (words that must all appear in the name or title), `doc_class`, `added_since` (YYYY-MM-DD), `sort: newest`, ' +
       '`topic`, or `shelf` (project, office_shelf, session, or base for the shared OIB corpus); page with `offset`. ' +
       '`view: tree` (with `depth` 1 to 4, default 2) returns a card per folder instead of file lines: counts, document-type mix, pages, ' +
-      'dates and the current revision; use it for what is in a project or folder and which revision is current. ' +
+      'dates and the current revision, under one heading per shelf when several are listed; use it for what is in a project or ' +
+      'folder and which revision is current. ' +
       '`revisions_of` (a file name) lists that document’s revisions, newest first, with index or date, upload date and what ' +
       'changed; add `compare_to` (another revision’s or other file’s name, or `previous`) for what changed page by page, tables row by row. Returns one line per ' +
-      'file: exact name, title, folder, document type, topics, revision mark, upload date and a one-line summary. An index, not a ' +
+      'file: exact name, title, its shelf when several are listed, folder, document type, topics, revision mark, upload date and a one-line summary. An index, not a ' +
       'source: never cite it or answer what a file says from its summary. Copy file names exactly.',
     needsProject: true,
   },
@@ -444,16 +445,29 @@ function forwardedHeaders({ envelope, decision }: SignedTurn): Record<string, st
   }
 }
 
+function otherProjectRefusal(name: string, own: string | null): OperationResult {
+  return refusal(
+    403,
+    'other_project',
+    own
+      ? `${name} reads only this conversation's project (${own}) inside the conversation. Leave projectId out, or ask in that project.`
+      : `${name} reads no project inside this conversation, which belongs to none. Ask in the project's own conversation.`,
+  )
+}
+
 export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; credential?: Credential; turn?: ForwardedTurn }
+  options: { projectId?: string; kind: ContextKind; credential?: Credential; turn?: ForwardedTurn; traceparent?: string }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
 
-  const projectId = options.projectId?.trim() || undefined
+  const named = options.projectId?.trim() || undefined
+  const turn = options.turn
+  if (turn && named && named !== (turn.projectId ?? undefined)) return otherProjectRefusal(op.name, turn.projectId)
+  const projectId = named ?? turn?.projectId ?? undefined
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
   if (op.needsProject && !projectId && !baseOnly) {
     return refusal(
@@ -480,8 +494,7 @@ export async function callBackendOperation(
   try {
     envelope = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      const turn = options.turn
-      if (turn && (turn.projectId ?? undefined) === projectId) return forwardedHeaders(turn.signed)
+      if (turn) return forwardedHeaders(turn.signed)
       return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
     })
   } catch (error) {
@@ -500,8 +513,17 @@ export async function callBackendOperation(
   try {
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...envelope, ...tokenHeaders },
-      body: JSON.stringify({ arguments: toolArguments, ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}) }),
+      headers: {
+        'content-type': 'application/json',
+        ...(options.traceparent ? { traceparent: options.traceparent } : {}),
+        ...envelope,
+        ...tokenHeaders,
+      },
+      body: JSON.stringify({
+        arguments: toolArguments,
+        door_operation: op.name,
+        ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
+      }),
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(BACKEND_TOOL_TIMEOUT_MS),

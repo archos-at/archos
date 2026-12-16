@@ -5,7 +5,8 @@ import { v5 as uuidv5 } from 'uuid'
 import type { InboundMailDecisionVia } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import { threadPreselection, type SenderEvidence, type ThreadMatch, type ThreadParticipation } from '@/lib/mail-thread/mail-threading'
 import { langfuseApiConfig } from './config'
-import { clientFor, deploymentTags, environment, release } from './tool-call-trace'
+import { type LangfuseSpan, sendIngestion, sendSpans } from './export'
+import { clientFor, deploymentTags, environment, traceAttributes } from './tool-call-trace'
 
 export const MAIL_THREAD_MATCH_SCORE_NAME = 'mail-thread-match'
 
@@ -37,18 +38,25 @@ type IngestionBatch = Parameters<LangfuseClient['api']['ingestion']['batch']>[0]
 
 const derivedHexId = (name: string): string => uuidv5(name, uuidv5.URL).replace(/-/g, '')
 
-export function mailThreadMatchIds(partId: string): { traceId: string; scoreId: string } {
+export function mailThreadMatchIds(partId: string): { traceId: string; spanId: string; scoreId: string } {
+  const traceId = derivedHexId(`grid:mail-thread-match:${partId}`)
   return {
-    traceId: derivedHexId(`grid:mail-thread-match:${partId}`),
+    traceId,
+    spanId: traceId.slice(0, 16),
     scoreId: `${MAIL_THREAD_MATCH_SCORE_NAME}-${partId}`,
   }
 }
 
-export function mailThreadMatchBatch(record: MailThreadMatchRecord, eventIds: [string, string]): IngestionBatch | null {
+export interface MailThreadMatchRecords {
+  span: LangfuseSpan
+  score: IngestionBatch
+}
+
+export function mailThreadMatchRecords(record: MailThreadMatchRecord, eventId: string): MailThreadMatchRecords | null {
   const value = mailThreadMatchValue(record.matches, record.choice)
   const strongest = record.matches[0]
   if (!value || !strongest) return null
-  const { traceId, scoreId } = mailThreadMatchIds(record.partId)
+  const { traceId, spanId, scoreId } = mailThreadMatchIds(record.partId)
   const { choice } = record
   const chosenRank = choice.action === 'append' ? record.matches.findIndex((match) => match.threadId === choice.mailThreadId) : -1
   const metadata = {
@@ -62,41 +70,43 @@ export function mailThreadMatchBatch(record: MailThreadMatchRecord, eventIds: [s
     sender_trust: record.sender.senderTrust,
     via: record.via,
   }
-  const timestamp = record.decidedAt.toISOString()
+  const at = record.decidedAt.getTime()
   const env = environment()
-  const rel = release()
   return {
-    batch: [
-      {
-        type: 'trace-create',
-        id: eventIds[0],
-        timestamp,
-        body: {
-          id: traceId,
-          timestamp,
+    span: {
+      traceId,
+      spanId,
+      name: MAIL_THREAD_MATCH_SCORE_NAME,
+      startedAt: at,
+      endedAt: at,
+      attributes: {
+        ...traceAttributes({
           name: MAIL_THREAD_MATCH_SCORE_NAME,
-          sessionId: record.mailId,
-          metadata,
           tags: ['feature:inbound-mail', `strength:${strongest.strength}`, `via:${record.via}`, ...deploymentTags()],
-          ...(env ? { environment: env } : {}),
-          ...(rel ? { release: rel } : {}),
-        },
-      },
-      {
-        type: 'score-create',
-        id: eventIds[1],
-        timestamp,
-        body: {
-          id: scoreId,
-          traceId,
-          name: MAIL_THREAD_MATCH_SCORE_NAME,
-          dataType: 'CATEGORICAL',
-          value,
           metadata,
-          ...(env ? { environment: env } : {}),
-        },
+          sessionId: record.mailId,
+        }),
+        'langfuse.observation.type': 'span',
       },
-    ],
+    },
+    score: {
+      batch: [
+        {
+          type: 'score-create',
+          id: eventId,
+          timestamp: record.decidedAt.toISOString(),
+          body: {
+            id: scoreId,
+            traceId,
+            name: MAIL_THREAD_MATCH_SCORE_NAME,
+            dataType: 'CATEGORICAL',
+            value,
+            metadata,
+            ...(env ? { environment: env } : {}),
+          },
+        },
+      ],
+    },
   }
 }
 
@@ -104,9 +114,10 @@ export async function recordMailThreadMatchScore(record: MailThreadMatchRecord):
   const config = langfuseApiConfig()
   if (!config) return
   try {
-    const batch = mailThreadMatchBatch(record, [crypto.randomUUID(), crypto.randomUUID()])
-    if (!batch) return
-    await clientFor(config).api.ingestion.batch(batch, { timeoutInSeconds: 5, maxRetries: 1 })
+    const records = mailThreadMatchRecords(record, crypto.randomUUID())
+    if (!records) return
+    await sendSpans(config, MAIL_THREAD_MATCH_SCORE_NAME, [records.span])
+    await sendIngestion(clientFor(config), MAIL_THREAD_MATCH_SCORE_NAME, records.score)
   } catch (error) {
     console.warn(`[Langfuse] mail-thread-match score failed for part ${record.partId} (non-fatal):`, error)
   }

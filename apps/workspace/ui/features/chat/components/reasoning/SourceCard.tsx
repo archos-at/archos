@@ -224,11 +224,7 @@ const WorkspaceRead: FC<{ operation: string; title?: string }> = ({ operation, t
           ? t(`thinking.work.operation.${wording.phrase}.done`)
           : t('thinking.node.workspaceRead')}
       </p>
-      {title ? (
-        <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{title}</p>
-      ) : (
-        !wording && <p className="text-muted-foreground mt-0.5 truncate font-mono text-xs">{operation}</p>
-      )}
+      {title && <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{title}</p>}
     </>
   )
 }

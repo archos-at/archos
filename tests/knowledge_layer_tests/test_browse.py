@@ -19,6 +19,7 @@ from knowledge_layer.browse import split_alternatives
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import reading_as
+from pydantic import ValidationError
 
 from agent.common.brand import PRODUCT_NAME
 from agent.common.source_kinds import Shelf
@@ -209,7 +210,8 @@ class TestListFilesTool:
         assert "base_corpus.pdf" not in text
 
     async def test_rejects_arguments_it_cannot_honour(self, scope):
-        assert "must be" in await self._call(shelf="alles")
+        with pytest.raises(ValidationError, match="'project', 'office_shelf', 'session', 'base' or 'personal'"):
+            await self._call(shelf="alles")
         assert "YYYY-MM-DD" in await self._call(added_since="letzte Woche")
         assert "Invalid doc_class" in await self._call(doc_class="kein_typ")
 
@@ -337,12 +339,12 @@ class TestExactSearch:
         search_with(_TextStore([]))
         assert "at least" in await _exact(query="E")
 
-    async def test_an_unknown_mode_is_refused(self, search_with):
+    async def test_an_unknown_mode_is_refused_by_the_input_check(self, search_with):
         search_with(_TextStore([]))
         config = KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
-            out = await info.single_fn(info.input_schema(query="BA-03", match="fuzzy"))
-        assert "`match` must be" in out
+            with pytest.raises(ValidationError, match="'meaning', 'exact' or 'regex'"):
+                info.input_schema(query="BA-03", match="fuzzy")
 
 
 def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():

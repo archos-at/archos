@@ -3,14 +3,17 @@
  */
 import { describe, expect, test } from 'vitest'
 import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
+import { annotationsOf } from '@/lib/agent-api/operation'
+import exposure from '../../../../tests/fixtures/exposure.json'
 import { translatorFor } from '@/i18n/namespace'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
-import { operationStep, type WorkRound, type WorkRow } from './work-list'
+import { foldRows, operationStep, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
-import { OPERATION_WORDING, workspaceReadName } from './workspace-operations'
+import { OPERATION_WORDING } from '@/shared/operation-wording'
+import { workspaceReadName } from './workspace-operations'
 
 const tDe = translatorFor(chatCopy, 'de')
 const tEn = translatorFor(chatCopy, 'en')
@@ -42,9 +45,51 @@ describe('the wording of a workspace operation', () => {
       ([, { step, phrase }]) =>
         typeof getByPath(chat, `thinking.stepName.${step}`) !== 'string' ||
         typeof getByPath(chat, `thinking.work.operation.${phrase}.doing`) !== 'string' ||
-        typeof getByPath(chat, `thinking.work.operation.${phrase}.done`) !== 'string'
+        typeof getByPath(chat, `thinking.work.operation.${phrase}.done`) !== 'string' ||
+        typeof getByPath(chat, `thinking.work.operation.${phrase}.name`) !== 'string'
     )
     expect(missing.map(([name]) => name)).toEqual([])
+  })
+})
+
+interface Exposed {
+  readonly agent: unknown
+  readonly agentWrites: unknown
+  readonly routes?: readonly string[]
+}
+
+const callableRoutes = (): { route: string; agentWrites: unknown }[] =>
+  Object.entries(exposure.operations as Readonly<Record<string, Exposed>>).flatMap(([key, { agent, agentWrites, routes }]) =>
+    agent === true || agent === 'tool' ? (routes ?? [key]).map((route) => ({ route, agentWrites })) : []
+  )
+
+describe('every operation and variant an agent can call', () => {
+  test('has words in the chat', () => {
+    const routes = callableRoutes()
+    expect(routes.length).toBeGreaterThan(300)
+    expect(routes.filter(({ route }) => !OPERATION_WORDING[route]).map(({ route }) => route)).toEqual([])
+  })
+
+  test('shows the proposal card exactly when its write waits for the person', () => {
+    const wrong = callableRoutes().flatMap(({ route, agentWrites }) => {
+      const op = findOperation(route)
+      const card = OPERATION_WORDING[route]?.card
+      if (!op || card === undefined) return []
+      const reads = annotationsOf(op).readOnlyHint
+      const proposed = !reads && agentWrites !== 'direct'
+      if (proposed && card !== 'operation_proposal') return [`${route} is proposed, shows ${card}`]
+      if (reads && card === 'operation_proposal') return [`${route} reads, shows a proposal`]
+      return []
+    })
+    expect(wrong).toEqual([])
+  })
+
+  test('is marked destructive exactly when the catalog says so', () => {
+    const wrong = callableRoutes().filter(({ route }) => {
+      const op = findOperation(route)
+      return op && Boolean(OPERATION_WORDING[route]?.destructive) !== annotationsOf(op).destructiveHint
+    })
+    expect(wrong.map(({ route }) => route)).toEqual([])
   })
 })
 
@@ -59,8 +104,14 @@ describe('a workspace step says what it does', () => {
     expect(workPartsText(workParts(tDe, call('bim-model-query')))).toBe('Fragt das Gebäudemodell ab')
   })
 
-  test('an operation the chat has no words for still reads as work in the workspace', () => {
-    expect(workPartsText(workParts(tDe, call('project-member-list')))).toBe('Arbeitet im Arbeitsbereich')
+  test('a read names what it reads, a write what it changes', () => {
+    expect(workPartsText(workParts(tDe, call('project-member-list')))).toBe('Liest die Projektmitglieder')
+    expect(workPartsText(workParts(tEn, call('document-rename')))).toBe('Renames a document')
+    expect(workPartsText(workParts(tDe, call('office-shelf-folder-create')))).toBe('Legt einen Ordner an')
+  })
+
+  test('a route the chat has no words for still reads as work in the workspace', () => {
+    expect(workPartsText(workParts(tDe, call('no-such-route')))).toBe('Arbeitet im Arbeitsbereich')
   })
 
   test('the live line names the operation running now', () => {
@@ -77,21 +128,32 @@ describe('a workspace step says what it does', () => {
 
   test('a turn of one workspace step ends on what it did', () => {
     expect(settledHead(tDe, call('memory-note-create'))).toBe('Notiz gespeichert')
-    expect(settledHead(tDe, call('project-member-list'))).toBe('Im Arbeitsbereich gearbeitet')
+    expect(settledHead(tDe, call('project-member-list'))).toBe('Projektmitglieder gelesen')
+    expect(settledHead(tDe, call('no-such-route'))).toBe('Im Arbeitsbereich gearbeitet')
+  })
+
+  test('different calls stay their own rows, the same call folds', () => {
+    const rows = (...targets: string[]) => foldRows(targets.map((target, index) => ({ ...row(call(target)), id: `r${index}` })))
+    expect(rows('document-rename', 'project-member-list', 'inbound-mail-list', 'document-revision-list')).toHaveLength(4)
+    const folded = rows('task-list', 'task-get', 'task-run-get', 'project-task-run-list')
+    expect(folded).toHaveLength(1)
+    expect(folded[0]?.fold?.count).toBe(4)
+    expect(operationStep(round(call('document-rename'), call('project-member-list')))).toBeNull()
   })
 
   test('a round of one kind of operation is named for it, a mixed round for the workspace', () => {
     expect(operationStep(round(call('annotation-list'), call('annotation-reply-create')))).toBe('annotations')
     expect(operationStep(round(call('task-delegate'), call('memory-note-create')))).toBeNull()
-    expect(operationStep(round(call('project-member-list')))).toBeNull()
+    expect(operationStep(round(call('project-member-list')))).toBe('people')
+    expect(operationStep(round(call('no-such-route')))).toBeNull()
   })
 })
 
 describe('a workspace read named in a list', () => {
   test('says what it did, never the operation slug', () => {
     expect(workspaceReadName(tDe, 'task-list')).toBe('Aufgaben gelesen')
-    expect(workspaceReadName(tEn, 'project-member-list')).toBe(tEn('thinking.node.workspaceRead'))
-    expect(workspaceReadName(tDe, 'project-member-list')).not.toContain('project-member-list')
+    expect(workspaceReadName(tEn, 'project-member-list')).toBe('Project members read')
+    expect(workspaceReadName(tEn, 'no-such-route')).toBe(tEn('thinking.node.workspaceRead'))
   })
 
   test('takes the catalog title when the read carries one', () => {

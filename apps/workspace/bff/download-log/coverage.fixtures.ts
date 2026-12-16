@@ -58,6 +58,10 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
   },
+  'lib/documents/upload-links.ts::linkedUploadFile': {
+    exempt:
+      'reads back the bytes a person’s own agent PUT through their upload link, only from that person’s upload home, to file them through the shelf’s upload, which screens and stores them again; nobody receives them.',
+  },
   'lib/inbound-mail/staging.ts::readStagedObject': {
     exempt:
       'reads a held mail’s staged objects (its raw message, `read.json`, an attachment) and a filed message’s original (ADR-0137): never a document. A person receives such bytes only through the held-attachment and the two original routes, each audited in its own trail (`inbound_mail.part_read`, `inbound_mail.original_read`, `mail_thread.original_read`), scanned before they leave; filed, an attachment is a document, logged when a person opens it.',
