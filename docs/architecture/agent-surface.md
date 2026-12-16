@@ -842,6 +842,13 @@ that carries files, and the skills its scripts import, within the runner's 50 Mi
 (`script-run-skills.ts`). So a script imports a format skill's own script
 (`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
 its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
+also mounts the office's design system, fonts included, read-only at `/workspace/design/`
+(`script-run-design.ts`), from `resolveDesignSystem`, the resolver behind
+`/api/internal/design-system` that `execute` mounts from, so a deck made through the door
+looks as one made in-product; one that does not fit or cannot be read is named as left out.
+The answer returns only what the script made or changed: never the mounted skills or
+design system. The runner also writes no directory entries into an Office file it returns
+(`apps/code-runner/src/zip.js`), which cloud services fail to open. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
@@ -977,6 +984,16 @@ person's, a project's, the platform offers the office switched on and the
 always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
 `document-design`) and `execute` among them, with the files beside each
 SKILL.md. Nothing about a skill is the in-product agent's alone.
+
+So a skill names the door's operations, never a tool only the in-product agent holds:
+`document-look` (which also tiles a contact sheet) for `look`, `script-run` for `execute`, `conversation-message-change`
+`act: draft-file` or `document-upload` `as: file` for `conversation_draft_file`,
+`bim-model-query` for `bim_model_query`. A tool only ARCHOS's own screen has
+(`present_draft`, `presence`) is named in a paragraph that
+says "in ARCHOS's own chat" and gives the way for every other client beside it.
+`apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
+names any other tool of the agent. A change to a platform skill's text ships as a
+migration that replaces the text and writes the revision again, as `apps/workspace/migrations/0345_door_names_in_skills.sql` did.
 
 A client that loads MCP skills gets them natively. The door serves the
 `io.modelcontextprotocol/skills` extension ([SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview),
