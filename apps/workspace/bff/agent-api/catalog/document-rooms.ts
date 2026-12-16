@@ -15,11 +15,11 @@ const documentParams = z.object({
 })
 
 const roomParams = documentParams.extend({
-  roomId: z.string().describe('From document-rooms-list.'),
+  roomId: z.string().describe('From document-read `how: rooms`.'),
 })
 
 const correctionParams = roomParams.extend({
-  correctionId: z.string().describe('The room’s `correction.id` in document-rooms-list.'),
+  correctionId: z.string().describe('The room’s `correction.id` in document-read `how: rooms`.'),
 })
 
 export const documentRoomOperations = [
@@ -59,7 +59,7 @@ export const documentRoomOperations = [
     summary: 'Read every room of a page of a PDF drawing',
     description:
       'Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed ' +
-      'page at its `retryAt`. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`. ' +
+      'page at its `retryAt`. Returns the page as document-read `how: rooms` does; `scan` or `too_dense` comes with a `reason`. ' +
       'Refuses `not-a-drawing` for a PDF whose reading found no drawing.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/read',

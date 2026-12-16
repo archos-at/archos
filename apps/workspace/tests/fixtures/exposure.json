@@ -12,17 +12,6 @@
    "withheld": null,
    "reason": "The agent looks things up in the office’s other projects, through a presenter that renders the hits as citable sources (the search and the brief are named tools, the project list a generic call); the route judges the conversation’s reach and records the hand-out itself, so the read gate lets it through (selfJudged)"
   },
-  "project-cleanup-confirm": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-create": {
    "kind": "catalog",
    "domain": "projects",
@@ -67,17 +56,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-reindex": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "project-upload-screening-get": {
    "kind": "catalog",
    "domain": "projects",
@@ -104,306 +82,6 @@
     "category": "product-config",
     "reason": "a project’s upload screening override; how the agent treats uploads, set by a person"
    },
-   "reason": null
-  },
-  "deletion-list": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-archive": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-bin": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-by-name-resolve": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-delete": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-download": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-file-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-ingest-cancel": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-list": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-model-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-move": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-name-match": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-preview-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-reingest": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-rename": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-restore": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-role-clear": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-role-declare": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-status": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-summary-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-tags-update": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-text-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-thumbnail-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "ui-state",
-    "reason": "a link to the file grid’s thumbnail image, which an agent cannot look at; document-look shows a page"
-   },
-   "reason": null
-  },
-  "document-unarchive": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-upload": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-visual-details-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
    "reason": null
   },
   "hold-create": {
@@ -438,39 +116,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-sheet-list": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "project-upload-list": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "quarantine-list": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "saved-search-create": {
    "kind": "catalog",
@@ -516,73 +161,7 @@
    "withheld": null,
    "reason": null
   },
-  "session-document-upload": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "upload-batch-get": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "upload-batch-open": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "upload-batch-seal": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "workspace-search": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "workspace-search-export": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "workspace-search-suggest": {
    "kind": "catalog",
    "domain": "documents",
    "sensitivity": null,
@@ -929,17 +508,6 @@
    "withheld": null,
    "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
   },
-  "document-measure": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": "native:drawing_measure",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
-  },
   "document-quarantine-allow": {
    "kind": "catalog",
    "domain": "review",
@@ -950,83 +518,6 @@
    "platform": false,
    "withheld": null,
    "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "document-quarantine-allow-request": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-quarantine-get": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-candidates": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-revision-upload": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-rooms-export": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "document-rooms-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "drawing-calibration-list": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": null,
-   "external": false,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided"
   },
   "quarantine-decide": {
    "kind": "catalog",
@@ -1087,17 +578,6 @@
    "reason": null
   },
   "citation-style-get": {
-   "kind": "catalog",
-   "domain": "conversations",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
-  "passage-similar-search": {
    "kind": "catalog",
    "domain": "conversations",
    "sensitivity": null,
@@ -1283,17 +763,6 @@
    "withheld": null,
    "reason": "which documents the office relies on in its answers is the person’s decision; the agent proposes, the person confirms"
   },
-  "base-knowledge-edition-add": {
-   "kind": "catalog",
-   "domain": "knowledge",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "base-knowledge-edition-as-of": {
    "kind": "catalog",
    "domain": "knowledge",
@@ -1437,17 +906,6 @@
    "withheld": null,
    "reason": null
   },
-  "base-knowledge-upload": {
-   "kind": "catalog",
-   "domain": "knowledge",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
-  },
   "coverage-get": {
    "kind": "catalog",
    "domain": "knowledge",
@@ -1549,17 +1007,6 @@
    "platform": false,
    "withheld": null,
    "reason": "The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer"
-  },
-  "diagram-file": {
-   "kind": "catalog",
-   "domain": "bim",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": null
   },
   "design-system-check": {
    "kind": "catalog",
@@ -1850,17 +1297,6 @@
     "category": "product-config",
     "reason": "how long the agent keeps the download log; a retention policy a person sets"
    },
-   "reason": null
-  },
-  "organization-failed-document-reingest": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": true,
-   "agent": true,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
    "reason": null
   },
   "organization-instructions-get": {
@@ -3761,6 +3197,723 @@
    "routes": [
     "project-folder-bin-purge",
     "office-shelf-folder-bin-purge"
+   ]
+  },
+  "document-list#documents": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-list"
+   ]
+  },
+  "document-list#summary": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-summary-get"
+   ]
+  },
+  "document-list#sheets": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-sheet-list"
+   ]
+  },
+  "document-list#uploads": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-upload-list"
+   ]
+  },
+  "document-list#upload-batch": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-batch-get"
+   ]
+  },
+  "document-list#quarantine": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "quarantine-list"
+   ]
+  },
+  "document-list#deletions": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "deletion-list"
+   ]
+  },
+  "document-get#row": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-get"
+   ]
+  },
+  "document-get#status": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-status"
+   ]
+  },
+  "document-get#download": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-download"
+   ]
+  },
+  "document-get#preview": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-preview-get"
+   ]
+  },
+  "document-get#file": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-file-get"
+   ]
+  },
+  "document-get#thumbnail": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "ui-state",
+    "reason": "a link to the file grid’s thumbnail image, which an agent cannot look at; document-look shows a page"
+   },
+   "reason": null,
+   "routes": [
+    "document-thumbnail-get"
+   ]
+  },
+  "document-get#quarantine": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-quarantine-get"
+   ]
+  },
+  "document-read#text": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-text-get"
+   ]
+  },
+  "document-read#visual": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-visual-details-get"
+   ]
+  },
+  "document-read#model": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-model-get"
+   ]
+  },
+  "document-read#rooms": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-rooms-list"
+   ]
+  },
+  "document-read#rooms-export": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-rooms-export"
+   ]
+  },
+  "document-read#calibrations": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": false,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "a person’s calibration of a PDF drawing: the chat agent proposes one on a card the person confirms, while an outside agent would set it with no card, so the door offers none of the three until that is decided",
+   "routes": [
+    "drawing-calibration-list"
+   ]
+  },
+  "document-read#measure": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": "native:drawing_measure",
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "The agent reads with this native tool itself; the door offers it to outside agents",
+   "routes": [
+    "document-measure"
+   ]
+  },
+  "document-find#name": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-by-name-resolve"
+   ]
+  },
+  "document-find#name-match": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-name-match"
+   ]
+  },
+  "document-find#revision-candidates": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-candidates"
+   ]
+  },
+  "document-find#similar-passage": {
+   "kind": "variant",
+   "domain": "conversations",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "passage-similar-search"
+   ]
+  },
+  "document-find#suggest": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "workspace-search-suggest"
+   ]
+  },
+  "document-find#export": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "workspace-search-export"
+   ]
+  },
+  "document-upload#file": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-upload"
+   ]
+  },
+  "document-upload#conversation": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "session-document-upload"
+   ]
+  },
+  "document-upload#revision": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-revision-upload"
+   ]
+  },
+  "document-upload#diagram": {
+   "kind": "variant",
+   "domain": "bim",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "diagram-file"
+   ]
+  },
+  "document-upload#base-knowledge": {
+   "kind": "variant",
+   "domain": "knowledge",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "base-knowledge-upload"
+   ]
+  },
+  "document-upload#edition": {
+   "kind": "variant",
+   "domain": "knowledge",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "base-knowledge-edition-add"
+   ]
+  },
+  "document-upload-batch#open": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-batch-open"
+   ]
+  },
+  "document-upload-batch#seal": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "upload-batch-seal"
+   ]
+  },
+  "document-update#rename": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-rename"
+   ]
+  },
+  "document-update#move": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-move"
+   ]
+  },
+  "document-update#tags": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-tags-update"
+   ]
+  },
+  "document-update#archive": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-archive"
+   ]
+  },
+  "document-update#unarchive": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-unarchive"
+   ]
+  },
+  "document-update#bin": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-bin"
+   ]
+  },
+  "document-update#restore": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-restore"
+   ]
+  },
+  "document-update#delete-permanently": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-delete"
+   ]
+  },
+  "document-update#role": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-role-declare"
+   ]
+  },
+  "document-update#role-clear": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-role-clear"
+   ]
+  },
+  "document-update#request-allow": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-quarantine-allow-request"
+   ]
+  },
+  "document-update#cleanup": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-cleanup-confirm"
+   ]
+  },
+  "document-reingest#reingest": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-reingest"
+   ]
+  },
+  "document-reingest#cancel": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "document-ingest-cancel"
+   ]
+  },
+  "document-reingest#reindex-project": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "project-reindex"
+   ]
+  },
+  "document-reingest#reingest-failed": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "organization-failed-document-reingest"
    ]
   },
   "project-list#projects": {

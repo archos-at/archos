@@ -22,6 +22,7 @@ import { agentAsk, conversationChange, conversationGet, conversationMessageChang
 import { visibleRoute } from '../policy'
 import { bimModelGet } from './bim-operations'
 import { skillChange, skillGet, taskChange, taskGet } from './task-operations'
+import { documentFind, documentGet, documentList, documentRead, documentReingest, documentUpdate, documentUpload, documentUploadBatch } from './document-operations'
 
 describe('project operations', () => {
   const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -442,6 +443,114 @@ describe('task operations', () => {
       expect(isOnDoor('skill-change')).toBe(true)
       expect(isOnDoor('skill-review')).toBe(false)
       expect(isOnDoor('skill-curated-set-enabled')).toBe(false)
+    })
+  })
+})
+
+describe('document operations', () => {
+  const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
+  const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+
+  type Given = OperationInput & { readonly act?: string; readonly view?: string; readonly how?: string; readonly as?: string; readonly mode?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  function routedFor(principal: AgentPrincipal, op: Parameters<typeof routeCall>[0], input: Given): string {
+    const call = visibleRoute(principal, op, input)
+    return 'refusal' in call ? 'refused' : call.op.name
+  }
+
+  describe('the document operations run one route per call', () => {
+    it('keep an old call by the names document-list, document-get, document-upload and document-reingest on its route', () => {
+      expect(routed(documentList, { query: { projectId: PROJECT } })).toEqual({
+        name: 'document-list',
+        input: { query: { projectId: PROJECT } },
+        variant: 'documents',
+      })
+      expect(routed(documentGet, { params: { id: DOCUMENT } }).name).toBe('document-get')
+      expect(routed(documentUpload, { body: { files: [], fields: { projectId: PROJECT } } }).name).toBe('document-upload')
+      expect(routed(documentReingest, { params: { id: DOCUMENT } }).name).toBe('document-reingest')
+      expect(findDoorOperation('document-list')).toBe(documentList)
+      expect(findOperation('document-delete')?.name).toBe('document-delete')
+    })
+
+    it('take each value to its route, without the discriminator', () => {
+      expect(routed(documentList, { view: 'sheets', params: { id: PROJECT } }).name).toBe('project-sheet-list')
+      expect(routed(documentList, { view: 'deletions' }).name).toBe('deletion-list')
+      expect(routed(documentGet, { view: 'download', params: { id: DOCUMENT }, query: { format: 'pdf' } })).toEqual({
+        name: 'document-download',
+        input: { params: { id: DOCUMENT }, query: { format: 'pdf' } },
+        variant: 'download',
+      })
+      expect(routed(documentRead, { how: 'rooms-export', params: { id: DOCUMENT } }).name).toBe('document-rooms-export')
+      expect(routed(documentFind, { mode: 'similar-passage', body: { document: DOCUMENT, passage: 'Fluchtweg' } }).name).toBe(
+        'passage-similar-search',
+      )
+      expect(routed(documentUpload, { as: 'revision', params: { id: DOCUMENT }, body: { files: [] } }).name).toBe(
+        'document-revision-upload',
+      )
+      expect(routed(documentUpload, { as: 'base-knowledge', body: { files: [] } }).name).toBe('base-knowledge-upload')
+      expect(routed(documentUploadBatch, { act: 'seal', params: { id: DOCUMENT }, body: { unchanged: 0, failed: 0 } }).name).toBe(
+        'upload-batch-seal',
+      )
+      expect(routed(documentUpdate, { act: 'role-clear', params: { id: PROJECT, bindingId: 'b1' } }).name).toBe('document-role-clear')
+      expect(routed(documentReingest, { act: 'reindex-project', params: { id: PROJECT } }).name).toBe('project-reindex')
+    })
+
+    it('refuse a document-update, document-read or document-find without its discriminator, naming each value', () => {
+      expect(routeCall(documentUpdate, { params: { id: DOCUMENT } })).toEqual({
+        refusal: expect.stringContaining('document-update needs act: one of rename, move, tags, archive'),
+      })
+      expect(routeCall(documentRead, { params: { id: DOCUMENT } })).toEqual({ refusal: expect.stringContaining('needs how: one of text') })
+      expect(routeCall(documentFind, { body: { names: ['Plan.pdf'] } })).toEqual({
+        refusal: expect.stringContaining('needs mode: one of name, name-match'),
+      })
+    })
+  })
+
+  describe('a document variant keeps the rules and the row of its route', () => {
+    it('asks the person before deleting a document for good, not before binning or renaming one', () => {
+      const update = (input: Given) => needsThePerson(outside, { operation: 'document-update', input })
+      expect(update({ act: 'delete-permanently', params: { id: DOCUMENT } })).toBe(true)
+      expect(update({ act: 'rename', params: { id: DOCUMENT }, body: { displayName: 'Plan EG' } })).toBe(false)
+    })
+
+    it('keeps the thumbnail link off the door and the drawing reads for whom their rows offer them', () => {
+      expect(variantKeyOfRoute('document-thumbnail-get')).toBe('document-get#thumbnail')
+      expect(isExposedTo('external', 'document-thumbnail-get')).toBe(false)
+      expect(routedFor(outside, documentGet, { view: 'thumbnail', params: { id: DOCUMENT } })).toBe('refused')
+      expect(routedFor(outside, documentRead, { how: 'calibrations', params: { id: DOCUMENT } })).toBe('refused')
+      expect(routedFor(inProduct, documentGet, { view: 'status', params: { id: DOCUMENT } })).toBe('document-status')
+    })
+
+    it('sends the in-product agent to its own drawing_measure, under the measure value’s row', () => {
+      expect(variantKeyOfRoute('document-measure')).toBe('document-read#measure')
+      expect(routeNamesOfRow('document-read#measure')).toEqual(['document-measure'])
+      expect(isExposedTo('agent', 'document-measure')).toBe(false)
+      expect(isExposedTo('external', 'document-measure')).toBe(true)
+    })
+
+    it('offers every document operation on the door', () => {
+      for (const op of [documentList, documentGet, documentRead, documentFind, documentUpload, documentUploadBatch, documentUpdate, documentReingest]) {
+        expect(isOnDoor(op.name), op.name).toBe(true)
+      }
     })
   })
 })

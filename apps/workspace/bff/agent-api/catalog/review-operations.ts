@@ -128,7 +128,7 @@ export const documentRevisionGet = mergeOperations({
     'person once; `changes` what changed since the revision before, page by page, each change in words with its box; ' +
     '`compare` marks what changed on one page against an older document (`body.older`), or lays a consultant’s plan ' +
     'on ours (openings, moved parts), and stores nothing. Link, answer, align or note with document-revision-change; ' +
-    'upload the next revision with document-revision-upload.',
+    'upload the next revision with document-upload `as: revision`.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -352,7 +352,7 @@ export const drawingChange = mergeOperations({
   description:
     'Changes the rooms kept on the current version of a PDF drawing (`params.id`, a document id). `act`: ' +
     '`rooms-read` reads one page’s rooms once and keeps them; `rooms-keep` keeps rooms a measurement detected, each ' +
-    'a polygon with its area. Read the rooms kept with document-rooms-list; the scale of a drawing: ' +
+    'a polygon with its area. Read the rooms kept with document-read `how: rooms`; the scale of a drawing: ' +
     'drawing-calibration-change.',
   discriminator: 'act',
   variants: {
@@ -370,7 +370,7 @@ export const drawingCalibrationChange = mergeOperations({
   description:
     'The scale of a region of a page of a PDF drawing (`params.id`, a document id): `act` calibrates it from ' +
     'two points and the true length between them in metres, or withdraws a calibration (ids from ' +
-    'drawing-calibration-list). Rooms on the drawing: drawing-change.',
+    'document-read `how: calibrations`). Rooms on the drawing: drawing-change.',
   discriminator: 'act',
   variants: {
     set: route(DRAWING_CALIBRATION_CHANGE.set),

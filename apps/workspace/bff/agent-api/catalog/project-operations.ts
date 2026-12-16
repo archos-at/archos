@@ -125,7 +125,7 @@ export const projectCheck = mergeOperations({
     'the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether ' +
     'the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means ' +
     'proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model ' +
-    'call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm.',
+    'call, so call it once, show the proposal, and bin the person’s choice with document-update `act: cleanup`.',
   discriminator: 'check',
   variants: {
     classification: route(CHECK.classification),

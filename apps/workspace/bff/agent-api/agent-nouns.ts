@@ -8,9 +8,7 @@ export const AGENT_NOUNS = [
   'conversation',
   'coverage',
   'cross-project',
-  'deletion',
   'design-system',
-  'diagram',
   'document',
   'drawing',
   'dxf',
@@ -39,12 +37,10 @@ export const AGENT_NOUNS = [
   'release-note',
   'review',
   'saved-search',
-  'session-document',
   'sharing',
   'site',
   'skill',
   'task',
-  'upload-batch',
   'workspace',
 ] as const
 
