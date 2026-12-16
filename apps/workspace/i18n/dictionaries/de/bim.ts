@@ -397,6 +397,11 @@ export const bim: typeof en.bim = {
       east: 'Ost',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'Nordpfeil, geografisch Nord',
+      project: 'Nordpfeil, Projektnord',
+    },
     cube: {
       top: 'Oben',
       north: 'N',

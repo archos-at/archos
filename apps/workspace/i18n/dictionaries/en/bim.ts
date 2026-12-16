@@ -393,6 +393,11 @@ export const bim = {
       east: 'East',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'North arrow, true north',
+      project: 'North arrow, project north',
+    },
     cube: {
       top: 'Top',
       north: 'N',
