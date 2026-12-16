@@ -1539,6 +1539,14 @@ on `internalApiRoute`; on `apiRoute` the walker would demand an operation.
 - an offered operation sits on a product-configuration path without a reason
   in its exposure entry, an `/api/platform` operation is not the `platform`
   domain (or the reverse), or an offered operation's text names a withheld one.
+- a person's route is neither a door value (its operation, or the `op#value`
+  that runs it, is offered to a person's token or a turn, served by a native
+  tool, or on the platform door) nor the person's alone with a reason
+  (`withheld`, or `office: false`); and a route that is the person's alone is
+  offered to no token and no turn, so it is the person's for every agent alike;
+- a path the UI reaches through the `/api/v1` proxy (`PROXY_ROUTES` in
+  `bff/proxy/v1-allowlist.ts`) has no entry with its reason in
+  `PROXIED_BACKEND_PATHS`.
 
 `exposure.config.spec.ts` holds the exposure config itself
 ([below](#the-exposure-config)).
