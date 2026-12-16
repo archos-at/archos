@@ -1650,7 +1650,7 @@ measurement sources, the count rings and the data `execute` reads. A look (`docu
 turn: the BFF keeps the looks spent (`look-budget.ts`) under the turn's answer
 message on a turn credential, or under the person's client per hour on a token,
 sends them with the call, and keeps what the endpoint answers; the endpoint runs
-the look on that budget (6 looks, 2 whole pages, 3 contact sheets) and every
+the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
 answer says how many are left. Each look is in `structuredContent.looks`, which our
 client turns back into the look card. An image the engine
 answers with stays an `image` block, and our agent's client hands it to the model

@@ -4,8 +4,8 @@ import contextvars
 from dataclasses import dataclass
 from typing import Literal
 
-MAX_IMAGE_VIEWS_PER_TURN = 6
-MAX_OVERVIEW_VIEWS_PER_TURN = 2
+MAX_IMAGE_VIEWS_PER_TURN = 12
+MAX_OVERVIEW_VIEWS_PER_TURN = 4
 MAX_CONTACT_SHEETS_PER_TURN = 3
 PAGES_PER_CONTACT_SHEET = 16
 

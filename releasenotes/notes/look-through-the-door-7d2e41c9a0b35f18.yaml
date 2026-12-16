@@ -4,9 +4,13 @@
 improvements:
   - >
     An AI client you connected, such as Claude or Cursor, now looks at pages
-    under the same rule as ARCHOS: at most six looks, two of them whole pages,
+    under the same rule as ARCHOS: at most twelve looks, four of them whole pages,
     and every answer says how many are left, counted per hour for that client.
     It can also tile a draft's pages into one contact sheet.
+  - >
+    ARCHOS may now look at twice as many pages in one answer: twelve looks,
+    four of them whole pages (it was six, two of them whole pages), so it can
+    read a whole sheet and then several details on two or three plans.
 operators:
   - >
     ARCHOS's own look now runs through the same MCP operation as every

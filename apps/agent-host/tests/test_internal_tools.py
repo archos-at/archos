@@ -557,7 +557,7 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
 
     assert response.status_code == 200
-    assert seen == [True, "1 look left this turn (0 of them whole pages, 1 contact sheet)."]
+    assert seen == [True, "7 looks left this turn (2 of them whole pages, 3 contact sheets)."]
     assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
 
 
@@ -573,12 +573,12 @@ def test_a_spent_budget_refuses_the_look_whoever_calls(
         return "a page"
 
     monkeypatch.setattr(fake_function, "ainvoke", look)
-    spent = {"looks": 6, "pages": 2, "sheets": 0, "regions": 4}
+    spent = {"looks": 12, "pages": 4, "sheets": 0, "regions": 8}
 
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
 
     assert seen == [False]
-    assert response.json()["look_budget"]["looks"] == 6
+    assert response.json()["look_budget"]["looks"] == 12
 
 
 def test_a_read_the_door_does_not_count_answers_no_look_budget(client: TestClient, fake_function: _FakeFunction):
