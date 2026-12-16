@@ -6884,6 +6884,10 @@
     "de": "Die Rechercheschritte hinter einer Antwort kosten jetzt weniger und dauern kürzer. Die Antwort selbst ändert sich nicht."
   },
   {
+    "en": "The right-click menu in the model viewer keeps a small gap to the window edge instead of sitting flush on it.",
+    "de": "Das Kontextmenü im Modellviewer hält einen kleinen Abstand zum Fensterrand, statt bündig daran anzuliegen."
+  },
+  {
     "en": "The room list from \"Detect rooms\" opens below the measuring bar instead of covering its scale and close buttons.",
     "de": "Die Raumliste aus „Räume erkennen“ öffnet sich unterhalb der Messleiste, statt deren Skala und Schaltflächen zum Schließen zu verdecken."
   },
