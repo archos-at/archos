@@ -1318,7 +1318,9 @@ agent already reads (`files_eval.arm_overrides`): `semantic` unbinds every listi
 reading and literal tool (`list_files`, `read_passage`, and ADR-0133's `ls`, `glob`,
 `grep`, `read_file`) and keeps `match=meaning`; `grep` drops the round-0 prefetch
 (`prefetch: false` on the agent) and keeps the literal modes (`match_modes` on
-`knowledge_search`), or unbinds `knowledge_search` once `grep` is a configured tool;
+`knowledge_search`), or unbinds `knowledge_search` once `grep` is a configured tool
+(from the agent's tools, and from the pinned `ops` group through its `exclude`, since
+our agent's `knowledge_search` is that group's pinned `knowledge-search`);
 `hybrid` is production. Both knobs are eval-only and default to today's behaviour.
 `search`, `navigate` and `both` are the arms' earlier names and still work. Run with
 `--runs 3`, as the judge rows are noisy.
