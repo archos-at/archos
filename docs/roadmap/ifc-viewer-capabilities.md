@@ -39,6 +39,7 @@ knowing what is *there*.
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
 | grid axes on the Grundriss and in 3D | `GeometryProcessor.parseGridAxes`, `setLineOverlay('grid')`, `raycastScene` | `plan-axes.ts`, `plan-axes.tsx`, `use-ifc-viewer-axes.ts` |
+| axis spacings on the Grundriss | the parsed grid axes, `pixelsPerMetre` of the camera frame | `axisSpacings` in `plan-axes.ts`, `plan-axes.tsx` |
 | storey levels and axes on the elevations | `Camera.projectToScreen`, `getModelBounds` | `elevation-marks.ts`, `elevation-marks.tsx` |
 | walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |

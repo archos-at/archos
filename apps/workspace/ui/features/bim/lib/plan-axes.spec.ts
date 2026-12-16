@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { axesInRenderFrame, axisSegments, hasGrid, hiddenBehind, visibleSegment } from './plan-axes'
+import { axisSpacings, axesInRenderFrame, axisSegments, hasGrid, hiddenBehind, visibleSegment } from './plan-axes'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -55,5 +55,20 @@ describe('hiddenBehind', () => {
 describe('axisSegments', () => {
   it('lists each axis as one line segment for the renderer', () => {
     expect(Array.from(axisSegments([{ tag: '1', start: { x: 0, y: 0, z: 1 }, end: { x: 2, y: 0, z: 1 } }]))).toEqual([0, 0, 1, 2, 0, 1])
+  })
+})
+
+describe('axisSpacings', () => {
+  const axis = (tag: string, x1: number, z1: number, x2: number, z2: number) => ({ tag, start: { x: x1, y: 0, z: z1 }, end: { x: x2, y: 0, z: z2 } })
+
+  it('measures neighbouring parallel axes in order, whichever way each was drawn', () => {
+    const spacings = axisSpacings([axis('3', 9.5, -1, 9.5, 8), axis('1', 0, -1, 0, 8), axis('2', 4.2, 8, 4.2, -1), axis('A', -1, 0, 11, 0)])
+    expect(spacings.map((s) => Number(s.metres.toFixed(2)))).toEqual([4.2, 5.3])
+    expect(spacings[0]!.at).toEqual({ x: 2.1, y: 0, z: -1 })
+    expect(spacings[0]!.inward.z).toBeGreaterThan(spacings[0]!.at.z)
+  })
+
+  it('leaves a lone axis and two coinciding ones without a dimension', () => {
+    expect(axisSpacings([axis('A', 0, 0, 10, 0), axis('1', 0, 0, 0, 5), axis('1a', 0, 0, 0, 5)])).toEqual([])
   })
 })
