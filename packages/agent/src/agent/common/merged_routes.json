@@ -1,6 +1,24 @@
 {
   "comment": "Written by apps/workspace/bff/agent-api/merged-routes-fixture.spec.ts from MERGED_OPERATIONS. Read by agent/common/merged_routes.py. Regenerate with `task generate`.",
   "operations": {
+    "access-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "member-add": "project-member-add",
+        "member-remove": "project-member-remove",
+        "grant": "sharing-grant-add",
+        "grant-change": "sharing-grant-update",
+        "revoke": "sharing-grant-revoke",
+        "visibility": "sharing-visibility-set",
+        "folder-access": "project-folder-access-set",
+        "role-create": "organization-role-create",
+        "role-update": "organization-role-update",
+        "role-delete": "organization-role-delete",
+        "guest-invite": "review-guest-invite",
+        "guest-revoke": "review-guest-link-revoke"
+      }
+    },
     "agent-ask": {
       "discriminator": "act",
       "defaultValue": "ask",
@@ -73,6 +91,23 @@
         "list": "bim-model-list",
         "one": "bim-model-get",
         "source": "bim-model-source-get"
+      }
+    },
+    "control-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "hold-release": "hold-release",
+        "quarantine-allow": "document-quarantine-allow",
+        "quarantine-decide": "quarantine-decide",
+        "thread-follow": "mail-thread-follow",
+        "zdr": "organization-zdr-set",
+        "upload-screening": "organization-upload-screening-set",
+        "project-upload-screening": "project-upload-screening-set",
+        "confidential-release": "organization-confidential-release-set",
+        "deleted-folder-content": "organization-deleted-folder-content-set",
+        "download-log-retention": "organization-download-log-retention-set",
+        "web-search": "organization-web-search-set"
       }
     },
     "conversation-change": {
@@ -617,6 +652,18 @@
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
+      }
+    },
+    "organization-secret-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "list": "organization-llm-credential-list",
+        "create": "organization-llm-credential-create",
+        "verify": "organization-llm-credential-verify",
+        "revoke": "organization-llm-credential-revoke",
+        "provider-mode": "organization-llm-provider-mode-set",
+        "audit-portal-link": "organization-audit-portal-link-create"
       }
     },
     "organization-settings-get": {
