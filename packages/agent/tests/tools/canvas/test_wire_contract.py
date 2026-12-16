@@ -89,7 +89,7 @@ MARK_VIEW = {
 def door(monkeypatch) -> list[tuple[str, dict]]:
     asked: list[tuple[str, dict]] = []
     answers = {
-        "annotation-list": ToolResult(text="", structured={"annotations": [MARK_VIEW], "canAnnotate": True}),
+        "issue-get": ToolResult(text="", structured={"annotations": [MARK_VIEW], "canAnnotate": True}),
         "document-get": ToolResult(
             text="", structured={"document": {"id": DOCUMENT, "filename": "Grundriss_EG.pdf", "projectId": "p1"}}
         ),
@@ -106,7 +106,10 @@ def door(monkeypatch) -> list[tuple[str, dict]]:
 async def test_the_marks_are_read_through_the_document_s_own_operations(door) -> None:
     listing = await canvas_calls.fetch_listing(DOCUMENT)
 
-    assert door == [("annotation-list", {"params": {"id": DOCUMENT}}), ("document-get", {"params": {"id": DOCUMENT}})]
+    assert door == [
+        ("issue-get", {"view": "list", "params": {"id": DOCUMENT}}),
+        ("document-get", {"params": {"id": DOCUMENT}}),
+    ]
     assert listing["documentName"] == "Grundriss_EG.pdf"
     assert listing["documentShelf"] == "project" and listing["documentProjectId"] == "p1"
     [mark] = listing["annotations"]

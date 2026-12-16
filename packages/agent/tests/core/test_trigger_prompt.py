@@ -47,7 +47,7 @@ def test_it_says_who_what_and_where_to_answer():
 
     assert "Anna Weber mentioned you in the thread of an Anmerkung" in block
     assert "`reply-7`" in block
-    assert "`call_operation` `annotation-reply-create`" in block and '"annotationId": "a-1"' in block
+    assert "`call_operation` `issue-comment-change`" in block and '"annotationId": "a-1"' in block
     assert "do not wait" in block
 
 
@@ -55,7 +55,7 @@ def test_without_the_canvas_it_answers_in_the_reply_and_still_does_not_wait():
     block = trigger_block(_state(trigger=TurnTrigger(kind="assigned", event_id="as-1")), [])
 
     assert "assigned an Anmerkung to you" in block
-    assert "reply-create" not in block
+    assert "issue-comment-change" not in block
     assert "do not wait" in block
 
 
@@ -111,7 +111,7 @@ def test_a_question_from_a_connected_agent_names_the_door_and_answers_in_the_rep
 
     assert "Anna Weber asked you through a connected agent" in block
     assert "`ask-1`" in block
-    assert "reply-create" not in block
+    assert "issue-comment-change" not in block
     assert "do not wait" in block
 
 

@@ -56,12 +56,12 @@ DESCRIPTIONS = {
         "assignee, due date, replies; open and proposed first, beyond 100 only a count. Read it before a protocol "
         "and before annotation_create, so nothing is marked twice, and before acting on one with call_operation "
         "(`params.annotationId`: number or id; `params.id`: the document, or leave it out). These apply at once, "
-        "so make only the change asked for: `annotation-reply-create` answers in its thread (`body.body` short, "
-        "readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per mark "
-        "starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `annotation-update` changes "
-        "status, assignee, due date, kind or text, `body.note` one sentence posted as your reply; "
-        "`annotation-delete` removes a mark the person set or took over; a proposal of yours is dismissed with "
-        f"`annotation-update` status `dismissed`. {_DOCUMENT}"
+        "so make only the change asked for: `issue-comment-change` `act: add` answers in its thread (`body.body` "
+        "short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per "
+        "mark starting „In <Fassung> behoben:“ or „Weiterhin offen:“, status unchanged); `issue-change` "
+        "`act: update` changes status, assignee, due date, kind or text, `body.note` one sentence posted as your "
+        "reply; `issue-change` `act: delete` removes a mark the person set or took over; a proposal of yours is "
+        f"dismissed with `issue-change` `act: update` status `dismissed`. {_DOCUMENT}"
     ),
 }
 

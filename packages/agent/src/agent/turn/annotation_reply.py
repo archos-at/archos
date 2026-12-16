@@ -9,6 +9,7 @@ from dataclasses import field
 from typing import Any
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import as_merged_call
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.observability.langfuse_scores import emit_scores
@@ -116,14 +117,16 @@ def fallback_reply_request(
     body = thread_text(finished.result.text)
     if not body:
         return None
-    return {
-        "name": REPLY_OPERATION,
-        "input": {
-            "params": {"id": record.document_id.strip(), "annotationId": record.annotation_id.strip()},
-            "body": {"body": body},
-            "idempotencyKey": f"{answer_message_id}:thread-reply",
-        },
-    }
+    return as_merged_call(
+        {
+            "name": REPLY_OPERATION,
+            "input": {
+                "params": {"id": record.document_id.strip(), "annotationId": record.annotation_id.strip()},
+                "body": {"body": body},
+                "idempotencyKey": f"{answer_message_id}:thread-reply",
+            },
+        }
+    )
 
 
 async def post_fallback_reply(

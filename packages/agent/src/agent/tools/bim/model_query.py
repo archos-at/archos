@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from typing import Any
 from typing import NoReturn
 
+from agent.common.merged_routes import merged_call
 from agent.project_context import get_project_id_from_context
 from agent.tools.bim import model_select
 from agent.tools.bim.failures import NO_PROJECT_TEXT
@@ -119,7 +120,7 @@ async def _project_models(op: str, project_id: str) -> list[dict[str, Any]]:
     from agent.tools.workspace.register import read_operation_result
 
     try:
-        listed = await read_operation_result(BIM_MODEL_LIST, {"params": {"id": project_id}})
+        listed = await read_operation_result(*merged_call(BIM_MODEL_LIST, {"params": {"id": project_id}}))
     except WorkspaceError as exc:
         logger.warning("bim_model_query could not list the models: %s", exc)
         listed = None

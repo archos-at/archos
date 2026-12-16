@@ -550,7 +550,7 @@ class TestAFiledDraftAPersonChanged:
 
         answer = await run.execute(RUNNER, 'fs.readFile("/workspace/Raumbuch.xlsx")')
 
-        assert seen == [("document-version-list", "doc-1")]
+        assert seen == [("document-version-get", "doc-1")]
         assert f"note: {DRAFT_ROOT}Raumbuch.xlsx was changed in the project by a person since it was filed" in answer
         assert "(now Fassung 3)" in answer
 

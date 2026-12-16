@@ -11,6 +11,7 @@ from typing import Literal
 from agent import project_context
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import merged_call
 from agent.observability.retrieval_trace import emit_step_span
 from agent.tools.workspace.client import CALL_OPERATION
 from agent.tools.workspace.client import WorkspaceError
@@ -99,7 +100,8 @@ def post_intake(payload: dict[str, Any], envelope: SignedEnvelope) -> dict[str, 
 
 def operation_body(operation: str, input: dict[str, Any], envelope: SignedEnvelope) -> dict[str, Any]:
     try:
-        result = call_tool_result(CALL_OPERATION, {"name": operation, "input": input}, envelope)
+        name, sent = merged_call(operation, input)
+        result = call_tool_result(CALL_OPERATION, {"name": name, "input": sent}, envelope)
     except WorkspaceError as exc:
         raise IntakeRequestError("the intake route could not be reached", status=exc.status) from exc
     if result.is_error:

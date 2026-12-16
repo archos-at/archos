@@ -144,7 +144,7 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
     assert description == describe(law_source(xa.FALLBACK_SOURCE))
     described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
     assert described == list(arguments), "the description says what each argument takes"
-    assert "project-base-get" in description
+    assert "`project-get` `view: base`" in description
     assert "old version" in output and "new version" not in output
 
 

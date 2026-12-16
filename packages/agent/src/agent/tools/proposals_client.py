@@ -7,6 +7,7 @@ from typing import Literal
 
 from agent import project_context
 from agent.cards.registry import CardRegistry
+from agent.common.merged_routes import merged_call
 from agent.observability.retrieval_trace import emit_step_span
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ async def create_proposal(kind: ProposalKind, payload: dict[str, Any], *, card_i
     observed = {"kind": kind, "card_index": card_index}
     body = proposal_request(kind, payload, card_index=card_index)
     try:
-        result = await read_operation_result(PROPOSAL_CREATE, {"body": body})
+        result = await read_operation_result(*merged_call(PROPOSAL_CREATE, {"body": body}))
     except WorkspaceError as exc:
         logger.warning("Proposal (%s) not stored, card keeps its old path: %s", kind, exc)
         emit_step_span(

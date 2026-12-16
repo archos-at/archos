@@ -6,6 +6,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from agent.common.merged_routes import as_route_call
+
 PROPOSAL_CREATE = "proposal-create"
 ANNOTATION_LIST = "annotation-list"
 DOCUMENT_GET = "document-get"
@@ -19,10 +21,10 @@ MCP_PATH = "/api/mcp"
 def operation_called(body: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     params = body.get("params") if isinstance(body.get("params"), dict) else {}
     arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-    name = arguments.get("name") if params.get("name") == "call-operation" else None
-    if not isinstance(name, str):
+    if params.get("name") != "call-operation" or not isinstance(arguments.get("name"), str):
         return None
-    return name, arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
+    route = as_route_call(arguments)
+    return route["name"], route["input"] if isinstance(route.get("input"), dict) else {}
 
 
 def door_result(body: dict[str, Any], status: int, found: dict[str, Any]) -> dict[str, Any]:

@@ -6,6 +6,7 @@ from typing import Any
 
 from agent import project_context
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import merged_call
 from agent.common.source_kinds import PERSONAL_SHELF_COLLECTION_PREFIX
 from agent.knowledge.base import SESSION_COLLECTION_PREFIX
 from agent.observability.langfuse_trace_attributes import add_trace_tag
@@ -48,14 +49,14 @@ ANNOTATION_GONE = (
 CONFLICT = "Someone has just changed the annotations. Re-read them with `annotation_list` before you continue."
 DELETE_FORBIDDEN = (
     "Not possible: The person can delete only annotations they set themselves, and only if they may change "
-    "this document. Tell them so; resolving (`annotation-update` with `status` `resolved`, through "
+    "this document. Tell them so; resolving (`issue-change` `act: update` with `status` `resolved`, through "
     "`call_operation`) works if they want it."
 )
 DELETE_KEPT_REASONS = frozenset({"mark-discussed", "mark-carried"})
 DELETE_KEPT = (
     "Not deleted: Others have replied in this annotation's thread, or it was carried over between documents. "
     "It stays so that its thread and its number are kept. Tell the person so; resolving "
-    "(`annotation-update` with `status` `resolved`, through `call_operation`) works if they want it."
+    "(`issue-change` `act: update` with `status` `resolved`, through `call_operation`) works if they want it."
 )
 ASSIGNEE_UNCLEAR = (
     "Unclear who is meant ({detail}). Ask the person whom they mean, then use the full name; nothing was changed."
@@ -198,7 +199,7 @@ async def fetch_listing(document_id: str) -> dict[str, Any]:
 
     named = {"params": {"id": document_id}}
     try:
-        listed = await read_operation_result(ANNOTATION_LIST, named)
+        listed = await read_operation_result(*merged_call(ANNOTATION_LIST, named))
         if listed is None:
             raise Refused(NO_ENVELOPE, "no_envelope")
         if listed.is_error:

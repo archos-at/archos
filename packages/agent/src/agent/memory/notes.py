@@ -8,6 +8,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import merged_call
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
 from agent.knowledge.project_memory import VALID_CONFIDENCES
 from agent.knowledge.project_memory import VALID_KINDS
@@ -92,9 +93,10 @@ def project_note_body(
 
 
 def _call(envelope: SignedEnvelope, name: str, operation_input: dict[str, Any]) -> dict[str, Any]:
+    operation, sent = merged_call(name, operation_input)
     result = call_tool_result(
         CALL_OPERATION,
-        {"name": name, "input": operation_input},
+        {"name": operation, "input": sent},
         envelope,
         answer_message_id=turn_answer_message(),
     )

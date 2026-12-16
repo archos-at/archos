@@ -26,7 +26,7 @@ def _as_of_lines(trace: LookupTrace) -> list[str]:
     return [
         f"Asked for the version in force on {trace.as_of}: no RIS version document of that day was found "
         f"({trace.versions_dropped} hit(s) were versions of other days). Today's text is not given in its place; "
-        "say the version of that day is not held, or call base-knowledge-edition-as-of for the edition."
+        "say the version of that day is not held, or call `knowledge-get` `view: edition-as-of` for the edition."
     ]
 
 

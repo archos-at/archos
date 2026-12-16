@@ -54,7 +54,7 @@ async def _call(name: str, body: dict[str, Any], **given: Any) -> str:
 
 
 async def _note(scope: str, body: dict[str, Any], **given: Any) -> str:
-    return await _call("memory-note-create", {"scope": scope, **body}, **given)
+    return await _call("memory-change", {"scope": scope, **body}, act="create", **given)
 
 
 def _patch_scope(monkeypatch, scope):
@@ -96,14 +96,15 @@ class TestProjectNote:
             pm.end_turn_memory_log(token)
 
         (sent,) = door.calls
-        assert sent["name"] == "memory-note-create"
+        assert sent["name"] == "memory-change"
         assert sent["input"] == {
+            "act": "create",
             "body": {
                 "scope": "project",
                 "projectId": "p1",
                 **_NOTE,
                 "supersedesContent": "The roof load is 1 kN/m2.",
-            }
+            },
         }
         assert result == (
             "Recorded derived_fact in project memory, replacing the earlier note where it still matched; "
@@ -200,7 +201,7 @@ class TestRestriction:
 
         (sent,) = door.calls
         assert (sent["name"], sent["input"]["body"]["scope"], sent["input"]["body"]["projectId"]) == (
-            "memory-note-create",
+            "memory-change",
             "project",
             "p1",
         )
@@ -245,7 +246,7 @@ class TestOrganizationNoteTheDeploymentHolds:
         result = await _note("organization", {**note, "supersedesContent": "Das Büro plant in Rohbaumaßen."})
 
         _written, proposed = door.calls
-        assert proposed["name"] == "proposal-create"
+        assert (proposed["name"], proposed["input"]["act"]) == ("proposal-change", "create")
         body = proposed["input"]["body"]
         schema = json.loads(_PROPOSALS_SCHEMA.read_text(encoding="utf-8"))
         contract = {**schema["$defs"]["CreateProposalRequest"], "$defs": schema["$defs"]}
@@ -272,7 +273,8 @@ class TestPersonalNote:
         finally:
             pm.end_turn_memory_log(token)
         assert door.calls[0]["input"] == {
-            "body": {"scope": "personal", "kind": "preference", "content": "Maße in cm.", "topic": "Maße"}
+            "act": "create",
+            "body": {"scope": "personal", "kind": "preference", "content": "Maße in cm.", "topic": "Maße"},
         }
         assert result == "Recorded preference in personal memory; only this person can read it."
 
@@ -304,7 +306,10 @@ class TestScope:
     async def test_a_personal_note_drops_what_only_shared_notes_carry(self, door):
         await _note("personal", {"kind": "preference", "content": "Kurz.", "confidence": "high", "projectId": "p1"})
 
-        assert door.calls[0]["input"] == {"body": {"scope": "personal", "kind": "preference", "content": "Kurz."}}
+        assert door.calls[0]["input"] == {
+            "act": "create",
+            "body": {"scope": "personal", "kind": "preference", "content": "Kurz."},
+        }
 
     async def test_the_presenter_key_never_reaches_the_door(self, door):
         await _note("organization", _NOTE)
@@ -324,13 +329,17 @@ class TestForget:
     async def test_says_what_became_of_the_quoted_note(self, door, answer, said):
         door.answers = [ToolResult(text="ok", structured=answer)]
 
-        assert await _call("personal-memory-forget", {"content": " Maße in m. "}) == said
-        assert door.calls[0]["input"] == {"body": {"content": "Maße in m."}}
+        assert await _call("personal-memory-change", {"content": " Maße in m. "}, act="forget") == said
+        assert door.calls[0] == {
+            "name": "personal-memory-change",
+            "input": {"act": "forget", "body": {"content": "Maße in m."}},
+        }
 
     async def test_an_answer_it_cannot_read_is_never_reported_as_removed(self, door):
         door.answers = [_refused(500, "INTERNAL_ERROR")]
 
-        assert await _call("personal-memory-forget", {"content": "Maße in m."}) == presenting.UNAVAILABLE_RESULT
+        forgot = await _call("personal-memory-change", {"content": "Maße in m."}, act="forget")
+        assert forgot == presenting.UNAVAILABLE_RESULT
 
 
 async def test_no_judge_model_is_built_when_none_is_configured():

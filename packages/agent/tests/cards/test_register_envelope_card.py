@@ -106,7 +106,7 @@ class TestAnOpenTurn:
 
         (body,) = fake.bodies()
         assert _contract_errors(body) == []
-        assert [call["name"] for call in fake.calls()] == ["proposal-create"]
+        assert [(call["name"], call["input"]["act"]) for call in fake.calls()] == [("proposal-change", "create")]
         assert fake.requests[0].get_header("X-answer-message-id") == answer_message_id(CONVERSATION, USER_MESSAGE)
         assert body == {
             "kind": "project_profile",
