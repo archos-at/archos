@@ -28,6 +28,7 @@ import { projectProtocolQuerySchema } from '@/lib/annotations/project-types'
 import { annotationRecheckBodySchema } from '@/lib/annotations/recheck-wire'
 import { setAsideRequestSchema } from '@/lib/annotations/set-aside-wire'
 import type { AgentOperation } from '../operation'
+import { uploadBodySchemaWith } from '../upload-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { listCalibrationsQuerySchema } from '@/lib/drawing-calibrations/list-wire'
 import { setCalibrationRequestSchema } from '@/lib/drawing-calibrations/wire'
@@ -132,6 +133,23 @@ export const reviewOperations = [
     params: versionParams,
     body: replaceContentRequestSchema,
     load: () => import('@/app/api/documents/[id]/versions/[versionId]/content/route'),
+  },
+  {
+    name: 'document-version-file-replace',
+    domain: 'review',
+    summary: 'Replace the file of a draft version',
+    description:
+      'Replaces the file of a draft that is not text (a PDF, a drawing, an image) with `files[0]` of the same kind, over ' +
+      '`fields.ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the ' +
+      'person files or submits it.',
+    method: 'POST',
+    path: '/api/documents/[id]/versions/[versionId]/file',
+    params: versionParams,
+    body: uploadBodySchemaWith({
+      ifMatch: z.string().min(1).describe('The draft’s `contentHash`, from document-version-get `view: one`.'),
+    }),
+    bodyEncoding: 'multipart',
+    load: () => import('@/app/api/documents/[id]/versions/[versionId]/file/route'),
   },
   {
     name: 'document-version-diff',

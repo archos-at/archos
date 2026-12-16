@@ -108,7 +108,11 @@ when an offered operation sits on a product-configuration path
 (`/api/organization/settings`, `/model-config`, `/llm-credentials`,
 `/web-search`, `/upload-screening`, `/api/platform/…` and the rest of
 `CONFIG_PATH_PREFIXES`) without a `reason` in its exposure entry, and when an
-offered operation's text names a withheld one.
+offered operation's text names a withheld one. It fails a route whose
+operation is neither offered to some agent (as itself or as the `op#value` that
+runs it) nor the person's alone with a reason (`withheld`, or `office: false`),
+and a path the UI reaches through the `/api/v1` proxy without its reason in
+`PROXIED_BACKEND_PATHS`.
 
 `exposure.config.ts` does not compile without an entry for every operation, and
 `exposure.config.spec.ts` fails an entry with no reason where one is due, a

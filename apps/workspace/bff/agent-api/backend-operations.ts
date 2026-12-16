@@ -18,7 +18,8 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
-import type { Credential } from './exposure'
+import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
+import type { KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import type { SignedTurn } from './principal'
 
 export type { OperationResult }
@@ -45,6 +46,8 @@ export interface BackendOperation {
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
   readonly doorArguments?: readonly string[]
+  readonly readsKnowledgeContext?: true
+  readonly answersWithSources?: true
 }
 
 interface FixtureTool {
@@ -67,6 +70,8 @@ interface Entry {
   readonly statedKinds?: readonly string[]
   readonly chatOnlyArguments?: readonly string[]
   readonly doorArguments?: Readonly<Record<string, unknown>>
+  readonly readsKnowledgeContext?: true
+  readonly answersWithSources?: true
 }
 
 const ENTRIES = [
@@ -238,15 +243,25 @@ const ENTRIES = [
     description:
       'Answers a legal question with the provisions themselves, from the official law database of the site’s country: ' +
       'statutes (building codes among them), court decisions, and a guideline a law makes binding, for its binding force; ' +
-      'a guideline’s content and the office’s documents are knowledge-search’s. One call finds the law, reads at most two ' +
-      'documents and cuts out the provisions. `question`: as the person means it, in the law’s language, not search terms. ' +
-      '`jurisdiction`: the state or province, if named. `instrument`: a law’s name or a section citation (up to six a call), ' +
-      'a document number or a source URL. `application`: only for case law, gazettes, drafts or decrees. `as_of`: ' +
-      'YYYY-MM-DD, the version in force that day; today or later reads today’s text; a past day with no version is a miss. ' +
-      'Returns numbered passages: source, type, clause, a Citation key to quote verbatim, text; a miss says what was searched ' +
-      'and how to retry.',
+      'a guideline’s content and the office’s own documents are searched in the knowledge base, not here. ' +
+      'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
+      'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
+      '`question`: as the person means it, in the law’s language, not search terms. ' +
+      '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
+      'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
+      'in verbatim. `jurisdiction`: the state or province; omitted, it comes from ' +
+      '`instrument`, the question, then the site, and the answer says which. `as_of`: YYYY-MM-DD, the version ' +
+      'in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that ' +
+      'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
+      'database’s collection id, which a miss names when it is the retry. ' +
+      'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
+      'the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, ' +
+      'versionDate, url). A miss says what was searched, which state was assumed and from where, what matched but was ' +
+      'not read, and one concrete retry: make that retry once, not a variation of the same call.',
     needsProject: false,
     openWorld: true,
+    readsKnowledgeContext: true,
+    answersWithSources: true,
   },
 ] as const satisfies readonly Entry[]
 
@@ -372,6 +387,8 @@ function build(entry: Entry): BackendOperation {
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
     ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
+    ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
+    ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
   }
 }
 
@@ -459,7 +476,7 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; credential?: Credential; turn?: ForwardedTurn; traceparent?: string }
+  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -490,12 +507,15 @@ export async function callBackendOperation(
   if (!secret) return refusal(503, 'backend_not_configured', 'The BFF cannot sign a request to the backend')
 
   const tenant = { organizationId: session.organizationId, userId: session.userId }
-  let envelope: Record<string, string>
+  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext }
   try {
-    envelope = await withTenant(tenant, async () => {
+    signed = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
-      if (turn) return forwardedHeaders(turn.signed)
-      return signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+      const envelope = turn
+        ? forwardedHeaders(turn.signed)
+        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+      if (!op.readsKnowledgeContext) return { envelope }
+      return { envelope, knowledgeContext: await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation') }
     })
   } catch (error) {
     if (error instanceof TurnBudgetExhaustedError)
@@ -516,13 +536,14 @@ export async function callBackendOperation(
       headers: {
         'content-type': 'application/json',
         ...(options.traceparent ? { traceparent: options.traceparent } : {}),
-        ...envelope,
+        ...signed.envelope,
         ...tokenHeaders,
       },
       body: JSON.stringify({
         arguments: toolArguments,
         door_operation: op.name,
         ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
+        ...(signed.knowledgeContext ? { knowledge_context: signed.knowledgeContext } : {}),
       }),
       cache: 'no-store',
       redirect: 'error',
@@ -530,7 +551,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: options.credential === 'turn' ? body : withDoorText(op, given, body) }
+      ? { status: response.status, ok: true, body: withDoorText(op, given, body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

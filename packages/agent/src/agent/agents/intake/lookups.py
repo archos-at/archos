@@ -19,7 +19,6 @@ INTAKE_LOOKUPS: dict[str, str] = {
 
 NATIVE_LOOKUPS: dict[str, str] = {
     "knowledge_search": "knowledge-search",
-    "law_lookup": "law-lookup",
 }
 
 MAX_RESULT_CHARS = 12_000

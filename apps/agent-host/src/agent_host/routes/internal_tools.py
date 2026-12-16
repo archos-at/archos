@@ -17,6 +17,10 @@ from pydantic_core import to_jsonable_python
 
 from agent.common.backend_tools import is_backend_read_tool
 from agent.common.backend_tools import reading_only
+from agent.common.door_sources import SOURCES_KEY
+from agent.common.door_sources import door_sources
+from agent.common.grounding_block import capturing_grounding_blocks
+from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import strip_trace_lanes
 from agent.common.turn_decision import DECISION_HEADER
 from agent.common.turn_decision import SIGNATURE_HEADER
@@ -54,6 +58,7 @@ class ToolCall(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     stated_kinds: list[str] = Field(default_factory=list, max_length=8)
     door_operation: str | None = Field(default=None, max_length=80)
+    knowledge_context: dict[str, Any] | None = None
 
 
 def _verified_context(request: Request) -> RequestContext:
@@ -158,6 +163,28 @@ def _stated(kinds: list[str]) -> Iterator[None]:
         yield
 
 
+@contextmanager
+def _knowing(knowledge_context: dict[str, Any] | None) -> Iterator[None]:
+    if knowledge_context is None:
+        yield
+        return
+    from agent.common.knowledge_context import get_turn_knowledge_context
+    from agent.common.knowledge_context import parse_knowledge_context
+    from agent.common.knowledge_context import set_turn_knowledge_context
+
+    before = get_turn_knowledge_context()
+    set_turn_knowledge_context(parse_knowledge_context(knowledge_context))
+    try:
+        yield
+    finally:
+        set_turn_knowledge_context(before)
+
+
+def _sources(result: Any) -> list[dict[str, Any]]:
+    block = get_grounding_block(result) if isinstance(result, str) else None
+    return door_sources(block.hits) if block is not None else []
+
+
 def _wire(result: Any) -> Any:
     if isinstance(result, str):
         return strip_trace_lanes(result)
@@ -224,12 +251,15 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         _turn_headers(request, context),
         _turn_decision(decision, context),
         _stated(call.stated_kinds),
+        _knowing(call.knowledge_context),
         _metered_call(),
         reading_only(),
+        capturing_grounding_blocks(),
     ):
         try:
             result = await function.ainvoke(arguments)
         except Exception as exc:
             logger.exception("Read tool %s failed for user %s", name, context.user_id)
             raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
-    return {"tool": name, "result": _wire(result)}
+        sources = _sources(result)
+    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources}

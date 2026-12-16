@@ -17,7 +17,7 @@ export const POST = apiRoute<Params>(
     return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
-    authz: { enforcedBy: 'replaceDraftFile -> replaceVersionFile(replace_file) -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit)' },
+    authz: { enforcedBy: 'replaceDraftFile -> replaceVersionFile(replace_file) -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit); an agent writes as draftWriter says, the in-product agent only into a draft it made in its chat' },
     limits: { rule: DOCUMENT_UPLOAD_LIMIT },
   }
 )

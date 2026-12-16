@@ -4252,6 +4252,10 @@
     "de": "Interaktive Ansichten, die ARCHOS im Chat erstellt, verwenden das neueste Icon-Set, sodass darin auch neuere Icons verfügbar sind."
   },
   {
+    "en": "It also reads the law sources your office is entitled to, as ARCHOS does, and its description says how to ask and how to retry once after a miss.",
+    "de": "Es liest außerdem wie ARCHOS die Rechtsquellen, auf die Ihr Büro zugriffsberechtigt ist. In der Beschreibung erfahren Sie, wie Sie Fragen stellen und nach einem erfolglosen Versuch einmal erneut suchen."
+  },
+  {
     "en": "Jobs and Skills now sit together in one Automation section, as two tabs instead of two places in the sidebar. Jobs comes first, since a job is the instruction this project runs on a timer, and Skills is one click away.",
     "de": "Jobs und Skills liegen jetzt gemeinsam im Bereich Automation, als zwei Tabs statt an zwei Stellen in der Seitenleiste. Jobs steht vorn, weil ein Job die Anweisung ist, die dieses Projekt zeitgesteuert ausführt, und Skills ist mit einem Klick erreichbar."
   },
@@ -7858,6 +7862,10 @@
   {
     "en": "When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as part of the title block change instead of listing it as a separate change.",
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
+  },
+  {
+    "en": "When an AI client you connected, such as Claude or Cursor, looks up a provision of the law, it now gets each passage also as a record: the law, the section, the version date and the link to the official source, so it can cite the provision exactly.",
+    "de": "Wenn ein von Ihnen angebundener AI-Client wie Claude oder Cursor eine Gesetzesbestimmung nachschlägt, erhält er jede Passage jetzt auch als Datensatz mit dem Gesetz, dem Paragraphen, dem Versionsdatum und dem Link zur offiziellen Quelle, damit er die Bestimmung exakt zitieren kann."
   },
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",

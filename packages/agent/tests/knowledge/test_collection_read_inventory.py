@@ -18,6 +18,10 @@ UNDECLARED: dict[str, tuple[str, str]] = {
     "ris_catalog_lookup": ("external", "the RIS catalog"),
     "ris_fetch_document": ("external", "the Austrian legal information system"),
     "ris_lookup": ("external", "the Austrian legal information system"),
+    "law_lookup": (
+        "external",
+        "a public law source, read through its source record; the chat reads it through law-lookup",
+    ),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
     "project_intake_agent": (

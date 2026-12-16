@@ -12,7 +12,7 @@ import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
 import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
-import { agentWritesOf, exposureOf, isRouteOfferedTo, rowOfferedTo } from './exposure'
+import { agentWritesOf, exposureOf, isRouteOfferedTo, pinnedToolName, rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
 import { variantKey } from './variants'
 import { APP_TOOLS } from './catalog/app-views'
@@ -26,6 +26,8 @@ const IN_PRODUCT_ACTOR = 'piloti' as const
 
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
 const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
+
+const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup'])
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure
@@ -158,8 +160,17 @@ describe('the exposure config', () => {
     for (const [name, exposure] of Object.entries(entries)) {
       if (exposure.shortcut && exposure.shortcut !== 'tool') expect(exposure.shortcut, name).toMatch(NATIVE)
     }
-    for (const op of BACKEND_OPERATIONS) {
+    for (const op of BACKEND_OPERATIONS.filter((op) => !MOVED_TO_THE_DOOR.has(op.name))) {
       expect(entry(op.name).shortcut, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
+    }
+  })
+
+  it('serves a backend read that moved through the door (one-client step 4) as a tool our client names after it', () => {
+    for (const name of MOVED_TO_THE_DOOR) {
+      const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
+      expect(entry(name).shortcut, name).toBe('tool')
+      expect(op?.tool, name).toBe(pinnedToolName(name))
+      expect(op?.answersWithSources, name).toBe(true)
     }
   })
 

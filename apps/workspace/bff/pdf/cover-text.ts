@@ -32,13 +32,14 @@ async function firstTextPage(document: PDFDocumentProxy): Promise<string | null>
   return hasText(second) ? second : null
 }
 
-async function readWithin(bytes: Uint8Array, timeoutMs: number): Promise<string | null> {
+type Pdfjs = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
+
+async function readWithin(pdfjs: Pdfjs, bytes: Uint8Array, timeoutMs: number): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const expired = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs)
   })
   const read = (async () => {
-    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const task = pdfjs.getDocument({ data: bytes, verbosity: 0, disableFontFace: true, useSystemFonts: false, enableXfa: false })
     try {
       return await Promise.race([task.promise.then(firstTextPage), expired])
@@ -58,7 +59,8 @@ async function readWithin(bytes: Uint8Array, timeoutMs: number): Promise<string 
 export async function readCoverText(file: Blob, { timeoutMs = COVER_READ_MS }: { timeoutMs?: number } = {}): Promise<string | null> {
   try {
     if ((await file.slice(0, PDF_MAGIC.length).text()) !== PDF_MAGIC) return null
-    return await readWithin(new Uint8Array(await file.arrayBuffer()), timeoutMs)
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    return await readWithin(pdfjs, new Uint8Array(await file.arrayBuffer()), timeoutMs)
   } catch {
     return null
   }
