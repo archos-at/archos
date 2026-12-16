@@ -2395,6 +2395,13 @@
       "when": 1797571400000,
       "tag": "0341_agent_bytes_cleared_as_written",
       "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1797572400000,
+      "tag": "0342_retired_names_in_skills",
+      "breakpoints": true
     }
   ]
 }
