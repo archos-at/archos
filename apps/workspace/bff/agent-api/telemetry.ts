@@ -59,6 +59,8 @@ export function recordOperationCalled(
     status: number
     startedAt: number
     trace?: DoorCallTrace
+    input?: Record<string, unknown>
+    output?: Record<string, unknown>
   },
 ): void {
   const { principal } = ctx
@@ -83,6 +85,8 @@ export function recordOperationCalled(
     protocol: protocolProperties(ctx),
     ...(ctx.protocol?.traceparent ? { traceparent: ctx.protocol.traceparent } : {}),
     ...(call.trace ? { trace: call.trace } : {}),
+    ...(call.input ? { input: call.input } : {}),
+    ...(call.output ? { output: call.output } : {}),
   })
   captureServer({
     event: 'agent_operation_called',

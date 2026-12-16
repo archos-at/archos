@@ -263,7 +263,7 @@ Level `WARNING` for a 4xx, `ERROR` for a 5xx. Tags: `feature:agent-mcp`,
 `org:<id>` with identity attributes on. The session is the conversation when
 The agent made the call, so the call sits beside the turn that asked for it; the
 user only with `TRACE_IDENTITY_ATTRIBUTES=true`. Never the input or the
-answer. No score.
+answer, except `law-lookup`: its observation holds the question and arguments as input and a compact outcome as output (`hits`, `laws` named, and for a miss its first line as `miss`, for a refusal `status` and `reason`), never a passage's text. No score.
 
 The BFF sends its traces (`agent-tool-call`, `source-monitor`, `mail-thread-match`,
 and the `inbound-mail-suggestion` event on a `filing-fit` trace) as OpenTelemetry
@@ -288,7 +288,7 @@ records its `TOOL` observation under the same ids. The route
 under it (`step_trace.observed_step`), with observation metadata `tool`,
 `operation` (the door's name for it), `outcome` (`answered`, `refused` with
 level `WARNING` and `HTTP <status> <code>` as its status message, `failed` with
-level `ERROR`) and `duration_ms`; the decisions the tool asks for
+level `ERROR`) and `duration_ms`; the `tool.law_lookup` span also records the call's arguments as input and the same compact outcome as output (`step_trace.StepRecorder.recorded`); the decisions the tool asks for
 (`decide.passages` and the like) are generations under that span, where they
 used to be root `decision` traces of their own. A call that came without a
 `traceparent` is its own root trace `backend-tool-call`, the same facts as trace metadata.
