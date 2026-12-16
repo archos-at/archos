@@ -4,9 +4,13 @@ import {
   type DoorOperation,
   type MergedOperation,
   OFFICE_SHELF,
+  PERSONAL_SHELF,
+  type ShelfKind,
+  type ShelfRoutes,
   type VariantRoutes,
   isMerged,
   isShelfRoutes,
+  shelvesOf,
 } from './operation'
 
 export interface RoutedCall {
@@ -27,7 +31,7 @@ const EVERY_VALUE: ShownValue = () => true
 export interface VariantOfRoute {
   readonly operation: string
   readonly variant: string
-  readonly shelf?: 'project' | 'office'
+  readonly shelf?: ShelfKind
 }
 
 export function mergeOperations<const N extends string, const V extends Readonly<Record<string, VariantRoutes>>>(
@@ -49,10 +53,7 @@ export function variantsOfRoutes(merged: readonly MergedOperation[]): ReadonlyMa
   for (const op of merged) {
     for (const [variant, routes] of Object.entries(op.variants)) {
       const entries: [AgentOperation, VariantOfRoute][] = isShelfRoutes(routes)
-        ? [
-            [routes.project, { operation: op.name, variant, shelf: 'project' }],
-            [routes.office, { operation: op.name, variant, shelf: 'office' }],
-          ]
+        ? shelvesOf(routes).map(([shelf, route]): [AgentOperation, VariantOfRoute] => [route, { operation: op.name, variant, shelf }])
         : [[routes, { operation: op.name, variant }]]
       for (const [route, of] of entries) {
         if (found.has(route.name)) throw new Error(`${route.name} is a variant of two operations`)
@@ -91,11 +92,20 @@ function targetOf(route: AgentOperation): string {
   return params.length > 0 ? `; it names what it acts on by ${params.join(' and ')}` : ''
 }
 
+function shelfChoices(routes: ShelfRoutes): string {
+  const personal = routes.personal ? `, "${PERSONAL_SHELF}" for the caller’s own shelf` : ''
+  return `"${OFFICE_SHELF}" for the office shelf${personal}, or a project id from project-list`
+}
+
 function shelfRefusal(op: MergedOperation, variant: string): string {
   const which = `${op.name} with ${op.discriminator} ${variant}`
   const routes = op.variants[variant] as VariantRoutes
-  if (isShelfRoutes(routes)) return `${which} needs shelf: "${OFFICE_SHELF}" for the office shelf, or a project id from project-list.`
+  if (isShelfRoutes(routes)) return `${which} needs shelf: ${shelfChoices(routes)}.`
   return `${which} takes no shelf: leave it out${targetOf(routes)}. ${whereInputIs(op, variant)}`
+}
+
+function noPersonalShelf(op: MergedOperation, variant: string, routes: ShelfRoutes): string {
+  return `${op.name} with ${op.discriminator} ${variant} has no "${PERSONAL_SHELF}" shelf: name ${shelfChoices(routes)}.`
 }
 
 function shelfOf(input: OperationInput): string | undefined {
@@ -130,5 +140,9 @@ export function routeCall(
   if (!shelf) return { refusal: shelfRefusal(op, variant) }
   const { id: _id, ...params } = input.params ?? {}
   if (shelf === OFFICE_SHELF) return { op: routes.office, input: routeInput(input, params), variant }
+  if (shelf === PERSONAL_SHELF) {
+    if (!routes.personal) return { refusal: noPersonalShelf(op, variant, routes) }
+    return { op: routes.personal, input: routeInput(input, params), variant }
+  }
   return { op: routes.project, input: routeInput(input, { ...params, id: shelf }), variant }
 }
