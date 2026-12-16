@@ -2536,20 +2536,27 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         ran.append("look")
         return "Tür links, Treppe rechts"
 
-    @tool("annotation_create", description="Propose an Anmerkung.")
-    def mark(target: str) -> str:
-        ran.append(f"mark:{target}")
+    @tool("call_operation", description="Run an operation of the workspace.")
+    def door(name: str, input: dict) -> str:
+        ran.append(f"mark:{input['body']['target']}")
         return "ok"
+
+    def mark(target: str, call_id: str) -> dict:
+        return {
+            "name": "call_operation",
+            "args": {"name": "annotation-create", "input": {"body": {"target": target}}},
+            "id": call_id,
+        }
 
     replies = [
         AIMessage(
             content="",
             tool_calls=[
                 {"name": "look", "args": {"page": 1}, "id": "l1"},
-                {"name": "annotation_create", "args": {"target": "Tür"}, "id": "m1"},
+                mark("Tür", "m1"),
             ],
         ),
-        AIMessage(content="", tool_calls=[{"name": "annotation_create", "args": {"target": "Treppe"}, "id": "m2"}]),
+        AIMessage(content="", tool_calls=[mark("Treppe", "m2")]),
         AIMessage(content="Die Treppe ist markiert."),
     ]
 
@@ -2561,7 +2568,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             return self._reply(list(messages), kwargs)
 
     model = _Deciding(script=replies)
-    agent = DeepChatHarness(deep_chat(model, [look, mark]))
+    agent = DeepChatHarness(deep_chat(model, [look, door]))
 
     async def graph_turn(request, ask):
         with (
