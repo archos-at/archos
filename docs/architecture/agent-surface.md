@@ -731,7 +731,7 @@ own and the page that runs it is the asker's. Regenerate it with
 
 | Layer | What | Where |
 |---|---|---|
-| 1. Atomic operations | One per route method. The layer the rule is checked on | `lib/agent-api/catalog/` |
+| 1. Atomic operations | Every person-facing route method is exactly one variant of one operation ([ADR-0223](../adr/0223-every-route-method-is-one-variant-of-one-agent-operation.md)). The layer the rule is checked on | `lib/agent-api/catalog/` |
 | 2. Task-shaped tools | Where an agent needs more than CRUD: retrieval, IFC, canvas | `packages/agent/src/agent/tools/`, served through the MCP in phase 2 |
 | 3. Workflows and skills | "Brief me on a project"; the office's own skills, found and read by the agent | MCP prompts, `lib/agent-api/door/`; `skill-search` and `skill-get` ([below](#the-offices-skills)) |
 
@@ -1022,8 +1022,27 @@ the project, „ablegen“; never "accept" or "approve", which are Freigabe's),
 is Freigabe's), `rotate` (replace an address, the old one stops at once),
 `follow` / `unfollow` (a standing decision; never "subscribe", which suggests
 notifications only) and `detach` (move a filed message out of its Verlauf;
-never "delete": nothing is unfiled). Pick one of them before inventing another. One operation per route
-method; never two on the same.
+never "delete": nothing is unfiled). Pick one of them before inventing another. Every person-facing route
+method is exactly one variant of one operation, never two (ADR-0223).
+
+#### An operation with variants
+
+Where several route methods are one resource and one verb, they are one operation
+with a discriminator, `view` on a read and `act` on a write, and a variant per value
+(`mergeOperations`, `bff/agent-api/variants.ts`; the first are `folder-list` and
+`folder-change` in `catalog/folder-operations.ts`). A variant is the route
+operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
+`feature` and confirmation flags, and its exposure row is keyed `op#value` in
+`exposure.config.ts`. A pair of project and office-shelf routes is one variant
+picked by `shelf` (a project id, or `office_shelf`). One call runs exactly one
+route; `describe-operation` with `variant` shows one branch; confirmation judges
+the variant the input picks, while the MCP annotation stays worst case; telemetry
+records `operation` and `variant`. A route keeps its own name as its identity
+(OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.
+Add a capability as a variant of an existing operation before you add an
+operation: `agent-catalog-ceiling.spec.ts` holds the office door under
+`AGENT_OPERATION_CEILING`, and every name starts with a noun from `AGENT_NOUNS`.
+The target list: [`agent-catalog-consolidation.md`](../design/agent-catalog-consolidation.md).
 
 The entity is the glossary's word: a `task` is a task definition (standing or
 one-off) and a `task-run` one attempt at it; `job` names only a claim-queue item
@@ -1329,6 +1348,8 @@ on `internalApiRoute`; on `apiRoute` the walker would demand an operation.
 `agent-reachability.spec.ts` walks every `app/api/**/route.ts` and fails when:
 
 - a route method has no operation, no exemption and no baseline entry;
+- a route operation is both offered on its own and a variant, a variant of two
+  operations, or a shelf pair whose two routes disagree on flags or input;
 - the baseline lists a route that is now covered, exempt, or gone (it only
   shrinks);
 - an operation is malformed: a duplicate or badly formed name, a short

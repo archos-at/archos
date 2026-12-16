@@ -91,7 +91,7 @@ see.
 
 - [ ] The route method has an operation, or an exemption with a category and a reason.
 - [ ] The operation has its entry in `exposure.config.ts`: office work, domain knowledge or the agent itself is offered; anything else is `withheld`.
-- [ ] `name` is `<entity>-<verb>`, at most 52 characters, one operation per route method.
+- [ ] `name` is `<entity>-<verb>`, at most 52 characters; the route method is exactly one variant of one operation, and a new capability is a variant of an existing operation where one fits (ADR-0223, `agent-catalog-ceiling.spec.ts`).
 - [ ] The description says when to call it, what comes back, where ids come from, what to call next. It names only operations the same audience is offered (`description-references.spec.ts`).
 - [ ] A GET route writes nothing, not even on first read; creation is its own idempotent write.
 - [ ] `body` and `query` are the route's own schemas, not copies.
@@ -119,7 +119,7 @@ fails a `native:<tool>` the agent does not have.
 
 ## Not sure it deserves a tool
 
-Three layers (ADR-0122): an operation per route method; a hand-written
+Three layers (ADR-0122): every route method one variant of one operation (ADR-0223); a hand-written
 task-shaped tool where an agent needs more than CRUD; a skill that teaches
 composition. If a person can click it, it is layer one, whether or not you think
 an agent would ask for it. Whether the door offers it is the separate question
