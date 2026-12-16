@@ -31,7 +31,7 @@ function otlpValue(value: Exclude<SpanAttribute, null | undefined>): OtlpValue {
   return { arrayValue: { values: value.map((item) => ({ stringValue: item })) } }
 }
 
-const nanos = (ms: number): string => (BigInt(Math.trunc(ms)) * 1_000_000n).toString()
+const nanos = (ms: number): string => (BigInt(Math.trunc(ms)) * BigInt(1_000_000)).toString()
 
 export function otlpTraceRequest(spans: readonly LangfuseSpan[], serviceName = process.env.OTEL_SERVICE_NAME?.trim() || 'workspace') {
   return {
@@ -105,7 +105,7 @@ export async function sendSpans(config: LangfuseApiConfig, what: string, spans: 
   try {
     response = await fetch(`${config.baseUrl}${OTLP_TRACES_PATH}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: basicAuth(config) },
+      headers: { 'content-type': 'application/json', 'x-langfuse-ingestion-version': '4', authorization: basicAuth(config) },
       body: JSON.stringify(otlpTraceRequest(spans)),
       cache: 'no-store',
       redirect: 'error',

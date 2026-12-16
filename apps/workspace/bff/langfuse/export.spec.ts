@@ -58,12 +58,16 @@ describe('the OTLP request', () => {
 })
 
 describe('sendSpans', () => {
-  it('posts to the OTLP endpoint with basic auth and answers true when Langfuse takes them', async () => {
+  it('posts to the OTLP endpoint with basic auth, as v4 ingestion, and answers true when Langfuse takes them', async () => {
     fetchMock.mockImplementation(async () => Response.json({}))
     await expect(sendSpans(config, 'agent-tool-call', [span])).resolves.toBe(true)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('http://langfuse-web:3000/api/public/otel/v1/traces')
-    expect(init.headers).toMatchObject({ 'content-type': 'application/json', authorization: `Basic ${Buffer.from('pk:sk').toString('base64')}` })
+    expect(init.headers).toMatchObject({
+      'content-type': 'application/json',
+      'x-langfuse-ingestion-version': '4',
+      authorization: `Basic ${Buffer.from('pk:sk').toString('base64')}`,
+    })
     expect(console.warn).not.toHaveBeenCalled()
   })
 

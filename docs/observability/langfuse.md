@@ -267,7 +267,8 @@ answer. No score.
 
 The BFF sends its traces (`agent-tool-call`, `source-monitor`, `mail-thread-match`,
 and the `inbound-mail-suggestion` event on a `filing-fit` trace) as OpenTelemetry
-spans, OTLP/JSON, to `/api/public/otel/v1/traces` (`apps/workspace/bff/langfuse/export.ts`,
+spans, OTLP/JSON with `x-langfuse-ingestion-version: 4` as the collector sends (without it Langfuse
+holds direct OTLP data up to ten minutes), to `/api/public/otel/v1/traces` (`apps/workspace/bff/langfuse/export.ts`,
 `sendSpans`, from `apps/workspace/bff/langfuse/tool-call-trace.ts` and its siblings), best-effort
 and never awaited by the call. Its scores (`freshness-lag-days`, `mail-thread-match`)
 still go to `/api/public/ingestion` as `score-create` (`sendIngestion`), the one
