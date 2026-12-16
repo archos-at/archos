@@ -31,6 +31,7 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     description: { type: 'string' },
     annotations: { type: 'object', description: 'The MCP tool annotations: readOnlyHint, destructiveHint, idempotentHint, openWorldHint.' },
     sensitivity: { type: ['string', 'null'], description: 'Why a call needs the person’s confirmation, or null.' },
+    answer: { type: 'string', description: 'The shape of what call-operation answers for it: where the value is, and what a script receives.' },
     inputSchema: {
       type: 'object',
       description: 'JSON Schema of the `input` call-operation takes; an outline of the large fields when layered, or the subtree at `field`.',
@@ -38,7 +39,7 @@ export const DESCRIBE_OUTPUT_SCHEMA = {
     field: { type: 'string', description: 'Set when the request named a field: inputSchema is that part of the input.' },
     layered: { type: 'boolean', description: 'True when inputSchema is an outline: each large field names its own describe-operation call.' },
   },
-  required: ['name', 'domain', 'summary', 'description', 'annotations', 'sensitivity', 'inputSchema'],
+  required: ['name', 'domain', 'summary', 'description', 'annotations', 'sensitivity', 'answer', 'inputSchema'],
 } as const
 
 export const REPORT_OUTPUT_SCHEMA = {

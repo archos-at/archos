@@ -7,7 +7,7 @@ import { layerSchema, resolveField } from './layered-schema'
 import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
+import { type AgentOperation, type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes, routesOf } from './operation'
 import { findCallableOperation, findVisibleBackendOperation, visibleVariants } from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -23,6 +23,24 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
   if ('error' in resolved) return { refusal: failure(`describe-operation ${opName}: ${resolved.error}`) }
   const { schema: inputSchema, layered } = layerSchema(resolved.node, field ?? '')
   return { shown: { ...(field === undefined ? {} : { field }), ...(layered ? { layered: true } : {}), inputSchema } }
+}
+
+const JSON_ANSWER =
+  'structuredContent is the JSON object the operation answers, or { result } for a list or any other value; ' +
+  'the text block is the same JSON, cut past 40,000 characters. A script-run call resolves to structuredContent, uncut.'
+
+const FILE_ANSWER =
+  'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link. ' +
+  'No structuredContent.'
+
+const BACKEND_ANSWER =
+  'Text: the text block, and structuredContent { result } holding the same text. An image the operation returns ' +
+  'is an image block in content only.'
+
+function answerOf(routes: readonly AgentOperation[]): string {
+  if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
+  if (routes.some((route) => route.binaryResponse)) return `${JSON_ANSWER} A variant that answers a file: ${FILE_ANSWER}`
+  return JSON_ANSWER
 }
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
@@ -44,6 +62,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         discriminator: op.discriminator,
         variants,
         next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
+        answer: answerOf(values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes))),
         ...view.shown,
       },
     }
@@ -64,6 +83,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       description: routeDescription(routes),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
+      answer: answerOf(routesOf(routes)),
       ...view.shown,
     },
   }
@@ -82,6 +102,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
         description: backend.description,
         annotations: backend.annotations,
         sensitivity: null,
+        answer: BACKEND_ANSWER,
         ...view.shown,
       },
     }
@@ -99,6 +120,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       description: op.description,
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
+      answer: answerOf([op]),
       ...view.shown,
     },
   }

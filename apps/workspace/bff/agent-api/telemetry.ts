@@ -28,7 +28,7 @@ export interface McpProtocol {
   traceparent?: string
 }
 
-export type CallVia = 'tool' | 'tasks/get' | 'tasks/cancel' | 'tasks/update' | 'subscriptions/listen'
+export type CallVia = 'tool' | 'script' | 'tasks/get' | 'tasks/cancel' | 'tasks/update' | 'subscriptions/listen'
 
 export type AskPath = 'task' | 'progress' | 'wait'
 

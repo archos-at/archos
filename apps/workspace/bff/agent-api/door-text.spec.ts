@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
+import { DEFAULT_EXCERPTS, excerptsOf, fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
 
 const NAMES = {
   knowledge_search: 'knowledge-search',
@@ -68,5 +68,36 @@ describe('fittedHits', () => {
     const out = fittedHits(text)
     expect(out.length).toBeLessThanOrEqual(HIT_TEXT_BUDGET)
     for (let n = 1; n <= 50; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
+  })
+
+  const fenced = (n: number, size: number) =>
+    `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\n\n<document_content>\n${'y'.repeat(size)}\n</document_content>\n\n`
+  const fencedAnswer = (count: number, size: number) =>
+    `Found ${count} passages:\n\n${Array.from({ length: count }, (_, i) => fenced(i + 1, size)).join('')}## Trace-Lanes\n{}\n\nFolder: Statik`
+
+  it('shows the first hits with their passage and the rest by header, keeping what follows the last hit', () => {
+    const out = fittedHits(fencedAnswer(10, 50), HIT_TEXT_BUDGET, 3)
+    expect(out.match(/<document_content>/g)).toHaveLength(3)
+    for (let n = 1; n <= 10; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
+    expect(out).toContain('Hits 4 to 10 show their header only')
+    expect(out).toMatch(/Folder: Statik$/)
+  })
+
+  it('cuts a passage inside its fence, so the fence still closes', () => {
+    const out = fittedHits(fencedAnswer(4, 20_000), 10_000, 4)
+    expect(out.length).toBeLessThanOrEqual(10_000)
+    expect(out.match(/<document_content>/g)).toHaveLength(4)
+    expect(out.match(/<\/document_content>/g)).toHaveLength(4)
+    expect(out).toContain('read the whole passage with `passage-read`')
+  })
+})
+
+describe('excerptsOf', () => {
+  it('takes a whole number between 0 and 50, and the default otherwise', () => {
+    expect(excerptsOf(undefined)).toBe(DEFAULT_EXCERPTS)
+    expect(excerptsOf('12')).toBe(12)
+    expect(excerptsOf(500)).toBe(50)
+    expect(excerptsOf(-1)).toBe(0)
+    expect(excerptsOf(2.5)).toBe(DEFAULT_EXCERPTS)
   })
 })

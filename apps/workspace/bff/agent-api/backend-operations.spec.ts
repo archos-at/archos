@@ -116,7 +116,8 @@ describe('the operations', () => {
       const op = BACKEND_OPERATIONS.find((candidate) => candidate.tool === tool.name)
       expect(op?.description.length).toBeGreaterThan(200)
       expect(op?.description).not.toBe(tool.description)
-      const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId')
+      const doorOnly = op?.doorArguments ?? []
+      const own = Object.keys(op?.inputSchema.properties ?? {}).filter((key) => key !== 'projectId' && !doorOnly.includes(key))
       const chatOnly = op?.name === 'document-look' ? ['contact_sheet'] : []
       expect(own).toEqual(
         Object.keys(tool.inputSchema.properties ?? {}).filter((key) => key !== 'conclusion' && !chatOnly.includes(key))
@@ -246,6 +247,25 @@ describe('callBackendOperation', () => {
       { projectId: PROJECT, kind: 'external' }
     )
     expect((literal.body as { result: string }).result).not.toContain('final order')
+  })
+
+  it('keeps the door’s own excerpts argument from the tool, and shows that many passages with every header', async () => {
+    const hit = (n: number) =>
+      `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\n\n<document_content>\npassage ${n}\n</document_content>\n\n`
+    backendAnswers(200, { tool: 'knowledge_search', result: `Found 8 relevant document(s):\n\n${Array.from({ length: 8 }, (_, i) => hit(i + 1)).join('')}` })
+
+    const ranked = await callBackendOperation('knowledge-search', { query: 'x', excerpts: 2 }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { query: 'x' } })
+    const text = (ranked.body as { result: string }).result
+    expect(text).toContain('passage 2')
+    expect(text).not.toContain('passage 3')
+    for (let n = 1; n <= 8; n++) expect(text).toContain(`Citation: doc-${n}.pdf, p.${n}`)
+    expect(text).toContain('Hits 3 to 8 show their header only')
   })
 
   describe('for the in-product agent, the turn’s own signed envelope (ADR-0221)', () => {

@@ -13,7 +13,7 @@ import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
-import { fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
+import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
@@ -44,6 +44,7 @@ export interface BackendOperation {
   readonly projectOptionalForBase?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
+  readonly doorArguments?: readonly string[]
 }
 
 interface FixtureTool {
@@ -65,6 +66,7 @@ interface Entry {
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
   readonly chatOnlyArguments?: readonly string[]
+  readonly doorArguments?: Readonly<Record<string, unknown>>
 }
 
 const ENTRIES = [
@@ -95,13 +97,24 @@ const ENTRIES = [
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
-      'Returns the platform’s configured number of excerpts (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
+      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
+      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their header only; \`excerpts\` sets how many carry it. ` +
       'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with files-list or `folder`, never a source. ' +
       'A hit marked as a document ' + PRODUCT_NAME + ' wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, call passage-read instead; for the law itself call law-lookup. Never invent a ' +
       'citation or a file name; an empty result says how to retry.',
     needsProject: true,
     projectOptionalForBase: true,
+    doorArguments: {
+      excerpts: {
+        type: 'integer',
+        minimum: 0,
+        maximum: MAX_EXCERPTS,
+        description:
+          `Ranked search only: how many of the ranked hits carry their passage text, from the top (default ${DEFAULT_EXCERPTS}). ` +
+          'The others show their header: source, page, clause and Citation. Raise it to read more passages in one answer.',
+      },
+    },
   },
   {
     name: 'passage-read',
@@ -341,7 +354,8 @@ function build(entry: Entry): BackendOperation {
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
   const dropped = new Set([...STATUS_ONLY_ARGUMENTS, ...(entry.chatOnlyArguments ?? [])])
-  const inputSchema = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
+  const own = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
+  const inputSchema = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
   return {
     name: entry.name,
     domain: entry.domain,
@@ -356,6 +370,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
+    ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
   }
 }
 
@@ -373,7 +388,8 @@ export function doorText(
   const named = withOperationNames(text, OPERATION_NAMES)
   const literal = args.match === 'exact' || args.match === 'regex'
   if (op.name !== 'knowledge-search') return named
-  return literal ? named : fittedHits(withRankedOrderNote(named, args.group_by === 'document'))
+  if (literal) return named
+  return fittedHits(withRankedOrderNote(named, args.group_by === 'document'), HIT_TEXT_BUDGET, excerptsOf(args.excerpts))
 }
 
 function withDoorText(op: BackendOperation, args: Record<string, unknown>, body: unknown): unknown {
@@ -477,7 +493,9 @@ export async function callBackendOperation(
     throw error
   }
 
-  const { projectId: _ignored, ...toolArguments } = args
+  const { projectId: _ignored, ...given } = args
+  const doorOnly = new Set(op.doorArguments ?? [])
+  const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
 
   try {
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
@@ -490,7 +508,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: options.audience === 'agent' ? body : withDoorText(op, toolArguments, body) }
+      ? { status: response.status, ok: true, body: options.audience === 'agent' ? body : withDoorText(op, given, body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

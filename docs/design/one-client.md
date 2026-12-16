@@ -194,7 +194,12 @@ Count: 3 + 3 + 1 + 2 + 1 + 3 = 13.
 Today the answer row is the reverse of what the draft said. Our agent gets the
 backend's raw body (`backend-operations.ts:494`) and keeps `structuredContent`
 past the text cap (`presented`). An outside agent gets `withDoorText`: tool
-names renamed to operation names, and `knowledge-search` hits fitted.
+names renamed to operation names, and `knowledge-search` hits fitted: the first
+six with their passage, the rest by header, `excerpts` for more.
+
+The shape of a result is already one for every client: `structuredContent` is the
+operation's JSON object or `{ result }`, the text block is the same JSON, and a
+`script-run` call receives `structuredContent` (`structuredOf`, `discovery-results.ts`).
 
 Under the rule, every client gets one text. Structured sources (passage id,
 locus) ride in `structuredContent`. The `answer` property is dropped.

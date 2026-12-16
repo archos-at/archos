@@ -1,5 +1,6 @@
 import 'server-only'
 import { and, desc, eq, isNull, notInArray, or, sql } from 'drizzle-orm'
+import { MAX_PAGE_LIMIT } from '@/lib/api/offset-page'
 import { outsideTheBin } from '@/lib/documents/shelf'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -80,12 +81,14 @@ export async function listBimModels(
     projectId?: string | null
     includeOfficeShelf?: boolean
     limit?: number
+    offset?: number
     hiddenFolderIds?: readonly string[]
     reader: DocumentReader
   }
 ): Promise<BimModelHeader[]> {
   const db = getDb()
-  const limit = Math.min(Math.max(1, Math.trunc(options.limit ?? 50)), 200)
+  const limit = Math.min(Math.max(1, Math.trunc(options.limit ?? 50)), MAX_PAGE_LIMIT + 1)
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0))
   const officeShelfScope = and(eq(documents.scope, 'office_shelf'), outsideTheBin())
   const scope =
     options.projectId === undefined
@@ -112,7 +115,8 @@ export async function listBimModels(
           documentVisibleTo(options.reader)
         )
       )
-      .orderBy(desc(bimModels.updatedAt))
+      .orderBy(desc(bimModels.updatedAt), desc(bimModels.id))
       .limit(limit)
+      .offset(offset)
   )
 }

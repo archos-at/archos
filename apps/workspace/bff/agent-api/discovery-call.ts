@@ -80,7 +80,7 @@ export async function runBackendOperation(
       ...(turn ? { turn } : {}),
     })
     record(result.status)
-    return fromBackendResult(op, result)
+    return fromBackendResult(op, result, ctx.via === 'script')
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500)
@@ -200,8 +200,8 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       found.name,
     )
   }
-  const presented = audienceOf(ctx.principal) === 'agent'
-  return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
+  const whole = audienceOf(ctx.principal) === 'agent' || ctx.via === 'script'
+  return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), whole)
 }
 
 function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {
