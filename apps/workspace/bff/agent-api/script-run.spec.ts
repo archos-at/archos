@@ -67,6 +67,7 @@ beforeEach(() => {
   received.length = 0
   callOperationTool.mockReset()
   linkRunFile.mockReset()
+  linkRunFile.mockResolvedValue({ refused: 'no file store in this spec' })
   skillsForRun.mockReset()
   skillsForRun.mockResolvedValue({ files: [], skills: [], leftOut: {} })
   designForRun.mockReset()
@@ -166,7 +167,27 @@ describe('script-run, code mode for an outside agent', () => {
       { path: '/workspace/out/deck.pptx', size: 2, mimeType: pptx, resource: 'workspace://script-run/out/deck.pptx' },
     ])
     expect((result.content?.[0] as { text: string }).text).toContain('attached as workspace://script-run/out/deck.pptx')
-    expect(linkRunFile).not.toHaveBeenCalled()
+  })
+
+  it('stages a file a look can draw, small or not, so document-look can see the deck it just made', async () => {
+    linkRunFile.mockResolvedValue({ linked: { url: 'https://files.example/deck?sig=1', expiresAt: '2026-12-16T13:00:00Z', stagedFileId: 'f-deck' } })
+    script = callsThen([], () => ({
+      status: 'ok',
+      value: null,
+      files: [
+        { path: '/workspace/out/deck.pptx', base64: 'UEs=', size: 2 },
+        { path: '/workspace/out/rooms.csv', base64: 'YQ==', size: 1 },
+      ],
+    }))
+    const result = await runScript(outside, { source: 'x' })
+    const files = (result.structuredContent as { files: Array<Record<string, unknown>> }).files
+
+    expect(linkRunFile).toHaveBeenCalledTimes(1)
+    expect(linkRunFile.mock.calls[0]?.[1]).toMatchObject({ name: 'deck.pptx' })
+    expect(files[0]).toMatchObject({ resource: 'workspace://script-run/out/deck.pptx', stagedFileId: 'f-deck' })
+    expect(files[1]).not.toHaveProperty('stagedFileId')
+    expect((result.content?.[0] as { text: string }).text).toContain('look at its pages with document-look `run_file: f-deck`')
+    expect(result.content?.[1]).toMatchObject({ type: 'resource', resource: { blob: 'UEs=' } })
   })
 
   it('links a file past the 4 MiB of base64 a run returns inline, staged for the person', async () => {

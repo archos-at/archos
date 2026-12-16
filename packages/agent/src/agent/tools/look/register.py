@@ -26,6 +26,7 @@ from .cards import looked_document
 from .cards import note_look
 from .draft import draft_view
 from .draft import names_draft
+from .draft import run_file_view
 from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
@@ -46,8 +47,8 @@ def _default_max_dim() -> int:
 
 
 NOT_A_DRAFT_SHEET = (
-    "A contact sheet is drawn of a draft of this chat only (`/drafts/…`). Look at the pages of this document one "
-    "by one."
+    "A contact sheet is drawn of a draft of this chat (`/drafts/…`) or of a file a script-run returned (`run_file`) "
+    "only. Look at the pages of this document one by one."
 )
 
 DESCRIPTION = (
@@ -56,9 +57,11 @@ DESCRIPTION = (
     "`document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path "
     "(`/drafts/…`), `@v3` added for a version; empty means the document "
     "open on the canvas, then this chat's document. `page` starts at 1. "
-    f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft from `page` on into one numbered "
-    "image, for one look. Look at a file you made before you present it: page 1, or every slide of a deck on a "
-    "contact sheet, closer where one seems off, and again after the fix. "
+    "`run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, "
+    "PowerPoint, PNG or JPEG), while its link lives. "
+    f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file from `page` on into "
+    "one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a "
+    "deck on a contact sheet, closer where one seems off, and again after the fix. "
     "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line "
     "gives its place. "
     "Where something lies on a drawing is read off the image, not off the text. "
@@ -210,9 +213,14 @@ async def run_look(
     *,
     limits: Any = None,
     contact_sheet: bool = False,
+    run_file: str = "",
 ) -> list[dict] | str:
-    row = ActionRow("look", target=(document or "").strip(), pages=str(page))
+    row = ActionRow("look", target=(document or run_file or "").strip(), pages=str(page))
     try:
+        if (run_file or "").strip():
+            result: list[dict] | str = await _look_at_run_file(run_file, page, region, question, limits, contact_sheet)
+            row.finish("ok" if isinstance(result, list) else "error")
+            return result
         result, resolved = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
     except BaseException:
         row.finish("error")
@@ -278,12 +286,27 @@ async def _run_look(
 async def _look_at_draft(
     document: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
 ) -> list[dict] | str:
-    from knowledge_layer.view_image import View
-    from knowledge_layer.view_image import turn_sees
-
     roi = None if sheet else _roi(region)
     shown = list(context_of(roi)) if roi else region
     rendered = await draft_view(document, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
+    return await _made_file_blocks(rendered, roi, region, question)
+
+
+async def _look_at_run_file(
+    run_file: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
+) -> list[dict] | str:
+    roi = None if sheet else _roi(region)
+    shown = list(context_of(roi)) if roi else region
+    rendered = await run_file_view(run_file, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
+    result = await _made_file_blocks(rendered, roi, region, question)
+    _observe("", page, region, result, None, asked=bool((question or "").strip()), sheet=sheet)
+    return result
+
+
+async def _made_file_blocks(rendered: Any, roi: Any, region: list[float] | None, question: str) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import turn_sees
+
     if not isinstance(rendered, View):
         return rendered
     if roi is not None:
@@ -417,7 +440,10 @@ async def look(config: LookToolConfig, _builder: Builder):
         region: list[float] | None = None,
         question: str = "",
         contact_sheet: bool = False,
+        run_file: str = "",
     ) -> list[dict] | str:
-        return await run_look(document, page, region, question, limits=limits, contact_sheet=contact_sheet)
+        return await run_look(
+            document, page, region, question, limits=limits, contact_sheet=contact_sheet, run_file=run_file
+        )
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)

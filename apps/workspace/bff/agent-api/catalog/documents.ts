@@ -505,6 +505,20 @@ export const documentsOperations = [
     load: () => import('@/app/api/documents/[id]/file/route'),
   },
   {
+    name: 'run-file-rendition-get',
+    domain: 'documents',
+    summary: 'Read a file a script-run returned as pages, to look at it',
+    description:
+      'The pages of a file a script-run returned under `stagedFileId` (a PDF, PNG or JPEG as it is, a Word, Excel or ' +
+      'PowerPoint file as its PDF rendition), as an attached resource (base64 `blob`) up to 5 MiB, while its link lives ' +
+      '(an hour). Only the person the run ran for reads it. document-look takes the same `run_file` to look at it.',
+    method: 'GET',
+    path: '/api/documents/run-files/[id]/rendition',
+    params: z.object({ id: z.string().uuid().describe('The stagedFileId script-run answered for the file.') }),
+    binaryResponse: ['application/pdf', 'image/*'],
+    load: () => import('@/app/api/documents/run-files/[id]/rendition/route'),
+  },
+  {
     name: 'document-preview-get',
     domain: 'documents',
     summary: 'Get a time-limited preview link for a document',

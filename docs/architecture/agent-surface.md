@@ -846,8 +846,17 @@ signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
 `body.fields.stagedFileId` files it without sending it again. A file that can be neither
 (the office's storage is full, the file service is down) is named with the reason and the
 way to get it: file it from the script with `document-upload`, then `document-get`
-`view: download`. `structuredContent.files` names each file (`path`, `size`, `mimeType`,
-and `resource`, `link` or `notReturned`) and never repeats its bytes. A run mounts the
+`view: download`. A file a look can draw (PDF, Word, Excel, PowerPoint, PNG, JPEG) is
+staged the same way even when it comes back inline, so it has a `stagedFileId` too, and the
+answer says to look at it with `document-look` `run_file: <stagedFileId>`: an outside agent
+checks the deck it just made, whole page or contact sheet, as our agent checks a draft. The
+look reads it through `document-get` `view: run-file` (`run-file-rendition.ts`): only the
+person it was staged for, only while its link lives (`isLiveUploadLink`), a Word, Excel or
+PowerPoint file as its PDF from the same conversion a draft's rendition uses (`officePdf`,
+`draft-rendition.ts`); a `run_file` look needs no `projectId`. A run has no conversation, so
+a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`.
+`structuredContent.files` names each file (`path`, `size`, `mimeType`,
+and `resource`, `link` or `notReturned`, and `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
 skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
 mounts them for the agent in-product: each named skill in the person's reach
 (`resolveSkillsForAgent` with the person's reach, the always-on platform skills included)

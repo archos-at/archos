@@ -112,3 +112,23 @@ export async function deleteUploadLink(organizationId: string, fileId: string): 
       .where(and(eq(uploadLinkStagings.fileId, fileId), eq(uploadLinkStagings.organizationId, organizationId))),
   )
 }
+
+export async function isLiveUploadLink(organizationId: string, userId: string, fileId: string, now: Date = new Date()): Promise<boolean> {
+  const db = getDb()
+  const [live] = await withTenant({ organizationId }, () =>
+    db
+      .select({ fileId: uploadLinkStagings.fileId })
+      .from(uploadLinkStagings)
+      .where(
+        and(
+          eq(uploadLinkStagings.fileId, fileId),
+          eq(uploadLinkStagings.organizationId, organizationId),
+          eq(uploadLinkStagings.userId, userId),
+          isNotNull(uploadLinkStagings.stagedAt),
+          gt(uploadLinkStagings.expiresAt, now),
+        ),
+      )
+      .limit(1),
+  )
+  return live !== undefined
+}

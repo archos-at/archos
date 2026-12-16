@@ -1784,6 +1784,20 @@
     "document-quarantine-get"
    ]
   },
+  "document-get#run-file": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "run-file-rendition-get"
+   ]
+  },
   "document-read#text": {
    "kind": "variant",
    "domain": "documents",

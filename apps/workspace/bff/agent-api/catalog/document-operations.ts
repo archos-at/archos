@@ -79,7 +79,8 @@ export const documentGet = mergeOperations({
     'opens, valid for minutes (`query.format: pdf` links the PDF rendition of an office document or a DXF drawing); ' +
     '`preview` a link to an inline preview; `file` the bytes themselves, the current pages as PDF or image, or a ' +
     'version’s own file (`query.versionId` from document-version-get), up to 5 MiB; `quarantine` why upload screening ' +
-    'holds the document and who may allow it. What a document says: document-read, passage-read or knowledge-search.',
+    'holds the document and who may allow it; `run-file` the pages of a file a script-run returned (`params.id`: its ' +
+    '`stagedFileId`), PDF or image, up to 5 MiB, while its link lives. What a document says: document-read, passage-read or knowledge-search.',
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
@@ -90,6 +91,7 @@ export const documentGet = mergeOperations({
     file: route(GET_ROUTES.file),
     thumbnail: route(GET_ROUTES.thumbnail),
     quarantine: route(GET_ROUTES.quarantine),
+    'run-file': route(GET_ROUTES['run-file']),
   },
 })
 

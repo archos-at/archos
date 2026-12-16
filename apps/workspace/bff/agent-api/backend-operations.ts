@@ -19,11 +19,12 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
-import { validationRefusalText } from './door-problem'
+import { backendRefusal, refusal } from './backend-refusal'
 import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
 
 export type { OperationResult }
+export { backendRefusal }
 
 export interface JsonSchemaObject {
   readonly type: 'object'
@@ -44,6 +45,7 @@ export interface BackendOperation {
   readonly annotations: BackendAnnotations
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
+  readonly projectOptionalWith?: string
   readonly shelfWord?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
@@ -70,6 +72,7 @@ interface Entry {
   readonly description: string
   readonly needsProject: boolean
   readonly projectOptionalForBase?: true
+  readonly projectOptionalWith?: string
   readonly shelfWord?: true
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
@@ -190,7 +193,9 @@ const ENTRIES = [
       '(`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s ' +
       'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
-      'surroundings. `contact_sheet: true` tiles up to 16 pages of a draft from `page` on into one numbered image. ' +
+      'surroundings. `run_file` instead of `document`: the `stagedFileId` of a file a script-run returned (PDF, Word, Excel, ' +
+      'PowerPoint, PNG or JPEG), while its link lives (an hour); it needs no `projectId`. `contact_sheet: true` tiles up ' +
+      'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
       'at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per 5 minutes): at most 12, ' +
@@ -198,6 +203,7 @@ const ENTRIES = [
       'headed by its id, and `structuredContent.looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
+    projectOptionalWith: 'run_file',
     answersWithRecords: true,
     countsLooks: true,
   },
@@ -430,11 +436,12 @@ function build(entry: Entry): BackendOperation {
     description: entry.description,
     tool: entry.tool,
     inputSchema: entry.needsProject
-      ? withProjectId(inputSchema, entry.projectOptionalForBase === true)
+      ? withProjectId(inputSchema, entry.projectOptionalForBase === true || entry.projectOptionalWith !== undefined)
       : inputSchema,
     annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
     needsProject: entry.needsProject,
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
+    ...(entry.projectOptionalWith ? { projectOptionalWith: entry.projectOptionalWith } : {}),
     ...(entry.shelfWord ? { shelfWord: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
@@ -487,25 +494,6 @@ export function findBackendOperation(name: string): BackendOperation | undefined
 
 const BACKEND_TOOL_TIMEOUT_MS = 120_000
 
-function refusal(status: number, code: string, message: string, details?: unknown): OperationResult {
-  return { status, ok: false, body: { error: message, code, ...(details === undefined ? {} : { details }) } }
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-export function backendRefusal(status: number, body: unknown): OperationResult {
-  const detail = isRecord(body) ? body.detail : undefined
-  if (typeof detail === 'string' && detail.trim()) return refusal(status, `http_${status}`, detail)
-  const invalid = validationRefusalText(detail)
-  if (invalid) return refusal(status, 'invalid_input', invalid)
-  if (isRecord(detail) && typeof detail.error === 'string') {
-    const said = typeof detail.detail === 'string' ? `: ${detail.detail}` : ''
-    return refusal(status, detail.error, `The backend refused the call (${detail.error}${said})`, detail.issues)
-  }
-  return refusal(status, `http_${status}`, `The backend answered HTTP ${status}`)
-}
-
 function otherProjectRefusal(name: string, own: string | null): OperationResult {
   return refusal(
     403,
@@ -542,7 +530,8 @@ export async function callBackendOperation(
   if (turn && named && named !== (turn.projectId ?? undefined)) return otherProjectRefusal(op.name, turn.projectId)
   const projectId = named ?? turn?.projectId ?? undefined
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
-  if (op.needsProject && !projectId && !baseOnly) {
+  const ownFile = op.projectOptionalWith !== undefined && typeof args[op.projectOptionalWith] === 'string' && args[op.projectOptionalWith] !== ''
+  if (op.needsProject && !projectId && !baseOnly && !ownFile) {
     return refusal(
       400,
       'project_required',
