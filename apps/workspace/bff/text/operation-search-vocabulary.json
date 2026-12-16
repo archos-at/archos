@@ -104,6 +104,7 @@
     "teilen": ["sharing"],
     "geteilt": ["sharing"],
     "modell": ["model", "bim"],
+    "gebaeudemodell": ["building", "model"],
     "zuweis": ["assignment"],
     "zustaendig": ["assignment"],
     "verantwortlich": ["assignment"],

@@ -1,0 +1,447 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
+
+import { inboxGet, memoryChange, memoryGet, peopleList, personalMemoryChange, proposalChange, proposalGet } from './collaboration-operations'
+import { AGENT_KIND } from '@/lib/agent-kind'
+import { needsThePerson } from '../confirmation'
+import { metaToolsFor } from '../discovery'
+import { outlineSchemaOf } from '../discovery-input-schema'
+import { agentWritesOf, isExposedTo, isOnDoor, isPinnedForAgent, pinnedToolName } from '../exposure'
+import type { AgentPrincipal } from '../principal'
+import { routeCall } from '../variants'
+import { findDoorOperation, findOperation } from './index'
+import { projectCheck, projectGet, projectIntakeChange, projectList, projectUpdate } from './project-operations'
+import { routeNamesOfRow, variantKeyOfRoute } from './merged-routes'
+import { documentRevisionGet, documentVersionGet, issueChange, issueGet, issueImport, reviewChange } from './review-operations'
+import type { OperationInput } from '../dispatch'
+import { agentAsk, conversationChange, conversationGet, conversationMessageChange, feedbackChange, feedbackGet } from './conversation-operations'
+import { visibleRoute } from '../policy'
+import { bimModelGet } from './bim-operations'
+import { skillChange, skillGet, taskChange, taskGet } from './task-operations'
+
+describe('project operations', () => {
+  const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+
+  function routeOf(op: Parameters<typeof routeCall>[0], input: Record<string, unknown>): string {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return call.op.name
+  }
+
+  describe('the project operations run exactly one route per call', () => {
+    it('keep the old reads as defaults: project-list lists, project-get reads the row', () => {
+      expect(routeOf(projectList, { query: { nameContains: 'Holz' } })).toBe('project-list')
+      expect(routeOf(projectGet, { params: { id: PROJECT } })).toBe('project-get')
+    })
+
+    it('take each view, set, check and act to its route', () => {
+      expect(routeOf(projectList, { list: 'same-address', query: { label: 'Hauptplatz 1' } })).toBe('project-same-address-list')
+      expect(routeOf(projectList, { list: 'other-projects', body: {} })).toBe('cross-project-projects')
+      expect(routeOf(projectGet, { view: 'intake', params: { id: PROJECT } })).toBe('project-intake-get')
+      expect(routeOf(projectGet, { view: 'document-roles', params: { id: PROJECT } })).toBe('document-role-list')
+      expect(routeOf(projectGet, { view: 'brief', body: { projectId: PROJECT } })).toBe('cross-project-brief')
+      expect(routeOf(projectUpdate, { set: 'person-erase', params: { id: PROJECT, personId: 'p1' } })).toBe('project-person-delete')
+      expect(routeOf(projectCheck, { check: 'classification', params: { id: PROJECT } })).toBe('classification-evaluate')
+      expect(routeOf(projectIntakeChange, { act: 'reading-record', params: { id: PROJECT } })).toBe('project-intake-reading-record')
+    })
+
+    it('refuse a write without its discriminator, naming every value and the next call', () => {
+      const refused = routeCall(projectUpdate, { params: { id: PROJECT }, body: { name: 'Neu' } })
+      expect(refused).toEqual({ refusal: expect.stringContaining('project-update needs set: one of name, status, start-month') })
+      expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "project-update", variant }') })
+      const finish: Parameters<typeof routeCall>[1] = { params: { id: PROJECT }, ...{ act: 'finish' } }
+      expect(routeCall(projectIntakeChange, finish)).toEqual({
+        refusal: expect.stringContaining('got "finish" for act'),
+        unknownValue: true,
+      })
+    })
+
+    it('show the discriminator first in the outline, one line per value', () => {
+      const outline = outlineSchemaOf(projectUpdate, Object.keys(projectUpdate.variants)) as { properties: Record<string, { description?: string }>; required: string[] }
+      expect(Object.keys(outline.properties)[0]).toBe('set')
+      expect(outline.properties.set?.description).toContain('person-add: Add a name to the project record’s people list (grants no access)')
+      expect(outline.required).toEqual(['set'])
+    })
+  })
+
+  describe('the project operations judge the variant the input picks', () => {
+    it('asks the person before deleting a project or erasing a person, and for the base confirmation, not for a rename', () => {
+      const update = (input: Record<string, unknown>) => needsThePerson(outside, { operation: 'project-update', input })
+      expect(update({ set: 'delete', params: { id: PROJECT }, body: { confirmName: 'Haus' } })).toBe(true)
+      expect(update({ set: 'person-erase', params: { id: PROJECT, personId: 'p1' } })).toBe(true)
+      expect(update({ set: 'base-confirm', params: { id: PROJECT }, body: {} })).toBe(true)
+      expect(update({ set: 'name', params: { id: PROJECT }, body: { name: 'Neu' } })).toBe(false)
+    })
+
+    it('answers the merged name at the door and the old route names behind it', () => {
+      expect(findDoorOperation('project-get')).toBe(projectGet)
+      expect(findOperation('project-get')?.path).toBe('/api/projects/[id]')
+      expect(findOperation('project-rename')?.name).toBe('project-rename')
+    })
+  })
+
+  describe('exposure of an operation named like its default route', () => {
+    it('judges the merged name by its variants and each route by its own row, without recursing', () => {
+      expect(isOnDoor('project-list')).toBe(true)
+      expect(isExposedTo('external', 'project-list')).toBe(true)
+      expect(isExposedTo('external', 'cross-project-projects')).toBe(false)
+      expect(isExposedTo('agent', 'cross-project-projects')).toBe(true)
+      expect(isExposedTo('agent', 'project-update')).toBe(true)
+      expect(isExposedTo('agent', 'project-base-confirm')).toBe(false)
+    })
+
+    it('names the routes of a direct-writing variant in the in-product agent’s call-operation, never an op#variant key', () => {
+      const text = metaToolsFor({ actor: AGENT_KIND })['call-operation'].description
+      expect(text).toContain('project-intake-reading-record, project-intake-reading-withdraw')
+      expect(text).not.toContain('#')
+    })
+  })
+})
+
+describe('review operations', () => {
+  const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Record<string, unknown>) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  describe('the review operations run one route per call', () => {
+    it('resolves an issue through annotation-update, without the act', () => {
+      const params = { id: DOCUMENT, annotationId: 'a1' }
+      const body = { status: 'resolved' }
+      expect(routed(issueChange, { act: 'update', params, body })).toEqual({
+        name: 'annotation-update',
+        input: { params, body },
+        variant: 'update',
+      })
+    })
+
+    it('imports issues from a list, a BCF file or an answer, by from', () => {
+      expect(routed(issueImport, { from: 'list', params: { id: DOCUMENT }, body: { annotations: [] } }).name).toBe(
+        'annotation-batch-create',
+      )
+      expect(routed(issueImport, { from: 'answer', params: { id: 'c1' } }).name).toBe('answer-annotation-create')
+      expect(routeCall(issueImport, { params: { id: DOCUMENT } })).toEqual({
+        refusal: expect.stringContaining('needs from: one of list, bcf, answer'),
+      })
+    })
+
+    it('reads a document’s issues by default, and a project’s open points by view', () => {
+      expect(routed(issueGet, { params: { id: DOCUMENT } }).name).toBe('annotation-list')
+      expect(routed(issueGet, { view: 'project-list', params: { id: 'p1' } }).name).toBe('project-annotation-list')
+    })
+
+    it('keeps an old call by the name document-version-get or document-revision-get reading one version', () => {
+      expect(routed(documentVersionGet, { params: { id: DOCUMENT, versionId: 'v1' } }).name).toBe('document-version-state-get')
+      expect(routed(documentRevisionGet, { params: { id: DOCUMENT, versionId: 'v1' } }).name).toBe('document-revision-state-get')
+      expect(routed(documentVersionGet, { view: 'list', params: { id: DOCUMENT } }).name).toBe('document-version-list')
+    })
+
+    it('refuses a review-change without an act, naming every act', () => {
+      expect(routeCall(reviewChange, { params: { id: DOCUMENT } })).toEqual({
+        refusal: expect.stringContaining('needs act: one of start, change, respond, meeting-start'),
+      })
+    })
+  })
+
+  describe('a review variant keeps the rules of its route', () => {
+    it('asks the person before deleting an issue, not before resolving one', () => {
+      const remove = { act: 'delete', params: { id: DOCUMENT, annotationId: 'a1' } }
+      const resolve = { act: 'update', params: { id: DOCUMENT, annotationId: 'a1' }, body: { status: 'resolved' } }
+      expect(needsThePerson(agent, { operation: 'issue-change', input: remove })).toBe(true)
+      expect(needsThePerson(agent, { operation: 'issue-change', input: resolve })).toBe(false)
+    })
+
+    it('keeps annotation_create a pinned tool of its own and the canvas writes direct, under their variant rows', () => {
+      expect(variantKeyOfRoute('annotation-create')).toBeUndefined()
+      expect(variantKeyOfRoute('annotation-batch-create')).toBe('issue-import#list')
+      expect(isPinnedForAgent('annotation-create')).toBe(true)
+      expect(pinnedToolName('annotation-create')).toBe('annotation_create')
+      expect(agentWritesOf('annotation-update')).toBe('direct')
+      expect(agentWritesOf('document-version-fork')).toBe('direct')
+      expect(agentWritesOf('annotation-batch-create')).toBe('direct')
+      expect(agentWritesOf('document-version-approve')).toBe('propose')
+    })
+  })
+
+  describe('routeNamesOfRow', () => {
+    it('reads an exposure row as the routes it runs', () => {
+      expect(routeNamesOfRow('issue-import#list')).toEqual(['annotation-batch-create'])
+      expect(routeNamesOfRow('folder-change#create')).toEqual(['project-folder-create', 'office-shelf-folder-create'])
+      expect(routeNamesOfRow('project-get')).toEqual(['project-get'])
+    })
+  })
+})
+
+describe('conversation operations', () => {
+  const CONVERSATION = 's_5b1e7c2a_9d4f_4c3b_8a6e_2f1d0c9b8a7e'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+
+  type Given = OperationInput & { readonly act?: string; readonly view?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  describe('the conversation operations run one route per call', () => {
+    it('reads one conversation by default, so an old conversation-get call still reads one', () => {
+      expect(routed(conversationGet, { params: { id: CONVERSATION } })).toEqual({
+        name: 'conversation-get',
+        input: { params: { id: CONVERSATION } },
+        variant: 'one',
+      })
+      expect(routed(conversationGet, { view: 'messages', params: { id: CONVERSATION } }).name).toBe('conversation-message-list')
+      expect(routed(conversationGet, { view: 'draft-pdf', params: { id: CONVERSATION }, query: { path: 'a.docx' } }).name).toBe(
+        'conversation-draft-rendition-get',
+      )
+    })
+
+    it('files a draft through conversation-draft-file, without the act', () => {
+      const body = { path: 'Aktenvermerk.docx' }
+      expect(routed(conversationMessageChange, { act: 'draft-file', params: { id: CONVERSATION }, body })).toEqual({
+        name: 'conversation-draft-file',
+        input: { params: { id: CONVERSATION }, body },
+        variant: 'draft-file',
+      })
+    })
+
+    it('asks by default, so a call without act still asks', () => {
+      expect(routed(agentAsk, { body: { question: 'Welche Gebäudeklasse?' } }).name).toBe('agent-ask-create')
+      expect(routed(agentAsk, { act: 'cancel', params: { id: 'ask_1' } }).name).toBe('agent-ask-cancel')
+    })
+
+    it('reads the person’s own feedback by default, and the office’s by view', () => {
+      expect(routed(feedbackGet, {}).name).toBe('feedback-report-list')
+      expect(routed(feedbackGet, { view: 'office' }).name).toBe('feedback-office-report-list')
+    })
+
+    it('refuses a conversation-change or feedback-change without an act, naming the acts', () => {
+      expect(routeCall(conversationChange, { params: { id: CONVERSATION } })).toEqual({
+        refusal: expect.stringContaining('needs act: one of create, open-for-document, update'),
+      })
+      expect(routeCall(feedbackChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of report, reply') })
+    })
+  })
+
+  describe('a conversation variant keeps the rules of its route', () => {
+    it('asks the person before deleting a conversation, not before starting one', () => {
+      const remove: Given = { act: 'delete', params: { id: CONVERSATION } }
+      const start: Given = { act: 'create', body: { id: CONVERSATION } }
+      expect(needsThePerson(agent, { operation: 'conversation-change', input: remove })).toBe(true)
+      expect(needsThePerson(agent, { operation: 'conversation-change', input: start })).toBe(false)
+    })
+
+    it('keeps conversation_draft_file a pinned tool, under its variant row', () => {
+      expect(variantKeyOfRoute('conversation-draft-file')).toBe('conversation-message-change#draft-file')
+      expect(routeNamesOfRow('conversation-message-change#draft-file')).toEqual(['conversation-draft-file'])
+      expect(isPinnedForAgent('conversation-draft-file')).toBe(true)
+      expect(pinnedToolName('conversation-draft-file')).toBe('conversation_draft_file')
+      expect(agentWritesOf('conversation-draft-file')).toBe('direct')
+    })
+
+    it('keeps agent-ask-create answering under its old name', () => {
+      expect(variantKeyOfRoute('agent-ask-create')).toBe('agent-ask#ask')
+      expect(routeNamesOfRow('agent-ask#ask')).toEqual(['agent-ask-create'])
+    })
+  })
+})
+
+describe('collaboration operations', () => {
+  const PROJECT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
+  const PROPOSAL = '0c9b8a7e-2f1d-4c3b-8a6e-5b1e7c2a9d4f'
+  const session = {
+    userId: 'user_eval',
+    email: 'eval@example.test',
+    name: 'Eval',
+    accessToken: '',
+    organizationId: 'org_eval',
+    organizationMembershipId: 'om_eval',
+    role: 'admin' as const,
+    permissions: [],
+    featureFlags: null,
+  }
+  const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+  const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+
+  type Given = OperationInput & { readonly act?: string; readonly view?: string; readonly of?: string; readonly scope?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  function routedFor(principal: AgentPrincipal, op: Parameters<typeof routeCall>[0], input: Given): string {
+    const call = visibleRoute(principal, op, input)
+    return 'refusal' in call ? 'refused' : call.op.name
+  }
+
+  describe('the collaboration operations run one route per call', () => {
+    it('reads one proposal by default, so an old proposal-get call and the proposal card still read one', () => {
+      expect(routed(proposalGet, { params: { id: PROPOSAL } })).toEqual({
+        name: 'proposal-get',
+        input: { params: { id: PROPOSAL } },
+        variant: 'one',
+      })
+      expect(routed(proposalGet, { view: 'list' }).name).toBe('proposal-list')
+    })
+
+    it('lists the people of the request, and refuses without `of`, naming each list', () => {
+      expect(routed(peopleList, { of: 'project-members', params: { id: PROJECT } })).toEqual({
+        name: 'project-member-list',
+        input: { params: { id: PROJECT } },
+        variant: 'project-members',
+      })
+      expect(routed(peopleList, { of: 'organization' }).name).toBe('organization-member-list')
+      expect(routeCall(peopleList, {})).toEqual({ refusal: expect.stringContaining('needs of: one of project-members, folder-access') })
+    })
+
+    it('reads the inbox by default', () => {
+      expect(routed(inboxGet, {}).name).toBe('inbox-list')
+      expect(routed(inboxGet, { view: 'summary' }).name).toBe('inbox-summary-get')
+    })
+
+    it('reads and writes memory by scope and act', () => {
+      expect(routed(memoryGet, { scope: 'project', params: { id: PROJECT } }).name).toBe('project-memory-list')
+      expect(routed(memoryGet, { scope: 'personal' }).name).toBe('personal-memory-list')
+      expect(routeCall(memoryGet, {})).toEqual({ refusal: expect.stringContaining('needs scope: one of project, personal, organization') })
+      expect(routed(memoryChange, { act: 'create', body: { scope: 'personal', content: 'Prefers Word' } }).name).toBe('memory-note-create')
+      expect(routed(personalMemoryChange, { act: 'forget', body: { content: 'Prefers Word' } }).name).toBe('personal-memory-forget')
+    })
+
+    it('reads one BIM model by default, so an old bim-model-get call still reads one', () => {
+      expect(routed(bimModelGet, { params: { modelId: 'm1' } }).name).toBe('bim-model-get')
+      expect(routed(bimModelGet, { view: 'list', params: { id: PROJECT } }).name).toBe('bim-model-list')
+    })
+  })
+
+  describe('a collaboration variant keeps the rules of its route', () => {
+    it('asks the person before applying a proposal', () => {
+      const apply: Given = { act: 'apply', params: { id: PROPOSAL } }
+      expect(needsThePerson(outside, { operation: 'proposal-change', input: apply })).toBe(true)
+    })
+
+    it('serves an outside agent only the variants its rows offer it', () => {
+      expect(routedFor(outside, proposalChange, { act: 'create', body: {} })).toBe('refused')
+      expect(routedFor(outside, proposalChange, { act: 'dismiss', params: { id: PROPOSAL } })).toBe('proposal-dismiss')
+      expect(routedFor(outside, personalMemoryChange, { act: 'create', body: {} })).toBe('refused')
+      expect(routedFor(inProduct, proposalChange, { act: 'create', body: {} })).toBe('proposal-create')
+    })
+
+    it('keeps the inbox writes off the door: they are the person’s', () => {
+      expect(isOnDoor('inbox-change')).toBe(false)
+      expect(isOnDoor('inbox-get')).toBe(true)
+    })
+
+    it('keeps the in-product agent’s direct writes under their variant rows, named by route', () => {
+      expect(variantKeyOfRoute('memory-note-create')).toBe('memory-change#create')
+      expect(routeNamesOfRow('memory-change#create')).toEqual(['memory-note-create'])
+      expect(agentWritesOf('memory-note-create')).toBe('direct')
+      expect(agentWritesOf('personal-memory-forget')).toBe('direct')
+      expect(agentWritesOf('proposal-create')).toBe('direct')
+    })
+  })
+})
+
+describe('task operations', () => {
+  const PROJECT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
+
+  type Given = OperationInput & { readonly act?: string; readonly view?: string }
+
+  function routed(op: Parameters<typeof routeCall>[0], input: Given) {
+    const call = routeCall(op, input)
+    if ('refusal' in call) throw new Error(call.refusal)
+    return { name: call.op.name, input: call.input, variant: call.variant }
+  }
+
+  describe('the task and skill operations run one route per call', () => {
+    it('reads one task by default, so an old task-get call still reads one', () => {
+      expect(routed(taskGet, { params: { id: PROJECT, taskId: 't1' } })).toEqual({
+        name: 'task-get',
+        input: { params: { id: PROJECT, taskId: 't1' } },
+        variant: 'one',
+      })
+      expect(routed(taskGet, { view: 'runs', params: { id: PROJECT } }).name).toBe('project-task-run-list')
+      expect(routed(taskGet, { view: 'run', params: { id: PROJECT, runId: 'r1' } }).name).toBe('task-run-get')
+    })
+
+    it('hands work over through task-delegate, without the act', () => {
+      const body = { kind: 'document', goal: 'Baubeschreibung entwerfen' }
+      expect(routed(taskChange, { act: 'delegate', params: { id: PROJECT }, body })).toEqual({
+        name: 'task-delegate',
+        input: { params: { id: PROJECT }, body },
+        variant: 'delegate',
+      })
+    })
+
+    it('reads one skill by default, so the door’s own skill read keeps working', () => {
+      expect(routed(skillGet, { params: { name: 'stair-check' } }).name).toBe('skill-get')
+      expect(routed(skillGet, { view: 'search', query: { query: 'Stiegen' } }).name).toBe('skill-search')
+    })
+
+    it('refuses a task-change or skill-change without an act, naming the acts', () => {
+      expect(routeCall(taskChange, { params: { id: PROJECT } })).toEqual({
+        refusal: expect.stringContaining('needs act: one of delegate, create, update, delete, run'),
+      })
+      expect(routeCall(skillChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of create, update, delete') })
+    })
+  })
+
+  describe('a task or skill variant keeps the row of its route', () => {
+    it('keeps task-delegate a direct write of the in-product agent, under its variant row', () => {
+      expect(variantKeyOfRoute('task-delegate')).toBe('task-change#delegate')
+      expect(routeNamesOfRow('task-change#delegate')).toEqual(['task-delegate'])
+      expect(agentWritesOf('task-delegate')).toBe('direct')
+    })
+
+    it('offers skill-get and skill-change, while their withheld routes stay off the door', () => {
+      expect(isOnDoor('skill-get')).toBe(true)
+      expect(isOnDoor('skill-change')).toBe(true)
+      expect(isOnDoor('skill-review')).toBe(false)
+      expect(isOnDoor('skill-curated-set-enabled')).toBe(false)
+    })
+  })
+})

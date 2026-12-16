@@ -14,7 +14,7 @@ export const bimModelGet = mergeOperations({
   domain: 'bim',
   summary: 'List a project’s BIM (IFC) models, read one model’s summary, or get a link to its IFC file',
   description:
-    'The IFC building models (Gebäudemodelle) a project can use. `view`: `list` a project’s models (`params.id`, a ' +
+    'The IFC building models a project can use. `view`: `list` a project’s models (`params.id`, a ' +
     'project id), each with id, name, revision and `shelf`: `project` its own upload or `office` the office ' +
     'shelf’s, never the project’s building; `one` (the default) one model’s header and summary (`params.modelId` ' +
     'from the list): spatial tree, storeys, element type counts and totals; `source` a presigned link to the raw ' +

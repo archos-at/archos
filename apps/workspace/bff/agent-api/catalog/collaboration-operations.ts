@@ -38,7 +38,7 @@ const RESOURCE = '`params.resourceType` and `params.resourceId` name a conversat
 export const proposalGet = mergeOperations({
   name: 'proposal-get',
   domain: 'collaboration',
-  summary: 'Read the open proposed changes (Vorschläge) on a project or shelf, or one',
+  summary: 'Read the open proposed changes on a project or shelf, or one',
   description:
     'Proposals are changes the agent suggested (file operations, notes, profile changes) that wait for the ' +
     'person on their card. `view`: `list` the open ones with the documents they name, newest first, by `projectId` ' +
@@ -105,7 +105,7 @@ export const assignmentChange = mergeOperations({
   domain: 'collaboration',
   summary: 'Assign a person to a conversation, document or issue (zuweisen), or release them',
   description:
-    `Who is responsible (zuständig) for a resource: ${RESOURCE}. \`act\`: \`add\` assigns \`userId\` (from ` +
+    `Who is responsible for a resource: ${RESOURCE}. \`act\`: \`add\` assigns \`userId\` (from ` +
     'people-list `of: assignee-candidates`), which needs the collaborator role and gives no access; `remove` releases ' +
     '`userId` (from `of: assignees`). Both answer the assignees.',
   discriminator: 'act',
@@ -152,7 +152,7 @@ export const inboxChange = mergeOperations({
 export const memoryGet = mergeOperations({
   name: 'memory-get',
   domain: 'collaboration',
-  summary: 'List memory notes (Gedächtnis) of a project, of the person, or of the organization',
+  summary: 'List memory notes of a project, of the person, or of the organization',
   description:
     'What the agent keeps, pinned first then newest, with item ids and `topics` counts, paged by ' +
     '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`params.id`, a project id), ' +
@@ -172,7 +172,7 @@ export const memoryChange = mergeOperations({
   domain: 'collaboration',
   summary: 'Remember a note in project, personal or organization memory; edit or delete project and organization memory',
   description:
-    'Writes what the agent keeps (Gedächtnis, merken). `act`: `create` remembers one note, its `scope` ' +
+    'Writes what the agent keeps. `act`: `create` remembers one note, its `scope` ' +
     '(`project`, `personal`, `organization`) deciding who reads it; a personal note that says what one already says ' +
     'returns that one, and content holding a secret is refused. Project memory (`params.id`, a project id; ' +
     '`params.itemId` from memory-get): `project-update` edits an item or sets its status (`dismissed`, ' +

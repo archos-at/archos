@@ -27,11 +27,11 @@ export const conversationGet = mergeOperations({
   domain: 'conversations',
   summary: 'Read conversations (chats): the list, one, its messages, which projects and folders an answer read and what it changed, its files, drafts and votes',
   description:
-    `The conversations (Chats, Unterhaltungen) the person may open. ${CONVERSATION_ID}; \`params.messageId\` from ` +
+    `The conversations (chats) the person may open. ${CONVERSATION_ID}; \`params.messageId\` from ` +
     '`view: messages`. `view`: `list` their own and shared ones, most recently active first, narrowed by project and ' +
     'paged; `one` (the default) one conversation’s title, project, visibility, when the agent answers and ' +
     'the person’s role; `messages` its newest messages, earlier ones by cursor, with citations, steps or metadata on ' +
-    'request; `answer-trail` per answer the projects and folders it read; `message-changes` what one answer (Antwort) changed, ' +
+    'request; `answer-trail` per answer the projects and folders it read; `message-changes` what one answer changed, ' +
     'each with the id its undo takes; `message-export` one answer as a Word file; `awaiting` the colleagues it waits ' +
     'on (open mentions); `files` the files attached to it (`query.conversationId`); `draft` a draft the agent' +
     ' wrote and has not filed, by the `path` its card names, `draft-bytes` that file’s bytes, `draft-pdf` a Word, ' +

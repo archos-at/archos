@@ -18,7 +18,7 @@ const SKILL_CHANGE = MERGED_ROUTES['skill-change']
 export const taskGet = mergeOperations({
   name: 'task-get',
   domain: 'tasks',
-  summary: 'Read a project’s tasks (Aufgaben) and task runs: the list, one task, its runs, one run with its report',
+  summary: 'Read a project’s tasks and task runs: the list, one task, its runs, one run with its report',
   description:
     'Tasks are standing, one-off or manual prompts the agent runs in a project (`params.id`, a project ' +
     'id); a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
