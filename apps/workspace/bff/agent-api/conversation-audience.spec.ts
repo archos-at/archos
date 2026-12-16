@@ -31,6 +31,7 @@ const session = {
 }
 const inProduct = (extra: Partial<AgentPrincipal> = {}): AgentPrincipal => ({
   actor: 'piloti',
+  credential: 'turn',
   session,
   clientId: null,
   scopes: [],
@@ -57,7 +58,7 @@ const base = decisionOf(closed, { organizationId: 'org_1', userId: 'user_1' }, n
 
 describe('conversationAudienceOf', () => {
   it('is null for an external agent and for a call in no conversation', async () => {
-    expect(await conversationAudienceOf({ actor: 'external_agent', session, clientId: 'c', scopes: [] })).toBeNull()
+    expect(await conversationAudienceOf({ actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] })).toBeNull()
     expect(await conversationAudienceOf(inProduct({ conversationId: null }))).toBeNull()
     expect(readConversationAudience).not.toHaveBeenCalled()
   })

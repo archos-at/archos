@@ -27,8 +27,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const inProduct: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 const otherOffice: AgentPrincipal = { ...outside, session: { ...session, organizationId: 'org_2', userId: 'user_2' } }
 
 const READABLE = new Set(['p-1'])

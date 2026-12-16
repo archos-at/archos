@@ -75,8 +75,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const person: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
-const inProduct: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
+const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
 const ctx = (principal: AgentPrincipal) => ({ principal })
 
 interface Structured extends Record<string, unknown> {
@@ -576,7 +576,7 @@ describe('the Python agent’s read tools', () => {
 
   it('decide their envelope with the caller’s kind, from its door: external for an MCP client and a script', async () => {
     vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'knowledge_search', result: 'a passage' } })
-    const script: AgentPrincipal = { actor: 'external_agent', session, clientId: null, scopes: [] }
+    const script: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: null, scopes: [] }
     for (const [caller, kind] of [[person, 'external'], [script, 'external']] as const) {
       vi.mocked(callBackendOperation).mockClear()
       await callOperationTool(ctx(caller), { name: 'knowledge-search', input: { projectId: PROJECT, query: 'Stellplätze' } })

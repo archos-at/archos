@@ -74,7 +74,7 @@ function bindingOf(principal: AgentPrincipal): string {
 }
 
 export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | null = requestStateKey()): Confirmation | null {
-  if (principal.actor !== 'external_agent' || !key) return null
+  if (principal.credential !== 'person' || !key) return null
   const codec = createRequestStateCodec<PendingCall>({
     key,
     ttlSeconds: CONFIRMATION_TTL_SECONDS,
@@ -133,7 +133,7 @@ export function personRequiredResult(op: string, url: string | null): CallToolRe
 }
 
 function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallToolResult | null {
-  if (ctx.principal.actor !== 'external_agent') return null
+  if (ctx.principal.credential !== 'person') return null
   const routed = routedCall(ctx.principal, call)
   const op = routed?.op
   if (!routed || !op || callDecision(ctx.principal, op) !== 'run') return null

@@ -57,9 +57,9 @@ function germanIn(found: readonly Found[]): string[] {
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'c',
   scopes: ['documents:sensitive'],
-  sensitiveOptIns: ['access', 'secret'],
   session: {
     userId: 'user_1',
     email: 'a@example.test',

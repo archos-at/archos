@@ -35,7 +35,7 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'eval', scopes: [] }
 
 const asInput = (input: Record<string, unknown>): Parameters<typeof routeCall>[1] => input
 
@@ -246,7 +246,7 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
 })
 
 const external = agent
-const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
 
 const EACH = MERGED_OPERATIONS.map((op): readonly [string, MergedOperation] => [op.name, op])
 

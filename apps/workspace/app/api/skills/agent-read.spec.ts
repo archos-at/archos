@@ -31,8 +31,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const agent: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const agent: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 function operation(name: string) {
   const op = findOperation(name)

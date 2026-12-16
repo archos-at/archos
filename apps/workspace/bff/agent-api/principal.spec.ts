@@ -89,20 +89,24 @@ describe('external agent (bearer token)', () => {
 
     expect(result).toEqual({
       actor: 'external_agent',
+      credential: 'person',
       session,
       clientId: 'client_claude',
       scopes: ['openid', 'profile'],
-      sensitiveOptIns: ['access', 'secret', 'control'],
+      sensitiveGrant: [],
     })
     expect(resolveMemberSession).toHaveBeenCalledWith({ userId: 'user_1', email: null, organizationId: 'org_1' })
     expect(MEMBERSHIP_TTL_MS).toBeLessThanOrEqual(60_000)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', 'org_1')
   })
 
-  it('reads the organization’s opt-in per sensitivity class, each on its own', async () => {
+  it('earns the classes the organization opted into, each on its own, once the sensitive scope is enforced', async () => {
     vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag !== 'agent-mcp-secrets')
-    const result = (await resolvePrincipal(bearer(await token()), { jwks })) as AgentPrincipal
-    expect(result.sensitiveOptIns).toEqual(['access', 'control'])
+    const scoped = await token({ scope: 'openid documents:sensitive' })
+    const enforced = (await resolvePrincipal(bearer(scoped), { jwks, sensitiveScopeEnforced: true })) as AgentPrincipal
+    expect(enforced.sensitiveGrant).toEqual(['access', 'control'])
+    const unenforced = (await resolvePrincipal(bearer(scoped), { jwks })) as AgentPrincipal
+    expect(unenforced.sensitiveGrant).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-access', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-secrets', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-controls', 'org_1')
@@ -298,6 +302,7 @@ describe('The in-product agent (internal token and envelope)', () => {
     const result = await resolvePrincipal(inProduct(headers), { jwks })
     expect(result).toEqual({
       actor: 'agent',
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],

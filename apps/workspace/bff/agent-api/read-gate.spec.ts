@@ -68,6 +68,7 @@ const session = {
 
 const inProduct = (): AgentPrincipal => ({
   actor: 'piloti',
+  credential: 'turn',
   session,
   clientId: null,
   scopes: [],
@@ -436,7 +437,7 @@ describe('every read of no named place either spans projects or carries no proje
 describe('outside a conversation', () => {
   it('reads the audience of nothing and records nothing for an external agent', async () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(null)
-    const person: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
+    const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
     const result = await runOperation(ctx(person), 'project-list', {})
     expect(result.isError).toBeUndefined()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()

@@ -92,8 +92,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'client_a', scopes: [], session }
-const inProductAgent: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_a', scopes: [], session }
+const inProductAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 const ELICITS = { elicitation: { form: {} } }
 const DELETE_P1 = { name: 'project-delete', arguments: { name: 'project-delete', input: { params: { id: 'p-1' } } } }
