@@ -68,6 +68,10 @@
     "de": "Ein Details-Tab neben dem Dokument zeigt alles, was die Files-Ansicht darüber weiß: Piloti-Auswertung, Dokumenttyp, Fassungen und Freigabe sowie die Eigenschaften."
   },
   {
+    "en": "A Fluchtniveau stated in a document that differs from the one in the project profile now appears among the document's findings, and the intake reading raises it instead of calling it consistent.",
+    "de": "Ein in einem Dokument angegebenes Fluchtniveau, das vom Fluchtniveau im Projektprofil abweicht, erscheint nun unter den Dokumentergebnissen. Beim Einlesen wird die Abweichung gemeldet, statt das Fluchtniveau als konsistent einzustufen."
+  },
+  {
     "en": "A Freigabe ausstehend filter sits beside Unvergeben and Von Piloti and combines with both.",
     "de": "Der Filter „Freigabe ausstehend“ steht neben „Unvergeben“ und „Von Piloti“ und lässt sich mit beiden kombinieren."
   },
@@ -2284,6 +2288,10 @@
     "de": "Ein Eintrag wird unabhängig davon, wie Sie ihn aufrufen, als gelesen markiert: über eine Benachrichtigung auf Ihrem Gerät oder durch Öffnen der zugehörigen Anmerkung in der Prüfansicht."
   },
   {
+    "en": "An explanation that covers several Punkte, such as \"Zu den Punkten 7.8.7 bis 7.8.10\", now opens under each of them, and running headers and page numbers no longer end up in the text or stretch its page range.",
+    "de": "Eine Erläuterung, die mehrere Punkte abdeckt, etwa „Zu den Punkten 7.8.7 bis 7.8.10“, wird nun unter jedem dieser Punkte angezeigt. Laufende Kopfzeilen und Seitenzahlen landen nicht mehr im Text und erweitern dessen Seitenbereich nicht."
+  },
+  {
     "en": "An imported Outlook archive now files each mail's text into the project's mail threads, beside the mail that came to the project's address, instead of a note per mail. A reply joins its conversation, and a mail the project already has is not filed twice.",
     "de": "Beim Import eines Outlook-Archivs wird der Text jeder E-Mail nun im Mail-Thread des Projekts abgelegt, neben der E-Mail an die Projektadresse, statt als eigene Notiz. Antworten werden dem jeweiligen Gespräch zugeordnet, und bereits im Projekt vorhandene E-Mails werden nicht doppelt abgelegt."
   },
@@ -3022,6 +3030,10 @@
   {
     "en": "Confirming an upload preview checks your office's list once more before a folder is created. If the preview changed in the meantime, nothing is sent, and the dialog shows the new preview for you to confirm.",
     "de": "Wenn Sie eine Upload-Vorschau bestätigen, prüft Piloti vorher noch einmal die Liste Ihres Büros, bevor ein Ordner angelegt wird. Hat sich die Vorschau inzwischen geändert, wird nichts gesendet, und der Dialog zeigt die neue Vorschau zur Bestätigung."
+  },
+  {
+    "en": "Connected agents now name a shelf the same way in every request: a project, the office shelf or their own shelf. A request with a missing or wrong shelf now says which three choices exist and where to look up the projects.",
+    "de": "Verbundene Agents geben in jeder Anfrage einheitlich eine Ablage an: eine Projektablage, die Büroablage oder ihre eigene Ablage. Bei einer Anfrage ohne oder mit falscher Ablage wird jetzt angezeigt, welche drei Optionen es gibt und wo Sie die Projekte nachschlagen können."
   },
   {
     "en": "Copied answers keep their formatting: pasted into Word, Outlook or Notion, they arrive with real tables, headings and emphasis instead of stray symbols.",
@@ -7976,6 +7988,10 @@
     "de": "Ist ein geplanter Auftrag fertig oder fehlgeschlagen, erfahren Sie es jetzt im Posteingang, mit einem Link zur Laufhistorie des Projekts."
   },
   {
+    "en": "When a search finds more than fits at once, {productName} now reads the rest of it back instead of failing and searching again, and the Herleitung no longer lists that rereading as a step of its own.",
+    "de": "Wenn eine Suche mehr Ergebnisse liefert, als auf einmal verarbeitet werden können, ruft {productName} die übrigen jetzt ab, statt abzubrechen und erneut zu suchen; in der Herleitung wird dieser erneute Abruf nicht mehr als eigener Schritt aufgeführt."
+  },
+  {
     "en": "When a search finds no sources, Piloti now shows its answer with a note that it rests on general knowledge, instead of only saying that nothing was found. A ruling without a source is still not shown.",
     "de": "Wenn eine Suche keine Quellen findet, zeigt Piloti jetzt die Antwort mit einem Hinweis an, dass sie auf allgemeinem Wissen beruht, statt nur mitzuteilen, dass nichts gefunden wurde. Eine Entscheidung ohne Quelle wird weiterhin nicht angezeigt."
   },
@@ -7994,6 +8010,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, measures a building model, a DXF site plan or a PDF drawing, it now also gets what the measurement rests on as records: each value with its provenance and tolerance, the file and page it read, the measured line or area, and the places a count found. A plan of the building model reaches it as an image.",
     "de": "Wenn ein von Ihnen verbundener KI-Client wie Claude oder Cursor ein Gebäudemodell, einen DXF-Lageplan oder eine PDF-Zeichnung ausmisst, erhält er jetzt auch die Grundlage der Messung als Datensätze: jeden Wert samt Herkunft und Toleranz, die gelesene Datei und Seite, die gemessene Linie oder Fläche sowie die Fundstellen einer Zählung. Ein Plan des Gebäudemodells wird ihm als Bild bereitgestellt."
+  },
+  {
+    "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, each hit now also comes as a record with its folder, page, version and edition, so it can cite the passage exactly.",
+    "de": "Wenn ein von Ihnen verbundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, wird jeder Treffer jetzt auch als Datensatz mit Ordner, Seite, Version und Ausgabe ausgegeben, sodass der Client die Passage genau zitieren kann."
   },
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
