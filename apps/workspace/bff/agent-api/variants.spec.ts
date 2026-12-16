@@ -7,13 +7,15 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 
 import { folderChange, folderList } from './catalog/folder-operations'
 import { needsThePerson } from './confirmation'
-import { variantSchemaOf } from './discovery-input-schema'
+import { outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { OFFICE_SHELF } from './operation'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
-import { routeCall, variantsOfRoutes } from './variants'
+import { mergeOperations, routeCall, variantsOfRoutes } from './variants'
 import { MERGED_OPERATIONS } from './catalog'
 import { MERGED_ROUTES, variantOfRoute } from './catalog/merged-routes'
+import { foldersOperations } from './catalog/folders'
+import { routeNamed } from './catalog/route-named'
 
 const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const session = {
@@ -112,5 +114,56 @@ describe('MERGED_ROUTES, the names-only layout that telemetry and exposure read'
       Object.values(variants).flatMap((names) => (typeof names === 'string' ? [names] : [names.project, names.office])),
     )
     expect(named.toSorted()).toEqual([...declared.keys()].toSorted())
+  })
+})
+
+describe('shelf belongs to the variants that are a shelf pair, not to the whole operation', () => {
+  const route = <const N extends (typeof foldersOperations)[number]['name']>(name: N) => routeNamed(foldersOperations, name)
+  const mixed = mergeOperations({
+    name: 'folder-mixed',
+    domain: 'folders',
+    summary: 'A shelf pair and a single route under one name',
+    description: 'For the spec only.',
+    discriminator: 'view',
+    variants: {
+      folders: { summary: 'The shelf’s folders', project: route('project-folder-list'), office: route('office-shelf-folder-list') },
+      run: route('root-sort-run-get'),
+    },
+  })
+  type Schema = { properties: Record<string, { description?: string; properties?: Record<string, unknown> }>; required?: string[] }
+
+  it('routes the single variant without a shelf, and the pair by its shelf', () => {
+    expect(routed(mixed, { view: 'run', params: { runId: 'r1' } })).toEqual({
+      name: 'root-sort-run-get',
+      input: { params: { runId: 'r1' } },
+      variant: 'run',
+    })
+    expect(routed(mixed, { view: 'folders', shelf: OFFICE_SHELF }).name).toBe('office-shelf-folder-list')
+  })
+
+  it('asks the pair for a shelf and refuses one on the single variant, naming the variant and the next call', () => {
+    expect(routeCall(mixed, { view: 'folders' })).toEqual({
+      refusal: expect.stringContaining('folder-mixed with view folders needs shelf'),
+    })
+    const refused = routeCall(mixed, { view: 'run', shelf: PROJECT, params: { runId: 'r1' } })
+    expect(refused).toEqual({ refusal: expect.stringContaining('folder-mixed with view run takes no shelf') })
+    expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "folder-mixed", variant: "run" }') })
+  })
+
+  it('outlines shelf as optional, saying which values take it', () => {
+    const outline = outlineSchemaOf(mixed) as Schema
+    expect(outline.required ?? []).not.toContain('shelf')
+    expect(outline.properties.shelf?.description).toContain('with view folders only')
+    expect((outlineSchemaOf(folderList) as Schema).required).toContain('shelf')
+  })
+
+  it('gives shelf only to the pair’s own schema, and keeps the single route’s params whole', () => {
+    const run = variantSchemaOf(mixed, 'run') as Schema
+    expect(run.properties).not.toHaveProperty('shelf')
+    expect(run.required ?? []).not.toContain('shelf')
+    expect(Object.keys(run.properties.params?.properties ?? {})).toEqual(['runId'])
+    const folders = variantSchemaOf(mixed, 'folders') as Schema
+    expect(folders.required).toContain('shelf')
+    expect(folders.properties).not.toHaveProperty('params')
   })
 })

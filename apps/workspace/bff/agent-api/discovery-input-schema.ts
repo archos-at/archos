@@ -59,11 +59,18 @@ function withSlotBranches(op: MergedOperation, outline: JsonSchemaNode): JsonSch
   return { ...outline, properties }
 }
 
-const SHELF_SCHEMA = {
-  type: 'string',
-  minLength: 1,
-  description: `Whose folders: a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf.`,
-} as const
+const SHELF_MEANING = `a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf`
+
+const SHELF_SCHEMA = { type: 'string', minLength: 1, description: `Which shelf: ${SHELF_MEANING}.` } as const
+
+const isOnShelf = (op: MergedOperation, value: string): boolean => isShelfRoutes(op.variants[value] as VariantRoutes)
+
+function shelfSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode | undefined {
+  const onShelf = values.filter((value) => isOnShelf(op, value))
+  if (onShelf.length === 0) return undefined
+  if (onShelf.length === values.length) return SHELF_SCHEMA
+  return { ...SHELF_SCHEMA, description: `Which shelf, with ${op.discriminator} ${onShelf.join(' or ')} only: ${SHELF_MEANING}.` }
+}
 
 function discriminatorSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
   const lines = values.map((value) => `${value}: ${(op.variants[value] as VariantRoutes).summary}`).join('; ')
@@ -75,16 +82,17 @@ export function outlineSchemaOf(op: MergedOperation): JsonSchemaNode {
   const values = Object.keys(op.variants)
   const routes = Object.values(op.variants).map((routes) => (isShelfRoutes(routes) ? routes.project : routes))
   const slots = (['params', 'query', 'body'] as const).filter((slot) => routes.some((route) => route[slot]))
+  const shelf = shelfSchema(op, values)
   const properties: Record<string, JsonSchemaNode> = {
     [op.discriminator]: discriminatorSchema(op, values),
-    ...(op.onShelf ? { shelf: SHELF_SCHEMA } : {}),
+    ...(shelf ? { shelf } : {}),
     ...Object.fromEntries(
       slots.map((slot) => [slot, { description: `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.` }]),
     ),
   }
   if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
-  const required = [...(op.defaultValue ? [] : [op.discriminator]), ...(op.onShelf ? ['shelf'] : [])]
+  const required = [...(op.defaultValue ? [] : [op.discriminator]), ...(shelf === SHELF_SCHEMA ? ['shelf'] : [])]
   return { type: 'object', properties, ...(required.length > 0 ? { required } : {}), additionalProperties: false }
 }
 
@@ -110,16 +118,17 @@ function withoutShelfId(schema: JsonSchemaNode): JsonSchemaNode {
 export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
   return cachedSchema(`${op.name}#${value}`, () => {
     const routes = op.variants[value] as VariantRoutes
-    const route = isShelfRoutes(routes) ? routes.project : routes
-    const base = op.onShelf ? withoutShelfId(schemaOf(route)) : schemaOf(route)
+    const onShelf = isShelfRoutes(routes)
+    const route = onShelf ? routes.project : routes
+    const base = onShelf ? withoutShelfId(schemaOf(route)) : schemaOf(route)
     const properties: Record<string, JsonSchemaNode> = {
       [op.discriminator]: { type: 'string', const: value, description: routes.summary },
-      ...(op.onShelf ? { shelf: SHELF_SCHEMA } : {}),
+      ...(onShelf ? { shelf: SHELF_SCHEMA } : {}),
       ...(base.properties as Record<string, JsonSchemaNode>),
     }
     const required = [
       ...(value === op.defaultValue ? [] : [op.discriminator]),
-      ...(op.onShelf ? ['shelf'] : []),
+      ...(onShelf ? ['shelf'] : []),
       ...((base.required as string[] | undefined) ?? []),
     ]
     return { ...base, properties, required }

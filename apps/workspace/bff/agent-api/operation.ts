@@ -109,7 +109,6 @@ export interface MergedOperation<
   readonly description: string
   readonly discriminator: string
   readonly defaultValue?: string
-  readonly onShelf?: true
   readonly variants: V
 }
 

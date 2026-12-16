@@ -73,7 +73,13 @@ function valueRefusal(op: MergedOperation, input: OperationInput): string {
   )
 }
 
-const SHELF_REFUSAL = `needs shelf: "${OFFICE_SHELF}" for the office shelf, or a project id from project-list`
+function shelfRefusal(op: MergedOperation, variant: string, onShelf: boolean): string {
+  const which = `${op.name} with ${op.discriminator} ${variant}`
+  const next = `describe-operation with { name: "${op.name}", variant: "${variant}" } shows its input.`
+  return onShelf
+    ? `${which} needs shelf: "${OFFICE_SHELF}" for the office shelf, or a project id from project-list.`
+    : `${which} takes no shelf: say where in its own input. ${next}`
+}
 
 function shelfOf(input: OperationInput): string | undefined {
   const shelf = fieldOf(input, 'shelf') ?? input.params?.id
@@ -95,9 +101,12 @@ export function routeCall(op: DoorOperation, input: OperationInput): RoutedCall 
   const variant = valueOf(op, input)
   if (variant === undefined) return { refusal: valueRefusal(op, input) }
   const routes = op.variants[variant] as VariantRoutes
-  if (!isShelfRoutes(routes)) return { op: routes, input: routeInput(input, input.params), variant }
+  if (!isShelfRoutes(routes)) {
+    if (fieldOf(input, 'shelf') !== undefined) return { refusal: shelfRefusal(op, variant, false) }
+    return { op: routes, input: routeInput(input, input.params), variant }
+  }
   const shelf = shelfOf(input)
-  if (!shelf) return { refusal: `${op.name} ${SHELF_REFUSAL}.` }
+  if (!shelf) return { refusal: shelfRefusal(op, variant, true) }
   const { id: _id, ...params } = input.params ?? {}
   if (shelf === OFFICE_SHELF) return { op: routes.office, input: routeInput(input, params), variant }
   return { op: routes.project, input: routeInput(input, { ...params, id: shelf }), variant }

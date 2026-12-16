@@ -32,7 +32,10 @@ and a verb, with the routes below them unchanged.
 - **A shelf pair is one variant.** Where a project route and an office-shelf
   route do the same thing, the variant names both (`ShelfRoutes`) and the
   caller says `shelf`: a project id, which becomes `params.id`, or
-  `office_shelf`, the office shelf's word on the wire and in scopes.
+  `office_shelf`, the office shelf's word on the wire and in scopes. `shelf`
+  belongs to the variants that are a pair, not to the operation: one operation
+  may hold both kinds, and a single-route variant refuses a `shelf`, so a caller
+  never believes it named a shelf the route ignores.
 - **The old names keep working.** A route keeps its name as its identity: the
   OpenAPI `operationId`, a stored proposal's `payload.operation`, MCP Apps and
   operation targets all still name it. A door call by an old name runs that
