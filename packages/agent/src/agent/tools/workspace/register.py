@@ -15,6 +15,7 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import as_route_call
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
@@ -37,6 +38,7 @@ from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
 from .presenters import PresenterRefusal
+from .presenters import has_presenter
 from .presenters import presenter_for
 from .tool_model import model_of
 
@@ -170,6 +172,8 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"refused": "no_envelope"})
         return _NO_ENVELOPE
+    if step == "call" and has_presenter(as_route_call(arguments)["name"]):
+        arguments = as_route_call(arguments)
     presenter = presenter_for(str(arguments.get("name") or "")) if step == "call" else None
     if presenter is not None:
         try:
