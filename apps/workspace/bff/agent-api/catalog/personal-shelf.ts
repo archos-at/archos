@@ -13,7 +13,7 @@ export const personalShelfOperations = [
     domain: 'folders',
     summary: 'List the folders of the caller’s own shelf',
     description:
-      'Every folder of the caller’s own shelf („Meine Ablage“), in the same shape as a project’s. Only its owner reaches it: ' +
+      'Every folder of the caller’s own shelf, in the same shape as a project’s. Only its owner reaches it: ' +
       'it names no one else’s shelf. Folder ids feed folder-change and the `folderId` filter of document-list with ' +
       '`scope: personal`.',
     method: 'GET',
@@ -78,7 +78,7 @@ export const personalShelfOperations = [
     domain: 'folders',
     summary: 'List the bin of the caller’s own shelf: deleted folders and documents',
     description:
-      "The bin of the caller's own shelf („Meine Ablage“), newest first, paged (`nextCursor`): deleted folders, when each is " +
+      "The bin of the caller's own shelf, newest first, paged (`nextCursor`): deleted folders, when each is " +
       'purged. An entry with `document` is one document: restore it with document-update `act: restore`; a folder with ' +
       'folder-change `act: restore`. Only its owner reads it.',
     method: 'GET',

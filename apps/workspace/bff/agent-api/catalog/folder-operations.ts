@@ -24,7 +24,7 @@ const CHANGE = MERGED_ROUTES['folder-change']
 
 const SHELF =
   '`shelf` names whose folders: a project id (from project-list), `office_shelf` for the office shelf, or `personal` for ' +
-  'the caller’s own shelf („Meine Ablage“), which only its owner reaches.'
+  'the caller’s own shelf, which only its owner reaches.'
 
 export const folderList = mergeOperations({
   name: 'folder-list',
