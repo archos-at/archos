@@ -202,7 +202,8 @@
         "preview": "document-preview-get",
         "file": "document-file-get",
         "thumbnail": "document-thumbnail-get",
-        "quarantine": "document-quarantine-get"
+        "quarantine": "document-quarantine-get",
+        "run-file": "run-file-rendition-get"
       }
     },
     "document-list": {

@@ -333,7 +333,7 @@ async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[])
     if (file.base64.length <= budget) {
       budget -= file.base64.length
       const uri = resourceUriOf(file.path)
-      handed.push({ ...shown, resource: uri })
+      handed.push({ ...shown, resource: uri, ...(await lookableHandle(principal, file, shown.mimeType)) })
       blocks.push({ type: 'resource', resource: { uri, mimeType: shown.mimeType, blob: file.base64 } })
       continue
     }
@@ -356,9 +356,27 @@ async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[])
   return { handed, blocks }
 }
 
+const LOOKABLE: ReadonlySet<string> = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+])
+
+async function lookableHandle(principal: AgentPrincipal, file: RunnerFile, mimeType: string): Promise<{ stagedFileId?: string }> {
+  if (!LOOKABLE.has(mimeType)) return {}
+  const answer = await linkRunFile(principal, { name: basename(file.path) || 'file', bytes: Buffer.from(file.base64, 'base64'), mimeType })
+  return 'linked' in answer ? { stagedFileId: answer.linked.stagedFileId } : {}
+}
+
+const lookLine = (file: HandedFile): string =>
+  file.stagedFileId ? `; look at its pages with document-look \`run_file: ${file.stagedFileId}\`` : ''
+
 function fileLine(file: HandedFile): string {
-  if (file.resource) return `${file.path} (${file.size} bytes, ${file.mimeType}): attached as ${file.resource}`
-  if (file.link) return `${file.path} (${file.size} bytes, ${file.mimeType}): over the ${INLINE_MIB} MiB a result carries, so linked until ${file.expiresAt}; stagedFileId ${file.stagedFileId}`
+  if (file.resource) return `${file.path} (${file.size} bytes, ${file.mimeType}): attached as ${file.resource}${lookLine(file)}`
+  if (file.link) return `${file.path} (${file.size} bytes, ${file.mimeType}): over the ${INLINE_MIB} MiB a result carries, so linked until ${file.expiresAt}; stagedFileId ${file.stagedFileId}${lookLine(file)}`
   return `${file.path} (${file.size} bytes): not returned (${file.notReturned})`
 }
 

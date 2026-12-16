@@ -150,7 +150,7 @@ describe('the operations', () => {
       } else {
         expect(op.needsProject).toBe(true)
         expect(Object.keys(schema.properties ?? {})[0]).toBe('projectId')
-        if (op.name === 'knowledge-search') expect(schema.required).not.toContain('projectId')
+        if (op.name === 'knowledge-search' || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
         else expect(schema.required?.[0]).toBe('projectId')
       }
     }
@@ -436,6 +436,20 @@ describe('callBackendOperation', () => {
     expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('looks at a file a script-run returned without a project, and asks for one for any other look', async () => {
+    const missing = await callBackendOperation('document-look', { document: 'EG.pdf' }, session, { kind: 'external' })
+    expect(missing).toMatchObject({ status: 400, ok: false })
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    backendAnswers(200, { tool: 'look', result: 'page' })
+    const runFile = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b'
+    const looked = await callBackendOperation('document-look', { run_file: runFile, contact_sheet: true }, session, { kind: 'external' })
+    expect(looked.status).toBe(200)
+    expect(requireProjectAccess).not.toHaveBeenCalled()
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).arguments).toEqual({ run_file: runFile, contact_sheet: true })
   })
 
   it('reads the knowledge context only for an operation that needs it', async () => {

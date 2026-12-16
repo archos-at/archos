@@ -122,6 +122,7 @@ export const EXPOSURE = {
   'document-update#delete-permanently': OFFERED,
   'document-get#download': OFFERED,
   'document-get#file': OFFERED,
+  'document-get#run-file': OFFERED,
   'document-get#row': OFFERED,
   'document-list#documents': OFFERED,
   'document-reingest#cancel': OFFERED,

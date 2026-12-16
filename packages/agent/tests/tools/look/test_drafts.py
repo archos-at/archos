@@ -276,7 +276,7 @@ class TestContactSheet:
             ("/drafts/Deck.pdf", {"region": [0.1, 0.1, 0.2, 0.2]}, "drop `region`"),
             ("/drafts/Deck.pdf", {"page": 9}, "has no page 9; it has 3"),
             ("/drafts/Lageplan.png", {}, "is one image, not pages to tile"),
-            ("Grundriss_EG.pdf", {}, "of a draft of this chat only"),
+            ("Grundriss_EG.pdf", {}, "of a draft of this chat"),
         ],
     )
     async def test_a_sheet_that_cannot_be_drawn_says_why(self, drafts, budget, named, kwargs, said) -> None:
