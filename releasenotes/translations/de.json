@@ -2196,8 +2196,20 @@
     "de": "Ein mit Ihrem Workspace verbundener Assistent kann jetzt auf PDF-Zeichnungen wie in der Review-Ansicht messen: eine Strecke, eine Fläche, einen Raum oder alle Räume einer Seite sowie die Häufigkeit eines Symbols – und die gefundenen Räume auf dem Blatt behalten. Er steht dort zur Verfügung, wo Ihr Büro Zeichnungen ausmisst."
   },
   {
+    "en": "An assistant connected to your workspace now asks before deleting a task or stopping a run, and no longer before renaming, rescheduling or pausing one.",
+    "de": "Ein mit Ihrem Workspace verbundener Assistent fragt jetzt nach, bevor eine Aufgabe gelöscht oder ein Lauf gestoppt wird, und nicht mehr, bevor eine Aufgabe oder ein Lauf umbenannt, neu geplant oder pausiert wird."
+  },
+  {
+    "en": "An assistant connected to your workspace now knows that work beyond a building-law check, a submission check, a document or a revision can be handed over as a task with its own instructions.",
+    "de": "Ein mit Ihrem Workspace verbundener Assistent weiß jetzt, dass Arbeiten, die über eine baurechtliche Prüfung, eine Einreichprüfung, ein Dokument oder eine Revision hinausgehen, als Aufgabe mit eigenen Anweisungen übergeben werden können."
+  },
+  {
     "en": "An assistant connected to your workspace now reads its guide, catalog and project overviews under new addresses that start with „workspace://“. The old addresses keep working until the end of 2026, so connected assistants have time to pick up the new ones on their own.",
     "de": "Ein mit Ihrem Workspace verbundener Assistent ruft seine Anleitung, den Katalog und Projektübersichten jetzt unter neuen Adressen ab, die mit „workspace://“ beginnen. Die alten Adressen funktionieren bis Ende 2026 weiter, damit verbundene Assistenten Zeit haben, selbst auf die neuen umzusteigen."
+  },
+  {
+    "en": "An assistant connected to your workspace now reads the colours, type and rules of your office's design system in one step, so the files it makes take your office's look.",
+    "de": "Ein mit Ihrem Workspace verbundener Assistent erfasst jetzt in einem Schritt die Farben, Typografie und Regeln des Designsystems Ihres Büros, damit die von ihm erstellten Dateien dem Erscheinungsbild Ihres Büros entsprechen."
   },
   {
     "en": "An assistant connected to your workspace that asks Piloti a question can now show that Piloti is still working on the answer, or come back for it later without waiting.",
@@ -8016,6 +8028,10 @@
     "de": "Wenn viele Büros gleichzeitig Uploads durchführen, werden die Dokumente der einzelnen Büros der Reihe nach verarbeitet, sodass eine einzelne Datei nie hinter einem großen Ordner eines anderen Büros warten muss."
   },
   {
+    "en": "When no provision answers a building-law question, ARCHOS now suggests naming the law in force or its full title instead of searching court decisions.",
+    "de": "Wenn keine Bestimmung eine baurechtliche Frage beantwortet, schlägt ARCHOS nun vor, das geltende Gesetz oder dessen vollständigen Titel zu nennen, statt nach Gerichtsentscheidungen zu suchen."
+  },
+  {
     "en": "When nothing is found or the search fails, the palette now says so and offers to try again or continue in the full search.",
     "de": "Wenn nichts gefunden wird oder die Suche fehlschlägt, weist die Palette jetzt darauf hin und bietet an, es erneut zu versuchen oder in der vollständigen Suche fortzufahren."
   },
@@ -8250,6 +8266,10 @@
   {
     "en": "When you move through the file list with the keyboard, your place is kept instead of jumping back to the first row. Home and End jump to the start and end of the list.",
     "de": "Wenn Sie die Dateiliste mit der Tastatur durchgehen, bleibt Ihre Position erhalten, statt zur ersten Zeile zurückzuspringen. Pos1 und Ende springen an den Anfang bzw. das Ende der Liste."
+  },
+  {
+    "en": "When you name a law, such as a Land's building technology ordinance, ARCHOS now reads that law instead of a federal act that merely shares a word with your question, and it reads all of a long building code, not only its first part.",
+    "de": "Wenn Sie ein Gesetz nennen, etwa eine Bautechnikverordnung eines Bundeslands, liest ARCHOS nun dieses Gesetz statt eines Bundesgesetzes, das lediglich ein Wort mit Ihrer Frage gemeinsam hat, und eine umfangreiche Bauordnung vollständig statt nur deren ersten Teil."
   },
   {
     "en": "When you open the search page from another page, for example with Ctrl+K, a link above its title now takes you back to where you were, even after you have changed filters.",
