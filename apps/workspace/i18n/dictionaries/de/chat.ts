@@ -1356,7 +1356,7 @@ export const chat: typeof en.chat = {
         allowRequest: { doing: 'Bittet um Zulassung eines Uploads', done: 'Zulassung angefragt', name: 'Zulassung anfragen' },
         deletionsRead: { doing: 'Liest die ausstehenden Löschungen', done: 'Ausstehende Löschungen gelesen', name: 'Ausstehende Löschungen lesen' },
         documentArchive: { doing: 'Archiviert ein Dokument', done: 'Dokument archiviert', name: 'Dokument archivieren' },
-        documentUnarchive: { doing: 'Holt ein Dokument aus dem Archiv', done: 'Dokument aus dem Archiv geholt', name: 'Dokument aus dem Archiv holen' },
+        documentUnarchive: { doing: 'Hebt die Archivierung eines Dokuments auf', done: 'Archivierung aufgehoben', name: 'Archivierung aufheben' },
         documentBin: { doing: 'Verschiebt ein Dokument in den Papierkorb', done: 'Dokument in den Papierkorb verschoben', name: 'Dokument in den Papierkorb verschieben' },
         documentDelete: { doing: 'Löscht ein Dokument endgültig', done: 'Dokument endgültig gelöscht', name: 'Dokument endgültig löschen' },
         documentRestore: { doing: 'Stellt ein Dokument wieder her', done: 'Dokument wiederhergestellt', name: 'Dokument wiederherstellen' },
