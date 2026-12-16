@@ -596,6 +596,10 @@
     "de": "Eine Datei, die Piloti gerade einliest, können Sie jetzt in der Upload-Liste oder im Menü der Datei stoppen. Was Piloti bis dahin noch nicht gelesen hat, wird nicht zu seiner Antwortgrundlage hinzugefügt. Die Datei bleibt im Projekt und Sie können sie jederzeit erneut einlesen lassen."
   },
   {
+    "en": "A file an agent you connect to ARCHOS makes in a script, such as a PowerPoint, Word or Excel file or a PDF, now comes back to it as the file itself, not only its name and size. A file over 4 MiB comes back as a download link valid for an hour, and the agent can file it into a project without sending it again.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, erhält eine per Skript erstellte Datei – etwa eine PowerPoint-, Word- oder Excel-Datei oder ein PDF – jetzt als Datei zurück und nicht nur deren Namen und Größe. Dateien über 4 MiB werden als eine Stunde gültiger Download-Link zurückgegeben; der Agent kann sie in einem Projekt ablegen, ohne sie erneut zu senden."
+  },
+  {
     "en": "A file cannot be uploaded over one waiting in quarantine, not even by its uploader, so the held-back version never becomes part of the file's history. Delete the quarantined file first, or have it released.",
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
@@ -5824,6 +5828,10 @@
     "de": "Wenn Sie eine Antwort stoppen, bleibt genau der Text erhalten, den Sie in diesem Moment gesehen haben, mit der Markierung „Gestoppt“ und den bisherigen Quellenangaben."
   },
   {
+    "en": "Such an agent's scripts can now use the office's format skills for PowerPoint, Word, Excel and PDF the same way ARCHOS itself does, so the files it makes follow the same layouts.",
+    "de": "Die Skripte eines solchen Agenten können jetzt die Format-Skills des Büros für PowerPoint, Word, Excel und PDF genauso nutzen wie ARCHOS selbst, sodass die erstellten Dateien denselben Layouts folgen."
+  },
+  {
     "en": "Suggested follow-up questions now appear under every answer when your office has chosen a model that always thinks before it answers. Before, those suggestions quietly went missing on such models.",
     "de": "Wenn Ihr Büro ein Modell ausgewählt hat, das vor jeder Antwort immer nachdenkt, erscheinen jetzt unter jeder Antwort Folgefragen. Bisher wurden diese Vorschläge bei solchen Modellen nicht angezeigt."
   },
@@ -8018,6 +8026,10 @@
   {
     "en": "When something fails, the error message now carries a short reference for support that you can copy with one click.",
     "de": "Schlägt etwas fehl, nennt die Fehlermeldung jetzt eine kurze Referenz für den Support, die sich mit einem Klick kopieren lässt."
+  },
+  {
+    "en": "When such an agent searches for how to make a presentation, a report or a spreadsheet, the search now names the office's design system first and says how to make the file in it.",
+    "de": "Wenn ein solcher Agent danach sucht, wie Sie eine Präsentation, einen Bericht oder eine Tabelle erstellen, nennt die Suche jetzt zuerst das Designsystem des Büros und erklärt, wie Sie die Datei damit erstellen."
   },
   {
     "en": "When the AI is at capacity, answers to your questions now go ahead of background work, such as a project's documents being processed again, so a large upload slows the chat down less.",
