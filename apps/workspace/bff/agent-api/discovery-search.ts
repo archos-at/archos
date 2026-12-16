@@ -3,7 +3,7 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, operationScorer } from '@/lib/text/operation-search'
+import { type SearchableOperation, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
@@ -23,6 +23,7 @@ import { variantKey } from './variants'
 import { isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
+import { SCRIPT_RUN, offersScriptRun } from './script-run-offer'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 export const DEFAULT_SEARCH_LIMIT = 10
@@ -209,6 +210,35 @@ export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
   return !second || first.score >= 2 * second.score ? first : null
 }
 
+const FILES_ASKED_FOR_ALONE: ReadonlySet<string> = new Set(['powerpoint', 'pptx', 'presentation', 'deck', 'slide', 'docx', 'xlsx'])
+
+const FILES_ASKED_FOR_WITH_A_VERB: ReadonlySet<string> = new Set(['word', 'excel', 'spreadsheet', 'pdf', 'report'])
+
+const MAKING_VERBS = ['creat', 'mak', 'build', 'generat', 'writ', 'produc'] as const
+
+export function asksToMakeAFile(query: string): boolean {
+  const words = searchWordGroups(query).flat()
+  const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
+  if (names(FILES_ASKED_FOR_ALONE)) return true
+  return names(FILES_ASKED_FOR_WITH_A_VERB) && words.some((word) => MAKING_VERBS.some((verb) => word.startsWith(verb)))
+}
+
+const LOOK_FIRST = 'To make the file (PowerPoint, Word, Excel, PDF), read the office’s look first: design-system-get `view: resolved`, then `view: one`.'
+
+export function makingAFileHint(principal: AgentPrincipal): string {
+  if (offersScriptRun(principal)) {
+    return (
+      `${LOOK_FIRST} Then write the file in a ${SCRIPT_RUN} script, with the format skill’s own scripts under ` +
+      '/workspace/skills/pptx/ (docx, xlsx, pdf) or pptxgenjs, docx, exceljs, pdf-lib; the run answers the file as a ' +
+      'resource item or a download link, and document-upload files it into a project.'
+    )
+  }
+  if (principal.credential === 'turn') {
+    return `${LOOK_FIRST} Then make it with the execute tool, as the execute skill says, and show it to the person.`
+  }
+  return `${LOOK_FIRST} ${SCRIPT_RUN} is not offered on this connection: make it with your own tools in that look, and file it with document-upload.`
+}
+
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
@@ -226,10 +256,15 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
         ? `${clear?.name} clearly matches; its input schema is in match. Call call-operation with it, or describe-operation for another.`
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
+  const said = [
+    ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
+    ...(asksToMakeAFile(query) ? [makingAFileHint(ctx.principal)] : []),
+    next,
+  ]
   return success({
     total: hits.length,
     operations: shown,
     ...(match ? { match } : {}),
-    next: hidden ? `${SENSITIVE_MATCH_NOTE} ${next}` : next,
+    next: said.join(' '),
   })
 }

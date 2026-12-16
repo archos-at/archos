@@ -336,6 +336,14 @@
     "planpruefung": ["drawing", "review"],
     "bauherr": ["client"],
     "raumbuch": ["room", "list"],
-    "einreichung": ["permit"]
+    "einreichung": ["permit"],
+    "praesentation": ["presentation"],
+    "vortrag": ["presentation"],
+    "folie": ["slide"],
+    "foliensatz": ["slide", "presentation"],
+    "tabelle": ["spreadsheet"],
+    "kalkulationstabelle": ["spreadsheet"],
+    "generier": ["generate", "create"],
+    "erzeug": ["generate", "create"]
   }
 }
