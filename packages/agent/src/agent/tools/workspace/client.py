@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +18,10 @@ MCP_PATH = "/api/mcp"
 PROTOCOL_VERSION = "2025-11-25"
 
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
+
+RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+
+run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
 
 REQUEST_TIMEOUT_SECONDS = 30
 
@@ -53,6 +58,9 @@ def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = No
     }
     if answer_message_id:
         headers[ANSWER_MESSAGE_HEADER] = answer_message_id
+    left = run_proposals_left.get()
+    if left is not None:
+        headers[RUN_PROPOSALS_LEFT_HEADER] = str(max(left, 0))
     return headers
 
 

@@ -344,7 +344,7 @@ describe('in a conversation that is the requester’s alone', () => {
 
     expect(recordWorkspaceHandOut).toHaveBeenCalled()
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toMatchObject({
-      audience: 'agent',
+      credential: 'turn',
       turn: { signed: signedTurn, projectId: 'proj_1' },
     })
   })
@@ -395,6 +395,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-countries-get': 'the organization’s home country and the countries it is entitled to',
   'coverage-get': 'how far the platform’s base knowledge goes per entitled country, records that belong to no project',
   'skill-list': 'the organization’s skills',
+  'skill-search': 'the organization’s skills, which every member reads',
   'skill-invocable-list': 'the skills the person may invoke',
   'skill-category-list': 'the skill categories',
   'personal-memory-list':
@@ -443,5 +444,36 @@ describe('outside a conversation', () => {
     expect(result.isError).toBeUndefined()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(callOperation).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a turn without a conversation', () => {
+    const headless = (projectId: string | null = 'proj_1'): AgentPrincipal => ({ ...inProduct(), conversationId: null, projectId })
+
+    it('reads what lives in the project it was started in', async () => {
+      vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
+      const result = await runOperation(ctx(headless()), ...doorCall('project-get', { params: { id: 'proj_1' } }))
+      expect(result.isError).toBeUndefined()
+      expect(callOperation).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['another project', { projectId: 'proj_b', conversationId: null }],
+      ['a conversation', { projectId: 'proj_1', conversationId: 'conv_9' }],
+      ['the person’s own shelf', { projectId: null, conversationId: null }],
+    ])('refuses a read of %s', async (_label, place) => {
+      vi.mocked(placesOf).mockResolvedValue([place])
+      const result = await runOperation(ctx(headless()), ...doorCall('project-get', { params: { id: 'proj_b' } }))
+      expect(text(result)).toBe(READ_REFUSALS.ownProjectOnly)
+      expect(callOperation).not.toHaveBeenCalled()
+    })
+
+    it('refuses a read that spans projects, and every read when the turn names no project', async () => {
+      expect(text(await runOperation(ctx(headless()), ...doorCall('project-list', {})))).toBe(READ_REFUSALS.spansProjects)
+      vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
+      expect(text(await runOperation(ctx(headless(null)), ...doorCall('project-get', { params: { id: 'proj_1' } })))).toBe(
+        READ_REFUSALS.ownProjectOnly,
+      )
+      expect(callOperation).not.toHaveBeenCalled()
+    })
   })
 })

@@ -577,6 +577,7 @@ export const reviewOperations = [
       'a region that partly overlaps an active one is refused (409, code `region-overlaps`, `overlapping` names it). ' +
       'A file that is not a PDF is refused (422), a document with no version too (409). Returns the calibration.',
     method: 'POST',
+    personDecides: true,
     path: '/api/documents/[id]/calibrations',
     params: documentParams,
     body: setCalibrationRequestSchema,
@@ -603,6 +604,7 @@ export const reviewOperations = [
       'Withdraws one active calibration (id from document-read `how: calibrations`); its region is uncalibrated again, and the calibration it ' +
       'had superseded is not brought back. One that is not active is refused (409).',
     method: 'POST',
+    personDecides: true,
     path: '/api/documents/[id]/calibrations/[calibrationId]/withdraw',
     params: calibrationParams,
     load: () => import('@/app/api/documents/[id]/calibrations/[calibrationId]/withdraw/route'),
