@@ -11,7 +11,7 @@ from agent.common.tool_calls import CONCLUSION_ARG
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
 from agent.common.tool_calls import LEGAL_DATABASE
 from agent.common.tool_declaration import Source
-from agent.knowledge.law_lookup.render import lanes_for_hits
+from agent.knowledge.law_lookup.render import citation_lanes
 
 if TYPE_CHECKING:
     from agent.tools.workspace.client import ToolResult
@@ -56,7 +56,7 @@ async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict
                 preamble="",
                 degraded_banner="",
                 hits=hits,
-                lanes=lanes_for_hits(hits),
+                lanes=citation_lanes(hits),
                 tool=LAW_LOOKUP_TOOL,
             ),
             result.text,

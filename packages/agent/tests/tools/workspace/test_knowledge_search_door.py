@@ -18,10 +18,15 @@ from agent.common.grounding_block import get_grounding_block
 from agent.common.licensed_text import LicenceTerms
 from agent.common.licensed_text import current_capture
 from agent.common.licensed_text import passage_digest
+from agent.common.retrieval_ledger import build_retrieval_ledger
 from agent.common.source_kinds import Shelf
 from agent.common.tool_calls import call_corpus
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
+from agent.common.turn_status import begin_lane_capture
+from agent.common.turn_status import end_lane_capture
+from agent.common.turn_status import get_lane_captures
+from agent.common.turn_status import retrieval_round_scope
 from agent.observability.retrieval_trace import recording_step_spans
 from agent.tools.workspace import register
 
@@ -60,6 +65,12 @@ LICENSED = HIT.model_copy(
         "licence": LicenceTerms(licence_class="licensed", ai_processing=True, quote_max_chars=20),
     }
 )
+
+CORPUS_KEY = "oib-rl-2-2019-text-4a5eab72c567"
+
+CORPUS = HIT.model_copy(update={"citation_key": f"{CORPUS_KEY}, p.7", "file_name": CORPUS_KEY})
+
+SERVER_READ = {"name": CORPUS_KEY, "title": "OIB-Richtlinie 2", "detail": "Pkt. 3.5 p.7", "shelf": "base"}
 
 TEXT = (
     "Found 1 relevant document(s):\n\n--- Result 1 ---\nSource: OIB-Richtlinie 2\nCitation: OIB-RL 2 3.5\n\n"
@@ -115,6 +126,27 @@ async def test_the_doors_hits_are_the_turns_sources_and_every_passage_is_read(do
     assert [entry.citation_key for entry in entries] == ["OIB-RL 2 3.5"]
     assert spans == [SPAN]
     assert (rows[0]["verb"], rows[0]["query"]) == ("search", "Fluchtweg")
+
+
+async def test_a_corpus_document_reaches_the_derivation_by_its_title(door) -> None:
+    door["answer"] = _answer({"result": TEXT, "sources": door_sources([CORPUS]), "reads": [SERVER_READ]})
+    lanes = begin_lane_capture()
+    grounding = begin_grounding_capture()
+    try:
+        with retrieval_round_scope(0):
+            text = await _search(query="Fluchtweg")
+        block = get_grounding_block(text)
+        ledger = build_retrieval_ledger([{"index": 0, "tools": ["knowledge_search"]}], get_lane_captures())
+    finally:
+        end_grounding_capture(grounding)
+        end_lane_capture(lanes)
+
+    assert block is not None
+    assert [(source.name, source.title) for lane in block.lanes for source in lane.sources] == [
+        (CORPUS_KEY, "OIB-Richtlinie 2")
+    ]
+    assert ledger is not None
+    assert ledger[0]["docs"] == [{**SERVER_READ, "repeat": False}]
 
 
 async def test_a_literal_search_is_counted_for_the_turn(door) -> None:
