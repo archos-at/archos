@@ -3,10 +3,13 @@ from __future__ import annotations
 import pytest
 
 from agent.common.knowledge_context import NOT_NAMED_AT_SITE
+from agent.common.knowledge_context import EditionBindings
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import UseRoute
+from agent.common.knowledge_context import door_editions
 from agent.common.knowledge_context import edition_note
+from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 
 OLD, NEW = "edition:code-4-2019", "edition:code-4-2023"
@@ -69,3 +72,62 @@ def test_an_open_coverage_names_the_binding_edition_but_flags_no_other():
 
     assert edition_note(NEW, None, base=True).endswith(", from a source not yet reviewed")
     assert edition_note(OLD, None, base=True) is None
+
+
+EDITIONS = (
+    EditionBindings(
+        edition_id=NEW, label="Edition May 2023", binding_in=("North", "South"), corpus_files=("code-4-2023.pdf",)
+    ),
+    EditionBindings(edition_id=OLD, label="Edition April 2019", binding_in=(), corpus_files=("code-4-2019.pdf",)),
+)
+
+
+def test_a_hit_names_its_edition_and_where_it_binds_on_the_day_beside_the_site_note():
+    set_turn_knowledge_context(
+        KnowledgeContext(gate="core", retrieval_countries=frozenset({"XA"}), uses=(_binding(),), editions=EDITIONS)
+    )
+
+    assert edition_note(NEW, "code-4-2023.pdf", base=True) == (
+        "Edition May 2023; verbindlich in: North, South; "
+        "Edition May 2023: binding at this project's site through TO since 2024-01-01"
+    )
+    assert edition_note(None, "code-4-2019.pdf", base=True) == "Edition April 2019; verbindlich in: keinem Land"
+
+
+def test_a_site_unknown_turn_still_names_where_each_edition_binds():
+    set_turn_knowledge_context(
+        KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"XA"}), editions=EDITIONS)
+    )
+
+    assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023; verbindlich in: North, South"
+    assert edition_note(None, "someone-elses.pdf", base=True) is None
+
+
+def test_a_door_call_without_a_turn_reads_the_editions_it_was_handed():
+    with door_editions(EDITIONS):
+        assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023; verbindlich in: North, South"
+    assert edition_note(None, "code-4-2023.pdf", base=True) is None
+
+
+def test_the_editions_are_read_from_the_wire():
+    context = parse_knowledge_context(
+        {
+            "gate": {"state": "site_unknown", "leaves": []},
+            "retrieval": {"countries": ["XA"]},
+            "editions": [
+                {
+                    "editionId": NEW,
+                    "label": " Edition May 2023 ",
+                    "bindingIn": ["North"],
+                    "corpusFiles": ["code-4-2023.pdf"],
+                },
+                {"editionId": "", "label": "nameless"},
+            ],
+        }
+    )
+
+    assert context.editions == (
+        EditionBindings(
+            edition_id=NEW, label="Edition May 2023", binding_in=("North",), corpus_files=("code-4-2023.pdf",)
+        ),
+    )

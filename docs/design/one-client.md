@@ -101,7 +101,7 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 26 | `discovery-call.ts:67` | the read gate on a backend read sees no `projectId` | done (step 3): `runBackendOperation` hands the read gate the named `projectId` (`backendReadShape`) |
 | 27 | `backend-operations.ts` `callBackendOperation` | the `agent` audience got the raw body; others `withDoorText` | **done (step 4):** one text for every client, `withDoorText` whoever calls |
 | 28 | `own-shelf.ts:6-16` | door `mcp` reads the own shelf; agent-kind actor only under its signed decision; `a2a` and `platform` never | a `turn` credential reads the personal shelf only under its signed decision; a `person` credential reads its own shelf; `a2a` and `platform` stay closed |
-| 29 | `script-run.ts:40-41` `offersScriptRun` | never an agent-kind actor | offered on the office door to every credential; our agent's client does not register it ([Code mode](#code-mode)) |
+| 29 | `script-run-offer.ts:10-12` `offersScriptRun` | never an agent-kind actor | offered on the office door to every credential; our agent's client does not register it ([Code mode](#code-mode)) |
 | 30 | `mcp-door-route.ts:49` | agent-kind actor gets `agent-mcp-request`, others `mcp-request` | by `credential`: a turn's budget is the turn's, a token's is the person's |
 | 31 | `call-origin.ts:11-20` `callDoorOf`, `sessionSourceOf` | actor picks `mcp`, the agent's label (`LEGACY_AGENT_KIND`), `ui`, `script` | telemetry only, once rows 8, 22, 34 to 37 read `credential` |
 | 32 | `telemetry.ts:69`, `:90`, `:111` | the door label on each event | stays: a label |
@@ -223,7 +223,7 @@ cut and `sources` stays, so a client still cites what it cannot read whole. The
 ## Code mode
 
 `script-run` and our agent's `execute` reach operations through the same filter:
-`findVisibleOperation` and `findVisibleBackendOperation` (`script-run.ts:156-165`),
+`findVisibleOperation` and `findVisibleBackendOperation` (`script-run.ts:160-169`),
 and `call_operation` through the door for `execute`. Our agent's client does not
 register `script-run`. The rule: what our agent's code mode reaches is exactly what
 `script-run` reaches for the same credential. Today `execute` also calls the

@@ -1120,6 +1120,10 @@
     "de": "Ein Teil eines Outlook-Archivs, der auf dem Weg zu ARCHOS unvollständig ankommt, wird nun vom Browser erneut gesendet, statt den Import abzubrechen."
   },
   {
+    "en": "A passage from an OIB guideline now says which edition it comes from and in which Länder that edition is binding today, also when the project has no site yet and when an outside agent searches through the workspace.",
+    "de": "Eine Passage aus einer OIB-Richtlinie gibt jetzt an, aus welcher Ausgabe sie stammt und in welchen Ländern diese Ausgabe derzeit verbindlich ist – auch wenn das Projekt noch keinen Standort hat oder ein externer Beauftragter den Workspace durchsucht."
+  },
+  {
     "en": "A passage that runs over a page break now shows its page range, for example pages 4 to 5, instead of only the first page.",
     "de": "Ein Textabschnitt, der über einen Seitenumbruch reicht, zeigt jetzt den Seitenbereich an, zum Beispiel Seiten 4 bis 5, statt nur die erste Seite."
   },
