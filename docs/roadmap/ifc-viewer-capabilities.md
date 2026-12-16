@@ -46,6 +46,7 @@ knowing what is *there*.
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
+| Grundriss as DXF | `generateFloorPlan` and `exportToDXF` of `@ifc-lite/drawing-2d` over the scene's meshes | `plan-export.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
 
 ## What is there and unused
 

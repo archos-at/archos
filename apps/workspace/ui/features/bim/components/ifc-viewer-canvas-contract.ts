@@ -6,6 +6,7 @@ import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import type { StoreyLevel } from '../lib/elevation-marks'
 import type { ModelBox } from '../lib/section-axis'
 import type { RoomStamp } from '../lib/room-stamps'
+import type { PlanExport } from '../lib/plan-export'
 
 /** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
 export interface ModelHeights {
@@ -36,6 +37,7 @@ export interface IfcViewerCanvasProps {
   planar?: boolean
   levels?: readonly StoreyLevel[]
   rooms?: readonly RoomStamp[]
+  planExport?: PlanExport
   section?: BimSection | null
   onBounds?: (bounds: ModelHeights | null) => void
   viewNonce?: number

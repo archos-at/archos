@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX, type
 import {
   Camera,
   Eye,
+  FileDown,
   Home,
   Layers,
   Link2,
@@ -38,6 +39,7 @@ import { ModelStoreys } from './model-storeys'
 import { ModelSearch } from './model-search'
 import { useRoomStamps } from '../hooks/use-room-stamps'
 import { modeOf } from '../lib/plan-mode'
+import { usePlanDownload, type PlanDownload } from '../hooks/use-plan-download'
 
 /** `/`, or ⌘F / Ctrl+F, while the stage has the focus and nothing is being typed. */
 function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
@@ -48,6 +50,7 @@ function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
+  const plan = usePlanDownload(model.model?.filename ?? null)
   return (
     <div
       ref={model.stageRef}
@@ -61,9 +64,9 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
         model.search.show()
       }}
     >
-      <ModelCanvasLayer model={model} />
+      <ModelCanvasLayer model={model} plan={plan} />
       <ModelPointLayer model={model} narrow={narrow} />
-      <ModelBar model={model} />
+      <ModelBar model={model} plan={plan} />
       {!model.toolTab && <ModelModeSwitch model={model} />}
       {!narrow && !model.toolTab && (
         <div data-viewer-cover="left" className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
@@ -139,7 +142,7 @@ function ModelModeSwitch({ model }: { model: ModelViewController }): JSX.Element
   )
 }
 
-function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Element {
+function ModelCanvasLayer({ model, plan }: { model: ModelViewController; plan: PlanDownload }): JSX.Element {
   const { hoverStore, lookup, marks, measureLabels, models, model: shown, source, stageAnnouncement, viewport } = model
   const newest = viewport.measure.measurements.at(-1)
   const rooms = useRoomStamps(model.modelId, modeOf(viewport.camera) === 'plan')
@@ -167,7 +170,7 @@ function ModelCanvasLayer({ model }: { model: ModelViewController }): JSX.Elemen
             source={source}
             viewport={viewport}
             bridge={marks.bridge}
-            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms }}
+            canvasOverride={{ ...marks.canvasOverride, onHover: hoverStore.set, onContextTarget: model.setMenuTarget, levels: model.levels, rooms, planExport: plan.planExport }}
           />
         </div>
       </ActionMenu>
@@ -315,7 +318,7 @@ function PillWord({
   )
 }
 
-function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
+function ModelBar({ model, plan }: { model: ModelViewController; plan: PlanDownload }): JSX.Element {
   const { captureFailed, copied, copyFailed, history, t, view, viewport, xrayNeedsTarget } = model
   const ready = viewport.status.phase === 'ready'
   return (
@@ -410,6 +413,12 @@ function ModelBar({ model }: { model: ModelViewController }): JSX.Element {
                   <Camera className="size-3.5" aria-hidden />
                   {captureFailed ? t('viewer.capture.failed') : t('viewer.capture.action')}
                 </DropdownMenuItem>
+                {modeOf(viewport.camera) === 'plan' && (
+                  <DropdownMenuItem onSelect={plan.request} data-attr="model-plan-dxf">
+                    <FileDown className="size-3.5" aria-hidden />
+                    {plan.failed ? t('viewer.planExport.failed') : t('viewer.planExport.action')}
+                  </DropdownMenuItem>
+                )}
                 {model.copyViewLink && (
                   <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
                     <Link2 className="size-3.5" aria-hidden />
