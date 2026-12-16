@@ -4856,6 +4856,10 @@
     "de": "Wenn Sie auf dem Smartphone einen Namen aus der @-Liste auswählen, bleibt die Tastatur geöffnet. Das Eingabefeld zeigt den Projektnamen an und hält die Schaltflächen in einer Zeile."
   },
   {
+    "en": "Picking an elevation while a cut is on turns the cut to face it, so a Grundriss cut becomes the building section.",
+    "de": "Wenn ein Schnitt aktiv ist, richtet er sich beim Auswählen einer Ansicht danach aus, sodass aus einem Grundrissschnitt ein Gebäudeschnitt wird."
+  },
+  {
     "en": "Pictures in Word and PowerPoint files are now read too, so a photo or drawing on a slide can be found and cited in an answer. Files uploaded earlier are read this way once you choose \"Erneut lesen\" in their menu.",
     "de": "Bilder in Word- und PowerPoint-Dateien werden jetzt ebenfalls gelesen, sodass sich ein Foto oder eine Zeichnung auf einer Folie finden und in einer Antwort zitieren lässt. Dateien, die früher hochgeladen wurden, werden so gelesen, sobald Sie in ihrem Menü „Erneut lesen“ wählen."
   },
@@ -5764,6 +5768,10 @@
     "de": "Das 3D-Modell flackert nicht mehr, wenn ein Panel geöffnet oder das Fenster in der Größe geändert wird. Teile, die früher erst nach dem Verschieben des Modells sichtbar waren, werden jetzt dargestellt, sobald sie bereit sind."
   },
   {
+    "en": "The 3D view of an IFC model now shows its grid axes on the ground, tagged at their ends. A tag the building hides fades back once the view comes to rest.",
+    "de": "Die 3D-Ansicht eines IFC-Modells zeigt jetzt die Rasterachsen am Boden mit Beschriftungen an ihren Enden. Eine vom Gebäude verdeckte Beschriftung wird wieder eingeblendet, sobald die Ansicht zur Ruhe kommt."
+  },
+  {
     "en": "The @ list shows your colleagues again as soon as the sign-in connection is restored. Before this, one failed lookup could leave it empty for several minutes.",
     "de": "Die @-Liste zeigt Ihre Kolleginnen und Kollegen wieder an, sobald die Verbindung zur Anmeldung wiederhergestellt ist. Zuvor konnte eine fehlgeschlagene Abfrage sie für mehrere Minuten leer lassen."
   },
@@ -5934,6 +5942,10 @@
   {
     "en": "The Inbox, the Archiv and the chat history now open as panels you can pull down to close, by dragging the handle at the top on your phone or with the mouse. Closing plays out smoothly instead of cutting away.",
     "de": "Die Inbox, das Archiv und der Chat-Verlauf öffnen sich jetzt als Panels, die Sie zum Schließen nach unten ziehen: am Griff oben, auf dem Telefon oder mit der Maus. Das Schließen läuft sanft ab, statt abrupt zu verschwinden."
+  },
+  {
+    "en": "The Massenermittlung of an IFC model can now be downloaded as a CSV that opens straight in Excel, like the Raumbuch.",
+    "de": "Die Massenermittlung eines IFC-Modells kann jetzt wie das Raumbuch als CSV-Datei heruntergeladen werden, die sich direkt in Excel öffnen lässt."
   },
   {
     "en": "The Office filing now has folders, just like a project's files: create, rename, move and delete them, drop in a whole folder structure, and move documents between them. Deleting a folder moves its documents and subfolders one level up, and Piloti knows which folder a document is in.",
