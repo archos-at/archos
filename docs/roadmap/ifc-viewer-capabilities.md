@@ -38,7 +38,7 @@ knowing what is *there*.
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
 | section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
 | box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
-| grid axes on the Grundriss | `GeometryProcessor.parseGridAxes` | `plan-axes.ts`, `plan-axes.tsx` |
+| grid axes on the Grundriss and in 3D | `GeometryProcessor.parseGridAxes`, `setLineOverlay('grid')`, `raycastScene` | `plan-axes.ts`, `plan-axes.tsx`, `use-ifc-viewer-axes.ts` |
 | storey levels and axes on the elevations | `Camera.projectToScreen`, `getModelBounds` | `elevation-marks.ts`, `elevation-marks.tsx` |
 | walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts` |
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
@@ -68,8 +68,10 @@ an `IFCGRID(` (`lib/plan-axes.ts`), moves them into the render frame, and
 `components/plan-axes.tsx` draws them as SVG with tag bubbles that wait at
 the edge of the free space. The elevations add storey level lines and the
 axes seen end on (`lib/elevation-marks.ts`, `components/elevation-marks.tsx`),
-shown whenever a parallel camera looks level. Still open: the grid in 3D,
-through `setLineOverlay('grid', …)`, which does not grow the model bounds.
+shown whenever a parallel camera looks level. In 3D the axes go to
+`setLineOverlay('grid', …)`, which draws them depth-tested and does not grow
+the model bounds (`hooks/use-ifc-viewer-axes.ts`); their tags stay SVG and
+fade when a raycast at rest finds the model in front of them.
 
 ### 3. Multi-select
 
@@ -80,16 +82,12 @@ isolates or hides the set in one action.
 
 ### 4. Snapshots in BCF
 
-`lib/bim/bcf.ts` deliberately writes no viewpoint image, and the reason
-given is sound: the export runs on the server, which has no kernel, no
-camera and no way to render. A fabricated thumbnail would be worse than
-none.
-
-But the browser now has `captureScreenshot`, and the stage can already
-put an arbitrary set of elements on screen from a finding. A viewpoint
-image per topic is reachable by capturing in the client at export time.
-It is a real architectural change (export becomes client-assisted), not
-a flag.
+Wired up: a mark made in the viewer captures the view with
+`captureScreenshot` in the browser (`lib/snapshot.ts`), fits it to the wire
+limits and stores it beside its viewpoint (`bff/annotations/viewpoint-service.ts`);
+the BCF export writes it as the viewpoint's snapshot and the import keeps the
+one a file brings. A topic that never had a viewer view still exports without
+an image: the server has no kernel to render one.
 
 ### 5. Exports the kernel already implements
 

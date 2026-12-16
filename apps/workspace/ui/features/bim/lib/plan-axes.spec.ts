@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { axesInRenderFrame, hasGrid, visibleSegment } from './plan-axes'
+import { axesInRenderFrame, axisSegments, hasGrid, hiddenBehind, visibleSegment } from './plan-axes'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -38,5 +38,22 @@ describe('visibleSegment', () => {
 
   it('drops a segment wholly outside', () => {
     expect(visibleSegment({ x: -50, y: 0 }, { x: -50, y: 100 }, rect)).toBeNull()
+  })
+})
+
+describe('hiddenBehind', () => {
+  const eye = { x: 0, y: 10, z: 10 }
+  const end = { x: 0, y: 0, z: -10 }
+
+  it('hides an axis end the model stands in front of and keeps one it does not', () => {
+    expect(hiddenBehind(eye, end, { x: 0, y: 5, z: 0 })).toBe(true)
+    expect(hiddenBehind(eye, end, { x: 0, y: 0.05, z: -9.9 })).toBe(false)
+    expect(hiddenBehind(eye, end, null)).toBe(false)
+  })
+})
+
+describe('axisSegments', () => {
+  it('lists each axis as one line segment for the renderer', () => {
+    expect(Array.from(axisSegments([{ tag: '1', start: { x: 0, y: 0, z: 1 }, end: { x: 2, y: 0, z: 1 } }]))).toEqual([0, 0, 1, 2, 0, 1])
   })
 })

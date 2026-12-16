@@ -63,3 +63,14 @@ export function visibleSegment(a: ScreenPoint, b: ScreenPoint, rect: ScreenRect)
     { x: a.x + dx * to, y: a.y + dy * to },
   ]
 }
+
+export function axisSegments(axes: readonly AxisLine[]): Float32Array {
+  return Float32Array.from(axes.flatMap(({ start, end }) => [start.x, start.y, start.z, end.x, end.y, end.z]))
+}
+
+/** Whether the model stands between the eye and an axis end: the ray through the end hits something nearer. */
+export function hiddenBehind(eye: Vec3, end: Vec3, hit: Vec3 | null, slack = 0.3): boolean {
+  if (!hit) return false
+  const reach = (point: Vec3) => Math.hypot(point.x - eye.x, point.y - eye.y, point.z - eye.z)
+  return reach(hit) < reach(end) - slack
+}

@@ -201,9 +201,10 @@ export function useModelViewport({
   const setView = useCallback(
     (view: BimCameraView) => {
       setViewNonce((n) => n + 1)
-      setCamera({ view, orthographic: view !== 'iso' })
+      const facing = cameraState.section ? sectionFacing(view, bounds?.box) : null
+      setCamera({ view, orthographic: view !== 'iso', ...(facing ? { section: facing } : {}) })
     },
-    [setCamera]
+    [setCamera, cameraState.section, bounds]
   )
 
   const setSection = useCallback((next: BimSection | null) => setCamera({ section: next }), [setCamera])
