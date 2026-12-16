@@ -7916,6 +7916,10 @@
     "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
   },
   {
+    "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",
+    "de": "Wenn der Agent eine Notiz speichert, eine Aufgabe übergibt, zwei Revisionen vergleicht oder eine Annotation ändert, zeigt der Chat wieder das richtige Label und die richtige Karte an – wie vor der Zusammenführung der Tools des Agenten."
+  },
+  {
     "en": "When the app moves to a new web address, an AI client you connected before the move, such as Claude, Cursor or Claude Code, keeps working at the address you set it up with, without signing in again.",
     "de": "Wenn die App auf eine neue Webadresse umzieht, funktioniert ein KI-Client, den Sie zuvor verbunden haben, etwa Claude, Cursor oder Claude Code, weiterhin unter der Adresse, mit der Sie ihn eingerichtet haben – ohne dass Sie sich erneut anmelden müssen."
   },
