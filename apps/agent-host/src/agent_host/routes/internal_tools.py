@@ -69,7 +69,7 @@ class LooksSpentIn(BaseModel):
     pages: int = Field(default=0, ge=0, le=100)
     sheets: int = Field(default=0, ge=0, le=100)
     regions: int = Field(default=0, ge=0, le=100)
-    period: Literal["turn", "hour"] = "turn"
+    period: Literal["turn", "five_minutes"] = "turn"
 
 
 class ToolCall(BaseModel):

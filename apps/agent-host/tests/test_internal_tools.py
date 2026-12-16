@@ -638,7 +638,7 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
     assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
 
 
-def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
+def test_a_look_on_a_persons_token_names_the_five_minutes_it_is_counted_over(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):
     from agent.common.image_view_budget import remaining_views_text
@@ -651,11 +651,11 @@ def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
         return "a page"
 
     monkeypatch.setattr(fake_function, "ainvoke", look)
-    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "hour"}
+    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "five_minutes"}
 
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
 
-    assert seen == [True, "11 looks left this hour (4 of them whole pages, 3 contact sheets)."]
+    assert seen == [True, "11 looks left in these 5 minutes (4 of them whole pages, 3 contact sheets)."]
     assert response.json()["look_budget"] == {"looks": 1, "pages": 0, "sheets": 0, "regions": 0}
 
 

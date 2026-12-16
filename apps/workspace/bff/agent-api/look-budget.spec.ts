@@ -16,7 +16,7 @@ describe('the look budget of a call', () => {
     expect(lookBudgetKey(turn, 5 * LOOK_WINDOW_MS)).toBe(lookBudgetKey(turn, 0))
   })
 
-  it('is the person’s client’s, per hour, on a person’s token', () => {
+  it('is the person’s client’s, per 5 minutes, on a person’s token', () => {
     const now = 7 * LOOK_WINDOW_MS + 1
     expect(lookBudgetKey(person, now)).toBe('look-budget:org_1:person:user_1:client_1:7')
     expect(lookBudgetKey(person, now + LOOK_WINDOW_MS)).not.toBe(lookBudgetKey(person, now))
@@ -25,7 +25,7 @@ describe('the look budget of a call', () => {
 
   it('names the period a caller’s looks are counted over', () => {
     expect(lookPeriodOf(turn)).toBe('turn')
-    expect(lookPeriodOf(person)).toBe('hour')
+    expect(lookPeriodOf(person)).toBe('five_minutes')
   })
 
   it('keys every budget by the organization', () => {
