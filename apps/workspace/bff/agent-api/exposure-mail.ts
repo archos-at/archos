@@ -1,5 +1,5 @@
 import type { Exposure } from './exposure.config'
-import { ARCHIVE_BYTES, HELD_MAIL, OFFERED, SENSITIVE, externalOnly, withheldAs } from './exposure-presets'
+import { HELD_MAIL, OFFERED, SENSITIVE, withheldAs } from './exposure-presets'
 
 export const MAIL_EXPOSURE = {
   'inbound-mail-change#address-create': OFFERED,
@@ -15,21 +15,20 @@ export const MAIL_EXPOSURE = {
     'evidence',
     'the original message as received, kept as proof of what was sent; no model reads it, a person downloads it in the app',
   ),
-  'mail-get#held-part': externalOnly(HELD_MAIL),
+  'mail-get#held-part': HELD_MAIL,
   'inbound-mail-change#report': {
-    external: false,
-    agent: false,
+    office: false,
     reason:
       'warns colleagues in their inbox that a mail is fraud; only a person who read the mail makes that call, never an agent or an outside one a mail could steer',
   },
   'inbound-mail-change#restore': OFFERED,
-  'mail-get#held-text': externalOnly(HELD_MAIL),
+  'mail-get#held-text': HELD_MAIL,
   'mail-thread-change#import-cancel': OFFERED,
-  'mail-thread-change#import-complete': ARCHIVE_BYTES,
+  'mail-thread-change#import-complete': OFFERED,
   'mail-get#import': OFFERED,
   'mail-get#imports': OFFERED,
-  'mail-thread-change#import-part': ARCHIVE_BYTES,
-  'mail-thread-change#import-start': ARCHIVE_BYTES,
+  'mail-thread-change#import-part': OFFERED,
+  'mail-thread-change#import-start': OFFERED,
   'mail-thread-change#detach': OFFERED,
   'mail-get#thread-original': withheldAs(
     'evidence',
@@ -38,5 +37,5 @@ export const MAIL_EXPOSURE = {
   'control-change#thread-follow': SENSITIVE,
   'mail-get#thread': OFFERED,
   'mail-get#threads': OFFERED,
-  'mail-thread-change#unfollow': externalOnly('a standing decision is the person’s own; the agent neither makes nor ends it'),
+  'mail-thread-change#unfollow': OFFERED,
 } as const satisfies Record<string, Exposure>

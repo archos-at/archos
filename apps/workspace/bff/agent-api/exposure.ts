@@ -4,15 +4,10 @@ import type { AgentPrincipal } from './principal'
 
 export type AgentDoor = 'office' | 'platform'
 
-export type Audience = 'external' | 'agent' | 'platform'
+export type Credential = AgentPrincipal['credential']
 
 export function doorOfPrincipal(principal: Pick<AgentPrincipal, 'door'>): AgentDoor {
   return principal.door ?? 'office'
-}
-
-export function audienceOf(principal: Pick<AgentPrincipal, 'credential' | 'door'>): Audience {
-  if (doorOfPrincipal(principal) === 'platform') return 'platform'
-  return principal.credential === 'turn' ? 'agent' : 'external'
 }
 
 const ROWS = EXPOSURE as Readonly<Record<string, Exposure>>
@@ -26,41 +21,58 @@ function anyVariant(name: string, test: (route: string) => boolean): boolean {
   return routeNamesOf(name)?.some(test) ?? test(name)
 }
 
-export function isRouteExposedTo(audience: Audience, name: string): boolean {
-  const entry = exposureOf(name)
-  if (!entry || entry.withheld) return false
-  if (audience === 'external') return entry.external
-  if (audience === 'agent') return entry.agent === true || entry.agent === 'tool'
-  return entry.platform === true
+const onOffice = (entry: Exposure): boolean => !entry.withheld && entry.platform !== true && entry.office !== false
+
+const isNative = (shortcut: Exposure['shortcut']): boolean => shortcut !== undefined && shortcut !== 'tool'
+
+export function rowOfferedTo(credential: Credential, entry: Exposure): boolean {
+  if (!onOffice(entry)) return false
+  const turn = entry.needs?.turn
+  if (credential === 'turn') return turn !== 'never' && !isNative(entry.shortcut)
+  return turn !== 'only'
 }
 
-export function isExposedTo(audience: Audience, name: string): boolean {
-  return anyVariant(name, (route) => isRouteExposedTo(audience, route))
+export function isRouteOfferedTo(credential: Credential, name: string): boolean {
+  const entry = exposureOf(name)
+  return entry !== undefined && rowOfferedTo(credential, entry)
+}
+
+export function isOfferedTo(credential: Credential, name: string): boolean {
+  return anyVariant(name, (route) => isRouteOfferedTo(credential, route))
+}
+
+export function isRouteOnPlatform(name: string): boolean {
+  const entry = exposureOf(name)
+  return entry !== undefined && !entry.withheld && entry.platform === true
+}
+
+export function isRouteOfferedOnDoor(principal: Pick<AgentPrincipal, 'credential' | 'door'>, name: string): boolean {
+  return doorOfPrincipal(principal) === 'platform' ? isRouteOnPlatform(name) : isRouteOfferedTo(principal.credential, name)
 }
 
 function routeOnDoor(name: string, door: AgentDoor): boolean {
   const entry = exposureOf(name)
-  if (!entry || entry.withheld) return false
-  return door === 'platform' ? entry.platform === true : entry.external || entry.agent !== false
+  if (!entry) return false
+  return door === 'platform' ? isRouteOnPlatform(name) : onOffice(entry)
 }
 
 export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
   return anyVariant(name, (route) => routeOnDoor(route, door))
 }
 
-export function isAppToolFor(audience: Audience, name: string): boolean {
+export function isAppToolFor(credential: Credential, name: string): boolean {
   const entry = exposureOf(name)
-  return audience === 'external' && entry?.app === true && !entry.withheld
+  return credential === 'person' && entry?.app === true && !entry.withheld
 }
 
 export function nativeToolOf(name: string): string | undefined {
-  const native = exposureOf(name)?.agent
-  return typeof native === 'string' && native.startsWith('native:') ? native.slice('native:'.length) : undefined
+  const native = exposureOf(name)?.shortcut
+  return native?.startsWith('native:') ? native.slice('native:'.length) : undefined
 }
 
 export function isPinnedForAgent(name: string): boolean {
   const entry = exposureOf(name)
-  return entry?.agent === 'tool' && !entry.withheld
+  return entry?.shortcut === 'tool' && !entry.withheld
 }
 
 export const PINNED_TOOL_GROUP = 'ops'
