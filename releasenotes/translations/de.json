@@ -340,6 +340,10 @@
     "de": "Die Zählfunktion unterscheidet Waschbecken, Duschen und Badewannen zuverlässiger von Türen."
   },
   {
+    "en": "A cut elevation saves as a building section, as a PDF to scale or as a DXF whose heights are the model's own elevations. It draws what is on screen, seen from the same side, with hidden elements left out and only the chosen storey when one is chosen.",
+    "de": "Eine Schnittansicht wird als Gebäudeschnitt, maßstabsgetreues PDF oder DXF gespeichert, dessen Höhen den Modellhöhen entsprechen. Sie zeigt, was am Bildschirm zu sehen ist, von derselben Seite aus, ohne ausgeblendete Elemente und – falls ausgewählt – nur das gewählte Geschoss."
+  },
+  {
     "en": "A cut through a model now fills the walls, slabs and columns it passes through in solid ink and its windows and doors in white, and the rest of the model fades back, so the cut reads like a drawn plan.",
     "de": "Ein Schnitt durch ein Modell stellt nun die durchtrennten Wände, Decken und Stützen deckend schwarz sowie Fenster und Türen weiß dar; der übrige Modellbereich tritt in den Hintergrund, sodass der Schnitt wie ein gezeichneter Plan wirkt."
   },
