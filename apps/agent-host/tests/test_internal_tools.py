@@ -587,9 +587,47 @@ def test_a_door_call_is_one_step_inside_the_door_calls_trace(client: TestClient,
     assert format(step.parent.span_id, "016x") == DOOR_SPAN
     assert step.attributes["langfuse.observation.metadata.tool"] == "knowledge_search"
     assert step.attributes["langfuse.observation.metadata.operation"] == "knowledge-search"
+    assert step.attributes["langfuse.observation.metadata.value"] == "knowledge-search"
     assert step.attributes["langfuse.observation.metadata.outcome"] == "answered"
     assert "langfuse.observation.metadata.duration_ms" in step.attributes
     assert "langfuse.trace.name" not in step.attributes
+
+
+def test_a_counted_look_records_the_budget_on_its_step_for_every_client(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch, traced
+):
+    from agent.common.image_view_budget import try_consume_image_view
+
+    async def look(value: _SearchInput) -> Any:
+        try_consume_image_view("overview")
+        return "a page"
+
+    monkeypatch.setattr(fake_function, "ainvoke", look)
+    headers = {**_headers(), "traceparent": f"00-{TRACE_ID}-{DOOR_SPAN}-01"}
+    spent = {"looks": 2, "pages": 1, "sheets": 1, "regions": 0, "period": "five_minutes"}
+
+    assert (
+        _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, headers).status_code
+        == 200
+    )
+
+    attributes = traced()["tool.knowledge_search"].attributes
+    metadata = {key.removeprefix("langfuse.observation.metadata."): value for key, value in attributes.items()}
+    assert {key: metadata[key] for key in ("look_period", "looks_used", "looks_left")} == {
+        "look_period": "five_minutes",
+        "looks_used": 3,
+        "looks_left": 9,
+    }
+    assert (metadata["whole_pages_used"], metadata["whole_pages_left"]) == (2, 2)
+    assert (metadata["contact_sheets_used"], metadata["contact_sheets_left"]) == (1, 2)
+
+
+def test_a_read_that_counts_no_looks_records_no_budget(client: TestClient, traced):
+    headers = {**_headers(), "traceparent": f"00-{TRACE_ID}-{DOOR_SPAN}-01"}
+
+    assert _post(client, "knowledge_search", {"arguments": {"query": "x"}}, headers).status_code == 200
+
+    assert not any("looks_" in key for key in traced()["tool.knowledge_search"].attributes)
 
 
 def test_a_refused_door_call_is_a_warning_step_with_its_code(client: TestClient, traced):
@@ -635,7 +673,16 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
 
     assert response.status_code == 200
     assert seen == [True, "7 looks left this turn (2 of them whole pages, 3 contact sheets)."]
-    assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
+    assert response.json()["look_budget"] == {
+        "looks": 5,
+        "pages": 2,
+        "sheets": 0,
+        "regions": 2,
+        "period": "turn",
+        "looks_left": 7,
+        "pages_left": 2,
+        "sheets_left": 3,
+    }
 
 
 def test_a_look_on_a_persons_token_names_the_five_minutes_it_is_counted_over(
@@ -656,7 +703,16 @@ def test_a_look_on_a_persons_token_names_the_five_minutes_it_is_counted_over(
     response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
 
     assert seen == [True, "11 looks left in these 5 minutes (4 of them whole pages, 3 contact sheets)."]
-    assert response.json()["look_budget"] == {"looks": 1, "pages": 0, "sheets": 0, "regions": 0}
+    assert response.json()["look_budget"] == {
+        "looks": 1,
+        "pages": 0,
+        "sheets": 0,
+        "regions": 0,
+        "period": "five_minutes",
+        "looks_left": 11,
+        "pages_left": 4,
+        "sheets_left": 3,
+    }
 
 
 def test_a_spent_budget_refuses_the_look_whoever_calls(

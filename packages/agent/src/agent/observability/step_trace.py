@@ -52,6 +52,14 @@ class StepRecorder:
         except Exception:
             logger.debug("step_trace: could not record a step's input or output", exc_info=True)
 
+    def noted(self, metadata: Mapping[str, str | int | float | bool]) -> None:
+        if self._span is None:
+            return
+        try:
+            self._span.set_attributes({f"{self._prefix}{key}": value for key, value in metadata.items()})
+        except Exception:
+            logger.debug("step_trace: could not record a step's metadata", exc_info=True)
+
     def took(self, started: float) -> None:
         if self._span is None:
             return

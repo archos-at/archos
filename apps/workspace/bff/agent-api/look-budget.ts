@@ -55,3 +55,25 @@ export async function keepLooksSpent(principal: AgentPrincipal, now: number, bod
   const spent = spentOf(body)
   if (spent) await setCached(lookBudgetKey(principal, now), spent, looksKeptMsOf(principal))
 }
+
+const SPAN_KEYS: Readonly<Record<string, string>> = {
+  period: 'look_period',
+  looks: 'looks_used',
+  looks_left: 'looks_left',
+  pages: 'whole_pages_used',
+  pages_left: 'whole_pages_left',
+  sheets: 'contact_sheets_used',
+  sheets_left: 'contact_sheets_left',
+  regions: 'regions_viewed',
+}
+
+export function lookBudgetMetadata(body: unknown): Record<string, string | number> | undefined {
+  const budget = typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[LOOK_BUDGET_KEY] : undefined
+  if (typeof budget !== 'object' || budget === null) return undefined
+  const given = budget as Record<string, unknown>
+  const entries = Object.entries(SPAN_KEYS).flatMap(([key, name]) => {
+    const value = given[key]
+    return typeof value === 'number' || typeof value === 'string' ? [[name, value] as const] : []
+  })
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}

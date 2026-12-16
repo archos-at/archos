@@ -19,7 +19,7 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
-import { READ_GATE_DETAIL, problemFailure, refusalResult } from './door-problem'
+import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery-input-schema'
@@ -45,7 +45,7 @@ import {
   visibleRoute,
   withheldFeature,
 } from './policy'
-import { keepLooksSpent, looksSpent } from './look-budget'
+import { keepLooksSpent, lookBudgetMetadata, looksSpent } from './look-budget'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
@@ -74,14 +74,14 @@ export async function runBackendOperation(
   }
   const input = shelved.args
   const trace = doorCallTrace()
-  const record = (status: number, observed?: ObservedCall) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace, ...observed })
+  const record = (status: number, observed?: ObservedCall, said: DoorSaid = {}) =>
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace, ...observed, ...said })
   const observes = op.name === 'law-lookup'
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
     const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
-      record(403, observes ? observedLawLookup(input, null) : undefined)
+      record(403, observes ? observedLawLookup(input, null) : undefined, { problemCode: 'FORBIDDEN' })
       return failure(refused)
     }
     const { door, sessionSource } = actingDoorOf(ctx)
@@ -97,13 +97,24 @@ export async function runBackendOperation(
       ...(licensedTextFor(principal, op.name) ? { licensedText: true as const } : {}),
     })
     if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
-    record(result.status, observes ? observedLawLookup(input, result) : undefined)
+    record(result.status, observes ? observedLawLookup(input, result) : undefined, saidOf(op, result))
     return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
-    record(500)
+    record(500, undefined, { problemCode: 'INTERNAL_ERROR' })
     return problemFailure(`${op.name} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR')
   }
+}
+
+interface DoorSaid {
+  problemCode?: string
+  looks?: Record<string, string | number>
+}
+
+function saidOf(op: BackendOperation, result: OperationResult): DoorSaid {
+  if (!result.ok) return { problemCode: problemOf(result.status, result.body).code }
+  const looks = op.countsLooks ? lookBudgetMetadata(result.body) : undefined
+  return looks ? { looks } : {}
 }
 
 export function nativeToolRefusal(name: string, tool: string): string {
@@ -132,6 +143,11 @@ export function unknownOperation(ctx: McpCallContext, name: string): CallToolRes
 
 export function featureValueResult(refusal: string, feature: KnownFeatureFlag): CallToolResult {
   return refusalResult({ status: 403, ok: false, body: { ...featureDisabledProblem(feature), detail: refusal, error: refusal } })
+}
+
+export function problemCodeOf(result: CallToolResult): { problemCode?: string } {
+  const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
+  return isRecord(problem) && typeof problem.code === 'string' ? { problemCode: problem.code } : {}
 }
 
 export function refusalStatusOf(result: CallToolResult): number {
@@ -196,19 +212,19 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     const backend = findVisibleBackendOperation(ctx.principal, name)
     if (backend) return runBackendOperation(ctx, backend, isRecord(given) ? { ...given } : {})
     const refusal = unknownOperation(ctx, name)
-    recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
+    recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
   const routed = visibleRoute(ctx.principal, found, given)
   if ('refusal' in routed) {
     const status = routed.feature ? 403 : routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
-    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt })
-    if (routed.feature) return featureValueResult(routed.refusal, routed.feature)
-    return problemFailure(routed.refusal, status, routed.code)
+    const refusal = routed.feature ? featureValueResult(routed.refusal, routed.feature) : problemFailure(routed.refusal, status, routed.code)
+    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt, ...problemCodeOf(refusal) })
+    return refusal
   }
   const { op, input } = routed
   if (op.tier === 'code' && !ctx.codeRun) {
-    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt })
+    recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status: 400, startedAt, problemCode: CODE_MODE_ONLY })
     return problemFailure(codeModeRefusal(found.name, routed.variant), 400, CODE_MODE_ONLY)
   }
   const decision = callDecision(ctx.principal, op)
@@ -292,14 +308,14 @@ export async function executeOperation(
   input: OperationInput,
   startedAt = Date.now(),
 ): Promise<{ result: OperationResult } | OperationRefusal> {
-  const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
+  const record = (status: number, problemCode?: string) =>
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, ...(problemCode ? { problemCode } : {}) })
   try {
     const gate = readGateFor(ctx.principal)
     const agentWrite = ctx.principal.credential === 'turn' && !annotationsOf(op).readOnlyHint
     const refused = agentWrite ? await directWriteRefusal(ctx.principal, op, input) : await gate.beforeRead(op, input)
     if (refused) {
-      record(403)
+      record(403, 'FORBIDDEN')
       return { refusal: problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     const turn = turnOf(ctx.principal)
@@ -310,10 +326,10 @@ export async function executeOperation(
       ownShelfReadable: ownShelfReadable(ctx),
       ...(turn ? { turn } : {}),
     })
-    record(result.status)
+    record(result.status, result.ok ? undefined : problemOf(result.status, result.body).code)
     const late = annotationsOf(op).readOnlyHint ? await gate.afterRead(op, input) : null
     if (late) {
-      record(403)
+      record(403, 'FORBIDDEN')
       return { refusal: problemFailure(late, 403, 'FORBIDDEN', READ_GATE_DETAIL), status: 403, code: 'FORBIDDEN' }
     }
     if (isRedirectBody(result.body) && !(await gate.mayHandOnLink())) {
@@ -325,21 +341,23 @@ export async function executeOperation(
   }
 }
 
-function operationFailure(op: AgentOperation, error: unknown, record: (status: number) => void): CallToolResult {
+type RecordStatus = (status: number, problemCode?: string) => void
+
+function operationFailure(op: AgentOperation, error: unknown, record: RecordStatus): CallToolResult {
   return failureOf(op, error, record).refusal
 }
 
-function failureOf(op: AgentOperation, error: unknown, record: (status: number) => void): OperationRefusal {
+function failureOf(op: AgentOperation, error: unknown, record: RecordStatus): OperationRefusal {
   if (error instanceof OperationInputError) {
-    record(400)
+    record(400, 'VALIDATION_ERROR')
     return { refusal: problemFailure(inputRefusal(op, error), 400, 'VALIDATION_ERROR'), status: 400, code: 'VALIDATION_ERROR' }
   }
   if (error instanceof ApiError) {
-    record(error.status)
+    record(error.status, error.code)
     return { refusal: problemFailure(`${error.message} (HTTP ${error.status}, ${error.code})`, error.status, error.code), status: error.status, code: error.code }
   }
   console.error('[mcp] operation failed', op.name, error)
-  record(500)
+  record(500, 'INTERNAL_ERROR')
   return { refusal: problemFailure(`${doorNameOf(op.name)} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR'), status: 500 }
 }
 
