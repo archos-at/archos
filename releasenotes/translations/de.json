@@ -5900,6 +5900,10 @@
     "de": "Der Grundriss eines IFC-Modells zeigt unten rechts einen Maßstabsbalken mit einem gerundeten Wert wie 2 m, der sich an den Zoom anpasst."
   },
   {
+    "en": "The Grundriss of an IFC model stamps each room with its name and net floor area, as a drawn plan does. The area is the one the file publishes, the same as in the Raumbuch.",
+    "de": "Der Grundriss eines IFC-Modells beschriftet jeden Raum wie ein gezeichneter Plan mit seinem Namen und seiner Netto-Grundfläche. Die Fläche entspricht dem in der Datei ausgewiesenen Wert und jener im Raumbuch."
+  },
+  {
     "en": "The Herleitung draws its graph again: the sources sit side by side under the question and the lines join them, instead of sliding down the page in a staircase that the panel cut off.",
     "de": "Die Herleitung zeichnet ihr Diagramm neu: Die Quellen stehen nebeneinander unter der Frage und sind durch Linien verbunden, statt treppenförmig nach unten zu rutschen und vom Panel abgeschnitten zu werden."
   },
