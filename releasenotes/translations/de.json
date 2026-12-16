@@ -3276,6 +3276,10 @@
     "de": "Jede wartende Mail zeigt in der Detailansicht und in ihrer Zeile, warum sie wartet und was als Nächstes zu tun ist. Mails von außerhalb des Büros warten statt 30 nur 14 Tage, verfallen danach endgültig, und niemand außerhalb des Büros wird informiert."
   },
   {
+    "en": "Einpassen now resets the zoom in the Grundriss and the elevations, which it used to keep. It also frames the model beside the storey list, the tool rail and an open panel instead of underneath them.",
+    "de": "Einpassen setzt jetzt den Zoom im Grundriss und in den Ansichten zurück, den es bisher beibehalten hat. Außerdem passt es das Modell im Bereich neben der Geschossliste, der Werkzeugleiste und einem geöffneten Panel ein, statt darunter."
+  },
+  {
     "en": "Escape in the empty chat beside a plan no longer throws away an Anmerkung you have started writing. Opening an older Fassung with „Fragen“ in hand now puts it down, so a frame drawn there no longer starts a question that would be refused.",
     "de": "Wenn Sie im leeren Chat neben einem Plan Esc drücken, geht eine begonnene Anmerkung nicht mehr verloren. Beim Öffnen einer älteren Fassung wird das Werkzeug „Fragen“ nun deaktiviert, sodass ein dort gezogener Rahmen keine Frage mehr startet, die zurückgewiesen würde."
   },
