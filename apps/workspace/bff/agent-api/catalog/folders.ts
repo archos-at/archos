@@ -203,6 +203,7 @@ export const foldersOperations = [
       'Acts on the files base-knowledge-get `view: folder-norms` lists, up to 50 a call (`remaining` counts the rest). The folder ' +
       'stays. Needs org:office_shelf:manage.',
     method: 'POST',
+    personDecides: true,
     path: '/api/office-shelf/folders/[folderId]/norms',
     params: folderNormsParamsSchema,
     body: decideFolderNormsBodySchema,

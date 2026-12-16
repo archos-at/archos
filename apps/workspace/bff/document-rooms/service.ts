@@ -1,4 +1,5 @@
 import 'server-only'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { offsetPageOf, pageOfList, type OffsetPage } from '@/lib/api/offset-page'
@@ -242,7 +243,7 @@ export async function readRooms(
   input: ReadRoomsRequest
 ): Promise<RoomsListResponse> {
   const request = readRoomsRequestSchema.parse(input)
-  const trigger = request.trigger === 'retry' && session.pinnedForTurn ? 'agent' : request.trigger
+  const trigger = request.trigger === 'retry' && actingReaderIsAgent() ? 'agent' : request.trigger
   const opened = await openForRooms(session, documentId, 'read')
   const readTypes = (opened.doc.metadata as { [READING_KEY]?: DocumentMetadata } | null)?.[READING_KEY]?.contentTypes ?? []
   if (readTypes.length > 0 && !readTypes.includes('drawing')) {

@@ -7,6 +7,7 @@ import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
+import type { ProposalBudget } from './proposal-budget'
 
 export type { CallDoor, SessionSource } from './call-origin'
 export { sessionSourceOf }
@@ -21,6 +22,7 @@ export interface McpCallContext {
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  proposals?: ProposalBudget
 }
 
 export interface McpProtocol {

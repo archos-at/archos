@@ -402,8 +402,8 @@ describe('a refusal before the route answers', () => {
 describe('who may press', () => {
   it('is an outside agent only: the in-product agent’s audience has no app-only tool', () => {
     for (const tool of APP_TOOLS) {
-      expect(isAppToolFor('external', tool.name)).toBe(true)
-      expect(isAppToolFor('agent', tool.name), tool.name).toBe(false)
+      expect(isAppToolFor('person', tool.name)).toBe(true)
+      expect(isAppToolFor('turn', tool.name), tool.name).toBe(false)
     }
   })
 

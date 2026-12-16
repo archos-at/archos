@@ -4,7 +4,6 @@ import vocabulary from '@/lib/text/operation-search-vocabulary.json'
 import { findMergedOperation } from '../catalog'
 import { CORE_WORKFLOWS, type CoreWorkflowStep } from '../core-workflows'
 import { readOperationBody } from '../discovery'
-import { audienceOf } from '../exposure'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
 import { AGENT_DOMAINS, annotationsOf, codeValuesOf, isCodeOperation, isMerged } from '../operation'
 import {
@@ -166,7 +165,7 @@ async function officeSkillText(ctx: McpCallContext, name: string): Promise<strin
 }
 
 export function offersDoorGuide(ctx: McpCallContext): boolean {
-  return doorOfPrincipal(ctx.principal) === 'office' && audienceOf(ctx.principal) === 'external'
+  return doorOfPrincipal(ctx.principal) === 'office' && ctx.principal.credential !== 'turn'
 }
 
 export function offersProjectResource(ctx: McpCallContext): boolean {

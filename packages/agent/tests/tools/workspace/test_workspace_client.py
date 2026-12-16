@@ -138,8 +138,11 @@ async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatc
 
 async def test_a_call_from_a_code_run_says_so_in_its_meta_and_no_other_call_does(monkeypatch, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
-    with client.code_run():
+    budget = client.run_proposals_left.set(5)
+    try:
         await workspace.run_call("document-reingest", {"act": "reindex-project", "params": {"id": "p1"}})
+    finally:
+        client.run_proposals_left.reset(budget)
     await workspace.run_call("project-get", {"params": {"id": "p1"}})
 
     inside, outside = (json.loads(request.data)["params"] for request in sent)

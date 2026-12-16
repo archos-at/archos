@@ -2,7 +2,7 @@ import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { type AgentNoun, nounOf } from '../agent-nouns'
 import { BACKEND_OPERATIONS } from '../backend-operations'
 import { DOOR_OPERATIONS } from '../catalog'
-import { isRouteExposedTo } from '../exposure'
+import { isRouteOfferedTo } from '../exposure'
 import {
   AGENT_DOMAINS,
   type AgentDomain,
@@ -26,8 +26,8 @@ const seenByEveryCaller = (route: OfferedRoute): boolean =>
   !route.sensitivity &&
   !route.feature &&
   route.tier !== 'code' &&
-  isRouteExposedTo('external', route.name) &&
-  isRouteExposedTo('agent', route.name)
+  isRouteOfferedTo('person', route.name) &&
+  isRouteOfferedTo('turn', route.name)
 
 const routeOperationsOf = (op: DoorOperation): readonly AgentOperation[] => (isMerged(op) ? variantRoutesOf(op) : [op])
 

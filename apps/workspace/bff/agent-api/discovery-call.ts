@@ -26,9 +26,9 @@ import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
+import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
 import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
-import { audienceOf } from './exposure'
 import {
   callDecision,
   findVisibleBackendOperation,
@@ -42,7 +42,7 @@ import {
   withheldFeature,
 } from './policy'
 import type { AgentPrincipal } from './principal'
-import { readGateFor, sharedConversationReadRefusal } from './read-gate'
+import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
@@ -65,7 +65,7 @@ export async function runBackendOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
-    const refused = await readGateFor(ctx.principal).beforeRead(op)
+    const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
       record(403)
       return failure(refused)
@@ -76,7 +76,7 @@ export async function runBackendOperation(
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
-      audience: audienceOf(principal),
+      credential: principal.credential,
       ...(turn ? { turn } : {}),
     })
     record(result.status)
@@ -94,7 +94,7 @@ export function nativeToolRefusal(name: string, tool: string): string {
 }
 
 export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolResult | null {
-  if (audienceOf(ctx.principal) !== 'agent' || !isPinnedForAgent(name)) return null
+  if (ctx.principal.credential !== 'turn' || !isPinnedForAgent(name)) return null
   return problemFailure(nativeToolRefusal(name, pinnedToolName(name)), 404, 'UNKNOWN_OPERATION')
 }
 
@@ -204,7 +204,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       found.name,
     )
   }
-  const presented = audienceOf(ctx.principal) === 'agent'
+  const presented = ctx.principal.credential === 'turn'
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
 }
 
@@ -235,6 +235,10 @@ async function proposeCall(
   record: (status: number) => void,
   called: string,
 ): Promise<CallToolResult> {
+  if (!takeProposal(ctx.proposals ?? ctx.principal.runProposals)) {
+    record(429)
+    return problemFailure(RUN_PROPOSALS_SPENT, 429, 'RUN_PROPOSALS_SPENT')
+  }
   try {
     const parsed = validateOperationInput(op, input)
     const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })
@@ -269,7 +273,7 @@ export async function executeOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
   try {
     const gate = readGateFor(ctx.principal)
-    const agentWrite = audienceOf(ctx.principal) === 'agent' && !annotationsOf(op).readOnlyHint
+    const agentWrite = ctx.principal.credential === 'turn' && !annotationsOf(op).readOnlyHint
     const refused = agentWrite ? await directWriteRefusal(ctx.principal, op, input) : await gate.beforeRead(op, input)
     if (refused) {
       record(403)

@@ -9,7 +9,7 @@ import {
   renamedTo,
   variantOfRoute,
 } from './catalog'
-import { type AgentDoor, agentWritesOf, audienceOf, isOnDoor, isRouteExposedTo } from './exposure'
+import { type AgentDoor, agentWritesOf, isOnDoor, isRouteOfferedOnDoor } from './exposure'
 import {
   AGENT_DOMAINS,
   CODE_MODE_LINE,
@@ -32,7 +32,7 @@ import { type RoutedCall, routeCall } from './variants'
 
 export { SENSITIVE_SCOPE, SENSITIVE_SCOPE_ENFORCED_BY_WORKOS } from './sensitive-grant'
 
-export type { AgentDoor, Audience } from './exposure'
+export type { AgentDoor, Credential } from './exposure'
 export { doorOfPrincipal, isOnDoor, isPinnedForAgent, nativeToolOf, pinnedToolName } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
@@ -49,7 +49,7 @@ export function canSee(principal: AgentPrincipal, op: Gated | MergedOperation): 
 }
 
 function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
-  if (!isRouteExposedTo(audienceOf(principal), op.name)) return false
+  if (!isRouteOfferedOnDoor(principal, op.name)) return false
   return !op.sensitivity || maySeeSensitive(principal, op.sensitivity)
 }
 
