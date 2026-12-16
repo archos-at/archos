@@ -5928,6 +5928,10 @@
     "de": "Der Grundriss wird über das Ansichtsmenü als DXF-Zeichnung gespeichert – mit den geschnittenen Wänden, allem darunter in Projektion und den Modellkoordinaten, sodass er an der richtigen Stelle in eine CAD-Zeichnung eingefügt wird."
   },
   {
+    "en": "The Grundriss saves as a PDF to scale, 1:100 on the smallest sheet from A4 to A0 that holds it, with a scale bar and the storey in the corner. Both the PDF and the DXF now draw windows, doors and stair arrows as plan symbols.",
+    "de": "Der Grundriss wird maßstabsgetreu als PDF gespeichert: im Maßstab 1:100 auf dem kleinsten passenden Blattformat von A4 bis A0, mit Maßstabsleiste und Geschossangabe in der Ecke. Sowohl PDF als auch DXF zeigen Fenster, Türen und Treppenpfeile jetzt als Plansymbole."
+  },
+  {
     "en": "The Grundriss writes the distance between neighbouring grid axes beside their tags, as a drawn plan dimensions its grid. A gap too narrow on screen shows its number once you zoom in.",
     "de": "Der Grundriss zeigt den Abstand zwischen benachbarten Rasterachsen neben deren Bezeichnungen an, wie ein gezeichneter Plan sein Raster bemaßt. Ist ein Abstand auf dem Bildschirm zu schmal, wird sein Maß erst angezeigt, sobald Sie hineinzoomen."
   },
