@@ -98,13 +98,17 @@ export const CORE_WORKFLOWS: readonly CoreWorkflow[] = [
   },
   {
     name: 'draft-and-file',
-    goal: 'The agent drafts a document in the office’s own form, and the draft is filed into the project.',
+    goal: 'The agent drafts a document in the office’s own form with its own tools, and files it into the project.',
     asks: asks['draft-and-file'],
     steps: [
       FIND_THE_PROJECT,
-      { operation: 'agent-ask', does: 'asks the agent for the draft', ask: 'ask the agent to draft a document' },
-      { operation: 'conversation-get', value: 'draft', does: 'reads the draft before it is filed', ask: 'read an unfiled draft in the conversation' },
-      { operation: 'conversation-message-change', value: 'draft-file', does: 'files the draft into the project', ask: 'file a draft into the project' },
+      {
+        operation: 'design-system-get',
+        value: 'resolved',
+        does: 'gives the office’s form for the project: fonts, colours, title block, templates',
+        ask: 'the design system a project uses',
+      },
+      { operation: 'document-upload', does: 'files the finished document into the project', ask: 'upload a file to a project' },
     ],
   },
   {

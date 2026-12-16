@@ -439,7 +439,7 @@ ends with the sets, one line each, built from `CORE_WORKFLOWS` by `guideText`
 | File, find and read documents | `project-list`, `folder-list`, `document-upload`, `workspace-search`, `passage-read` |
 | Review round with meeting and minutes | `workspace-search`, `review-change` `act: start`, `act: meeting-start`, `act: meeting-record`, `act: meeting-change`, `act: minutes-save` |
 | Delegate a task | `project-list`, `task-change` `act: delegate`, `task-get` `view: runs`, `task-get` `view: run`, `task-change` `act: run-review` |
-| Draft and file | `project-list`, `agent-ask`, `conversation-get` `view: draft`, `conversation-message-change` `act: draft-file` |
+| Draft and file | `project-list`, `design-system-get` `view: resolved`, `document-upload` |
 | BIM model | `project-list`, `bim-model-get` `view: list`, `bim-model-query`, `ifc-measure` |
 
 A change that removes, renames or withholds an operation or a value in a set
