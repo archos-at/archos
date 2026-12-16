@@ -79,9 +79,12 @@ class Member:
     writes_project_state: bool
     scripts: Scripts
     evidence: Source | None = None
+    corpus: str | None = None
 
     def __post_init__(self) -> None:
         _check_names(self.name, self.status, self.step)
+        if self.corpus is not None and self.status is not None:
+            raise ValueError(f"{self.name}: a call is phrased as a search of `corpus` or as `status`, not both")
         if self.scripts is Scripts.AFTER_THE_RUN:
             raise ValueError(f"{self.name}: only a whole tool waits for the end of a run")
 
@@ -170,6 +173,8 @@ def _member_record(member: Member) -> dict[str, Any]:
     }
     if member.evidence is not None:
         record["evidence"] = _evidence_record(member.evidence)
+    if member.corpus is not None:
+        record["corpus"] = member.corpus
     return record
 
 

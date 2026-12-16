@@ -1,4 +1,5 @@
 import type { AnswerCard } from '@/shared/cards/schemas'
+import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 
 /** A workspace call's words in the chat, by the route it ran (`route_of`): `thinking.stepName.<step>`, `thinking.work.operation.<phrase>`, its card. */
 export interface OperationWording {
@@ -204,6 +205,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'issue-import': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'knowledge-base-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
   'knowledge-document-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
+  'law-lookup': { step: TOOL_STEP_KINDS.law_lookup ?? 'corpus', phrase: 'lawLookup', card: null },
   'mail-import-cancel': { step: 'mail', phrase: 'mailImportCancel', card: 'operation_proposal', destructive: true },
   'mail-import-complete': { step: 'mail', phrase: 'mailImportComplete', card: 'operation_proposal' },
   'mail-import-get': { step: 'mail', phrase: 'mailImportsRead', card: null },

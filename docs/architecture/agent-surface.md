@@ -710,8 +710,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 5 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `pinned_tools.json`) |
-| `agent: 'native:…'` | 12 |
+| `agent: 'tool'` | 6 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `pinned_tools.json`) |
+| `agent: 'native:…'` | 11 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -719,9 +719,10 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 36, each for a property
+A person's token and a turn see the same office rows except 35, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-9 `native:` shortcuts, which go with one-client step 4.
+8 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
 
 | The agent uses | Instead of |
 |---|---|
@@ -729,7 +730,7 @@ of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`,
 | `ifc_measure` | `ifc-measure` |
 | `dxf_measure` | `dxf-measure` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
-| `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
+| `read_file`, `list_files`, `look` | `passage-read`, `files-list`, `document-look` |
 | `drawing_measure` | `drawing-measure`, `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
@@ -862,7 +863,10 @@ own and the page that runs it is the asker's. Regenerate it with
 The Python-only reads (`knowledge_search`, `read_passage`, `list_files`,
 `look`, `ifc_measure`, `dxf_measure`, `law_lookup`) reach the
 server in phase 2 through an internal backend endpoint, so an external agent
-searches with the retrieval the agent uses.
+searches with the retrieval the agent uses. Our own agent reads the law the same
+way: its `law_lookup` is the pinned tool `ops__law_lookup`, which calls the door's
+`law-lookup` (one-client step 4); the native `law_lookup` is now only the engine
+that endpoint runs.
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -1564,11 +1568,20 @@ The agent reaches the workspace through the same server, as one more client. In 
 turn it echoes the turn's signed request-context envelope; the BFF resolves the
 person it names and builds the pinned session. Python never signs an envelope. A
 read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)).
-A read of an engine in the agent host (`callBackendOperation`) of the turn's own
-project carries the turn's own envelope and decision, unchanged, so it keeps the
-conversation's shelves; any other is signed afresh for its project, without the
-conversation. Its text reaches the agent as the tool wrote it; only an outside
-agent's is renamed and fitted (`withDoorText`). A
+A read of an engine in the agent host (`callBackendOperation`) inside a turn
+always carries the turn's own envelope and decision, unchanged, so it keeps the
+conversation's shelves; one that names another project is refused (`other_project`,
+one-client step 3). Every client reads one text:
+renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
+that answers with sources (`answersWithSources`, today `law-lookup`) also returns
+`structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
+`locus`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`) and quotable
+`text`, built by `door_sources.py` from the engine's own grounding block; past the
+40,000-character cap the text is cut and `sources` stays. Our agent's client turns
+those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
+that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
+the knowledge context the BFF resolves for the call, so every client's lookup reads
+the released source record and edition ids. A
 write runs only when its entry says `agentWrites: 'direct'`; any other becomes an `operation` proposal, shown as a card,
 that the person accepts or dismisses (ADR-0105). The accepting person's session is
 the one the operation runs in. A turn in no project files the proposal on the

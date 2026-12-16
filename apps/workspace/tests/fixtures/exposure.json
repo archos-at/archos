@@ -7562,11 +7562,11 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "native:law_lookup",
+   "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
+   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources to its citations (one-client step 4)"
   }
  },
  "appTools": {
