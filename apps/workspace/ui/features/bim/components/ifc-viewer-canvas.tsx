@@ -28,7 +28,7 @@ export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanva
             <PlanScaleBar canvasRef={controller.canvasRef} />
             <PlanNorthArrow canvasRef={controller.canvasRef} trueNorth={controller.trueNorth} />
           </>
-        ) : onCubeView && !props.compact ? (
+        ) : onCubeView && !props.compact && !props.walking ? (
           <ViewCube canvasRef={controller.canvasRef} onView={onCubeView} />
         ) : null
       }

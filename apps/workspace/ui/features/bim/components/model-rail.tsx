@@ -39,7 +39,7 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         data-attr="model-section"
         data-testid="model-tool-section"
         onClick={model.toggleSection}
-        beside={section && viewport.bounds && !viewport.walk.standing ? <SectionBeside model={model} /> : null}
+        beside={section && viewport.bounds && !viewport.walk.active ? <SectionBeside model={model} /> : null}
       />
       <RailTool
         label={t('view.walk')}
