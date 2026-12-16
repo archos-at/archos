@@ -206,11 +206,12 @@ describe('a citation marker under a finger', () => {
     expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
-  test('names itself a source in the prose, a pill and never a bare digit, with no overlay that reaches over its neighbour', () => {
+  test('shows its number in a rounded box, says „Source 1“ to a screen reader, and keeps to its line with no overlay over its neighbour', () => {
     renderAnswer()
     const first = screen.getByRole('button', { name: /Source 1: OIB/i })
-    expect(first).toHaveTextContent('Source 1')
-    expect(first.className).toContain('rounded-full')
+    expect(first).toHaveTextContent(/^1$/)
+    expect(first.className).toContain('rounded-control')
+    expect(first.className).not.toContain('pointer-coarse:h-11')
     expect(first.className).not.toContain('touch-target')
   })
 

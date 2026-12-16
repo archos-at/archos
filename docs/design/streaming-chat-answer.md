@@ -654,7 +654,8 @@ unchanged (0.18–0.20 on `varianten`, 0.59–0.69 on `oib2`), and fps, long tas
 and main-thread time were within run-to-run noise. That CLS came from the card
 placeholder leaving and the Herleitung's height animation, both at the settle.
 Neither happens there any more: the Herleitung opens only when the reader
-asks, so nothing above the answer changes height by itself, and a
+asks, and then grows out of its line while the answer slides down by
+`translate` (`useMorph`), so nothing above the answer changes height by itself, and a
 place is held or folded away while the reader watches
 ([The turn on screen](#the-turn-on-screen)). `measure-stream-socket.mjs` now
 splits CLS at the settle (`clsBeforeSettle`, `clsAfterSettle`) and observes
@@ -720,16 +721,41 @@ Three rules hold across all of them:
 
 **One object from the send.** The question's Herleitung header mounts with the
 question row and is the working cue from the first frame: „Denkt nach…" with
-the label's shimmer, a timer from the question's timestamp once it passes two
-seconds (`useElapsedSeconds`, in a slot `4ch` wide that stands for the whole
-live turn, tabular digits read from the left), and no typing bubble that a
-panel later replaces. The parts right of the label (the wide panel's summary,
-the ending word, the clock, the chevron) have no box of their own, and the ones
-that come, go or change stand left of the ones that stay, so none of them
-pushes another; the summary fades to a new line when its count changes. In a
-box of their own they slid left whenever the clock arrived or the summary grew. The steps grow into the same
-object. The header's icon slot holds a spinner while the turn works; the
-screen reader hears the phase, never the per-step phrase, at most once every 3 s.
+the label's shimmer, and no typing bubble that a panel later replaces. The
+steps grow into the same object.
+
+**A wait that shows its work, not its length.** A wait feels shorter when the
+reader sees what is being done, and longer when a clock is the thing that
+moves. So the live line names the work: a search says what it looks for
+(„Sucht nach „OIB-Richtlinie 2 Geltungsbereich“ …“) when the backend kept the
+query whole and it is not the asker's own question; a clipped query
+(`clip`, 32 characters), the question echoed back, or a line that does not
+know the question (a document review's run) says where it searches
+instead („Sucht in den Dokumenten …“), since a cut word or one's own words
+quoted back read as a machine (`stepEventLiveText`). Three searches under one
+unchanging phrase read as a stall (the replay of 2026-12-16: 13 s of „Sucht in
+den Dokumenten …“). Each phrase holds at least 1.2 s (`ACTIVITY_MIN_HOLD_MS`):
+steps a few hundred milliseconds apart strobed, which reads as frantic, not as
+progress. The clock appears only past 15 s and only before the answer's first
+word (`CLOCK_FROM_SECONDS`; it was 2 s until 2026-12): an ordinary answer comes
+without one, and a long wait gets it when the reader starts to wonder. It
+counts from the question's timestamp (`useElapsedSeconds`, in a slot `4ch`
+wide that stands for the whole live turn, tabular digits read from the left),
+after the chevron, so its arrival moves nothing.
+
+**The line glides when its words change.** The label and the wide panel's
+summary each sit in a `WidthGlide` box (`chat-thinking/width-glide.tsx`) that
+takes its new width in one pass and, on `motionMove`, uncovers the new words
+with a `clip-path` (or covers the old ones) while the parts after it (the
+summary, the ending word, the chevron, the clock) slide from where they stood
+by `translate`; two glides at once add up (`composite: 'add'`). Nothing
+animates a width (design-language.md, Binding constraints). Without the glide
+the summary jumped sideways in one frame at every new phrase; moved by a
+`translate` alone, with no clip on the words, it slid under the longer phrase
+for a few frames. Under reduced motion
+nothing glides. The screen reader hears the phase, never the per-step phrase,
+at most once every 3 s. The header's icon slot holds a spinner while the turn
+works.
 
 **One line until the reader asks.** From the send the Herleitung is one line
 on the paper: status icon, live sentence, chevron. Nothing opens it but the
@@ -748,8 +774,8 @@ shimmering and becomes the panel's summary („Herleitung · n Quellen"); the
 caret is the turn's one moving thing from then on. The header stays live
 until the answer settles. At the settle the label does not change: the spinner
 in the icon slot becomes a check on `iconSwapTransition` (scale 0.7 → 1 on
-`springSnap`, opacity on a tween), and the timer freezes on the answer's own
-duration, never below the last live figure. There is no „Fertig": swapping
+`springSnap`, opacity on a tween); a clock left at the first word, so there is
+none to freeze. There is no „Fertig": swapping
 the label for it at the settle moved the summary across the row. A label
 change never blanks the line: at the first word the activity phrase rolls up
 out of a one-line clip as the summary rolls in beneath it, both travelling on
