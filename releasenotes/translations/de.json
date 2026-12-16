@@ -3936,6 +3936,10 @@
     "de": "In einem E-Mail-Verlauf wird bei einer E-Mail, deren Betreff vom Namen des Verlaufs abweicht, jetzt ihr eigener Betreff angezeigt, sodass Sie sie anhand des Betreffs finden, an den Sie sich aus Outlook erinnern. Der Ablageort ihrer Anhänge zeigt jetzt den Ordnernamen an."
   },
   {
+    "en": "In an elevation of an IFC model, Schnitt now cuts the building upright, as a Gebäudeschnitt through its middle. The slider sets the section depth, and turning to Frei keeps the cut as a section perspective.",
+    "de": "In einer Ansicht eines IFC-Modells schneidet Schnitt das Gebäude jetzt vertikal – wie ein Gebäudeschnitt durch die Mitte. Mit dem Schieberegler legen Sie die Schnitttiefe fest. Wenn Sie auf Frei wechseln, bleibt der Schnitt als Schnittperspektive erhalten."
+  },
+  {
     "en": "In every Papierkorb, a project's, the Bürobibliothek's and Meine Ablage's, you can tick several entries and restore them together, and „Papierkorb leeren“ deletes everything you may delete for good after asking how many entries go. Entries under a retention obligation stay, and the message says how many.",
     "de": "In den Papierkörben von Projekten, der Bürobibliothek und „Meine Ablage“ können Sie mehrere Einträge markieren und gemeinsam wiederherstellen. Mit „Papierkorb leeren“ löschen Sie nach einer Rückfrage alle Einträge endgültig, die Sie löschen dürfen. Einträge mit Aufbewahrungspflicht bleiben erhalten; die Meldung nennt ihre Anzahl."
   },
