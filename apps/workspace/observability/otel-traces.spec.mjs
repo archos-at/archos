@@ -74,9 +74,9 @@ describe('buildTracerProvider', () => {
 
 describe('redactSecretQuery', () => {
   it('replaces an upload link token wherever it stands in the query', () => {
-    expect(redactSecretQuery('/api/documents/upload-links/6f1c?token=eyJ.abc')).toBe('/api/documents/upload-links/6f1c?token=REDACTED')
-    expect(redactSecretQuery('https://app.example/x?a=1&token=eyJ.abc&b=2')).toBe('https://app.example/x?a=1&token=REDACTED&b=2')
-    expect(redactSecretQuery('token=eyJ.abc')).toBe('token=REDACTED')
+    expect(redactSecretQuery('/api/documents/upload-links/6f1c?token=fake.sig')).toBe('/api/documents/upload-links/6f1c?token=REDACTED')
+    expect(redactSecretQuery('https://app.example/x?a=1&token=fake.sig&b=2')).toBe('https://app.example/x?a=1&token=REDACTED&b=2')
+    expect(redactSecretQuery('token=fake.sig')).toBe('token=REDACTED')
   })
 
   it('leaves a URL without one, and a parameter that only ends in token, as it is', () => {
@@ -90,7 +90,7 @@ describe('the exported spans', () => {
   it('carry no upload link token in their URL attributes', async () => {
     const exporter = new sdk.InMemorySpanExporter()
     const provider = buildTracerProvider(sdk, api, { exporter })
-    const target = '/api/documents/upload-links/6f1c?token=eyJwYXlsb2FkIn0.c2lnbmF0dXJl'
+    const target = '/api/documents/upload-links/6f1c?token=fakepayload.fakesig'
     provider
       .getTracer('next.js')
       .startSpan('PUT /api/documents/upload-links/[id]', {
@@ -101,7 +101,7 @@ describe('the exported spans', () => {
     const [span] = exporter.getFinishedSpans()
     expect(span.attributes['http.target']).toBe('/api/documents/upload-links/6f1c?token=REDACTED')
     expect(span.attributes['http.url']).toBe('https://app.example/api/documents/upload-links/6f1c?token=REDACTED')
-    expect(JSON.stringify(span.attributes)).not.toContain('c2lnbmF0dXJl')
+    expect(JSON.stringify(span.attributes)).not.toContain('fakesig')
     await provider.shutdown()
   })
 })
