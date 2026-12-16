@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { DOCUMENT_DIALOG_FRAME } from '@/components/ui/document-frame'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import type { DocumentScope } from './document-actions'
 import type { FileItem } from './project-file-workspace'
@@ -45,7 +46,7 @@ export function FilePreviewDialog({
     <Dialog open={file !== null} onOpenChange={(open) => !open && onClose()}>
       {file && (
         <DialogContent
-          className="flex h-dvh max-h-dvh w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[85dvh] sm:max-h-[85dvh] sm:max-w-[960px] sm:rounded-overlay phone:inset-0 phone:h-dvh phone:max-h-dvh phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:rounded-none phone:border-0"
+          className={DOCUMENT_DIALOG_FRAME}
           mobilePresentation="none"
           showCloseButton={false}
           onEscapeKeyDown={(event) => {

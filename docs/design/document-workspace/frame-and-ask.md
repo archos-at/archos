@@ -40,7 +40,11 @@ the cited page and region: beside the chat when there is one, else in the
 dialog host. The view zooms to the region as it does to an answer's letter, and
 marks it in the evidence ink of a look's crop and the answer's letters, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
-open. A place on an earlier Fassung, a measured line and a session file keep the
+open. It wears the view's frame all the same (`components/ui/document-frame.tsx`):
+the dialog, the head with the name, ⋯ and ×, and the side panel that is Details
+here. Its copy actions sit in ⋯. The passages the turn read are stepped through on
+the document's own bar („‹ Fundstelle 1 von 3 ›“), and the count opens them
+as that panel, closed until asked for. A place on an earlier Fassung, a measured line and a session file keep the
 dialog until the view draws them. A source the reader may not open is refused by
 the read the view makes first, and falls back to the dialog's own access-checked
 path, which shows nothing of it. A citation with several regions marks every one

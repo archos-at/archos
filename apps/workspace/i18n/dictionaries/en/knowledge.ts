@@ -59,6 +59,8 @@ export const knowledge = {
     view: 'View PDF',
     description: 'Original source document.',
     openInTab: 'Open in new tab',
+    actions: 'Actions for “{name}”',
+    actionsMenu: 'Actions',
     loading: 'Loading document…',
     pageCount: '{count, plural, one {# page} other {# pages}}',
     pagePosition: 'Page {page} of {count}',
