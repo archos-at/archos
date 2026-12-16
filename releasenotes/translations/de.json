@@ -6548,6 +6548,10 @@
     "de": "Die Beschreibung unter „Dateien“ wird nicht mehr zu einer schmalen Spalte aus ein, zwei Wörtern zusammengedrückt; die Bedienelemente daneben brechen stattdessen in eine zweite Zeile um."
   },
   {
+    "en": "The descriptions of these measuring operations now say everything ARCHOS itself is told: which operation answers what, how a scale is trusted, and that an undecidable answer is a finding about the file.",
+    "de": "Die Beschreibungen dieser Messoperationen sagen jetzt alles, was ARCHOS selbst mitgeteilt wird: welche Operation welche Frage beantwortet, wie ein Maßstab als verlässlich eingestuft wird und dass eine nicht entscheidbare Antwort ein Befund zur Datei ist."
+  },
+  {
     "en": "The detail view shows where the file sat inside the folder you uploaded, and one click copies that path.",
     "de": "Die Detailansicht zeigt, wo die Datei im hochgeladenen Ordner lag, und ein Klick kopiert diesen Pfad."
   },
@@ -7894,6 +7898,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, looks up a provision of the law, it now gets each passage also as a record: the law, the section, the version date and the link to the official source, so it can cite the provision exactly.",
     "de": "Wenn ein von Ihnen angebundener AI-Client wie Claude oder Cursor eine Gesetzesbestimmung nachschlägt, erhält er jede Passage jetzt auch als Datensatz mit dem Gesetz, dem Paragraphen, dem Versionsdatum und dem Link zur offiziellen Quelle, damit er die Bestimmung exakt zitieren kann."
+  },
+  {
+    "en": "When an AI client you connected, such as Claude or Cursor, measures a building model, a DXF site plan or a PDF drawing, it now also gets what the measurement rests on as records: each value with its provenance and tolerance, the file and page it read, the measured line or area, and the places a count found. A plan of the building model reaches it as an image.",
+    "de": "Wenn ein von Ihnen verbundener KI-Client wie Claude oder Cursor ein Gebäudemodell, einen DXF-Lageplan oder eine PDF-Zeichnung ausmisst, erhält er jetzt auch die Grundlage der Messung als Datensätze: jeden Wert samt Herkunft und Toleranz, die gelesene Datei und Seite, die gemessene Linie oder Fläche sowie die Fundstellen einer Zählung. Ein Plan des Gebäudemodells wird ihm als Bild bereitgestellt."
   },
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
