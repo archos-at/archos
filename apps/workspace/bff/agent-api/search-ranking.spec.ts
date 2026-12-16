@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { searchOperations } from './discovery'
+import { SENSITIVE_MATCH_NOTE, searchOperations } from './discovery'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import type { AgentPrincipal } from './principal'
@@ -665,6 +665,15 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['fehlgeschlagene Dokumente erneut einlesen', 'document-reingest'],
 ]
 
+const SAID_TO_BE_THE_PERSONS: ReadonlyArray<readonly [string, string]> = [
+  ['add the structural engineer to the project as a member', 'access-change'],
+  ['Statiker zum Projekt hinzufügen', 'access-change'],
+  ['define a custom role', 'access-change'],
+  ['eigene Rolle anlegen', 'access-change'],
+  ['release the legal hold', 'control-change'],
+  ['Aufbewahrungssperre aufheben', 'control-change'],
+]
+
 const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
   ['read the rooms of a page of a PDF drawing', 'drawing-change'],
   ['Räume eines Plans einlesen', 'drawing-change'],
@@ -695,6 +704,13 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  it.each(SAID_TO_BE_THE_PERSONS)('says %s matches %s, which is the person’s to change, and lists none of it', (query, hidden) => {
+    const result = searchOperations({ principal: agent }, { query, limit: 3 })
+    const content = result.structuredContent as { operations: { name: string }[]; next: string }
+    expect(content.operations.map((op) => op.name)).not.toContain(hidden)
+    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
   })
 
   describe('with the drawing-measure flag on', () => {

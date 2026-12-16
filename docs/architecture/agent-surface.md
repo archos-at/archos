@@ -1319,20 +1319,24 @@ reads `read-only-writes.spec.ts` lists with why they return no secret, and:
 
 The catalogued ones, and their class, are the `SENSITIVE` map of
 `agent-reachability.spec.ts`, which fails when an operation carries a sensitivity
-the map does not give it, or none where it does. Since the amendment most of them
-are withheld or on the platform door; the ones still on the office door are the
-`access` class, `document-quarantine-allow`, `quarantine-decide` and `hold-release`:
+the map does not give it, or none where it does. At the door they are the values
+of three operations, one class each, so an office's opt-in maps to one operation
+(`catalog/sensitive-operations.ts`); the old route names still answer. Since the
+amendment most of them are withheld or on the platform door; the ones still on
+the office door are every `access-change` act and `control-change`'s
+`hold-release`, `quarantine-allow`, `quarantine-decide` and `thread-follow`, so
+`organization-secret-change` is off it:
 
-| Class | Operations |
-|---|---|
-| `access` | `project-folder-access-set`, `sharing-visibility-set`, `sharing-grant-add`, `sharing-grant-update`, `sharing-grant-revoke`, `organization-role-create`, `organization-role-update`, `organization-role-delete`, `project-member-add`, `project-member-remove` |
-| `secret` | `organization-llm-credential-list`, `organization-llm-credential-create`, `organization-llm-credential-revoke`, `organization-llm-credential-verify`, `organization-llm-provider-mode-set`, `organization-audit-portal-link-create`, `platform-audit-portal-link` |
-| `control` | `organization-zdr-set`, `organization-upload-screening-set`, `project-upload-screening-set`, `document-quarantine-allow`, `quarantine-decide`, `hold-release`, `organization-download-log-retention-set`, `organization-deleted-folder-content-set`, `organization-web-search-set` |
+| Class | Operation | Values (route) |
+|---|---|---|
+| `access` | `access-change` | `member-add` (`project-member-add`), `member-remove` (`project-member-remove`), `grant` (`sharing-grant-add`), `grant-change` (`sharing-grant-update`), `revoke` (`sharing-grant-revoke`), `visibility` (`sharing-visibility-set`), `folder-access` (`project-folder-access-set`), `role-create`, `role-update`, `role-delete` (`organization-role-*`), `guest-invite` (`review-guest-invite`), `guest-revoke` (`review-guest-link-revoke`) |
+| `control` | `control-change` | `hold-release`, `quarantine-allow` (`document-quarantine-allow`), `quarantine-decide`, `thread-follow` (`mail-thread-follow`), `zdr` (`organization-zdr-set`), `upload-screening` (`organization-upload-screening-set`), `project-upload-screening` (`project-upload-screening-set`), `confidential-release`, `deleted-folder-content`, `download-log-retention`, `web-search` (`organization-*-set`) |
+| `secret` | `organization-secret-change` | `list`, `create`, `verify`, `revoke` (`organization-llm-credential-*`), `provider-mode` (`organization-llm-provider-mode-set`), `audit-portal-link` (`organization-audit-portal-link-create`); on the platform door, `platform-audit-portal-link` |
 
-A new operation that widens access, touches a credential or turns a control down
-gets its line in `SENSITIVE` in the same change. Its description says that the
-organization switches it on and that the person confirms every call; a secret's
-says the key is write-only.
+A new act that widens access, touches a credential or turns a control down is a
+value of the operation of its class, with its line in `SENSITIVE` in the same
+change. Its description says that the organization switches it on and that the
+person confirms every call; a secret's says the key is write-only.
 
 Applying a proposal checks again: an operation that became sensitive or hidden,
 or left the door (`isOnDoor`), after the proposal was filed fails instead of

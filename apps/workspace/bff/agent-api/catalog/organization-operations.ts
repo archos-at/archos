@@ -74,7 +74,8 @@ export const organizationSettingsGet = mergeOperations({
     'policy that screens file names before an upload, `project-upload-screening` what one project (`params.id`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
     'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `widget-token` a ' +
-    'short-lived token for the identity provider’s widgets. Change them with organization-change.',
+    'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
+    'screening, confidential-release and deleted-folder-content policies with control-change.',
   discriminator: 'view',
   defaultValue: 'settings',
   variants: {
@@ -101,7 +102,7 @@ export const organizationChange = mergeOperations({
     'confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers ' +
     'the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, ' +
     'folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance ' +
-    'permission and answers the hold. Releasing a hold is a separate, sensitive decision of the person.',
+    'permission and answers the hold. Releasing one is the person’s own decision, with control-change.',
   discriminator: 'act',
   variants: {
     'conventions-decide': route(ORGANIZATION_CHANGE['conventions-decide']),

@@ -11,6 +11,7 @@ import { mailMergedOperations } from './mail-operations'
 import { organizationMergedOperations } from './organization-operations'
 import { projectMergedOperations } from './project-operations'
 import { reviewMergedOperations } from './review-operations'
+import { sensitiveMergedOperations } from './sensitive-operations'
 import { taskMergedOperations } from './task-operations'
 
 export const MERGED_OPERATIONS = [
@@ -26,6 +27,7 @@ export const MERGED_OPERATIONS = [
   ...mailMergedOperations,
   ...knowledgeMergedOperations,
   ...organizationMergedOperations,
+  ...sensitiveMergedOperations,
 ] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]

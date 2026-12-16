@@ -2625,7 +2625,7 @@
       "delete": {
         "operationId": "project-member-remove",
         "summary": "Remove a member’s project role",
-        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. Needs project:members:manage. Re-adding is project-member-add.",
+        "description": "Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. Needs project:members:manage. Re-adding is access-change `act: member-add`.",
         "tags": [
           "projects"
         ],
@@ -5368,7 +5368,7 @@
       "get": {
         "operationId": "project-upload-screening-get",
         "summary": "Read the project’s sensitive-data list",
-        "description": "The upload screening policy in force for this project: the office’s list and what the project adds to or removes from its name terms. Edit with project-upload-screening-set.",
+        "description": "The upload screening policy in force for this project: the office’s list and what the project adds to or removes from its name terms. Edit with control-change `act: project-upload-screening`.",
         "tags": [
           "projects"
         ],
@@ -36545,7 +36545,7 @@
       "get": {
         "operationId": "organization-confidential-release-get",
         "summary": "Read whether the office forbids releasing confidential drafts",
-        "description": "Whether the office forbids a member to file a chat draft drawn from restricted folders or other projects into a folder those sources do not restrict, after confirming they checked it. Unset, release is allowed. Any member may read. Change with organization-confidential-release-set.",
+        "description": "Whether the office forbids a member to file a chat draft drawn from restricted folders or other projects into a folder those sources do not restrict, after confirming they checked it. Unset, release is allowed. Any member may read. Change with control-change `act: confidential-release`.",
         "tags": [
           "organization"
         ],
@@ -36688,7 +36688,7 @@
       "get": {
         "operationId": "organization-deleted-folder-content-get",
         "summary": "Read the deleted-folder content policy",
-        "description": "Who may still see conversations, answers and notes drawn from a folder once the folder is purged. Any member may read. Change with organization-deleted-folder-content-set.",
+        "description": "Who may still see conversations, answers and notes drawn from a folder once the folder is purged. Any member may read. Change with control-change `act: deleted-folder-content`.",
         "tags": [
           "organization"
         ],
@@ -37117,7 +37117,7 @@
       "post": {
         "operationId": "organization-llm-credential-create",
         "summary": "Connect an LLM provider key",
-        "description": "Checks `apiKey` against the provider, stores it encrypted and makes it the active key. `provider` is one of the presets; `baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is write-only: no answer carries it back. Returns `{ credential }` as organization-llm-credential-list shows it. Needs org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the person confirms every call. Ask the person for the key; never invent or reuse one.",
+        "description": "Checks `apiKey` against the provider, stores it encrypted and makes it the active key. `provider` is one of the presets; `baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is write-only: no answer carries it back. Returns `{ credential }` as organization-secret-change `act: list` shows it. Needs org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the person confirms every call. Ask the person for the key; never invent or reuse one.",
         "tags": [
           "organization"
         ],
@@ -37271,9 +37271,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The credential id (a UUID), from organization-llm-credential-list."
+              "description": "The credential id (a UUID), from organization-secret-change `act: list`."
             },
-            "description": "The credential id (a UUID), from organization-llm-credential-list."
+            "description": "The credential id (a UUID), from organization-secret-change `act: list`."
           }
         ],
         "responses": {
@@ -37327,9 +37327,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The credential id (a UUID), from organization-llm-credential-list."
+              "description": "The credential id (a UUID), from organization-secret-change `act: list`."
             },
-            "description": "The credential id (a UUID), from organization-llm-credential-list."
+            "description": "The credential id (a UUID), from organization-secret-change `act: list`."
           }
         ],
         "responses": {
@@ -38446,7 +38446,7 @@
       "put": {
         "operationId": "organization-settings-update",
         "summary": "Update the organization’s settings",
-        "description": "Merges the provided fields into the organization’s settings: displayName, defaultLocale, and keys of the settings bag. Needs org:settings:manage. Keys that own a dedicated operation are refused: switch zero data retention with organization-zdr-set, the upload policy with organization-upload-screening-set, download log retention with organization-download-log-retention-set, web search with organization-web-search-set. Read the current values first with organization-settings-get.",
+        "description": "Merges the provided fields into the organization’s settings: displayName, defaultLocale, and keys of the settings bag. Needs org:settings:manage. Keys that own a dedicated operation are refused: zero data retention, the upload policy, download log retention and web search are each an `act` of control-change (`zdr`, `upload-screening`, `download-log-retention`, `web-search`). Read the current values first with organization-settings-get.",
         "tags": [
           "organization"
         ],
@@ -38581,7 +38581,7 @@
       "get": {
         "operationId": "organization-upload-screening-get",
         "summary": "Read the upload screening policy",
-        "description": "The policy that screens file names before an upload, whether it is still ARCHOS’s suggested list, and that suggestion. Any member may read. Change with organization-upload-screening-set.",
+        "description": "The policy that screens file names before an upload, whether it is still ARCHOS’s suggested list, and that suggestion. Any member may read. Change with control-change `act: upload-screening`.",
         "tags": [
           "organization"
         ],

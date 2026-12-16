@@ -35,7 +35,7 @@ export const MAIL_EXPOSURE = {
     'evidence',
     'a filed message as received, kept as proof of what was sent; no model reads it, a person downloads it in the app',
   ),
-  'mail-thread-follow': SENSITIVE,
+  'control-change#thread-follow': SENSITIVE,
   'mail-get#thread': OFFERED,
   'mail-get#threads': OFFERED,
   'mail-thread-change#unfollow': externalOnly('a standing decision is the person’s own; the agent neither makes nor ends it'),

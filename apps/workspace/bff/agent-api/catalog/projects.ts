@@ -220,7 +220,7 @@ export const projectsOperations = [
     summary: 'Remove a member’s project role',
     description:
       'Removes one role assignment from a project, so the person loses that access. `assignmentId` is members[].roleAssignmentId from people-list `of: project-members`. ' +
-      'Needs project:members:manage. Re-adding is project-member-add.',
+      'Needs project:members:manage. Re-adding is access-change `act: member-add`.',
     method: 'DELETE',
     path: '/api/projects/[id]/members/[assignmentId]',
     params: memberParams,
@@ -509,7 +509,7 @@ export const projectsOperations = [
     summary: 'Read the project’s sensitive-data list',
     description:
       'The upload screening policy in force for this project: the office’s list and what the project adds to or removes from its name terms. ' +
-      'Edit with project-upload-screening-set.',
+      'Edit with control-change `act: project-upload-screening`.',
     method: 'GET',
     path: '/api/projects/[id]/upload-screening',
     params: projectParams,

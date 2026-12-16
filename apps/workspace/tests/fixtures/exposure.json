@@ -23,28 +23,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-member-add": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "project-member-remove": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
   "project-profile-replace": {
    "kind": "catalog",
    "domain": "projects",
@@ -55,31 +33,6 @@
    "platform": false,
    "withheld": null,
    "reason": null
-  },
-  "project-upload-screening-set": {
-   "kind": "catalog",
-   "domain": "projects",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "a project’s upload screening override; how the agent treats uploads, set by a person"
-   },
-   "reason": null
-  },
-  "hold-release": {
-   "kind": "catalog",
-   "domain": "documents",
-   "sensitivity": "control",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
   "workspace-search": {
    "kind": "catalog",
@@ -92,28 +45,6 @@
    "withheld": null,
    "reason": null
   },
-  "project-folder-access-set": {
-   "kind": "catalog",
-   "domain": "folders",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "mail-thread-follow": {
-   "kind": "catalog",
-   "domain": "mail",
-   "sensitivity": "control",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
   "annotation-create": {
    "kind": "catalog",
    "domain": "review",
@@ -124,50 +55,6 @@
    "platform": false,
    "withheld": null,
    "reason": "The agent writes on the canvas directly, as it did with its own canvas tools: its marks stay proposals until a person takes them over unless the person asked for exactly that mark, setting, changing and deleting follow the office’s agent-direct-edits flag, and every act lands in the change ledger the person undoes from"
-  },
-  "document-quarantine-allow": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": "control",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "quarantine-decide": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": "control",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "review-guest-invite": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "review-guest-link-revoke": {
-   "kind": "catalog",
-   "domain": "review",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
   },
   "agent-ask-get": {
    "kind": "catalog",
@@ -180,50 +67,6 @@
    "withheld": null,
    "reason": "how another agent consults the workspace’s agent; the agent never asks itself (ADR-0124, the recursion lock)"
   },
-  "sharing-grant-add": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "sharing-grant-revoke": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "sharing-grant-update": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "sharing-visibility-set": {
-   "kind": "catalog",
-   "domain": "collaboration",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
   "bim-model-query": {
    "kind": "catalog",
    "domain": "bim",
@@ -234,207 +77,6 @@
    "platform": false,
    "withheld": null,
    "reason": "The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer"
-  },
-  "organization-audit-portal-link-create": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "external-service",
-    "reason": "a link into the identity provider’s audit-log portal, not the office’s workspace"
-   },
-   "reason": null
-  },
-  "organization-confidential-release-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "whether a member may release a confidential draft; a policy a person sets"
-   },
-   "reason": null
-  },
-  "organization-deleted-folder-content-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "what the agent keeps of a purged folder; a retention policy a person sets"
-   },
-   "reason": null
-  },
-  "organization-download-log-retention-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "how long the agent keeps the download log; a retention policy a person sets"
-   },
-   "reason": null
-  },
-  "organization-llm-credential-create": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
-   },
-   "reason": null
-  },
-  "organization-llm-credential-list": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
-   },
-   "reason": null
-  },
-  "organization-llm-credential-revoke": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
-   },
-   "reason": null
-  },
-  "organization-llm-credential-verify": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
-   },
-   "reason": null
-  },
-  "organization-llm-provider-mode-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "secret",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "whether the agent runs on the platform’s or the office’s provider key; product configuration"
-   },
-   "reason": null
-  },
-  "organization-role-create": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "organization-role-delete": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "organization-role-update": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "access",
-   "external": true,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs"
-  },
-  "organization-upload-screening-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "the office’s upload screening policy; how the agent treats uploads, set by a person"
-   },
-   "reason": null
-  },
-  "organization-web-search-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "external-service",
-    "reason": "switches the web search provider the agent answers with; a calling agent has its own web search"
-   },
-   "reason": null
-  },
-  "organization-zdr-set": {
-   "kind": "catalog",
-   "domain": "organization",
-   "sensitivity": "control",
-   "external": false,
-   "agent": false,
-   "agentWrites": null,
-   "platform": false,
-   "withheld": {
-    "category": "product-config",
-    "reason": "whether model providers may keep data; a product privacy setting a person decides"
-   },
-   "reason": null
   },
   "platform-answer-feedback-digest-get": {
    "kind": "catalog",
@@ -7362,6 +7004,451 @@
    "reason": null,
    "routes": [
     "release-summary-seen-mark"
+   ]
+  },
+  "access-change#member-add": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "project-member-add"
+   ]
+  },
+  "access-change#member-remove": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "project-member-remove"
+   ]
+  },
+  "access-change#grant": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "sharing-grant-add"
+   ]
+  },
+  "access-change#grant-change": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "sharing-grant-update"
+   ]
+  },
+  "access-change#revoke": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "sharing-grant-revoke"
+   ]
+  },
+  "access-change#visibility": {
+   "kind": "variant",
+   "domain": "collaboration",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "sharing-visibility-set"
+   ]
+  },
+  "access-change#folder-access": {
+   "kind": "variant",
+   "domain": "folders",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "project-folder-access-set"
+   ]
+  },
+  "access-change#role-create": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "organization-role-create"
+   ]
+  },
+  "access-change#role-update": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "organization-role-update"
+   ]
+  },
+  "access-change#role-delete": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "organization-role-delete"
+   ]
+  },
+  "access-change#guest-invite": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "review-guest-invite"
+   ]
+  },
+  "access-change#guest-revoke": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": "access",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "review-guest-link-revoke"
+   ]
+  },
+  "control-change#hold-release": {
+   "kind": "variant",
+   "domain": "documents",
+   "sensitivity": "control",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "hold-release"
+   ]
+  },
+  "control-change#quarantine-allow": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": "control",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "document-quarantine-allow"
+   ]
+  },
+  "control-change#quarantine-decide": {
+   "kind": "variant",
+   "domain": "review",
+   "sensitivity": "control",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "quarantine-decide"
+   ]
+  },
+  "control-change#thread-follow": {
+   "kind": "variant",
+   "domain": "mail",
+   "sensitivity": "control",
+   "external": true,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": "its `sensitivity` widens access, touches a secret or turns a control down: an outside agent sees it only under the organization’s opt-in and the step-up scope, and accepting a card the agent worded is not the confirmation it needs",
+   "routes": [
+    "mail-thread-follow"
+   ]
+  },
+  "control-change#zdr": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether model providers may keep data; a product privacy setting a person decides"
+   },
+   "reason": null,
+   "routes": [
+    "organization-zdr-set"
+   ]
+  },
+  "control-change#upload-screening": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "the office’s upload screening policy; how the agent treats uploads, set by a person"
+   },
+   "reason": null,
+   "routes": [
+    "organization-upload-screening-set"
+   ]
+  },
+  "control-change#project-upload-screening": {
+   "kind": "variant",
+   "domain": "projects",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "a project’s upload screening override; how the agent treats uploads, set by a person"
+   },
+   "reason": null,
+   "routes": [
+    "project-upload-screening-set"
+   ]
+  },
+  "control-change#confidential-release": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether a member may release a confidential draft; a policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-confidential-release-set"
+   ]
+  },
+  "control-change#deleted-folder-content": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "what the agent keeps of a purged folder; a retention policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-deleted-folder-content-set"
+   ]
+  },
+  "control-change#download-log-retention": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "how long the agent keeps the download log; a retention policy a person sets"
+   },
+   "reason": null,
+   "routes": [
+    "organization-download-log-retention-set"
+   ]
+  },
+  "control-change#web-search": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "control",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "switches the web search provider the agent answers with; a calling agent has its own web search"
+   },
+   "reason": null,
+   "routes": [
+    "organization-web-search-set"
+   ]
+  },
+  "organization-secret-change#list": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
+   },
+   "reason": null,
+   "routes": [
+    "organization-llm-credential-list"
+   ]
+  },
+  "organization-secret-change#create": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
+   },
+   "reason": null,
+   "routes": [
+    "organization-llm-credential-create"
+   ]
+  },
+  "organization-secret-change#verify": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
+   },
+   "reason": null,
+   "routes": [
+    "organization-llm-credential-verify"
+   ]
+  },
+  "organization-secret-change#revoke": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "the LLM provider keys the agent runs on; product configuration and a credential"
+   },
+   "reason": null,
+   "routes": [
+    "organization-llm-credential-revoke"
+   ]
+  },
+  "organization-secret-change#provider-mode": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "product-config",
+    "reason": "whether the agent runs on the platform’s or the office’s provider key; product configuration"
+   },
+   "reason": null,
+   "routes": [
+    "organization-llm-provider-mode-set"
+   ]
+  },
+  "organization-secret-change#audit-portal-link": {
+   "kind": "variant",
+   "domain": "organization",
+   "sensitivity": "secret",
+   "external": false,
+   "agent": false,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": {
+    "category": "external-service",
+    "reason": "a link into the identity provider’s audit-log portal, not the office’s workspace"
+   },
+   "reason": null,
+   "routes": [
+    "organization-audit-portal-link-create"
    ]
   },
   "knowledge-search": {

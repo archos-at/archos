@@ -1,4 +1,5 @@
 import { type VariantOfRoute, variantKey } from '../variants'
+import { SENSITIVE_ROUTES } from './sensitive-routes'
 
 type ShelfRouteNames = { readonly project: string; readonly office: string }
 
@@ -547,6 +548,7 @@ export const MERGED_ROUTES = {
     'release-notice': 'release-summary-notice-set',
     'release-seen': 'release-summary-seen-mark',
   },
+  ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>
 
 const OF_ROUTE = new Map<string, VariantOfRoute>()
