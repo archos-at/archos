@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    ARCHOS now understands English names and common abbreviations of the
+    Austrian federal states in legal questions, such as Vienna, Lower Austria,
+    Styria, NÖ or Stmk, and reads the law of that state.

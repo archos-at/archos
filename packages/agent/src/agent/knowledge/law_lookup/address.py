@@ -170,7 +170,15 @@ def territory_in(text: str, law: LawSource) -> str:
     fact = _territory_fact(normalized, territory)
     if fact is not None:
         return fact
-    return next((choice for choice in territory.choices if _normalize(choice) in normalized), "")
+    named = next((choice for choice in territory.choices if _normalize(choice) in normalized), "")
+    return named or _alias_in(normalized, territory)
+
+
+def _alias_in(normalized: str, territory) -> str:
+    for alias, choice in territory.aliases.items():
+        if re.search(rf"(?<![a-z0-9]){re.escape(_normalize(alias))}(?![a-z0-9])", normalized):
+            return choice
+    return ""
 
 
 def _territory_fact(normalized: str, territory) -> str | None:
