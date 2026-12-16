@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Iterator
@@ -37,6 +38,19 @@ class StepRecorder:
                 self._span.set_attributes({OBSERVATION_STATUS_MESSAGE_ATTRIBUTE: message[:500]})
         except Exception:
             logger.debug("step_trace: could not record a step's outcome", exc_info=True)
+
+    def recorded(self, *, input: Mapping[str, Any] | None = None, output: Mapping[str, Any] | None = None) -> None:
+        if self._span is None:
+            return
+        try:
+            attributes = {
+                attribute: direct_trace._clip(json.dumps(dict(value), ensure_ascii=False, default=str))
+                for attribute, value in ((direct_trace.INPUT_ATTRIBUTE, input), (direct_trace.OUTPUT_ATTRIBUTE, output))
+                if value is not None
+            }
+            self._span.set_attributes(attributes)
+        except Exception:
+            logger.debug("step_trace: could not record a step's input or output", exc_info=True)
 
     def took(self, started: float) -> None:
         if self._span is None:

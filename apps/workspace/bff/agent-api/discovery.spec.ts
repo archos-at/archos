@@ -767,8 +767,8 @@ describe('the Python agent’s read tools', () => {
 
       const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks)
       expect(sent).toEqual([
-        { looks: 0, pages: 0, sheets: 0, regions: 0 },
-        { looks: 1, pages: 1, sheets: 0, regions: 0 },
+        { looks: 0, pages: 0, sheets: 0, regions: 0, period: 'hour' },
+        { looks: 1, pages: 1, sheets: 0, regions: 0, period: 'hour' },
       ])
     })
 
@@ -780,8 +780,11 @@ describe('the Python agent’s read tools', () => {
       await callOperationTool(ctx(turnOne), { name: 'document-look', input: { document: 'EG.pdf' } })
       await callOperationTool(ctx({ ...turnOne, answerMessageId: 'm_look_2' }), { name: 'document-look', input: { document: 'EG.pdf' } })
 
-      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks?.looks)
-      expect(sent).toEqual([0, 0])
+      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => [call[3].looks?.looks, call[3].looks?.period])
+      expect(sent).toEqual([
+        [0, 'turn'],
+        [0, 'turn'],
+      ])
     })
 
     it('hands every client each look as a record beside the image', async () => {
@@ -876,7 +879,8 @@ describe('an operation with variants', () => {
   it('describes its values one line each, and the input of the one asked for', () => {
     const all = structured(describeOperation(ctx(person), { name: 'label-change' }))
     expect(all.discriminator).toBe('act')
-    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label' })
+    expect(all.variants).toEqual({ add: 'Add a label', remove: 'Remove a label (destructive)' })
+    expect(all.destructiveWhen).toBe('act: remove')
     const one = structured(describeOperation(ctx(person), { name: 'label-change', variant: 'remove' }))
     expect(one).toMatchObject({ variant: 'remove', annotations: { destructiveHint: true } })
     expect(one.inputSchema).toMatchObject({ properties: { act: { const: 'remove' }, params: { properties: { id: {} } } } })

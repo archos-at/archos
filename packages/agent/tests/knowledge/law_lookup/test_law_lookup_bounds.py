@@ -97,3 +97,20 @@ async def test_a_nine_hundred_kilobyte_law_does_not_reach_the_transcript():
 
     assert len(output) < 10_000
     assert "Punkt: § 63" in output
+
+
+async def test_the_picker_sees_every_provision_of_a_long_law():
+    portal = xa.Portal()
+    portal.set_text(
+        xa.CODE_URL,
+        "Building Code",
+        "\n".join(f"Title {n}\n§ {n}. (1) The content of section {n}." for n in range(1, 196)),
+    )
+    picker = xa.picker("§ 190")
+    async with xa.session(portal, catalog=[xa.catalog_entry()], picker_call=picker) as lookup:
+        output = await lookup.call(question="What does the building code say on lifts?", instrument="Building Code")
+
+    _question, index = picker.calls[0]
+    assert "§ 190 — Title 190" in index, "a law of 195 provisions is not cut at the 120th"
+    assert "index truncated" not in index
+    assert "Punkt: § 190" in output

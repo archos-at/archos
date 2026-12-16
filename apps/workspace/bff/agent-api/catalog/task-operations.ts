@@ -42,13 +42,15 @@ export const taskChange = mergeOperations({
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
   description:
     'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get). `act`: ' +
-    '`delegate` hands work over as a task that runs on its own with the asker’s rights (a norm check, a submission ' +
-    'check, a document to draft or a draft to revise), once by `due` or on a `cadence`; the work is created, not ' +
-    'done. `update` changes a task ' +
+    '`delegate` hands work over as a task that runs on its own with the asker’s rights (a check against building ' +
+    'law, a completeness check of a permit submission, a document to draft or a returned draft to revise), once by ' +
+    '`due` or on a `cadence`; the work is created, not done. Any other work is `create`: a task with its own prompt ' +
+    'and, if one fits, a skill from skill-get. `update` renames, reschedules or re-words a task ' +
     '(`enabled: false` pauses it); `delete` deletes it for good, its runs stay; `run` runs it now. On a run: ' +
     '`run-cancel` stops it; `run-add-document` gives a running run one more document to read; `run-write-now` makes ' +
     'a research run write its report now; `run-review` accepts or rejects a finished run, a rejection’s reason going ' +
-    'to the next run.',
+    'to the next run. Only `delete` and `run-cancel` destroy anything: ask the person before those, not the others. ' +
+    'Follow a run with task-get `view: runs`.',
   discriminator: 'act',
   variants: {
     delegate: route(TASK_CHANGE.delegate),

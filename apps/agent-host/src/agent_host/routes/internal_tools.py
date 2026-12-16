@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Any
+from typing import Literal
 
 from fastapi import APIRouter
 from fastapi import HTTPException
@@ -68,6 +69,7 @@ class LooksSpentIn(BaseModel):
     pages: int = Field(default=0, ge=0, le=100)
     sheets: int = Field(default=0, ge=0, le=100)
     regions: int = Field(default=0, ge=0, le=100)
+    period: Literal["turn", "hour"] = "turn"
 
 
 class ToolCall(BaseModel):
@@ -169,7 +171,7 @@ def _metered_call(spent: LooksSpentIn | None) -> Iterator[None]:
     if spent is None:
         token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL, of_a_turn=False)
     else:
-        token = begin_image_view_budget(spent=LooksSpent(**spent.model_dump()))
+        token = begin_image_view_budget(spent=LooksSpent(**spent.model_dump(exclude={"period"})), period=spent.period)
     try:
         with track_llm_costs():
             yield
@@ -277,8 +279,20 @@ def add_internal_tool_routes(router: APIRouter) -> None:
             except HTTPException as exc:
                 _refused(step, exc)
                 raise
+            if name == "law_lookup":
+                step.recorded(input=call.arguments, output=_law_lookup_outcome(answer))
             step.outcome("answered")
             return answer
+
+
+def _law_lookup_outcome(answer: dict[str, Any]) -> dict[str, Any]:
+    sources = [source for source in answer.get(SOURCES_KEY) or [] if isinstance(source, dict)]
+    laws = list(dict.fromkeys(str(source["title"]) for source in sources if source.get("title")))
+    outcome: dict[str, Any] = {"hits": len(sources), "laws": laws[:10]}
+    text = answer.get("result")
+    if not sources and isinstance(text, str):
+        outcome["miss"] = text.strip().splitlines()[0][:300] if text.strip() else ""
+    return outcome
 
 
 def _refused(step: step_trace.StepRecorder, exc: HTTPException) -> None:

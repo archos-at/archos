@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { LOOK_WINDOW_MS, lookBudgetKey, spentOf } from './look-budget'
+import { LOOK_WINDOW_MS, lookBudgetKey, lookPeriodOf, spentOf } from './look-budget'
 import type { AgentPrincipal } from './principal'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
@@ -21,6 +21,11 @@ describe('the look budget of a call', () => {
     expect(lookBudgetKey(person, now)).toBe('look-budget:org_1:person:user_1:client_1:7')
     expect(lookBudgetKey(person, now + LOOK_WINDOW_MS)).not.toBe(lookBudgetKey(person, now))
     expect(lookBudgetKey({ ...person, clientId: 'client_2' }, now)).not.toBe(lookBudgetKey(person, now))
+  })
+
+  it('names the period a caller’s looks are counted over', () => {
+    expect(lookPeriodOf(turn)).toBe('turn')
+    expect(lookPeriodOf(person)).toBe('hour')
   })
 
   it('keys every budget by the organization', () => {

@@ -18,7 +18,7 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
-import { LOOK_BUDGET_KEY, type LooksSpent } from './look-budget'
+import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
 
 export type { OperationResult }
@@ -501,7 +501,14 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string; looks?: LooksSpent; licensedText?: true }
+  options: {
+    projectId?: string
+    kind: ContextKind
+    turn?: ForwardedTurn
+    traceparent?: string
+    looks?: LooksSpent & { readonly period: LookPeriod }
+    licensedText?: true
+  },
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)

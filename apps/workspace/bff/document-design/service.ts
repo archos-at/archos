@@ -42,9 +42,16 @@ export interface DesignSystemFileEntry {
   readonly text?: string
 }
 
-export interface DesignSystemDetail extends DesignSystemSummary {
+export interface DesignSystemLook {
   readonly design: unknown
   readonly readme: string | null
+}
+
+export interface ResolvedDesignSystem extends DesignSystemSummary, DesignSystemLook {
+  readonly projectId: string | null
+}
+
+export interface DesignSystemDetail extends DesignSystemSummary, DesignSystemLook {
   readonly manifest: LocalisedDesignSystem['manifest']
   readonly files: DesignSystemFileEntry[]
 }
@@ -67,8 +74,12 @@ function summaryOf(system: LocalisedDesignSystem): DesignSystemSummary {
   return { id, name, scope, revision, locale }
 }
 
-function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
+function lookOf(system: LocalisedDesignSystem): DesignSystemLook {
   const design = utf8(system.files.get(DESIGN_FILE))
+  return { design: design === null ? null : (JSON.parse(design) as unknown), readme: utf8(system.files.get(README_FILE)) }
+}
+
+function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
   const files = [...system.files].map(([path, bytes]): DesignSystemFileEntry => {
     const mediaType = mediaTypeOf(path)
     const entry = { path, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), mediaType }
@@ -76,8 +87,7 @@ function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
   })
   return {
     ...summaryOf(system),
-    design: design === null ? null : (JSON.parse(design) as unknown),
-    readme: utf8(system.files.get(README_FILE)),
+    ...lookOf(system),
     manifest: system.manifest,
     files,
   }
@@ -86,11 +96,11 @@ function detailOf(system: LocalisedDesignSystem): DesignSystemDetail {
 export async function resolveProjectDesignSystem(
   session: AuthorizedSession,
   query: DesignSystemResolveQuery,
-): Promise<{ designSystem: DesignSystemSummary & { projectId: string | null } }> {
+): Promise<{ designSystem: ResolvedDesignSystem }> {
   const projectId = query.projectId ?? null
   if (projectId) await authorize(session, 'project:view', { type: 'project', id: projectId })
   const system = await resolveLocalisedDesignSystem({ organizationId: session.organizationId, projectId })
-  return { designSystem: { ...summaryOf(system), projectId } }
+  return { designSystem: { ...summaryOf(system), projectId, ...lookOf(system) } }
 }
 
 export async function readableDesignSystem(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {

@@ -123,8 +123,8 @@ export const designSystemGet = mergeOperations({
   description:
     'A design system is the look files made for the office take: colour, type and layout slots, rules, fonts, logo, ' +
     'templates. `view`: `resolved` which system a project’s files get (`projectId` from project-list; without it, ' +
-    'the office’s), the first read before making a file: a presentation or slide deck, a Word report, an Excel ' +
-    'spreadsheet, a PDF; `list` the office’s, each project’s own and the brand ' +
+    'the office’s) with its `design` slots and `readme` rules, the first read before making a file: a presentation ' +
+    'or slide deck, a Word report, an Excel spreadsheet, a PDF; `list` the office’s, each project’s own and the brand ' +
     'default, paged by `nextCursor`; `one` (the default) one system (`params.id` from `resolved` or `list`) with its ' +
     '`design` slots, `readme` rules, fonts with their licence and compiled files, or one file’s bytes by `path`. ' +
     'Saving nothing: `check` compiles a proposed `design` with the files of `from` and answers `accepted` and its ' +

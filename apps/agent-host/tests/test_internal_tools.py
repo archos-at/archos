@@ -588,6 +588,27 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
     assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
 
 
+def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    from agent.common.image_view_budget import remaining_views_text
+    from agent.common.image_view_budget import try_consume_image_view
+
+    seen: list[Any] = []
+
+    async def look(value: _SearchInput) -> Any:
+        seen.extend([try_consume_image_view("region"), remaining_views_text()])
+        return "a page"
+
+    monkeypatch.setattr(fake_function, "ainvoke", look)
+    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "hour"}
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
+
+    assert seen == [True, "11 looks left this hour (4 of them whole pages, 3 contact sheets)."]
+    assert response.json()["look_budget"] == {"looks": 1, "pages": 0, "sheets": 0, "regions": 0}
+
+
 def test_a_spent_budget_refuses_the_look_whoever_calls(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):
@@ -634,6 +655,29 @@ def _licensed_hit() -> GroundingHit:
         status_note=None,
         body="Die lichte Durchgangsbreite beträgt mindestens 90 cm.",
         licence=LicenceTerms(licence_class="licensed", ai_processing=True, quote_max_chars=20),
+    )
+
+
+def _law_hit(title: str) -> GroundingHit:
+    return GroundingHit(
+        citation_key=f"§ 1 {title}",
+        file_name=title,
+        page=None,
+        shelf=Shelf.BASE,
+        collection="ris_lrnoe",
+        doc_class="law",
+        display_title=title,
+        folder_path=None,
+        clause="§ 1",
+        score=0.9,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=None,
+        body="Text",
+        public_url=None,
+        revision=SourceRevision(date="2025-01-01"),
+        work_id="work_1",
     )
 
 
@@ -700,3 +744,53 @@ def test_a_persons_token_never_gets_licensed_text(client: TestClient, licensed_s
 
     assert licensed_search == [WITHHELD_NOTE]
     assert _licensed_sources(response) == [None]
+
+
+def _law_client(monkeypatch: pytest.MonkeyPatch, answer: Any) -> TestClient:
+    monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
+    monkeypatch.setenv("APP_ENV", "production")
+    function = _FakeFunction()
+    function.input_schema = _LawInput
+    function.ainvoke = answer  # type: ignore[method-assign]
+    builder = _FakeBuilder({"law_lookup": function})
+    monkeypatch.setattr(internal_tools, "get_active_builder", lambda: builder)
+    router = APIRouter()
+    add_internal_tool_routes(router)
+    app = FastAPI()
+    app.include_router(router)
+    return TestClient(app)
+
+
+class _LawInput(BaseModel):
+    question: str
+    instrument: str = ""
+
+
+def test_a_law_lookup_step_carries_the_question_and_the_laws_it_named(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        hits = (_law_hit("NÖ Bauordnung 2014"), _law_hit("NÖ Bauordnung 2014"), _law_hit("NÖ Raumordnungsgesetz"))
+        return render_grounding_block(
+            GroundingBlock(preamble="Found 3 passages:", degraded_banner="", hits=hits, lanes=(), tool="law_lookup")
+        )
+
+    client = _law_client(monkeypatch, answer)
+    body = {"arguments": {"question": "Abstand zur Grundgrenze", "instrument": "NÖ BO 2014"}}
+    assert _post(client, "law_lookup", body, _headers()).status_code == 200
+
+    step = traced()["tool.law_lookup"]
+    assert json.loads(step.attributes["langfuse.observation.input"]) == body["arguments"]
+    assert json.loads(step.attributes["langfuse.observation.output"]) == {
+        "hits": 3,
+        "laws": ["NÖ Bauordnung 2014", "NÖ Raumordnungsgesetz"],
+    }
+
+
+def test_a_law_lookup_miss_names_its_reason_on_the_step(monkeypatch: pytest.MonkeyPatch, traced):
+    async def answer(_value: Any) -> str:
+        return "No RIS passage answered 'x'.\nSearched: x."
+
+    client = _law_client(monkeypatch, answer)
+    assert _post(client, "law_lookup", {"arguments": {"question": "x"}}, _headers()).status_code == 200
+
+    output = json.loads(traced()["tool.law_lookup"].attributes["langfuse.observation.output"])
+    assert output == {"hits": 0, "laws": [], "miss": "No RIS passage answered 'x'."}

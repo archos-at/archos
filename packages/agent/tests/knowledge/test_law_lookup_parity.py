@@ -57,9 +57,31 @@ def _names_the_asked_land(output: str) -> str:
     return output.replace("instrument='Bauordnung für Wien'", "instrument='Bauordnung 2022, Tiroler'")
 
 
+_CASE_LAW_RETRY = "Retry once with application='Vwgh' (or 'Vfgh'/'Justiz') if the answer is case law, not statute."
+_STATUTE_RETRY = "Retry once with a different statutory term in the question, or name the § directly."
+
+
+def _statute_retry(line: str = _STATUTE_RETRY):
+    return lambda output: output.replace(_CASE_LAW_RETRY, line)
+
+
+def _title_retry(law: str):
+    return _statute_retry(
+        f"Retry once: name the law of Wien by its full title as RIS states it (the search for {law!r} read nothing)."
+    )
+
+
+_ASTV = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10009098"
+
+
 IMPROVED = {
-    "live-planned": (lambda requested: list(dict.fromkeys(requested)), _read_once),
+    "live-planned": (lambda requested: list(dict.fromkeys(requested)), lambda out: _statute_retry()(_read_once(out))),
     "jurisdiction-only": (list, _names_the_asked_land),
+    "federal-act": (lambda requested: [url for url in requested if url != _ASTV], lambda output: output),
+    "bare-subsection-list": (list, _statute_retry()),
+    "law-no-picker": (list, _statute_retry()),
+    "live-unplanned": (list, _title_retry("Hundehaltegesetz")),
+    "as-of": (list, _title_retry("Garagengesetz Wien")),
 }
 
 
