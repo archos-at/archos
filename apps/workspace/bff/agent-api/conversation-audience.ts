@@ -201,10 +201,17 @@ export async function judgeTurnWithoutConversation(
   return null
 }
 
+const recordOf = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
 export function namesPersonalScope(input: TargetInput): boolean {
-  const body = input.body !== null && typeof input.body === 'object' ? (input.body as Record<string, unknown>) : {}
-  const target = body.target !== null && typeof body.target === 'object' ? (body.target as Record<string, unknown>) : {}
-  return input.query?.scope === 'personal' || body.scope === 'personal' || target.scope === 'personal'
+  const body = recordOf(input.body)
+  return (
+    input.query?.scope === 'personal' ||
+    body.scope === 'personal' ||
+    recordOf(body.target).scope === 'personal' ||
+    recordOf(body.fields).scope === 'personal'
+  )
 }
 
 export type ShelfUseSinceJudged = { refusal: string } | { ownerShelf: true } | null

@@ -73,6 +73,7 @@ export interface CreateProposalInput {
   answerMessageId: string | null
   originCardIndex?: number | null
   originTraceId?: string | null
+  ownShelfOf?: string | null
 }
 
 export async function createProposal(session: AuthorizedSession, input: CreateProposalInput): Promise<ProposedChangeRow> {
@@ -100,6 +101,7 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
     originMessageId: input.answerMessageId,
     originCardIndex: input.answerMessageId ? (input.originCardIndex ?? null) : null,
     originTraceId: input.originTraceId ?? null,
+    ...(input.ownShelfOf ? { ownShelfOf: input.ownShelfOf } : {}),
   })
   if (!created) {
     if (
@@ -337,6 +339,8 @@ export async function applyProposal(
       memoryScope: options.memoryScope,
       norms: options.norms,
       proposalId: claim.id,
+      onBehalfOf: claim.onBehalfOf,
+      ownShelfOf: claim.ownShelfOf,
     })
   } catch (error) {
     await releaseProposedChange(session.organizationId, claim)
