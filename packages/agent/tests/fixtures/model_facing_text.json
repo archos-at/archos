@@ -370,7 +370,7 @@
             }
           ],
           "default": null,
-          "description": "read: one Punkt of a structured document (\"3.5.2\", \"Tabelle 3\").",
+          "description": "read: one clause of a structured document (\"3.5.2\", or a table’s caption).",
           "title": "Clause"
         },
         "compare_to": {
@@ -13362,7 +13362,7 @@
             }
           ],
           "default": null,
-          "description": "read: one Punkt of a structured document (\"3.5.2\", \"Tabelle 3\")."
+          "description": "read: one clause of a structured document (\"3.5.2\", or a table’s caption)."
         },
         "compare_to": {
           "anyOf": [

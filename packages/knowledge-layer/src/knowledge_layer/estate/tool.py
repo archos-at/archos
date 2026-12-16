@@ -119,7 +119,7 @@ class FilesBrowseInput(BaseModel):
         default=None, description='read: the pages to read ("3", "3-5", "3,7,11"; at most 30).'
     )
     clause: str | None = Field(
-        default=None, description='read: one Punkt of a structured document ("3.5.2", "Tabelle 3").'
+        default=None, description='read: one clause of a structured document ("3.5.2", or a table’s caption).'
     )
     offset: int | None = Field(
         default=None, ge=0, description="read: the first line of a text file. list: how many files to skip."

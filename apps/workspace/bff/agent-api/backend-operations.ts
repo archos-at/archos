@@ -188,7 +188,7 @@ const ENTRIES = [
       'the revisions of one document (`path` or its file name), newest first, with index or date, upload date and what ' +
       'changed; `compare_to` (another revision’s name, or `previous`) shows what changed page by page, tables row by row. ' +
       'A listing is an index, never cited. `glob`: files by name, `pattern` with `*`, `**`, `?`, `[abc]` and `{a,b}`; case and umlaut spellings ' +
-      '(ä/ae) are folded; `path` limits it to a folder. `grep`: wording inside documents, for which files and pages hold a ' +
+      '(an umlaut or its two-letter form) are folded; `path` limits it to a folder. `grep`: wording inside documents, for which files and pages hold a ' +
       'word, a number, a name, a file number or a clause reference, and to prove it stands nowhere else. Literal by default, ' +
       'with case, umlaut spellings, soft hyphens and words split at a line break folded; `mode: "regex"` takes a pattern in ' +
       'Python syntax (case-insensitive), `stemmed: true` also matches inflected forms. `path` limits it to a folder or one ' +
