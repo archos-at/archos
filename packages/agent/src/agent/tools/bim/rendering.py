@@ -68,6 +68,18 @@ def _shelf_suffix(model: dict[str, Any]) -> str:
     return ", office shelf, not the project's" if model.get("shelf") == "office" else ""
 
 
+def chosen_notice(result: dict[str, Any]) -> str | None:
+    selection = result.get("selection")
+    if not isinstance(selection, dict) or not selection.get("chosenFromSeveral"):
+        return None
+    where = "office shelf" if selection.get("shelf") == "office" else "this project"
+    when = str(selection.get("updatedAt") or "")[:10]
+    return (
+        f"NOTICE: other models matched this name; this answer reads {selection.get('filename')} "
+        f"(modelId {selection.get('modelId')}, {where}{', ' + when if when else ''}). Say which one it was."
+    )
+
+
 def shelf_notice(result: dict[str, Any]) -> str | None:
     selection = result.get("selection")
     if not isinstance(selection, dict) or selection.get("shelf") != "office":

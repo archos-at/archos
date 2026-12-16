@@ -4,6 +4,7 @@ from typing import Any
 from urllib.parse import quote
 
 from agent.tools.bim.measurement_sources import note_model_read
+from agent.tools.bim.rendering import chosen_notice
 from agent.tools.bim.rendering import clipped
 from agent.tools.bim.rendering import listed
 from agent.tools.bim.rendering import render_unresolved
@@ -247,6 +248,7 @@ def render_query(
     note_model_read(ctx.filename, op)
     lines: _Lines = [
         shelf_notice(result),
+        chosen_notice(result),
         f"Model: {ctx.filename}" if ctx.filename else None,
         str(result.get("summary") or ""),
         str(result.get("caveat") or ""),

@@ -89,16 +89,40 @@ class TestWhichModelIsQueried:
 
         assert call_input["params"] == {"modelId": HAUS_B}
 
-    async def test_an_exact_file_name_wins_and_the_newest_revision_of_it(self, listing) -> None:
-        listing[:] = [
-            header(HAUS_A, "Haus-A.ifc"),
-            header(HAUS_A_OLD, "Haus-A.ifc"),
-            header(HAUS_B, "Haus-A-Anbau.ifc"),
-        ]
+    async def test_an_exact_file_name_wins_over_longer_names_and_says_so(self, listing) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc"), header(HAUS_B, "Alt-Haus-A.ifc")]
 
         call_input = await prepared(query_arguments({"op": "overview"}, "Haus-A.ifc"))
 
         assert call_input["params"] == {"modelId": HAUS_A}
+        assert model_query._SELECTION.get()["chosenFromSeveral"] is True
+
+    async def test_one_match_carries_no_notice(self, listing) -> None:
+        await prepared(query_arguments({"op": "overview"}, "Haus-A.ifc"))
+
+        assert model_query._SELECTION.get()["chosenFromSeveral"] is False
+
+    async def test_two_files_of_one_name_are_listed_with_ids_shelf_and_date(self, listing) -> None:
+        listing[:] = [
+            {**header(HAUS_A, "Haus-A.ifc"), "updatedAt": "2026-12-01T10:00:00Z"},
+            {**header(CASTLE, "Haus-A.ifc", shelf="office"), "updatedAt": "2026-11-02T10:00:00Z"},
+        ]
+
+        text = await refused(query_arguments({"op": "overview"}, "Haus-A.ifc"))
+
+        assert HAUS_A in text and CASTLE in text
+        assert "this project, 2026-12-01" in text and "office shelf, 2026-11-02" in text
+        assert "params.modelId" in text
+
+    async def test_an_explicit_id_or_scope_picks_one_of_two_same_name_files(self, listing) -> None:
+        listing[:] = [header(HAUS_A, "Haus-A.ifc"), header(CASTLE, "Haus-A.ifc", shelf="office")]
+
+        by_id = await prepared(query_arguments({"op": "overview"}, CASTLE))
+        by_scope = await prepared(query_arguments({"op": "overview"}, "office:Haus-A.ifc"))
+        own = await prepared(query_arguments({"op": "overview"}, "project:Haus-A.ifc"))
+
+        assert by_id["params"] == by_scope["params"] == {"modelId": CASTLE}
+        assert own["params"] == {"modelId": HAUS_A}
 
     async def test_a_part_of_a_name_two_models_share_is_refused_with_the_choices(self, listing) -> None:
         listing.append(header(HAUS_B, "Haus-B.ifc"))
