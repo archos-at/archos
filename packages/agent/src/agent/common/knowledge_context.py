@@ -100,6 +100,17 @@ class EditionUse:
 
 MAX_SOURCES = 8
 
+MAX_EDITIONS = 200
+MAX_BINDING_TERRITORIES = 32
+
+
+@dataclass(frozen=True)
+class EditionBindings:
+    edition_id: str
+    label: str
+    binding_in: tuple[str, ...] = ()
+    corpus_files: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class LawSource:
@@ -127,6 +138,7 @@ class KnowledgeContext:
     undetermined: tuple[str, ...] = ()
     sources: tuple[LawSource, ...] = ()
     sources_dropped: tuple[str, ...] = ()
+    editions: tuple[EditionBindings, ...] = ()
 
     @property
     def withholds_law(self) -> bool:
@@ -259,6 +271,20 @@ def _sources(value: object) -> tuple[LawSource, ...]:
     )
 
 
+def parse_editions(value: object) -> tuple[EditionBindings, ...]:
+    items = value if isinstance(value, list) else []
+    return tuple(
+        EditionBindings(
+            edition_id=item["editionId"],
+            label=item["label"].strip(),
+            binding_in=_strings(item.get("bindingIn"))[:MAX_BINDING_TERRITORIES],
+            corpus_files=_strings(item.get("corpusFiles")),
+        )
+        for item in items[:MAX_EDITIONS]
+        if isinstance(item, dict) and _text(item.get("editionId")) and _text(item.get("label"))
+    )
+
+
 def parse_knowledge_context(raw: object) -> KnowledgeContext:
     if not isinstance(raw, dict):
         return UNAVAILABLE
@@ -300,6 +326,7 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
         undetermined=_undetermined(raw.get("undetermined")),
         sources=_sources(raw.get("sources")),
         sources_dropped=_strings(raw.get("sourcesDropped"))[:MAX_SOURCES],
+        editions=parse_editions(raw.get("editions")),
     )
 
 
@@ -418,7 +445,45 @@ NOT_NAMED_AT_SITE = (
 )
 
 
+_door_editions: contextvars.ContextVar[tuple[EditionBindings, ...]] = contextvars.ContextVar(
+    "_door_editions", default=()
+)
+
+
+@contextlib.contextmanager
+def door_editions(editions: tuple[EditionBindings, ...]) -> Iterator[None]:
+    token = _door_editions.set(editions)
+    try:
+        yield
+    finally:
+        _door_editions.reset(token)
+
+
+def _editions_in_reach() -> tuple[EditionBindings, ...]:
+    context = _turn_knowledge_context.get()
+    return context.editions if context is not None and context.editions else _door_editions.get()
+
+
+def edition_bindings_note(edition_id: str | None, file_name: str | None) -> str | None:
+    editions = _editions_in_reach()
+    if edition_id:
+        edition = next((item for item in editions if item.edition_id == edition_id), None)
+    else:
+        name = (file_name or "").rsplit("/", 1)[-1].lower()
+        edition = next((item for item in editions if name and name in (f.lower() for f in item.corpus_files)), None)
+    if edition is None:
+        return None
+    where = ", ".join(edition.binding_in) if edition.binding_in else "keinem Land"
+    return f"{edition.label}; verbindlich in: {where}"
+
+
 def edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -> str | None:
+    bindings = edition_bindings_note(edition_id, file_name if base else None)
+    site = _site_edition_note(edition_id, file_name, base=base)
+    return "; ".join(note for note in (bindings, site) if note) or None
+
+
+def _site_edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -> str | None:
     context = _turn_knowledge_context.get()
     if context is None or not context.uses or not gate_policy(context.gate).may_bind:
         return None

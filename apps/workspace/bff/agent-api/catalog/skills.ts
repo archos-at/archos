@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   skillReachQuerySchema,
+  skillReadQuerySchema,
   createCategorySchema,
   createSkillSchema,
   curatedSkillActivationSchema,
@@ -35,9 +36,10 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Find the office’s procedures for a task',
     description:
-      'Skills are the office’s ways of working: search them before office work. Ranks enabled skills by name, ' +
-      'description, then body, with up to three matching body lines per hit. With `projectId`, the project’s too. ' +
-      'Read one with skill-get.',
+      'Skills are the office’s ways of working and the platform’s ways of making PowerPoint, Word, Excel and PDF ' +
+      'files: search them before office work. Ranks every skill you may read (yours, the office’s and the platform’s, the ' +
+      'always-on ones included) by name, description, then body, with each hit’s `files` and up to three matching ' +
+      'body lines. With `projectId`, the project’s too. Read one with skill-get.',
     method: 'GET',
     path: '/api/skills/search',
     query: skillSearchQuerySchema,
@@ -48,11 +50,12 @@ export const skillsOperations = [
     domain: 'skills',
     summary: 'Read one of the office’s procedures',
     description:
-      'One enabled skill by name, with its full Markdown body. Pass the `projectId` you searched with, so the ' +
-      'project’s skill of that name wins. Read it before the work it describes.',
+      'One skill by name: its full Markdown body and its `files` (SKILL.md, and the scripts and ' +
+      'references beside it); `file` reads one of them. Pass the `projectId` you searched with, so the project’s ' +
+      'skill of that name wins. Read it before the work it describes.',
     method: 'GET',
     path: '/api/skills/by-name/[name]',
-    query: skillReachQuerySchema,
+    query: skillReadQuerySchema,
     params: z.object({ name: z.string().describe('The skill name, from `view: search`.') }),
     load: () => import('@/app/api/skills/by-name/[name]/route'),
   },

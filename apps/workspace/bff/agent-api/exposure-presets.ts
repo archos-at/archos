@@ -45,7 +45,7 @@ export const APP_ONLY = {
 
 export const DOOR_READ_AS_TOOL =
   'Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s ' +
-  'structured sources to its citations (one-client step 4)'
+  'structured sources and records to its citations and its chat (one-client step 4)'
 
 export const NATIVE_READ = 'The agent reads with this native tool itself; the door offers it to outside agents'
 export const MEMORY =

@@ -13183,70 +13183,39 @@
     }
   },
   "tool:chat:drawing_measure": {
-    "description": "Read and measure a page of a PDF drawing of this project (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as in look's `region`: look first to see where things are, then pass points. Points are [x, y]; `start` and `end` (`from`, `to`) are the two.\n\noperation:\n  'sheet'       - size, format, whether it is a scan, each region's scale with its state, the unit convention. Start here once per page.\n  'figures'     - printed figures in `region` ([x, y, w, h]), filtered by `query` (a substring) or `kind`.\n  'rooms'       - the room stamps: name, printed area and further lines, as printed.\n  'text_overlaps' - every pair of printed figures lying on top of each other in `region` (or the whole page), worst first, from the text layer. Use it for legibility or colliding labels: it finds overlaps the image hides.\n  'scale_check' - whether the page's own dimension figures corroborate the scale hinted for `region`.\n  'clearance'   - the clear width between two lines: `start` and `end` placed near the two faces. The engine moves each to the one line within reach; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j].\n  'distance'    - between two points, each moved to the one line end or corner within reach.\n  'path', 'area' - along or inside `points` ([[x, y], ...]), each moved the same way.\n  'room'        - area of the room around the point `start`, from its walls, doors closed; names its stamp.\n  'rooms_detected' - every room of the page in one pass: outline, area with interval, its stamp and whether the printed area agrees, and the total. Use it for a room list or schedule instead of 'room' per room.\n  'count'       - how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `start`, or both; sure and unsure apart.\n\n`threshold_min` / `threshold_max` (metres, or m² for an area): a value to compare with, which you pass from the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. `snap` false takes points as given. To keep a measurement, place it with annotation_create, shape `line`, `path` or `polygon`, on the points answered; the server measures it again. 'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a length out yourself from a printed scale. Quote every number as returned, with its interval and provenance.",
+    "description": "Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, origin top left, as a look’s `region`: look at the page first to see where things are, then pass points as [x, y]. `sheet` first, once per page: size, format, whether it is a scan, each region’s scale with its state, the unit convention. `figures`: printed figures in `region`, filtered by `query` or `kind`. `rooms`: the room stamps as printed. `text_overlaps`: printed figures lying on top of each other, worst first. `scale_check`: whether the page’s dimension figures corroborate the scale hinted for `region`. `clearance`: the clear width between two lines, `from` and `to` placed near the two faces; with two lines in reach it returns the crossings and no number, and you call again with `between`: [i, j]. `distance`: between two points, each moved to the line end or corner within reach. `path`, `area`: along or inside `points`. `room`: the area of the room around `from`, from its walls, doors closed. `rooms_detected`: every room of the page in one pass with outline, area and interval, its stamp, whether the printed area agrees, and the total. `count`: how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with `from`, or both; sure and unsure apart. `threshold_min` / `threshold_max` (m or m², from the requirement you looked up) make the answer say met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the sheet’s own figures corroborate a hinted scale) or uncalibrated: an estimated scale gives a length with a caveat and never a verdict, an uncalibrated one no number. `snap: false` takes points as given. To keep a measurement, place it with annotation-create (shape `line`, `path` or `polygon`) on the points answered. No number and undecidable are answers: report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with its interval and provenance. `structuredContent.read` holds the document, the page and the measured shape (points, value, unit, basis, scale); `counts` the places a count found, as regions of the page.",
     "schema": {
       "properties": {
         "between": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "integer"
-              },
-              "maxItems": 2,
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Two crossing indices a refused 'clearance' returned."
+          "description": "Two crossing indices a refused 'clearance' returned.",
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
         },
         "document": {
-          "default": "",
+          "default": null,
           "description": "The PDF's file name, `@v3` added for a version; empty for the open document or the subject.",
           "type": "string"
         },
-        "end": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 2,
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "[x, y]: the second point."
-        },
         "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "dimension",
-                "level_mark",
-                "opening_size",
-                "scale_note",
-                "room_stamp",
-                "other"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "The kind of figure to list, for 'figures'."
+          "description": "The kind of figure to list, for 'figures'.",
+          "enum": [
+            "dimension",
+            "level_mark",
+            "opening_size",
+            "scale_note",
+            "room_stamp",
+            "other"
+          ],
+          "type": "string"
         },
         "limit": {
-          "default": 50,
+          "default": null,
           "description": "Rows at most, for 'figures', 'rooms' and 'text_overlaps'.",
           "maximum": 200,
           "minimum": 1,
@@ -13271,12 +13240,13 @@
           "type": "string"
         },
         "page": {
-          "default": 1,
+          "default": null,
           "description": "The page, starting at 1.",
           "minimum": 1,
           "type": "integer"
         },
         "points": {
+          "default": null,
           "description": "[[x, y], ...] for 'path' and 'area', in order.",
           "items": {
             "items": {
@@ -13288,88 +13258,53 @@
           "type": "array"
         },
         "query": {
-          "default": "",
+          "default": null,
           "description": "Text a figure must contain, for 'figures'.",
           "maxLength": 120,
           "type": "string"
         },
         "region": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 4,
-              "minItems": 4,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "[x, y, w, h] in shares of the page, origin top left."
+          "description": "[x, y, w, h] in shares of the page, origin top left.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
         },
         "snap": {
-          "default": true,
+          "default": null,
           "description": "False: the points as given, off any linework.",
           "type": "boolean"
         },
-        "start": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 2,
-              "minItems": 2,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "[x, y]: the first point."
-        },
         "threshold_max": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "A maximum to compare with, in m or m²."
+          "description": "A maximum to compare with, in m or m².",
+          "minimum": 0,
+          "type": "number"
         },
         "threshold_min": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "A minimum to compare with, in m or m²."
+          "description": "A minimum to compare with, in m or m².",
+          "minimum": 0,
+          "type": "number"
+        },
+        "to": {
+          "default": null,
+          "description": "[x, y]: the second point.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
         },
         "what": {
-          "anyOf": [
-            {
-              "maxLength": 60,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "For 'count': what to count, e.g. 'doors'."
+          "description": "For 'count': what to count, e.g. 'doors'.",
+          "maxLength": 60,
+          "type": "string"
         }
       },
       "required": [
@@ -13379,10 +13314,11 @@
     }
   },
   "tool:chat:dxf_measure": {
-    "description": "Measure a DXF drawing of this project, above all a Katasterauszug (BEV Katastralmappe): the site as geometry, not as a picture. Use it for questions about parcels and what stands on them: a parcel's area and shape, which parcels border it and along how much boundary, the buildings on it with their footprint and coverage, how far each building stands from each boundary, what remains buildable after setbacks you give, and what a coverage or density limit allows. For any other DXF it finds labels and says what each layer holds.\n\noperation:\n  'overview'  — what the drawing is (Katastralmappe or not, KG, coordinate system, unit), how many parcels and buildings, its layers. Start here once per file.\n  'parcels'   — every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some.\n  'parcel'    — one parcel (`parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it.\n  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` ({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the building code (look them up first); the drawing holds none.\n  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n  'texts'     — labels containing `query`, with their layer, position and parcel.\n  'layers'    — what each layer holds: entity kinds, line length, closed outlines and their area.\n\n`document` is the file name as the inventory lists it; empty means the document open on the canvas or the conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every number as returned.",
+    "description": "Measure a project’s DXF drawing as geometry, not as a picture, above all an Austrian cadastral extract (BEV Katastralmappe). `overview` first, once per file: what the drawing is (cadastral map or not, KG, coordinate system, unit), how many parcels and buildings, its layers. `parcels`: every parcel as a row (KG, cadastre, area, built-up area and coverage, neighbours); `parcels` names some. `parcel` (with `parcel`): area, perimeter, enclosing rectangle, boundary length per neighbour and to the edge of the extract, the buildings on it. `setbacks`: each building’s shortest distance to each neighbour’s boundary. `buildable`: the parcel minus a band along each boundary (`setback_m` for every side, `setbacks` per neighbour parcel in metres) and what `coverage_limit` (0.4 or 40) and `density_limit` (a floor-area ratio such as 1.2) allow; pass these from the zoning plan or the building code (look them up first), the drawing holds none. `distance`: the shortest distance between two things in `between` (parcel numbers or `building N`). `texts`: labels containing `query`, with layer, position and parcel. `layers`: what each layer holds. `document` is the file name as the project’s file listing shows it; empty means the document open on the canvas or the conversation’s subject; `building_layers` names the layers of building outlines in a DXF that is not a cadastral map. Name parcels as the drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not legally binding: quote each answer’s accuracy note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. Quote every number as returned, never recomputed, rounded or converted. `structuredContent.reads` names the file and what was measured; `read.status` is `error` for an undecidable answer.",
     "schema": {
       "properties": {
         "between": {
+          "default": null,
           "description": "Two parcel numbers or 'building N', for 'distance'.",
           "items": {
             "type": "string"
@@ -13390,6 +13326,7 @@
           "type": "array"
         },
         "building_layers": {
+          "default": null,
           "description": "Layers holding building outlines, for a DXF that is not a cadastral map.",
           "items": {
             "type": "string"
@@ -13397,40 +13334,26 @@
           "type": "array"
         },
         "coverage_limit": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "maximum": 100,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Maximum coverage: 0.4 or 40 (%)."
+          "description": "Maximum coverage: 0.4 or 40 (%).",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "type": "number"
         },
         "density_limit": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "maximum": 20,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Maximum floor-area ratio, e.g. 1.2."
+          "description": "Maximum floor-area ratio, e.g. 1.2.",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "type": "number"
         },
         "document": {
-          "default": "",
+          "default": null,
           "description": "The DXF's file name; empty for the open document or the subject.",
           "type": "string"
         },
         "limit": {
-          "default": 50,
+          "default": null,
           "description": "Rows at most, for 'parcels', 'texts' and 'layers'.",
           "maximum": 500,
           "minimum": 1,
@@ -13451,11 +13374,12 @@
           "type": "string"
         },
         "parcel": {
-          "default": "",
+          "default": null,
           "description": "One parcel number, for 'parcel', 'setbacks' and 'buildable'.",
           "type": "string"
         },
         "parcels": {
+          "default": null,
           "description": "Parcel numbers to list with 'parcels'.",
           "items": {
             "type": "string"
@@ -13463,28 +13387,22 @@
           "type": "array"
         },
         "query": {
-          "default": "",
+          "default": null,
           "description": "Text to find with 'texts'; empty lists every label.",
           "type": "string"
         },
         "setback_m": {
-          "anyOf": [
-            {
-              "maximum": 100,
-              "minimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Setback on every side, metres."
+          "description": "Setback on every side, metres.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
         },
         "setbacks": {
           "additionalProperties": {
             "type": "number"
           },
+          "default": null,
           "description": "Setback per neighbouring parcel number, metres; overrides setback_m there.",
           "type": "object"
         }
@@ -13538,22 +13456,15 @@
     }
   },
   "tool:chat:ifc_measure": {
-    "description": "Reads the project's IFC model from its geometry, for what only the geometry tells: clear dimensions, distances, unpublished areas, spatial relations (which room a window opens into, which elements bound a room); what the export declares (counts, property values, published quantities, schedules, the rule catalogue) comes faster from bim_model_query. Use it for a number the file does not state, or as a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nQuote numbers as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off. 'briefing', 'find_elements' and 'element' are instant; the first geometric call or relation on a model takes seconds, later ones milliseconds.",
+    "description": "Read the project’s IFC (BIM) model from its geometry, for what only the geometry tells: clear dimensions, distances, unpublished areas and spatial relations (which room a window opens into, which elements bound a room). What the export declares (counts, property values, published quantities, schedules) comes faster from bim-model-query; use this for a number the file does not state, or as a second route to one it does. Call `operation: \"briefing\"` first, once per model: its storeys and elevations, the exporter’s property vocabulary, and the questions this file cannot answer; copy storey and property names from it verbatim, since an invented name matches nothing and reads like an empty building. Then `find_elements` (GlobalIds by `ifc_type`, `name_contains`, `storey` or `kind`, the input of the others), `element` (one element and the relations it has), `relations` (one `relation` of one element), `measure` (one measure of one element or a known set), `survey` (one measure over a whole selection, each element named, with the spread: use it for a plural question; the spread is the finding), `element_profile` (every measure that applies to one element), `distance` (axes, centroids or boxes of two elements: a centre distance, never a clear dimension), `clearance` (the smallest surface-to-surface gap; one opening’s clear width is `measure` clearWidth), `storey_heights` (slab top to slab top; the clear room height is `measure` clearHeight), `overhang`, `light_incidence` (the light prism over an opening and the elements reaching into it, the host wall included), `fire` (OIB 2 geometry such as the escape level height, never the building class), `envelope` (OIB 6 geometry; a declared U-value is repeated, none derived), `sun_position` (azimuth and altitude at `when`; nothing about shading), `room_inventory` (rooms by a use guessed from their names, always inferred), `view` (a storey plan cut at 1.2 m, returned as an image, about 6 s), `draw` (the same plan as an SVG file for the person, about 5 s) and `shopping_list` (the model’s blind spots as a buildingSMART IDS 1.0 file; offer it when several answers were undecidable). Every value carries its provenance, worded in the summary line: declared („laut Modell …“), computed („gemessen: … (±Toleranz)“, the tolerance is part of the value) or inferred („vermutlich …“, for a person to confirm); quote that line. `decidable: false` is no error: report the gap in the export and pass on `missing.remedy` verbatim. A computed value that contradicts a declared one is a contradiction: give both. Quote numbers as returned, without rounding, converting or summing a declared quantity from its parts, and pass only GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. `structuredContent` holds the evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` (the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and `element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.",
     "schema": {
       "properties": {
         "angle_deg": {
-          "anyOf": [
-            {
-              "exclusiveMaximum": 90.0,
-              "exclusiveMinimum": 0.0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. It is a fact about the Bestimmung, not the model (OIB 3: 45, with swivel_deg 30), so the tool refuses without it rather than defaulting."
+          "description": "'light_incidence' only — the light-incidence angle in degrees, strictly between 0 and 90. It is a fact about the provision, not the model (OIB 3: 45, with swivel_deg 30), so the tool refuses without it rather than defaulting.",
+          "exclusiveMaximum": 90,
+          "exclusiveMinimum": 0,
+          "type": "number"
         },
         "global_id": {
           "anyOf": [
@@ -13567,111 +13478,90 @@
               "type": "array"
             }
           ],
-          "default": "",
+          "default": null,
           "description": "The element's IFC GlobalId, from 'find_elements', 'element' or a bim_model_query result in this turn; an invented id is refused. Usually one id. A list (or one comma-separated string) where the question is about a set: 'measure' over an already-known selection (at most 50, each element keeping its own answer, tolerance and refusal), 'view' to mark several at once, 'fire' with kind='compartmentArea' for the rooms of the compartment, exactly two rooms for kind='separatingElements'. The selecting and whole-model operations ('find_elements', 'survey', 'draw', 'envelope') take none."
         },
         "ifc_type": {
-          "default": "",
+          "default": null,
           "description": "'find_elements', 'survey' and 'draw' — the IFC class, e.g. IfcSpace, IfcWindow, IfcDoor. The spatial role goes in 'kind' instead.",
           "type": "string"
         },
         "kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "project",
-                "site",
-                "building",
-                "storey",
-                "space",
-                "element",
-                "opening",
-                "group",
-                "escape_level",
-                "compartmentArea",
-                "separatingElements",
-                "siteBoundary",
-                "doorGraph",
-                "thermalEnvelope",
-                "areaByOrientation",
-                "compactness",
-                "expensive"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Three vocabularies on one field, scoped by operation.\n  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): project, site, building, storey, space, element, opening, group.\n  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n    escape_level — height of the topmost occupied floor above the lowest adjoining ground — the number the Gebäudeklasse hangs on. Returns a height and never a class\n    compartmentArea — floor area of a fire compartment across several rooms, each room listed\n    separatingElements — what lies between two rooms — wall, slab, and the doors in them — each with its declared FireRating, and explicitly with its absence\n    siteBoundary — distance to the site boundary (Brandübertragung). Undecidable on most exports, because a parcel boundary is rarely exported — and it is not guessed here\n    doorGraph — the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, plus the doors that became neither (unbestimmt, ausgeschlossen). A room with no edge has no way out; an unresolved door is a hole in every route. Takes no global_id\n  'envelope' — which OIB 6 (Wärmeschutz) geometry of the whole building, default 'thermalEnvelope':\n    thermalEnvelope — which elements form the boundary between heated inside and outside, grouped by kind, each with its area, its declared U-value and which rung decided it (declared IsExternal or inferred from room contact), plus interior (decided, left out) and unbestimmt (neither counted nor discarded)\n    areaByOrientation — envelope area per compass bearing, opaque and transparent apart, with the window-to-wall ratio per facade. Needs a declared TrueNorth; without one the bearing is refused, not guessed\n    compactness — A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the net volume (the sum of the IfcSpace solids)\n  'element_profile' — 'expensive' to include escape route, reachability, turning circle and door approach, which are left out otherwise.\nUnused by every other operation."
+          "description": "Three vocabularies on one field, scoped by operation.\n  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): project, site, building, storey, space, element, opening, group.\n  'fire' — which OIB 2 (fire safety) geometry, default 'escape_level':\n    escape_level — height of the topmost occupied floor above the lowest adjoining ground — the number the building class hangs on. Returns a height and never a class\n    compartmentArea — floor area of a fire compartment across several rooms, each room listed\n    separatingElements — what lies between two rooms — wall, slab, and the doors in them — each with its declared FireRating, and explicitly with its absence\n    siteBoundary — distance to the site boundary (fire spread to a neighbour). Undecidable on most exports, because a parcel boundary is rarely exported — and it is not guessed here\n    doorGraph — the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, plus the doors that became neither (undetermined, excluded). A room with no edge has no way out; an unresolved door is a hole in every route. Takes no global_id\n  'envelope' — which OIB 6 (thermal protection) geometry of the whole building, default 'thermalEnvelope':\n    thermalEnvelope — which elements form the boundary between heated inside and outside, grouped by kind, each with its area, its declared U-value and which rung decided it (declared IsExternal or inferred from room contact), plus interior (decided, left out) and undetermined (neither counted nor discarded)\n    areaByOrientation — envelope area per compass bearing, opaque and transparent apart, with the window-to-wall ratio per facade. Needs a declared TrueNorth; without one the bearing is refused, not guessed\n    compactness — A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the net volume (the sum of the IfcSpace solids)\n  'element_profile' — 'expensive' to include escape route, reachability, turning circle and door approach, which are left out otherwise.\nUnused by every other operation.",
+          "enum": [
+            "project",
+            "site",
+            "building",
+            "storey",
+            "space",
+            "element",
+            "opening",
+            "group",
+            "escape_level",
+            "compartmentArea",
+            "separatingElements",
+            "siteBoundary",
+            "doorGraph",
+            "thermalEnvelope",
+            "areaByOrientation",
+            "compactness",
+            "expensive"
+          ],
+          "type": "string"
         },
         "limit": {
-          "default": 0,
+          "default": null,
           "description": "How many rows: 'find_elements' up to 500, 'survey' up to 50. 0 leaves the server's default.",
           "type": "integer"
         },
         "measure": {
-          "anyOf": [
-            {
-              "enum": [
-                "extent",
-                "floorArea",
-                "sillAndHead",
-                "elevation",
-                "clearHeight",
-                "azimuth",
-                "lightEntryArea",
-                "egressPath",
-                "reachableFrom",
-                "clearWidth",
-                "orientedExtent",
-                "roomDepth",
-                "stairGeometry",
-                "rampSlope",
-                "headroom",
-                "stepsOf",
-                "turningCircle",
-                "thresholdHeight",
-                "balustrade",
-                "clearApproach"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "'measure' (one element) and 'survey' (a whole selection) — which quantity:\n    extent — width, depth, height and centroid of one element\n    floorArea — a room's floor area from the geometry, even when the export publishes none; a published one is compared and a contradiction reported\n    sillAndHead — Brüstungs- und Sturzhöhe of a window/door above its own storey\n    elevation — underside and top, absolute and above the element's own storey\n    clearHeight — lichte Raumhöhe — floor to the lowest thing hanging into the room (suspended ceiling, downstand, duct). Not the height of the space solid ('extent'), which a Raumhöhennachweis must not use\n    azimuth — which way a facade faces. Undecidable without TrueNorth in the file\n    lightEntryArea — a room's light-entry area and what percent of its floor area that is — the number an OIB 3 daylight check comes down to. Sums only the external openings (an internal door lights nothing) and measures the structural clear opening, not the glazed area. Applies no threshold: the percentage is in the Bestimmung, not in the model\n    egressPath — a room's shortest walkable route to the outside through doors (adjacency is not walkability), with the rooms, the doors and a length. The length runs through room and door centres, so it is a lower bound and not a Fluchtweglänge\n    reachableFrom — every room reachable from this one through doors, with door counts. Answers 'which rooms are behind this door', and finds rooms with no way out at all — itself a finding\n    clearWidth — the clear width and height of an opening, measured on the aperture itself. This is what a door-width or escape-route-width check needs\n    orientedExtent — length/width/height along the element's own axes plus its bearing from north. Use for anything skewed to the model grid, where 'extent' is axis-aligned and systematically too large\n    roomDepth — how deep a room runs back from its daylight facade, the width along that facade, and the ratio to the clear height. Names which facade it chose and, for a corner room, the runner-up\n    stairGeometry — riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread of the risers. Declared values are checked against the geometry and a contradiction reported\n    rampSlope — a ramp's slope as a percentage and as a ratio, with run, rise and clear width\n    headroom — clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically\n    stepsOf — the flights and landings a stair is made of, so one flight can be asked about\n    turningCircle — the largest circle that fits on a room's free floor, for a Wendekreis check. Counts fixed built-ins only; furniture is reported beside it. Applies no threshold\n    thresholdHeight — the step at a door. Where the export models no floor build-up this is a structural number, which says nothing about the finished threshold, and the answer says so\n    balustrade — where there is a fall at an opening, how far, and what stands there. Undecidable when the export contains no IfcRailing at all\n    clearApproach — the free floor in front of a door on each side, and what ends it"
+          "description": "'measure' (one element) and 'survey' (a whole selection) — which quantity:\n    extent — width, depth, height and centroid of one element\n    floorArea — a room's floor area from the geometry, even when the export publishes none; a published one is compared and a contradiction reported\n    sillAndHead — sill and head height of a window/door above its own storey\n    elevation — underside and top, absolute and above the element's own storey\n    clearHeight — clear room height — floor to the lowest thing hanging into the room (suspended ceiling, downstand, duct). Not the height of the space solid ('extent'), which a room-height check must not use\n    azimuth — which way a facade faces. Undecidable without TrueNorth in the file\n    lightEntryArea — a room's light-entry area and what percent of its floor area that is — the number an OIB 3 daylight check comes down to. Sums only the external openings (an internal door lights nothing) and measures the structural clear opening, not the glazed area. Applies no threshold: the percentage is in the provision, not in the model\n    egressPath — a room's shortest walkable route to the outside through doors (adjacency is not walkability), with the rooms, the doors and a length. The length runs through room and door centres, so it is a lower bound and not an escape-route length\n    reachableFrom — every room reachable from this one through doors, with door counts. Answers 'which rooms are behind this door', and finds rooms with no way out at all — itself a finding\n    clearWidth — the clear width and height of an opening, measured on the aperture itself. This is what a door-width or escape-route-width check needs\n    orientedExtent — length/width/height along the element's own axes plus its bearing from north. Use for anything skewed to the model grid, where 'extent' is axis-aligned and systematically too large\n    roomDepth — how deep a room runs back from its daylight facade, the width along that facade, and the ratio to the clear height. Names which facade it chose and, for a corner room, the runner-up\n    stairGeometry — riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread of the risers. Declared values are checked against the geometry and a contradiction reported\n    rampSlope — a ramp's slope as a percentage and as a ratio, with run, rise and clear width\n    headroom — clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically\n    stepsOf — the flights and landings a stair is made of, so one flight can be asked about\n    turningCircle — the largest circle that fits on a room's free floor, for a turning-circle check. Counts fixed built-ins only; furniture is reported beside it. Applies no threshold\n    thresholdHeight — the step at a door. Where the export models no floor build-up this is a structural number, which says nothing about the finished threshold, and the answer says so\n    balustrade — where there is a fall at an opening, how far, and what stands there. Undecidable when the export contains no IfcRailing at all\n    clearApproach — the free floor in front of a door on each side, and what ends it",
+          "enum": [
+            "extent",
+            "floorArea",
+            "sillAndHead",
+            "elevation",
+            "clearHeight",
+            "azimuth",
+            "lightEntryArea",
+            "egressPath",
+            "reachableFrom",
+            "clearWidth",
+            "orientedExtent",
+            "roomDepth",
+            "stairGeometry",
+            "rampSlope",
+            "headroom",
+            "stepsOf",
+            "turningCircle",
+            "thresholdHeight",
+            "balustrade",
+            "clearApproach"
+          ],
+          "type": "string"
         },
         "mode": {
-          "anyOf": [
-            {
-              "enum": [
-                "min",
-                "centroid",
-                "horizontal",
-                "vertical",
-                "highlight",
-                "only"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "Two vocabularies on one field, scoped by operation.\n  'distance' (default 'min'):\n    min — gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not prove the solids touch, and on a skewed element the true gap is larger\n    centroid — centre to centre in 3D (Achsabstand). Not a clear dimension\n    horizontal — centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. Not a clear width: for that use measure/clearWidth on the opening\n    vertical — difference in centre height — what a section scales off. Not a clear height: for that use measure/clearHeight on the room\n  none of those four is a clear dimension: use operation='clearance' for the smallest surface-to-surface gap.\n  'view' (default 'highlight'):\n    highlight — mark these elements red on the full plan — 'where is this in the building'\n    only — draw nothing but these elements — 'what does this look like'\nUnused by every other operation."
+          "description": "Two vocabularies on one field, scoped by operation.\n  'distance' (default 'min'):\n    min — gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not prove the solids touch, and on a skewed element the true gap is larger\n    centroid — centre to centre in 3D (centre to centre). Not a clear dimension\n    horizontal — centre to centre in plan, Z ignored (centre to centre) — what a plan drawing scales off. Not a clear width: for that use measure/clearWidth on the opening\n    vertical — difference in centre height — what a section scales off. Not a clear height: for that use measure/clearHeight on the room\n  none of those four is a clear dimension: use operation='clearance' for the smallest surface-to-surface gap.\n  'view' (default 'highlight'):\n    highlight — mark these elements red on the full plan — 'where is this in the building'\n    only — draw nothing but these elements — 'what does this look like'\nUnused by every other operation.",
+          "enum": [
+            "min",
+            "centroid",
+            "horizontal",
+            "vertical",
+            "highlight",
+            "only"
+          ],
+          "type": "string"
         },
         "model_name": {
-          "default": "",
+          "default": null,
           "description": "A substring of the file name, to pick one model when the project has several. Leave it empty when there is only one.",
           "type": "string"
         },
         "name_contains": {
-          "default": "",
+          "default": null,
           "description": "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result.",
           "type": "string"
         },
@@ -13712,74 +13602,53 @@
               "type": "array"
             }
           ],
-          "default": "",
+          "default": null,
           "description": "The second element, and it means a different thing per operation. 'distance' and 'clearance': the element to measure against. 'overhang': the element whose outer face is the reference plane, while global_id is the projecting one (get it from relations/hostedIn on the window). 'light_incidence': the elements excluded from the test — a list, or several ids separated by commas. Unused by every other operation."
         },
         "relation": {
-          "anyOf": [
-            {
-              "enum": [
-                "hostedIn",
-                "hosts",
-                "fillerOf",
-                "bounds",
-                "enclosedBy",
-                "opensTo",
-                "connects",
-                "contains",
-                "containerOf",
-                "adjacentSpaces",
-                "elementsOfStorey",
-                "above",
-                "below"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "'relations' only — which topological question to ask about global_id:\n    hostedIn — which wall carries this window/door (from voids+fills)\n    hosts — which openings are cut out of this element\n    fillerOf — what fills this opening\n    bounds — which elements bound this room  [geometry]\n    enclosedBy — which rooms this element bounds  [geometry]\n    opensTo — which rooms this window/door opens into  [geometry]\n    connects — which elements butt onto this one\n    contains — which elements sit in this storey or room\n    containerOf — which storey or room this element sits in\n    adjacentSpaces — which rooms border this room  [geometry]\n    elementsOfStorey — every element of this storey, including those in rooms\n    above — what is directly above this element or room  [geometry, rays; furniture excluded]\n    below — what is directly below it  [geometry, rays]"
+          "description": "'relations' only — which topological question to ask about global_id:\n    hostedIn — which wall carries this window/door (from voids+fills)\n    hosts — which openings are cut out of this element\n    fillerOf — what fills this opening\n    bounds — which elements bound this room  [geometry]\n    enclosedBy — which rooms this element bounds  [geometry]\n    opensTo — which rooms this window/door opens into  [geometry]\n    connects — which elements butt onto this one\n    contains — which elements sit in this storey or room\n    containerOf — which storey or room this element sits in\n    adjacentSpaces — which rooms border this room  [geometry]\n    elementsOfStorey — every element of this storey, including those in rooms\n    above — what is directly above this element or room  [geometry, rays; furniture excluded]\n    below — what is directly below it  [geometry, rays]",
+          "enum": [
+            "hostedIn",
+            "hosts",
+            "fillerOf",
+            "bounds",
+            "enclosedBy",
+            "opensTo",
+            "connects",
+            "contains",
+            "containerOf",
+            "adjacentSpaces",
+            "elementsOfStorey",
+            "above",
+            "below"
+          ],
+          "type": "string"
         },
         "room_kind": {
-          "anyOf": [
-            {
-              "enum": [
-                "habitable_room",
-                "ancillary_room",
-                "circulation"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "'room_inventory' only — which suspected use to group the rooms by."
+          "description": "'room_inventory' only — which suspected use to group the rooms by.",
+          "enum": [
+            "habitable_room",
+            "ancillary_room",
+            "circulation"
+          ],
+          "type": "string"
         },
         "storey": {
-          "default": "",
+          "default": null,
           "description": "'find_elements', 'survey', 'draw' and 'view' — the storey name exactly as the briefing spells it.",
           "type": "string"
         },
         "swivel_deg": {
-          "anyOf": [
-            {
-              "exclusiveMaximum": 90.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
           "default": null,
-          "description": "'light_incidence' only — the lateral Verschwenkung in degrees, from 0 to under 90. From the Bestimmung as well (OIB 3: 30)."
+          "description": "'light_incidence' only — the lateral swivel in degrees, from 0 to under 90. From the provision as well (OIB 3: 30).",
+          "exclusiveMaximum": 90,
+          "minimum": 0,
+          "type": "number"
         },
         "when": {
-          "default": "",
+          "default": null,
           "description": "'sun_position' only — an ISO 8601 instant with a time zone, e.g. '2026-06-21T12:00:00+02:00' or '2026-06-21T10:00:00Z'. A timestamp without a zone is refused rather than read as UTC.",
           "type": "string"
         }

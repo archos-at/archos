@@ -4,6 +4,9 @@ import json
 import logging
 import re
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -70,7 +73,24 @@ def _count(data: ToolData, size: int) -> str:
     return f"{rows}{_size(size)}"
 
 
+_handed_to_the_door: ContextVar[list[ToolData] | None] = ContextVar("handed_to_the_door", default=None)
+
+
+@contextmanager
+def handing_tool_data_to_the_door() -> Iterator[list[ToolData]]:
+    handed: list[ToolData] = []
+    token = _handed_to_the_door.set(handed)
+    try:
+        yield handed
+    finally:
+        _handed_to_the_door.reset(token)
+
+
 async def keep_tool_data(data: ToolData) -> str:
+    handed = _handed_to_the_door.get()
+    if handed is not None:
+        handed.append(data)
+        return ""
     conversation_id = project_context.get_conversation_id_from_context()
     if not conversation_id or current_step_scope() != "chat":
         return ""

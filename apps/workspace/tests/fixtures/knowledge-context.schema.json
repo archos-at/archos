@@ -630,6 +630,42 @@
             "type": "string",
             "maxLength": 80
           }
+        },
+        "editions": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "editionId": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "bindingIn": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "corpusFiles": {
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "editionId",
+              "label",
+              "bindingIn",
+              "corpusFiles"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

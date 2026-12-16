@@ -17,7 +17,10 @@ class ImageViewBudget:
         limit: int = MAX_IMAGE_VIEWS_PER_TURN,
         overview_limit: int = MAX_OVERVIEW_VIEWS_PER_TURN,
         sheet_limit: int = MAX_CONTACT_SHEETS_PER_TURN,
+        *,
+        of_a_turn: bool = True,
     ) -> None:
+        self.of_a_turn = of_a_turn
         self.limit = limit
         self.overview_limit = overview_limit
         self.sheet_limit = sheet_limit
@@ -53,6 +56,8 @@ class ImageViewBudget:
         return True
 
     def remaining_text(self) -> str:
+        if not self.of_a_turn:
+            return ""
         looks = "look" if self.remaining == 1 else "looks"
         sheets = "contact sheet" if self.sheets_remaining == 1 else "contact sheets"
         return (
@@ -64,8 +69,8 @@ class ImageViewBudget:
 _budget_var: contextvars.ContextVar[ImageViewBudget | None] = contextvars.ContextVar("_image_view_budget", default=None)
 
 
-def begin_image_view_budget(limit: int = MAX_IMAGE_VIEWS_PER_TURN) -> contextvars.Token:
-    return _budget_var.set(ImageViewBudget(limit))
+def begin_image_view_budget(limit: int = MAX_IMAGE_VIEWS_PER_TURN, *, of_a_turn: bool = True) -> contextvars.Token:
+    return _budget_var.set(ImageViewBudget(limit, of_a_turn=of_a_turn))
 
 
 def end_image_view_budget(token: contextvars.Token) -> None:
@@ -90,3 +95,25 @@ def note_region_viewed() -> None:
     budget = _budget_var.get()
     if budget is not None:
         budget.regions_viewed += 1
+
+
+def view_kind(region: object, *, contact_sheet: bool = False) -> ViewKind:
+    return "contact_sheet" if contact_sheet else "overview" if region is None else "region"
+
+
+def spent_text(tool: str, kind: ViewKind) -> str:
+    budget = _budget_var.get()
+    if kind == "contact_sheet" and budget is not None and budget.remaining > 0:
+        return (
+            f"[{tool}] Contact-sheet cap reached: at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets per turn. "
+            f"Look at the pages you changed one by one instead; {budget.remaining_text()}"
+        )
+    if budget is not None and budget.remaining > 0:
+        return (
+            f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages per turn. "
+            f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
+        )
+    return (
+        f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn. "
+        "Answer from the text and the images already seen."
+    )

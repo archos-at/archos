@@ -224,6 +224,7 @@ def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
 
     from agent.common.tool_declaration import Scripts
     from agent.common.tool_declaration import declared
+    from agent.common.tool_declaration import declared_member
 
     config = yaml.safe_load((Path(__file__).parents[5] / "configs" / "config_oib_openrouter.yml").read_text())
     holders = [
@@ -231,10 +232,11 @@ def test_the_tool_is_bound_by_the_chat_agent_alone() -> None:
         for name, block in config["functions"].items()
         if isinstance(block, dict) and "drawing_measure" in (block.get("tools") or [])
     ]
-    declaration = declared("drawing_measure")
+    member = declared_member("drawing_measure")
 
     assert holders == []
-    assert declaration is not None and declaration.chat and declaration.scripts is Scripts.IN_THE_RUN
+    assert declared("drawing_measure") is None, "the chat's drawing_measure is the door's drawing-measure"
+    assert member is not None and member.scripts is Scripts.IN_THE_RUN
 
 
 async def test_a_region_name_from_the_file_cannot_break_out_of_its_sentence(store: StandIn) -> None:

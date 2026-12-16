@@ -176,7 +176,7 @@ describe('backend operations', () => {
   })
 
   it('offer the in-product agent only the ones that moved through the door (one-client step 4)', () => {
-    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['law-lookup'])
+    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['ifc-measure', 'dxf-measure', 'law-lookup'])
     expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 

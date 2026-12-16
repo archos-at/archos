@@ -13,14 +13,7 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_outcome import SettledStatus
-from agent.common.action_rows import ActionRow
 from agent.common.passage_fence import fence
-from agent.common.tool_declaration import NotASource
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
@@ -45,6 +38,8 @@ from agent.drawings.sheet_proposal import proposal_lines
 from agent.drawings.sheet_rooms import RoomsFound
 from agent.drawings.sheet_rooms import render_rooms
 from agent.knowledge.restricted_use import may_name
+from agent.tools.measuring_rows import DRAWING_MEASURING
+from agent.tools.measuring_rows import drawing_row
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -72,7 +67,7 @@ Operation = Literal[
     "rooms_detected",
     "count",
 ]
-MEASURING: frozenset[str] = frozenset({"clearance", "distance", "path", "area", "room", "rooms_detected", "count"})
+MEASURING = DRAWING_MEASURING
 ANSWER_TIMEOUT_S = 100
 NOT_ENABLED = (
     "drawing_measure is not available in this conversation: measuring from PDF drawings is not switched on for "
@@ -329,8 +324,7 @@ def _placed(result: Answered) -> dict[str, Any]:
 
 async def run_drawing_measure(arguments: DrawingMeasureInput) -> str:
     outcome = ActionOutcome()
-    verb = "measure" if arguments.operation in MEASURING else "read"
-    row = ActionRow(verb, query=f"drawing {arguments.operation} p.{arguments.page}")
+    row = drawing_row(arguments.model_dump())
     try:
         result = await _answered(arguments)
         outcome.failed = result.status == "error"
@@ -339,29 +333,6 @@ async def run_drawing_measure(arguments: DrawingMeasureInput) -> str:
     except BaseException:
         row.finish("error")
         raise
-
-
-declare(
-    ToolDeclaration(
-        name="drawing_measure",
-        nat_type="drawing_measure",
-        chat=True,
-        evidence=NotASource(
-            "reads and measures a page of a PDF drawing from the file; its answers are records the answer "
-            "check reads, not passages"
-        ),
-        corpus="documents",
-        status=None,
-        step="measure",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
-        ),
-    )
-)
 
 
 class DrawingMeasureConfig(FunctionBaseConfig, name="drawing_measure"): ...

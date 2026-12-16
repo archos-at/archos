@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup` (its golden run before and after is open); the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup` and the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`; their golden runs before and after are open); the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -182,7 +182,7 @@ rule. Step 2 implemented every settlement below except where a row says otherwis
 | `issue-comment-change#photo-add` | a photo comes from a person's camera | no needs, as the import rows |
 | `drawing-change#room-correct`, `drawing-change#room-revert` | a person corrects a room outline | no needs. A turn's write is a card the person accepts |
 | `task-change#create` | our agent hands work over with `task-delegate` | no needs |
-| `skill-get#search`, `skill-get#one` | our agent reads skills with `read_file` | no needs. The read gate records the read as it records `read_file` |
+| `skill-get#search`, `skill-get#one` | our agent reads skills with `read_file` | no needs. The read gate records the read as it records `read_file`. Both read every skill our agent follows, the always-on platform skills and the files beside each SKILL.md included; an outside client that loads MCP skills gets the same set natively ([the office's skills](../architecture/agent-surface.md#the-offices-skills)) |
 
 Count: 2 + 12 + 4 + 4 + 6 + 3 + 3 + 2 + 1 + 2 + 1 + 2 = 42.
 
@@ -228,6 +228,11 @@ and `call_operation` through the door for `execute`. Our agent's client does not
 register `script-run`. The rule: what our agent's code mode reaches is exactly what
 `script-run` reaches for the same credential. Today `execute` also calls the
 native copies; that ends with step 4.
+
+A script reads a skill and each file beside it with `skill-get` (`file`). Our agent's
+`execute` also has the skills it was offered mounted under `/workspace/skills/`, so a format
+skill's script imports by path there; `script-run` mounts none yet, which is the one
+place a skill's script still serves our agent alone.
 
 A script on a turn credential turns each write into a proposal. Since step 2 one
 script run files at most 20 (`RUN_PROPOSAL_CAP`, `bff/agent-api/proposal-budget.ts`),
@@ -281,6 +286,28 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    retrieval span, which now runs in the endpoint's `backend-tool-call` trace
    nested under the door call (#2730), still reaches what reads it in the turn's
    trace.
+   **The measuring reads are built.** `ifc-measure`, `dxf-measure` and
+   `drawing-measure` say `shortcut: 'tool'` and `answersWithRecords`, so our
+   agent's `ifc_measure`, `dxf_measure` and `drawing_measure` are pinned tools of
+   the same names, steps (`measure`) and activity rows (`agent/tools/measuring_rows.py`,
+   shared with the engines). What the native tools wrote into the turn while
+   they ran (the files read, the measurement sources, the activity row's outcome,
+   document, page and measured shape, a count's rings, the result `execute` reads,
+   the collections read) the backend endpoint now records and answers in
+   `structuredContent` for every client (`agent/tools/door_records.py`), and our
+   client replays it. The descriptions carry what the native descriptions taught:
+   the operations, provenance, `decidable: false`, the scale states, quoting
+   numbers as returned. Our client leaves `projectId` out of the schema: the door
+   reads the turn's own project. Two things the door does not do that the native
+   tool did: a count keeps no symbol sorting for the next count (the endpoint runs
+   reading only), and the per-turn image budget does not count an `ifc_measure`
+   `view`, as before.
+   Measured: native on dev (Langfuse, 14 days to 2026-12-16): `ifc_measure` 5
+   calls, p50 5.0 s, max 7.3 s; `drawing_measure` 50 calls, p50 0.08 s, p95
+   11.9 s; `dxf_measure` none. The door's `ifc-measure` (PostHog
+   `agent_operation_called`, 30 days, 35 calls, all outside agents) p50 0.15 s,
+   p95 22.7 s; `dxf-measure` and `drawing-measure` none. The hop alone is open
+   until our agent's calls run through the door on dev.
 5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
    and descriptions do their job.
 
@@ -290,7 +317,7 @@ Each is measured before the step that causes it.
 
 | # | Risk | Caused by | Measured how, before |
 |---|---|---|---|
-| 1 | The Python door client reads no image blocks: it keeps text and resource blobs only (`packages/agent/src/agent/tools/workspace/client.py:97-123`), while backend answers carry `image` blocks (`backend-operations.ts:521`) | step 4 (`look`, `document-look`) | a Python test that calls a backend read through the door and gets its image; the workspace set of the answer suite |
+| 1 | The Python door client read no image blocks: it kept text and resource blobs only, while backend answers carry `image` blocks (`toMcpContent`, `backend-operations.ts`) | step 4 (`look`, `document-look`, `ifc_measure` `view`) | **Fixed:** the client keeps `image` blocks (`ToolResult.images`) and a door call answers the model text and images (`run_workspace`); `test_measuring_door.py` reads an `ifc-measure` `view` through the door and gets its image. The door's per-call look budget no longer tells a client how many looks its turn has left (`of_a_turn`, `image_view_budget.py`); our agent's turn budget on the door path comes with `document-look`. The workspace set of the answer suite is open |
 | 2 | The Python client timed out at 30 s; the backend allows 120 s (`BACKEND_TOOL_TIMEOUT_MS`) | step 4 | **Fixed:** the client waits 130 s (`BACKEND_READ_TIMEOUT_SECONDS` + 10, `client.py`), and `test_law_lookup_door.py` reads the backend's value. Native `law_lookup` on dev, 150 calls, 2026-12-15 14:10 to 12-16 13:11 UTC: p50 0.10 s, p95 3.25 s, p99 6.4 s, max 6.7 s |
 | 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95. **Partly measured:** the door's `law-lookup` end to end (PostHog `agent_operation_called`, 30 days, 11 calls, all outside agents) p50 1.91 s, p95 3.06 s, against the native full lookups (Langfuse, 47 calls over 0.5 s) p50 2.2 s, p95 6.2 s. The hop alone (door trace minus backend span) is readable in Langfuse since #2730, once our agent's calls run through it on dev |
 | 4 | The 40,000-character text cap (`discovery-results.ts:25`) truncates what our agent reads today in full | step 2 (row 16) and step 4 | answers over 40,000 characters per tool, counted from Langfuse over a week |
