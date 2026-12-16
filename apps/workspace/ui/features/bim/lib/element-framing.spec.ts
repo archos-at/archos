@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lookingDownOnto } from './element-framing'
+import { isAlignment, lookingDownOnto, overviewOnto } from './element-framing'
 
 const bed = { min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 0.4, z: 1.6 } }
 const fov = Math.PI / 4
@@ -47,5 +47,33 @@ describe('lookingDownOnto', () => {
     const distance = Math.hypot(pose.position.x - 1, pose.position.y - 0.2, pose.position.z - 0.8)
     const radius = Math.hypot(2, 0.4, 1.6) / 2
     expect(radius / distance).toBeCloseTo(Math.sin(fov / 2) / 2.5)
+  })
+})
+
+describe('overviewOnto', () => {
+  const house = { min: { x: -9, y: 0, z: -6 }, max: { x: 8, y: 4, z: 3 } }
+
+  it('stands south-east above the house, with the sphere around it inside the field and a small margin', () => {
+    const { position, target } = overviewOnto(house, Math.PI / 4, 1.6)
+    const distance = Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z)
+    const radius = Math.hypot(17, 4, 9) / 2
+    expect(position.x).toBeGreaterThan(target.x)
+    expect(position.z).toBeGreaterThan(target.z)
+    expect((radius * 1.15) / distance).toBeCloseTo(Math.sin(Math.PI / 8))
+  })
+
+  it('backs off on a portrait screen, where the field across is the narrower', () => {
+    const across = (aspect: number) => {
+      const { position, target } = overviewOnto(house, Math.PI / 4, aspect)
+      return Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z)
+    }
+    expect(across(0.5)).toBeGreaterThan(across(1.6))
+  })
+})
+
+describe('isAlignment', () => {
+  it('tells a railway from a house', () => {
+    expect(isAlignment({ min: { x: 0, y: 0, z: 0 }, max: { x: 900, y: 0.8, z: 12 } })).toBe(true)
+    expect(isAlignment({ min: { x: 0, y: 0, z: 0 }, max: { x: 17, y: 4, z: 9 } })).toBe(false)
   })
 })
