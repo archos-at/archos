@@ -22,6 +22,15 @@ import { PRODUCT_NAME } from '@/lib/brand'
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
 
 export const ASK_CREATE = 'agent-ask-create'
+const ASK = 'agent-ask'
+
+export function askCreateInputOf(name: unknown, input: unknown): OperationInput | null {
+  if (input !== undefined && !isRecord(input)) return null
+  if (name === ASK_CREATE) return (input ?? {}) as OperationInput
+  if (name !== ASK) return null
+  const { act, ...rest } = (input ?? {}) as Record<string, unknown>
+  return act === undefined || act === 'ask' ? (rest as OperationInput) : null
+}
 const ASK_GET = 'agent-ask-get'
 const ASK_CANCEL = 'agent-ask-cancel'
 
