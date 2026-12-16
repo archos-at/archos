@@ -992,11 +992,11 @@
       "documents"
      ],
      "readOnly": false,
-     "destructive": false,
+     "destructive": true,
      "routes": {
       "any": "document-bin"
      },
-     "describe": "{\"name\":\"document-update\",\"variant\":\"bin\",\"domain\":\"documents\",\"summary\":\"Move a document to its shelf’s bin\",\"description\":\"Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).\",\"annotations\":{\"title\":\"Move a document to its shelf’s bin\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"bin\",\"description\":\"Move a document to its shelf’s bin\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\"]}}"
+     "describe": "{\"name\":\"document-update\",\"variant\":\"bin\",\"domain\":\"documents\",\"summary\":\"Move a document to its shelf’s bin\",\"description\":\"Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).\",\"annotations\":{\"title\":\"Move a document to its shelf’s bin\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"bin\",\"description\":\"Move a document to its shelf’s bin\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The document id, from document-list or workspace-search.\"}},\"required\":[\"id\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\"]}}"
     },
     "restore": {
      "summary": "Restore a deleted document from the bin",

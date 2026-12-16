@@ -339,12 +339,12 @@ class TestExactSearch:
         search_with(_TextStore([]))
         assert "at least" in await _exact(query="E")
 
-    async def test_an_unknown_mode_is_refused(self, search_with):
+    async def test_an_unknown_mode_is_refused_by_the_input_check(self, search_with):
         search_with(_TextStore([]))
         config = KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
-            out = await info.single_fn(info.input_schema(query="BA-03", match="fuzzy"))
-        assert "`match` must be" in out
+            with pytest.raises(ValidationError, match="'meaning', 'exact' or 'regex'"):
+                info.input_schema(query="BA-03", match="fuzzy")
 
 
 def test_the_exact_mode_is_never_withheld_as_a_repeat_of_the_ranked_one():

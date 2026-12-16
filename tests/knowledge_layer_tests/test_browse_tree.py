@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -155,7 +156,7 @@ def test_an_empty_selection_says_so():
 
 def test_a_file_row_shows_its_page_count():
     text = render_listing(select_files(file_rows([_doc("a.pdf", page_count=3), _doc("b.pdf", page_count=1)])))
-    assert "3 pages" in text and "1 page " in text.replace("1 page ·", "1 page ")
+    assert "3 pages" in text and re.search(r"\b1 page\b(?!s)", text)
 
 
 def test_the_description_teaches_the_tree_view():
