@@ -232,14 +232,13 @@ async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | N
     return result.structured if result is not None else None
 
 
-async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
+def read_operation_blocking(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
     envelope = _envelope()
     if envelope is None:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "no_envelope"})
         return None
     try:
-        result = await asyncio.to_thread(
-            call_tool_result,
+        result = call_tool_result(
             SERVER_TOOLS["call"],
             {"name": name, "input": input},
             envelope,
@@ -259,6 +258,10 @@ async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult 
         },
     )
     return result
+
+
+async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult | None:  # noqa: A002 - the server's own argument name
+    return await asyncio.to_thread(read_operation_blocking, name, input)
 
 
 async def run_search(query: str, domain: str = "", limit: int = 10) -> ModelContent:

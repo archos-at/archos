@@ -23,10 +23,7 @@ import * as categoryRepository from './skill-category-repository'
 import { assertCategoryInScope, assertSkillsFeatureOn, toCategoryListItem } from './categories'
 import * as platformRepository from './platform-repository'
 import {
-  CHAT_SKILL_AGENT,
-  KNOWN_SKILL_AGENTS,
-  METADATA_AGENTS,
-  canonicalSkillAgent,
+  preferredCardsOf,
   type CreateSkillInput,
   type PatchSkillInput,
   type SkillReachQuery,
@@ -34,7 +31,7 @@ import {
   type SkillSnapshot,
 } from './types'
 import { operationScorer, queryLineMatcher } from '@/lib/text/operation-search'
-import { findSkillNamed, readMetadata, skillNameFamily } from './legacy-names'
+import { findSkillNamed, skillNameFamily } from './legacy-names'
 import { SKILL_MD, decodeText, serialiseSkillMd, sha256Hex } from './folder'
 
 export type { SkillHolderScope }
@@ -247,7 +244,7 @@ export async function listInvocableSkills(
 ): Promise<{ skills: InvocableSkill[] }> {
   assertSkillsFeatureOn(session)
   const reach = await reachFor(session, query.projectId)
-  const { skills } = await resolveSelectableSkills(session.organizationId, CHAT_SKILL_AGENT, reach)
+  const { skills } = await resolveSelectableSkills(session.organizationId, reach)
   return {
     skills: skills
       .map(({ name, description, origin, scope }) => ({ name, description, origin, scope }))
@@ -258,17 +255,20 @@ export async function listInvocableSkills(
 export const SKILL_SEARCH_LINES = 3
 const SKILL_SEARCH_LINE_CHARS = 200
 
-export type SkillFileEntry = { path: string; size: number; sha256: string }
+export type SkillFileEntry = { path: string; size: number; sha256: string; isText: boolean }
 
 export type SkillSearchHit = {
   name: string
   description: string
   origin: SkillOrigin | 'platform'
   scope: SkillHolderScope
+  delivery: PlatformSkillDelivery | null
   metadata: Record<string, string>
   files: SkillFileEntry[]
   lines: { line: number; text: string }[]
 }
+
+export type BestSkill = SkillSearchHit & { body: string; preferredCards: string[] }
 
 function matchingLines(body: string, matches: (line: string) => boolean): SkillSearchHit['lines'] {
   const hits: SkillSearchHit['lines'] = []
@@ -285,7 +285,7 @@ function matchingLines(body: string, matches: (line: string) => boolean): SkillS
 async function readableSkills(session: AuthorizedSession, projectId?: string): Promise<ResolvedSkill[]> {
   assertSkillsFeatureOn(session)
   const reach = await reachFor(session, projectId)
-  return (await resolveAll(session.organizationId, undefined, reach)).skills
+  return (await resolveAll(session.organizationId, reach)).skills
 }
 
 function skillDocumentOf(skill: ResolvedSkill): string {
@@ -295,8 +295,10 @@ function skillDocumentOf(skill: ResolvedSkill): string {
 function manifestOf(skill: ResolvedSkill): SkillFileEntry[] {
   const document = skillDocumentOf(skill)
   return [
-    { path: SKILL_MD, size: Buffer.byteLength(document, 'utf8'), sha256: sha256Hex(document) },
-    ...skill.files.filter((file) => file.path !== SKILL_MD).map(({ path, size, sha256 }) => ({ path, size, sha256 })),
+    { path: SKILL_MD, size: Buffer.byteLength(document, 'utf8'), sha256: sha256Hex(document), isText: true },
+    ...skill.files
+      .filter((file) => file.path !== SKILL_MD)
+      .map(({ path, size, sha256, is_text }) => ({ path, size, sha256, isText: is_text })),
   ]
 }
 
@@ -305,7 +307,7 @@ export async function searchSkills(
   query: string,
   limit: number,
   projectId?: string,
-): Promise<{ skills: SkillSearchHit[]; total: number }> {
+): Promise<{ skills: SkillSearchHit[]; total: number; best?: BestSkill }> {
   const skills = await readableSkills(session, projectId)
   const searchable = skills.map((skill) => ({ skill, text: { name: skill.name, summary: skill.description, description: skill.body } }))
   const score = operationScorer(query, searchable.map((entry) => entry.text))
@@ -314,17 +316,21 @@ export async function searchSkills(
     .map((entry) => ({ skill: entry.skill, score: score(entry.text) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => right.score - left.score || left.skill.name.localeCompare(right.skill.name))
+  const hitOf = (skill: ResolvedSkill): SkillSearchHit => ({
+    name: skill.name,
+    description: skill.description,
+    origin: skill.origin,
+    scope: skill.scope,
+    delivery: skill.delivery,
+    metadata: { ...skill.metadata },
+    files: manifestOf(skill),
+    lines: matchingLines(skill.body, matchesLine),
+  })
+  const top = query.trim() ? ranked[0]?.skill : undefined
   return {
     total: ranked.length,
-    skills: ranked.slice(0, limit).map(({ skill }) => ({
-      name: skill.name,
-      description: skill.description,
-      origin: skill.origin,
-      scope: skill.scope,
-      metadata: { ...skill.metadata },
-      files: manifestOf(skill),
-      lines: matchingLines(skill.body, matchesLine),
-    })),
+    skills: ranked.slice(0, limit).map(({ skill }) => hitOf(skill)),
+    ...(top ? { best: { ...hitOf(top), body: top.body, preferredCards: preferredCardsOf(top.metadata) } } : {}),
   }
 }
 
@@ -350,6 +356,7 @@ export async function readSkill(
     metadata: Record<string, string>
     files: SkillFileEntry[]
     body: string
+    preferredCards: string[]
   }
 }> {
   const skill = await findReadableSkill(session, name, projectId)
@@ -362,6 +369,7 @@ export async function readSkill(
       metadata: { ...skill.metadata },
       files: manifestOf(skill),
       body: skill.body,
+      preferredCards: preferredCardsOf(skill.metadata),
     },
   }
 }
@@ -384,7 +392,7 @@ export async function readSkillFile(
   const stored = skill.id ? await platformRepository.findPlatformSkillFile(skill.id, path) : null
   if (!stored) throw new NotFoundError(`The file "${path}" of ${skill.name} changed while it was read; read the skill again.`)
   const text = stored.isText ? decodeText(stored.content) : null
-  const read = { skill: skill.name, path: stored.path, size: stored.size, sha256: stored.sha256 }
+  const read = { skill: skill.name, path: stored.path, size: stored.size, sha256: stored.sha256, isText: stored.isText }
   return { file: text !== null ? { ...read, text } : { ...read, base64: Buffer.from(stored.content).toString('base64') } }
 }
 
@@ -529,11 +537,7 @@ const NO_REACH: SkillReach = { userId: null, projectId: null }
 
 type Resolved = { skills: ResolvedSkill[]; always: ReadonlySet<string> }
 
-async function resolveAll(
-  organizationId: string | null,
-  agent?: string,
-  reach: SkillReach = NO_REACH,
-): Promise<Resolved> {
+async function resolveAll(organizationId: string | null, reach: SkillReach = NO_REACH): Promise<Resolved> {
   const [rows, activations, live] = await Promise.all([
     organizationId ? repository.listSkillsInReach(organizationId, reach) : Promise.resolve([]),
     organizationId ? repository.listCuratedSkillActivations(organizationId) : Promise.resolve([]),
@@ -541,7 +545,6 @@ async function resolveAll(
   ])
   const byName = new Map<string, ResolvedSkill>()
   const put = (skill: CuratedSkill) => {
-    if (agent && !skillTargetsAgent(skill.metadata, agent)) return
     byName.set(skill.name, {
       id: skill.id,
       name: skill.name,
@@ -562,7 +565,6 @@ async function resolveAll(
   const narrowestLast = [...rows].sort((left, right) => SCOPE_RANK[left.scope] - SCOPE_RANK[right.scope])
   for (const row of narrowestLast) {
     if (!row.enabled) continue
-    if (agent && !skillTargetsAgent(row.metadata, agent)) continue
     byName.set(row.name, {
       id: row.id,
       name: row.name,
@@ -578,7 +580,6 @@ async function resolveAll(
   }
 
   for (const skill of live.always) {
-    if (agent && !skillTargetsAgent(skill.metadata, agent)) continue
     for (const name of skillNameFamily(skill.name)) byName.delete(name)
     put(skill)
   }
@@ -596,33 +597,20 @@ async function resolveAll(
   return { skills, always: new Set(live.always.map((skill) => skill.name)) }
 }
 
-export async function resolveSkillsForAgent(
+export async function resolveSkills(
   organizationId: string | null,
-  agent?: string,
   reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills } = await resolveAll(organizationId, agent, reach)
+  const { skills } = await resolveAll(organizationId, reach)
   return { skills }
 }
 
 export async function resolveSelectableSkills(
   organizationId: string,
-  agent?: string,
   reach: SkillReach = NO_REACH,
 ): Promise<{ skills: ResolvedSkill[] }> {
-  const { skills, always } = await resolveAll(organizationId, agent, reach)
+  const { skills, always } = await resolveAll(organizationId, reach)
   return {
     skills: skills.filter((skill) => skill.origin !== 'platform' || !always.has(skill.name)),
   }
-}
-
-function skillTargetsAgent(metadata: Record<string, string>, agent: string): boolean {
-  const raw = readMetadata(metadata, METADATA_AGENTS)
-  if (!raw) return true
-  const listed = raw
-    .split(',')
-    .map((part) => canonicalSkillAgent(part.trim()))
-    .filter((part) => part.length > 0)
-  const known = listed.filter((name) => (KNOWN_SKILL_AGENTS as readonly string[]).includes(name))
-  return known.length === 0 || known.includes(canonicalSkillAgent(agent))
 }

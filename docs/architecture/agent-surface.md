@@ -860,7 +860,7 @@ a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file
 and `resource`, `link` or `notReturned`, and `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
 skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
 mounts them for the agent in-product: each named skill in the person's reach
-(`resolveSkillsForAgent` with the person's reach, the always-on platform skills included)
+(`resolveSkills` with the person's reach, the always-on platform skills included)
 that carries files, and the skills its scripts import, within the runner's 50 MiB of input
 (`script-run-skills.ts`). So a script imports a format skill's own script
 (`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
@@ -1044,11 +1044,11 @@ agent read the same set through `skill-get`:
 
 | Operation | Route | Answers |
 |---|---|---|
-| `skill-search` (`view: search`) | `GET /api/skills/search?query=&limit=` | The skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin, scope, metadata, `files` manifest and up to three matching body lines with their line numbers. An empty query lists them all, up to 100 |
+| `skill-search` (`view: search`) | `GET /api/skills/search?query=&limit=` | The skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin, scope, metadata, `files` manifest and up to three matching body lines with their line numbers. An empty query lists them all, up to 100. `delivery` is `always` or `offer` for a platform skill and `null` otherwise. With words, `best` is the top match in full: its `body` and its `preferredCards` |
 | `skill-get` (`view: one`) | `GET /api/skills/by-name/[name]?file=` | One skill by name: description, metadata, `files` and full Markdown body; with `file`, that one file (`text`, or `base64` for bytes) |
 
 Both read every skill the person may read (`readableSkills` in
-`bff/skills/service.ts`: `resolveAll` with no agent filter), the always-on
+`bff/skills/service.ts`: `resolveAll`, which never filters by who asks), the always-on
 platform skills included. `resolveSelectableSkills`, which leaves those out,
 is the composer's "/" menu only (`view: invocable`): an always-on skill is
 already loaded, so a person has nothing to pick. `view: list` is the

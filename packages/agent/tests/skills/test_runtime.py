@@ -317,18 +317,20 @@ class TestWhatARunReceives:
         assert failed == {}
 
     def test_a_folder_that_cannot_be_fetched_is_named_with_its_reason(self, monkeypatch) -> None:
-        from agent_testing.bff import fake_bff
-
         from agent.skills.models import SkillFile
+        from agent.tools.workspace import register
+        from agent.tools.workspace.client import WorkspaceError
 
-        fake_bff(monkeypatch, error=OSError("down"), token="test-token")
+        def down(*_: object) -> None:
+            raise WorkspaceError("down")
+
+        monkeypatch.setattr(register, "read_operation_blocking", down)
         platform = Skill(
             name="house-rules",
             description="d.",
             body="b",
             origin="org",
-            id="id-1",
-            revision="rev-1",
+            delivery="always",
             files=(SkillFile(path="SKILL.md", size=1),),
         )
         runtime = SkillRuntime((platform,))

@@ -59,7 +59,7 @@ Start here; each row names the code and the page that owns its detail.
    `/workspace/skills/<name>/<path>` (ADR-0206), and so does each platform skill the run's code
    or a mounted skill's script names by that path, so one skill's script imports another's
    (`document-design/scripts/apply-theme.js` serves every Office format). Each is fetched
-   from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
+   through the door (`skill-get` `view: one` with `file`) and the `skillfile:` cache, keyed by each file's hash. An office,
    person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
    could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
    imports a skill's script by absolute path, `import x from "/workspace/skills/<name>/scripts/x.js"`,

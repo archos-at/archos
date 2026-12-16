@@ -1,4 +1,4 @@
-// @disk-inputs: ../../tests/fixtures/skills_resolve/resolve_payload.json
+// @disk-inputs: ../../tests/fixtures/skills_door/search_payload.json
 /**
  * @vitest-environment node
  */
@@ -7,6 +7,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve as resolvePath } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/authz/organizations', () => ({ canManageSkills: vi.fn().mockReturnValue(true) }))
+vi.mock('@/lib/authz/decide', () => ({ authorize: vi.fn(), can: vi.fn() }))
+vi.mock('@/lib/authz/feature-flags', () => ({ requireSkillsEnabled: vi.fn().mockReturnValue(null) }))
 
 vi.mock('./repository', () => ({
   insertSkill: vi.fn(),
@@ -26,16 +30,28 @@ vi.mock('./platform-repository', () => ({
 
 import * as repository from './repository'
 import * as platformRepository from './platform-repository'
-import { resolveSkillsForAgent } from './service'
+import { SKILL_SEARCH_MAX } from './types'
+import { searchSkills } from './service'
 import type { Skill } from '@/lib/db/schema/jobs'
 import type { PlatformSkillRow } from '@/lib/db/schema/platform-skills'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const FIXTURE = resolvePath(HERE, '../../../../tests/fixtures/skills_resolve/resolve_payload.json')
+const FIXTURE = resolvePath(HERE, '../../../../tests/fixtures/skills_door/search_payload.json')
 const SAMPLE = JSON.parse(readFileSync(FIXTURE, 'utf-8')) as Array<Record<string, unknown>>
 
-const AGENT = 'researcher'
 const ORG = 'org_1'
+
+const SESSION: Parameters<typeof searchSkills>[0] = {
+  userId: 'user_1',
+  email: 'user@example.com',
+  name: null,
+  accessToken: 'tok',
+  organizationId: ORG,
+  organizationMembershipId: 'om_1',
+  role: 'member',
+  permissions: [],
+  featureFlags: null,
+}
 
 const VOICE_ROW: PlatformSkillRow = {
   id: 'ps-voice',
@@ -85,7 +101,7 @@ const ORG_ROW: Skill = {
   name: 'buero-detailpruefung',
   description: 'Prüft ein Detail gegen die Büroregeln.',
   body: 'Vergleiche das Detail mit dem Regeldetail.',
-  metadata: { 'grid-agents': AGENT },
+  metadata: { 'grid-agents': 'deep_researcher' },
   origin: 'org',
   scope: 'organization',
   projectId: null,
@@ -118,27 +134,30 @@ beforeEach(() => {
   )
 })
 
-const served = async (): Promise<Map<string, Record<string, unknown>>> => {
-  const { skills } = await resolveSkillsForAgent(ORG, AGENT)
-  return new Map(skills.map((skill) => [skill.name, skill as unknown as Record<string, unknown>]))
+type Hit = { name: string; metadata: Record<string, string>; files: Array<{ path: string; size: number; sha256: string; isText: boolean }> }
+
+const served = async (): Promise<Map<string, Hit>> => {
+  const { skills } = await searchSkills(SESSION, '', SKILL_SEARCH_MAX)
+  return new Map(skills.map((skill) => [skill.name, skill as unknown as Hit]))
 }
 
-describe('the resolve payload the backend reads', () => {
-  it('is still what this service emits, row for row', async () => {
+describe('the search answer the agent reads its skills from', () => {
+  it('is still what the door emits, hit for hit, with SKILL.md sized from the document it serves', async () => {
     const live = await served()
     expect([...live.keys()].sort()).toEqual(SAMPLE.map((row) => row.name as string).sort())
     for (const sampled of SAMPLE) {
-      const row = live.get(sampled.name as string)
-      expect(row, sampled.name as string).toBeDefined()
-      expect(row, sampled.name as string).toMatchObject(sampled)
+      const hit = live.get(sampled.name as string)
+      expect(hit, sampled.name as string).toBeDefined()
+      const files = (sampled.files as Hit['files']).map((file) =>
+        file.path === 'SKILL.md' ? { ...file, size: hit?.files[0]?.size, sha256: hit?.files[0]?.sha256 } : file,
+      )
+      expect(hit, sampled.name as string).toMatchObject({ ...sampled, files })
     }
   })
 
-  it('marks no row as fleet policy, because there is no such tier', async () => {
+  it('names no agent: a skill that lists agents is offered like any other', async () => {
     const live = await served()
-    for (const row of live.values()) {
-      expect(Object.keys(row)).not.toContain('standard')
-    }
+    expect(live.get('buero-detailpruefung')?.metadata).toEqual({ 'grid-agents': 'deep_researcher' })
   })
 
   it('carries the reserved metadata verbatim rather than an empty object', async () => {
@@ -150,25 +169,15 @@ describe('the resolve payload the backend reads', () => {
     })
   })
 
-  it('names each platform row by id, delivery and revision, with the manifest of its files', async () => {
+  it('tells a platform skill by its delivery, and an office skill by none', async () => {
     const live = await served()
-    expect(live.get('oib-fire-check')).toMatchObject({
-      id: 'ps-offer',
-      delivery: 'offer',
-      revision: 'rev-offer',
-      files: [{ path: 'SKILL.md', size: 42, sha256: 'sha-ps-offer', is_text: true }],
-    })
-    expect(live.get('data-table-analysis')).toMatchObject({
-      id: 'ps-always',
-      delivery: 'always',
-      revision: 'rev-always',
-      files: [{ path: 'SKILL.md', size: 42, sha256: 'sha-ps-always', is_text: true }],
-    })
-    expect(live.get('buero-detailpruefung')).toMatchObject({ id: 'skill-1', delivery: null, revision: '', files: [] })
+    expect(live.get('oib-fire-check')).toMatchObject({ origin: 'platform', delivery: 'offer' })
+    expect(live.get('data-table-analysis')).toMatchObject({ origin: 'platform', delivery: 'always' })
+    expect(live.get('buero-detailpruefung')).toMatchObject({ origin: 'org', delivery: null })
   })
 
-  it('carries a body, because a description alone cannot shape an answer', async () => {
-    const live = await served()
-    expect(live.get('piloti-voice')?.body).toBe(VOICE_ROW.body)
+  it('leaves the body to the skill itself, because the catalog of every skill would not fit one answer', async () => {
+    const { skills } = await searchSkills(SESSION, '', SKILL_SEARCH_MAX)
+    for (const hit of skills) expect(Object.keys(hit)).not.toContain('body')
   })
 })

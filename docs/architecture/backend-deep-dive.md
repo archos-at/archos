@@ -1668,8 +1668,8 @@ This replaces the ADR-0023 Workflows scheduler, which was removed. See
 
 **The deep researcher is retired** (ADR-0201): its package, its NAT registration and its
 job type are gone. `deep_researcher` stays a stored identifier: `workflows.agent_type`,
-skills' `grid-agents` metadata and `RETIRED_AGENTS` (`skills/resolver.py`), so a skill scoped
-to it alone is never served to chat.
+skills' `grid-agents` metadata, which nothing reads any more: a skill scoped
+to it alone is offered to chat like any other.
 
 ## 8. Backend agent architecture & DRY debt
 
@@ -1925,7 +1925,7 @@ run's read-only `SkillsBackend` and records what was DELIVERED for
 prompt, and the office's own bounded block (`X-Org-Instructions`, rendered
 in the turn context as `## Office instructions`).
 
-The set per run = what the BFF internal `GET /api/internal/skills/resolve`
+The set per run = what the door's `skill-get` `view: search`
 answers: the published `always` platform skills, the offers the office took up,
 and the office's, person's and project's own rows (an `always` name wins;
 ADR-0206). Every skill lives in the database; there are no skill files in the
