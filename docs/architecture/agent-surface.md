@@ -411,6 +411,40 @@ Next.js from compressing it, as for `/api/stream`.
 Search mode was called `discovery` until October 2026. MCP's own
 "discovery" is `server/discover`, so the old name said something it was not.
 
+## Core workflows
+
+An outside agent should run the office's everyday work as well as the agent
+in-product does. Each core workflow has a written minimal operation set: the
+fewest operations, in order, that do it reliably. The sets live in
+`CORE_WORKFLOWS` (`core-workflows.ts`), each with its goal, how an architect
+asks for it in English and in German (`core-workflow-asks.json`, data beside
+the English the agent reads), and per step the operation, its variant value
+where it is not the default, what the step contributes and the words an agent
+would type into `search-operations` to find it. A read that only gives an id,
+such as `project-list`, appears once per set.
+
+`core-workflows.spec.ts` holds each set to what an outside agent can do: every
+step is offered on the office door and visible to an outside agent holding
+every feature flag, its value exists and is offered to outside agents, its
+words find its operation in the first three of `search-operations`, no set
+names an operation and value twice or takes more than six steps, and every set
+is asked for in both languages. The guide resource (`workspace://guide`)
+ends with the sets, one line each, built from `CORE_WORKFLOWS` by `guideText`
+(`door/index.ts`).
+
+| Workflow | Operations, in order |
+|---|---|
+| Drawing set review | `project-list`, `document-list` `view: sheets`, `document-revision-get` `view: changes`, `document-look`, `annotation-create` |
+| Law question with sources | `project-list`, `law-lookup`, `passage-read` |
+| File, find and read documents | `project-list`, `folder-list`, `document-upload`, `workspace-search`, `passage-read` |
+| Review round with meeting and minutes | `workspace-search`, `review-change` `act: start`, `act: meeting-start`, `act: meeting-record`, `act: meeting-change`, `act: minutes-save` |
+| Delegate a task | `project-list`, `task-change` `act: delegate`, `task-get` `view: runs`, `task-get` `view: run`, `task-change` `act: run-review` |
+| Draft and file | `project-list`, `design-system-get` `view: resolved`, `document-upload` |
+| BIM model | `project-list`, `bim-model-get` `view: list`, `bim-model-query`, `ifc-measure` |
+
+A change that removes, renames or withholds an operation or a value in a set
+updates the set in the same commit; the spec fails until it does.
+
 ## English only
 
 Everything an agent reads from this server is English, one word per concept:
@@ -765,7 +799,7 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 
 | Resource | What |
 |---|---|
-| `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`) |
+| `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
 | `workspace://catalog` | Every operation this caller may run, by domain, read or write; generated per caller |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |

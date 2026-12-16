@@ -1,6 +1,8 @@
 import { type McpServer, ResourceTemplate, completable, fromJsonSchema } from '@modelcontextprotocol/server'
 import { SKILL_SEARCH_MAX } from '@/lib/skills/types'
 import vocabulary from '@/lib/text/operation-search-vocabulary.json'
+import { findMergedOperation } from '../catalog'
+import { CORE_WORKFLOWS, type CoreWorkflowStep } from '../core-workflows'
 import { readOperationBody } from '../discovery'
 import { audienceOf } from '../exposure'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
@@ -31,6 +33,17 @@ export function glossaryText(): string {
     .map(([term, meanings]) => `- ${term}: ${meanings.join(', ')}`)
     .join('\n')
   return `${DOOR_DOCS['glossary.md'].trimEnd()}\n\n${search}\n`
+}
+
+function stepText(step: CoreWorkflowStep): string {
+  const merged = findMergedOperation(step.operation)
+  return merged && step.value ? `\`${step.operation}\` \`${merged.discriminator}: ${step.value}\`` : `\`${step.operation}\``
+}
+
+export function guideText(): string {
+  const lines = CORE_WORKFLOWS.map((workflow) => `- ${workflow.goal} ${workflow.steps.map(stepText).join(' → ')}`)
+  const workflows = `## Common workflows\n\nThe fewest operations that do each, in order:\n\n${lines.join('\n')}`
+  return `${DOOR_DOCS['guide.md'].trimEnd()}\n\n${workflows}\n`
 }
 
 export function catalogText(ctx: McpCallContext): string {
@@ -169,7 +182,7 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
     'guide',
     GUIDE_URI,
     { title: 'Working in ' + PRODUCT_NAME, description: 'How the workspace fits together, how ids flow, and which operation reads what.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.guide, cacheHint: DEPLOY_TEXT },
-    async () => markdown(GUIDE_URI, DOOR_DOCS['guide.md']),
+    async () => markdown(GUIDE_URI, guideText()),
   )
   server.registerResource(
     'glossary',

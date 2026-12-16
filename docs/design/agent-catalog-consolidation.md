@@ -200,3 +200,6 @@ from an outside agent except browser plumbing and the intake job's own writes.
 
 Each slice lowers `AGENT_OPERATION_CEILING` to its new count and regenerates the
 fixtures with `task generate`.
+
+A slice that renames or folds an operation of a core workflow moves that
+workflow's set in the same commit ([Core workflows](../architecture/agent-surface.md#core-workflows)).
