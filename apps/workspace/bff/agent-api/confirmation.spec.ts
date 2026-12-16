@@ -33,12 +33,26 @@ vi.mock('./catalog', async () => {
     },
     load: async () => ({}),
   }
+  const decidedOnly: import('./operation').AgentOperation = {
+    name: 'offer-apply',
+    domain: 'collaboration',
+    summary: 'Apply an offer',
+    description: 'Applies an offer someone made. Only the person decides it.',
+    method: 'POST',
+    path: '/api/offers/[id]/apply',
+    params: z.object({ id: z.string().min(1) }),
+    personDecides: true,
+    load: async () => ({}),
+  }
   const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
-  return fakeCatalog([...FAKE_OPERATIONS, personDecides, ...LABEL_ROUTES], [LABEL_CHANGE])
+  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
-  return { ...faked, EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['hold-list'] } }
+  return {
+    ...faked,
+    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['hold-list'], 'offer-apply': faked.EXPOSURE['hold-list'] },
+  }
 })
 vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
@@ -432,6 +446,15 @@ describe('an operation that runs only on the person’s own yes', () => {
     vi.mocked(recordOperationCalled).mockReset()
     const second = await modernCall(outside, FILE_ITEM, { capabilities: {}, extra: { inputResponses: accept(true), requestState: state } })
     expectRefused(second.result)
+  })
+
+  it('refuses a decision that has no page of its own, such as applying a proposal, for a client that cannot ask', async () => {
+    const call = { name: 'offer-apply', arguments: { name: 'offer-apply', input: { params: { id: 'p-1' } } } }
+    for (const result of [(await modernCall(outside, call, { capabilities: {} })).result, (JSON.parse(await legacyCall(outside, call)) as Rpc).result]) {
+      expect(result?.isError).toBe(true)
+      expect(result?.structuredContent).toMatchObject({ decision: 'person_required', operation: 'offer-apply', changed: false, url: null })
+    }
+    expect(callOperation).not.toHaveBeenCalled()
   })
 
   it('names no link when the deployment pins no origin, and still changes nothing', async () => {
