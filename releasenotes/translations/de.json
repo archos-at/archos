@@ -1940,6 +1940,10 @@
     "de": "Ein Agent, den Sie anbinden und der eine Ihrer Unterhaltungen ausliest, erhält jetzt jede Antwort als Klartext – genauso, wie wenn er die Frage selbst gestellt hätte. Bisher sah er Platzhalter wie [[card:1]], wo der Chat eine Karte anzeigt, und Projektwerte unter ihren internen Namen."
   },
   {
+    "en": "An agent you connect to ARCHOS now calls each action by its current name only. When it uses one of the names from before the tools were combined, ARCHOS answers with the name and setting to use instead, so the agent can correct itself on its next step.",
+    "de": "Ein mit ARCHOS verbundener Agent bezeichnet jede Aktion jetzt nur noch mit ihrem aktuellen Namen. Verwendet er einen Namen aus der Zeit vor der Zusammenführung der Tools, nennt ARCHOS den Namen und die Einstellung, die stattdessen zu verwenden sind, damit sich der Agent im nächsten Schritt korrigieren kann."
+  },
+  {
     "en": "An agent you connect to ARCHOS now finds conversations, proposals, people, the inbox, memory, tasks, skills and BIM models in twenty tools instead of more than a hundred: people-list answers every \"who\" question, from project members to reviewers. It finds them more often when you ask in German, and the tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Unterhaltungen, Angebote, Personen, den Posteingang, Erinnerungen, Aufgaben, Fähigkeiten und BIM-Modelle jetzt in zwanzig statt in mehr als hundert Tools: people-list beantwortet jede „Wer“-Frage – von Projektmitgliedern bis zu Prüfer:innen. Auf Fragen auf Deutsch findet der Agent häufiger die passenden Personen, und die bisher verwendeten Tools funktionieren weiterhin."
   },
