@@ -2356,6 +2356,10 @@
     "de": "Ein externer Agent kann jetzt abfragen, welche OIB-Richtlinien für ein Projekt gelten und was offene Fragen klären würde, sowie das nach Nummern geordnete Gesetzesverzeichnis lesen, das Piloti kennt. Außerdem kann er die gemeinsame Sammlung zum Baurecht durchsuchen, ohne zuerst ein Projekt auszuwählen."
   },
   {
+    "en": "An outside agent now finds the right operation for \"Grundriss messen\", \"Schnitt anschauen\" and \"Was ist neu im Projekt\", and is told plainly that no operation moves a wall in a drawing. Input errors now name the field and what to send.",
+    "de": "Ein externer Agent findet jetzt die passende Aktion für „Grundriss messen“, „Schnitt anschauen“ und „Was ist neu im Projekt“ und erhält den klaren Hinweis, dass keine Aktion eine Wand in einer Zeichnung verschiebt. Eingabefehler nennen jetzt das Feld und die erforderliche Eingabe."
+  },
+  {
     "en": "An overview now shows its parts as a table or as a mindmap, never both. A mindmap that would only repeat the table is now rare, so a mindmap no longer appears on screen only to vanish when the answer finishes.",
     "de": "Eine Übersicht zeigt ihre Teile jetzt entweder als Tabelle oder als Mindmap, nie beides. Eine Mindmap, die nur die Tabelle wiederholen würde, ist jetzt selten, daher erscheint keine Mindmap mehr kurz auf dem Bildschirm, nur um beim Abschluss der Antwort wieder zu verschwinden."
   },
@@ -2606,6 +2610,10 @@
   {
     "en": "Asked which documents deal with a topic, Piloti can now list each document once, with its best passage and how many matching passages it found there. One long file no longer crowds every other document out of the answer.",
     "de": "Wenn Sie fragen, welche Dokumente ein Thema behandeln, kann Piloti jetzt jedes Dokument einmal mit der passendsten Textstelle und der Anzahl der darin gefundenen passenden Textstellen auflisten. Eine lange Datei verdrängt nicht mehr alle anderen Dokumente aus der Antwort."
+  },
+  {
+    "en": "Asked which edition of an OIB guideline applies in a federal state, ARCHOS now gives the same answer everywhere: in the legal lookup, in the edition-by-date question and in the project's legal basis. It comes from the editions the law makes binding per state, not from a search.",
+    "de": "Wenn Sie fragen, welche Ausgabe einer OIB-Richtlinie in einem Bundesland gilt, gibt ARCHOS jetzt überall dieselbe Antwort: in der Gesetzessuche, bei der Frage nach der Ausgabe zu einem bestimmten Datum und bei der Rechtsgrundlage des Projekts. Grundlage sind die Ausgaben, die das Gesetz je Bundesland verbindlich macht, nicht eine Suche."
   },
   {
     "en": "Asking Piloti about a file from Dateien no longer blinks: the file stays on screen while the chat loads beside it.",
@@ -6858,6 +6866,10 @@
   {
     "en": "The last card of an answer's derivation now names the binding edition of a guideline together with the regulation that makes it binding, and says a paragraph or a table as written with its page, instead of a file name or „Pkt. § 1“.",
     "de": "Die letzte Karte in der Herleitung einer Antwort nennt jetzt die verbindliche Ausgabe einer Richtlinie sowie die Verordnung, die sie verbindlich macht, und führt einen Paragraphen oder eine Tabelle in der Originalschreibweise samt Seitenzahl an – statt eines Dateinamens oder „Pkt. § 1“."
+  },
+  {
+    "en": "The legal lookup no longer promises a version date on every source and describes the full shape of its answer.",
+    "de": "Die Rechtsabfrage verspricht nicht mehr für jede Quelle ein Versionsdatum und beschreibt den vollständigen Aufbau ihrer Antwort."
   },
   {
     "en": "The legal notices in the app (imprint, privacy policy, terms, AI notice and the list of providers who process data) now say ARCHOS (formerly Piloti), so it is clear they cover your account from before the rename, and they name the operator, its address and its contact e-mail.",
