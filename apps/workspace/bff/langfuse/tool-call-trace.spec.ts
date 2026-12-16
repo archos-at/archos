@@ -121,6 +121,7 @@ describe('posting', () => {
     vi.stubEnv('LANGFUSE_HOST', 'http://langfuse-web:3000')
     const principal = {
       actor: 'external_agent',
+      credential: 'person',
       clientId: 'client_1',
       scopes: [],
       session: { userId: 'user_1', organizationId: 'org_1' },

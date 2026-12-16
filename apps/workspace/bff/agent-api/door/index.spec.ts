@@ -24,8 +24,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const inProduct: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })

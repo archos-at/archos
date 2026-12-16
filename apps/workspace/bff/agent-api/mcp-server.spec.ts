@@ -16,6 +16,7 @@ import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'c',
   scopes: ['documents:sensitive'],
   session: {

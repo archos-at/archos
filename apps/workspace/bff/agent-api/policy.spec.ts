@@ -24,6 +24,7 @@ import {
   visibleOperations,
 } from './policy'
 import type { AgentPrincipal } from './principal'
+import { earnedGrant } from './sensitive-grant'
 
 const session = {
   userId: 'user_1',
@@ -37,8 +38,8 @@ const session = {
   featureFlags: null,
 }
 
-const person = (scopes: string[] = []): AgentPrincipal => ({ actor: 'external_agent', session, clientId: 'c', scopes })
-const inProduct: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
+const person = (scopes: string[] = []): AgentPrincipal => ({ actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes })
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
 const op = (name: string) => FAKE_OPERATIONS.find((candidate) => candidate.name === name)!
 
 describe('callDecision', () => {
@@ -137,30 +138,33 @@ describe('visibleOperations', () => {
   })
 })
 
-describe('the guards on a sensitive operation (ADR-0122)', () => {
-  const optedIn = (sensitiveOptIns: AgentPrincipal['sensitiveOptIns'], scopes = [SENSITIVE_SCOPE]): AgentPrincipal => ({
-    ...person(scopes),
-    sensitiveOptIns,
+describe('the guards on a sensitive operation (ADR-0122, ADR-0225)', () => {
+  const granted = (sensitiveGrant: AgentPrincipal['sensitiveGrant']): AgentPrincipal => ({ ...person([SENSITIVE_SCOPE]), sensitiveGrant })
+
+  it('earns a class only from the organization’s opt-in, the scope, and the scope enforced', () => {
+    expect(earnedGrant(['access'], [SENSITIVE_SCOPE], true)).toEqual(['access'])
+    expect(earnedGrant(['access', 'secret'], [SENSITIVE_SCOPE], true)).toEqual(['access', 'secret'])
+    expect(earnedGrant([], [SENSITIVE_SCOPE], true)).toEqual([])
+    expect(earnedGrant(['access'], [], true)).toEqual([])
+    expect(earnedGrant(['access'], [SENSITIVE_SCOPE], false)).toEqual([])
   })
 
-  it('needs the organization’s opt-in for that class, the scope, and the scope enforced', () => {
-    expect(maySeeSensitive(optedIn(['access']), 'access', true)).toBe(true)
-    expect(maySeeSensitive(optedIn(['access']), 'secret', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['secret']), 'secret', true)).toBe(true)
-    expect(maySeeSensitive(optedIn([]), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(undefined), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['access'], []), 'access', true)).toBe(false)
-    expect(maySeeSensitive(optedIn(['access']), 'access', false)).toBe(false)
+  it('is off by default: an opted-in organization’s token with the scope earns nothing until WorkOS enforces it', () => {
+    expect(earnedGrant(['access', 'secret'], [SENSITIVE_SCOPE])).toEqual([])
   })
 
-  it('is off by default: an opted-in organization’s agent with the scope sees nothing until WorkOS enforces it', () => {
-    expect(canSee(optedIn(['access', 'secret']), op('project-folder-access-set'))).toBe(false)
+  it('shows a sensitive operation only to a call that earned its class', () => {
+    expect(maySeeSensitive(granted(['access']), 'access')).toBe(true)
+    expect(maySeeSensitive(granted(['access']), 'secret')).toBe(false)
+    expect(maySeeSensitive(granted([]), 'access')).toBe(false)
+    expect(maySeeSensitive(granted(undefined), 'access')).toBe(false)
+    expect(canSee(granted(['access', 'secret']), op('project-folder-access-set'))).toBe(true)
+    expect(canSee(person([SENSITIVE_SCOPE]), op('project-folder-access-set'))).toBe(false)
   })
 
-  it('never lets the in-product agent see one, whatever its principal claims', () => {
-    const claiming: AgentPrincipal = { ...inProduct, scopes: [SENSITIVE_SCOPE], sensitiveOptIns: ['access', 'secret'] }
-    expect(maySeeSensitive(claiming, 'access', true)).toBe(false)
-    expect(canSee(claiming, op('project-folder-access-set'))).toBe(false)
+  it('gives a turn credential no grant, so the in-product agent sees none', () => {
+    expect(inProduct.sensitiveGrant).toBeUndefined()
+    expect(canSee(inProduct, op('project-folder-access-set'))).toBe(false)
   })
 })
 

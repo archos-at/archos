@@ -38,7 +38,7 @@ const session = {
   featureFlags: [...REGISTRY_FLAG_SLUGS],
 }
 vi.stubEnv('REQUIRE_AUTH', 'true')
-const agent: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
+const agent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
 const ctx = { principal: agent }
 
 export const SEARCH_QUERIES = [
