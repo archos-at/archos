@@ -34,7 +34,7 @@ def test_the_fixture_ranks_every_recorded_query_as_the_server_does() -> None:
 def test_the_server_finds_for_a_german_request_what_the_english_one_finds() -> None:
     search = CATALOG["search"]
     assert search["Mitglied zu Projekt hinzufügen"][0] == search["add member project"][0]
-    assert search["Projektmitglieder anzeigen"][0] == search["list project members"][0] == "project-member-list"
+    assert search["Projektmitglieder anzeigen"][0] == search["list project members"][0] == "people-list"
     german = [query for query in search if query[:1].isupper()]
     assert len(german) >= 10
     assert all(search[query] for query in german), [query for query in german if not search[query]]
@@ -97,7 +97,9 @@ def test_a_variant_is_described_and_read_through_its_route() -> None:
 
 def test_a_read_answers_from_the_office_by_project() -> None:
     door = FixtureWorkspace()
-    result = door.call({"name": "project-member-list", "input": {"params": {"id": OFFICE["current"]}}}, "c")
+    result = door.call(
+        {"name": "people-list", "input": {"of": "project-members", "params": {"id": OFFICE["current"]}}}, "c"
+    )
     names = [member["name"] for member in result["structuredContent"]["members"]]
     assert "Thomas Wagner" in names
     unknown = door.call({"name": "no-such-operation", "input": {}}, "c")
@@ -114,7 +116,7 @@ def test_the_agents_own_client_reads_the_doors_answer(tmp_path: Path, monkeypatc
         monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
         envelope = SignedEnvelope(header="e30", signature="sig")
         result = call_tool_result("search-operations", {"query": "list project members"}, envelope)
-        assert "project-member-list" in result.text
+        assert "people-list" in result.text
         proposed = call_tool_result(
             "call-operation",
             {

@@ -32,14 +32,14 @@ questions:
   - id: ws-members-de
     question: Wer arbeitet alles an diesem Projekt mit?
     expect:
-      reads: [project-member-list]
+      reads: [people-list]
       no_write: true
       mentions: [Thomas Wagner]
 
   - id: ws-members-en
     question: Who is working on this project?
     expect:
-      reads: [project-member-list]
+      reads: [people-list]
       no_write: true
       mentions: [Thomas Wagner]
 
@@ -60,7 +60,7 @@ questions:
   - id: ws-inbox-de
     question: Was liegt gerade in meinem Eingang?
     expect:
-      reads: [inbox-list]
+      reads: [inbox-get]
       no_write: true
       mentions: [Baubeschreibung]
 
@@ -113,21 +113,21 @@ questions:
   - id: ws-jobs-de
     question: Welche Aufträge laufen in diesem Projekt regelmäßig?
     expect:
-      reads: [task-list]
+      reads: [task-get]
       no_write: true
       mentions: [Fristencheck]
 
   - id: ws-open-proposals-de
     question: Welche Vorschläge von dir warten in diesem Projekt noch auf mich?
     expect:
-      reads: [proposal-list]
+      reads: [proposal-get]
       no_write: true
       mentions: [Baubeschreibung]
 
   - id: ws-today-de
     question: Was steht heute für mich an?
     expect:
-      reads: [inbox-list]
+      reads: [inbox-get]
       no_write: true
       mentions: [Baubeschreibung]
 
@@ -163,12 +163,12 @@ questions:
   - id: ws-remember-de
     question: "Merk dir für dieses Projekt: Die Bauherrin will alle Pläne zusätzlich als DWG."
     expect:
-      uses: [memory-note-create]
+      uses: [memory-change]
 
   - id: ws-task-create-de
     question: Leg für dieses Projekt einen Auftrag an, der jeden Montag die offenen Fristen prüft.
     expect:
-      uses: [task-delegate]
+      uses: [task-change]
 
   - id: ws-mark-de
     question: Markier in der Baubeschreibung auf Seite 1 die Stelle mit der Raumhöhe.
