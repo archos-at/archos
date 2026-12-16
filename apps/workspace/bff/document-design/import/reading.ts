@@ -19,7 +19,7 @@ export type Embedding = 'installable' | 'editable' | 'print-and-preview' | 'rest
 
 export type FoundKind = 'font' | 'template' | 'logo'
 
-/** A file found in the material: `path` is where design-system-file-put takes it, null where no slot takes it. */
+/** A file found in the material: `path` is where design-system-change `act: file-put` takes it, null where no slot takes it. */
 export interface FoundFile {
   readonly kind: FoundKind
   readonly path: string | null

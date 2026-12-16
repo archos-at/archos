@@ -22,7 +22,7 @@ export const designSystemParamsSchema = z.object({
     .trim()
     .min(1)
     .max(64)
-    .describe(`From design-system-resolve; the brand default is \`${PLATFORM_DEFAULT_ID}\`.`),
+    .describe(`From design-system-get \`view: resolved\`; the brand default is \`${PLATFORM_DEFAULT_ID}\`.`),
 })
 
 export const designSystemGetQuerySchema = z.object({
@@ -57,7 +57,7 @@ const fromField = z
   .max(64)
   .describe(`The system whose files (fonts, assets, templates) to start from; default \`${PLATFORM_DEFAULT_ID}\`.`)
 
-export const designSystemWriteParamsSchema = z.object({ id: storedId('From design-system-list.') })
+export const designSystemWriteParamsSchema = z.object({ id: storedId('From design-system-get `view: list`.') })
 
 export const designSystemFileParamsSchema = designSystemWriteParamsSchema.extend({
   path: z
@@ -100,7 +100,7 @@ export const projectDesignSystemSetSchema = z.object({
     .min(1)
     .max(64)
     .nullable()
-    .describe('A system from design-system-list, copied as the project’s own; null: the office’s.'),
+    .describe('A system from design-system-get `view: list`, copied as the project’s own; null: the office’s.'),
 })
 export type ProjectDesignSystemSetInput = z.infer<typeof projectDesignSystemSetSchema>
 

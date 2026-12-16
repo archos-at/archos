@@ -51,7 +51,7 @@ vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
   return {
     ...faked,
-    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['hold-list'], 'offer-apply': faked.EXPOSURE['hold-list'] },
+    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'] },
   }
 })
 vi.mock('./dispatch', async (importOriginal) => ({

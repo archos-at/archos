@@ -188,7 +188,7 @@ export const documentUpdate = mergeOperations({
   name: 'document-update',
   domain: 'documents',
   summary:
-    'Change one document: rename, move, tag, archive, delete to the bin, restore, delete for good, declare its role, ' +
+    'Change one document: rename, move to another folder, tag, archive, delete to the bin, restore, delete for good, declare its role, ' +
     'ask to allow a held upload; bin the documents a cleanup chose',
   description:
     `One change to one document per call (${DOCUMENT_ID}); \`act\` says which, so each is judged on its own. ` +

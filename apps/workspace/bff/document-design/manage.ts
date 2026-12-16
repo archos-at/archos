@@ -55,7 +55,7 @@ export interface SavedDesignSystem extends DesignSystemListEntry {
   readonly unusedFiles: string[]
 }
 
-const NOT_FOUND = 'No design system of this office has this id; design-system-list names them.'
+const NOT_FOUND = 'No design system of this office has this id; design-system-get `view: list` names them.'
 
 function isProjectRow(row: DesignSystemRow): row is DesignSystemRow & { projectId: string } {
   return row.scope === 'project' && row.projectId !== null
@@ -252,7 +252,7 @@ export async function deleteDesignSystemFile(
 ): Promise<{ designSystem: SavedDesignSystem }> {
   const filePath = sourcePathOf(path)
   const { row, source } = await storedSystem(await managedRow(session, id))
-  if (!source.has(filePath)) throw new NotFoundError('This design system holds no file at that path; design-system-get lists them.')
+  if (!source.has(filePath)) throw new NotFoundError('This design system holds no file at that path; design-system-get `view: one` lists them.')
   const files = new Map([...source].filter(([held]) => held !== filePath))
   const next = { design: row.design as DesignJson, readme: row.readme, files }
   return recompile(session, row, next, (outcome) => ({ source: new Map(), removedSource: [filePath], compiled: outcome.compiled.files }))

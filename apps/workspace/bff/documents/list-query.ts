@@ -55,7 +55,7 @@ export const documentListQuerySchema = documentListFilterSchema.extend({
   includeStandards: z
     .literal('true')
     .optional()
-    .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-list.'),
+    .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-get `view: list`.'),
 })
 
 export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true })

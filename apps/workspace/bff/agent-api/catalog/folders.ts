@@ -42,7 +42,7 @@ const batchParams = z.object({
 const rootSortRunParams = z.object({
   runId: z.string().describe('The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`.'),
 })
-const holdParams = z.object({ id: z.string().describe('The legal hold id, from hold-list.') })
+const holdParams = z.object({ id: z.string().describe('The legal hold id, from organization-get `view: holds`.') })
 
 export const foldersOperations = [
   {
@@ -200,7 +200,7 @@ export const foldersOperations = [
     domain: 'folders',
     summary: 'Move a folder’s norms to base knowledge, or keep them as ordinary files',
     description:
-      'Acts on office-shelf-folder-norms-list’s files, up to 50 a call (`remaining` counts the rest). The folder ' +
+      'Acts on the files base-knowledge-get `view: folder-norms` lists, up to 50 a call (`remaining` counts the rest). The folder ' +
       'stays. Needs org:office_shelf:manage.',
     method: 'POST',
     path: '/api/office-shelf/folders/[folderId]/norms',
@@ -392,7 +392,7 @@ export const foldersOperations = [
     summary: 'Release a legal hold',
     description:
       'Lifts a legal hold so the held data can be purged again on its normal schedule. Needs the ' +
-      'compliance permission. Hold ids come from hold-list.',
+      'compliance permission. Hold ids come from organization-get `view: holds`.',
     method: 'POST',
     path: '/api/holds/[id]/release',
     params: holdParams,

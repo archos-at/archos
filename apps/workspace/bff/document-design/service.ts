@@ -95,7 +95,7 @@ export async function resolveProjectDesignSystem(
 
 export async function readableDesignSystem(session: AuthorizedSession, id: string): Promise<LocalisedDesignSystem> {
   const system = await findDesignSystem(session.organizationId, id)
-  if (!system) throw new NotFoundError('No design system of this office has this id. design-system-resolve names the one in use.')
+  if (!system) throw new NotFoundError('No design system of this office has this id. design-system-get `view: resolved` names the one in use.')
   if (system.projectId) await authorize(session, 'project:view', { type: 'project', id: system.projectId })
   return system
 }
@@ -111,7 +111,7 @@ export async function designSystemFile(session: AuthorizedSession, id: string, p
     throw new NotFoundError(
       path.startsWith(FONTS_DIR)
         ? 'This design system serves no such face: a font is served only where its licence lets a file embed it.'
-        : 'This design system has no file at that path; design-system-get without `path` lists them.',
+        : 'This design system has no file at that path; design-system-get `view: one` without `path` lists them.',
     )
   }
   const filename = path.slice(path.lastIndexOf('/') + 1)

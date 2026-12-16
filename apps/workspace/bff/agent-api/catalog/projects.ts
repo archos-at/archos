@@ -328,7 +328,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Set a project’s site',
     description:
-      'Pass `addressId` from site-resolve: the address, country, state and municipality become confirmed facts with the register ' +
+      'Pass `addressId` from knowledge-get `view: site`: the address, country, state and municipality become confirmed facts with the register ' +
       'as evidence. Or `typed`: kept unconfirmed unless exactly one register address matches. Replaces the previous site. ' +
       'Needs project:edit. Answers `{ resolution, profileVersion }`.',
     method: 'POST',
@@ -520,7 +520,7 @@ export const projectsOperations = [
     domain: 'projects',
     summary: 'Set the project’s sensitive name terms',
     description:
-      'Saves the project’s whole override of the sensitive name terms: `addedNameTerms` and `removedNameTerms`. It replaces the earlier override, so read project-upload-screening-get first. ' +
+      'Saves the project’s whole override of the sensitive name terms: `addedNameTerms` and `removedNameTerms`. It replaces the earlier override, so read organization-settings-get `view: project-upload-screening` first. ' +
       'Content terms and detectors stay the office’s. Needs project:manage.',
     method: 'PUT',
     path: '/api/projects/[id]/upload-screening',

@@ -6,6 +6,9 @@ import { conversationMergedOperations } from './conversation-operations'
 import { documentMergedOperations } from './document-operations'
 import { fileRunMergedOperations } from './file-run-operations'
 import { folderMergedOperations } from './folder-operations'
+import { knowledgeMergedOperations } from './knowledge-operations'
+import { mailMergedOperations } from './mail-operations'
+import { organizationMergedOperations } from './organization-operations'
 import { projectMergedOperations } from './project-operations'
 import { reviewMergedOperations } from './review-operations'
 import { taskMergedOperations } from './task-operations'
@@ -20,6 +23,9 @@ export const MERGED_OPERATIONS = [
   ...collaborationMergedOperations,
   ...taskMergedOperations,
   ...bimMergedOperations,
+  ...mailMergedOperations,
+  ...knowledgeMergedOperations,
+  ...organizationMergedOperations,
 ] as const
 
 type Merged = (typeof MERGED_OPERATIONS)[number]
