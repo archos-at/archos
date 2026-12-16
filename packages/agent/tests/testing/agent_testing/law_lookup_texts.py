@@ -100,6 +100,17 @@ b) die Baupläne in dreifacher Ausfertigung.
 (3) Die Behörde kann weitere Unterlagen verlangen.
 """,
     ),
+    f"{_BO}LrNO&Gesetzesnummer=20001081": (
+        "NÖ Bautechnikverordnung 2014",
+        """
+NÖ Bautechnikverordnung 2014
+Geltungsbereich
+§ 1. (1) Diese Verordnung gilt für Bauwerke im Land Niederösterreich.
+Fluchtwege
+§ 4. (1) Gänge im Verlauf von Fluchtwegen müssen eine nutzbare Breite von mindestens 1,20 m aufweisen.
+(2) Die Breite darf durch Einbauten nicht eingeschränkt werden.
+""",
+    ),
     "__default__": (
         "Rechtsvorschrift",
         """
