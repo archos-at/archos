@@ -120,7 +120,11 @@ def _contains(words: list[str], word: str) -> bool:
 
 
 def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
-    return _words(op["name"]), _words(op["summary"]), _words(op["description"])
+    variants = list(op.get("variants", {}).values())
+    routes = [name for variant in variants for name in variant["routes"].values()]
+    name = " ".join([op["name"], *routes])
+    summary = ". ".join([op["summary"], *(variant["summary"] for variant in variants)])
+    return _words(name), _words(summary), _words(op["description"])
 
 
 def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -> Any:

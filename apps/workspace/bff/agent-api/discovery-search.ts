@@ -7,7 +7,7 @@ import { type SearchableOperation, operationScorer } from '@/lib/text/operation-
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { failure, success } from './discovery-results'
-import { annotationsOf } from './operation'
+import { type MergedOperation, annotationsOf, routesOf } from './operation'
 import { audienceOf, isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -34,9 +34,20 @@ function searchable(principal: AgentPrincipal) {
   }
 }
 
-function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation) => number {
+function searchTextOf(op: SearchableOperation | MergedOperation): SearchableOperation {
+  if (!('variants' in op)) return op
+  const variants = Object.values(op.variants)
+  return {
+    name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
+    summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
+    description: op.description,
+  }
+}
+
+function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation | MergedOperation) => number {
   const { catalog, backend } = searchable(ctx.principal)
-  return operationScorer(query, [...catalog, ...backend])
+  const score = operationScorer(query, [...catalog.map(searchTextOf), ...backend])
+  return (op) => score(searchTextOf(op))
 }
 
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
