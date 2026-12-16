@@ -114,9 +114,9 @@ describe('in a shared conversation', () => {
     expect(unlisted.length).toBeGreaterThan(50)
   })
 
-  it.each(unlisted.map((op) => [op.name, op.tier === 'code'] as const))('%s never reaches callOperation', async (name, codeOnly) => {
+  it.each(unlisted.map((op) => [op.name, op.tier === 'code', op.shelfSelector !== undefined] as const))('%s never reaches callOperation', async (name, codeOnly, onShelf) => {
     const caller = codeOnly ? { ...ctx(inProduct()), codeRun: true as const } : ctx(inProduct())
-    const result = await runOperation(caller, ...doorCall(name, { params: { id: 'proj_1' } }))
+    const result = await runOperation(caller, ...doorCall(name, { params: { id: 'proj_1' }, ...(onShelf ? { shelf: 'proj_1' } : {}) }))
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)

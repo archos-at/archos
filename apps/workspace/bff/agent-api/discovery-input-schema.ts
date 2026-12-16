@@ -8,7 +8,6 @@ import {
   type MergedOperation,
   OFFICE_SHELF,
   type OperationExample,
-  PERSONAL_SHELF,
   type ShelfKind,
   type ShelfRoutes,
   type VariantRoutes,
