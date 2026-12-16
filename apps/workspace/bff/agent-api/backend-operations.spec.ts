@@ -218,7 +218,19 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' } })
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read' })
+  })
+
+  it('forwards the door call’s traceparent, so the tool’s span sits in the door call’s Langfuse trace', async () => {
+    const traceparent = `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, {
+      kind: 'external',
+      projectId: PROJECT,
+      traceparent,
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect((init.headers as Record<string, string>).traceparent).toBe(traceparent)
   })
 
   it('states a PDF for the drawing tool, whose entitlement the door checked before the call', async () => {
@@ -228,7 +240,11 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'EG.pdf', operation: 'sheet' }, stated_kinds: ['pdf'] })
+    expect(JSON.parse(init.body as string)).toEqual({
+      arguments: { document: 'EG.pdf', operation: 'sheet' },
+      door_operation: 'drawing-measure',
+      stated_kinds: ['pdf'],
+    })
   })
 
   it('puts the operations’ names in the tool’s hints and says what a ranked order means', async () => {

@@ -83,6 +83,7 @@ const session = {
 const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
 const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [], conversationId: 'c_turn' }
 const ctx = (principal: AgentPrincipal) => ({ principal })
+const TRACEPARENT = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/
 
 interface Structured extends Record<string, unknown> {
   operations: { name: string }[]
@@ -602,7 +603,12 @@ describe('the Python agent’s read tools', () => {
     for (const [caller, kind] of [[person, 'external'], [script, 'external']] as const) {
       vi.mocked(callBackendOperation).mockClear()
       await callOperationTool(ctx(caller), { name: 'knowledge-search', input: { projectId: PROJECT, query: 'Stellplätze' } })
-      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({ projectId: PROJECT, kind, credential: 'person' })
+      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({
+        projectId: PROJECT,
+        kind,
+        credential: 'person',
+        traceparent: expect.stringMatching(TRACEPARENT),
+      })
     }
   })
 
@@ -616,7 +622,7 @@ describe('the Python agent’s read tools', () => {
       'knowledge-search',
       { projectId: PROJECT, query: 'Stellplätze' },
       session,
-      { projectId: PROJECT, kind: 'external', credential: 'person' },
+      { projectId: PROJECT, kind: 'external', credential: 'person', traceparent: expect.stringMatching(TRACEPARENT) },
     )
     expect(callOperation).not.toHaveBeenCalled()
     expect(result.structuredContent).toEqual({ result: 'a passage' })
@@ -625,6 +631,9 @@ describe('the Python agent’s read tools', () => {
       expect.anything(),
       expect.objectContaining({ operation: 'knowledge-search', domain: 'knowledge', decision: 'run', status: 200 }),
     )
+    const forwarded = vi.mocked(callBackendOperation).mock.calls[0]?.[3]?.traceparent
+    const recorded = vi.mocked(recordOperationCalled).mock.calls.at(-1)?.[1].trace
+    expect(forwarded).toBe(`00-${recorded?.traceId}-${recorded?.spanId}-01`)
   })
 
   it('forward the in-product agent’s own signed turn, and leave its text to it', async () => {
@@ -639,6 +648,7 @@ describe('the Python agent’s read tools', () => {
       projectId: PROJECT,
       kind: 'chat',
       credential: 'turn',
+      traceparent: expect.stringMatching(TRACEPARENT),
       turn: { signed: signedTurn, projectId: PROJECT },
     })
   })
