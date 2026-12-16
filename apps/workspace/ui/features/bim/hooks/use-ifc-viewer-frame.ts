@@ -18,7 +18,7 @@ import {
   viewerEnvironment,
   viewerOverlayTheme,
 } from '../lib/viewer-scene'
-import { type RendererLike, modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
+import type { RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 
 /** How long after a frame the renderer's own redraw requests are honoured: shaders, LOD builds and restored batches land asynchronously. */
