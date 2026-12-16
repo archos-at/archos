@@ -22,6 +22,7 @@ interface ActingCall {
   readonly door?: CallDoor
   readonly sessionSource?: SessionSource
   readonly ownShelfReadable?: boolean
+  readonly ownShelfApplier?: string
   readonly turn?: ActingTurn
 }
 
@@ -34,6 +35,7 @@ export interface ActingOrigin {
   readonly door?: CallDoor
   readonly sessionSource?: SessionSource
   readonly ownShelfReadable?: boolean
+  readonly ownShelfApplier?: string
   readonly turn?: ActingTurn
 }
 
@@ -55,6 +57,7 @@ export function runAsActingSession<T>(
       ...(origin.door ? { door: origin.door } : {}),
       ...(origin.sessionSource ? { sessionSource: origin.sessionSource } : {}),
       ...(origin.ownShelfReadable ? { ownShelfReadable: true } : {}),
+      ...(origin.ownShelfApplier ? { ownShelfApplier: origin.ownShelfApplier } : {}),
       ...(origin.turn ? { turn: origin.turn } : {}),
     },
     fn,
@@ -71,6 +74,18 @@ export function actingReaderIsAgent(): boolean {
 
 export function actingOwnShelfReadable(): boolean {
   return acting.getStore()?.ownShelfReadable === true
+}
+
+export function actingAppliesOwnShelfProposal(userId: string): boolean {
+  const call = acting.getStore()
+  return (
+    call !== undefined &&
+    call.reader === 'person' &&
+    call.door === undefined &&
+    call.proposalId !== undefined &&
+    call.ownShelfApplier === userId &&
+    call.session.userId === userId
+  )
 }
 
 export function actingTurn(): ActingTurn | undefined {

@@ -783,7 +783,10 @@ describe('submitAgentRun', () => {
     await submitAgentRun(spec)
 
     expect(vi.mocked(resolveConversationContext).mock.calls[0]?.[1]).toMatchObject({ kind: 'run', projectId: spec.projectId })
-    expect(vi.mocked(buildRequestContextWireHeaders).mock.calls[0][0].collectionScope).toEqual(['base_corpus', 'proj_x'])
+    expect(vi.mocked(buildRequestContextWireHeaders).mock.calls[0][0].collectionScope).toEqual([
+      { collection: 'base_corpus', shelf: 'base' },
+      { collection: 'proj_x', shelf: 'project' },
+    ])
     expect(vi.mocked(submitJob).mock.calls[0][0]).not.toHaveProperty('collection_scope')
   })
 

@@ -97,7 +97,11 @@ export const drawingReviewOperations = [
       'How the current revision was compared with the one before, page by page: each comparison’s alignment, state, ' +
       '`olderPage` and what its title block `declared`, and the notes kept for a whole area or kind. `changes` lists each ' +
       'change once in `words`, with its `kind`, `guard`, its box on the newer and on the older page, and `inkBefore`: the ' +
-      'older strokes it replaced, in ten-thousandths of the newer page.',
+      'older strokes it replaced, in ten-thousandths of the newer page. `status`: `reading` the new revision is still ' +
+      'being read, `comparing` the comparison is queued or running (ask again after `askAgainInSeconds`), `compared`, ' +
+      'or `none` when there is nothing to compare. A comparison’s `differences` counts every change it found on the page: ' +
+      'those in `changes`, `leftOut` past the page’s limit, and `unlisted`, found by a comparison made before changes ' +
+      'were kept one by one, which lists none.',
     method: 'GET',
     path: '/api/documents/[id]/review/changes',
     params: documentParams,

@@ -93,6 +93,9 @@ vi.mock('@/lib/jobs-queue/repository', () => ({
 }))
 
 vi.mock('./revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/drawing-reviews/changes-service', () => ({
+  comparedRevision: vi.fn(async () => ({ status: 'none', askAgainInSeconds: null, current: [], changes: [], unlisted: 0 })),
+}))
 vi.mock('./sheet-revisions-repository', () => ({ listIssuedRevisionStates: vi.fn(async () => []) }))
 vi.mock('@/lib/sheets/service', () => ({ countDrawingPages: vi.fn(async () => 0) }))
 vi.mock('@/lib/annotations/repository', () => ({ tallyLiveMarks: vi.fn(async () => new Map()) }))
@@ -146,6 +149,10 @@ import {
   type ProjectFolderAccess,
 } from '@/lib/authz/folder-access'
 import { getDocumentStatus, getDocumentVisualDetails } from './document-details'
+import { comparedRevision } from '@/lib/drawing-reviews/changes-service'
+import { loadRevisionLinks } from './revision-links-loader'
+import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
+import type { ChangeView } from '@/lib/drawing-reviews/changes-wire'
 import { listIssuedRevisionStates, type IssuedRevisionState } from './sheet-revisions-repository'
 import { findOpenVersion } from './version-repository'
 import { deleteDocument, renameDocument } from './document-edits'
@@ -931,6 +938,29 @@ describe('getDocumentStatus', () => {
     expect(await statusWith(null, rows)).toBe('v3')
     expect(await statusWith(null, [])).toBeNull()
     expect(listIssuedRevisionStates).toHaveBeenCalledWith(session.organizationId, projectDoc.id)
+  })
+
+  it('says what changed as the drawing comparison found it, never the summaries’ “no change” beside seven changes', async () => {
+    vi.mocked(loadRevisionLinks).mockResolvedValueOnce(
+      new Map([[projectDoc.id, { supersededBy: null, supersedes: [], suggestion: null, changeSummary: { text: 'Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.', basis: 'previous' as const } }]])
+    )
+    const page = { id: 'cmp-1', state: 'aligned', olderDocumentId: projectDoc.id, differences: 7, leftOut: 0, declared: { lines: ['B: Wand Küche/Schlafen um 1,00 m versetzt'] } } as unknown as RevisionComparisonRow
+    const change = (words: string) => ({ comparisonId: 'cmp-1', words }) as ChangeView
+    vi.mocked(comparedRevision).mockResolvedValueOnce({
+      status: 'compared',
+      askAgainInSeconds: null,
+      current: [page],
+      changes: [change('Küche: 3,00, war 4,00'), change('Schlafen: 6,00, war 5,00')],
+      unlisted: 0,
+    })
+
+    const status = await getDocumentStatus(session, 'doc-1')
+
+    expect(status.comparison).toEqual({ status: 'compared', changes: 7, askAgainInSeconds: null })
+    expect(status.revision?.changeSummary).toEqual({
+      text: '- B: Wand Küche/Schlafen um 1,00 m versetzt\n- Küche: 3,00, war 4,00\n- Schlafen: 6,00, war 5,00',
+      basis: 'previous',
+    })
   })
 
   it('names the bytes it serves by their hash, so an open viewer sees a new version as new (#2183)', async () => {

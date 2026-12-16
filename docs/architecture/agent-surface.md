@@ -85,7 +85,10 @@ leak its person into the next one.
 The binding also says how the call reached the route. `actingReaderIsAgent()`
 is true for a call whose answer a model reads, and `actingProposalId()` names
 the agent's proposal whose acceptance the call applies (set by the proposal
-applier through `callOperation`'s `origin`). `actingTurn()` names the turn an
+applier through `callOperation`'s `origin`). With it the applier sets
+`ownShelfApplier` when the person accepts a card filed for their own shelf;
+`actingAppliesOwnShelfProposal` admits the call to that person's shelf only for
+the same user, a person's call and no door. `actingTurn()` names the turn an
 agent call belongs to: its conversation, the answer it writes and the turn's
 focus (the document, version and region the person has open, signed in the turn
 decision, ADR-0221). A route that records how a person
@@ -272,7 +275,15 @@ read, with the audience read once per MCP request):
   outright. A person's own token reaches their shelf through the `mcp` door and
   no other door reaches anyone's (`mayReachPersonalShelf`); every route names
   the caller's own shelf, never another person's (`requireShelfRead`,
-  `requireShelfWrite`).
+  `requireShelfWrite`). A write there is a card like any other: the turn files
+  it only once the shelf is admitted the same way, and the card records the
+  proposer's own shelf (`ownShelfOfProposal`, `proposed_changes.own_shelf_of`,
+  which a CHECK holds to the proposer, no project and a chat); anywhere else it
+  is refused with `READ_REFUSALS.personalShelf` and no card is filed. Accepted
+  by that person, the applier's call carries `ownShelfApplier`
+  (`applierOrigin`) and files on their own shelf. Accepted by anyone else, or
+  without the record, the call reaches no one's shelf, and a turn never writes
+  there itself.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -1684,9 +1695,10 @@ always carries the turn's own envelope and decision, unchanged, so it keeps the
 conversation's shelves; one that names another project is refused (`other_project`,
 one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
-that answers with sources (`answersWithSources`, today `law-lookup`) also returns
+that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
 `structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
-`locus`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`) and quotable
+`locus`, `page`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`), the
+version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
 40,000-character cap the text is cut and `sources` stays. Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation

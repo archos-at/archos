@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 from .models import PassageTarget
@@ -10,11 +11,21 @@ from .revisions import _current_revision
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
 
+_EDITION_QUALIFIER = re.compile(r"^(?:Ausgabe|Fassung|Stand)\b", re.IGNORECASE)
+
+
+def _work_name(title: str) -> str | None:
+    head, comma, edition = title.partition(",")
+    return head.strip() if comma and head.strip() and _EDITION_QUALIFIER.match(edition.strip()) else None
+
+
 def _document_names(document: Any) -> list[str]:
     names = [str(getattr(document, "file_name", "") or "")]
     stored = getattr(document, "display_title", None)
     if stored:
         names.append(str(stored))
+        if work := _work_name(str(stored)):
+            names.append(work)
     try:
         from agent.common.norm_registry import guess_display_title
         from agent.common.norm_registry import oib_family_member
@@ -79,6 +90,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
                 mail_origin=getattr(candidate, "mail_origin", None),
                 document_id=_document_id(candidate),
                 folder_path=str(getattr(candidate, "folder_path", None) or "").strip().strip("/"),
+                title=str(getattr(candidate, "display_title", None) or "").strip() or None,
             )
         )
     return targets
@@ -91,19 +103,27 @@ def _document_id(document: Any) -> str | None:
 def namesakes_refusal(document: str, targets: list[PassageTarget]) -> str:
     from knowledge_layer.document_address import citation_form
 
-    held = {target.document_id: target for target in targets if target.document_id}
+    held = {target.document_id or target.file_name.casefold(): target for target in targets}
     if len(held) < 2:
         return ""
     listed = "\n".join(
-        f"- {citation_form(target.folder_path, target.file_name)} (Document-ID: {document_id})"
-        for document_id, target in sorted(
-            held.items(), key=lambda item: citation_form(item[1].folder_path, item[1].file_name).casefold()
+        _namesake_line(target)
+        for target in sorted(
+            held.values(), key=lambda target: citation_form(target.folder_path, target.file_name).casefold()
         )
     )
     return (
         f"{document!r} names {len(held)} different documents, and this tool never reads two as one. "
         "Pass one of them as `document=`, by its folder path or its Document-ID:\n" + listed
     )
+
+
+def _namesake_line(target: PassageTarget) -> str:
+    from knowledge_layer.document_address import citation_form
+
+    title = f" · {target.title}" if target.title and target.title != target.file_name else ""
+    held = f" (Document-ID: {target.document_id})" if target.document_id else ""
+    return f"- {citation_form(target.folder_path, target.file_name)}{title}{held}"
 
 
 def reading_label(document: str, targets: list[PassageTarget]) -> str:

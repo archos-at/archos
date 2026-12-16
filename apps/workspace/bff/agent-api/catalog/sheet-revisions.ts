@@ -16,7 +16,8 @@ export const sheetRevisionOperations = [
     summary: 'List the revisions of a sheet',
     description:
       'Newest first: `number`, `current`, the title block `code` and `issuedOn` (null when unread), uploader, its review ' +
-      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`.',
+      '(`dueOn` open, `closedAt` closed, null none) and what it `brought`: `changes` the differences its comparison found, ' +
+      'as document-revision-get `view: changes` counts them.',
     method: 'GET',
     path: '/api/documents/[id]/revisions',
     params: documentParams,
