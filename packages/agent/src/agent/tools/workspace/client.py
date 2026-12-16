@@ -33,6 +33,8 @@ CALL_OPERATION = "call-operation"
 
 CODE_RUN_META_KEY = "workspace/code-run"
 
+ModelContent = list[dict[str, Any]] | str
+
 
 def tools_call_body(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     params: dict[str, Any] = {"name": name, "arguments": arguments}
@@ -54,6 +56,17 @@ class ToolResult:
     is_error: bool = False
     problem: dict[str, Any] | None = None
     attached: tuple[Attached, ...] = ()
+    images: tuple[Attached, ...] = ()
+
+    def model_content(self, text: str) -> ModelContent:
+        if not self.images:
+            return text
+        return [{"type": "text", "text": text}, *(image_block(image) for image in self.images)]
+
+
+def image_block(image: Attached) -> dict[str, Any]:
+    data = base64.b64encode(image.data).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": f"data:{image.mime_type};base64,{data}"}}
 
 
 class WorkspaceError(bff_http.BffError):
@@ -129,6 +142,21 @@ def _attached(message: dict[str, Any]) -> tuple[Attached, ...]:
     return tuple(found)
 
 
+def _images(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        data = item.get("data") if isinstance(item, dict) and item.get("type") == "image" else None
+        mime_type = item.get("mimeType") if isinstance(item, dict) else None
+        if not isinstance(data, str) or not isinstance(mime_type, str) or not mime_type.startswith("image/"):
+            continue
+        try:
+            found.append(Attached(mime_type, base64.b64decode(data, validate=True)))
+        except binascii.Error, ValueError:
+            continue
+    return tuple(found)
+
+
 def _result_text(message: dict[str, Any]) -> str:
     error = message.get("error")
     if isinstance(error, dict):
@@ -168,6 +196,7 @@ def call_tool_result(
             is_error=_is_error(message),
             problem=_problem(message),
             attached=_attached(message),
+            images=_images(message),
         )
     except bff_http.BffNotConfiguredError as exc:
         raise WorkspaceError(str(exc)) from exc

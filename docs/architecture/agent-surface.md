@@ -722,8 +722,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 6 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `pinned_tools.json`) |
-| `agent: 'native:…'` | 11 |
+| `agent: 'tool'` | 9 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`, `pinned_tools.json`) |
+| `agent: 'native:…'` | 8 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -731,19 +731,19 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 35, each for a property
+A person's token and a turn see the same office rows except 32, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-8 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+5 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
 to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
+The measuring reads followed: `ifc_measure`, `dxf_measure` and `drawing_measure` are
+the door's `ifc-measure`, `dxf-measure` and `drawing-measure`.
 
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `ifc_measure` | `ifc-measure` |
-| `dxf_measure` | `dxf-measure` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look` | `passage-read`, `files-list`, `document-look` |
-| `drawing_measure` | `drawing-measure`, `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
+| `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -878,7 +878,9 @@ server in phase 2 through an internal backend endpoint, so an external agent
 searches with the retrieval the agent uses. Our own agent reads the law the same
 way: its `law_lookup` is the pinned tool `ops__law_lookup`, which calls the door's
 `law-lookup` (one-client step 4); the native `law_lookup` is now only the engine
-that endpoint runs.
+that endpoint runs. The measuring reads do the same: `ifc_measure`, `dxf_measure` and
+`drawing_measure` are pinned tools calling `ifc-measure`, `dxf-measure` and
+`drawing-measure`, and the native tools are the engines behind the endpoint.
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -1635,6 +1637,17 @@ that answers with sources (`answersWithSources`, today `law-lookup`) also return
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
 40,000-character cap the text is cut and `sources` stays. Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
+that answers with records (`answersWithRecords`, today the measuring reads) returns
+`structuredContent` with what the read did, whoever calls: `reads` (the files or model
+read), `measurements` (each value with provenance, tolerance, method and elements),
+`read` (its outcome, the document, page and measured shape), `counts` (the places a
+count found), `data` (the engine's whole answer as JSON) and `collections` (the
+collections read, so a restricted folder's read is accounted to the turn). The backend
+endpoint records them while the engine runs (`agent/tools/door_records.py`); our
+agent's client replays them into the turn: the activity row, the sources step, the
+measurement sources, the count rings and the data `execute` reads. An image the engine
+answers with stays an `image` block, and our agent's client hands it to the model
+(`ToolResult.images`, `client.py`). An operation
 that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
 the knowledge context the BFF resolves for the call, so every client's lookup reads
 the released source record and edition ids. A

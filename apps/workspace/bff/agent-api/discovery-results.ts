@@ -153,11 +153,34 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections'] as const
+
+export function recordsOf(op: BackendOperation, body: unknown): Record<string, unknown> | undefined {
+  if (!op.answersWithRecords || !isRecord(body)) return undefined
+  return Object.fromEntries(RECORD_KEYS.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]])))
+}
+
+function withRecords(op: BackendOperation, value: unknown, records: Record<string, unknown>, keepStructured: boolean): CallToolResult {
+  const hint = narrowingHint(op)
+  const blocks = Array.isArray(value) ? toMcpContent(value) : [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }]
+  const said = Array.isArray(value) ? blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n') : value
+  let truncated = false
+  const content = blocks.map((block) => {
+    if (block.type !== 'text') return block
+    const rendered = renderText(block.text, hint)
+    truncated ||= rendered.truncated
+    return { type: 'text' as const, text: rendered.text }
+  })
+  return { content, structuredContent: truncated && !keepStructured ? records : { result: said, ...records } }
+}
+
 export function fromBackendResult(op: BackendOperation, result: OperationResult, keepStructured = false): CallToolResult {
   const hint = narrowingHint(op)
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
   const value = isRecord(result.body) && 'result' in result.body ? result.body.result : result.body
+  const records = recordsOf(op, result.body)
+  if (records) return withRecords(op, value, records, keepStructured)
   const sources = sourcesOf(op, result.body)
   if (sources && typeof value === 'string') {
     const { text, truncated } = renderText(value, hint)

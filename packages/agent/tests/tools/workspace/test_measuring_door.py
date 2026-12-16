@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+import base64
+import json
+from typing import Any
+
+import pytest
+
+from agent.cards.registry import CardRegistry
+from agent.cards.registry import reset_card_registry
+from agent.cards.registry import set_card_registry
+from agent.common import bff_http
+from agent.common.action_rows import ActionRow
+from agent.common.action_rows import capturing_settled_rows
+from agent.common.tool_calls import call_corpus
+from agent.common.tool_declaration import declared_member
+from agent.common.tool_declaration import declared_tool
+from agent.common.turn_status import begin_lane_capture
+from agent.common.turn_status import end_lane_capture
+from agent.common.turn_status import get_lane_captures
+from agent.common.turn_status import record_lane_hit
+from agent.knowledge.restricted_use import collecting_collections_read
+from agent.knowledge.restricted_use import note_collections_read
+from agent.tools import door_records
+from agent.tools.bim.measurement_sources import MeasuredElement
+from agent.tools.bim.measurement_sources import MeasurementSource
+from agent.tools.bim.measurement_sources import begin_measurement_capture
+from agent.tools.bim.measurement_sources import end_measurement_capture
+from agent.tools.bim.measurement_sources import get_measurement_captures
+from agent.tools.bim.measurement_sources import record_measurements
+from agent.tools.execute.tool_data import ToolData
+from agent.tools.execute.tool_data import keep_tool_data
+from agent.tools.look.counts import HELD
+from agent.tools.look.counts import RINGED
+from agent.tools.workspace import pinned
+
+from .test_workspace_client import SECRET
+from .test_workspace_client import _Response
+from .test_workspace_client import bind
+from .test_workspace_client import turn_of
+
+PNG = b"\x89PNG\r\n\x1a\nplan"
+
+MEASURED = MeasurementSource(
+    headline="Lichte Raumhöhe Wohnen",
+    statement="gemessen: 2.47 m (±5 mm) — aus der Geometrie",
+    provenance="computed",
+    value_text="2.47 m",
+    tolerance_text="±5 mm",
+    method="clearHeight",
+    elements=(MeasuredElement(global_id="2O2Fr$t4X7Zf8NOew3FLOH", name="Wohnen", ifc_type="IfcSpace"),),
+    model="haus.ifc",
+)
+
+SHAPE = {"quantity": "distance", "points": [[0.1, 0.2], [0.4, 0.2]], "value": 3.2, "unit": "m", "basis": "confirmed"}
+
+COUNTED = {
+    "document": {"id": "doc_1", "name": "EG.pdf", "shelf": "stored"},
+    "count": {"page": 1, "total": 2, "unsure": 0, "rings": [{"region": [0.1, 0.1, 0.05, 0.05]}]},
+    "ringed": True,
+}
+
+
+def _answer(content: list[dict[str, Any]], structured: dict[str, Any], *, error: bool = False) -> str:
+    result: dict[str, Any] = {"content": content, "structuredContent": structured}
+    if error:
+        result["isError"] = True
+    return json.dumps({"jsonrpc": "2.0", "id": 1, "result": result})
+
+
+@pytest.fixture
+def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    seen: dict[str, Any] = {}
+
+    def _open(request: Any, timeout: float) -> _Response:
+        seen["request"] = request
+        return _Response(seen["answer"])
+
+    monkeypatch.setattr(bff_http._opener, "open", _open)
+    monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test/")
+    bind(monkeypatch, turn_of("anna"))
+    return seen
+
+
+def _tool(name: str):
+    operation = next(operation for operation in pinned.PINNED if operation.name == name)
+    function = pinned.pinned_function(operation)
+    return function, function.__annotations__["value"]
+
+
+async def _call(name: str, **arguments: Any) -> Any:
+    function, model = _tool(name)
+    return await function(model(**arguments))
+
+
+async def test_a_backend_read_through_the_door_hands_its_image_to_the_model(door) -> None:
+    door["answer"] = _answer(
+        [
+            {"type": "text", "text": "Plan EG, cut at 1.2 m."},
+            {"type": "image", "mimeType": "image/png", "data": base64.b64encode(PNG).decode()},
+        ],
+        {"reads": [{"name": "haus.ifc", "detail": "view"}]},
+    )
+
+    answer = await _call("ifc-measure", operation="view", storey="EG")
+
+    assert isinstance(answer, list)
+    text, image = answer
+    assert text == {"type": "text", "text": "Plan EG, cut at 1.2 m."}
+    assert image == {
+        "type": "image_url",
+        "image_url": {"url": "data:image/png;base64," + base64.b64encode(PNG).decode()},
+    }
+
+
+async def test_a_text_answer_stays_text(door) -> None:
+    door["answer"] = _answer([{"type": "text", "text": "File: Lageplan.dxf\n3 parcels"}], {"result": "x"})
+
+    assert await _call("dxf-measure", operation="overview") == "File: Lageplan.dxf\n3 parcels"
+
+
+async def test_the_door_answer_carries_what_the_native_tool_noted_for_the_turn(door) -> None:
+    door["answer"] = _answer(
+        [{"type": "text", "text": "File: EG.pdf, page 1\nDistance 3.20 m"}],
+        {
+            "reads": [{"name": "EG.pdf", "detail": "distance · p.1"}],
+            "read": {"status": "ok", "target": "EG.pdf", "documentId": "doc_1", "pages": "1", "measure": SHAPE},
+            "counts": [COUNTED],
+            "collections": ["proj_1"],
+        },
+    )
+    registry = CardRegistry()
+    card_token = set_card_registry(registry)
+    lanes = begin_lane_capture()
+    try:
+        with capturing_settled_rows() as rows, collecting_collections_read() as collections:
+            text = await _call("drawing-measure", operation="distance", page=1)
+        hits = get_lane_captures()
+    finally:
+        end_lane_capture(lanes)
+        reset_card_registry(card_token)
+
+    assert text == f"File: EG.pdf, page 1\nDistance 3.20 m\n{RINGED}"
+    assert [(hit["name"], hit["detail"]) for hit in hits] == [("EG.pdf", "distance · p.1")]
+    [row] = rows
+    assert (row["verb"], row["query"], row["status"]) == ("measure", "drawing distance p.1", "ok")
+    assert (row["target"], row["document_id"], row["pages"], row["measure"]) == ("EG.pdf", "doc_1", "1", SHAPE)
+    assert [held["count"]["total"] for held in registry.held(HELD)] == [2]
+    assert collections == {"proj_1"}
+
+
+async def test_an_undecidable_answer_settles_its_row_as_the_native_tool_did(door) -> None:
+    door["answer"] = _answer(
+        [{"type": "text", "text": "File: Lageplan.dxf\nundecidable: no parcel 12/3"}],
+        {"read": {"status": "error"}},
+    )
+
+    with capturing_settled_rows() as rows:
+        await _call("dxf-measure", operation="parcel", parcel="12/3")
+
+    [row] = rows
+    assert (row["verb"], row["query"], row["status"]) == ("model", "dxf parcel 12/3", "error")
+
+
+async def test_a_refusal_is_the_doors_text_and_a_failed_row(door) -> None:
+    door["answer"] = _answer([{"type": "text", "text": "Not found"}], {"problem": {"status": 404}}, error=True)
+
+    with capturing_settled_rows() as rows:
+        text = await _call("ifc-measure", operation="briefing")
+
+    assert text == "Error: Not found"
+    assert rows[0]["status"] == "error"
+
+
+async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays() -> None:
+    lanes, measurements = begin_lane_capture(), begin_measurement_capture()
+    try:
+        with door_records.recording_door_records() as recorded:
+            record_lane_hit("haus.ifc", detail="measure · clearHeight")
+            record_measurements([MEASURED])
+            note_collections_read(["proj_1"])
+            assert (
+                await keep_tool_data(
+                    ToolData(tool="ifc_measure", operation="survey", about="Messwerte", content={"rows": 1})
+                )
+                == ""
+            )
+            ActionRow("model", query="measure clearHeight").finish("ok", counts={"hits": 1})
+            records = recorded.records()
+        assert get_lane_captures() == [] and get_measurement_captures() == []
+    finally:
+        end_measurement_capture(measurements)
+        end_lane_capture(lanes)
+
+    assert records["reads"] == [{"name": "haus.ifc", "detail": "measure · clearHeight"}]
+    assert records["read"] == {"status": "ok", "counts": {"hits": 1}}
+    assert records["data"]["content"] == {"rows": 1}
+    assert records["collections"] == ["proj_1"]
+    json.dumps(records)
+
+    measurements = begin_measurement_capture()
+    try:
+        replayed = await door_records.replay("gemessen", records)
+        assert get_measurement_captures() == [MEASURED]
+    finally:
+        end_measurement_capture(measurements)
+    assert (replayed.status, replayed.hits) == ("ok", 1)
+
+
+def test_the_person_sees_the_measuring_steps_as_before() -> None:
+    for tool, corpus in (("ifc_measure", "ifc"), ("dxf_measure", "documents"), ("drawing_measure", "documents")):
+        assert declared_tool(tool) is None, f"{tool} is the door's operation now"
+        member = declared_member(tool)
+        assert member is not None and (member.status, member.step) == (None, "measure"), tool
+        assert call_corpus(tool, {}) == corpus

@@ -12,14 +12,12 @@ from functools import partial
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.files_contract import PageWords
-from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
-from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
-from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.common.image_view_budget import ViewKind
-from agent.common.image_view_budget import get_image_view_budget
 from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
+from agent.common.image_view_budget import spent_text
 from agent.common.image_view_budget import try_consume_image_view
+from agent.common.image_view_budget import view_kind
 from agent.common.source_kinds import office_shelf_organization_id
 from agent.common.source_records import SourceVersion
 from agent.common.stored_file import VERSION_REFUSALS
@@ -413,24 +411,6 @@ async def _stored_page(
     return result
 
 
-def _spent(tool: str, kind: ViewKind) -> str:
-    budget = get_image_view_budget()
-    if kind == "contact_sheet" and budget is not None and budget.remaining > 0:
-        return (
-            f"[{tool}] Contact-sheet cap reached: at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets per turn. "
-            f"Look at the pages you changed one by one instead; {budget.remaining_text()}"
-        )
-    if budget is not None and budget.remaining > 0:
-        return (
-            f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages per turn. "
-            f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
-        )
-    return (
-        f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn. "
-        "Answer from the text and the images already seen."
-    )
-
-
 async def _gate(
     collection: str, file_name: str, region: object, tool: str, *, kind: ViewKind, counted: bool = True
 ) -> tuple[Region | None, str | None]:
@@ -443,7 +423,7 @@ async def _gate(
     if collection and not _may_read(collection):
         return None, _out_of_scope(file_name)
     if counted and not try_consume_image_view(kind):
-        return None, _spent(tool, kind)
+        return None, spent_text(tool, kind)
     try:
         from knowledge_layer.vision_credentials import vlm_configured
 
@@ -472,7 +452,7 @@ async def render_view(
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
-    kind: ViewKind = "overview" if region is None else "region"
+    kind = view_kind(region)
     parsed, refusal = await _gate(collection, file_name, region, tool, kind=kind, counted=counted)
     if refusal is not None:
         return refusal
@@ -507,7 +487,7 @@ async def render_loaded_view(
         return f"[{tool}] {_capital(what)} is one image, not pages to tile: look at it without `contact_sheet`."
     if contact_sheet and region is not None:
         return f"[{tool}] A contact sheet shows whole pages: drop `region`, or look at one page with it."
-    kind: ViewKind = "contact_sheet" if contact_sheet else "overview" if region is None else "region"
+    kind = view_kind(region, contact_sheet=contact_sheet)
     parsed, refusal = await _gate("", what, region, tool, kind=kind)
     if refusal is not None:
         return refusal

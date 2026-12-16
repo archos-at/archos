@@ -31,7 +31,6 @@ function brokenReferences(): string[] {
 }
 
 const BASELINE: readonly string[] = [
-  'turn: bim-model-query → ifc-measure',
   'turn: project-folder-access-get → project-folder-access-set',
 ]
 
