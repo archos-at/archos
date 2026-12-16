@@ -10,10 +10,14 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
     category: 'agent-mechanics',
     reason: 'the door itself: call_operation runs an operation a person reaches',
   },
-  ls: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts" },
+  ls: { category: 'agent-mechanics', reason: "the agent's own working directory of drafts; files-browse lists the office's documents" },
   read_file: {
     category: 'agent-mechanics',
-    reason: "the agent's working directory; passage-read is its operation",
+    reason: "the agent's own working directory; files-browse reads the office's documents",
+  },
+  list_files: {
+    category: 'agent-mechanics',
+    reason: "the project intake's listing of a project's files; files-browse is its operation",
   },
   write_file: {
     category: 'agent-mechanics',
@@ -75,7 +79,7 @@ describe('nothing for the agent alone', () => {
   it('a tool bound to an operation is not also excused', () => {
     const native = nativeTools()
     expect(
-      Object.keys(AGENT_ONLY).filter((tool) => native.has(tool) && tool !== 'read_file')
+      Object.keys(AGENT_ONLY).filter((tool) => native.has(tool))
     ).toEqual([])
   })
 

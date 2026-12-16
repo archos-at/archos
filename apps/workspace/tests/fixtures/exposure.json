@@ -7488,22 +7488,24 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "native:read_file",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
+   "licensedText": "signed-turn",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
-  "files-list": {
+  "files-browse": {
    "kind": "backend",
-   "domain": "knowledge",
+   "domain": "documents",
    "sensitivity": null,
    "external": true,
-   "agent": "native:list_files",
+   "agent": true,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
+   "licensedText": "signed-turn",
+   "reason": "Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured sources and records, which our agent’s client hands to its citations and its chat. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision that allows it, under the same quote cap; every other call gets the withheld note"
   },
   "document-look": {
    "kind": "backend",

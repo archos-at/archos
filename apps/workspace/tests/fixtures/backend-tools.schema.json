@@ -302,7 +302,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Lists the reader's files as the Files pane shows them and filters them by metadata: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file of the project, the Bürobibliothek and the session, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project, office_shelf (the Bürobibliothek), session (the files uploaded to it), base (the OIB-Richtlinien) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging. Over several shelves the cards are grouped under one heading per shelf.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
+      "description": "Browses the office's documents as files under mounts (/project/, /office/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
       "inputSchema": {
         "properties": {
           "added_since": {
@@ -315,7 +315,21 @@
               }
             ],
             "default": null,
+            "description": "list, tree: uploaded on or after YYYY-MM-DD.",
             "title": "Added Since"
+          },
+          "clause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "read: one Punkt of a structured document (\"3.5.2\", \"Tabelle 3\").",
+            "title": "Clause"
           },
           "compare_to": {
             "anyOf": [
@@ -327,21 +341,30 @@
               }
             ],
             "default": null,
+            "description": "revisions: another revision's or file's name, or `previous`; returns what changed page by page, tables row by row.",
             "title": "Compare To"
+          },
+          "context": {
+            "default": 0,
+            "description": "grep with `content`: lines around each match.",
+            "maximum": 3,
+            "minimum": 0,
+            "title": "Context",
+            "type": "integer"
           },
           "depth": {
             "anyOf": [
               {
+                "maximum": 4,
+                "minimum": 1,
                 "type": "integer"
-              },
-              {
-                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
+            "description": "list: 2 to 4 returns the tree below the folder. tree: 1 to 4, default 2.",
             "title": "Depth"
           },
           "doc_class": {
@@ -354,9 +377,10 @@
               }
             ],
             "default": null,
+            "description": "list, tree: one document type.",
             "title": "Doc Class"
           },
-          "folder": {
+          "glob": {
             "anyOf": [
               {
                 "type": "string"
@@ -366,22 +390,59 @@
               }
             ],
             "default": null,
-            "title": "Folder"
+            "description": "grep: filters the file names searched.",
+            "title": "Glob"
+          },
+          "how": {
+            "description": "list a folder, tree its folders as cards, list a document's revisions, glob file names, grep wording, or read one document.",
+            "enum": [
+              "list",
+              "tree",
+              "revisions",
+              "glob",
+              "grep",
+              "read"
+            ],
+            "title": "How",
+            "type": "string"
           },
           "limit": {
             "anyOf": [
               {
+                "minimum": 1,
                 "type": "integer"
-              },
-              {
-                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
+            "description": "read: how many lines of a text file. list: how many files a page holds.",
             "title": "Limit"
+          },
+          "max_count": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "grep: caps the matches returned.",
+            "title": "Max Count"
+          },
+          "mode": {
+            "default": "exact",
+            "description": "grep: `regex` takes a regular expression in Python syntax, case-insensitive.",
+            "enum": [
+              "exact",
+              "regex"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "name_contains": {
             "anyOf": [
@@ -393,24 +454,51 @@
               }
             ],
             "default": null,
+            "description": "list, tree: words that must all appear in the file name or title.",
             "title": "Name Contains"
           },
           "offset": {
             "anyOf": [
               {
+                "minimum": 0,
                 "type": "integer"
-              },
-              {
-                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
+            "description": "read: the first line of a text file. list: how many files to skip.",
             "title": "Offset"
           },
-          "revisions_of": {
+          "output_mode": {
+            "default": "files_with_matches",
+            "description": "grep: `files_with_matches` each file with its count and pages, `content` the matching pages as citable passages, `count` occurrences per file.",
+            "enum": [
+              "files_with_matches",
+              "content",
+              "count"
+            ],
+            "title": "Output Mode",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "read: the pages to read (\"3\", \"3-5\", \"3,7,11\"; at most 30).",
+            "title": "Pages"
+          },
+          "path": {
             "anyOf": [
               {
                 "type": "string"
@@ -420,18 +508,25 @@
               }
             ],
             "default": null,
-            "title": "Revisions Of"
+            "description": "An absolute path: the folder to list or tree, the folder or document a glob or grep is limited to, the document to read or whose revisions to list (its file name plus `.md`, or the bare name). A read's path may end in `@v3` or `@<version id>`.",
+            "title": "Path"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "glob: a name pattern with `*`, `**`, `?`, `[abc]` and `{a,b}`. grep: the wording, literal unless `mode=\"regex\"`.",
+            "title": "Pattern"
           },
           "shelf": {
             "anyOf": [
               {
-                "enum": [
-                  "project",
-                  "office_shelf",
-                  "session",
-                  "base",
-                  "personal"
-                ],
                 "type": "string"
               },
               {
@@ -439,6 +534,7 @@
               }
             ],
             "default": null,
+            "description": "list, tree, revisions: one shelf (project, office_shelf, personal, session, base) instead of all.",
             "title": "Shelf"
           },
           "sort": {
@@ -456,7 +552,14 @@
               }
             ],
             "default": null,
+            "description": "list: the order of the files.",
             "title": "Sort"
+          },
+          "stemmed": {
+            "default": false,
+            "description": "grep: also matches inflected forms.",
+            "title": "Stemmed",
+            "type": "boolean"
           },
           "topic": {
             "anyOf": [
@@ -468,29 +571,17 @@
               }
             ],
             "default": null,
+            "description": "list, tree: files tagged with this topic.",
             "title": "Topic"
-          },
-          "view": {
-            "anyOf": [
-              {
-                "enum": [
-                  "files",
-                  "tree"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "View"
           }
         },
-        "title": "InputArgsSchema",
+        "required": [
+          "how"
+        ],
+        "title": "FilesBrowseInput",
         "type": "object"
       },
-      "name": "list_files"
+      "name": "files_browse"
     },
     {
       "annotations": {

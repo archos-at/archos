@@ -6,6 +6,7 @@ from langchain_core.messages import ToolMessage
 
 from agent.common import data_sources
 from agent.common.door_operations import DOOR_OPERATIONS
+from agent.common.door_operations import FILES_BROWSE_VALUES
 from agent.common.door_operations import as_handled
 from agent.common.door_operations import handle_of
 from agent.common.door_operations import operation_of
@@ -26,6 +27,7 @@ def test_an_operation_inside_a_door_call_resolves_to_the_handle_the_registries_k
     assert handle_of("call_operation", _door("project-get")["args"]) == "call_operation"
     assert {member.name for member in DOOR_OPERATIONS.values()} == {
         "knowledge_search",
+        "read_passage",
         "law_lookup",
         "look",
         "ifc_measure",
@@ -49,6 +51,58 @@ def test_a_door_search_is_a_retrieval_round_with_the_searchs_own_signature() -> 
     assert as_handled(call)["args"] == {"query": "Fluchtweg"}
     assert fetch_signature(call) == fetch_signature({"name": "knowledge_search", "args": {"query": "Fluchtweg"}})
     assert not is_search_call(_door("project-get"))
+
+
+@pytest.mark.parametrize(("how", "handle"), [("list", "ls"), ("glob", "glob"), ("grep", "grep"), ("read", "read_file")])
+def test_a_files_browse_call_resolves_by_its_value_to_the_verb_of_the_estate(how: str, handle: str) -> None:
+    call = _door("files-browse", projectId="p1", how=how, path="/project/Brandschutz.pdf.md", pattern="Sprinkler")
+    assert handle_of("call_operation", call["args"]) == handle
+    assert "how" not in as_handled(call)["args"] and "projectId" not in as_handled(call)["args"]
+    assert is_search_call(call)
+    assert data_sources.source_id_for_call("call_operation", call["args"]) == "knowledge_layer"
+
+
+def test_a_files_browse_read_takes_the_path_as_the_file_path_of_read_file() -> None:
+    call = _door("files-browse", how="read", path="/project/a.pdf.md", pages="3")
+    handled = as_handled(call)
+    assert (handled["name"], handled["args"]) == ("read_file", {"file_path": "/project/a.pdf.md", "pages": "3"})
+
+
+@pytest.mark.parametrize(
+    ("given", "handled"),
+    [
+        (
+            {"how": "tree", "path": "/project/Einreichung", "depth": 3},
+            {"folder": "/project/Einreichung", "view": "tree", "depth": 3},
+        ),
+        (
+            {"how": "revisions", "path": "/project/Pläne/EP-01.pdf.md"},
+            {"revisions_of": "EP-01.pdf", "folder": "/project/Pläne"},
+        ),
+        (
+            {"how": "revisions", "path": "EP-01.pdf", "compare_to": "previous"},
+            {"revisions_of": "EP-01.pdf", "compare_to": "previous"},
+        ),
+        ({"how": "list", "shelf": "personal", "sort": "newest"}, {"shelf": "personal", "sort": "newest"}),
+        ({"how": "list", "path": "Einreichung"}, {"folder": "Einreichung"}),
+    ],
+)
+def test_a_tree_the_revisions_or_a_narrowed_list_is_the_file_listing(given: dict, handled: dict) -> None:
+    call = _door("files-browse", projectId="p1", **given)
+    assert as_handled(call) == {**call, "name": "list_files", "args": handled}
+    assert is_search_call(call)
+    assert data_sources.source_id_for_call("call_operation", call["args"]) == "knowledge_layer"
+
+
+def test_a_plain_list_of_a_mount_path_stays_the_estate_listing() -> None:
+    assert handle_of("call_operation", _door("files-browse", how="list", path="/project/")["args"]) == "ls"
+    assert handle_of("call_operation", _door("files-browse", how="list", depth=2)["args"]) == "ls"
+
+
+def test_a_files_browse_call_without_a_known_value_is_no_read_of_the_estate() -> None:
+    call = _door("files-browse", how="sideways", path="/project/")
+    assert handle_of("call_operation", call["args"]) == "call_operation"
+    assert not is_search_call(call)
 
 
 def test_the_source_of_a_door_call_is_the_source_of_its_operation() -> None:
@@ -105,3 +159,10 @@ def test_every_door_read_keeps_its_status_step_and_corpus(operation: str) -> Non
     member = DOOR_OPERATIONS[operation]
     assert member.step is not None
     assert (member.corpus is None) or (member.status is None)
+
+
+@pytest.mark.parametrize("how", sorted(FILES_BROWSE_VALUES))
+def test_every_files_browse_value_keeps_its_step_and_corpus(how: str) -> None:
+    member = FILES_BROWSE_VALUES[how]
+    assert member.step is not None
+    assert member.corpus == "documents"

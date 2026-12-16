@@ -212,6 +212,38 @@ async def test_a_read_of_a_set_aside_result_or_the_history_never_reaches_the_cha
     ]
 
 
+@tool(description="Run an operation.")
+async def call_operation(name: str, input: dict) -> str:  # noqa: A002 - the door's own argument name
+    return "listed"
+
+
+async def test_a_files_browse_call_is_stepped_as_the_verb_it_runs_on_its_mount() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([call_operation]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    calls = [
+        {
+            "name": "call_operation",
+            "args": {"name": "files-browse", "input": {"how": "list", "path": "/office/"}},
+            "id": "c1",
+        },
+        {"name": "call_operation", "args": {"name": "project-get", "input": {}}, "id": "c2"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    started = {(body.step.tool, body.step.mount) for body in bodies if isinstance(body, StepStartedBody)}
+    assert started == {("ls", "office"), ("call_operation", None)}
+
+
 async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
     async def work() -> None:
         with turn_status.step_scope("deep"):

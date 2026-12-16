@@ -7,7 +7,8 @@
     "was ist neues": ["overview", "activity"],
     "what is new": ["overview", "activity"],
     "what s new": ["overview", "activity"],
-    "whats new": ["overview", "activity"]
+    "whats new": ["overview", "activity"],
+    "dokument lesen": ["read", "document", "file"]
   },
   "terms": {
     "schon": ["already"],
@@ -238,6 +239,11 @@
     "grundlage": ["base"],
     "rechtsgrundlage": ["base", "law"],
     "lesen": ["read"],
+    "liegen": ["stored"],
+    "liegt": ["stored"],
+    "seite": ["page"],
+    "wortlaut": ["wording"],
+    "namensmuster": ["name", "pattern"],
     "widerspruch": ["contradiction"],
     "widersprueche": ["contradiction"],
     "referenz": ["reference"],

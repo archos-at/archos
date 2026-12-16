@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search`, and their named tools are retired: our agent runs all six through `call_operation` like every client (no golden run, owner approved); `passage_read` stays native; the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search`, and their named tools are retired: our agent runs all six through `call_operation` like every client (no golden run, owner approved). Since ADR-0226 the estate reads are door reads too: `passage-read` and `files-browse` (which replaced `files-list`), so no row keeps a `native:` shortcut; the golden run on that move is not done.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -87,7 +87,7 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 12 | `discovery-call.ts:48-55` `turnOf` | agent-kind actor with a conversation | `turn` |
 | 13 | `discovery-call.ts:72-79` backend call | agent-kind actor forwards its signed turn; the door label picks `kind`; `audienceOf` picks the answer text | `turn` forwards; `credential` picks the kind; the answer argument goes (row 27) |
 | 14 | `discovery-call.ts:95-98` `pinnedToolRefusal` | the `agent` audience is refused a pinned operation by name | done (step 5): no operation is a named tool of our agent, and the door refuses nobody |
-| 15 | `discovery-call.ts:100-102` native refusal | agent-kind actor told to use its native tool | goes with the native copies (step 4) |
+| 15 | `discovery-call.ts:100-102` native refusal | agent-kind actor told to use its native tool | no row is native since ADR-0226; the refusal goes with the `shortcut` column |
 | 16 | `discovery-call.ts:200-201`, `discovery-results.ts:59-64`, `:133-139` `presented` | the `agent` audience keeps `structuredContent` past the 40,000-character text cap | one rule for every client ([Answers](#answers)), measured first (risk 4) |
 | 17 | `discovery-call.ts:204-208` `isOthersWorkRefusal` | agent-kind actor turns a `not-agent-own` 403 into a proposal | `confirm: 'card'` |
 | 18 | `discovery-call.ts:250-252` | the `agent` audience's write passes the write gate; others the read gate | any write on a call with a `turn` passes the write gate |
@@ -325,13 +325,17 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    no canvas presence), and a licensed copy's second reading (the licensed-text seam,
    below). Two looks of one turn sent at once can each read the same count; the door
    counts the later answer.
-   **`passage_read` stays native.** Our agent's counterpart of `passage-read`
-   is `read_file` over its mounted files, a different engine (the file
-   service's page text, paths, folder cards, versions) and one of its hottest
+   **`passage_read` stayed native until ADR-0226.** Our agent's counterpart of
+   `passage-read` was `read_file` over its mounted files, a different engine (the
+   file service's page text, paths, folder cards, versions) and one of its hottest
    reads. On dev, native `read_file` (Langfuse, about 100 calls, 2026-12-15 to
    16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
-   `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
-   read that is slower through the door without better answers does not move.
+   `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. ADR-0226
+   moved that engine to the door instead of keeping it ours: `files-browse` runs the
+   same `EstateBackend` for every agent, and `list_files`' folder cards, revisions
+   and filters as its `tree`, `revisions` and narrowed `list`; our agent's `passage-read` and
+   `files-browse` calls go through `call_operation`. The latency cost is not yet
+   measured on dev.
    **`knowledge_search` is built, and its named tool is retired.** `knowledge-search` says no shortcut; it was `shortcut: 'tool'`,
    `answersWithSources`, `answersWithRecords` and `licensedText: 'signed-turn'`;
    our agent's `knowledge_search` is the pinned tool of that operation, with its
@@ -373,8 +377,8 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    `common/door_operations.py` holds their status, step, source and write flag
    (`annotation-create` and `act: draft-file` count as project-state writes for
    steering), the `ops` function group and `workspace/pinned.py` are gone, and the
-   memory judge is configured on the `workspace` group. Only the two `native:`
-   rows (`passage-read`, `files-list`) keep a shortcut, with row 15.
+   memory judge is configured on the `workspace` group. Since ADR-0226 no row keeps a
+   `native:` shortcut; row 15's refusal has no row left to refuse.
 
 ## Risks to our agent's answers
 

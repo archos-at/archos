@@ -123,8 +123,6 @@ forbidden_modules = ["knowledge_layer"]
 allow_indirect_imports = true
 ignore_imports = [
   "agent.knowledge.licences -> knowledge_layer.estate",
-  "agent.core.register -> knowledge_layer.chat_binding",
-  "agent.core.register -> knowledge_layer.estate",
   "agent.knowledge.collection_pages -> knowledge_layer.chunk_positions",
   "agent.knowledge.collection_pages -> knowledge_layer.vector_store",
   "agent.knowledge.folder_cards.inputs -> knowledge_layer.browse",

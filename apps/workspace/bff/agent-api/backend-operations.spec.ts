@@ -88,7 +88,7 @@ describe('the operations', () => {
     expect(BACKEND_OPERATIONS.map((op) => op.name)).toEqual([
       'knowledge-search',
       'passage-read',
-      'files-list',
+      'files-browse',
       'document-look',
       'ifc-measure',
       'drawing-measure',
@@ -150,7 +150,7 @@ describe('the operations', () => {
       } else {
         expect(op.needsProject).toBe(true)
         expect(Object.keys(schema.properties ?? {})[0]).toBe('projectId')
-        if (op.projectOptionalForBase || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
+        if (op.projectOptional || op.projectOptionalForBase || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
         else expect(schema.required?.[0]).toBe('projectId')
       }
     }
@@ -161,12 +161,11 @@ describe('the operations', () => {
       BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { enum?: string[] }>
     expect(properties('knowledge-search').shelf?.enum).toBeUndefined()
     expect(properties('knowledge-search').match?.enum).toEqual(['meaning', 'exact', 'regex'])
-    expect(properties('files-list').shelf?.enum).toBeUndefined()
   })
 })
 
 describe('the reads a base-corpus hit leads to take the shelf word', () => {
-  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s reads the shared corpus with shelf base and no project, and says what it needs without one', async (name) => {
+  it.each(['knowledge-search', 'passage-read'])('%s reads the shared corpus with shelf base and no project, and says what it needs without one', async (name) => {
     backendAnswers(200, { tool: 'x', result: 'x' })
     const base = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2', shelf: 'base' }, session, { kind: 'external' })
     expect(base.status).not.toBe(400)
@@ -177,7 +176,7 @@ describe('the reads a base-corpus hit leads to take the shelf word', () => {
     expect(said).toContain('project-list')
   })
 
-  it.each(['knowledge-search', 'passage-read', 'files-list'])('%s describes shelf with the same choices', (name) => {
+  it.each(['knowledge-search', 'passage-read'])('%s describes shelf with the same choices', (name) => {
     const shelf = (BACKEND_OPERATIONS.find((op) => op.name === name)?.inputSchema.properties as Record<string, { description: string }>).shelf
     expect(shelf.description).toContain('office_shelf')
     expect(shelf.description).toContain('personal')

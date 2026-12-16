@@ -232,7 +232,7 @@ declare(
     ToolDeclaration(
         name="list_files",
         nat_type="list_files",
-        chat=True,
+        chat=False,
         evidence=Source(source="knowledge_layer"),
         corpus="documents",
         status=None,
@@ -274,38 +274,73 @@ async def list_files(config: ListFilesConfig, _builder: Builder):
         view: Literal["files", "tree"] | None = None,
         depth: int | str | None = None,
     ) -> str:
-        outcome = ActionOutcome()
-        row = ActionRow(
-            "list",
-            target=(revisions_of or "").strip() or (folder or "").strip().strip("/"),
-            query=name_contains,
+        return await listing(
+            search_config,
+            folder=folder,
+            name_contains=name_contains,
+            doc_class=doc_class,
+            added_since=added_since,
             shelf=shelf,
+            sort=sort,
+            offset=offset,
+            limit=limit,
+            topic=topic,
+            revisions_of=revisions_of,
+            compare_to=compare_to,
+            view=view,
+            depth=depth,
         )
-        try:
-            result = await _list_body(
-                search_config,
-                outcome,
-                folder,
-                name_contains,
-                doc_class,
-                added_since,
-                shelf,
-                sort,
-                offset,
-                limit,
-                topic,
-                revisions_of,
-                compare_to,
-                view,
-                depth,
-            )
-        except BaseException:
-            row.finish("error")
-            raise
-        outcome.settle(row, default="ok" if outcome.completed else "error", target=outcome.target)
-        return result
 
     yield FunctionInfo.from_fn(_list, description=_LIST_FILES_DESCRIPTION)
+
+
+async def listing(
+    search_config: Any,
+    *,
+    folder: str | None = None,
+    name_contains: str | None = None,
+    doc_class: str | None = None,
+    added_since: str | None = None,
+    shelf: str | None = None,
+    sort: str | None = None,
+    offset: int | str | None = None,
+    limit: int | str | None = None,
+    topic: str | None = None,
+    revisions_of: str | None = None,
+    compare_to: str | None = None,
+    view: Literal["files", "tree"] | None = None,
+    depth: int | str | None = None,
+) -> str:
+    outcome = ActionOutcome()
+    row = ActionRow(
+        "list",
+        target=(revisions_of or "").strip() or (folder or "").strip().strip("/"),
+        query=name_contains,
+        shelf=shelf,
+    )
+    try:
+        result = await _list_body(
+            search_config,
+            outcome,
+            folder,
+            name_contains,
+            doc_class,
+            added_since,
+            shelf,
+            sort,
+            offset,
+            limit,
+            topic,
+            revisions_of,
+            compare_to,
+            view,
+            depth,
+        )
+    except BaseException:
+        row.finish("error")
+        raise
+    outcome.settle(row, default="ok" if outcome.completed else "error", target=outcome.target)
+    return result
 
 
 async def _list_body(

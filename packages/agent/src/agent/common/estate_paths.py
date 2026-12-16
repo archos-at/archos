@@ -21,7 +21,11 @@ MOUNT_ROOTS: dict[Mount, str] = {
     "skills": "/skills/",
 }
 
+OFFICE_ROOTS: tuple[str, ...] = tuple(MOUNT_ROOTS[mount] for mount in ESTATE_MOUNTS)
+
 LEGACY_DRAFT_ROOT = "/entwuerfe/"
+
+CONTEXT_ROOT = "/context/"
 
 AgentFileMount = Literal["results", "history"]
 
@@ -148,13 +152,6 @@ def call_mount(tool: str, args: Any) -> Mount | AgentFileMount | Literal["estate
         return own
     mount = mount_of_path(path)
     return mount if mount is not None else "estate"
-
-
-ESTATE_VERBS = frozenset({"ls", "glob", "grep", "read_file"})
-
-
-def reads_the_estate(tool_names: Any) -> bool:
-    return ESTATE_VERBS <= frozenset(tool_names)
 
 
 def reaches_agent_files_only(tool: str, args: Any) -> bool:

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from agent.common.estate_paths import estate_path
-from agent.common.estate_paths import reads_the_estate
 from agent.common.page_region_words import percent
 from agent.common.page_region_words import where_on_the_page_en
 from agent.common.source_kinds import SHELF_QUALIFIERS
@@ -43,7 +42,7 @@ def shelf_label(shelf: str | None) -> str | None:
 def focus_file_path(state: Any, tool_names: Sequence[str]) -> str | None:
     file_name = getattr(state, "focus_file_name", None)
     shelf = getattr(state, "focus_shelf", None)
-    if not file_name or not shelf or not reads_the_estate(tool_names):
+    if not file_name or not shelf or DOOR_TOOL not in tool_names:
         return None
     parsed = parse_shelf(shelf)
     return estate_path(parsed if parsed is not None else shelf, None, file_name)

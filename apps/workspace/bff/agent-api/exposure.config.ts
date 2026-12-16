@@ -13,7 +13,6 @@ import {
   MEMORY,
   PERSONAL_MEMORY,
   PROPOSAL_CREATE,
-  NATIVE_READ,
   DOOR_READ,
   DOOR_READ_WITH_LICENSED_TEXT,
   OFFERED,
@@ -508,8 +507,8 @@ export const EXPOSURE = {
   ...PLATFORM_SKILL_EXPOSURE,
 
   'knowledge-search': { licensedText: 'signed-turn', reason: DOOR_READ_WITH_LICENSED_TEXT },
-  'passage-read': { shortcut: 'native:read_file', reason: NATIVE_READ },
-  'files-list': { shortcut: 'native:list_files', reason: NATIVE_READ },
+  'passage-read': { licensedText: 'signed-turn', reason: DOOR_READ_WITH_LICENSED_TEXT },
+  'files-browse': { licensedText: 'signed-turn', reason: DOOR_READ_WITH_LICENSED_TEXT },
   'document-look': { reason: DOOR_READ },
   'ifc-measure': { reason: DOOR_READ },
   'dxf-measure': { reason: DOOR_READ },

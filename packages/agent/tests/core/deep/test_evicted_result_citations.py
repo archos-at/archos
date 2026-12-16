@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 from agent_testing.deep_chat import turn_context
 from agent_testing.deep_turn import KB_PASSAGE
@@ -10,7 +8,6 @@ from agent_testing.deep_turn import run_deep_turn
 from agent_testing.deep_turn import tool_call
 from deepagents.backends.filesystem import FilesystemBackend
 from deepagents.middleware.filesystem import FilesystemMiddleware
-from knowledge_layer.estate import EstateBackend
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
@@ -102,9 +99,8 @@ SEARCH_CALL = "call_xI9wRB0L9EiFZScJCShIpxR6"
 
 
 @pytest.mark.asyncio
-async def test_the_path_an_eviction_names_reads_back_in_parts_beside_the_estate():
-    estate = EstateBackend(SimpleNamespace())
-    middleware = chat_filesystem(chat_backend(InMemoryStore(), estate), estate, evict_tokens=200)
+async def test_the_path_an_eviction_names_reads_back_in_parts_from_the_chats_own_files():
+    middleware = chat_filesystem(chat_backend(InMemoryStore()), evict_tokens=200)
     named = f"/large_tool_results/{SEARCH_CALL}"
     script = [
         tool_call("knowledge_search", {"query": "Treppe"}, SEARCH_CALL),

@@ -52,7 +52,6 @@ export const DOOR_READ_WITH_LICENSED_TEXT =
   '. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision ' +
   'that allows it, under the same quote cap; every other call gets the withheld note'
 
-export const NATIVE_READ = 'The agent reads with this native tool itself; the door offers it to outside agents'
 export const MEMORY =
   'The agent keeps a note directly, as the person and with their permission: the person asked it to remember, or the turn established it, ' +
   'and a proposal would lose it; the route records the conversation it came from and keeps a restricted one in its project'

@@ -10,7 +10,7 @@ import { expectGenerated } from '@/test-utils/generated-file'
 
 import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
-import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
+import { BACKEND_OPERATIONS } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
 import { agentWritesOf, exposureOf, isRouteOfferedTo, rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
@@ -27,7 +27,6 @@ const IN_PRODUCT_ACTOR = 'piloti' as const
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
 const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
-const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup', 'ifc-measure', 'dxf-measure', 'drawing-measure', 'document-look', 'knowledge-search'])
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure
@@ -156,21 +155,17 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a native tool by its bound name or an operation by its own, and gives each read tool its own', () => {
+  it('names a native tool by its bound name or an operation by its own', () => {
     for (const [name, exposure] of Object.entries(entries)) {
       if (exposure.shortcut) expect(exposure.shortcut, name).toMatch(NATIVE)
     }
-    for (const op of BACKEND_OPERATIONS.filter((op) => !MOVED_TO_THE_DOOR.has(op.name))) {
-      expect(entry(op.name).shortcut, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
-    }
   })
 
-  it('offers a backend read that moved through the door (one-client step 4) to our agent like any client: found by search, run by call-operation, no named tool', () => {
-    for (const name of MOVED_TO_THE_DOOR) {
-      const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
-      expect(entry(name).shortcut, name).toBeUndefined()
-      expect(rowOfferedTo('turn', entry(name)), name).toBe(true)
-      expect(Boolean(op?.answersWithSources || op?.answersWithRecords), name).toBe(true)
+  it('offers every backend read to our agent like any client (one-client step 4): found by search, run by call-operation, no named tool', () => {
+    for (const op of BACKEND_OPERATIONS) {
+      expect(entry(op.name).shortcut, op.name).toBeUndefined()
+      expect(rowOfferedTo('turn', entry(op.name)), op.name).toBe(true)
+      expect(Boolean(op.answersWithSources || op.answersWithRecords), op.name).toBe(true)
     }
   })
 

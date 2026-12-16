@@ -239,6 +239,10 @@ functions:
     _type: list_files
     knowledge_search: knowledge_search
 
+  files_browse:
+    _type: files_browse
+    knowledge_search: knowledge_search
+
   emit_card:
     _type: emit_card
 
@@ -275,7 +279,6 @@ functions:
   shallow_research_agent:
     _type: research_agent
     llm: research_llm
-    filesystem: knowledge_search
     verbose: true
     max_input_tokens_per_turn: 600000
     max_tool_calls_per_turn: 120

@@ -34,6 +34,7 @@ import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
 import {
   callDecision,
+  backendInputOf,
   findVisibleBackendOperation,
   findCallableOperation,
   findVisibleOperation,
@@ -202,7 +203,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   const found = findCallableOperation(ctx.principal, name)
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
-    if (backend) return runBackendOperation(ctx, backend, isRecord(given) ? { ...given } : {})
+    if (backend) return runBackendOperation(ctx, backend, backendInputOf(name, isRecord(given) ? { ...given } : {}))
     const refusal = unknownOperation(ctx, name)
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
@@ -397,7 +398,7 @@ export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<C
   if (backend) {
     const flat = backendCallInput.safeParse(args)
     if (!flat.success) return Promise.resolve(failure(`call-operation needs { name, input } with ${backend.name}'s arguments.`))
-    return runBackendOperation(ctx, backend, flat.data.input ?? {})
+    return runBackendOperation(ctx, backend, backendInputOf(backendName ?? backend.name, flat.data.input ?? {}))
   }
   if (backendName && !findCallableOperation(ctx.principal, backendName)) {
     return runOperation(ctx, backendName, {})

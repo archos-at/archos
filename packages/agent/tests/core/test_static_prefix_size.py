@@ -7,8 +7,10 @@ import pytest
 import tiktoken
 from agent_testing.tool_payloads import built_tools
 
+from agent.common.door_operations import WORKSPACE_CALL
 from agent.common.prompt_store import PromptStore
 from agent.common.tool_declaration import chat_tool_refs
+from agent.common.tool_declaration import model_tool_name
 from agent.core.deep.middleware import prompt as prompt_module
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
@@ -16,6 +18,7 @@ from agent.tools.execute.turn_scope import EXECUTE
 
 SYSTEM_CEILING = 4_000
 TOOLS_CEILING = 20_000
+DOOR_TOOLS = {"search_operations", WORKSPACE_CALL}
 
 _ENCODING = tiktoken.get_encoding("o200k_base")
 
@@ -58,5 +61,5 @@ def test_the_tools_stay_under_their_ceiling(chat_tools):
     built = built_tools()
     for name, tokens in sorted(chat_tools.items(), key=lambda item: -item[1]):
         print(f"  {name}: {tokens} (description {_tokens(built[name][0])})")
-    assert len(chat_tools) >= 12, "the configured tool list did not resolve"
+    assert DOOR_TOOLS <= {model_tool_name(name) for name in chat_tools}, "the configured tool list did not resolve"
     assert total <= TOOLS_CEILING

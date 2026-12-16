@@ -563,7 +563,7 @@ the agent for what it cannot get elsewhere. The office door offers
   writes, and access administration behind the `access` guard;
 - **the agent's domain knowledge**: the legal corpus (`knowledge-search`,
   `passage-read`, `law-lookup`), BIM/IFC analysis of the office's models
-  (`ifc-*`, `bim-*`), `files-list`, and the domain features that make an office
+  (`ifc-*`, `bim-*`), `files-browse` (list, tree, find, grep and read the office's documents by path, and a document's revisions), and the domain features that make an office
   artifact (`project-summary-generate`, `project-consistency-check`,
   `project-experience-extract`);
 - **the agent itself**: `agent-ask-create`, `agent-ask-get`, `agent-ask-cancel`.
@@ -723,7 +723,7 @@ the OpenAPI document.
 |---|---|
 | `needs.turn` | absent for every client; `'never'`: no turn credential (an ask, the recursion lock; a decision on a proposal, since a card cannot decide a card); `'only'`: a turn credential alone (a turn's own proposal, `proposal-create`; the intake job's reads and writes, which it sends on a turn envelope with its job id until a job credential exists) |
 | `office` | `false`: on no office door for any client (held mail's text and bytes, the fraud report, an app-only tool) |
-| `shortcut` | `'native:<tool>'` (two rows, `passage-read` and `files-list`): our agent's client does the job with that tool, so the door hides the operation from a turn until the tool reads through the door (one-client step 5). No row pins an operation as a named tool any more: every other operation, the canvas and filing writes and the other-project reads included, is found by `search-operations` and run by `call-operation` |
+| `shortcut` | `'native:<tool>'`: our agent's client would do the job with that tool, so the door would hide the operation from a turn. No row sets it any more (ADR-0226): every operation, `passage-read` and `files-browse` included, is found by `search-operations` and run by `call-operation` |
 | `agentWrites` | how a turn's write runs: `'propose'` (the default) or `'direct'`, with the `reason` |
 | `platform` | platform staff on the platform door (ADR-0126): `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142): `true` on an app-only tool (`catalog/app-views.ts`), with `office: false`: a card's button, listed with `_meta.ui.visibility: ["app"]` |
@@ -765,7 +765,7 @@ step-up scope), which no file can know; its entry states the ceiling.
 2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy) and the
    workspace eval's catalog (what the agent sees).
 3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
-   every `native:<tool>` is a tool the agent has or an operation on its door.
+   no row holds an operation back for a `native:<tool>` of our agent (ADR-0226).
 4. A change to what a turn is offered changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
@@ -776,8 +776,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 | Column | Count |
 |---|---|
 | `external: true` | 384 |
-| `agent: true` | 362 |
-| `agent: 'native:…'` | 2 |
+| `agent: true` | 364 |
+| `agent: 'native:…'` | 0 |
 | `agent: false` | 181 |
 | `turn: 'never'` / `turn: 'only'` | 8 / 4 |
 | `agentWrites: 'direct'` | 16 |
@@ -785,10 +785,10 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 26 (and 4 that only a turn sees), each for a property
-of the call: 16 sensitive rows (the grant), 8 `turn: 'never'`, and 2 `native:` shortcuts (`passage-read`,
-`files-list`), which go with one-client step 4. No operation is a named tool of our agent any more: the
-measuring reads, `document-look`, `knowledge-search`, `law-lookup`, `bim-model-query`, `cross-project-search`,
+A person's token and a turn see the same office rows except 24 (and 4 that only a turn sees), each for a property
+of the call: 16 sensitive rows (the grant) and 8 `turn: 'never'`. No operation is a named tool of our agent any
+more: the measuring reads, `document-look`, `knowledge-search`, `passage-read`, `files-browse`, `law-lookup`,
+`bim-model-query`, `cross-project-search`,
 `project-get` `view: brief`, `annotation-create` and `conversation-message-change` `act: draft-file` are found by
 `search_operations` and run by `call_operation` like for every client. Our agent's client keeps their status, step,
 corpus, source and whether they write by the operation inside the call (`common/door_operations.py`, one table), and
@@ -796,7 +796,6 @@ refuses a call to a source the person switched off in `run_call`.
 
 | The agent uses | Instead of |
 |---|---|
-| `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
@@ -968,7 +967,10 @@ searches with the retrieval the agent uses. Our own agent reads the law the same
 way: it calls the door's `law-lookup` through `call_operation` (one-client step 4); the
 native `law_lookup` is now only the engine that endpoint runs. The measuring reads do
 the same: it calls `ifc-measure`, `dxf-measure` and `drawing-measure`, and the native
-tools are the engines behind the endpoint.
+tools are the engines behind the endpoint. The office's documents too: `passage-read`
+and `files-browse` (which replaced `list_files`' `files-list` and keeps its folder cards,
+revisions and filters as `how: "tree"`, `"revisions"` and a narrowed `"list"`, and serves the
+`ls`, `glob`, `grep` and `read_file` our agent used to hold over the estate, ADR-0226).
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -1318,7 +1320,7 @@ required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
 (`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
 form and `shelf` reach the same route with the same input. The old fields keep
 answering, but `describe-operation` and the descriptions name only `shelf`; a call
-that names two different shelves is refused. `knowledge-search`, `passage-read` and `files-list`
+that names two different shelves is refused. `knowledge-search` and `passage-read`
 (backend operations flagged `shelfWord`) take it too: a project id becomes
 `shelf: project` with that `projectId` before the call leaves the BFF
 (`shelfWordOfSearch`), and `shelf: base` reads the shared building-law corpus
@@ -1572,7 +1574,7 @@ pins no origin gets no `url` at all, rather than a path an agent cannot open. It
 own field, not the route's: the UI navigates with its own relative paths and reads no `url` from
 these routes, so ADR-0131's "fix the route" does not apply. A per-operation declaration rather
 than guessing from the shape, because `{ id }` is a project in one answer and a document in the
-next. The backend operations (`files-list`, `knowledge-search`) carry no links yet.
+next. The backend operations (`files-browse`, `knowledge-search`) carry no links yet.
 
 ### The AI mark on a generated answer
 
@@ -1847,11 +1849,12 @@ What the agent knows before its first call, and how it reports
   in the catalog's words; search (which carries the schema of a clear match),
   then call; a record is named, never cited; files and memory have their own
   native doors.
-- **Native tools first.** What the agent does with a tool of its own (memory,
-  searching documents, querying the model, tasks, canvas marks, the read tools)
-  is hidden from its door by the exposure config (`native:<tool>`), so the model
-  never weighs two tools for one job. Naming such an operation anyway answers
-  „do this with your own tool `<tool>`“ (`nativeToolRefusal`).
+- **One way to each job.** The agent holds no tool of its own for a job an
+  operation does: the reads, the office's documents included (`files-browse`,
+  ADR-0226), are door operations, so the model never weighs two tools for one
+  job. The exposure config's `native:<tool>` would hide an operation for such a
+  tool, and naming it would answer „do this with your own tool `<tool>`“
+  (`nativeToolRefusal`); no row sets it.
 - **The work report** (`kind: work`): an operations turn ends with what it
   proposed (with the proposal ids), what is blocked and on whom, and what is
   next, drawn after the prose.

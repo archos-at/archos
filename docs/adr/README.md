@@ -295,6 +295,7 @@ Consequences, where a reader looks for them.
 | [0223](0223-every-route-method-is-one-variant-of-one-agent-operation.md) | Every route method is one variant of one agent operation | Accepted |
 | [0224](0224-retire-the-doors-tools-mode.md) | Retire the door's tools mode; its instructions carry a generated list of what an agent can work on | Accepted |
 | [0225](0225-our-agent-is-one-client-of-the-door.md) | Our agent is one client of the door: every call is answered by what it carries, never by which agent makes it | Accepted |
+| [0226](0226-the-estate-is-read-at-the-door.md) | The office's documents are read at the door: `files-browse` lists, finds, greps and reads them for every agent | Accepted |
 
 > Note: 0027, 0039, 0044 and 0047 were each independently used twice, every
 > time because two people read the next number off this index instead of off

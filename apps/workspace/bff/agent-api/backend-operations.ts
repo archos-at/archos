@@ -14,11 +14,12 @@ import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
-import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
+import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
+import { withProjectId } from './backend-project-id'
 import { backendRefusal, refusal } from './backend-refusal'
 import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
@@ -44,6 +45,7 @@ export interface BackendOperation {
   readonly inputSchema: JsonSchemaObject
   readonly annotations: BackendAnnotations
   readonly needsProject: boolean
+  readonly projectOptional?: true
   readonly projectOptionalForBase?: true
   readonly projectOptionalWith?: string
   readonly shelfWord?: true
@@ -71,6 +73,7 @@ interface Entry {
   readonly summary: string
   readonly description: string
   readonly needsProject: boolean
+  readonly projectOptional?: true
   readonly projectOptionalForBase?: true
   readonly projectOptionalWith?: string
   readonly shelfWord?: true
@@ -148,8 +151,8 @@ const ENTRIES = [
       'reaches, and names those it left out. `pages` (a range such as `4-6`, at most 30 pages) ' +
       'returns those pages in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that ' +
       'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. With the page count from ' +
-      'files-list, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
-      '`document` exactly as files-list or a previous hit printed it (a file name or a display title; a title with an edition ' +
+      'files-browse, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
+      '`document` exactly as files-browse or a previous hit printed it (a file name or a display title; a title with an edition ' +
       'also answers to the work’s name alone, and a name that two works share is refused with each candidate). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
       'Returns passages in document order, each with its ' +
@@ -162,29 +165,48 @@ const ENTRIES = [
     projectOptionalForBase: true,
     shelfWord: true,
     answersWithSources: true,
+    answersWithRecords: true,
   },
   {
-    name: 'files-list',
-    tool: 'list_files',
-    domain: 'knowledge',
-    summary: 'Browse the project’s and the office’s files by folder, name, type and date',
+    name: 'files-browse',
+    tool: 'files_browse',
+    domain: 'documents',
+    summary:
+      'Read pages of the documents stored in the project and the office as files by path: browse folders and revisions, find files by name pattern, grep wording across documents',
     description:
-      'Browse the person’s own files as the Files pane shows them: which files exist, in which folder, of which document type, ' +
-      'uploaded when. A deterministic, paged listing. Call it when the question is which files there are, not what they say, and ' +
-      'first when you need an exact file name for passage-read or knowledge-search. No arguments: every file on the project, the ' +
-      'office shelf and the conversation’s own files, by folder, after an overview of the top-level folders. Narrow with `folder`, ' +
-      '`name_contains` (words that must all appear in the name or title), `doc_class`, `added_since` (YYYY-MM-DD), `sort: newest`, ' +
-      '`topic`, or `shelf` (a project id, `office_shelf`, `personal`, `session`, or `base` for the shared OIB corpus, which needs no project); page with `offset`. ' +
-      '`view: tree` (with `depth` 1 to 4, default 2) returns a card per folder instead of file lines: counts, document-type mix, pages, ' +
-      'dates and the current revision, under one heading per shelf when several are listed; use it for what is in a project or ' +
-      'folder and which revision is current. ' +
-      '`revisions_of` (a file name) lists that document’s revisions, newest first, with index or date, upload date and what ' +
-      'changed; add `compare_to` (another revision’s or other file’s name, or `previous`) for what changed page by page, tables row by row. Returns one line per ' +
-      'file: exact name, title, its shelf when several are listed, folder, document type, topics, revision mark, upload date and a one-line summary. An index, not a ' +
-      'source: never cite it or answer what a file says from its summary. Copy file names exactly.',
+      'Work through the office’s documents as files under mounts, the way a coding agent works through a repository: ' +
+      'list a folder, see its tree and a document’s revisions, find files by name, grep the wording inside documents, read a ' +
+      'document by its path. `/project/` holds ' +
+      'the project’s documents (pass `projectId`), `/office/` the office shelf, `/chat/` the files dropped into the ' +
+      'conversation and `/law/…` the shared building-law corpus; `how: "list"` with `path: "/"` shows the mounts there are. ' +
+      '`how` picks what it does. `list`: one folder (`path`), its subfolders with document counts and its files with pages, ' +
+      'document type, revision mark and date; `depth` 2 to 4 returns the tree below, each folder with its summary. `shelf`, ' +
+      '`name_contains` (words all in the name or title), `doc_class`, an upload date (YYYY-MM-DD), `topic` and `sort: "newest"` ' +
+      'narrow it to matching files across every shelf, `offset` and `limit` page them; `shelf: "base"` needs no project. ' +
+      '`tree`: a card per folder under `path` (`depth` 1 to 4, default 2) with counts, document-type mix, pages, dates and ' +
+      'the current revision, one heading per shelf, for what a project holds and which revision is current. `revisions`: ' +
+      'the revisions of one document (`path` or its file name), newest first, with index or date, upload date and what ' +
+      'changed; `compare_to` (another revision’s name, or `previous`) shows what changed page by page, tables row by row. ' +
+      'A listing is an index, never cited. `glob`: files by name, `pattern` with `*`, `**`, `?`, `[abc]` and `{a,b}`; case and umlaut spellings ' +
+      '(ä/ae) are folded; `path` limits it to a folder. `grep`: wording inside documents, for which files and pages hold a ' +
+      'word, a number, a name, a file number or a clause reference, and to prove it stands nowhere else. Literal by default, ' +
+      'with case, umlaut spellings, soft hyphens and words split at a line break folded; `mode: "regex"` takes a pattern in ' +
+      'Python syntax (case-insensitive), `stemmed: true` also matches inflected forms. `path` limits it to a folder or one ' +
+      'document, `glob` filters file names. `output_mode`: `files_with_matches` (default) gives each matching file with its ' +
+      'count and pages and how many files were searched, `content` the matching pages as citable passages with `context` ' +
+      'lines around each match, `count` the occurrences per file; `max_count` caps the matches. `read`: one document by its ' +
+      'path (its file name plus `.md`, or the bare name), `pages` ("3", "3-5", "3,7,11"; at most 30) or `clause` ("3.5.2", ' +
+      'a table’s caption); without either the first page and the outline. One citable passage per page, up to about 6k ' +
+      'tokens a call; `offset` and `limit` page a text file by lines. A path may end in `@v3` or `@<version id>` for that ' +
+      'version. A read or a `content` grep answers each passage with a Citation to quote verbatim, and ' +
+      '`structuredContent.sources` holds the same passages as records (citation, title, locus, page, version read). It matches ' +
+      'words, not meaning: a question worded differently from the documents is knowledge-search’s, and a document named ' +
+      'without its path is passage-read’s. Copy paths exactly as a listing printed them.',
     needsProject: true,
-    projectOptionalForBase: true,
+    projectOptional: true,
     shelfWord: true,
+    answersWithSources: true,
+    answersWithRecords: true,
   },
   {
     name: 'document-look',
@@ -379,30 +401,6 @@ function withoutPythonDocstring(schema: JsonSchemaObject): JsonSchemaObject {
   return rest as JsonSchemaObject
 }
 
-const PROJECT_ID_SCHEMA = {
-  type: 'string',
-  description:
-    'The project this call reads from, from project-list. The person must be able to chat in it.',
-} as const
-
-const OPTIONAL_PROJECT_ID_SCHEMA = {
-  type: 'string',
-  description:
-    'The project this call reads from, from project-list. The person must be able to chat in it. ' +
-    'Optional only with `shelf: "base"`, the shared building-law corpus, which belongs to no project.',
-} as const
-
-function withProjectId(schema: JsonSchemaObject, optional: boolean): JsonSchemaObject {
-  return {
-    ...schema,
-    properties: {
-      projectId: optional ? OPTIONAL_PROJECT_ID_SCHEMA : PROJECT_ID_SCHEMA,
-      ...schema.properties,
-    },
-    required: [...(optional ? [] : ['projectId']), ...(schema.required ?? [])],
-  }
-}
-
 const STATUS_ONLY_ARGUMENTS = ['conclusion']
 
 function withoutArguments(schema: JsonSchemaObject, dropped: ReadonlySet<string>): JsonSchemaObject {
@@ -430,11 +428,10 @@ function build(entry: Entry): BackendOperation {
     summary: entry.summary,
     description: entry.description,
     tool: entry.tool,
-    inputSchema: entry.needsProject
-      ? withProjectId(inputSchema, entry.projectOptionalForBase === true || entry.projectOptionalWith !== undefined)
-      : inputSchema,
+    inputSchema: entry.needsProject ? withProjectId(inputSchema, entry) : inputSchema,
     annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
     needsProject: entry.needsProject,
+    ...(entry.projectOptional ? { projectOptional: true as const } : {}),
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
     ...(entry.projectOptionalWith ? { projectOptionalWith: entry.projectOptionalWith } : {}),
     ...(entry.shelfWord ? { shelfWord: true as const } : {}),
@@ -451,9 +448,10 @@ function build(entry: Entry): BackendOperation {
 
 export const BACKEND_OPERATIONS: readonly BackendOperation[] = ENTRIES.map(build)
 
-export const AGENT_TOOL_FOR: Readonly<Record<string, string>> = { read_passage: 'read_file' }
-
-const OPERATION_NAMES: ToolNames = Object.fromEntries(ENTRIES.map((entry) => [entry.tool, entry.name]))
+const OPERATION_NAMES: ToolNames = {
+  ...Object.fromEntries(ENTRIES.map((entry) => [entry.tool, entry.name])),
+  ...FILES_BROWSE_NAMES,
+}
 
 export function doorText(
   op: Pick<BackendOperation, 'name'>,
@@ -538,7 +536,7 @@ export async function callBackendOperation(
   }
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
   const ownFile = op.projectOptionalWith !== undefined && typeof args[op.projectOptionalWith] === 'string' && args[op.projectOptionalWith] !== ''
-  if (op.needsProject && !projectId && !baseOnly && !ownFile) {
+  if (op.needsProject && !projectId && !op.projectOptional && !baseOnly && !ownFile) {
     return refusal(
       400,
       'project_required',

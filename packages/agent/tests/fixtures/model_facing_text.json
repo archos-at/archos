@@ -343,6 +343,287 @@
       "type": "object"
     }
   },
+  "backend_tool:files_browse": {
+    "description": "Browses the office's documents as files under mounts (/project/, /office/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
+    "schema": {
+      "properties": {
+        "added_since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: uploaded on or after YYYY-MM-DD.",
+          "title": "Added Since"
+        },
+        "clause": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: one Punkt of a structured document (\"3.5.2\", \"Tabelle 3\").",
+          "title": "Clause"
+        },
+        "compare_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "revisions: another revision's or file's name, or `previous`; returns what changed page by page, tables row by row.",
+          "title": "Compare To"
+        },
+        "context": {
+          "default": 0,
+          "description": "grep with `content`: lines around each match.",
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Context",
+          "type": "integer"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "maximum": 4,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: 2 to 4 returns the tree below the folder. tree: 1 to 4, default 2.",
+          "title": "Depth"
+        },
+        "doc_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: one document type.",
+          "title": "Doc Class"
+        },
+        "glob": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "grep: filters the file names searched.",
+          "title": "Glob"
+        },
+        "how": {
+          "description": "list a folder, tree its folders as cards, list a document's revisions, glob file names, grep wording, or read one document.",
+          "enum": [
+            "list",
+            "tree",
+            "revisions",
+            "glob",
+            "grep",
+            "read"
+          ],
+          "title": "How",
+          "type": "string"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: how many lines of a text file. list: how many files a page holds.",
+          "title": "Limit"
+        },
+        "max_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "grep: caps the matches returned.",
+          "title": "Max Count"
+        },
+        "mode": {
+          "default": "exact",
+          "description": "grep: `regex` takes a regular expression in Python syntax, case-insensitive.",
+          "enum": [
+            "exact",
+            "regex"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name_contains": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: words that must all appear in the file name or title.",
+          "title": "Name Contains"
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: the first line of a text file. list: how many files to skip.",
+          "title": "Offset"
+        },
+        "output_mode": {
+          "default": "files_with_matches",
+          "description": "grep: `files_with_matches` each file with its count and pages, `content` the matching pages as citable passages, `count` occurrences per file.",
+          "enum": [
+            "files_with_matches",
+            "content",
+            "count"
+          ],
+          "title": "Output Mode",
+          "type": "string"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: the pages to read (\"3\", \"3-5\", \"3,7,11\"; at most 30).",
+          "title": "Pages"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An absolute path: the folder to list or tree, the folder or document a glob or grep is limited to, the document to read or whose revisions to list (its file name plus `.md`, or the bare name). A read's path may end in `@v3` or `@<version id>`.",
+          "title": "Path"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "glob: a name pattern with `*`, `**`, `?`, `[abc]` and `{a,b}`. grep: the wording, literal unless `mode=\"regex\"`.",
+          "title": "Pattern"
+        },
+        "shelf": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree, revisions: one shelf (project, office_shelf, personal, session, base) instead of all.",
+          "title": "Shelf"
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: the order of the files.",
+          "title": "Sort"
+        },
+        "stemmed": {
+          "default": false,
+          "description": "grep: also matches inflected forms.",
+          "title": "Stemmed",
+          "type": "boolean"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: files tagged with this topic.",
+          "title": "Topic"
+        }
+      },
+      "required": [
+        "how"
+      ],
+      "title": "FilesBrowseInput",
+      "type": "object"
+    }
+  },
   "backend_tool:ifc_measure": {
     "description": "Reads the project's IFC model from its geometry, for what only the geometry tells: clear dimensions, distances, unpublished areas, spatial relations (which room a window opens into, which elements bound a room); what the export declares (counts, property values, published quantities, schedules, the rule catalogue) comes faster from bim-model-query. Use it for a number the file does not state, or as a second route to one it does.\n\nCall operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary (DIALEKT), and BLIND, the questions this file cannot answer. Storey and property names are copied verbatim from it; an invented name matches nothing and reads like an empty building.\n\noperation:\n  'briefing' — the file describing itself.\n  'find_elements' — GlobalIds by ifc_type, name_contains, storey or kind; the input of the others.\n  'element' — one element and the relations it actually has.\n  'relations' — one topological question (`relation`) about one element.\n  'measure' — one measure of one element or of a known set.\n  'survey' — one measure over a whole selection, each element named, with the spread; for plural questions ('wie hoch ist der Keller' means every room in it). The spread is the finding.\n  'element_profile' — every measure that applies to one element's IFC type; for an element that stood out, such as a survey's outlier.\n  'distance' — between axes, centroids or boxes of two elements: an Achsabstand, not a clear dimension.\n  'clearance' — the smallest surface-to-surface gap between two elements (lichte Weite); the clear width of one opening is 'measure' with clearWidth.\n  'storey_heights' — slab top to slab top per storey; the clear room height is measure clearHeight.\n  'overhang' — how far one element projects past another's facade plane.\n  'light_incidence' — the OIB 3 light prism over an opening's lower edge and the elements that reach into it, and how deep. A cut prism enlarges the required Lichteintrittsfläche; it does not ban the window. The host wall counts, since a deep reveal shades its own window; exclude it to look past it, and say so.\n  'fire' — OIB 2 geometry such as the escape level height; the Gebäudeklasse is a legal classification it does not make.\n  'envelope' — OIB 6 geometry of the whole building; a declared U-value is repeated, none is derived. Seconds.\n  'sun_position' — the sun's azimuth and altitude at `when`, from IfcSite's latitude and longitude; it says nothing about shading by neighbours.\n  'room_inventory' — rooms grouped by a use guessed from their names, always inferred: whether a room is an Aufenthaltsraum is a legal classification, not a geometric one.\n  'view' — a storey's floor plan cut at 1.2 m, as an image you see (about 6 s).\n  'draw' — the same floor plan as an SVG file for the person (about 5 s); you do not see it.\n  'shopping_list' — the model's blind spots as a buildingSMART IDS 1.0 file the architect checks their export with; offer it when several answers came back undecidable or the person asks what to fix in the export.\n\nEvery value carries its provenance, and the result's summary line words it: 'declared' („laut Modell …“), 'computed' („gemessen: … (±Toleranz)“, the tolerance is part of the value) or 'inferred' („vermutlich …“ with the reasons, for a person to confirm). Quote that line; a computed number is never the model's statement. 'decidable: false' is not an error: this export cannot answer, so report a gap in the export and pass on 'missing.remedy' verbatim, which is what the architect changes in their CAD. A computed value that contradicts a declared one is a Widerspruch: give both and which the tool preferred. When the model cannot be resolved the tool says so: report that sentence, not an answer from general knowledge of buildings.\n\nQuote numbers as returned: no rounding, unit change or extrapolation. A dimension the tool can measure is measured, not derived from two others. A declared quantity, such as a storey's area, is read as declared and never summed from its rooms. A plan from 'view' or 'draw' is for seeing, never for reading a measurement off. 'briefing', 'find_elements' and 'element' are instant; the first geometric call or relation on a model takes seconds, later ones milliseconds.",
     "schema": {
@@ -835,196 +1116,6 @@
         "question"
       ],
       "title": "LawLookupInput",
-      "type": "object"
-    }
-  },
-  "backend_tool:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file of the project, the Bürobibliothek and the session, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project, office_shelf (the Bürobibliothek), session (the files uploaded to it), base (the OIB-Richtlinien) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`view=\"tree\"` (`depth=` 1-4, default 2) returns a card per folder instead of file lines: counts, Dokumentart mix, pages, dates, the current Fassung; filters apply, no paging. Over several shelves the cards are grouped under one heading per shelf.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
-    "schema": {
-      "properties": {
-        "added_since": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Added Since"
-        },
-        "compare_to": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Compare To"
-        },
-        "depth": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Depth"
-        },
-        "doc_class": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Doc Class"
-        },
-        "folder": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Folder"
-        },
-        "limit": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Limit"
-        },
-        "name_contains": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Name Contains"
-        },
-        "offset": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Offset"
-        },
-        "revisions_of": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Revisions Of"
-        },
-        "shelf": {
-          "anyOf": [
-            {
-              "enum": [
-                "project",
-                "office_shelf",
-                "session",
-                "base",
-                "personal"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Shelf"
-        },
-        "sort": {
-          "anyOf": [
-            {
-              "enum": [
-                "folder",
-                "name",
-                "newest"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sort"
-        },
-        "topic": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Topic"
-        },
-        "view": {
-          "anyOf": [
-            {
-              "enum": [
-                "files",
-                "tree"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "View"
-        }
-      },
-      "title": "InputArgsSchema",
       "type": "object"
     }
   },
@@ -11576,21 +11667,25 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:edit_file": {
+  "tool:chat.files.own:edit_file": {
     "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
     "schema": {
       "properties": {
         "file_path": {
+          "description": "Absolute path to the file to edit. Must be absolute, not relative.",
           "type": "string"
         },
         "new_string": {
+          "description": "The text to replace old_string with. Must be different from old_string.",
           "type": "string"
         },
         "old_string": {
+          "description": "The exact text to find and replace. Must be unique in the file unless replace_all is True.",
           "type": "string"
         },
         "replace_all": {
           "default": false,
+          "description": "If True, replace all occurrences of old_string. If False (default), old_string must be unique.",
           "type": "boolean"
         }
       },
@@ -11602,8 +11697,8 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
+  "tool:chat.files.own:glob": {
+    "description": "Finds your own files by name under `path`, one of /drafts/ (this conversation's drafts), /skills/ (procedures), /context/ (the project facts and standing notes), /large_tool_results/ (tool results too long to keep in the conversation) and /conversation_history/ (earlier turns of a long conversation). The office's documents (/project/, /office/, /chat/, /law/oib/) are not your own files: `call_operation` with `files-browse` lists, finds, greps and reads them.",
     "schema": {
       "properties": {
         "path": {
@@ -11615,9 +11710,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Base directory to search from. Defaults to the backend's default root."
         },
         "pattern": {
+          "description": "Glob pattern to match files (e.g., '*.py', '**/*.py', '/subdir/**/*.md'). A pattern without '/' matches the file name at any depth; a pattern containing '/' matches the search-root-relative path; a leading '/' anchors to the search root ('/*.py' matches only top-level files). Leading-dot names are excluded unless the pattern segment starts with '.', so prefer the bare form '*.py' over '**/*.py' -- '**' will not descend into dot-directories like '.github'.",
           "type": "string"
         }
       },
@@ -11627,21 +11724,10 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
+  "tool:chat.files.own:grep": {
+    "description": "Finds wording in your own files under `path`, one of /drafts/ (this conversation's drafts), /skills/ (procedures), /context/ (the project facts and standing notes), /large_tool_results/ (tool results too long to keep in the conversation) and /conversation_history/ (earlier turns of a long conversation). The office's documents (/project/, /office/, /chat/, /law/oib/) are not your own files: `call_operation` with `files-browse` lists, finds, greps and reads them.",
     "schema": {
       "properties": {
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "context": {
-          "default": 0,
-          "maximum": 3,
-          "minimum": 0,
-          "type": "integer"
-        },
         "glob": {
           "anyOf": [
             {
@@ -11651,7 +11737,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Glob pattern (NOT regex) limiting which files are searched (e.g. '*.py', '*.ts'). A pattern without '/' matches the file name at any depth; a pattern containing '/' matches the search-root-relative path (e.g. 'src/**/*.py'). This is an in-tool file filter, not a call to the separate glob tool. Brace expansion (e.g. '*.{ts,tsx}') is not supported on all backends; run a separate search per extension for reliable results."
         },
         "max_count": {
           "anyOf": [
@@ -11663,18 +11750,12 @@
               "type": "null"
             }
           ],
-          "default": null
-        },
-        "mode": {
-          "default": "exact",
-          "enum": [
-            "exact",
-            "regex"
-          ],
-          "type": "string"
+          "default": null,
+          "description": "Optional cap on the total number of matches returned across all files. Leave unset to use the configured default. When the cap is hit, results are truncated and a note says so; narrow the pattern or path to see the rest."
         },
         "output_mode": {
           "default": "files_with_matches",
+          "description": "Shape of the returned text. 'files_with_matches' (default): newline-separated matching file paths. 'content': matching lines grouped by file under a '<path>:' header, each line indented and formatted '<line_number>: <line text>' (only the matched line, no surrounding context). 'count': one '<path>: <match_count>' line per file.",
           "enum": [
             "files_with_matches",
             "content",
@@ -11691,14 +11772,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Directory to search in. Defaults to current working directory."
         },
         "pattern": {
+          "description": "Text pattern to search for (literal string, not regex).",
           "type": "string"
-        },
-        "stemmed": {
-          "default": false,
-          "type": "boolean"
         }
       },
       "required": [
@@ -11707,17 +11786,12 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
+  "tool:chat.files.own:ls": {
+    "description": "Lists one of your own folders: /drafts/ (this conversation's drafts), /skills/ (procedures), /context/ (the project facts and standing notes), /large_tool_results/ (tool results too long to keep in the conversation) and /conversation_history/ (earlier turns of a long conversation); `ls(\"/\")` lists them. The office's documents (/project/, /office/, /chat/, /law/oib/) are not your own files: `call_operation` with `files-browse` lists, finds, greps and reads them.",
     "schema": {
       "properties": {
-        "depth": {
-          "default": 1,
-          "maximum": 4,
-          "minimum": 1,
-          "type": "integer"
-        },
         "path": {
+          "description": "Absolute path to the directory to list. Must be absolute, not relative.",
           "type": "string"
         }
       },
@@ -11727,50 +11801,23 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
+  "tool:chat.files.own:read_file": {
+    "description": "Reads one of your own files: a draft under /drafts/, a context file, an offloaded result, an earlier turn, or a skill's instructions: the `SKILL.md` at a path the Skills section lists, under `/skills/`. Pass `limit=1000` so the whole method arrives in one read. A file the skill links beside it is at `/skills/<name>/<path>`. The output starts with a header line `@@ lines … @@` that belongs to the display and not to the file; the lines below it are the file verbatim, so `old_string` for edit_file comes from them. A draft is what the answer wrote, never evidence. The office's documents (/project/, /office/, /chat/, /law/oib/) are not your own files: `call_operation` with `files-browse` lists, finds, greps and reads them.",
     "schema": {
       "properties": {
-        "clause": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
         "file_path": {
+          "description": "Absolute path to the file to read. Must be absolute, not relative.",
           "type": "string"
         },
         "limit": {
           "default": 100,
+          "description": "Maximum number of lines to read. Use for pagination of large files.",
           "type": "integer"
         },
         "offset": {
           "default": 0,
+          "description": "Line number to start reading from (0-indexed). Use for pagination of large files.",
           "type": "integer"
-        },
-        "pages": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         }
       },
       "required": [
@@ -11779,595 +11826,22 @@
       "type": "object"
     }
   },
-  "tool:chat.files.estate+drafts+skills:write_file": {
+  "tool:chat.files.own:write_file": {
     "description": "Writes a draft as Markdown at `/drafts/<name>.md` (short, lowercase, hyphens). For a commissioned document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The person sees a draft only once present_draft shows it. A draft is written once: an existing path is refused, and edit_file changes it. Only /drafts/ is writable.",
     "schema": {
       "properties": {
         "content": {
+          "description": "The text content to write to the file. This parameter is required.",
           "type": "string"
         },
         "file_path": {
+          "description": "Absolute path where the file should be written. Must be absolute, not relative.",
           "type": "string"
         }
       },
       "required": [
         "file_path",
         "content"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:edit_file": {
-    "description": "Changes part of a draft: replaces `old_string`, which must occur exactly once (or pass `replace_all=true`), with `new_string`. Copy `old_string` verbatim from read_file's output below its `@@ … @@` header, anchored on a heading and covering the whole paragraph you change. Only /drafts/ is editable.",
-    "schema": {
-      "properties": {
-        "file_path": {
-          "type": "string"
-        },
-        "new_string": {
-          "type": "string"
-        },
-        "old_string": {
-          "type": "string"
-        },
-        "replace_all": {
-          "default": false,
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "file_path",
-        "old_string",
-        "new_string"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
-    "schema": {
-      "properties": {
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
-    "schema": {
-      "properties": {
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "context": {
-          "default": 0,
-          "maximum": 3,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "glob": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "max_count": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "mode": {
-          "default": "exact",
-          "enum": [
-            "exact",
-            "regex"
-          ],
-          "type": "string"
-        },
-        "output_mode": {
-          "default": "files_with_matches",
-          "enum": [
-            "files_with_matches",
-            "content",
-            "count"
-          ],
-          "type": "string"
-        },
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        },
-        "stemmed": {
-          "default": false,
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
-    "schema": {
-      "properties": {
-        "depth": {
-          "default": 1,
-          "maximum": 4,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
-    "schema": {
-      "properties": {
-        "clause": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "file_path": {
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "type": "integer"
-        },
-        "pages": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "file_path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+drafts:write_file": {
-    "description": "Writes a draft as Markdown at `/drafts/<name>.md` (short, lowercase, hyphens). For a commissioned document (Aktenvermerk, Protokoll, Checkliste, Flächenaufstellung): write it here, complete and starting with a `# ` heading, rather than in the answer, which then says in one sentence what was written. The person sees a draft only once present_draft shows it. A draft is written once: an existing path is refused, and edit_file changes it. Only /drafts/ is writable.",
-    "schema": {
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "file_path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "file_path",
-        "content"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+skills:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
-    "schema": {
-      "properties": {
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+skills:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
-    "schema": {
-      "properties": {
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "context": {
-          "default": 0,
-          "maximum": 3,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "glob": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "max_count": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "mode": {
-          "default": "exact",
-          "enum": [
-            "exact",
-            "regex"
-          ],
-          "type": "string"
-        },
-        "output_mode": {
-          "default": "files_with_matches",
-          "enum": [
-            "files_with_matches",
-            "content",
-            "count"
-          ],
-          "type": "string"
-        },
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        },
-        "stemmed": {
-          "default": false,
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+skills:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
-    "schema": {
-      "properties": {
-        "depth": {
-          "default": 1,
-          "maximum": 4,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate+skills:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
-    "schema": {
-      "properties": {
-        "clause": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "file_path": {
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "type": "integer"
-        },
-        "pages": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "file_path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate:glob": {
-    "description": "Finds files by name. `pattern` takes `*`, `**`, `?`, `[abc]` and `{a,b}` (`**/*Brandschutz*`); case is ignored and ä/ae, ö/oe, ü/ue, ß/ss are folded, so `*Flaeche*` finds `Flächenwidmung`. `path` limits it to one folder; without it every mount is searched. Returns absolute paths, each with pages and Dokumentart, at most 100. Names only: for words inside documents use grep, for a topic knowledge_search, for date, Dokumentart or Fassungen list_files.",
-    "schema": {
-      "properties": {
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate:grep": {
-    "description": "Finds wording inside documents: which files and pages contain a word, a number, a name, a Geschäftszahl or a clause reference, and shows that it stands nowhere else. Literal by default: case, ä/ae, ö/oe, ü/ue, ß/ss, soft hyphens and words split at a line break are folded, and a pattern of two or three characters matches whole words only. `mode=\"regex\"` takes a regular expression (Python syntax, case-insensitive, `MA 37/\\d{6}`). `stemmed=true` also matches inflected German forms. `path` limits the search to a folder or one document and `glob` filters file names; without `path` every document mount is searched, /law/oib/ included, and the drafts only with a /drafts/ path.\n`output_mode`: `files_with_matches` (default) gives each matching file with its count and pages and how many files were searched; `content` gives the matching pages as citable passages (up to 8, spread over files) and the lines around each match (`context`, 0 to 3, adds lines); `count` gives occurrences per file. `max_count` caps the matches returned. It matches words, not meaning: a question worded differently from the documents is knowledge_search's. A `path` to one document may end in `@v3` or `@<version id>` to search that version instead of the current one.",
-    "schema": {
-      "properties": {
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "context": {
-          "default": 0,
-          "maximum": 3,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "glob": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "max_count": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "mode": {
-          "default": "exact",
-          "enum": [
-            "exact",
-            "regex"
-          ],
-          "type": "string"
-        },
-        "output_mode": {
-          "default": "files_with_matches",
-          "enum": [
-            "files_with_matches",
-            "content",
-            "count"
-          ],
-          "type": "string"
-        },
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "pattern": {
-          "type": "string"
-        },
-        "stemmed": {
-          "default": false,
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "pattern"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate:ls": {
-    "description": "Lists one folder: its subfolders with their document counts, and its files with pages, Dokumentart, Plankopf index and date. `path` is an absolute folder path under a mount: /project/ (this project), /office/ (the Bürobibliothek), /chat/ (files dropped into this conversation), /law/oib/ (the OIB-Richtlinien), /drafts/ (this conversation's drafts), /skills/ (procedures); `ls(\"/\")` lists the mounts this turn has. `depth` 2 to 4 returns the tree below, each folder with its `README.md` summary. At most 40 files a folder are listed; list_files with `folder=` and `offset=` pages through the rest. A listing is an index, never cited.",
-    "schema": {
-      "properties": {
-        "depth": {
-          "default": 1,
-          "maximum": 4,
-          "minimum": 1,
-          "type": "integer"
-        },
-        "path": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
-      ],
-      "type": "object"
-    }
-  },
-  "tool:chat.files.estate:read_file": {
-    "description": "Reads a file by its absolute path: a document, a draft under /drafts/ or a skill under /skills/. A document's text is at its file name plus `.md` (`Brandschutzkonzept.pdf.md`); the bare `.pdf` path works too. `pages` (\"3\", \"3-5\", \"3,7,11\"; at most 30) reads those pages and `clause` (\"3.5.2\", \"Tabelle 3\", or the Punkt a hit printed) one Punkt of a structured document such as an OIB-Richtlinie; without either you get the first page and the Gliederung. A document comes back one citable passage per page, up to about 6k tokens a call. `offset` and `limit` (lines, default 0 and 100) page drafts, skills and text files. A draft is what the answer wrote, never evidence. A document path may end in `@v3` (that file's version 3) or `@<version id>`; without it the current version is read, and the header names the version read and any newer one. It reads what you can address; a passage by topic is knowledge_search's, a term's occurrences grep's.",
-    "schema": {
-      "properties": {
-        "clause": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "conclusion": {
-          "default": "",
-          "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
-          "type": "string"
-        },
-        "file_path": {
-          "type": "string"
-        },
-        "limit": {
-          "default": 100,
-          "type": "integer"
-        },
-        "offset": {
-          "default": 0,
-          "type": "integer"
-        },
-        "pages": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "file_path"
       ],
       "type": "object"
     }
@@ -12458,7 +11932,7 @@
     }
   },
   "tool:chat:execute": {
-    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The office's design (fonts, colours, templates) is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the name and arguments of a direct call, as your tool list declares them; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. A run is for chains where one result feeds the next call, for fan-out over many items (the same question for several Länder or editions), and for filtering or computing over large results; independent look-ups are parallel direct calls. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step that needs its effect waits for the next turn. A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) runs here through call_operation, never as a direct call. At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools a run can call: annotation_list, call_operation, list_files, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
+    "description": "Runs a JavaScript or TypeScript module you write in a sandbox with no network, and keeps the files it writes. Use it to calculate exactly, to work over documents and other tools' results, and to make real files (Word, Excel, PowerPoint, PDF, charts). Read the `execute` skill first: what a run can import and how data gets in and files get out. `code` is `export default async function () { … }`; its return value comes back as `value` and must be plain JSON. /drafts/ is /workspace/ inside the run; `documents` named here appear read-only under /workspace/in/ (the report names each path and version); a name may end in `@v3` or `@<version id>` for that version, else the current one is read. `data` takes what a tool result names for execute: a reference (e.g. [\"r3\"]) or a /large_tool_results/ path; each result, exact and with its provenance, is put read-only under /workspace/in/: compute on that instead of typing figures into the code. A skill whose files you read this turn is read-only at /workspace/skills/<name>/ inside the run: `import x from \"/workspace/skills/<name>/scripts/x.js\"`, or readFile any file of it. The office's design (fonts, colours, templates) is read-only at /workspace/design/: read its README.md. Files written under /workspace/ are kept in /drafts/. Errors come back on stderr: fix and run again, at most three times per file. A run calls the other tools over RPC: `import tools from \"agent-tools\"`, then `await tools.<name>(args)` with the name and arguments of a direct call, as your tool list declares them; it returns `{ text, data }` (`text` what the direct call returns, `data` what execute(data=[...]) would read, or null) and throws on a refusal or a failed call, which the script may catch. A run is for chains where one result feeds the next call, for fan-out over many items (the same question for several Länder or editions), and for filtering or computing over large results; independent look-ups are parallel direct calls. You see only the return value, the logs and the run's report: return what you will read or quote (the passages' text with their ids, not only your summary of them). Every passage a call finds is registered as a source exactly as after a direct call, and the report lists their ids to cite. A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step that needs its effect waits for the next turn. A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) runs here through call_operation, never as a direct call. At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, grep, glob): read a file before the run, or hand it in with `documents` or `data`. The tools a run can call: annotation_list, call_operation, presence, present_draft, propose_file_change, search_operations, show_view, surface_documents, web_search.",
     "schema": {
       "properties": {
         "code": {
@@ -12496,153 +11970,6 @@
       "required": [
         "code"
       ],
-      "type": "object"
-    }
-  },
-  "tool:chat:list_files": {
-    "description": "Lists the reader's files as the Files pane shows them and filters them by metadata `ls` and `glob` cannot filter on: Thema, Dokumentart, upload date, newest first, and a document's chain of Fassungen with what changed between two of them. Paged and complete, unlike the inventory.\nInputs, all optional: with none, every file under /project/, /office/ and /chat/, ordered by folder, after an overview of the top-level folders with file counts. `folder=` one folder and everything below it. `name_contains=` words that must all appear in the file name or title (case and umlaut spelling ignored). `doc_class=` a Dokumentart key. `added_since=` YYYY-MM-DD. `topic=` a Thema recognised in the documents (Attika, Holzrahmenbau). `shelf=` one shelf by key: project (/project/), office_shelf (/office/), session (/chat/), base (/law/oib/) or personal (Meine Ablage); base and personal are listed only when asked. `sort=` folder (default), name or newest. `limit=` rows per page (40, at most 100); `offset=` the next page.\n`revisions_of=` a file name returns that document's chain of Fassungen, newest first, each with Index/Datum, upload date and what changed against the one before; other filters but `folder=` are ignored. It also lists each file's own versions, readable as `name@v2`. Add `compare_to=` another Fassung's file name or \"previous\" („was hat sich zwischen Index B und C geändert“), or any other file of the reader („vergleiche Raumliste und Raumprogramm“), for what changed, first → second: page by page in the printed text and the drawing reading, tables and lists row by row.\nReturns: a count, the subfolders, then one line per file: exact file name, title, folder, Dokumentart, page count, topics, the date a photo was taken, a Fassung mark (read from the name, or a replacement a person confirmed, with what changed), upload date, a one-line summary. An index, not a source: it is never cited, and a summary does not say what a file contains. Write file names exactly as returned: each becomes a link.",
-    "schema": {
-      "properties": {
-        "added_since": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "compare_to": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "doc_class": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "folder": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "limit": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "name_contains": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "offset": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "revisions_of": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "shelf": {
-          "anyOf": [
-            {
-              "enum": [
-                "project",
-                "office_shelf",
-                "session",
-                "base",
-                "personal"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "sort": {
-          "anyOf": [
-            {
-              "enum": [
-                "folder",
-                "name",
-                "newest"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "topic": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
       "type": "object"
     }
   },
@@ -12937,7 +12264,7 @@
     }
   },
   "tool:chat:surface_documents": {
-    "description": "Shows the person one or a few of their own files under /project/ or /office/ as a preview card in the chat, when they asked to see, open or browse files rather than for an answer („zeig mir den Brandschutzplan“, „öffne Schnitt.pdf“, „hab ich sonst noch Grundrisse“). It shows and never reads: it returns no passages and is no source, so to read, quote or cite use knowledge_search or read_file. To move the viewer beside the chat to one place, use show_in_viewer. A file you cite is already linked, so do not show it again after citing. Not for OIB, RIS or web questions, and not to say what a shelf holds: answer that from the inventory, or from list_files when the inventory is incomplete or the question filters by folder, name or date.\n`filename`: the exact name from the inventory, a listing or the person; a name nothing listed opens nothing. Or `query` with `mode`: `one` (default) opens the best matching file when you lack its name; `many` offers two or three about equally relevant files of one kind, a browse and not a catalogue. `shelf`: `project` or `office_shelf`, one per call. `title`: the card's heading. Once the card shows the file, talk about it in prose rather than listing file names.",
+    "description": "Shows the person one or a few of their own files under /project/ or /office/ as a preview card in the chat, when they asked to see, open or browse files rather than for an answer („zeig mir den Brandschutzplan“, „öffne Schnitt.pdf“, „hab ich sonst noch Grundrisse“). It shows and never reads: it returns no passages and is no source, so to read, quote or cite use knowledge-search or files-browse. To move the viewer beside the chat to one place, use show_in_viewer. A file you cite is already linked, so do not show it again after citing. Not for OIB, RIS or web questions, and not to say what a shelf holds: answer that from the inventory, or from files-browse or document-list when the inventory is incomplete or the question filters by folder or name.\n`filename`: the exact name from the inventory, a listing or the person; a name nothing listed opens nothing. Or `query` with `mode`: `one` (default) opens the best matching file when you lack its name; `many` offers two or three about equally relevant files of one kind, a browse and not a catalogue. `shelf`: `project` or `office_shelf`, one per call. `title`: the card's heading. Once the card shows the file, talk about it in prose rather than listing file names.",
     "schema": {
       "properties": {
         "filename": {
@@ -14005,6 +13332,265 @@
       },
       "required": [
         "card_json"
+      ],
+      "type": "object"
+    }
+  },
+  "tool:unbound:files_browse": {
+    "description": "Browses the office's documents as files under mounts (/project/, /office/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
+    "schema": {
+      "properties": {
+        "added_since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: uploaded on or after YYYY-MM-DD."
+        },
+        "clause": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: one Punkt of a structured document (\"3.5.2\", \"Tabelle 3\")."
+        },
+        "compare_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "revisions: another revision's or file's name, or `previous`; returns what changed page by page, tables row by row."
+        },
+        "context": {
+          "default": 0,
+          "description": "grep with `content`: lines around each match.",
+          "maximum": 3,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "maximum": 4,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: 2 to 4 returns the tree below the folder. tree: 1 to 4, default 2."
+        },
+        "doc_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: one document type."
+        },
+        "glob": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "grep: filters the file names searched."
+        },
+        "how": {
+          "description": "list a folder, tree its folders as cards, list a document's revisions, glob file names, grep wording, or read one document.",
+          "enum": [
+            "list",
+            "tree",
+            "revisions",
+            "glob",
+            "grep",
+            "read"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: how many lines of a text file. list: how many files a page holds."
+        },
+        "max_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "grep: caps the matches returned."
+        },
+        "mode": {
+          "default": "exact",
+          "description": "grep: `regex` takes a regular expression in Python syntax, case-insensitive.",
+          "enum": [
+            "exact",
+            "regex"
+          ],
+          "type": "string"
+        },
+        "name_contains": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: words that must all appear in the file name or title."
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: the first line of a text file. list: how many files to skip."
+        },
+        "output_mode": {
+          "default": "files_with_matches",
+          "description": "grep: `files_with_matches` each file with its count and pages, `content` the matching pages as citable passages, `count` occurrences per file.",
+          "enum": [
+            "files_with_matches",
+            "content",
+            "count"
+          ],
+          "type": "string"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "read: the pages to read (\"3\", \"3-5\", \"3,7,11\"; at most 30)."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An absolute path: the folder to list or tree, the folder or document a glob or grep is limited to, the document to read or whose revisions to list (its file name plus `.md`, or the bare name). A read's path may end in `@v3` or `@<version id>`."
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "glob: a name pattern with `*`, `**`, `?`, `[abc]` and `{a,b}`. grep: the wording, literal unless `mode=\"regex\"`."
+        },
+        "shelf": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree, revisions: one shelf (project, office_shelf, personal, session, base) instead of all."
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "enum": [
+                "folder",
+                "name",
+                "newest"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list: the order of the files."
+        },
+        "stemmed": {
+          "default": false,
+          "description": "grep: also matches inflected forms.",
+          "type": "boolean"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "list, tree: files tagged with this topic."
+        }
+      },
+      "required": [
+        "how"
       ],
       "type": "object"
     }

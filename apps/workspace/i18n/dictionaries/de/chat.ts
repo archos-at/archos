@@ -1309,6 +1309,8 @@ export const chat: typeof en.chat = {
         bcfImport: { doing: 'Übernimmt BCF-Themen ins Modell', done: 'BCF-Themen übernommen', name: 'BCF-Themen übernehmen' },
         modelQuery: { doing: 'Fragt das Gebäudemodell ab', done: 'Gebäudemodell abgefragt', name: 'Gebäudemodell abfragen' },
         documentLook: { doing: 'Sieht eine Seite an', done: 'Seite angesehen', name: 'Seite ansehen' },
+        filesBrowse: { doing: 'Sieht die Dateien durch', done: 'Dateien durchgesehen', name: 'Dateien durchsehen' },
+        passageRead: { doing: 'Liest eine Stelle im Dokument', done: 'Stelle im Dokument gelesen', name: 'Stelle im Dokument lesen' },
         knowledgeSearch: { doing: 'Durchsucht die Dokumente', done: 'Dokumente durchsucht', name: 'Dokumente durchsuchen' },
         modelMeasure: { doing: 'Misst im Gebäudemodell', done: 'Im Gebäudemodell gemessen', name: 'Im Gebäudemodell messen' },
         drawingMeasure: { doing: 'Misst in einem Plan', done: 'Im Plan gemessen', name: 'In einem Plan messen' },

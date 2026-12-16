@@ -337,3 +337,16 @@ recipe: [`agent-filesystem.md`](../architecture/agent-filesystem.md).
 [ADR-0046](0046-agent-skills.md)'s rejection of `SkillsMiddleware` for chat rested on
 premises that no longer hold either; it carries its own note, and moving chat skills is
 decided separately.
+
+## Amendment (2026-12-16): the estate is read at the door
+
+[ADR-0226](0226-the-estate-is-read-at-the-door.md) moves the four verbs over the estate
+off our agent's own tools and onto one door operation every agent reaches,
+`files-browse` (`how: list | tree | revisions | glob | grep | read`), which replaces
+`files-list` and keeps its folder cards, revisions and filters as values. The
+backend, the mounts, the scope, the citations and the Herleitung rows decided here stay
+as they are; what changes is who calls them. Our agent's own `ls`, `glob`, `grep` and
+`read_file` now reach only its own folders (drafts, skills, context files, offloaded
+results, the history), and an office path is refused with a notice that names
+`files-browse`. The chat-only bindings of slice 6 (`knowledge_search` ranked only,
+`list_files` without its tree view, the `filesystem` config key) are gone with them.

@@ -3,7 +3,6 @@ import logging
 from typing import Any
 
 from pydantic import Field
-from pydantic import field_validator
 
 from agent.common import get_all_tool_refs
 from agent.common import validate_tool_availability
@@ -96,21 +95,6 @@ class ResearchAgentConfig(FunctionBaseConfig, name="research_agent"):
         default_factory=list,
         description="Optional skill-name allowlist; empty = every resolved skill is offered.",
     )
-    filesystem: FunctionRef | None = Field(
-        default=None,
-        description=(
-            "The `knowledge_retrieval` instance whose scope the filesystem tools read the office's documents "
-            "through (ADR-0133): `read_file` over /project/, /office/, /chat/ and /law/oib/ beside the drafts. "
-            "Unset: the file verbs reach the conversation's drafts alone, as before."
-        ),
-    )
-
-    @field_validator("filesystem", mode="before")
-    @classmethod
-    def _no_filesystem(cls, value: Any) -> Any:
-        if isinstance(value, str) and value.strip().lower() in ("", "null", "none"):
-            return None
-        return value
 
 
 async def _load_tools(config: ResearchAgentConfig, builder: Builder) -> list[Any]:
@@ -139,27 +123,6 @@ async def _resolve_skill_runtime(config: ResearchAgentConfig) -> SkillRuntime | 
     if not resolved:
         return None
     return SkillRuntime(resolved, project_id=context.project_id)
-
-
-def _estate_backend(config: ResearchAgentConfig, builder: Builder) -> Any:
-    if config.filesystem is None:
-        return None
-    from knowledge_layer.estate import EstateBackend
-
-    return EstateBackend(builder.get_function_config(config.filesystem))
-
-
-def _chat_bound(tools: list[Any], config: ResearchAgentConfig, builder: Builder) -> list[Any]:
-    if config.filesystem is None:
-        return tools
-    from knowledge_layer.chat_binding import chat_tools
-
-    search = builder.get_function_config(config.filesystem)
-    return chat_tools(
-        tools,
-        top_k=int(getattr(search, "top_k", 5)),
-        max_per_document=int(getattr(search, "max_chunks_per_document", 0)),
-    )
 
 
 @register_function(config_type=ResearchAgentConfig, framework_wrappers=[LLMFrameworkEnum.LANGCHAIN])

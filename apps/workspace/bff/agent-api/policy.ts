@@ -164,6 +164,25 @@ export function visibleBackendOperations(principal: AgentPrincipal): readonly Ba
 // Remove after the December 2026 release (2026-12-31), with `RENAMED_OPERATIONS` in `catalog/index.ts`.
 export const RENAMED_BACKEND_OPERATIONS: Readonly<Record<string, string>> = {
   'knowledge-image-view': 'document-look',
+  'files-list': 'files-browse',
+}
+
+function filesListInput(given: Record<string, unknown>): Record<string, unknown> {
+  const { folder, revisions_of: revisionsOf, view, ...rest } = given
+  const named = typeof folder === 'string' && folder.trim() !== '' ? folder.trim().replace(/\/+$/, '') : undefined
+  if (typeof revisionsOf === 'string' && revisionsOf.trim() !== '') {
+    return { ...rest, how: 'revisions', path: named ? `${named}/${revisionsOf.trim()}` : revisionsOf.trim() }
+  }
+  const at = named ? { path: named } : {}
+  return view === 'tree' ? { ...rest, how: 'tree', ...at } : { offset: 0, ...rest, how: 'list', ...at }
+}
+
+const RENAMED_BACKEND_INPUTS: Readonly<Record<string, (given: Record<string, unknown>) => Record<string, unknown>>> = {
+  'files-list': filesListInput,
+}
+
+export function backendInputOf(name: string, given: Record<string, unknown>): Record<string, unknown> {
+  return Object.hasOwn(RENAMED_BACKEND_INPUTS, name) ? RENAMED_BACKEND_INPUTS[name](given) : given
 }
 
 export function findVisibleBackendOperation(principal: AgentPrincipal, name: string): BackendOperation | undefined {

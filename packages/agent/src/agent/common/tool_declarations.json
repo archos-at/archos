@@ -93,11 +93,31 @@
     "members": []
   },
   {
+    "name": "files_browse",
+    "nat_type": "files_browse",
+    "chat": false,
+    "evidence": {
+      "source": "knowledge_layer",
+      "records": false
+    },
+    "corpus": "documents",
+    "status": null,
+    "step": null,
+    "writes_project_state": false,
+    "needs": [],
+    "scripts": "in_the_run",
+    "restricted": {
+      "kind": "lists_nothing_restricted",
+      "proof": "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss"
+    },
+    "members": []
+  },
+  {
     "name": "glob",
     "nat_type": null,
     "chat": true,
     "evidence": {
-      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+      "not_a_source": "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents are read through files-browse"
     },
     "corpus": null,
     "status": null,
@@ -106,8 +126,8 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_estate_action_rows.py::test_a_name_pattern_no_file_matches_is_empty_and_a_restricted_name_too"
+      "kind": "no_collection_content",
+      "proof": "finds the agent's own files by name"
     },
     "members": []
   },
@@ -116,7 +136,7 @@
     "nat_type": null,
     "chat": true,
     "evidence": {
-      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+      "not_a_source": "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents are read through files-browse"
     },
     "corpus": null,
     "status": null,
@@ -125,15 +145,15 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_estate_grep.py::test_a_restricted_folder_reads_as_a_folder_that_does_not_exist"
+      "kind": "no_collection_content",
+      "proof": "searches the agent's own files"
     },
     "members": []
   },
   {
     "name": "list_files",
     "nat_type": "list_files",
-    "chat": true,
+    "chat": false,
     "evidence": {
       "source": "knowledge_layer",
       "records": false
@@ -155,7 +175,7 @@
     "nat_type": null,
     "chat": true,
     "evidence": {
-      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+      "not_a_source": "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents are read through files-browse"
     },
     "corpus": null,
     "status": "status.action.draftList",
@@ -164,8 +184,8 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_estate_listing.py::test_a_restricted_folder_reads_like_one_that_does_not_exist"
+      "kind": "no_collection_content",
+      "proof": "lists the agent's own files"
     },
     "members": []
   },
@@ -215,7 +235,7 @@
     "nat_type": null,
     "chat": true,
     "evidence": {
-      "through_mounts": "evidence where the path reaches an office mount, whose source it is; never in /drafts/ or /skills/"
+      "not_a_source": "reads the agent's own files: its drafts, skills, context files and offloaded results; the office's documents are read through files-browse"
     },
     "corpus": null,
     "status": "status.action.draftRead",
@@ -224,8 +244,8 @@
     "needs": [],
     "scripts": "in_the_run",
     "restricted": {
-      "kind": "lists_nothing_restricted",
-      "proof": "tests/knowledge_layer_tests/test_estate_read.py::test_a_guessed_restricted_path_reads_exactly_like_a_miss"
+      "kind": "no_collection_content",
+      "proof": "reads the agent's own files"
     },
     "members": []
   },

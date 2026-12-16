@@ -14,6 +14,7 @@ from uuid import uuid4
 from langchain_core.callbacks import AsyncCallbackHandler
 
 from agent.common import turn_status
+from agent.common.door_operations import as_handled
 from agent.common.estate_paths import AGENT_FILE_ROOTS
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_calls import tool_basename
@@ -172,8 +173,8 @@ class ToolStepCallback(AsyncCallbackHandler):
         self._running: dict[UUID, tuple[str, str | None, str | None]] = {}
 
     async def on_tool_start(self, serialized: dict[str, Any], input_str: str, *, run_id: UUID, **kwargs: Any) -> None:
-        tool = tool_basename(str(serialized.get("name") or kwargs.get("name") or "")) or "tool"
-        mount = _tool_mount(tool, kwargs.get("inputs"))
+        tool, inputs = _stepped_tool(str(serialized.get("name") or kwargs.get("name") or ""), kwargs.get("inputs"))
+        mount = _tool_mount(tool, inputs)
         if mount in AGENT_FILE_ROOTS:
             return
         subagent = _tool_subagent(kwargs.get("tool_call_id"))
@@ -204,6 +205,13 @@ def _tool_subagent(tool_call_id: Any) -> str | None:
     if frame.tool_call_id is not None and isinstance(tool_call_id, str) and tool_call_id[:128] == frame.tool_call_id:
         return frame.parent_run_id
     return frame.run_id
+
+
+def _stepped_tool(name: str, inputs: Any) -> tuple[str, Any]:
+    tool = tool_basename(name) or "tool"
+    handled = as_handled({"name": tool, "args": inputs})
+    verb = tool_basename(str(handled.get("name") or ""))
+    return (verb, handled.get("args")) if verb in FILESYSTEM_READ_TOOLS else (tool, inputs)
 
 
 def _tool_mount(tool: str, inputs: Any) -> str | None:

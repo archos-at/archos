@@ -71,7 +71,7 @@ def test_every_mechanism_is_enumerated(entries: dict) -> None:
     prefixes = {key.rsplit(":", 1)[0] if key.startswith("tool:") else key.split(":")[0] for key in entries}
     assert {
         "tool:chat",
-        "tool:chat.files.estate+drafts+skills",
+        "tool:chat.files.own",
         "tool:intake",
         "tool:web_search_without_key",
         "backend_tool",

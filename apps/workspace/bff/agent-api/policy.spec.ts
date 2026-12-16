@@ -11,6 +11,7 @@ vi.mock('./catalog', async () => {
 import { FAKE_OPERATIONS } from './test-operations'
 import {
   RENAMED_BACKEND_OPERATIONS,
+  backendInputOf,
   SENSITIVE_SCOPE,
   SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
   callDecision,
@@ -169,14 +170,22 @@ describe('the guards on a sensitive operation (ADR-0122, ADR-0225)', () => {
 })
 
 describe('backend operations', () => {
-  it('are shown to a person and hidden from the in-product agent while it has them as native tools', () => {
-    expect(visibleBackendOperations(person()).map((o) => o.name)).toContain('files-list')
-    expect(findVisibleBackendOperation(person(), 'files-list')?.name).toBe('files-list')
-    expect(findVisibleBackendOperation(inProduct, 'files-list')).toBeUndefined()
+  it('are shown to a person and to the in-product agent alike', () => {
+    expect(visibleBackendOperations(person()).map((o) => o.name)).toContain('files-browse')
+    expect(findVisibleBackendOperation(person(), 'files-browse')?.name).toBe('files-browse')
+    expect(findVisibleBackendOperation(inProduct, 'files-browse')?.name).toBe('files-browse')
   })
 
-  it('offer the in-product agent only the ones that moved through the door (one-client step 4)', () => {
-    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['knowledge-search', 'document-look', 'ifc-measure', 'dxf-measure', 'law-lookup'])
+  it('offer the in-product agent every one, since it holds none as a native tool', () => {
+    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual([
+      'knowledge-search',
+      'passage-read',
+      'files-browse',
+      'document-look',
+      'ifc-measure',
+      'dxf-measure',
+      'law-lookup',
+    ])
     expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 
@@ -184,9 +193,28 @@ describe('backend operations', () => {
     expect(findVisibleBackendOperation(person(), 'knowledge-image-view')?.name).toBe('document-look')
     expect(visibleBackendOperations(person()).map((o) => o.name)).not.toContain('knowledge-image-view')
     expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')?.name).toBe('document-look')
+    expect(findVisibleBackendOperation(person(), 'files-list')?.name).toBe('files-browse')
     for (const current of Object.values(RENAMED_BACKEND_OPERATIONS)) {
       expect(visibleBackendOperations(person()).map((o) => o.name)).toContain(current)
     }
+  })
+
+  it('carry an old files-list input to the files-browse value that does the same', () => {
+    expect(backendInputOf('files-list', { view: 'tree', folder: 'Einreichung/', depth: 3 })).toEqual({ how: 'tree', path: 'Einreichung', depth: 3 })
+    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', compare_to: 'previous' })).toEqual({
+      how: 'revisions',
+      path: 'EP-01.pdf',
+      compare_to: 'previous',
+    })
+    expect(backendInputOf('files-list', { revisions_of: 'EP-01.pdf', folder: 'Pläne' })).toEqual({ how: 'revisions', path: 'Pläne/EP-01.pdf' })
+    expect(backendInputOf('files-list', { name_contains: 'Grundriss', sort: 'newest' })).toEqual({
+      offset: 0,
+      name_contains: 'Grundriss',
+      sort: 'newest',
+      how: 'list',
+    })
+    expect(backendInputOf('files-list', {})).toEqual({ offset: 0, how: 'list' })
+    expect(backendInputOf('files-browse', { how: 'list' })).toEqual({ how: 'list' })
   })
 
   it('are not on the platform door: they read an office’s workspace', () => {

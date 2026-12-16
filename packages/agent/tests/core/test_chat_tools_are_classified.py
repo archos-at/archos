@@ -9,7 +9,6 @@ from agent.common.door_operations import HANDLES
 from agent.common.door_operations import member_named
 from agent.common.tool_declaration import NotASource
 from agent.common.tool_declaration import Source
-from agent.common.tool_declaration import ThroughMounts
 from agent.common.tool_declaration import declared
 from agent.common.tool_declaration import declared_tools
 from agent.common.tool_declaration import qualified_tool_name
@@ -56,7 +55,7 @@ def declared_chat_tool(name: str):
 def test_every_chat_tool_says_whether_it_is_evidence_and_why_not():
     for declaration in declared_tools():
         evidence = declaration.evidence
-        assert isinstance(evidence, Source | NotASource | ThroughMounts), declaration.name
+        assert isinstance(evidence, Source | NotASource), declaration.name
         if not isinstance(evidence, Source):
             assert evidence.reason.strip(), f"{declaration.name}: say why its output is never a cited passage"
 
