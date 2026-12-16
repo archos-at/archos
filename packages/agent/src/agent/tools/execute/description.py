@@ -38,6 +38,8 @@ def tools_sentence(tools: list[Any]) -> str:
         "finds is registered as a source exactly as after a direct call, and the report lists their ids to "
         "cite. A write acts as its tool says: a proposal changes nothing until the person accepts it, so a step "
         "that needs its effect waits for the next turn. "
+        "A run is code mode: an operation or value describe-operation marks as code mode only (it names script-run) "
+        "runs here through call_operation, never as a direct call. "
         "At most 50 calls per run. A run calls only the tools named here, never the file tools (read_file, ls, "
         "grep, glob): read a file before the run, or hand it in with `documents` or `data`. "
         f"The tools a run can call: {names}."

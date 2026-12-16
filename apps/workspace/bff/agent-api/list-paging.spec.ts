@@ -22,7 +22,6 @@ const BASELINE: readonly string[] = [
   'assignment-candidate-list',
   'assignment-list',
   'bim-check-list',
-  'bim-model-list',
   'conversation-mention-candidate-list',
   'deletion-list',
   'document-role-list',

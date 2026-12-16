@@ -276,6 +276,10 @@
     "de": "Eine Quellenangabe markiert nun die zitierte Passage auch dann, wenn sie weit von der zitierten Seite entfernt steht, und „Ansehen“ bei einer Vorschrift öffnet diese an der zitierten Satzstelle statt auf Seite 1."
   },
   {
+    "en": "A citation of a guideline or its Erläuterungen now names the Punkt whose text it quotes and the pages that text is on, where a long Punkt could before be cited under an earlier Punkt or by its first page only.",
+    "de": "Ein Zitat aus einer Richtlinie oder ihren Erläuterungen nennt jetzt den Punkt, aus dessen Text zitiert wird, sowie die Seiten, auf denen der Text steht; zuvor konnte ein umfangreicher Punkt unter einem früheren Punkt oder nur mit seiner ersten Seite zitiert werden."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
@@ -1372,6 +1376,10 @@
     "de": "Ein Zitat, das im Wortlaut nicht mit seiner Quelle übereinstimmt, wird markiert, sobald die Antwort fertig ist. Ein leicht falsch wiedergegebenes Zitat wird auf den Wortlaut der Quelle korrigiert, aber nur, wenn die im Satz genannte Quelle es enthält."
   },
   {
+    "en": "A quoted building guideline now says whether its edition is the one that binds at your project's site, and through which ordinance, or that the site's law names another edition.",
+    "de": "Eine zitierte Gebäuderichtlinie gibt nun an, ob ihre Ausgabe am Projektstandort verbindlich ist und aufgrund welcher Verordnung – oder ob das dort geltende Recht eine andere Ausgabe nennt."
+  },
+  {
     "en": "A reference now names the point of the Richtlinie, not just the page: „Pkt. 3.5.2 · S. 7“ instead of „S. 7“. That is how building law is cited, and it is kept after a reload and in shared chats.",
     "de": "Eine Fundstelle nennt jetzt den Punkt der Richtlinie, nicht nur die Seite: „Pkt. 3.5.2 · S. 7“ statt „S. 7“. So wird Baurecht zitiert, und die Fundstelle bleibt nach einem Neuladen und in geteilten Chats erhalten."
   },
@@ -1502,6 +1510,10 @@
   {
     "en": "A scheduled research task now files its report under Berichte in the project, with the permissions of whoever set it up. The report of a nightly run used to expire after a day if nobody opened it.",
     "de": "Ein geplanter Rechercheauftrag legt seinen Bericht jetzt unter „Berichte“ im Projekt ab, mit den Rechten der Person, die ihn eingerichtet hat. Bisher verfiel der Bericht eines nächtlichen Laufs nach einem Tag, wenn ihn niemand öffnete."
+  },
+  {
+    "en": "A script your connected AI client runs in the workspace now receives the same answer the client reads, so a list of projects is no longer read as empty.",
+    "de": "Ein Skript, das Ihr verbundener KI-Client im Workspace ausführt, erhält jetzt dieselbe Antwort wie der Client selbst, sodass eine Projektliste nicht mehr als leer eingelesen wird."
   },
   {
     "en": "A search for a word no document contains no longer fills the list with unrelated files, while a question asked in other words still finds the passages that answer it.",
@@ -2158,6 +2170,10 @@
   {
     "en": "An assistant you connect to the workspace, such as Claude, can now run a short script that works through many projects or documents in one step, with your rights, and hand back a table or file. Deleting and other decisions that are yours still come to you one at a time.",
     "de": "Ein Assistent, den Sie mit dem Workspace verbinden, etwa Claude, kann jetzt ein kurzes Skript ausführen, das viele Projekte oder Dokumente in einem Schritt mit Ihren Berechtigungen bearbeitet und Ihnen eine Tabelle oder Datei zurückgibt. Löschvorgänge und andere Entscheidungen, die Ihnen vorbehalten sind, werden Ihnen weiterhin einzeln vorgelegt."
+  },
+  {
+    "en": "An assistant you connect to {productName}, such as Claude Code or Cursor, can now upload a large file from your computer, a plan or a model of many megabytes, straight into a project. It asks for a short-lived upload link, sends the file to it, and files it with the same checks as your own upload: your rights on the folder, the office's screening and its storage limit.",
+    "de": "Ein Assistent, den Sie mit {productName} verbinden, etwa Claude Code oder Cursor, kann jetzt eine große Datei von Ihrem Computer – einen Plan oder ein Modell mit mehreren Megabyte – direkt in ein Projekt hochladen. Er fordert einen kurzlebigen Upload-Link an, überträgt die Datei darüber und legt sie unter denselben Prüfungen wie bei Ihrem eigenen Upload ab: Ihren Berechtigungen für den Ordner, der Prüfung durch das Büro und dessen Speicherlimit."
   },
   {
     "en": "An automatic reply that carries an attachment now waits in the E-Mail-Eingang, marked as automatic, instead of being discarded unseen.",
@@ -3472,6 +3488,10 @@
     "de": "Jeder Schritt hinter dieser Zahl wird mitveröffentlicht: welche Zahlen auf unseren Annahmen beruhen und welche auf Ihren, wie die Arbeitswoche eines Planers angenommen wird und was die Berechnung bewusst nicht berücksichtigt."
   },
   {
+    "en": "Every step {productName} takes in your workspace now says what it does in your language: \"Liest die Projektmitglieder\", \"Benennt ein Dokument um\", \"Legt einen Ordner an\", instead of a general \"Arbeitet im Arbeitsbereich\" or an internal operation name. A change {productName} proposes is titled the same way on its card, and a change that removes or replaces something says so before you apply it.",
+    "de": "Jeder Schritt, den {productName} in Ihrem Arbeitsbereich ausführt, sagt jetzt in Ihrer Sprache, was er tut: „Liest die Projektmitglieder“, „Benennt ein Dokument um“, „Legt einen Ordner an“ statt eines allgemeinen „Arbeitet im Arbeitsbereich“ oder eines internen Vorgangsnamens. Eine von {productName} vorgeschlagene Änderung trägt auf ihrer Karte denselben Titel, und bei Änderungen, die etwas entfernen oder ersetzen, steht das dabei, bevor Sie sie anwenden."
+  },
+  {
     "en": "Every white button now has one look and darkens when you point at it. Cards and folders darken too instead of lifting, and a file tile answers with the edge of its preview, with no grey laid behind it.",
     "de": "Alle weißen Buttons haben jetzt ein einheitliches Erscheinungsbild und werden dunkler, wenn Sie mit dem Mauszeiger darauf zeigen. Auch Karten und Ordner werden dunkler statt angehoben; bei Dateikacheln wird der Rand der Vorschau hervorgehoben, ohne grauen Hintergrund."
   },
@@ -4202,6 +4222,10 @@
   {
     "en": "Inbox notices about Piloti now say what it did, on which annotation in which document, and what you can do next. When Piloti could not work on an annotation, the notice says why, such as a used-up usage budget, instead of only that it did not finish.",
     "de": "Meldungen im Postfach über Piloti sagen jetzt, was es getan hat, an welcher Anmerkung in welchem Dokument und was Sie als Nächstes tun können. Konnte Piloti eine Anmerkung nicht bearbeiten, nennt die Meldung den Grund, etwa ein aufgebrauchtes Nutzungsbudget, statt nur, dass es nicht fertig wurde."
+  },
+  {
+    "en": "Inside a conversation, the ARCHOS agent searches, reads and measures documents only in that conversation's project. When it names no project, it now reads the conversation's own instead of asking for one.",
+    "de": "Innerhalb einer Unterhaltung durchsucht, liest und misst der ARCHOS-Agent Dokumente ausschließlich im Projekt dieser Unterhaltung. Wird kein Projekt genannt, liest er jetzt stattdessen im eigenen Projekt der Unterhaltung, statt danach zu fragen."
   },
   {
     "en": "Inside a folder the Ablage keeps its header and shows the way there in one line under it, and the search says where it searches and shows its hits in place, Enter included, without opening a window.",
@@ -7364,6 +7388,10 @@
     "de": "Drei leere Bereiche der App zeigen jetzt einen kleinen Druck aus der Piloti-Bildreihe statt eines Symbols: die Projektübersicht vor dem ersten Projekt, die Dokumente eines Projekts vor dem ersten Upload und die Seite für eine Adresse, die es nicht gibt."
   },
   {
+    "en": "Three rare upkeep actions (searching a project's files anew, reading every failed document again, listing pending deletions) now run only when an agent works in code mode. Ordinary searches by an agent, ARCHOS included, show the everyday actions first, and the rare ones are still found by name.",
+    "de": "Drei seltene Wartungsaktionen (Projektdateien erneut durchsuchen, alle fehlgeschlagenen Dokumente erneut lesen, ausstehende Löschungen auflisten) werden jetzt nur ausgeführt, wenn ein Agent im Code-Modus arbeitet. Bei gewöhnlichen Suchen durch einen Agenten, einschließlich ARCHOS, werden zuerst die alltäglichen Aktionen angezeigt; die seltenen finden Sie weiterhin über ihren Namen."
+  },
+  {
     "en": "Thumbnails in Dateien keep loading in a tab that has been open for days.",
     "de": "Vorschaubilder in den Dateien laden auch in einem Tab, der seit Tagen offen ist."
   },
@@ -7832,6 +7860,10 @@
     "de": "Wenn ein Plankopf den Revisionsbuchstaben allein ausdruckt, wird der neue Buchstabe beim Vergleich zweier Revisionen jetzt als Teil der Änderung am Plankopf gewertet, statt als separate Änderung aufgelistet zu werden."
   },
   {
+    "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
+    "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
     "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
     "de": "Wenn ein von Ihnen verbundener Agent einem E-Mail-Thread nicht mehr folgt, die Normen eines Büroordners festlegt, den Maßstab einer Zeichnung festlegt oder entfernt, eine Änderung eines Agenten rückgängig macht oder auf eine Zeichnungsprüfung antwortet, fragt ARCHOS Sie jetzt zuerst."
   },
@@ -7902,6 +7934,10 @@
   {
     "en": "When everything an upload brought in has been read, your inbox tells you, with a summary of what arrived, where it was filed, what each file is, and what was held back or failed. Project settings list every upload with its outcome and who uploaded it.",
     "de": "Sobald alles gelesen ist, was ein Upload gebracht hat, meldet es Ihr Postfach – mit einer Zusammenfassung, was angekommen ist, wo es abgelegt wurde, was jede Datei ist und was zurückgehalten wurde oder fehlgeschlagen ist. Die Projekteinstellungen listen jeden Upload mit seinem Ergebnis und der Person, die ihn hochgeladen hat."
+  },
+  {
+    "en": "When it lists a project's building models, it gets each model's storeys and totals instead of the whole model structure, a page at a time.",
+    "de": "Beim Auflisten der Gebäudemodelle eines Projekts werden die Geschosse und Summen jedes Modells statt der gesamten Modellstruktur seitenweise abgerufen."
   },
   {
     "en": "When many files finish reading, one message counts them instead of one message per file.",
@@ -8058,6 +8094,10 @@
   {
     "en": "When you ask since when a guideline has been binding at your project's site, the answer now gives the date from the platform's reviewed records, the same date the citation shows. It no longer looks the date up on the web and cites a newsletter for it.",
     "de": "Wenn Sie fragen, seit wann eine Richtlinie am Projektstandort verbindlich ist, nennt die Antwort jetzt das Datum aus den geprüften Datensätzen der Plattform – dasselbe Datum wie in der Quellenangabe. Sie sucht das Datum nicht mehr im Web und belegt es mit einem Newsletter."
+  },
+  {
+    "en": "When you ask the assistant about a law it looks up, it reads the version in force today first and no longer stops at older versions of a law that has since been replaced. When it cannot find an answer, its suggestion names a law of the Land you asked about, not one from Vienna.",
+    "de": "Wenn Sie den Assistenten zu einem Gesetz befragen, das er nachschlägt, liest er zuerst die heute geltende Fassung und bleibt nicht mehr bei älteren Fassungen eines inzwischen ersetzten Gesetzes stehen. Wenn er keine Antwort findet, nennt sein Vorschlag ein Gesetz des angefragten Bundeslands und nicht eines aus Wien."
   },
   {
     "en": "When you ask the assistant to put a draft into the project, it is pointed at the right step again, so the document lands in your folder instead of staying in its working files.",
@@ -8234,6 +8274,14 @@
   {
     "en": "When your connected assistant finds a project, a document, a task run or a conversation in Piloti, it can now give you a link that opens it right there.",
     "de": "Wenn Ihr verbundener Assistent in Piloti ein Projekt, ein Dokument, eine Task-Ausführung oder eine Unterhaltung findet, kann er Ihnen jetzt einen Link bereitstellen, über den Sie den jeweiligen Eintrag direkt öffnen können."
+  },
+  {
+    "en": "When your connected assistant lists a project's files, each file and folder overview now says whether it lies in the project or in the Bürobibliothek. Moving a single file to the Papierkorb now asks you first, as moving a folder there already did.",
+    "de": "Wenn Ihr verbundener Assistent die Dateien eines Projekts auflistet, zeigt die Übersicht zu jeder Datei und jedem Ordner nun an, ob sie sich im Projekt oder in der Bürobibliothek befinden. Wenn Sie eine einzelne Datei in den Papierkorb verschieben, werden Sie nun vorher gefragt – wie bereits beim Verschieben eines Ordners."
+  },
+  {
+    "en": "When your connected assistant searches with a place or a kind of search that does not exist, it is now told the allowed choices instead of getting what looked like an empty result.",
+    "de": "Wenn Ihr verbundener Assistent nach einem nicht vorhandenen Ort oder mit einer nicht verfügbaren Suchart sucht, werden ihm jetzt die zulässigen Optionen angezeigt, statt ein scheinbar leeres Ergebnis zu liefern."
   },
   {
     "en": "When your follow of an E-Mail-Verlauf ends without you ending it, a notice now tells you why, so you know replies wait in the E-Mail-Eingang again. If the first follower has lost access, the reply is appended for the next.",

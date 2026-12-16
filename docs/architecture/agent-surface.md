@@ -256,6 +256,11 @@ read, with the audience read once per MCP request):
   conversation, or lies outside every project. No backend read runs there, and
   no redirect or presigned link is handed on (`LINK_BEARING_OPERATIONS` are
   never listed).
+- **A backend read in a turn** (`knowledge-search`, `passage-read`,
+  `document-look` and the measures) is judged by the `projectId` it names, as
+  any read's target, and always rides the turn's own signed envelope: named
+  none, it reads the turn's project; named another, it is refused with
+  `other_project`. A turn never signs a new envelope.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -337,8 +342,8 @@ The door ignores `?mode=` and serves search mode whatever it says.
 So that an agent knows what to search for, the office door's server
 instructions end with a list generated from the catalog: one line per domain,
 naming the nouns of the operations every caller of the door sees (on the door
-for outside agents and the agent in-product alike, behind no feature flag and no
-sensitivity), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
+for outside agents and the agent in-product alike, behind no feature flag, no
+sensitivity and no [code-mode tier](#the-code-mode-tier)), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
 nouns from `AGENT_NOUNS` in `agent-nouns.ts`). A noun only some callers see is
 left out, so the list names nothing withheld from the reader.
 `mcp-server.spec.ts` holds the whole instructions under 2,000 characters.
@@ -766,7 +771,11 @@ An outside agent has the same code mode as `script-run` (`script-run.ts`), offer
 the office door whenever `CODE_RUNNER_URL` is set. The module runs in
 the same runner and calls the operations it names in `operations` through
 `callOperationTool`, so each call is the call `call-operation` makes: the person's
-rights, the exposure config, the read gate. Inside a script an operation the
+rights, the exposure config, the read gate. A call resolves to the result's
+`structuredContent`, the same value `call-operation` answers: the operation's JSON
+object, or `{ result }` for a list, a text or any other value. The 40,000-character
+text cap does not cut it (the call is marked `via: 'script'`, a property of the call,
+not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
@@ -775,6 +784,53 @@ that breaks off after a call is never retried, and its answer names the calls th
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time
 per pod, and cancelling the MCP request ends the run.
+
+### The code-mode tier
+
+A few values are rare bulk or maintenance work that has no place in a
+conversation. They carry `tier: 'code'` (`AgentOperation`, `operation.ts`) and
+run only from code mode. The tier sits on the route, so in a merged operation it
+marks the values whose route carries it. The operation decides it, never the
+caller: it is the same for every agent and every credential, and it is not an
+access rule, since the person's rights are unchanged. The first values:
+`document-reingest` `act: reindex-project` and `act: reingest-failed`, and
+`document-list` `view: deletions`. The merged summaries and descriptions do not
+name them.
+
+What each part of the door does with one:
+
+- `search-operations` leaves code-only values out of its ranking text and its
+  domain match, and an operation whose every visible value is code-only out of
+  its hits. Its input `code: true` ranks them, and so does a query that is
+  exactly the operation's name or one of its routes' old names. A hit then
+  carries `codeOnly: true` (the whole operation) or `codeOnlyWhen` (`"act:
+  reindex-project, reingest-failed"`).
+- `describe-operation` without a `variant` lists `codeOnly` (the values) and
+  `runsFrom` (how to run them), and each such value's line ends "(code mode
+  only)"; with one such `variant`, or for a code-only operation, it answers
+  `tier: 'code'` and `runsFrom`.
+- `call-operation` refuses a code-only value with `CODE_MODE_ONLY` (400) and
+  points at `script-run`, unless the call is a step of a code run. The refusal
+  for a retired route name (`retiredNameRefusal`) says the same.
+- `workspace://catalog` lists no code-only operation and ends with a line
+  pointing at `code: true`; the capability list of the server instructions
+  counts no code-tier route.
+
+A call is a step of a code run when `codeRun` is set on its `McpCallContext`.
+`script-run` sets it for every call its script makes. Any client's own code
+runner sets it by sending a `tools/call` with `params._meta["workspace/code-run"]:
+true` (`codeRunOf`, `discovery-call.ts`). The in-product agent's `execute`
+sends that marker on every door call its run makes: `tools_call_body` in
+`packages/agent/src/agent/tools/workspace/client.py` adds it while a run's
+proposal budget (`run_proposals_left`, set by `tools/execute/code_tools.py`) is
+bound, so `execute` reaches what `script-run` reaches.
+
+To add a value, put `tier: 'code'` on its route and add the value to
+`CODE_VALUES` in `code-tier.spec.ts`. A code-tier route is never destructive,
+sensitive or the person's decision. `script-run` refuses a destructive write
+and a decision only the person makes, so such a value would run nowhere. The
+spec checks that no code-tier route is destructive, sensitive or the person's
+decision, and every door path for a person and a turn credential.
 
 ## Surface parity: canvas and chat
 
@@ -834,7 +890,7 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 |---|---|
 | `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
-| `workspace://catalog` | Every operation this caller may run, by domain, read or write; generated per caller |
+| `workspace://catalog` | Every operation this caller may run, by domain, read or write, except code-only ones, with a line on how to find those ([code-mode tier](#the-code-mode-tier)); generated per caller |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
 
 Prompts: `project-briefing`, `building-law-check`, `my-day` (each
@@ -870,8 +926,18 @@ reads a body with its own `read_file` (ADR-0135).
 
 `search-operations`, `describe-operation` and `report-missing-operation` declare
 an `outputSchema` (`lib/agent-api/meta-output-schemas.ts`), so a client can
-validate and type what they answer. `call-operation` declares none: its result
-is whatever the operation answers. `success()` drops `structuredContent` when the
+validate and type what they answer. `call-operation` declares none, because no
+operation declares the shape of its answer: the routes' response types are
+TypeScript, not zod, and the catalog holds none of them. What every answer shares
+is stated once, in `describe-operation`'s `answer` (`discovery-describe.ts`):
+`structuredContent` is the operation's JSON object, or `{ result }` for a list,
+a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
+block is the same JSON, so a model that reads the text and a script that reads
+`structuredContent` see one shape. A text answer (the agent read tools) is the text
+itself, with `{ result }` holding it; a file is a resource item without
+`structuredContent`. The next step is an optional zod `output` on the operations
+agents chain most (`project-list` first), surfaced as `outputSchema` in
+`describe-operation`. `success()` drops `structuredContent` when the
 text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
 error; `meta-output-schemas.spec.ts` holds that these three never get near the
 cap (every operation's description is run). The schemas are not part of
@@ -1116,7 +1182,8 @@ at it. Confirmation judges the variant the input
 picks, while the MCP annotation stays worst case: the value lines mark the
 destructive values, and a search hit says `destructiveWhen` when only some are.
 Search finds it under the domain of any value it runs, and by the summaries and
-descriptions of the values the caller may see; its own summary and description
+descriptions of the values the caller may see, code-only values aside
+([code-mode tier](#the-code-mode-tier)); its own summary and description
 name no value withheld from an audience (`variants.spec.ts`). Telemetry
 records `operation` and `variant`. A route keeps its own name as its identity
 (OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.
@@ -1206,7 +1273,7 @@ proposal stores the same original input.
 | Field | Set it when | Default |
 |---|---|---|
 | `readOnly: true` | A POST that only searches or computes. Read the route's service first: a row, a file, a grant or a credential is a write. Add the operation to `read-only-writes.spec.ts` with one line saying why it writes nothing | `method === 'GET'` |
-| `destructive: true` | A person confirms it in a dialog: delete, revoke, allow, purge | `method === 'DELETE'` |
+| `destructive: true` | A person confirms it in a dialog: delete (to a bin or for good), revoke, allow, purge. Every variant that bins or deletes carries it, whatever its method (`variants.spec.ts`) | `method === 'DELETE'` |
 | `idempotent: true` | Calling twice leaves the same state (a PUT-like PATCH) | GET, PUT, DELETE |
 | `requiresPersonConfirmation: { decideAt }` | The call carries a decision the product promises only a person makes, so an outside agent's client that cannot ask the person is refused ([A decision only the person makes](#a-decision-only-the-person-makes)). `decideAt(input)` names the app page where the person decides it. Writes only; say it in the description too | absent |
 
@@ -1259,10 +1326,16 @@ is read and the agent is told to narrow the call. The backend operations' answer
 same reader (`readResponseBody`), and their refusals are normalised once, in
 `callBackendOperation`, to the routes' error envelope (`{ error, code, details }`), so the agent
 reads a refusal from either the same way. The tool result shows `MAX_RESULT_CHARS` (40k
-characters) of compact JSON: the one cap, which the agent's client does not cut again. A cut answer ends
+characters) of compact JSON: the one cap, which the agent's client does not cut again.
+A call a `script-run` script makes keeps its whole `structuredContent` past it. A cut answer ends
 with a hint built from the operation's own input (`narrowingHint`): the query parameters it takes, or a
 plain statement that it has no filter and a narrower operation is needed. A list route returns lean rows
-by default (`project-list`: `view=summary`, `view=full` opts in) and never an embedding vector. Input that does
+by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
+totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
+A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
+only (source, page, clause, Citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
+many carry it, and the passages shown share 38,000 characters, each cut inside its fence (`fittedHits`, `door-text.ts`).
+Every hit keeps its citation, so nothing is withheld; a header-only hit is read with `passage-read`. Input that does
 not fit an operation comes back with the reason and, when it is short, the input schema itself.
 
 **In.** An operation says `bodyEncoding`:
@@ -1276,8 +1349,26 @@ not fit an operation comes back with the reason and, when it is short, the input
 The schemas are `uploadBodySchemaWith({ ...fields })` and `rawBodySchema` in
 `lib/agent-api/upload-wire.ts`: one file per call, at most 32 MiB decoded (the mail import's part
 size). The route's own parsing stays the gate, so name the real form fields in `fields` and add a
-`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser. An
-Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
+`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser.
+
+**A file on the caller's own disk** goes up by link instead, since no model writes out a plan of
+many megabytes as base64. `document-upload` `as: link` takes `{ name, size, mimeType? }`, runs the
+type, size and quota admission of an upload, and answers `put` (`PUT`, a URL, the `Content-Type`
+to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-upload` `as: file`
+with `body.fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
+whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
+the staged file id, the exact size and the media type, valid fifteen minutes
+(`bff/documents/upload-links.ts`); its route (`PUT /api/documents/upload-links/[id]`, a
+`publicApiRoute` the sign-in middleware lets past) streams exactly that many bytes once into the
+file service, under the person's own upload home. Filing them is the person's upload route, with
+the session: it reads the bytes back only from that home and runs the same shelf write, folder
+access, screening and quota checks as any upload, then forgets the staged copy. Every client gets
+the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
+a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
+Base64 stays the way for a small file. Staged bytes never filed stay in the file service, counted
+against the office's quota, until a sweep forgets them; that sweep is not built yet.
+
+An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
 part), `import-complete`. They are offered to outside agents only: the agent has no archive to
 send, and a part is far past what a proposal may carry (`MAX_PROPOSED_INPUT_CHARS`).
 Their routes live in the `mail` domain (`catalog/mail.ts`) with project mail's routes.

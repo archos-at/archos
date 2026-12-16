@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { SENSITIVE_MATCH_NOTE, searchOperations, searchableValues } from './discovery'
+import type { SearchScope } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import { DOOR_OPERATIONS } from './catalog'
@@ -59,6 +60,8 @@ function asksOf(asked: Asked): Ask[] {
 
 const FOUND_FOR_EVERY_VALUE: readonly Ask[] = asksOf(asks.found)
 const SAID_TO_BE_THE_PERSONS: readonly Ask[] = asksOf(asks.persons)
+const FOUND_IN_CODE_MODE: readonly Ask[] = asksOf(asks.code)
+const CODE: SearchScope = { code: true, query: '' }
 
 const SEARCHERS = [
   { who: 'an outside agent', principal: flagged },
@@ -81,6 +84,11 @@ function personsValues(): string[] {
 function unasked(values: readonly string[], asked: Asked): string[] {
   return values.flatMap((value) => LANGUAGES.filter((lang) => !asked[value]?.[lang]?.length).map((lang) => `${value} (${lang})`))
 }
+const FOUND_WHEN_ASKED_FOR_CODE_MODE: ReadonlyArray<readonly [string, string]> = [
+  ['Löschungen auflisten', 'document-list'],
+  ['rebuild the document index of a project', 'document-reingest'],
+  ['re-read every document that failed', 'document-reingest'],
+]
 
 const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['ask piloti', 'agent-ask'],
@@ -94,6 +102,131 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Entscheidung zu einer Antwort festhalten', 'conversation-message-change'],
   ['Download-Protokoll', 'organization-get'],
   ['ein Dokument anzeigen', 'document-get'],
+  ['office conventions', 'organization-get'],
+  ['Konventionen des Büros', 'organization-get'],
+  ['legal holds', 'organization-get'],
+  ['Aufbewahrungssperren anzeigen', 'organization-get'],
+  ['place a legal hold', 'organization-change'],
+  ['Aufbewahrungssperre setzen', 'organization-change'],
+  ['confirm an office convention', 'organization-change'],
+  ['Konvention des Büros bestätigen', 'organization-change'],
+  ['design system', 'design-system-get'],
+  ['read the design system', 'design-system-get'],
+  ['Gestaltungssystem des Büros', 'design-system-get'],
+  ['preview a design system', 'design-system-get'],
+  ['Vorschau des Gestaltungssystems', 'design-system-get'],
+  ['create a design system', 'design-system-change'],
+  ['Gestaltungssystem anlegen', 'design-system-change'],
+  ['use a design system for a project', 'design-system-change'],
+  ['Gestaltungssystem für ein Projekt verwenden', 'design-system-change'],
+  ['saved searches', 'preference-get'],
+  ['gespeicherte Suchen anzeigen', 'preference-get'],
+  ['what changed in the product', 'preference-get'],
+  ['Neuigkeiten im Produkt', 'preference-get'],
+  ['save a search', 'preference-change'],
+  ['Suche speichern', 'preference-change'],
+  ['delete a saved search', 'preference-change'],
+  ['gespeicherte Suche löschen', 'preference-change'],
+  ['list the documents of a project', 'document-list'],
+  ['Dokumente eines Projekts auflisten', 'document-list'],
+  ['count the documents per folder', 'document-list'],
+  ['Anzahl der Dokumente pro Ordner', 'document-list'],
+  ['sheet index of a project', 'document-list'],
+  ['Planliste des Projekts', 'document-list'],
+  ['upload history of a project', 'document-list'],
+  ['hochgeladene Dateien eines Projekts auflisten', 'document-list'],
+  ['what one upload held', 'document-list'],
+  ['list the quarantine queue', 'document-list'],
+  ['Dateien in Quarantäne auflisten', 'document-list'],
+  ['pending and failed deletions', 'document-list'],
+  ['read one document', 'document-get'],
+  ['ein Dokument anzeigen', 'document-get'],
+  ['ingestion status of a document', 'document-get'],
+  ['Einlesestatus eines Dokuments', 'document-get'],
+  ['Dokument herunterladen', 'document-get'],
+  ['preview link for a document', 'document-get'],
+  ['Vorschau eines Dokuments', 'document-get'],
+  ['read the bytes of a document version', 'document-get'],
+  ['why is a document held', 'document-get'],
+  ['warum ist ein Dokument zurückgehalten', 'document-get'],
+  ['read the contents of a text file', 'document-read'],
+  ['Text einer Datei lesen', 'document-read'],
+  ['what was seen on a drawing', 'document-read'],
+  ['was auf einer Zeichnung gesehen wurde', 'document-read'],
+  ['building model of an IFC document', 'document-read'],
+  ['Gebäudemodell eines IFC-Dokuments lesen', 'document-read'],
+  ['Dokumente nach Dateinamen finden', 'document-find'],
+  ['check which file names a shelf already holds', 'document-find'],
+  ['welche Dateinamen hat die Ablage schon', 'document-find'],
+  ['which document does a new file replace', 'document-find'],
+  ['welches Dokument ersetzt eine neue Datei', 'document-find'],
+  ['find passages like this one', 'document-find'],
+  ['ähnliche Textstellen finden', 'document-find'],
+  ['complete a search filter', 'document-find'],
+  ['export a search as a drawing register', 'document-find'],
+  ['Suche exportieren', 'document-find'],
+  ['upload a file to a project', 'document-upload'],
+  ['Datei in ein Projekt hochladen', 'document-upload'],
+  ['attach a file to a conversation', 'document-upload'],
+  ['Datei an ein Gespräch anhängen', 'document-upload'],
+  ['upload the next revision of a sheet', 'document-upload'],
+  ['neue Fassung hochladen', 'document-upload'],
+  ['file a drawn diagram into a project', 'document-upload'],
+  ['Diagramm ablegen', 'document-upload'],
+  ['upload a standard as base knowledge', 'document-upload'],
+  ['Grundlage hochladen', 'document-upload'],
+  ['upload a newer edition of a base-knowledge entry', 'document-upload'],
+  ['neue Ausgabe hochladen', 'document-upload'],
+  ['announce an upload of many files', 'document-upload-batch'],
+  ['Hochladen vieler Dateien ankündigen', 'document-upload-batch'],
+  ['seal an upload batch', 'document-upload-batch'],
+  ['Stapel versiegeln', 'document-upload-batch'],
+  ['Dokument umbenennen', 'document-update'],
+  ['move a document to another folder', 'document-update'],
+  ['Dokument in einen anderen Ordner verschieben', 'document-update'],
+  ['set the tags of a document', 'document-update'],
+  ['Schlagworte eines Dokuments setzen', 'document-update'],
+  ['archive a document', 'document-update'],
+  ['Dokument archivieren', 'document-update'],
+  ['move a document to the bin', 'document-update'],
+  ['Dokument in den Papierkorb', 'document-update'],
+  ['Dokument wiederherstellen', 'document-update'],
+  ['permanently delete a document', 'document-update'],
+  ['Dokument endgültig löschen', 'document-update'],
+  ['declare the role of a document in a project', 'document-update'],
+  ['Rolle eines Dokuments festlegen', 'document-update'],
+  ['ask a reviewer to allow a held upload', 'document-update'],
+  ['Freigabe einer zurückgehaltenen Datei anfordern', 'document-update'],
+  ['move the chosen documents of a cleanup to the bin', 'document-update'],
+  ['read a document again', 'document-reingest'],
+  ['Dokument erneut einlesen', 'document-reingest'],
+  ['cancel the ingestion of a document', 'document-reingest'],
+  ['Einlesen eines Dokuments abbrechen', 'document-reingest'],
+  ['fehlgeschlagene Dokumente erneut einlesen', 'document-reingest'],
+]
+
+const TYPED_AS_THE_PERSONS: ReadonlyArray<readonly [string, string]> = [
+  ['add the structural engineer to the project as a member', 'access-change'],
+  ['Statiker zum Projekt hinzufügen', 'access-change'],
+  ['define a custom role', 'access-change'],
+  ['eigene Rolle anlegen', 'access-change'],
+  ['release the legal hold', 'control-change'],
+  ['Aufbewahrungssperre aufheben', 'control-change'],
+]
+
+const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
+  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
+  ['Räume eines Plans einlesen', 'drawing-change'],
+  ['keep detected rooms on the sheet', 'drawing-change'],
+  ['erkannte Räume übernehmen', 'drawing-change'],
+  ['correct a room outline', 'drawing-change'],
+  ['Raumumriss korrigieren', 'drawing-change'],
+  ['undo a room correction', 'drawing-change'],
+  ['Raumkorrektur rückgängig machen', 'drawing-change'],
+  ['list the rooms read on a PDF drawing', 'document-read'],
+  ['Räume einer Zeichnung auflisten', 'document-read'],
+  ['export the rooms as an Excel room list', 'document-read'],
+  ['Räume als Excel exportieren', 'document-read'],
 ]
 
 const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
@@ -102,11 +235,15 @@ const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = 
 
 describe('search-operations for every value an agent can reach', () => {
   const reach = new Map<AgentPrincipal, ReadonlySet<string>>()
+  const codeReach = new Map<AgentPrincipal, ReadonlySet<string>>()
   let persons: readonly string[] = []
 
   beforeAll(() => {
     vi.stubEnv('REQUIRE_AUTH', 'true')
-    for (const { principal } of SEARCHERS) reach.set(principal, new Set(searchableValues(principal)))
+    for (const { principal } of SEARCHERS) {
+      reach.set(principal, new Set(searchableValues(principal)))
+      codeReach.set(principal, new Set(searchableValues(principal, CODE).filter((value) => !reach.get(principal)?.has(value))))
+    }
     persons = personsValues()
   })
   afterAll(() => vi.unstubAllEnvs())
@@ -119,6 +256,21 @@ describe('search-operations for every value an agent can reach', () => {
   it('asks for every value only the person runs in English and in German, as the person’s', () => {
     expect(persons.length).toBeGreaterThan(0)
     expect(unasked(persons, asks.persons)).toEqual([])
+  })
+
+  it('asks for every code-mode-only value in English and in German, as found in code mode', () => {
+    const coded = [...new Set(SEARCHERS.flatMap(({ principal }) => [...(codeReach.get(principal) ?? [])]))]
+    expect(coded.length).toBeGreaterThan(0)
+    expect(unasked(coded, asks.code)).toEqual([])
+    expect(Object.keys(asks.code).filter((value) => !coded.includes(value))).toEqual([])
+  })
+
+  it.each(FOUND_IN_CODE_MODE)('finds $q ($lang) → $value in the first three when asked for code mode', (ask) => {
+    for (const { who, principal } of SEARCHERS) {
+      if (!codeReach.get(principal)?.has(ask.value)) continue
+      const result = searchOperations({ principal }, { query: ask.q, limit: 3, code: true })
+      expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name), who).toContain(ask.wants)
+    }
   })
 
   it('asks for no value nobody reaches', () => {
@@ -148,6 +300,27 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three only when asked for code mode', (query, wanted) => {
+    expect(topNames(query)).not.toContain(wanted)
+    const result = searchOperations({ principal: agent }, { query, limit: 3, code: true })
+    expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)).toContain(wanted)
+  })
+
+  it.each(TYPED_AS_THE_PERSONS)('says %s matches %s, which is the person’s to change, and lists none of it', (query, hidden) => {
+    const result = searchOperations({ principal: agent }, { query, limit: 3 })
+    const content = result.structuredContent as { operations: { name: string }[]; next: string }
+    expect(content.operations.map((op) => op.name)).not.toContain(hidden)
+    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
+  })
+
+  describe('with the drawing-measure flag on', () => {
+    beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+    afterAll(() => vi.unstubAllEnvs())
+    it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
+      expect(topNames(query, 3, flagged)).toContain(wanted)
+    })
   })
 
   it('ranks the operation whose summary opens with the verb first among same-named ones', () => {

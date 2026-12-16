@@ -7,7 +7,18 @@ import { layerSchema, resolveField } from './layered-schema'
 import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
+import {
+  type AgentOperation,
+  CODE_MODE_LINE,
+  type MergedOperation,
+  type VariantRoutes,
+  annotationsOf,
+  codeValuesOf,
+  isCodeOperation,
+  isCodeTier,
+  isShelfRoutes,
+  routesOf,
+} from './operation'
 import { findCallableOperation, findVisibleBackendOperation, visibleVariants } from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -25,14 +36,46 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
   return { shown: { ...(field === undefined ? {} : { field }), ...(layered ? { layered: true } : {}), inputSchema } }
 }
 
+const JSON_ANSWER =
+  'structuredContent is the JSON object the operation answers, or { result } for a list or any other value; ' +
+  'the text block is the same JSON, cut past 40,000 characters. A script-run call resolves to structuredContent, uncut.'
+
+const FILE_ANSWER =
+  'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link. ' +
+  'No structuredContent.'
+
+const BACKEND_ANSWER =
+  'Text: the text block, and structuredContent { result } holding the same text. An image the operation returns ' +
+  'is an image block in content only.'
+
+function answerOf(routes: readonly AgentOperation[]): string {
+  if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
+  if (routes.some((route) => route.binaryResponse)) return `${JSON_ANSWER} A variant that answers a file: ${FILE_ANSWER}`
+  return JSON_ANSWER
+}
+
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
+
+const CODE_TIER = { tier: 'code', runsFrom: CODE_MODE_LINE } as const
+
+function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
+  return codeOnly ? CODE_TIER : {}
+}
 
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
   const values = visibleVariants(ctx.principal, op)
   if (variant === undefined) {
     const view = schemaView(op.name, outlineSchemaOf(op, values), field)
     if ('refusal' in view) return view
-    const variants = Object.fromEntries(values.map((value) => [value, (op.variants[value] as VariantRoutes).summary]))
+    const code = codeValuesOf(op, values)
+    const variants = Object.fromEntries(
+      values.map((value) => [value, `${(op.variants[value] as VariantRoutes).summary}${code.includes(value) ? ' (code mode only)' : ''}`]),
+    )
+    const marks = isCodeOperation(op, values)
+      ? CODE_TIER
+      : code.length > 0
+        ? { codeOnly: code, runsFrom: `${op.discriminator} ${code.join(', ')}: ${CODE_MODE_LINE}` }
+        : {}
     return {
       described: {
         name: op.name,
@@ -43,7 +86,9 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         sensitivity: null,
         discriminator: op.discriminator,
         variants,
+        ...marks,
         next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
+        answer: answerOf(values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes))),
         ...view.shown,
       },
     }
@@ -64,6 +109,8 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       description: routeDescription(routes),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
+      answer: answerOf(routesOf(routes)),
+      ...codeTierOf(isCodeTier(routes)),
       ...view.shown,
     },
   }
@@ -82,6 +129,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
         description: backend.description,
         annotations: backend.annotations,
         sensitivity: null,
+        answer: BACKEND_ANSWER,
         ...view.shown,
       },
     }
@@ -99,6 +147,8 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       description: op.description,
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
+      answer: answerOf([op]),
+      ...codeTierOf(op.tier === 'code'),
       ...view.shown,
     },
   }

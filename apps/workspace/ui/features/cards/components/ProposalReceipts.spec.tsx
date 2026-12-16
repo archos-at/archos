@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@/test-utils'
+import { I18nProvider } from '@/i18n/context'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -631,5 +632,41 @@ describe('operation proposal with a proposal_id', () => {
     const apply = await screen.findByRole('button', { name: 'Apply' })
     expect(apply).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull()
+  })
+
+  const inGerman = (operation: string, summary: string) => {
+    serve(operationProposal({ payload: { operation, input: { params: { id: 'd-1' }, body: { name: 'Neu.pdf' } }, summary } }))
+    return render(
+      <I18nProvider initialLocale="de" fixedLocale>
+        <OperationReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={{}} />
+      </I18nProvider>
+    )
+  }
+
+  it('titles a known operation in the reader’s words and never shows its route name', async () => {
+    const { container } = inGerman('document-rename', 'Rename a document (name: Neu.pdf)')
+
+    expect(await screen.findByText('Dokument umbenennen')).toBeInTheDocument()
+    await screen.findByTestId('operation-input')
+    expect(container).not.toHaveTextContent('document-rename')
+    expect(container).not.toHaveTextContent('Rename a document')
+    expect(screen.queryByTestId('operation-destructive')).toBeNull()
+  })
+
+  it('warns in one line before an operation that removes or replaces something', async () => {
+    inGerman('document-delete', 'Delete a document')
+
+    expect(await screen.findByTestId('operation-destructive')).toHaveTextContent(
+      'Entfernt oder ersetzt etwas. Prüfen Sie die Angaben, bevor Sie übernehmen.'
+    )
+    expect(screen.getByText('Dokument endgültig löschen')).toBeInTheDocument()
+  })
+
+  it('falls back to the summary for an operation it has no words for', async () => {
+    const { container } = inGerman('unknown-operation', 'Do something new')
+
+    expect(await screen.findByText('Do something new')).toBeInTheDocument()
+    await screen.findByTestId('operation-input')
+    expect(container).not.toHaveTextContent('unknown-operation')
   })
 })

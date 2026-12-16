@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 from typing import Literal
@@ -163,6 +164,7 @@ from .tree import MAX_TREE_CARDS  # noqa: F401
 from .tree import MAX_TREE_DEPTH  # noqa: F401
 from .tree import TREE_PARAGRAPH  # noqa: F401
 from .tree import FolderCard  # noqa: F401
+from .tree import ShelfCards
 from .tree import _card_ancestors  # noqa: F401
 from .tree import _card_lines  # noqa: F401
 from .tree import _card_order  # noqa: F401
@@ -175,6 +177,7 @@ from .tree import _Series  # noqa: F401
 from .tree import _series_label  # noqa: F401
 from .tree import abstract_lines  # noqa: F401
 from .tree import folder_cards  # noqa: F401
+from .tree import render_shelf_trees
 from .tree import render_tree  # noqa: F401
 from .turn import PERSONAL_SHELF_CLOSED
 from .turn import TurnRows  # noqa: F401
@@ -189,6 +192,8 @@ from .turn import turn_shelves
 from .versions import version_blocks
 
 logger = logging.getLogger(__name__)
+
+ListShelf = Literal["project", "office_shelf", "session", "base", "personal"]
 
 
 _EQUIVALENT.update({"ae": _EQUIVALENT["ä"], "oe": _EQUIVALENT["ö"], "ue": _EQUIVALENT["ü"], "ss": _EQUIVALENT["ß"]})
@@ -259,7 +264,7 @@ async def list_files(config: ListFilesConfig, _builder: Builder):
         name_contains: str | None = None,
         doc_class: str | None = None,
         added_since: str | None = None,
-        shelf: str | None = None,
+        shelf: ListShelf | None = None,
         sort: Literal["folder", "name", "newest"] | None = None,
         offset: int | str | None = None,
         limit: int | str | None = None,
@@ -441,20 +446,44 @@ async def _listing_answer(
     if not tree:
         outcome.folders = len(listing.subfolders)
         return render_listing(listing, in_flight=in_flight)
-    cards = folder_cards(
-        listing.rows,
-        root=listing.folder,
-        depth=_coerce_int(depth, DEFAULT_TREE_DEPTH, low=1, high=MAX_TREE_DEPTH),
-        series_rows=on_shelves(rows, shelf=shelf, default_shelves=turn.own_shelves),
-    )
     from agent.knowledge.folder_cards import listing_abstracts
 
-    outcome.folders = len(cards)
-    return render_tree(
-        cards,
+    tree_depth = _coerce_int(depth, DEFAULT_TREE_DEPTH, low=1, high=MAX_TREE_DEPTH)
+    series_rows = on_shelves(rows, shelf=shelf, default_shelves=turn.own_shelves)
+    found = await listing_abstracts(collections)
+    groups = _shelf_groups(listing, series_rows, found, depth=tree_depth)
+    outcome.folders = sum(len(group.cards) for group in groups)
+    return render_shelf_trees(
+        groups,
         total_rows=listing.total,
         notes=listing.notes,
         scope=_scope_of(listing),
         in_flight=in_flight,
-        abstracts=abstract_lines(await listing_abstracts(collections)),
     )
+
+
+def _rows_by_shelf(listing: Listing) -> dict[str | None, list[FileRow]]:
+    if len(listing.shelves) <= 1:
+        return {None: list(listing.rows)}
+    by_shelf: dict[str | None, list[FileRow]] = {listed: [] for listed in listing.shelves}
+    for row in listing.rows:
+        by_shelf.setdefault(row.shelf if row.shelf in listing.shelves else "", []).append(row)
+    return by_shelf
+
+
+def _shelf_groups(
+    listing: Listing, series_rows: Sequence[FileRow], found: Mapping[tuple[str, str], Any], *, depth: int
+) -> list[ShelfCards]:
+    groups: list[ShelfCards] = []
+    for group_shelf, members in _rows_by_shelf(listing).items():
+        keys = {row.key for row in members}
+        held = {row.collection for row in members}
+        series = (
+            series_rows
+            if group_shelf is None
+            else [row for row in series_rows if row.shelf == group_shelf or row.key in keys]
+        )
+        cards = folder_cards(members, root=listing.folder, depth=depth, series_rows=series)
+        abstracts = {key: card for key, card in found.items() if group_shelf is None or key[0] in held}
+        groups.append(ShelfCards(group_shelf, tuple(cards), len(members), abstract_lines(abstracts)))
+    return groups

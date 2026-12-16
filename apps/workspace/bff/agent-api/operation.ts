@@ -62,7 +62,10 @@ export interface AgentOperation {
   readonly rewriteInput?: (given: OperationExample) => OperationExample
   readonly links?: LinkKind
   readonly generatedContent?: GeneratedContent
+  readonly tier?: OperationTier
 }
+
+export type OperationTier = 'code'
 
 export type LinkKind = 'project' | 'document' | 'task-run' | 'conversation' | 'inbound-mail'
 
@@ -134,6 +137,22 @@ export function annotationsOf(op: DoorOperation): ToolAnnotations {
   if (isMerged(op)) return mergedAnnotations(op)
   return routeAnnotations(op)
 }
+
+export function isCodeTier(routes: VariantRoutes): boolean {
+  return routesOf(routes).some((route) => route.tier === 'code')
+}
+
+export function codeValuesOf(op: MergedOperation, values: readonly string[]): string[] {
+  return values.filter((value) => isCodeTier(op.variants[value] as VariantRoutes))
+}
+
+export function isCodeOperation(op: DoorOperation, values?: readonly string[]): boolean {
+  if (!isMerged(op)) return op.tier === 'code'
+  const shown = values ?? Object.keys(op.variants)
+  return shown.length > 0 && codeValuesOf(op, shown).length === shown.length
+}
+
+export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not with call-operation.'
 
 export function isDestructiveVariant(routes: VariantRoutes): boolean {
   return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)
