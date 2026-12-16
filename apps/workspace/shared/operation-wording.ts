@@ -1,5 +1,7 @@
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
+
+/** The step of a lookup in the legal information system, as the chat names it. */
+export const LEGAL_DATABASE = 'ris'
 
 /** A workspace call's words in the chat, by the route it ran (`route_of`): `thinking.stepName.<step>`, `thinking.work.operation.<phrase>`, its card. */
 export interface OperationWording {
@@ -123,7 +125,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'document-get': { step: 'documents', phrase: 'documentRead', card: null },
   'document-ingest-cancel': { step: 'documents', phrase: 'ingestCancel', card: 'operation_proposal' },
   'document-list': { step: 'documents', phrase: 'documentsRead', card: null },
-  'document-look': { step: TOOL_STEP_KINDS.look ?? 'drawing', phrase: 'documentLook', card: null },
+  'document-look': { step: 'drawing', phrase: 'documentLook', card: null },
   'document-model-get': { step: 'model', phrase: 'modelRead', card: null },
   'document-move': { step: 'documents', phrase: 'documentMove', card: 'operation_proposal' },
   'document-move-run-get': { step: 'documents', phrase: 'fileRunRead', card: null },
@@ -182,11 +184,11 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'drawing-calibration-list': { step: 'drawing', phrase: 'calibrationsRead', card: null },
   'drawing-calibration-set': { step: 'drawing', phrase: 'calibrationSet', card: 'operation_proposal' },
   'drawing-calibration-withdraw': { step: 'drawing', phrase: 'calibrationWithdraw', card: 'operation_proposal' },
-  'drawing-measure': { step: TOOL_STEP_KINDS.drawing_measure ?? 'measure', phrase: 'drawingMeasure', card: null },
+  'drawing-measure': { step: 'measure', phrase: 'drawingMeasure', card: null },
   'drawing-review-change': { step: 'review', phrase: 'reviewChange', card: 'operation_proposal' },
   'drawing-review-get': { step: 'review', phrase: 'reviewRead', card: null },
   'drawing-review-start': { step: 'review', phrase: 'reviewStart', card: 'operation_proposal' },
-  'dxf-measure': { step: TOOL_STEP_KINDS.dxf_measure ?? 'measure', phrase: 'siteMeasure', card: null },
+  'dxf-measure': { step: 'measure', phrase: 'siteMeasure', card: null },
   'feedback-office-report-list': { step: 'feedback', phrase: 'feedbackRead', card: null },
   'feedback-report-list': { step: 'feedback', phrase: 'feedbackRead', card: null },
   'feedback-report-submit': { step: 'feedback', phrase: 'feedbackSend', card: 'operation_proposal' },
@@ -194,7 +196,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'feedback-thread-reply': { step: 'feedback', phrase: 'feedbackReply', card: 'operation_proposal' },
   'hold-create': { step: 'documents', phrase: 'holdPlace', card: 'operation_proposal' },
   'hold-list': { step: 'documents', phrase: 'holdsRead', card: null },
-  'ifc-measure': { step: TOOL_STEP_KINDS.ifc_measure ?? 'measure', phrase: 'modelMeasure', card: null },
+  'ifc-measure': { step: 'measure', phrase: 'modelMeasure', card: null },
   'inbound-mail-address-create': { step: 'mail', phrase: 'mailAddressCreate', card: 'operation_proposal' },
   'inbound-mail-address-delete': { step: 'mail', phrase: 'mailAddressOff', card: 'operation_proposal', destructive: true },
   'inbound-mail-address-forwards-set': { step: 'mail', phrase: 'mailForwards', card: 'operation_proposal' },
@@ -211,8 +213,8 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'issue-import': { step: 'annotations', phrase: 'annotationsSet', card: 'canvas_activity' },
   'knowledge-base-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
   'knowledge-document-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },
-  'knowledge-search': { step: TOOL_STEP_KINDS.knowledge_search ?? 'corpus', phrase: 'knowledgeSearch', card: null },
-  'law-lookup': { step: TOOL_STEP_KINDS.law_lookup ?? 'corpus', phrase: 'lawLookup', card: null },
+  'knowledge-search': { step: 'corpus', phrase: 'knowledgeSearch', card: null },
+  'law-lookup': { step: LEGAL_DATABASE, phrase: 'lawLookup', card: null },
   'mail-import-cancel': { step: 'mail', phrase: 'mailImportCancel', card: 'operation_proposal', destructive: true },
   'mail-import-complete': { step: 'mail', phrase: 'mailImportComplete', card: 'operation_proposal' },
   'mail-import-get': { step: 'mail', phrase: 'mailImportsRead', card: null },

@@ -10,6 +10,8 @@ from agent.common.agent_tools import load_agent_tools
 from agent.common.data_source_registry import get_all_sources
 from agent.common.data_source_registry import get_all_tool_refs
 from agent.common.data_source_registry import get_source_id_for_tool
+from agent.common.door_operations import door_source_ids
+from agent.common.door_operations import is_workspace_call
 
 if TYPE_CHECKING:
     from nat.builder.workflow_builder import WorkflowBuilder
@@ -35,6 +37,8 @@ async def _get_agent_available_source_ids(builder: WorkflowBuilder, agent_config
         sid = get_source_id_for_tool(name)
         if sid is not None:
             source_ids.add(sid)
+        if is_workspace_call(name):
+            source_ids |= door_source_ids()
     return sorted(source_ids)
 
 

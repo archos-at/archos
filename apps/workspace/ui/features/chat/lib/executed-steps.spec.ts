@@ -40,6 +40,12 @@ describe('a stored turn keeps its labels after a tool is renamed', () => {
     'project_lookup',
     'file_draft',
     'ifc_query',
+    'knowledge_search',
+    'law_lookup',
+    'look',
+    'ifc_measure',
+    'dxf_measure',
+    'drawing_measure',
   ]
 
   test.each(RECORDED_BEFORE_THE_RENAME)('%s still has a step name', (name) => {

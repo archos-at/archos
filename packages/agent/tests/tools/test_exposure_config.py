@@ -36,9 +36,9 @@ def test_the_tool_list_reader_sees_the_canvas_group() -> None:
 
 
 def test_the_door_looks_with_the_tool_agent_looks_with(exposure: dict[str, dict]) -> None:
-    assert exposure["document-look"]["agent"] == "tool", (
-        "the chat's look is the door's document-look (one-client step 4)"
+    assert exposure["document-look"]["agent"] is True, (
+        "the chat's look is the door's document-look (one-client step 4), run by call_operation like any client's"
     )
     assert exposure["document-look"]["external"] is True
     assert "knowledge-image-view" not in exposure
-    assert "look" in chat_tool_names()
+    assert "look" not in chat_tool_names()

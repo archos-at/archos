@@ -723,7 +723,7 @@ the OpenAPI document.
 |---|---|
 | `needs.turn` | absent for every client; `'never'`: no turn credential (an ask, the recursion lock; a decision on a proposal, since a card cannot decide a card); `'only'`: a turn credential alone (a turn's own proposal, `proposal-create`; the intake job's reads and writes, which it sends on a turn envelope with its job id until a job credential exists) |
 | `office` | `false`: on no office door for any client (held mail's text and bytes, the fraud report, an app-only tool) |
-| `shortcut` | our agent's client binds this one itself: `'tool'`, served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`, its client does the job with that tool, so the door hides the operation from a turn until the tool reads through the door (one-client steps 4 and 5) |
+| `shortcut` | our agent's client binds this one itself: `'tool'` (five rows: the writes and the other-project reads), served to it as a named tool (`pinned_tools.json`, written by `pinned-tools.spec.ts`), so its search and describe hide it and `call-operation` still runs it; `'native:<tool>'`, its client does the job with that tool, so the door hides the operation from a turn until the tool reads through the door (one-client steps 4 and 5) |
 | `agentWrites` | how a turn's write runs: `'propose'` (the default) or `'direct'`, with the `reason` |
 | `platform` | platform staff on the platform door (ADR-0126): `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142): `true` on an app-only tool (`catalog/app-views.ts`), with `office: false`: a card's button, listed with `_meta.ui.visibility: ["app"]` |
@@ -789,11 +789,12 @@ step-up scope), which no file can know; its entry states the ceiling.
 
 A person's token and a turn see the same office rows except 30, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-3 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
-to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
-The measuring reads followed: `ifc_measure`, `dxf_measure` and `drawing_measure` are
-the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, its `look` is the door's
-`document-look`, and its `knowledge_search` the door's `knowledge-search`.
+3 `native:` shortcuts, which go with one-client step 4. Six door reads carry no
+shortcut any more: `law-lookup`, `ifc-measure`, `dxf-measure`, `drawing-measure`,
+`document-look` and `knowledge-search` are found by `search_operations` and run by
+`call_operation` like for every client. Our agent's client keeps their status, step,
+corpus and source by the operation inside the call (`common/door_operations.py`, one
+table), and refuses a call to a source the person switched off in `run_call`.
 
 | The agent uses | Instead of |
 |---|---|

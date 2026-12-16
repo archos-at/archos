@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search` (their golden runs before and after are open); `passage_read` stays native; the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`), `look` and `knowledge_search`, and their named tools are retired: our agent runs all six through `call_operation` like every client (no golden run, owner approved); `passage_read` stays native; the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -331,7 +331,7 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
    `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
    read that is slower through the door without better answers does not move.
-   **`knowledge_search` is built.** `knowledge-search` says `shortcut: 'tool'`,
+   **`knowledge_search` is built, and its named tool is retired.** `knowledge-search` says no shortcut; it was `shortcut: 'tool'`,
    `answersWithSources`, `answersWithRecords` and `licensedText: 'signed-turn'`;
    our agent's `knowledge_search` is the pinned tool of that operation, with its
    step (`corpus`) and activity row (`search_row_fields`, now in

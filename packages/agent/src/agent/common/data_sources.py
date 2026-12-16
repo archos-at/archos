@@ -9,6 +9,10 @@ from langchain_core.messages import BaseMessage
 from .data_source_registry import get_all_sources
 from .data_source_registry import get_source
 from .data_source_registry import get_source_id_for_tool
+from .door_operations import KNOWLEDGE_SOURCE
+from .door_operations import WORKSPACE_CALL
+from .door_operations import member_named
+from .door_operations import source_of_call
 
 DEFAULT_DATA_SOURCES: list[str] = ["web_search"]
 
@@ -18,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 FILESYSTEM_READ_TOOLS = frozenset({"ls", "glob", "grep", "read_file"})
 
-ESTATE_SOURCE_TOOL = "knowledge_search"
+ESTATE_SOURCE = KNOWLEDGE_SOURCE
 
 _GROUP_SEPARATORS = ("__", ".")
 
@@ -38,8 +42,11 @@ def source_id_for_call(tool_name: str, args: Any = None) -> str | None:
     if base in FILESYSTEM_READ_TOOLS:
         if reaches_agent_files_only(base, args):
             return None
-        return get_source_id_for_tool(ESTATE_SOURCE_TOOL)
-    return get_source_id_for_tool(tool_name)
+        return ESTATE_SOURCE
+    door = member_named(base)
+    if door is not None:
+        return door.evidence.source if door.evidence is not None else None
+    return source_of_call(tool_name, args) or get_source_id_for_tool(tool_name)
 
 
 def parse_disabled_sources(raw: str | None) -> set[str]:
@@ -99,6 +106,13 @@ def disabled_source_notice(tool_name: str, disabled: Iterable[str], args: Any = 
         f"Not executed: {label} is switched off for this conversation; the sources and tools that are not switched "
         f"off still run. If the answer would have drawn on {label}, state in the text that {label} was not consulted."
     )
+
+
+def refused_door_call(name: str, call_input: dict[str, Any] | None) -> str | None:
+    from agent.common.law_gate import law_sources_withheld
+
+    unavailable = unavailable_source_ids(None) | law_sources_withheld(reads_turn_sources=True)
+    return disabled_source_notice(WORKSPACE_CALL, unavailable, {"name": name, "input": call_input or {}})
 
 
 def parse_data_sources(raw: Any) -> list[str] | None:

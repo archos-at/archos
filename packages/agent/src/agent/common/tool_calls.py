@@ -6,6 +6,10 @@ import re
 from functools import cache
 from typing import Any
 
+from agent.common.door_operations import LEGAL_DATABASE
+from agent.common.door_operations import WORKSPACE_CALL
+from agent.common.door_operations import as_handled
+from agent.common.door_operations import member_named
 from agent.common.merged_routes import route_of
 from agent.common.status_keys import KEY_ACTION_CARD
 from agent.common.status_keys import KEY_RETRIEVAL_CLAUSE
@@ -16,7 +20,6 @@ from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.common.tool_declaration import declared_tools
 from agent.common.turn_status import clip
-from agent.common.workspace_records import WORKSPACE_CALL
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +31,6 @@ READ_PASSAGE_TOOL = "read_passage"
 
 READ_FILE_TOOL = "read_file"
 
-
-LEGAL_DATABASE = "ris"
 
 _UNBOUND_SEARCH_CORPORA: tuple[tuple[str, str], ...] = (
     ("ris_", LEGAL_DATABASE),
@@ -59,7 +60,7 @@ def action_status_key(base: str, args: Any, name: str = "") -> str | None:
         key = OPERATION_STATUS_KEYS.get(route_of(str(args.get("name") or "").strip(), args.get("input")))
         if key is not None:
             return key
-    member = declared_member(name)
+    member = declared_member(name) or member_named(base)
     if member is not None:
         return member.status
     tool = declared_tool(base)
@@ -111,7 +112,7 @@ def tool_basename(tool_name: str) -> str:
 
 
 def _search_corpus(base: str) -> str | None:
-    tool = declared_tool(base) or declared_member(base)
+    tool = declared_tool(base) or declared_member(base) or member_named(base)
     if tool is not None:
         return tool.corpus
     for prefix, corpus in _search_prefixes():
@@ -155,6 +156,7 @@ def is_skill_read(call: Any) -> bool:
 def is_search_call(call: Any) -> bool:
     if not isinstance(call, dict):
         return False
+    call = as_handled(call)
     base = tool_basename(str(call.get("name") or ""))
     if base in FILESYSTEM_READ_TOOLS:
         return call_corpus(base, call.get("args")) is not None
@@ -231,6 +233,7 @@ FETCH_FAILED_MARKER = "[fetch failed]"
 def fetch_signature(call: Any) -> str | None:
     if not isinstance(call, dict):
         return None
+    call = as_handled(call)
     args = call.get("args")
     if not isinstance(args, dict):
         return None
@@ -357,7 +360,7 @@ def query_text(args: Any) -> str | None:
 
 def _conclusion_argument(calls: list[dict[str, Any]]) -> str | None:
     for call in calls:
-        args = call.get("args")
+        args = as_handled(call).get("args")
         if not isinstance(args, dict):
             continue
         value = args.get(CONCLUSION_ARG)

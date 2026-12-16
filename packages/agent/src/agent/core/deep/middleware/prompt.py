@@ -31,6 +31,7 @@ from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
+from agent.core.prompt import DOOR_TOOL
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
 from agent.core.prompt import answer_places_line
@@ -221,7 +222,7 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
     where = _IN_MEINE_ABLAGE if personal else ""
     places = (
         f"\n{answer_places_line(selected=False)}"
-        if "look" in tool_names and getattr(turn, "focus_region", None) is None
+        if DOOR_TOOL in tool_names and getattr(turn, "focus_region", None) is None
         else ""
     )
     return (

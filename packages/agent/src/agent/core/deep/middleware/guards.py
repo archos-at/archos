@@ -19,6 +19,7 @@ from langgraph.types import Command
 from agent.common import nested_calls
 from agent.common.data_sources import disabled_source_notice
 from agent.common.data_sources import unavailable_source_ids
+from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.law_gate import law_sources_withheld
@@ -69,7 +70,9 @@ def refusal_for(context: ChatTurnContext | None) -> Callable[[dict[str, Any]], s
 
     def refusal(call: dict[str, Any]) -> str | None:
         name = str(call.get("name") or "")
-        return out_of_scope.get(name) or disabled_source_notice(name, disabled, call.get("args"))
+        return out_of_scope.get(handle_of(name, call.get("args"))) or disabled_source_notice(
+            name, disabled, call.get("args")
+        )
 
     return refusal
 

@@ -6,6 +6,7 @@ from typing import Any
 from typing import Literal
 
 from agent.common import turn_status
+from agent.common.door_operations import as_handled
 from agent.common.estate_paths import reaches_scratch
 from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
@@ -108,7 +109,8 @@ def _describe_calls(calls: list[dict[str, Any]]) -> dict[str, Any]:
     query: str | None = None
     locator: tuple[str, dict[str, str]] | None = None
     action_key: str | None = None
-    for call in calls:
+    for given in calls:
+        call = as_handled(given)
         base = tool_basename(str(call.get("name") or ""))
         if not base or is_skill_read(call) or reaches_scratch(base, call.get("args")):
             continue

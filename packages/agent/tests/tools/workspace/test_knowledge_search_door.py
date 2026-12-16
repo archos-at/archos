@@ -9,6 +9,7 @@ from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import bff_http
 from agent.common.action_rows import capturing_settled_rows
 from agent.common.action_rows import recording_literal_searches
+from agent.common.door_operations import DOOR_READS
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
@@ -22,7 +23,7 @@ from agent.common.tool_calls import call_corpus
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
 from agent.observability.retrieval_trace import recording_step_spans
-from agent.tools.workspace import pinned
+from agent.tools.workspace import register
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -94,9 +95,7 @@ def door(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
 
 async def _search(**arguments: Any) -> str:
-    operation = next(operation for operation in pinned.PINNED if operation.name == "knowledge-search")
-    function = pinned.pinned_function(operation)
-    return await function(function.__annotations__["value"](**arguments))
+    return await register.call_operation("knowledge-search", arguments)
 
 
 async def test_the_doors_hits_are_the_turns_sources_and_every_passage_is_read(door) -> None:
@@ -156,8 +155,8 @@ async def test_a_turn_that_may_not_read_licensed_text_files_none(door) -> None:
 
 
 def test_the_person_sees_a_knowledge_search_as_before() -> None:
-    member = declared_member("knowledge_search")
+    member = DOOR_READS["knowledge-search"]
 
-    assert declared_tool("knowledge_search") is None
+    assert declared_tool("knowledge_search") is None and declared_member("knowledge_search") is None
     assert member is not None and (member.status, member.step) == (None, "corpus")
     assert call_corpus("knowledge_search", {}) == "knowledge"

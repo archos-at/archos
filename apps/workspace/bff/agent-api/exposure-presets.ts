@@ -43,12 +43,12 @@ export const APP_ONLY = {
     'the host keeps it from the model, and it runs the catalog operation it names through that operation’s route',
 } as const satisfies Exposure
 
-export const DOOR_READ_AS_TOOL =
-  'Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s ' +
-  'structured sources and records to its citations and its chat (one-client step 4)'
+export const DOOR_READ =
+  'Every agent, ours included, finds this by search-operations and runs it by call-operation; the answer carries its structured ' +
+  'sources and records, which our agent’s client hands to its citations and its chat'
 
 export const DOOR_READ_WITH_LICENSED_TEXT =
-  DOOR_READ_AS_TOOL +
+  DOOR_READ +
   '. A licensed passage’s text (ADR-0164) reaches only a call whose turn credential carries the signed turn decision ' +
   'that allows it, under the same quote cap; every other call gets the withheld note'
 

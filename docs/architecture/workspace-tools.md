@@ -245,6 +245,11 @@ the turn's own context, and nothing is connected or cached between calls.
 `test_concurrent_turns_never_swap_identities`
 (`packages/agent/tests/tools/workspace/test_workspace_client.py`) pin it.
 
+A door read of the measuring, look, knowledge and law kind is no named tool: the client
+reads its status, step, corpus and source from the operation inside a `call_operation`
+call (`common/door_operations.py`), so retrieval rounds, the source gate, the citations
+and the chat rows work as they did for the named tool.
+
 An operation the exposure config marks `agent: 'tool'` is also a named tool of
 its own, named after the operation (`annotation-create` is `annotation_create`; `workspace/pinned.py`, the `workspace_operations`
 group, ADR-0221). The list is `workspace/pinned_tools.json`, written by

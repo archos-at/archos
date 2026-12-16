@@ -15,6 +15,7 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
 from agent.common.merged_routes import route_of
@@ -292,6 +293,10 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
+    refused = refused_door_call(name, input)
+    if refused is not None:
+        _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "source_off"})
+        return refused
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
     row = own_row(input or {}) if own_row else ActionRow("workspace", target=route_of(name, input))

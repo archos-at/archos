@@ -8,9 +8,9 @@ from typing import Any
 from typing import Literal
 
 from agent.common.agent_kind import AGENT_KINDS
-from agent.common.tool_declaration import model_tool_name
-
-WORKSPACE_CALL = "call_operation"
+from agent.common.door_operations import handle_of
+from agent.common.door_operations import is_workspace_call
+from agent.common.door_operations import tool_calls_by_id
 
 LISTING_TOOL = "list_files"
 LISTING_MAX_CHARS = 12_000
@@ -43,10 +43,6 @@ class WorkspaceRecord:
 
     def to_wire(self) -> dict[str, Any]:
         return {"operation": self.operation, "outcome": self.outcome}
-
-
-def is_workspace_call(tool_name: str) -> bool:
-    return model_tool_name((tool_name or "").strip()) == WORKSPACE_CALL
 
 
 def is_listing_call(tool_name: str) -> bool:
@@ -117,15 +113,6 @@ def _read_record(operation: str, text: str) -> WorkspaceRecord | None:
     return WorkspaceRecord(operation, "read", json.dumps(kept, ensure_ascii=False))
 
 
-def _calls_by_id(messages: Sequence[Any]) -> dict[str, dict[str, Any]]:
-    calls: dict[str, dict[str, Any]] = {}
-    for message in messages:
-        for call in getattr(message, "tool_calls", None) or []:
-            if isinstance(call, dict) and call.get("id"):
-                calls[str(call["id"])] = call
-    return calls
-
-
 def _content_text(content: Any) -> str:
     if isinstance(content, str):
         return content
@@ -150,7 +137,7 @@ _PROPOSAL_ID_RE = re.compile(
 
 
 def records_from_messages(messages: Sequence[Any]) -> list[WorkspaceRecord]:
-    calls = _calls_by_id(messages)
+    calls = tool_calls_by_id(messages)
     records: list[WorkspaceRecord] = []
     for message in messages:
         name = getattr(message, "name", "") or ""
@@ -163,7 +150,10 @@ def records_from_messages(messages: Sequence[Any]) -> list[WorkspaceRecord]:
                 records.append(listing)
             continue
         if getattr(message, "status", None) != "error":
-            drawing = drawing_record(name, _content_text(getattr(message, "content", "")))
+            drawing = drawing_record(
+                handle_of(name, (calls.get(str(getattr(message, "tool_call_id", "") or "")) or {}).get("args")),
+                _content_text(getattr(message, "content", "")),
+            )
             if drawing is not None:
                 records.append(drawing)
                 continue

@@ -1,6 +1,7 @@
 import { skillActivityOf, skillLabel } from '@/features/skills/lib/skill-activity'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
+import { LEGAL_DATABASE } from '@/shared/operation-wording'
 
 export interface ExecutedStep {
   key: string
@@ -11,14 +12,19 @@ export interface ExecutedStep {
   running: boolean
 }
 
-const LEGAL_DATABASE = 'ris'
-
 const STORED_TURN_LABEL_KEYS: Record<string, string> = {
   advanced_web_search_tool: 'webSearch',
   ris_search_tool: LEGAL_DATABASE,
   ris_fetch_tool: LEGAL_DATABASE,
   ris_lookup_tool: LEGAL_DATABASE,
   ris_catalog_lookup_tool: LEGAL_DATABASE,
+  // The named tools our agent held before it read these through the door; stored turns carry them.
+  knowledge_search: 'corpus',
+  law_lookup: LEGAL_DATABASE,
+  look: 'drawing',
+  ifc_measure: 'measure',
+  dxf_measure: 'measure',
+  drawing_measure: 'measure',
   // Retired for `look` (ADR-0128); a read-side alias, because stored turns carry it.
   view_knowledge_image: 'drawing',
   emit_card: 'card',

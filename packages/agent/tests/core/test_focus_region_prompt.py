@@ -11,7 +11,7 @@ HEADING = "## Focus region"
 BOUNDARY_ANCHOR = "<turn_context>"
 CANVAS = [{"name": name, "description": "x"} for name in ("look", "presence", "annotation_create", "call_operation")]
 CANVAS_NAMES = [tool["name"] for tool in CANVAS]
-WITHOUT_CANVAS = ["look"]
+WITHOUT_CANVAS = ["call_operation"]
 REGION = FocusRegion(page=2, x=0.05, y=0.1, w=0.25, h=0.2)
 IN_A_THREAD = FocusRegion(page=3, x=0.8, y=0.7, w=0.1, h=0.1, annotation_id="33333333-0000-4000-8000-000000000003")
 FILE_AS_PLAN = re.compile(r"(?<![\w-])(Plan|Pläne|Plänen|Planstand|Planstände|Planständen)(?![\w-])")
@@ -48,8 +48,8 @@ class TestWhatItSays:
     def test_it_says_the_place_is_already_shown_and_to_look_only_for_more(self):
         block = focus_region_block(_state(focus_region=REGION), CANVAS_NAMES)
 
-        assert "The `look` after the question already shows page 2 at this place" in block
-        assert "Call `look` only to see more" in block
+        assert "The look after the question already shows page 2 at this place" in block
+        assert "Call `document-look` through `call_operation` only to see more" in block
         assert "page 2 of the open document" in block
 
     def test_without_a_look_it_says_the_page_cannot_be_seen(self):

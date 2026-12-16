@@ -7,7 +7,7 @@ from agent.core.prompt import focus_element_block
 
 HEADING = "## Focus element"
 BOUNDARY_ANCHOR = "<turn_context>"
-BIM = ["bim_model_query", "ifc_measure"]
+BIM = ["bim_model_query", "call_operation"]
 DOOR = FocusElement(global_id="2O2Fr$t4X7Zf8NOew3FLOH", name="Tür T03", ifc_class="IfcDoor", storey="EG")
 
 
@@ -36,7 +36,7 @@ class TestWhatItSays:
             '`params: {"modelId": "Haus.ifc"}`)'
         )
         assert read in block
-        assert "`ifc_measure` takes the same id as `global_id`" in block
+        assert "`ifc-measure` takes the same id as `global_id`" in block
 
     def test_an_element_without_a_name_or_storey_is_still_named_by_its_id(self):
         bare = FocusElement(global_id="2O2Fr$t4X7Zf8NOew3FLOH")

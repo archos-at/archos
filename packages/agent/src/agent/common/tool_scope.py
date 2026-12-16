@@ -5,6 +5,8 @@ from typing import Any
 from agent.common import turn_file_kinds
 from agent.common.client_tools import KNOWN_CLIENT_TOOLS
 from agent.common.client_tools import client_tool_declared
+from agent.common.door_operations import HANDLES
+from agent.common.door_operations import is_workspace_call
 from agent.common.tool_calls import tool_basename
 from agent.project_context import get_project_id_from_context
 
@@ -32,8 +34,8 @@ def scope_refusals(tools: list[Any]) -> dict[str, str]:
     in_project = bool(get_project_id_from_context())
     models = turn_file_kinds.stated()
 
-    def refusal(tool: Any) -> str | None:
-        name = tool_basename(getattr(tool, "name", "") or "")
+    def refusal(bound: str) -> str | None:
+        name = tool_basename(bound)
         if name in KNOWN_CLIENT_TOOLS:
             return None if client_tool_declared(name) else NOT_ON_THIS_PAGE
         kind = _MODEL_KIND_OF_TOOL.get(name)
@@ -43,7 +45,9 @@ def scope_refusals(tools: list[Any]) -> dict[str, str]:
             return NO_FILE_OF_KIND[kind] if in_project or name not in _PROJECT_MODEL_TOOLS else NO_PROJECT
         return None if in_project or name not in _PROJECT_MODEL_TOOLS else NO_PROJECT
 
-    refused = {getattr(tool, "name", "") or "": refusal(tool) for tool in tools}
+    named = [getattr(tool, "name", "") or "" for tool in tools]
+    handles = sorted(HANDLES) if any(is_workspace_call(name) for name in named) else []
+    refused = {name: refusal(name) for name in [*named, *handles]}
     return {name: sentence for name, sentence in refused.items() if sentence is not None}
 
 
