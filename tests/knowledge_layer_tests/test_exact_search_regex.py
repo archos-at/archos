@@ -15,6 +15,7 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.vector_store import PatternTooCostly
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import user_literal_tokens
+from pydantic import ValidationError
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
@@ -529,11 +530,29 @@ class TestShelfScope:
         assert "Searched: 3 documents (Projektwissen 3 documents)." in text
         assert "\nProjektwissen: 0 matches in 3 files" in text
 
-    async def test_a_shelf_out_of_scope_or_unknown_is_said_not_answered_with_a_no(self, two_shelves):
+    async def test_a_shelf_out_of_scope_is_said_not_answered_with_a_no(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", match="exact", shelf="office")
-        unknown = await _search(query="Fluchtweg", match="exact", shelf="x")
-        assert "must be one of project, office, personal, base" in unknown
         assert two_shelves.calls == []
+
+    @pytest.mark.parametrize(
+        ("field", "value", "allowed"),
+        [("shelf", "projekt", "'project', 'office'"), ("match", "literal", "'meaning', 'exact' or 'regex'")],
+    )
+    async def test_an_unknown_shelf_or_match_is_refused_naming_the_allowed_values(
+        self, two_shelves, field, value, allowed
+    ):
+        with pytest.raises(ValidationError) as refused:
+            await _search(query="Fluchtweg", **{field: value})
+        assert allowed in str(refused.value)
+        assert two_shelves.calls == []
+
+    def test_every_shelf_the_schema_offers_is_one_the_search_reads(self):
+        from typing import get_args
+
+        from knowledge_layer.browse import entries_on_shelf
+        from knowledge_layer.register import SearchShelf
+
+        assert all("must be one of" not in entries_on_shelf([], shelf)[1] for shelf in get_args(SearchShelf))
 
     async def test_the_ranked_search_takes_the_same_refusal(self, two_shelves):
         assert "not part of this question's scope" in await _search(query="Fluchtweg", shelf="office")

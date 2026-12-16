@@ -120,6 +120,7 @@ export const documentsOperations = [
     method: 'POST',
     path: '/api/documents/[id]/bin',
     params: documentParams,
+    destructive: true,
     load: () => import('@/app/api/documents/[id]/bin/route'),
   },
   {

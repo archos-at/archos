@@ -13,7 +13,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
 import { isRouteExposedTo } from './exposure'
-import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, isDestructiveVariant, routesOf } from './operation'
+import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, annotationsOf, isDestructiveVariant, routesOf } from './operation'
 import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
@@ -274,6 +274,15 @@ describe('every merged operation’s outline', () => {
     for (const value of Object.keys(op.variants)) {
       const marked = lines.includes(`; ${value} (destructive):`)
       expect(marked).toBe(isDestructiveVariant((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!))
+    }
+  })
+
+  it.each(EACH)('%s marks every value that bins or deletes as destructive, whichever route it takes', (_name, op) => {
+    const removes = /(^|-)(bin|delete|purge|erase|remove|clear|forget)(-|$)/
+    for (const [value, routes] of Object.entries(op.variants as Readonly<Record<string, VariantRoutes>>)) {
+      if (!removes.test(value) || value.startsWith('undo-')) continue
+      if (routesOf(routes).every((route) => annotationsOf(route).readOnlyHint)) continue
+      expect(isDestructiveVariant(routes), `${op.discriminator}: ${value}`).toBe(true)
     }
   })
 })

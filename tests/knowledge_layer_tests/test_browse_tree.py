@@ -196,6 +196,49 @@ class TestTheTool:
         assert "Gehalt" not in await self._call(view="tree")
 
 
+@pytest.fixture
+def two_shelves(monkeypatch):
+    monkeypatch.setattr(
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
+        lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("office_1", Shelf.OFFICE_SHELF)],
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    office = {"collection": "office_1", "shelf": "office_shelf"}
+    set_turn_documents(
+        [
+            _doc("Einreichplan.pdf", "Pläne"),
+            AvailableDocument(file_name="Vorlage.pdf", folder_path="Pläne", **office),
+            AvailableDocument(file_name="Leitfaden.pdf", folder_path="Normen", **office),
+        ]
+    )
+    yield
+    set_turn_documents(None)
+
+
+class TestEveryEntrySaysItsShelf:
+    async def _call(self, **kwargs) -> str:
+        return await TestTheTool()._call(**kwargs)
+
+    async def test_the_tree_groups_its_cards_under_one_heading_per_shelf(self, two_shelves):
+        text = await self._call(view="tree")
+        project, office = (
+            text.index('Shelf Projektwissen (`shelf="project"`): 1 document'),
+            text.index('Shelf Bürobibliothek (`shelf="office_shelf"`): 2 documents'),
+        )
+        assert "grouped by shelf" in text
+        assert "Einreichplan.pdf" in text[project:office] and "Vorlage.pdf" not in text[project:office]
+        assert "Vorlage.pdf" in text[office:] and "Leitfaden.pdf" in text[office:]
+
+    async def test_one_shelf_asked_for_has_no_shelf_headings(self, two_shelves):
+        text = await self._call(view="tree", shelf="office_shelf")
+        assert "Shelf " not in text and "Vorlage.pdf" in text and "Einreichplan.pdf" not in text
+
+    async def test_every_file_line_names_its_shelf(self, two_shelves):
+        text = await self._call()
+        assert "- Einreichplan.pdf · Shelf: Projektwissen · Folder: Pläne" in text
+        assert "- Vorlage.pdf · Shelf: Bürobibliothek · Folder: Pläne" in text
+
+
 @pytest.mark.parametrize("raw", [7, "7", " 7 ", 7.0, 0, -3, "", None, "sieben", True, False])
 def test_the_listing_and_the_store_parse_a_page_count_alike(raw):
     from agent.knowledge.document_metadata_store import _decode_page_count
