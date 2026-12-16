@@ -3796,6 +3796,10 @@
     "de": "In 3D zeigt der IFC-Viewer oben rechts einen kleinen Würfel, der sich mit dem Modell dreht und anzeigt, aus welcher Richtung Sie darauf blicken. Ein Klick auf Oben, N, S, O oder W richtet die Ansicht auf diese Seite aus."
   },
   {
+    "en": "In 3D, Einpassen with a panel open now fills the free space beside the panel instead of shrinking the model to fit the whole stage.",
+    "de": "In 3D füllt Einpassen bei geöffnetem Panel jetzt den freien Platz neben dem Panel, statt das Modell auf die gesamte Ansicht zu verkleinern."
+  },
+  {
     "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
     "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
   },
