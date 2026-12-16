@@ -10,7 +10,15 @@ import { expectGenerated } from '@/test-utils/generated-file'
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 
 import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib/agent-api/discovery'
-import { annotationsOf, type DoorOperation, isMerged, isShelfRoutes, type VariantRoutes } from '@/lib/agent-api/operation'
+import {
+  annotationsOf,
+  type DoorOperation,
+  isDestructiveVariant,
+  isMerged,
+  isShelfRoutes,
+  routesOf,
+  type VariantRoutes,
+} from '@/lib/agent-api/operation'
 import { visibleOperations, visibleVariants } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
@@ -92,7 +100,9 @@ function variantsOf(op: DoorOperation) {
       value,
       {
         summary: routes.summary,
+        domains: [...new Set(routesOf(routes).map((route) => route.domain))],
         readOnly: annotationsOf(isShelfRoutes(routes) ? routes.project : routes).readOnlyHint,
+        destructive: isDestructiveVariant(routes),
         routes: isShelfRoutes(routes) ? { project: routes.project.name, office: routes.office.name } : { any: routes.name },
         describe: describeText(op.name, value),
       },

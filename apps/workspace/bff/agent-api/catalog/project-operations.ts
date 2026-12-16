@@ -27,22 +27,16 @@ const UPDATE = MERGED_ROUTES['project-update']
 const CHECK = MERGED_ROUTES['project-check']
 const INTAKE = MERGED_ROUTES['project-intake-change']
 
-const ONE_INPUT = 'describe-operation with { name, variant } shows the input of one.'
-
 export const projectList = mergeOperations({
   name: 'project-list',
   domain: 'projects',
-  summary: 'List the projects the person can see, those at an address, or the office’s other and reference projects',
+  summary: 'List the projects the person can see, or those at an address',
   description:
     'Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the ' +
     'default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, ' +
     '`siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: "full"` adds the profile (large). ' +
     '`same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before ' +
-    'project-create to avoid a duplicate. `other-projects` lists the office’s other projects, closed reference projects ' +
-    'above all, with status, period, federal state, rule edition and address; `body.query` finds one by name or address, and ' +
-    'the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a ' +
-    'conversation it reaches only projects every reader may open and records what it hands out. ' +
-    ONE_INPUT,
+    'project-create to avoid a duplicate.',
   discriminator: 'list',
   defaultValue: 'projects',
   variants: {
@@ -64,14 +58,11 @@ export const projectGet = mergeOperations({
     'and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the ' +
     'setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress ' +
     'and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys ' +
-    'decisions and profile patches use; `intake-needs` what a running intake reading still needs, for that reading’s ' +
-    '`jobId` only; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, ' +
-    'procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which the person confirms with ' +
-    'project-update `set: base-confirm`; `findings` what the documents say about each other (a contradiction with the ' +
+    'decisions and profile patches use; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, ' +
+    'procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which only the person ' +
+    'confirms; `findings` what the documents say about each other (a contradiction with the ' +
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
-    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `brief` another project’s ' +
-    'confirmed key facts and summary, by `body.projectId` from project-list `list: other-projects`. ' +
-    ONE_INPUT,
+    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
   discriminator: 'view',
   defaultValue: 'row',
   variants: {
@@ -104,10 +95,8 @@ export const projectUpdate = mergeOperations({
     '(project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes ' +
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
-    '`person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get ' +
-    '`view: base` shows, on the person’s own yes; `delete` moves the project to the recently deleted list (`confirmName`, ' +
-    'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first. ' +
-    ONE_INPUT,
+    '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
+    'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.',
   discriminator: 'set',
   variants: {
     name: route(UPDATE.name),
@@ -136,8 +125,7 @@ export const projectCheck = mergeOperations({
     'the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether ' +
     'the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means ' +
     'proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model ' +
-    'call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm. ' +
-    ONE_INPUT,
+    'call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm.',
   discriminator: 'check',
   variants: {
     classification: route(CHECK.classification),
@@ -157,10 +145,7 @@ export const projectIntakeChange = mergeOperations({
     'suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; ' +
     '`building` adds, renames or removes one building of a site with several (remove deletes its values and is refused ' +
     'for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be ' +
-    'closed; `reading-record` and `reading-withdraw` are a running intake reading’s own writes, up to 20 values or keys ' +
-    'with that reading’s `jobId` (409 `stale-reading` once it is no longer current). Follow it with project-get ' +
-    '`view: intake`. ' +
-    ONE_INPUT,
+    'closed. Follow it with project-get `view: intake`.',
   discriminator: 'act',
   variants: {
     start: route(INTAKE.start),

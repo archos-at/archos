@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { searchOperations } from './discovery'
+import { AGENT_KIND } from '@/lib/agent-kind'
+import { operationScorer } from '@/lib/text/operation-search'
 import type { AgentPrincipal } from './principal'
 
 const session = {
@@ -20,10 +22,10 @@ const session = {
   featureFlags: null,
 }
 const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
-const ctx = { principal: agent, mode: 'search' as const }
+const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
-function topNames(query: string, limit = 3): string[] {
-  const result = searchOperations(ctx, { query, limit })
+function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
+  const result = searchOperations({ principal, mode: 'search' }, { query, limit })
   return ((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)
 }
 
@@ -63,10 +65,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Projekte auflisten', 'project-list'],
   ['find projects at an address', 'project-list'],
   ['Projekte an dieser Adresse', 'project-list'],
-  ['other projects of the office', 'project-list'],
-  ['andere Projekte des Büros', 'project-list'],
-  ['reference projects', 'project-list'],
-  ['Referenzprojekte', 'project-list'],
   ['read a project', 'project-get'],
   ['Projekt lesen', 'project-get'],
   ['project overview', 'project-get'],
@@ -184,7 +182,19 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Sortierung rückgängig machen', 'file-run-change'],
 ]
 
+const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
+  ['other projects of the office', 'project-list'],
+  ['andere Projekte des Büros', 'project-list'],
+  ['reference projects', 'project-list'],
+  ['Referenzprojekte', 'project-list'],
+]
+
 describe('search-operations for the requests agents typed', () => {
+  it.each(FOUND_BY_THE_IN_PRODUCT_AGENT)('finds %s → %s in the first three for the in-product agent', (query, wanted) => {
+    expect(topNames(query, 3, inProduct)).toContain(wanted)
+  })
+
+
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
   })
@@ -194,6 +204,7 @@ describe('search-operations for the requests agents typed', () => {
   })
 
   it('never ranks by a fragment inside a word: "to" is not in "restore"', () => {
-    expect(topNames('which OIB guidelines apply to project', 10)).not.toContain('project-update')
+    const restore = { name: 'project-update', summary: 'Restore a deleted project', description: 'Brings the project back.' }
+    expect(operationScorer('to', [restore])(restore)).toBe(0)
   })
 })

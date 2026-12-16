@@ -8,8 +8,10 @@ import {
   type DoorOperation,
   type MergedOperation,
   OFFICE_SHELF,
+  type OperationExample,
   type VariantRoutes,
   annotationsOf,
+  isDestructiveVariant,
   isMerged,
   isShelfRoutes,
 } from './operation'
@@ -45,20 +47,42 @@ export function inputSchemaOf(op: AgentOperation): JsonSchemaNode
 export function inputSchemaOf(op: DoorOperation, shown: readonly string[]): JsonSchemaNode
 export function inputSchemaOf(op: DoorOperation, shown: readonly string[] = []): JsonSchemaNode {
   if (!isMerged(op)) return cachedSchema(op.name, () => schemaOf(op))
-  return cachedSchema(`${op.name}(${shown.join(',')})`, () => withSlotBranches(op, shown, outlineSchemaOf(op, shown)))
+  return cachedSchema(`${op.name}(${shown.join(',')})`, () => toolSchemaOf(op, shown))
 }
 
-function withSlotBranches(op: MergedOperation, shown: readonly string[], outline: JsonSchemaNode): JsonSchemaNode {
+const SLOTS = ['params', 'query', 'body'] as const
+
+type Slot = (typeof SLOTS)[number]
+
+function slotOf(op: MergedOperation, value: string, slot: Slot): JsonSchemaNode | undefined {
+  return (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
+}
+
+function toolSchemaOf(op: MergedOperation, shown: readonly string[]): JsonSchemaNode {
+  const outline = mergedSchema(op, shown, 'tool')
   const properties = { ...(outline.properties as Record<string, JsonSchemaNode>) }
-  for (const slot of ['params', 'query', 'body'] as const) {
+  for (const slot of SLOTS) {
     if (!properties[slot]) continue
-    const branches = shown.flatMap((value) => {
-      const node = (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
-      return node ? [{ ...node, description: `With ${op.discriminator} ${value}.${node.description ? ` ${String(node.description)}` : ''}` }] : []
-    })
-    properties[slot] = { description: properties[slot].description, anyOf: branches }
+    properties[slot] = { description: properties[slot].description, anyOf: branchesOf(op, shown, slot) }
   }
-  return { ...outline, properties }
+  const examples = shown.flatMap((value) => (variantSchemaOf(op, value).examples as JsonSchemaNode[] | undefined) ?? [])
+  return { ...outline, properties, ...(examples.length > 0 ? { examples: examples as unknown as JsonSchemaNode } : {}) }
+}
+
+function branchesOf(op: MergedOperation, shown: readonly string[], slot: Slot): JsonSchemaNode[] {
+  const alike = new Map<string, { node: JsonSchemaNode; values: string[] }>()
+  for (const value of shown) {
+    const node = slotOf(op, value, slot)
+    if (!node) continue
+    const key = JSON.stringify(node)
+    const same = alike.get(key)
+    if (same) same.values.push(value)
+    else alike.set(key, { node, values: [value] })
+  }
+  return [...alike.values()].map(({ node, values }) => {
+    const said = node.description ? ` ${String(node.description)}` : ''
+    return { ...node, description: `With ${op.discriminator} ${values.join(', ')}.${said}` }
+  })
 }
 
 const SHELF_MEANING = `a project id, from project-list, or "${OFFICE_SHELF}" for the office shelf`
@@ -74,25 +98,46 @@ function shelfSchema(op: MergedOperation, values: readonly string[]): JsonSchema
   return { ...SHELF_SCHEMA, description: `Which shelf, with ${op.discriminator} ${onShelf.join(' or ')} only: ${SHELF_MEANING}.` }
 }
 
-function discriminatorSchema(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
-  const lines = values.map((value) => `${value}: ${(op.variants[value] as VariantRoutes).summary}`).join('; ')
+export function routeDescription(routes: VariantRoutes): string {
+  if (!isShelfRoutes(routes)) return routes.description
+  if (routes.project.description === routes.office.description) return routes.project.description
+  return `On a project: ${routes.project.description} On the office shelf: ${routes.office.description}`
+}
+
+type Reader = 'outline' | 'tool'
+
+function valueLine(op: MergedOperation, value: string, reader: Reader): string {
+  const routes = op.variants[value] as VariantRoutes
+  return `${value}${isDestructiveVariant(routes) ? ' (destructive)' : ''}: ${reader === 'tool' ? routeDescription(routes) : routes.summary}`
+}
+
+function discriminatorSchema(op: MergedOperation, values: readonly string[], reader: Reader): JsonSchemaNode {
+  const lines = values.map((value) => valueLine(op, value, reader))
   const defaulted = op.defaultValue ? ` Default ${op.defaultValue}.` : ''
-  return { type: 'string', enum: [...values], description: `${lines}.${defaulted}` }
+  const description = reader === 'tool' ? `${lines.map((line) => `- ${line}`).join('\n')}\n${defaulted.trim()}` : `${lines.join('; ')}.${defaulted}`
+  return { type: 'string', enum: [...values], description: description.trim() }
+}
+
+const SLOT_GUIDE: Record<Reader, (op: MergedOperation, slot: Slot) => string> = {
+  outline: (op, slot) => `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.`,
+  tool: (op, slot) => `The ${slot} of the chosen ${op.discriminator}: the branch whose "With ${op.discriminator}" names it.`,
 }
 
 export function outlineSchemaOf(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
+  return mergedSchema(op, values, 'outline')
+}
+
+function mergedSchema(op: MergedOperation, values: readonly string[], reader: Reader): JsonSchemaNode {
   const routes = values.map((value) => {
     const variant = op.variants[value] as VariantRoutes
     return isShelfRoutes(variant) ? variant.project : variant
   })
-  const slots = (['params', 'query', 'body'] as const).filter((slot) => routes.some((route) => route[slot]))
+  const slots = SLOTS.filter((slot) => values.some((value) => slotOf(op, value, slot)))
   const shelf = shelfSchema(op, values)
   const properties: Record<string, JsonSchemaNode> = {
-    [op.discriminator]: discriminatorSchema(op, values),
+    [op.discriminator]: discriminatorSchema(op, values, reader),
     ...(shelf ? { shelf } : {}),
-    ...Object.fromEntries(
-      slots.map((slot) => [slot, { description: `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.` }]),
-    ),
+    ...Object.fromEntries(slots.map((slot) => [slot, { description: SLOT_GUIDE[reader](op, slot) }])),
   }
   if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
@@ -115,8 +160,20 @@ function withoutShelfId(schema: JsonSchemaNode): JsonSchemaNode {
       else required.push('params')
     }
   }
-  const { examples: _examples, required: _required, ...rest } = schema
+  const { required: _required, ...rest } = schema
   return { ...rest, properties, ...(required.length > 0 ? { required } : {}) }
+}
+
+function variantExample(op: MergedOperation, value: string, example: OperationExample, onShelf: boolean): Record<string, unknown> {
+  const { params, ...rest } = example
+  const { id, ...others } = params ?? {}
+  const kept = onShelf ? others : (params ?? {})
+  return {
+    [op.discriminator]: value,
+    ...(onShelf ? { shelf: id ?? OFFICE_SHELF } : {}),
+    ...(Object.keys(kept).length > 0 ? { params: kept } : {}),
+    ...rest,
+  }
 }
 
 export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
@@ -124,7 +181,7 @@ export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaN
     const routes = op.variants[value] as VariantRoutes
     const onShelf = isShelfRoutes(routes)
     const route = onShelf ? routes.project : routes
-    const base = onShelf ? withoutShelfId(schemaOf(route)) : schemaOf(route)
+    const { examples: _examples, ...base } = onShelf ? withoutShelfId(schemaOf(route)) : schemaOf(route)
     const properties: Record<string, JsonSchemaNode> = {
       [op.discriminator]: { type: 'string', const: value, description: routes.summary },
       ...(onShelf ? { shelf: SHELF_SCHEMA } : {}),
@@ -135,7 +192,8 @@ export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaN
       ...(onShelf ? ['shelf'] : []),
       ...((base.required as string[] | undefined) ?? []),
     ]
-    return { ...base, properties, required }
+    const examples = (route.examples ?? []).map((example) => variantExample(op, value, example, onShelf))
+    return { ...base, properties, required, ...(examples.length > 0 ? { examples: examples as unknown as JsonSchemaNode } : {}) }
   })
 }
 

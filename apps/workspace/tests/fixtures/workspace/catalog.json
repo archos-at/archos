@@ -15,16 +15,20 @@
    "name": "project-check",
    "domain": "projects",
    "summary": "Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out",
-   "description": "An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm. describe-operation with { name, variant } shows the input of one.",
+   "description": "An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-check\",\"domain\":\"projects\",\"summary\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"description\":\"An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"check\",\"variants\":{\"classification\":\"Evaluate a building’s class under its site’s rules\",\"consistency\":\"Check free-text answers for contradictions\",\"cleanup\":\"Have ARCHOS propose what to clear out\"},\"next\":\"describe-operation with { name: \\\"project-check\\\", variant: <check> } shows one check's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"enum\":[\"classification\",\"consistency\",\"cleanup\"],\"description\":\"classification: Evaluate a building’s class under its site’s rules; consistency: Check free-text answers for contradictions; cleanup: Have ARCHOS propose what to clear out.\"},\"params\":{\"description\":\"The params of the chosen check; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen check; describe-operation with variant shows it.\"}},\"required\":[\"check\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"project-check\",\"domain\":\"projects\",\"summary\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"description\":\"An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model call, so call it once, show the proposal, and bin the person’s choice with project-cleanup-confirm.\",\"annotations\":{\"title\":\"Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"check\",\"variants\":{\"classification\":\"Evaluate a building’s class under its site’s rules\",\"consistency\":\"Check free-text answers for contradictions\",\"cleanup\":\"Have ARCHOS propose what to clear out\"},\"next\":\"describe-operation with { name: \\\"project-check\\\", variant: <check> } shows one check's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"check\":{\"type\":\"string\",\"enum\":[\"classification\",\"consistency\",\"cleanup\"],\"description\":\"classification: Evaluate a building’s class under its site’s rules; consistency: Check free-text answers for contradictions; cleanup: Have ARCHOS propose what to clear out.\"},\"params\":{\"description\":\"The params of the chosen check; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen check; describe-operation with variant shows it.\"}},\"required\":[\"check\"],\"additionalProperties\":false}}",
    "discriminator": "check",
    "defaultValue": null,
    "variants": {
     "classification": {
      "summary": "Evaluate a building’s class under its site’s rules",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "classification-evaluate"
      },
@@ -32,7 +36,11 @@
     },
     "consistency": {
      "summary": "Check free-text answers for contradictions",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-consistency-check"
      },
@@ -40,7 +48,11 @@
     },
     "cleanup": {
      "summary": "Have ARCHOS propose what to clear out",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-cleanup-propose"
      },
@@ -79,16 +91,20 @@
    "name": "project-get",
    "domain": "projects",
    "summary": "Read one project: overview, profile, record, intake, base knowledge, document findings or roles",
-   "description": "One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `intake-needs` what a running intake reading still needs, for that reading’s `jobId` only; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which the person confirms with project-update `set: base-confirm`; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `brief` another project’s confirmed key facts and summary, by `body.projectId` from project-list `list: other-projects`. describe-operation with { name, variant } shows the input of one.",
+   "description": "One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which only the person confirms; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-get\",\"domain\":\"projects\",\"summary\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"description\":\"One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `intake-needs` what a running intake reading still needs, for that reading’s `jobId` only; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which the person confirms with project-update `set: base-confirm`; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `brief` another project’s confirmed key facts and summary, by `body.projectId` from project-list `list: other-projects`. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"row\":\"Read one project\",\"overview\":\"Read a project’s overview\",\"profile\":\"Read a project’s profile\",\"record\":\"Read the project record\",\"intake\":\"Read a project’s intake review\",\"intake-definition\":\"Read the intake questionnaire\",\"intake-needs\":\"Read what an intake reading still needs\",\"base\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"findings\":\"List what a project’s documents say about each other\",\"document-roles\":\"List a project’s document roles\",\"brief\":\"Read another project’s key facts\"},\"next\":\"describe-operation with { name: \\\"project-get\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"row\",\"overview\",\"profile\",\"record\",\"intake\",\"intake-definition\",\"intake-needs\",\"base\",\"findings\",\"document-roles\",\"brief\"],\"description\":\"row: Read one project; overview: Read a project’s overview; profile: Read a project’s profile; record: Read the project record; intake: Read a project’s intake review; intake-definition: Read the intake questionnaire; intake-needs: Read what an intake reading still needs; base: Read a project’s base knowledge: gate, chain, editions and their roles; findings: List what a project’s documents say about each other; document-roles: List a project’s document roles; brief: Read another project’s key facts. Default row.\"},\"params\":{\"description\":\"The params of the chosen view; describe-operation with variant shows it.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen view; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"project-get\",\"domain\":\"projects\",\"summary\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"description\":\"One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period and the people on the record, whose ids feed project-update `set: person-change` and `person-erase`; `intake` the setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys decisions and profile patches use; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which only the person confirms; `findings` what the documents say about each other (a contradiction with the profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.\",\"annotations\":{\"title\":\"Read one project: overview, profile, record, intake, base knowledge, document findings or roles\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"row\":\"Read one project\",\"overview\":\"Read a project’s overview\",\"profile\":\"Read a project’s profile\",\"record\":\"Read the project record\",\"intake\":\"Read a project’s intake review\",\"intake-definition\":\"Read the intake questionnaire\",\"intake-needs\":\"Read what an intake reading still needs\",\"base\":\"Read a project’s base knowledge: gate, chain, editions and their roles\",\"findings\":\"List what a project’s documents say about each other\",\"document-roles\":\"List a project’s document roles\",\"brief\":\"Read another project’s key facts\"},\"next\":\"describe-operation with { name: \\\"project-get\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"row\",\"overview\",\"profile\",\"record\",\"intake\",\"intake-definition\",\"intake-needs\",\"base\",\"findings\",\"document-roles\",\"brief\"],\"description\":\"row: Read one project; overview: Read a project’s overview; profile: Read a project’s profile; record: Read the project record; intake: Read a project’s intake review; intake-definition: Read the intake questionnaire; intake-needs: Read what an intake reading still needs; base: Read a project’s base knowledge: gate, chain, editions and their roles; findings: List what a project’s documents say about each other; document-roles: List a project’s document roles; brief: Read another project’s key facts. Default row.\"},\"params\":{\"description\":\"The params of the chosen view; describe-operation with variant shows it.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen view; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
    "discriminator": "view",
    "defaultValue": "row",
    "variants": {
     "row": {
      "summary": "Read one project",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-get"
      },
@@ -96,7 +112,11 @@
     },
     "overview": {
      "summary": "Read a project’s overview",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-overview-get"
      },
@@ -104,7 +124,11 @@
     },
     "profile": {
      "summary": "Read a project’s profile",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-profile-get"
      },
@@ -112,7 +136,11 @@
     },
     "record": {
      "summary": "Read the project record",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-record-get"
      },
@@ -120,7 +148,11 @@
     },
     "intake": {
      "summary": "Read a project’s intake review",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-intake-get"
      },
@@ -128,7 +160,11 @@
     },
     "intake-definition": {
      "summary": "Read the intake questionnaire",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-intake-definition-get"
      },
@@ -136,7 +172,11 @@
     },
     "intake-needs": {
      "summary": "Read what an intake reading still needs",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-intake-reading-needs"
      },
@@ -144,7 +184,11 @@
     },
     "base": {
      "summary": "Read a project’s base knowledge: gate, chain, editions and their roles",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-base-get"
      },
@@ -152,7 +196,11 @@
     },
     "findings": {
      "summary": "List what a project’s documents say about each other",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-document-findings"
      },
@@ -160,7 +208,11 @@
     },
     "document-roles": {
      "summary": "List a project’s document roles",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "document-role-list"
      },
@@ -168,11 +220,15 @@
     },
     "brief": {
      "summary": "Read another project’s key facts",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "cross-project-brief"
      },
-     "describe": "{\"name\":\"project-get\",\"variant\":\"brief\",\"domain\":\"projects\",\"summary\":\"Read another project’s key facts\",\"description\":\"Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"Read another project’s key facts\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"brief\",\"description\":\"Read another project’s key facts\"},\"body\":{\"type\":\"object\",\"properties\":{\"projectId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project to read: an id from cross-project-projects, a hit or the reference projects.\"}},\"required\":[\"projectId\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"body\"]}}"
+     "describe": "{\"name\":\"project-get\",\"variant\":\"brief\",\"domain\":\"projects\",\"summary\":\"Read another project’s key facts\",\"description\":\"Reads one other project’s confirmed key facts and summary, by `projectId` from project-list `list: other-projects`; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"Read another project’s key facts\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"const\":\"brief\",\"description\":\"Read another project’s key facts\"},\"body\":{\"type\":\"object\",\"properties\":{\"projectId\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project to read: an id from cross-project-projects, a hit or the reference projects.\"}},\"required\":[\"projectId\"]}},\"additionalProperties\":false,\"required\":[\"view\",\"body\"]}}"
     }
    }
   },
@@ -180,16 +236,20 @@
    "name": "project-intake-change",
    "domain": "projects",
    "summary": "Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish",
-   "description": "The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \"new\"` what is unread, `\"all\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed; `reading-record` and `reading-withdraw` are a running intake reading’s own writes, up to 20 values or keys with that reading’s `jobId` (409 `stale-reading` once it is no longer current). Follow it with project-get `view: intake`. describe-operation with { name, variant } shows the input of one.",
+   "description": "The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \"new\"` what is unread, `\"all\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed. Follow it with project-get `view: intake`.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-intake-change\",\"domain\":\"projects\",\"summary\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"description\":\"The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \\\"new\\\"` what is unread, `\\\"all\\\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed; `reading-record` and `reading-withdraw` are a running intake reading’s own writes, up to 20 values or keys with that reading’s `jobId` (409 `stale-reading` once it is no longer current). Follow it with project-get `view: intake`. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"start\":\"Start ARCHOS reading the documents\",\"decide\":\"Decide on intake suggestions\",\"building\":\"Add, rename or remove a building of the project\",\"complete\":\"Finish the intake review\",\"reading-record\":\"Record values an intake reading found in the documents\",\"reading-withdraw\":\"Withdraw values an intake reading suggested\"},\"next\":\"describe-operation with { name: \\\"project-intake-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"start\",\"decide\",\"building\",\"complete\",\"reading-record\",\"reading-withdraw\"],\"description\":\"start: Start ARCHOS reading the documents; decide: Decide on intake suggestions; building: Add, rename or remove a building of the project; complete: Finish the intake review; reading-record: Record values an intake reading found in the documents; reading-withdraw: Withdraw values an intake reading suggested.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"project-intake-change\",\"domain\":\"projects\",\"summary\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"description\":\"The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \\\"new\\\"` what is unread, `\\\"all\\\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed. Follow it with project-get `view: intake`.\",\"annotations\":{\"title\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"start\":\"Start ARCHOS reading the documents\",\"decide\":\"Decide on intake suggestions\",\"building\":\"Add, rename or remove a building of the project\",\"complete\":\"Finish the intake review\",\"reading-record\":\"Record values an intake reading found in the documents\",\"reading-withdraw\":\"Withdraw values an intake reading suggested\"},\"next\":\"describe-operation with { name: \\\"project-intake-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"start\",\"decide\",\"building\",\"complete\",\"reading-record\",\"reading-withdraw\"],\"description\":\"start: Start ARCHOS reading the documents; decide: Decide on intake suggestions; building (destructive): Add, rename or remove a building of the project; complete: Finish the intake review; reading-record: Record values an intake reading found in the documents; reading-withdraw: Withdraw values an intake reading suggested.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"],\"additionalProperties\":false}}",
    "discriminator": "act",
    "defaultValue": null,
    "variants": {
     "start": {
      "summary": "Start ARCHOS reading the documents",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-intake-start"
      },
@@ -197,7 +257,11 @@
     },
     "decide": {
      "summary": "Decide on intake suggestions",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-intake-decide"
      },
@@ -205,7 +269,11 @@
     },
     "building": {
      "summary": "Add, rename or remove a building of the project",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "any": "project-intake-building"
      },
@@ -213,7 +281,11 @@
     },
     "complete": {
      "summary": "Finish the intake review",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-intake-complete"
      },
@@ -221,7 +293,11 @@
     },
     "reading-record": {
      "summary": "Record values an intake reading found in the documents",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-intake-reading-record"
      },
@@ -229,7 +305,11 @@
     },
     "reading-withdraw": {
      "summary": "Withdraw values an intake reading suggested",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-intake-reading-withdraw"
      },
@@ -240,17 +320,21 @@
   {
    "name": "project-list",
    "domain": "projects",
-   "summary": "List the projects the person can see, those at an address, or the office’s other and reference projects",
-   "description": "Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \"full\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate. `other-projects` lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `body.query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches only projects every reader may open and records what it hands out. describe-operation with { name, variant } shows the input of one.",
+   "summary": "List the projects the person can see, or those at an address",
+   "description": "Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \"full\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"project-list\",\"domain\":\"projects\",\"summary\":\"List the projects the person can see, those at an address, or the office’s other and reference projects\",\"description\":\"Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \\\"full\\\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate. `other-projects` lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `body.query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches only projects every reader may open and records what it hands out. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"List the projects the person can see, those at an address, or the office’s other and reference projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"list\",\"variants\":{\"projects\":\"List the projects the person can see\",\"same-address\":\"Find projects at an address\",\"other-projects\":\"List the office’s other projects\"},\"next\":\"describe-operation with { name: \\\"project-list\\\", variant: <list> } shows one list's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"enum\":[\"projects\",\"same-address\",\"other-projects\"],\"description\":\"projects: List the projects the person can see; same-address: Find projects at an address; other-projects: List the office’s other projects. Default projects.\"},\"query\":{\"description\":\"The query of the chosen list; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen list; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"project-list\",\"domain\":\"projects\",\"summary\":\"List the projects the person can see, or those at an address\",\"description\":\"Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, `siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: \\\"full\\\"` adds the profile (large). `same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before project-create to avoid a duplicate.\",\"annotations\":{\"title\":\"List the projects the person can see, or those at an address\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"list\",\"variants\":{\"projects\":\"List the projects the person can see\",\"same-address\":\"Find projects at an address\",\"other-projects\":\"List the office’s other and reference projects\"},\"next\":\"describe-operation with { name: \\\"project-list\\\", variant: <list> } shows one list's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"enum\":[\"projects\",\"same-address\",\"other-projects\"],\"description\":\"projects: List the projects the person can see; same-address: Find projects at an address; other-projects: List the office’s other and reference projects. Default projects.\"},\"query\":{\"description\":\"The query of the chosen list; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen list; describe-operation with variant shows it.\"}},\"additionalProperties\":false}}",
    "discriminator": "list",
    "defaultValue": "projects",
    "variants": {
     "projects": {
      "summary": "List the projects the person can see",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-list"
      },
@@ -258,19 +342,27 @@
     },
     "same-address": {
      "summary": "Find projects at an address",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "project-same-address-list"
      },
      "describe": "{\"name\":\"project-list\",\"variant\":\"same-address\",\"domain\":\"projects\",\"summary\":\"Find projects at an address\",\"description\":\"Up to three projects the person may open that sit at the given address, as `{ projects: [{ id, name, status }] }`. Call before project-create to warn about a duplicate. `label` is the address text; `lat` and `lon` sharpen the match.\",\"annotations\":{\"title\":\"Find projects at an address\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"same-address\",\"description\":\"Find projects at an address\"},\"query\":{\"type\":\"object\",\"properties\":{\"label\":{\"type\":\"string\",\"minLength\":3,\"maxLength\":300},\"lat\":{\"type\":\"number\",\"minimum\":-90,\"maximum\":90},\"lon\":{\"type\":\"number\",\"minimum\":-180,\"maximum\":180}},\"required\":[\"label\"]}},\"additionalProperties\":false,\"required\":[\"list\",\"query\"]}}"
     },
     "other-projects": {
-     "summary": "List the office’s other projects",
+     "summary": "List the office’s other and reference projects",
+     "domains": [
+      "projects"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "cross-project-projects"
      },
-     "describe": "{\"name\":\"project-list\",\"variant\":\"other-projects\",\"domain\":\"projects\",\"summary\":\"List the office’s other projects\",\"description\":\"Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"List the office’s other projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"other-projects\",\"description\":\"List the office’s other projects\"},\"body\":{\"type\":\"object\",\"properties\":{\"query\":{\"description\":\"Finds projects by name or address.\",\"type\":\"string\",\"maxLength\":200},\"status\":{\"description\":\"Only projects in this status.\",\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"closed\"]},\"from\":{\"description\":\"Only projects whose period reaches this day or later (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"to\":{\"description\":\"Only projects whose period began on or before this day (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"limit\":{\"default\":10,\"description\":\"At most this many projects.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"projectFacts\":{\"description\":\"Only projects with these key facts, e.g. `{ \\\"federal_state\\\": [\\\"<state>\\\"], \\\"building_class\\\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.\",\"type\":\"object\",\"properties\":{\"federal_state\":{\"minItems\":1,\"maxItems\":9,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vienna\",\"lower_austria\",\"upper_austria\",\"styria\",\"carinthia\",\"salzburg\",\"tyrol\",\"vorarlberg\",\"burgenland\"]}},\"building_class\":{\"minItems\":1,\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":5}},\"construction_method\":{\"minItems\":1,\"maxItems\":4,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"masonry_solid\",\"reinforced_concrete\",\"timber\",\"steel\"]}},\"uses\":{\"minItems\":1,\"maxItems\":12,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"residential\",\"office\",\"retail\",\"catering\",\"lodging\",\"assembly\",\"education\",\"healthcare\",\"production\",\"garage\",\"agriculture\",\"technical\"]}},\"work_type\":{\"minItems\":1,\"maxItems\":7,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new_build\",\"extension\",\"conversion\",\"refurbishment\",\"change_of_use\",\"demolition\",\"external_works\"]}}},\"additionalProperties\":false}}}},\"additionalProperties\":false,\"required\":[\"list\"]}}"
+     "describe": "{\"name\":\"project-list\",\"variant\":\"other-projects\",\"domain\":\"projects\",\"summary\":\"List the office’s other and reference projects\",\"description\":\"Lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.\",\"annotations\":{\"title\":\"List the office’s other and reference projects\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"string\",\"const\":\"other-projects\",\"description\":\"List the office’s other and reference projects\"},\"body\":{\"type\":\"object\",\"properties\":{\"query\":{\"description\":\"Finds projects by name or address.\",\"type\":\"string\",\"maxLength\":200},\"status\":{\"description\":\"Only projects in this status.\",\"type\":\"string\",\"enum\":[\"active\",\"paused\",\"closed\"]},\"from\":{\"description\":\"Only projects whose period reaches this day or later (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"to\":{\"description\":\"Only projects whose period began on or before this day (YYYY-MM-DD).\",\"type\":\"string\",\"pattern\":\"^\\\\d{4}-\\\\d{2}-\\\\d{2}$\"},\"limit\":{\"default\":10,\"description\":\"At most this many projects.\",\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"projectFacts\":{\"description\":\"Only projects with these key facts, e.g. `{ \\\"federal_state\\\": [\\\"<state>\\\"], \\\"building_class\\\": [4] }`: any value of a fact, every fact named; projects without recorded key facts drop out.\",\"type\":\"object\",\"properties\":{\"federal_state\":{\"minItems\":1,\"maxItems\":9,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vienna\",\"lower_austria\",\"upper_austria\",\"styria\",\"carinthia\",\"salzburg\",\"tyrol\",\"vorarlberg\",\"burgenland\"]}},\"building_class\":{\"minItems\":1,\"maxItems\":5,\"type\":\"array\",\"items\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":5}},\"construction_method\":{\"minItems\":1,\"maxItems\":4,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"masonry_solid\",\"reinforced_concrete\",\"timber\",\"steel\"]}},\"uses\":{\"minItems\":1,\"maxItems\":12,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"residential\",\"office\",\"retail\",\"catering\",\"lodging\",\"assembly\",\"education\",\"healthcare\",\"production\",\"garage\",\"agriculture\",\"technical\"]}},\"work_type\":{\"minItems\":1,\"maxItems\":7,\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new_build\",\"extension\",\"conversion\",\"refurbishment\",\"change_of_use\",\"demolition\",\"external_works\"]}}},\"additionalProperties\":false}}}},\"additionalProperties\":false,\"required\":[\"list\"]}}"
     }
    }
   },
@@ -341,16 +433,20 @@
    "name": "project-update",
    "domain": "projects",
    "summary": "Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)",
-   "description": "One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact (project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get `view: base` shows, on the person’s own yes; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first. describe-operation with { name, variant } shows the input of one.",
+   "description": "One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact (project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-update\",\"domain\":\"projects\",\"summary\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"description\":\"One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact (project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `base-confirm` stores the base project-get `view: base` shows, on the person’s own yes; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first. describe-operation with { name, variant } shows the input of one.\",\"annotations\":{\"title\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"set\",\"variants\":{\"name\":\"Rename a project\",\"status\":\"Pause, resume or close a project\",\"start-month\":\"Set a project’s start month\",\"site\":\"Set a project’s site\",\"profile-patch\":\"Change single profile entries\",\"summary\":\"Write the project’s AI summary\",\"person-add\":\"Add a name to the project record’s people list (grants no access)\",\"person-change\":\"Change a person on the project record\",\"person-erase\":\"Erase a person from the project record\",\"delete\":\"Move a project to the recently deleted list\",\"restore\":\"Restore a deleted project\"},\"next\":\"describe-operation with { name: \\\"project-update\\\", variant: <set> } shows one set's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"enum\":[\"name\",\"status\",\"start-month\",\"site\",\"profile-patch\",\"summary\",\"person-add\",\"person-change\",\"person-erase\",\"delete\",\"restore\"],\"description\":\"name: Rename a project; status: Pause, resume or close a project; start-month: Set a project’s start month; site: Set a project’s site; profile-patch: Change single profile entries; summary: Write the project’s AI summary; person-add: Add a name to the project record’s people list (grants no access); person-change: Change a person on the project record; person-erase: Erase a person from the project record; delete: Move a project to the recently deleted list; restore: Restore a deleted project.\"},\"params\":{\"description\":\"The params of the chosen set; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen set; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"set\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"project-update\",\"domain\":\"projects\",\"summary\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"description\":\"One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and `endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null clears; the end comes from closing); `site` takes an `addressId` from site-resolve, or a typed address; `profile-patch` changes single entries under /facts, /goals, /unknowns or /assumptions, the safe way to edit a fact (project-profile-replace overwrites the whole profile, with `ifMatch` the `profileVersion` you read); `summary` writes the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such as an external planner, which grants no access: who may open the project is a project role the person sets; `person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.\",\"annotations\":{\"title\":\"Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a person on its record (grants no access)\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"set\",\"variants\":{\"name\":\"Rename a project\",\"status\":\"Pause, resume or close a project\",\"start-month\":\"Set a project’s start month\",\"site\":\"Set a project’s site\",\"profile-patch\":\"Change single profile entries\",\"summary\":\"Write the project’s AI summary\",\"person-add\":\"Add a name to the project record’s people list (grants no access)\",\"person-change\":\"Change a person on the project record\",\"person-erase\":\"Erase a person from the project record\",\"delete\":\"Move a project to the recently deleted list\",\"restore\":\"Restore a deleted project\"},\"next\":\"describe-operation with { name: \\\"project-update\\\", variant: <set> } shows one set's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"enum\":[\"name\",\"status\",\"start-month\",\"site\",\"profile-patch\",\"summary\",\"person-add\",\"person-change\",\"person-erase\",\"delete\",\"restore\"],\"description\":\"name: Rename a project; status: Pause, resume or close a project; start-month: Set a project’s start month; site: Set a project’s site; profile-patch: Change single profile entries; summary: Write the project’s AI summary; person-add: Add a name to the project record’s people list (grants no access); person-change: Change a person on the project record; person-erase (destructive): Erase a person from the project record; delete (destructive): Move a project to the recently deleted list; restore: Restore a deleted project.\"},\"params\":{\"description\":\"The params of the chosen set; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen set; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"set\"],\"additionalProperties\":false}}",
    "discriminator": "set",
    "defaultValue": null,
    "variants": {
     "name": {
      "summary": "Rename a project",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-rename"
      },
@@ -358,7 +454,11 @@
     },
     "status": {
      "summary": "Pause, resume or close a project",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-status-set"
      },
@@ -366,7 +466,11 @@
     },
     "start-month": {
      "summary": "Set a project’s start month",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-period-set"
      },
@@ -374,7 +478,11 @@
     },
     "site": {
      "summary": "Set a project’s site",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-site-set"
      },
@@ -382,15 +490,23 @@
     },
     "profile-patch": {
      "summary": "Change single profile entries",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-profile-patch"
      },
-     "describe": "{\"name\":\"project-update\",\"variant\":\"profile-patch\",\"domain\":\"projects\",\"summary\":\"Change single profile entries\",\"description\":\"Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.\",\"annotations\":{\"title\":\"Change single profile entries\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"profile-patch\",\"description\":\"Change single profile entries\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"patch\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"replace\",\"remove\"]},\"path\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"op\",\"path\"]}},\"conversationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"patch\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"],\"examples\":[{\"params\":{\"id\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"},\"body\":{\"patch\":[{\"op\":\"replace\",\"path\":\"/facts/building_class\",\"value\":\"GK4\"},{\"op\":\"remove\",\"path\":\"/unknowns/0\"}]}}]}}"
+     "describe": "{\"name\":\"project-update\",\"variant\":\"profile-patch\",\"domain\":\"projects\",\"summary\":\"Change single profile entries\",\"description\":\"Applies JSON-patch style operations (`add`, `replace`, `remove`) under /facts, /goals, /unknowns or /assumptions: the safer way to edit one fact. Pass `conversationId` when the change came out of a conversation. Needs project:edit. Answers the updated profile; read project-get `view: profile` for paths.\",\"annotations\":{\"title\":\"Change single profile entries\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"set\":{\"type\":\"string\",\"const\":\"profile-patch\",\"description\":\"Change single profile entries\"},\"params\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The project id, from project-list.\"}},\"required\":[\"id\"]},\"body\":{\"type\":\"object\",\"properties\":{\"patch\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"op\":{\"type\":\"string\",\"enum\":[\"add\",\"replace\",\"remove\"]},\"path\":{\"type\":\"string\"},\"value\":{}},\"required\":[\"op\",\"path\"]}},\"conversationId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128}},\"required\":[\"patch\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"set\",\"params\",\"body\"],\"examples\":[{\"set\":\"profile-patch\",\"params\":{\"id\":\"0d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c11\"},\"body\":{\"patch\":[{\"op\":\"replace\",\"path\":\"/facts/building_class\",\"value\":\"GK4\"},{\"op\":\"remove\",\"path\":\"/unknowns/0\"}]}}]}}"
     },
     "summary": {
      "summary": "Write the project’s AI summary",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-summary-generate"
      },
@@ -398,7 +514,11 @@
     },
     "person-add": {
      "summary": "Add a name to the project record’s people list (grants no access)",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-person-add"
      },
@@ -406,7 +526,11 @@
     },
     "person-change": {
      "summary": "Change a person on the project record",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-person-update"
      },
@@ -414,7 +538,11 @@
     },
     "person-erase": {
      "summary": "Erase a person from the project record",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "any": "project-person-delete"
      },
@@ -422,7 +550,11 @@
     },
     "delete": {
      "summary": "Move a project to the recently deleted list",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "any": "project-delete"
      },
@@ -430,7 +562,11 @@
     },
     "restore": {
      "summary": "Restore a deleted project",
+     "domains": [
+      "projects"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "project-restore"
      },
@@ -685,7 +821,11 @@
    "variants": {
     "resolve-move": {
      "summary": "Answer the name conflicts of a multi-item move",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-move-run-resolve"
      },
@@ -693,7 +833,11 @@
     },
     "undo-move": {
      "summary": "Undo a multi-item move",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-move-run-undo"
      },
@@ -701,7 +845,11 @@
     },
     "resolve-copy": {
      "summary": "Answer the name conflicts of a copy run",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-copy-run-resolve"
      },
@@ -709,7 +857,11 @@
     },
     "undo-copy": {
      "summary": "Undo a copy run",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-copy-run-undo"
      },
@@ -717,7 +869,11 @@
     },
     "undo-bin": {
      "summary": "Undo a multi-document delete",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-bin-run-restore"
      },
@@ -725,15 +881,23 @@
     },
     "apply-root-sort": {
      "summary": "Apply the placements kept from a ready root-sort run",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "root-sort-run-apply"
      },
-     "describe": "{\"name\":\"file-run-change\",\"variant\":\"apply-root-sort\",\"domain\":\"documents\",\"summary\":\"Apply the placements kept from a ready root-sort run\",\"description\":\"Takes the placements to keep, each `{ documentId, folderId, newFolderPath }` from the run’s review (both null keeps a file in the root), and moves the files on the server: kept new folders are created first. Only a `ready` run applies. Answers at once with the run in `applying`; follow it with file-run-get `kind: root-sort`. file-run-change `act: undo-root-sort` sends the moved files back.\",\"annotations\":{\"title\":\"Apply the placements kept from a ready root-sort run\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"apply-root-sort\",\"description\":\"Apply the placements kept from a ready root-sort run\"},\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"description\":\"The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`.\"}},\"required\":[\"runId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"keep\":{\"minItems\":1,\"maxItems\":5000,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"folderId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"newFolderPath\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},{\"type\":\"null\"}]}},\"required\":[\"documentId\",\"folderId\",\"newFolderPath\"]}}},\"required\":[\"keep\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"],\"examples\":[{\"params\":{\"runId\":\"6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b\"},\"body\":{\"keep\":[{\"documentId\":\"0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d\",\"folderId\":\"3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7\",\"newFolderPath\":null},{\"documentId\":\"1c0b9a8d-7e6f-4b5a-9c3d-2e1f0a9b8c7d\",\"folderId\":null,\"newFolderPath\":\"Statik/Berechnungen\"}]}}]}}"
+     "describe": "{\"name\":\"file-run-change\",\"variant\":\"apply-root-sort\",\"domain\":\"documents\",\"summary\":\"Apply the placements kept from a ready root-sort run\",\"description\":\"Takes the placements to keep, each `{ documentId, folderId, newFolderPath }` from the run’s review (both null keeps a file in the root), and moves the files on the server: kept new folders are created first. Only a `ready` run applies. Answers at once with the run in `applying`; follow it with file-run-get `kind: root-sort`. file-run-change `act: undo-root-sort` sends the moved files back.\",\"annotations\":{\"title\":\"Apply the placements kept from a ready root-sort run\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"apply-root-sort\",\"description\":\"Apply the placements kept from a ready root-sort run\"},\"params\":{\"type\":\"object\",\"properties\":{\"runId\":{\"type\":\"string\",\"description\":\"The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`.\"}},\"required\":[\"runId\"]},\"body\":{\"type\":\"object\",\"properties\":{\"keep\":{\"minItems\":1,\"maxItems\":5000,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"documentId\":{\"type\":\"string\",\"format\":\"uuid\"},\"folderId\":{\"anyOf\":[{\"type\":\"string\",\"format\":\"uuid\"},{\"type\":\"null\"}]},\"newFolderPath\":{\"anyOf\":[{\"type\":\"string\",\"minLength\":1,\"maxLength\":1024},{\"type\":\"null\"}]}},\"required\":[\"documentId\",\"folderId\",\"newFolderPath\"]}}},\"required\":[\"keep\"]},\"idempotencyKey\":{\"type\":\"string\"}},\"additionalProperties\":false,\"required\":[\"act\",\"params\",\"body\"],\"examples\":[{\"act\":\"apply-root-sort\",\"params\":{\"runId\":\"6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b\"},\"body\":{\"keep\":[{\"documentId\":\"0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d\",\"folderId\":\"3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7\",\"newFolderPath\":null},{\"documentId\":\"1c0b9a8d-7e6f-4b5a-9c3d-2e1f0a9b8c7d\",\"folderId\":null,\"newFolderPath\":\"Statik/Berechnungen\"}]}}]}}"
     },
     "cancel-root-sort": {
      "summary": "Stop a root-sort run before anything moved",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "root-sort-run-cancel"
      },
@@ -741,7 +905,11 @@
     },
     "undo-root-sort": {
      "summary": "Send what a root-sort run moved back to the root",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "root-sort-run-undo"
      },
@@ -753,16 +921,20 @@
    "name": "file-run-get",
    "domain": "documents",
    "summary": "Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable",
-   "description": "A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This reads one that file-run-start began: the `kind` it was started with and `params.runId`. The answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin) and `root-sort` each read a run; a `ready` root sort holds `review`, one proposed folder per file. Two kinds need no runId: `shelf-root` is what a shelf’s root holds and the person’s latest root sort there, read before starting one (`shelf`: a project id from project-list, or `office_shelf`); `bin-terms` is the date until which a file deleted now stays restorable.",
+   "description": "A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This reads one that file-run-start began: the `kind` it was started with and `params.runId`. The answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin: `kind` is `bin-entries` either way, never the run’s own restore or purge) and `root-sort` each read a run; a `ready` root sort holds `review`, one proposed folder per file. Two kinds need no runId: `shelf-root` is what a shelf’s root holds and the person’s latest root sort there, read before starting one (`shelf`: a project id from project-list, or `office_shelf`); `bin-terms` is the date until which a file deleted now stays restorable.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"file-run-get\",\"domain\":\"documents\",\"summary\":\"Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This reads one that file-run-start began: the `kind` it was started with and `params.runId`. The answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin) and `root-sort` each read a run; a `ready` root sort holds `review`, one proposed folder per file. Two kinds need no runId: `shelf-root` is what a shelf’s root holds and the person’s latest root sort there, read before starting one (`shelf`: a project id from project-list, or `office_shelf`); `bin-terms` is the date until which a file deleted now stays restorable.\",\"annotations\":{\"title\":\"Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"kind\",\"variants\":{\"move\":\"Read one multi-item move run\",\"copy\":\"Read one copy run\",\"bin\":\"Read one multi-document delete run\",\"bin-entries\":\"Read one restore-many or empty-bin run\",\"root-sort\":\"Read one root-sort run\",\"shelf-root\":\"What a shelf root holds and the person’s latest root sort there\",\"bin-terms\":\"Read until when files deleted now stay restorable\"},\"next\":\"describe-operation with { name: \\\"file-run-get\\\", variant: <kind> } shows one kind's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"move\",\"copy\",\"bin\",\"bin-entries\",\"root-sort\",\"shelf-root\",\"bin-terms\"],\"description\":\"move: Read one multi-item move run; copy: Read one copy run; bin: Read one multi-document delete run; bin-entries: Read one restore-many or empty-bin run; root-sort: Read one root-sort run; shelf-root: What a shelf root holds and the person’s latest root sort there; bin-terms: Read until when files deleted now stay restorable.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf, with kind shelf-root only: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen kind; describe-operation with variant shows it.\"}},\"required\":[\"kind\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"file-run-get\",\"domain\":\"documents\",\"summary\":\"Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This reads one that file-run-start began: the `kind` it was started with and `params.runId`. The answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin: `kind` is `bin-entries` either way, never the run’s own restore or purge) and `root-sort` each read a run; a `ready` root sort holds `review`, one proposed folder per file. Two kinds need no runId: `shelf-root` is what a shelf’s root holds and the person’s latest root sort there, read before starting one (`shelf`: a project id from project-list, or `office_shelf`); `bin-terms` is the date until which a file deleted now stays restorable.\",\"annotations\":{\"title\":\"Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"kind\",\"variants\":{\"move\":\"Read one multi-item move run\",\"copy\":\"Read one copy run\",\"bin\":\"Read one multi-document delete run\",\"bin-entries\":\"Read one restore-many or empty-bin run\",\"root-sort\":\"Read one root-sort run\",\"shelf-root\":\"What a shelf root holds and the person’s latest root sort there\",\"bin-terms\":\"Read until when files deleted now stay restorable\"},\"next\":\"describe-operation with { name: \\\"file-run-get\\\", variant: <kind> } shows one kind's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"move\",\"copy\",\"bin\",\"bin-entries\",\"root-sort\",\"shelf-root\",\"bin-terms\"],\"description\":\"move: Read one multi-item move run; copy: Read one copy run; bin: Read one multi-document delete run; bin-entries: Read one restore-many or empty-bin run; root-sort: Read one root-sort run; shelf-root: What a shelf root holds and the person’s latest root sort there; bin-terms: Read until when files deleted now stay restorable.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf, with kind shelf-root only: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen kind; describe-operation with variant shows it.\"}},\"required\":[\"kind\"],\"additionalProperties\":false}}",
    "discriminator": "kind",
    "defaultValue": null,
    "variants": {
     "move": {
      "summary": "Read one multi-item move run",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "document-move-run-get"
      },
@@ -770,7 +942,11 @@
     },
     "copy": {
      "summary": "Read one copy run",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "document-copy-run-get"
      },
@@ -778,7 +954,11 @@
     },
     "bin": {
      "summary": "Read one multi-document delete run",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "document-bin-run-get"
      },
@@ -786,7 +966,11 @@
     },
     "bin-entries": {
      "summary": "Read one restore-many or empty-bin run",
+     "domains": [
+      "folders"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "bin-entry-run-get"
      },
@@ -794,7 +978,11 @@
     },
     "root-sort": {
      "summary": "Read one root-sort run",
+     "domains": [
+      "folders"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "root-sort-run-get"
      },
@@ -802,7 +990,11 @@
     },
     "shelf-root": {
      "summary": "What a shelf root holds and the person’s latest root sort there",
+     "domains": [
+      "folders"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "project": "project-root-sort-get",
       "office": "office-shelf-root-sort-get"
@@ -811,7 +1003,11 @@
     },
     "bin-terms": {
      "summary": "Read until when files deleted now stay restorable",
+     "domains": [
+      "documents"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "any": "document-bin-terms-get"
      },
@@ -823,16 +1019,20 @@
    "name": "file-run-start",
    "domain": "documents",
    "summary": "Move, copy or delete several documents and folders at once, restore or empty a bin, or sort a shelf root",
-   "description": "A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This starts one and answers at once with the run; its `id` is the runId that file-run-get follows and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (its body’s own `kind`: restore or purge); `root-sort` proposes a folder for every loose file in a shelf’s root and moves nothing yet (`shelf`: a project id from project-list, or `office_shelf`). What the caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone with file-run-change; emptying a bin cannot. describe-operation with `variant` shows one kind’s input.",
+   "description": "A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This starts one and answers at once with the run; its `id` is the runId that file-run-get follows and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (the top-level `kind` stays `bin-entries`; `body.kind` says restore or purge); `root-sort` proposes a folder for every loose file in a shelf’s root and moves nothing yet (`shelf`: a project id from project-list, or `office_shelf`). What the caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone with file-run-change; emptying a bin cannot.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"file-run-start\",\"domain\":\"documents\",\"summary\":\"Move, copy or delete several documents and folders at once, restore or empty a bin, or sort a shelf root\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This starts one and answers at once with the run; its `id` is the runId that file-run-get follows and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (its body’s own `kind`: restore or purge); `root-sort` proposes a folder for every loose file in a shelf’s root and moves nothing yet (`shelf`: a project id from project-list, or `office_shelf`). What the caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone with file-run-change; emptying a bin cannot. describe-operation with `variant` shows one kind’s input.\",\"annotations\":{\"title\":\"Move, copy or delete several documents and folders at once, restore or empty a bin, or sort a shelf root\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"kind\",\"variants\":{\"move\":\"Move several documents and folders of one shelf at once\",\"copy\":\"Copy one or several documents of one shelf into a folder of the same or another shelf\",\"bin\":\"Delete several documents and folders of one shelf at once\",\"bin-entries\":\"Restore several bin entries, or empty a bin, at once\",\"root-sort\":\"Propose a folder for every loose file in a shelf root\"},\"next\":\"describe-operation with { name: \\\"file-run-start\\\", variant: <kind> } shows one kind's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"move\",\"copy\",\"bin\",\"bin-entries\",\"root-sort\"],\"description\":\"move: Move several documents and folders of one shelf at once; copy: Copy one or several documents of one shelf into a folder of the same or another shelf; bin: Delete several documents and folders of one shelf at once; bin-entries: Restore several bin entries, or empty a bin, at once; root-sort: Propose a folder for every loose file in a shelf root.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf, with kind root-sort only: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen kind; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen kind; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"file-run-start\",\"domain\":\"documents\",\"summary\":\"Move, copy or delete several documents and folders at once, restore or empty a bin, or sort a shelf root\",\"description\":\"A file run is a job the server owns: it works through many documents and folders one by one, so a large batch never times out, and it can stop to wait for an answer. This starts one and answers at once with the run; its `id` is the runId that file-run-get follows and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (the top-level `kind` stays `bin-entries`; `body.kind` says restore or purge); `root-sort` proposes a folder for every loose file in a shelf’s root and moves nothing yet (`shelf`: a project id from project-list, or `office_shelf`). What the caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone with file-run-change; emptying a bin cannot.\",\"annotations\":{\"title\":\"Move, copy or delete several documents and folders at once, restore or empty a bin, or sort a shelf root\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"kind\",\"variants\":{\"move\":\"Move several documents and folders of one shelf at once\",\"copy\":\"Copy one or several documents of one shelf into a folder of the same or another shelf\",\"bin\":\"Delete several documents and folders of one shelf at once\",\"bin-entries\":\"Restore several bin entries, or empty a bin, at once\",\"root-sort\":\"Propose a folder for every loose file in a shelf root\"},\"next\":\"describe-operation with { name: \\\"file-run-start\\\", variant: <kind> } shows one kind's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"move\",\"copy\",\"bin\",\"bin-entries\",\"root-sort\"],\"description\":\"move: Move several documents and folders of one shelf at once; copy: Copy one or several documents of one shelf into a folder of the same or another shelf; bin (destructive): Delete several documents and folders of one shelf at once; bin-entries (destructive): Restore several bin entries, or empty a bin, at once; root-sort: Propose a folder for every loose file in a shelf root.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf, with kind root-sort only: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"body\":{\"description\":\"The body of the chosen kind; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"additionalProperties\":false}}",
    "discriminator": "kind",
    "defaultValue": null,
    "variants": {
     "move": {
      "summary": "Move several documents and folders of one shelf at once",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-move-run-start"
      },
@@ -840,7 +1040,11 @@
     },
     "copy": {
      "summary": "Copy one or several documents of one shelf into a folder of the same or another shelf",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "any": "document-copy-run-start"
      },
@@ -848,7 +1052,11 @@
     },
     "bin": {
      "summary": "Delete several documents and folders of one shelf at once",
+     "domains": [
+      "documents"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "any": "document-bin-run-start"
      },
@@ -856,7 +1064,11 @@
     },
     "bin-entries": {
      "summary": "Restore several bin entries, or empty a bin, at once",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "any": "bin-entry-run-start"
      },
@@ -864,7 +1076,11 @@
     },
     "root-sort": {
      "summary": "Propose a folder for every loose file in a shelf root",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "project": "project-root-sort-start",
       "office": "office-shelf-root-sort-start"
@@ -1021,16 +1237,20 @@
    "name": "folder-change",
    "domain": "folders",
    "summary": "Create, ensure, rename, move, bin, restore or purge a folder",
-   "description": "Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list. describe-operation with `variant` shows one act’s input.",
+   "description": "Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"folder-change\",\"domain\":\"folders\",\"summary\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"description\":\"Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list. describe-operation with `variant` shows one act’s input.\",\"annotations\":{\"title\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"create\":\"Create one folder under parentId\",\"ensure\":\"Resolve folder paths, creating the missing ones\",\"update\":\"Rename, move or describe a folder\",\"bin\":\"Move a folder with its contents to the bin\",\"restore\":\"Bring a binned folder back\",\"purge\":\"Delete a binned folder for good\"},\"next\":\"describe-operation with { name: \\\"folder-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"create\",\"ensure\",\"update\",\"bin\",\"restore\",\"purge\"],\"description\":\"create: Create one folder under parentId; ensure: Resolve folder paths, creating the missing ones; update: Rename, move or describe a folder; bin: Move a folder with its contents to the bin; restore: Bring a binned folder back; purge: Delete a binned folder for good.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"shelf\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"folder-change\",\"domain\":\"folders\",\"summary\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"description\":\"Changes the folders of one shelf. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `act` says what: `create` makes one folder under `parentId` (null: the root), refused when a sibling has the name; `ensure` resolves whole folder paths and creates whatever is missing, safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; `restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ids come from folder-list.\",\"annotations\":{\"title\":\"Create, ensure, rename, move, bin, restore or purge a folder\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"create\":\"Create one folder under parentId\",\"ensure\":\"Resolve folder paths, creating the missing ones\",\"update\":\"Rename, move or describe a folder\",\"bin\":\"Move a folder with its contents to the bin\",\"restore\":\"Bring a binned folder back\",\"purge\":\"Delete a binned folder for good\"},\"next\":\"describe-operation with { name: \\\"folder-change\\\", variant: <act> } shows one act's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"create\",\"ensure\",\"update\",\"bin\",\"restore\",\"purge\"],\"description\":\"create: Create one folder under parentId; ensure: Resolve folder paths, creating the missing ones; update: Rename, move or describe a folder; bin (destructive): Move a folder with its contents to the bin; restore: Bring a binned folder back; purge (destructive): Delete a binned folder for good.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen act; describe-operation with variant shows it.\"},\"body\":{\"description\":\"The body of the chosen act; describe-operation with variant shows it.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"shelf\"],\"additionalProperties\":false}}",
    "discriminator": "act",
    "defaultValue": null,
    "variants": {
     "create": {
      "summary": "Create one folder under parentId",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "project": "project-folder-create",
       "office": "office-shelf-folder-create"
@@ -1039,7 +1259,11 @@
     },
     "ensure": {
      "summary": "Resolve folder paths, creating the missing ones",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "project": "project-folder-ensure",
       "office": "office-shelf-folder-ensure"
@@ -1048,7 +1272,11 @@
     },
     "update": {
      "summary": "Rename, move or describe a folder",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "project": "project-folder-update",
       "office": "office-shelf-folder-update"
@@ -1057,7 +1285,11 @@
     },
     "bin": {
      "summary": "Move a folder with its contents to the bin",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "project": "project-folder-delete",
       "office": "office-shelf-folder-delete"
@@ -1066,7 +1298,11 @@
     },
     "restore": {
      "summary": "Bring a binned folder back",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": false,
      "routes": {
       "project": "project-folder-restore",
       "office": "office-shelf-folder-restore"
@@ -1075,7 +1311,11 @@
     },
     "purge": {
      "summary": "Delete a binned folder for good",
+     "domains": [
+      "folders"
+     ],
      "readOnly": false,
+     "destructive": true,
      "routes": {
       "project": "project-folder-bin-purge",
       "office": "office-shelf-folder-bin-purge"
@@ -1091,13 +1331,17 @@
    "description": "The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-restore.",
    "readOnly": true,
    "destructive": false,
-   "describe": "{\"name\":\"folder-list\",\"domain\":\"folders\",\"summary\":\"List the folders of a project or the office shelf, or its bin\",\"description\":\"The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-restore.\",\"annotations\":{\"title\":\"List the folders of a project or the office shelf, or its bin\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"folders\":\"The shelf’s folder tree, with ids, paths and access\",\"bin\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"next\":\"describe-operation with { name: \\\"folder-list\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"folders\",\"bin\"],\"description\":\"folders: The shelf’s folder tree, with ids, paths and access; bin: The shelf’s bin: deleted folders and documents, newest first. Default folders.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"params\":{\"description\":\"The params of the chosen view; describe-operation with variant shows it.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"}},\"required\":[\"shelf\"],\"additionalProperties\":false}}",
+   "describe": "{\"name\":\"folder-list\",\"domain\":\"folders\",\"summary\":\"List the folders of a project or the office shelf, or its bin\",\"description\":\"The folder tree of one shelf in one call. `shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf. `view` picks what: `folders` (the default) is every folder the person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned folder with folder-change `act: restore`, a binned document with document-restore.\",\"annotations\":{\"title\":\"List the folders of a project or the office shelf, or its bin\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false},\"sensitivity\":null,\"discriminator\":\"view\",\"variants\":{\"folders\":\"The shelf’s folder tree, with ids, paths and access\",\"bin\":\"The shelf’s bin: deleted folders and documents, newest first\"},\"next\":\"describe-operation with { name: \\\"folder-list\\\", variant: <view> } shows one view's input.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"view\":{\"type\":\"string\",\"enum\":[\"folders\",\"bin\"],\"description\":\"folders: The shelf’s folder tree, with ids, paths and access; bin: The shelf’s bin: deleted folders and documents, newest first. Default folders.\"},\"shelf\":{\"type\":\"string\",\"minLength\":1,\"description\":\"Which shelf: a project id, from project-list, or \\\"office_shelf\\\" for the office shelf.\"},\"query\":{\"description\":\"The query of the chosen view; describe-operation with variant shows it.\"}},\"required\":[\"shelf\"],\"additionalProperties\":false}}",
    "discriminator": "view",
    "defaultValue": "folders",
    "variants": {
     "folders": {
      "summary": "The shelf’s folder tree, with ids, paths and access",
+     "domains": [
+      "folders"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "project": "project-folder-list",
       "office": "office-shelf-folder-list"
@@ -1106,7 +1350,11 @@
     },
     "bin": {
      "summary": "The shelf’s bin: deleted folders and documents, newest first",
+     "domains": [
+      "folders"
+     ],
      "readOnly": true,
+     "destructive": false,
      "routes": {
       "project": "project-folder-bin-list",
       "office": "office-shelf-folder-bin-list"
@@ -3111,48 +3359,48 @@
    "project-member-list",
    "project-intake-change",
    "project-create",
+   "project-get",
+   "folder-list",
    "assignment-candidate-list",
    "base-knowledge-edition-add",
    "task-run-document-add",
-   "organization-member-list",
-   "inbound-mail-list",
-   "conversation-message-add"
+   "organization-member-list"
   ],
   "Mitglied zu Projekt hinzufügen": [
    "project-update",
    "project-member-list",
    "project-intake-change",
    "project-create",
+   "project-get",
+   "folder-list",
    "assignment-candidate-list",
    "base-knowledge-edition-add",
    "task-run-document-add",
-   "organization-member-list",
-   "inbound-mail-list",
-   "conversation-message-add"
+   "organization-member-list"
   ],
   "list project members": [
    "project-member-list",
+   "folder-list",
+   "project-get",
    "organization-member-list",
+   "project-update",
    "inbound-mail-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
-   "office-conventions-list",
-   "organization-memory-list",
-   "project-list",
-   "folder-list"
+   "office-conventions-list"
   ],
   "Projektmitglieder anzeigen": [
    "project-member-list",
+   "folder-list",
+   "project-get",
    "organization-member-list",
+   "project-update",
    "inbound-mail-list",
    "assignment-candidate-list",
    "sharing-candidate-list",
    "skill-invocable-list",
-   "office-conventions-list",
-   "organization-memory-list",
-   "project-list",
-   "folder-list"
+   "office-conventions-list"
   ],
   "list projects": [
    "project-list",
@@ -3208,6 +3456,7 @@
    "conversation-message-add",
    "mention-request-release",
    "project-intake-change",
+   "file-run-get",
    "document-revision-list",
    "document-rooms-list",
    "conversation-list"
@@ -3254,8 +3503,8 @@
    "file-run-change",
    "file-run-get",
    "folder-change",
-   "folder-list",
    "base-knowledge-bulk",
+   "folder-list",
    "office-shelf-folder-norms-list",
    "document-bin",
    "document-summary-get"
@@ -3326,11 +3575,11 @@
    "document-version-request-changes",
    "document-version-submit",
    "document-version-withdraw",
+   "project-get",
    "release-note-list",
    "conversation-awaiting-get",
    "document-review-list",
-   "document-version-reviewer-list",
-   "drawing-review-get"
+   "document-version-reviewer-list"
   ],
   "Freigabe anfordern": [
    "document-version-approve",
@@ -3353,8 +3602,8 @@
    "personal-memory-clear",
    "organization-memory-list",
    "project-experience-extract",
-   "personal-memory-delete",
-   "personal-memory-forget"
+   "project-get",
+   "project-intake-change"
   ],
   "Projektgedächtnis merken": [
    "project-memory-list",
@@ -3397,12 +3646,12 @@
    "assignment-add",
    "assignment-list",
    "document-version-submit",
+   "project-intake-change",
    "annotation-list",
    "assignment-remove",
    "project-annotation-list",
    "project-get",
-   "document-archive",
-   "document-bin"
+   "document-archive"
   ],
   "Verantwortlich zuweisen": [
    "assignment-add",

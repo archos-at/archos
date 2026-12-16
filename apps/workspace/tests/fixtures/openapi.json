@@ -155,7 +155,7 @@
       "post": {
         "operationId": "cross-project-brief",
         "summary": "Read another project’s key facts",
-        "description": "Reads one other project’s confirmed key facts and summary; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "description": "Reads one other project’s confirmed key facts and summary, by `projectId` from project-list `list: other-projects`; not found outside the reach. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
         "tags": [
           "projects"
         ],
@@ -216,8 +216,8 @@
     "/api/cross-project/projects": {
       "post": {
         "operationId": "cross-project-projects",
-        "summary": "List the office’s other projects",
-        "description": "Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
+        "summary": "List the office’s other and reference projects",
+        "description": "Lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule edition and address; `query` finds one by name or address, and the project asked from is marked `current`. Its ids feed project-get `view: brief`. In a conversation it reaches the projects every reader may open and records what it hands out (`handOut`): a running project or a folder with its own access list then keeps the conversation to people who may open it and closes project memory, tasks, deep research and filing. Outside one it reaches what the person may chat in.",
         "tags": [
           "projects"
         ],
@@ -379,7 +379,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "List the office’s other projects",
+          "title": "List the office’s other and reference projects",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,

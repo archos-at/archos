@@ -34,12 +34,12 @@ export const fileRunStart = mergeOperations({
     `${A_RUN} This starts one and answers at once with the run; its \`id\` is the runId that file-run-get follows ` +
     'and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts ' +
     'documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` ' +
-    'moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (its ' +
-    'body’s own `kind`: restore or purge); ' +
+    'moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (the ' +
+    'top-level `kind` stays `bin-entries`; `body.kind` says restore or purge); ' +
     `\`root-sort\` proposes a folder for every loose file in a shelf’s root and moves nothing yet (\`shelf\`: ${SHELF_IS}). What the ` +
     'caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name ' +
     'clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone ' +
-    'with file-run-change; emptying a bin cannot. describe-operation with `variant` shows one kind’s input.',
+    'with file-run-change; emptying a bin cannot.',
   discriminator: 'kind',
   variants: {
     move: route(START.move),
@@ -58,7 +58,8 @@ export const fileRunGet = mergeOperations({
     `${A_RUN} This reads one that file-run-start began: the \`kind\` it was started with and \`params.runId\`. The ` +
     'answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or ' +
     'copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person ' +
-    'who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin) and ' +
+    'who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin: `kind` is ' +
+    '`bin-entries` either way, never the run’s own restore or purge) and ' +
     '`root-sort` each read a run; a `ready` root sort holds `review`, one proposed folder per file. Two kinds need no ' +
     'runId: `shelf-root` is what a shelf’s root holds and the person’s latest root sort there, read before starting ' +
     `one (\`shelf\`: ${SHELF_IS}); \`bin-terms\` is the date until which a file deleted now stays restorable.`,

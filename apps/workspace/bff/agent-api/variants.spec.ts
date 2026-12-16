@@ -8,8 +8,13 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 import { fileRunChange, fileRunGet, fileRunStart } from './catalog/file-run-operations'
 import { folderChange, folderList } from './catalog/folder-operations'
 import { needsThePerson } from './confirmation'
-import { outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
-import { OFFICE_SHELF } from './operation'
+import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
+import { AGENT_KIND } from '@/lib/agent-kind'
+import { searchOperations } from './discovery'
+import { resolvePath, validateOperationInput } from './dispatch'
+import { isExposedTo } from './exposure'
+import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, isDestructiveVariant, routesOf } from './operation'
+import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
 import { mergeOperations, routeCall, variantsOfRoutes } from './variants'
@@ -237,5 +242,107 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     const purge = { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } }
     expect(needsThePerson(agent, { operation: 'file-run-start', input: purge })).toBe(true)
     expect(needsThePerson(agent, { operation: 'file-run-start', input: move })).toBe(false)
+  })
+})
+
+const external = agent
+const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
+
+const EACH = MERGED_OPERATIONS.map((op) => [op.name, op] as const)
+
+type Node = { description?: string; anyOf?: Node[]; enum?: string[]; examples?: Record<string, unknown>[]; properties?: Record<string, Node> }
+
+const toolSchema = (op: MergedOperation): Node => inputSchemaOf(op, Object.keys(op.variants)) as Node
+
+const routesOfValue = (op: MergedOperation, value: string) => routesOf(op.variants[value] as VariantRoutes)
+
+describe('every merged operation, in tools mode', () => {
+  it.each(EACH)('%s carries each value’s route text and points at no describe-operation, which tools mode lacks', (_name, op) => {
+    const schema = toolSchema(op)
+    const lines = schema.properties?.[op.discriminator]?.description ?? ''
+    for (const value of Object.keys(op.variants)) {
+      for (const route of routesOfValue(op, value)) expect(lines).toContain(route.description)
+    }
+    expect(op.description).not.toContain('describe-operation')
+    expect(JSON.stringify(schema)).not.toContain('describe-operation')
+  })
+
+  it.each(EACH)('%s has no empty slot: a slot no value takes is left out', (_name, op) => {
+    for (const slot of ['params', 'query', 'body'] as const) {
+      const node = toolSchema(op).properties?.[slot]
+      if (node) expect(node.anyOf?.length).toBeGreaterThan(0)
+    }
+  })
+
+  it.each(EACH)('%s marks exactly its destructive values', (_name, op) => {
+    const lines = toolSchema(op).properties?.[op.discriminator]?.description ?? ''
+    for (const value of Object.keys(op.variants)) {
+      const marked = lines.includes(`- ${value} (destructive):`)
+      expect(marked).toBe(isDestructiveVariant(op.variants[value] as VariantRoutes))
+    }
+  })
+})
+
+describe('every merged operation’s examples', () => {
+  it.each(EACH)('%s: each example names its value, routes, and is an input its route takes', (_name, op) => {
+    for (const value of Object.keys(op.variants)) {
+      for (const example of variantSchemaOf(op, value).examples as Record<string, unknown>[] | undefined ?? []) {
+        expect(example[op.discriminator]).toBe(value)
+        const routed = routeCall(op, example)
+        if ('refusal' in routed) throw new Error(routed.refusal)
+        expect(() => validateOperationInput(routed.op, routed.input)).not.toThrow()
+        expect(() => resolvePath(routed.op, routed.input.params)).not.toThrow()
+      }
+    }
+  })
+})
+
+describe('what a merged operation says to a caller who may not see every value', () => {
+  const withheld = (op: MergedOperation, value: string) =>
+    routesOfValue(op, value).some((route) => !isExposedTo('external', route.name) || !isExposedTo('agent', route.name))
+
+  it.each(EACH)('%s names no value withheld from external agents or the in-product agent in its own text', (_name, op) => {
+    for (const value of Object.keys(op.variants).filter((candidate) => withheld(op, candidate))) {
+      expect(op.summary).not.toContain(`\`${value}\``)
+      expect(op.description).not.toContain(`\`${value}\``)
+    }
+  })
+})
+
+describe('a merged operation in search', () => {
+  const hits = (principal: AgentPrincipal, query: string, domain?: string) =>
+    (searchOperations({ principal, mode: 'search' }, { query, limit: 50, ...(domain ? { domain } : {}) }).structuredContent as {
+      operations: { name: string; destructive: boolean; destructiveWhen?: string }[]
+    }).operations
+
+  it('is found under the domain of any value it can run, not only its own', () => {
+    expect(hits(external, 'empty the bin', 'folders').map((hit) => hit.name)).toContain('file-run-start')
+  })
+
+  it('says which values are destructive when only some are', () => {
+    const start = hits(external, 'move copy bin documents').find((hit) => hit.name === 'file-run-start')
+    expect(start).toMatchObject({ destructive: true, destructiveWhen: 'kind: bin, bin-entries' })
+    const list = hits(external, 'list folders').find((hit) => hit.name === 'folder-list')
+    expect(list?.destructiveWhen).toBeUndefined()
+  })
+
+  it('lets the in-product agent find a value withheld from external agents by that value’s own words', () => {
+    expect(visibleVariants(inProduct, MERGED_OPERATIONS.find((op) => op.name === 'project-list')!)).toContain('other-projects')
+    expect(hits(inProduct, 'reference projects').slice(0, 3).map((hit) => hit.name)).toContain('project-list')
+  })
+})
+
+describe('a refusal names the next call the caller has', () => {
+  it('points at the tool’s own schema in tools mode, at describe-operation in search mode', () => {
+    const input = { kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } }
+    const tools = routeCall(fileRunGet, input, undefined, 'tool-schema')
+    const search = routeCall(fileRunGet, input)
+    expect(tools).toEqual({ refusal: expect.stringContaining('file-run-get with kind move takes no shelf: leave it out; it names what it acts on by params.runId.') })
+    expect(tools).toEqual({ refusal: expect.not.stringContaining('describe-operation') })
+    expect(search).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant: "move" }') })
+  })
+
+  it('says the bin-entries kind stays bin-entries, never the run’s own restore or purge', () => {
+    expect(fileRunGet.description).toContain('`kind` is `bin-entries` either way, never the run’s own restore or purge')
   })
 })

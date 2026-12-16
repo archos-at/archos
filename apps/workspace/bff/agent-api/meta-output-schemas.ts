@@ -12,6 +12,7 @@ export const SEARCH_OUTPUT_SCHEMA = {
           domain: { type: 'string' },
           readOnly: { type: 'boolean' },
           destructive: { type: 'boolean' },
+          destructiveWhen: { type: 'string', description: 'Only these values of the discriminator are destructive; the rest are not.' },
         },
         required: ['name', 'summary', 'domain', 'readOnly', 'destructive'],
       },

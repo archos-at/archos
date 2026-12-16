@@ -50,7 +50,11 @@ and a verb, with the routes below them unchanged.
   `call-operation` and `?mode=tools` take the discriminator at the top of
   `input`; confirmation (`operationToConfirm`) judges the variant the input
   picks, while the MCP tool annotation stays worst case (one destructive
-  variant makes the tool `destructiveHint`); a merged operation is visible if
+  variant makes the tool `destructiveHint`; the value lines say `(destructive)`
+  per value and a search hit names `destructiveWhen`); in tools mode the schema
+  carries each value's route description and examples, since that mode has no
+  `describe-operation`; search matches a domain filter against every value's
+  route; a merged operation is visible if
   any variant is, and a call to a variant the principal may not use is refused
   exactly as a value that does not exist (`UNKNOWN_OPERATION`); that refusal,
   the outline's enum and the tools-mode schema name only the values the caller

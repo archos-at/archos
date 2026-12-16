@@ -135,6 +135,15 @@ export function annotationsOf(op: DoorOperation): ToolAnnotations {
   return routeAnnotations(op)
 }
 
+export function isDestructiveVariant(routes: VariantRoutes): boolean {
+  return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)
+}
+
+export function destructiveWhen(op: MergedOperation, values: readonly string[]): string | undefined {
+  const destructive = values.filter((value) => isDestructiveVariant(op.variants[value] as VariantRoutes))
+  return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
+}
+
 function mergedAnnotations(op: MergedOperation): ToolAnnotations {
   const each = variantRoutesOf(op).map(routeAnnotations)
   return {

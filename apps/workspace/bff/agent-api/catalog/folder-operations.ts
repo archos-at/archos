@@ -53,7 +53,7 @@ export const folderChange = mergeOperations({
     'safe to repeat; `update` renames, moves (`parentId`) or describes a folder, sending only what changes; `bin` moves ' +
     'a folder with its subfolders and documents to the bin, restorable until the `purgeAfter` the answer names; ' +
     '`restore` brings a deleted folder back from the bin; `purge` deletes a binned folder for good, which cannot be undone. Folder ' +
-    'ids come from folder-list. describe-operation with `variant` shows one act’s input.',
+    'ids come from folder-list.',
   discriminator: 'act',
   variants: {
     create: {

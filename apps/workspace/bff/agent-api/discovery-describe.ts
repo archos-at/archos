@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
 import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
-import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
+import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
 import { findVisibleBackendOperation, findVisibleOperation, visibleVariants } from './policy'
@@ -26,12 +26,6 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
 }
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
-
-function routeDescription(routes: VariantRoutes): string {
-  if (!isShelfRoutes(routes)) return routes.description
-  if (routes.project.description === routes.office.description) return routes.project.description
-  return `On a project: ${routes.project.description} On the office shelf: ${routes.office.description}`
-}
 
 function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
   const values = visibleVariants(ctx.principal, op)

@@ -6,8 +6,9 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { type SearchableOperation, operationScorer } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
+import { routeDescription } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
-import { type MergedOperation, type VariantRoutes, annotationsOf, routesOf } from './operation'
+import { type DoorOperation, type MergedOperation, type VariantRoutes, annotationsOf, destructiveWhen, isMerged, routesOf } from './operation'
 import { audienceOf, isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -23,6 +24,7 @@ interface Hit {
   domain: string
   readOnly: boolean
   destructive: boolean
+  destructiveWhen?: string
   score: number
 }
 
@@ -40,7 +42,7 @@ function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | Merge
   return {
     name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
     summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
-    description: op.description,
+    description: [op.description, ...variants.map(routeDescription)].join(' '),
   }
 }
 
@@ -51,22 +53,32 @@ function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation
   return (op) => score(textOf(op))
 }
 
+function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string): boolean {
+  if (op.domain === domain) return true
+  if (!isMerged(op)) return false
+  return visibleVariants(principal, op).some((value) => routesOf(op.variants[value] as VariantRoutes).some((route) => route.domain === domain))
+}
+
+function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number): Hit {
+  const annotations = annotationsOf(op)
+  const when = isMerged(op) ? destructiveWhen(op, visibleVariants(principal, op)) : undefined
+  return {
+    name: op.name,
+    summary: op.summary,
+    domain: op.domain,
+    readOnly: annotations.readOnlyHint,
+    destructive: annotations.destructiveHint,
+    ...(when ? { destructiveWhen: when } : {}),
+    score,
+  }
+}
+
 export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
   const score = scorerFor(ctx, query)
   const offered = searchable(ctx.principal)
   const catalog: Hit[] = offered.catalog
-    .filter((op) => !domain || op.domain === domain)
-    .map((op) => {
-      const annotations = annotationsOf(op)
-      return {
-        name: op.name,
-        summary: op.summary,
-        domain: op.domain,
-        readOnly: annotations.readOnlyHint,
-        destructive: annotations.destructiveHint,
-        score: score(op),
-      }
-    })
+    .filter((op) => !domain || inDomain(ctx.principal, op, domain))
+    .map((op) => catalogHit(ctx.principal, op, score(op)))
   const backend: Hit[] = offered.backend
     .filter((op) => !domain || op.domain === domain)
     .map((op) => ({

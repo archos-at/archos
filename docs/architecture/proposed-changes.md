@@ -700,13 +700,15 @@ second.
 `GET /api/root-sort-runs/[runId]` reads it, and `…/apply`, `…/undo` and
 `…/cancel` ask for the next step. The dialog polls the run every two seconds
 while it works. The service is `lib/filing/root-sort-run.ts`; the typed client
-is `lib/filing/root-sort-client.ts`. Each route is also an operation on the
-agent door (ADR-0122, `lib/agent-api/catalog/folders.ts`):
-`project-root-sort-get` / `-start`, `office-shelf-root-sort-get` / `-start`,
-and `root-sort-run-get`, `-apply`, `-cancel`, `-undo`. The agent in-product
-proposes the writes like any other. `root-sort-run-get` spans projects (a run
-id names no project), so in a project's conversation the agent reads the run
-through `project-root-sort-get`.
+is `lib/filing/root-sort-client.ts`. Each route is also a value of a file-run
+operation on the agent door (ADR-0122, `lib/agent-api/catalog/file-run-operations.ts`):
+`file-run-start` with `kind: root-sort` and `file-run-get` with `kind: shelf-root`,
+each on a `shelf` (a project id or the office shelf), `file-run-get` with
+`kind: root-sort` for the run, and `file-run-change` with `act: apply-root-sort`,
+`cancel-root-sort` or `undo-root-sort`. The agent in-product proposes the
+writes like any other. Reading the run by its runId spans projects (a run id
+names no project), so in a project's conversation the agent reads it through
+`file-run-get` with `kind: shelf-root` on that project.
 
 **The statuses.** `judging` → `grouping` → `ready` → `applying` → `applied`,
 and after an undo `undoing` → `undone`. `cancelled` ends a run before anything
