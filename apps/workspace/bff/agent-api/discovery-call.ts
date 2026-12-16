@@ -10,6 +10,7 @@ import { type BackendOperation, callBackendOperation } from './backend-operation
 import { actingDoorOf } from './call-origin'
 import { kindOf } from '@/lib/conversation-context/types'
 import { NOT_AGENT_OWN } from '@/lib/documents/lifecycle-types'
+import { doorCallTrace, traceparentOf } from '@/lib/langfuse/tool-call-trace'
 import {
   type OperationInput,
   OperationInputError,
@@ -61,8 +62,9 @@ export async function runBackendOperation(
   input: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
+  const trace = doorCallTrace()
   const record = (status: number) =>
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt, trace })
   const projectId = typeof input.projectId === 'string' ? input.projectId : undefined
   try {
     const refused = await readGateFor(ctx.principal).beforeRead(op)
@@ -77,6 +79,7 @@ export async function runBackendOperation(
       projectId,
       kind: kindOf(door, sessionSource),
       audience: audienceOf(principal),
+      traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
     })
     record(result.status)

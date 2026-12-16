@@ -432,7 +432,7 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; audience?: Audience; turn?: ForwardedTurn }
+  options: { projectId?: string; kind: ContextKind; audience?: Audience; turn?: ForwardedTurn; traceparent?: string }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -482,8 +482,17 @@ export async function callBackendOperation(
   try {
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...envelope, ...tokenHeaders },
-      body: JSON.stringify({ arguments: toolArguments, ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}) }),
+      headers: {
+        'content-type': 'application/json',
+        ...(options.traceparent ? { traceparent: options.traceparent } : {}),
+        ...envelope,
+        ...tokenHeaders,
+      },
+      body: JSON.stringify({
+        arguments: toolArguments,
+        door_operation: op.name,
+        ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
+      }),
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(BACKEND_TOOL_TIMEOUT_MS),

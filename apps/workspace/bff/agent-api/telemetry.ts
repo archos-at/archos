@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type DoorCallTrace, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
 import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
 import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
@@ -55,6 +55,7 @@ export function recordOperationCalled(
     decision: RecordedDecision
     status: number
     startedAt: number
+    trace?: DoorCallTrace
   },
 ): void {
   const { principal } = ctx
@@ -78,6 +79,7 @@ export function recordOperationCalled(
     conversationId: principal.conversationId ?? null,
     protocol: protocolProperties(ctx),
     ...(ctx.protocol?.traceparent ? { traceparent: ctx.protocol.traceparent } : {}),
+    ...(call.trace ? { trace: call.trace } : {}),
   })
   captureServer({
     event: 'agent_operation_called',
