@@ -1768,6 +1768,10 @@
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
   },
   {
+    "en": "ARCHOS may now look at twice as many pages in one answer: twelve looks, four of them whole pages (it was six, two of them whole pages), so it can read a whole sheet and then several details on two or three plans.",
+    "de": "ARCHOS kann sich jetzt in einer Antwort doppelt so viele Seiten ansehen: zwölf, davon vier ganze Seiten (bisher sechs, davon zwei ganze Seiten). So kann es ein ganzes Blatt und anschließend mehrere Details auf zwei oder drei Plänen lesen."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
@@ -1920,6 +1924,10 @@
     "de": "Ein mit Ihrem Workspace verbundener KI-Assistent fragt Sie jetzt in seinem eigenen Chat, bevor er etwas löscht oder überschreibt – sofern der Assistent solche Rückfragen unterstützt. Es wird erst etwas geändert, wenn Sie bestätigen, und Ihre Antwort wird im Audit-Log Ihrer Organisation protokolliert."
   },
   {
+    "en": "An AI client you connected, such as Claude or Cursor, now looks at pages under the same rule as ARCHOS: at most twelve looks, four of them whole pages, and every answer says how many are left, counted per hour for that client. It can also tile a draft's pages into one contact sheet.",
+    "de": "Ein von Ihnen verbundener KI-Client wie Claude oder Cursor betrachtet Seiten nun nach derselben Regel wie ARCHOS: höchstens zwölf Seitenansichten, davon vier vollständige Seiten. Jede Antwort gibt an, wie viele noch übrig sind; gezählt wird pro Stunde und Client. Außerdem kann er die Seiten eines Entwurfs zu einer einzigen Kontaktübersicht anordnen."
+  },
+  {
     "en": "An Anmerkung opened from the keyboard takes the focus, and closing it returns you to where you were, so Enter never resolves one by accident. A screen reader hears what colleagues and Piloti change on the drawing.",
     "de": "Eine per Tastatur geöffnete Anmerkung erhält den Fokus. Beim Schließen kehren Sie an die vorherige Stelle zurück, damit Sie nicht versehentlich mit Enter eine Anmerkung als erledigt markieren. Ein Screenreader gibt wieder, was Kolleginnen und Kollegen und Piloti in der Zeichnung ändern."
   },
@@ -1990,6 +1998,10 @@
   {
     "en": "An agent you connect to ARCHOS can now search across your projects, read a project's brief from another project, and list, set or withdraw a drawing's scale. Setting or withdrawing a scale asks you first.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, kann jetzt projektübergreifend suchen, das Briefing eines Projekts aus einem anderen Projekt lesen und den Maßstab einer Zeichnung anzeigen, festlegen oder entfernen. Beim Festlegen oder Entfernen eines Maßstabs fragt er Sie zuerst."
+  },
+  {
+    "en": "An agent you connect to ARCHOS no longer offers to start a review round, hold a review meeting or keep minutes where your office does not have them switched on. Asked anyway, it is told the feature is off for your office.",
+    "de": "Ein mit ARCHOS verbundener Agent schlägt nicht mehr vor, eine Review-Runde zu starten, ein Review-Meeting abzuhalten oder Protokoll zu führen, wenn diese Funktionen in Ihrem Büro nicht aktiviert sind. Wird er trotzdem danach gefragt, erhält er den Hinweis, dass die Funktion für Ihr Büro deaktiviert ist."
   },
   {
     "en": "An agent you connect to ARCHOS now calls each action by its current name only. When it uses one of the names from before the tools were combined, ARCHOS answers with the name and setting to use instead, so the agent can correct itself on its next step.",
@@ -2750,6 +2762,10 @@
   {
     "en": "Changes Piloti proposes are filed again in every chat, and a proposed action now shows every value it would set in full and names the project or document it changes, so you never apply text you were not shown.",
     "de": "Von Piloti vorgeschlagene Änderungen werden in jedem Chat erneut erfasst. Eine vorgeschlagene Aktion zeigt jetzt alle Werte, die sie festlegen würde, vollständig an und nennt das Projekt oder Dokument, das sie ändert – so wenden Sie nie Text an, der Ihnen nicht angezeigt wurde."
+  },
+  {
+    "en": "Changing a sheet's review when no round is open now says so and what to do next, instead of a bare \"Not found\".",
+    "de": "Wenn Sie die Prüfung eines Blatts ändern, obwohl keine Runde offen ist, wird jetzt angezeigt, dass keine Runde offen ist und was Sie als Nächstes tun können, statt nur „Nicht gefunden“."
   },
   {
     "en": "Changing your office's highlight colour in the chat no longer leaves a pale red ground under it: wherever you change it, the ground becomes the same pale tint of your own colour.",
@@ -5498,6 +5514,10 @@
   {
     "en": "Reacting to an answer's cards no longer fails when an imported document has left invisible characters in the answer. The reaction is saved, and only the offending character is left out.",
     "de": "Eine Reaktion auf die Karten einer Antwort schlägt nicht mehr fehl, wenn ein importiertes Dokument unsichtbare Zeichen in der Antwort hinterlassen hat. Die Reaktion wird gespeichert, und nur das störende Zeichen fällt weg."
+  },
+  {
+    "en": "Reading a clause of a law or guideline now brings its subclauses along, and a title with an edition, such as \"OIB-RL 2, Ausgabe 2023\", finds the work. Every answer from such a read lists its sources.",
+    "de": "Wenn Sie eine Bestimmung aus einem Gesetz oder einer Richtlinie aufrufen, werden jetzt auch die zugehörigen Unterbestimmungen berücksichtigt. Mit einem Titel samt Ausgabe, etwa „OIB-RL 2, Ausgabe 2023“, finden Sie das Werk. Jede Antwort zu einer solchen Abfrage nennt ihre Quellen."
   },
   {
     "en": "Reading an uploaded document now counts toward your office's usage, booked to its project and to whoever uploaded it. Until now the office's spend left out everything an upload cost, and uploads in progress are not stopped by a budget.",

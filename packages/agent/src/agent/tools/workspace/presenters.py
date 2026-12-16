@@ -28,6 +28,7 @@ from ..execute.tool_data import keep_tool_data
 from ..measuring_rows import drawing_row
 from ..measuring_rows import dxf_row
 from ..measuring_rows import ifc_row
+from ..measuring_rows import look_row
 from .cards import REVISION_COMPARE_OPERATION
 from .cards import emit_operation_proposal_card
 from .cards import emit_revision_compare_card
@@ -196,6 +197,8 @@ DXF_MEASURE = "dxf-measure"
 
 DRAWING_MEASURE = "drawing-measure"
 
+DOCUMENT_LOOK = "document-look"
+
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
@@ -249,6 +252,9 @@ PRESENTERS: dict[str, Presenter] = {
     ),
     DXF_MEASURE: Presenter(
         prepare=_as_asked, present=door_records.present, row=dxf_row, schema=door_records.in_the_turns_project
+    ),
+    DOCUMENT_LOOK: Presenter(
+        prepare=_as_asked, present=door_records.present, row=look_row, schema=door_records.in_the_turns_project
     ),
     DRAWING_MEASURE: Presenter(
         prepare=_as_asked, present=door_records.present, row=drawing_row, schema=door_records.in_the_turns_project

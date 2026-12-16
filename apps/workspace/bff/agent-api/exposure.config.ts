@@ -514,7 +514,7 @@ export const EXPOSURE = {
   'knowledge-search': { shortcut: 'native:knowledge_search', reason: NATIVE_READ },
   'passage-read': { shortcut: 'native:read_file', reason: NATIVE_READ },
   'files-list': { shortcut: 'native:list_files', reason: NATIVE_READ },
-  'document-look': { shortcut: 'native:look', reason: NATIVE_READ },
+  'document-look': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
   'ifc-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
   'dxf-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
   'drawing-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },

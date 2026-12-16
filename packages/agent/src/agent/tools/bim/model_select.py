@@ -29,6 +29,7 @@ class Selected:
     model_id: str
     model: dict[str, Any] | None
     has_own_model: bool | None
+    others: int = 0
 
     def selection(self, project_id: str | None) -> dict[str, Any] | None:
         if self.model is None:
@@ -37,6 +38,10 @@ class Selected:
             "shelf": self.model.get("shelf"),
             "projectId": project_id,
             "projectHasOwnModel": self.has_own_model,
+            "chosenFromSeveral": self.others > 0,
+            "filename": self.model.get("filename"),
+            "modelId": self.model.get("id"),
+            "updatedAt": self.model.get("updatedAt"),
         }
 
 
@@ -48,6 +53,7 @@ def describe(model: dict[str, Any]) -> dict[str, Any]:
         "filename": model.get("filename"),
         "status": model.get("status"),
         "shelf": model.get("shelf"),
+        "updatedAt": model.get("updatedAt"),
         "elements": elements if elements is not None else model.get("elementCount", 0),
     }
 
@@ -68,8 +74,35 @@ def _owned(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [model for model in models if model.get("shelf") == PROJECT_SHELF]
 
 
-def _selected(model: dict[str, Any], ready: list[dict[str, Any]]) -> Selected:
-    return Selected(str(model["id"]), model, bool(_owned(ready)))
+def _selected(model: dict[str, Any], ready: list[dict[str, Any]], others: int = 0) -> Selected:
+    return Selected(str(model["id"]), model, bool(_owned(ready)), others)
+
+
+def _candidate(model: dict[str, Any]) -> str:
+    where = "office shelf" if model.get("shelf") == "office" else "this project"
+    when = str(model.get("updatedAt") or "")[:10]
+    return f"{model.get('filename')} (modelId {model.get('id')}, {where}{', ' + when if when else ''})"
+
+
+def _choice_message(name: str, matches: list[dict[str, Any]]) -> str:
+    listed = "; ".join(_candidate(model) for model in matches[:10])
+    return (
+        f"Mehrere Modelle passen auf „{name}“: {listed}. Bitte eines auswählen. Next call: repeat with "
+        "`params.modelId` set to one of these ids, or to `project:<file name>` or `office:<file name>` to "
+        "choose by where it lives."
+    )
+
+
+def _others(models: list[dict[str, Any]], needle: str) -> int:
+    return sum(1 for model in models if needle in _filename(model))
+
+
+def _scoped(models: list[dict[str, Any]], name: str) -> tuple[list[dict[str, Any]], str]:
+    scope, _, rest = name.partition(":")
+    shelf = {"project": PROJECT_SHELF, "office": "office"}.get(scope.strip().lower())
+    if shelf is None or not rest.strip():
+        return models, name
+    return [model for model in models if model.get("shelf") == shelf], rest.strip()
 
 
 def _not_ready(model: dict[str, Any]) -> dict[str, Any]:
@@ -82,15 +115,18 @@ def _not_ready(model: dict[str, Any]) -> dict[str, Any]:
 
 
 def _named(ready: list[dict[str, Any]], name: str) -> Selected | dict[str, Any]:
-    needle = name.lower()
-    exact = [model for model in ready if _filename(model) == needle]
+    scoped, bare = _scoped(ready, name)
+    needle = bare.lower()
+    exact = [model for model in scoped if _filename(model) == needle]
+    if len(exact) > 1:
+        return unresolved("ambiguous", _choice_message(bare, exact), exact)
     if exact:
-        return _selected(exact[0], ready)
-    matches = [model for model in ready if needle in _filename(model)]
+        return _selected(exact[0], ready, _others(scoped, needle) - 1)
+    matches = [model for model in scoped if needle in _filename(model)]
     if not matches:
-        return unresolved("no_match", f"Kein Modell mit dem Namen „{name}“ gefunden.", ready)
+        return unresolved("no_match", f"Kein Modell mit dem Namen „{bare}“ gefunden.", ready)
     if len(matches) > 1:
-        return unresolved("ambiguous", f"Mehrere Modelle passen auf „{name}“. Bitte eines auswählen.", matches)
+        return unresolved("ambiguous", _choice_message(bare, matches), matches)
     return _selected(matches[0], ready)
 
 

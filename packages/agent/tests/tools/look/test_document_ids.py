@@ -78,6 +78,19 @@ class TestTwoDocumentsShareAName:
         assert BESTAND in answer and DRAFT in answer
         assert lookups == []
 
+    async def test_a_project_and_an_office_copy_are_told_apart_by_where_each_lives(self, lookups) -> None:
+        project = AvailableDocument(file_name="Plan.pdf", shelf="project", collection="proj_1", document_id=BESTAND)
+        office = AvailableDocument(file_name="Plan.pdf", shelf="office_shelf", collection="office_1", document_id=DRAFT)
+        set_turn_documents([project, office])
+        try:
+            answer = await resolve.resolve_document("Plan.pdf")
+        finally:
+            set_turn_documents(None)
+
+        assert isinstance(answer, str) and answer.startswith("Ambiguous:")
+        assert "in this project" in answer and "on the office shelf" in answer
+        assert BESTAND in answer and DRAFT in answer
+
     async def test_a_bare_name_is_a_question_even_when_one_of_them_lies_at_the_top_level(self, lookups) -> None:
         top = AvailableDocument(file_name="Plan.pdf", shelf="project", collection="proj_1", document_id=BESTAND)
         set_turn_documents([top, TWO_PLANS[1]])
