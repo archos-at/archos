@@ -37,6 +37,10 @@ vi.mock('./operation-origin', async (importOriginal) => {
   return { withConversationOrigin: vi.fn(actual.withConversationOrigin) }
 })
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
+vi.mock('./conversation-audience', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./conversation-audience')>()),
+  conversationAudienceOf: vi.fn(async () => null),
+}))
 
 import { z } from 'zod'
 import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
@@ -59,6 +63,7 @@ import { outlineSchemaOf } from './discovery-input-schema'
 import type { AgentOperation } from './operation'
 import { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
+import { RUN_PROPOSALS_SPENT } from './proposal-budget'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
 import { recordOperationCalled } from './telemetry'
@@ -76,7 +81,7 @@ const session = {
   featureFlags: null,
 }
 const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
-const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [], conversationId: 'c_turn' }
 const ctx = (principal: AgentPrincipal) => ({ principal })
 const TRACEPARENT = /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/
 
@@ -282,6 +287,23 @@ describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', 
 
     expect(proposeOperation).not.toHaveBeenCalled()
     expect(forOutsider.isError).toBe(true)
+  })
+
+  it('files no more proposals than a script run has left, from its header or its own budget', async () => {
+    const othersDraft = { status: 403, ok: false, body: { error: 'not yours', code: 'FORBIDDEN', details: { op: 'update', reason: 'not-agent-own' } } }
+    vi.mocked(callOperation).mockResolvedValue(othersDraft)
+    const inRun: AgentPrincipal = { ...turn, runProposals: { left: 1 } }
+
+    expect(structured(await callOperationTool(ctx(inRun), delegate))).toMatchObject({ decision: 'propose' })
+    const spent = await callOperationTool(ctx(inRun), delegate)
+
+    expect(spent.isError).toBe(true)
+    expect(text(spent)).toBe(RUN_PROPOSALS_SPENT)
+    expect(proposeOperation).toHaveBeenCalledTimes(1)
+
+    const script = { ...ctx(turn), proposals: { left: 0 } }
+    expect(text(await callOperationTool(script, delegate))).toBe(RUN_PROPOSALS_SPENT)
+    expect(proposeOperation).toHaveBeenCalledTimes(1)
   })
 
   it('runs nothing the write gate refuses, and says why', async () => {
@@ -584,7 +606,7 @@ describe('the Python agent’s read tools', () => {
       expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({
         projectId: PROJECT,
         kind,
-        audience: 'external',
+        credential: 'person',
         traceparent: expect.stringMatching(TRACEPARENT),
       })
     }
@@ -600,7 +622,7 @@ describe('the Python agent’s read tools', () => {
       'knowledge-search',
       { projectId: PROJECT, query: 'Stellplätze' },
       session,
-      { projectId: PROJECT, kind: 'external', audience: 'external', traceparent: expect.stringMatching(TRACEPARENT) },
+      { projectId: PROJECT, kind: 'external', credential: 'person', traceparent: expect.stringMatching(TRACEPARENT) },
     )
     expect(callOperation).not.toHaveBeenCalled()
     expect(result.structuredContent).toEqual({ result: 'a passage' })
@@ -625,7 +647,7 @@ describe('the Python agent’s read tools', () => {
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toEqual({
       projectId: PROJECT,
       kind: 'chat',
-      audience: 'agent',
+      credential: 'turn',
       traceparent: expect.stringMatching(TRACEPARENT),
       turn: { signed: signedTurn, projectId: PROJECT },
     })

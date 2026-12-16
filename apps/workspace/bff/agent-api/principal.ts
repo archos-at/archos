@@ -31,6 +31,7 @@ import {
 import { SENSITIVITIES, type Sensitivity } from './operation'
 import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
+import { type ProposalBudget, runProposalsLeftOf } from './proposal-budget'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
@@ -68,6 +69,7 @@ export interface AgentPrincipal {
   signedTurn?: SignedTurn | null
   sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
+  runProposals?: ProposalBudget
 }
 
 export const SENSITIVE_OPT_IN_FLAGS: Readonly<Record<Sensitivity, KnownFeatureFlag>> = {
@@ -84,6 +86,11 @@ async function sensitiveOptInsOf(organizationId: string): Promise<Sensitivity[]>
 }
 
 export const ANSWER_MESSAGE_HEADER = 'x-answer-message-id'
+
+function runProposalsOf(request: Request): { runProposals?: ProposalBudget } {
+  const left = runProposalsLeftOf(request)
+  return left === undefined ? {} : { runProposals: { left } }
+}
 
 export interface AuthChallenge {
   kind: 'challenge'
@@ -270,6 +277,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
       conversationId: context.conversationId,
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
+      ...runProposalsOf(request),
       decision,
       signedTurn: signedTurnOf(request, decision),
     }

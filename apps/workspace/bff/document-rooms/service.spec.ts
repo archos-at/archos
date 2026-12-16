@@ -3,6 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: vi.fn(() => false) }))
 vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
@@ -37,6 +38,7 @@ vi.mock('./repository', () => ({
   roomListFacts: vi.fn(async () => ({ version: 3, storeys: new Map([[1, 'ground']]) })),
 }))
 
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { ConflictError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
@@ -386,11 +388,12 @@ describe('reading the rooms of a page', () => {
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { trigger: 'retry', outcome: 'failed' } })
   })
 
-  it('reads an agent’s retry at the agent’s pace, never as a person’s press', async () => {
+  it('reads any agent’s retry at the agent’s pace, ours or an outside one, never as a person’s press', async () => {
+    vi.mocked(actingReaderIsAgent).mockReturnValueOnce(true)
     vi.mocked(claimRoomPage).mockResolvedValue({ claimed: true, row: page({ state: 'reading', readAt: null }) })
     vi.mocked(measureOnReadDocument).mockRejectedValue(new UpstreamError('the engine is away'))
     vi.mocked(finishRoomPage).mockResolvedValue({ page: page({ state: 'failed' }), rooms: [] })
-    await readRooms({ ...session(), pinnedForTurn: true }, DOC_ID, { page: 1, trigger: 'retry' })
+    await readRooms(session(), DOC_ID, { page: 1, trigger: 'retry' })
 
     expect(vi.mocked(claimRoomPage).mock.calls[0][1]).toMatchObject({ page: 1, trigger: 'agent' })
     expect(vi.mocked(captureServer).mock.calls[0][0]).toMatchObject({ properties: { trigger: 'agent' } })

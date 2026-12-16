@@ -56,7 +56,7 @@ function routed(principal: AgentPrincipal, input: OperationInput & { readonly vi
   return 'refusal' in route ? 'refused' : route.op.name
 }
 
-describe('an outside agent finds the office’s procedures on its own', () => {
+describe('every agent finds the office’s procedures on its own', () => {
   it('ranks skill-get first for the words an agent uses', () => {
     expect(found(outside, 'office procedure')[0]).toBe('skill-get')
     expect(found(outside, 'find skill').slice(0, 3)).toContain('skill-get')
@@ -68,10 +68,10 @@ describe('an outside agent finds the office’s procedures on its own', () => {
     expect(routed(outside, { params: { name: 'stair-check' } })).toBe('skill-get')
   })
 
-  it('does not run the search or one skill for the agent, which reads skills with its own read_file', () => {
-    expect(found(agent, 'office procedure')).not.toContain('skill-search')
-    expect(routed(agent, { view: 'search' })).toBe('refused')
-    expect(routed(agent, { view: 'one', params: { name: 'stair-check' } })).toBe('refused')
+  it('runs the search and one skill for our agent’s turn too, as for every client', () => {
+    expect(found(agent, 'office procedure')[0]).toBe('skill-get')
+    expect(routed(agent, { view: 'search' })).toBe('skill-search')
+    expect(routed(agent, { view: 'one', params: { name: 'stair-check' } })).toBe('skill-get')
     expect(routed(agent, { view: 'list' })).toBe('skill-list')
   })
 })
