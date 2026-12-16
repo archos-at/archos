@@ -905,6 +905,8 @@ opened it.
 
 **Ask about a place by framing it.** Drag a rectangle across the paper with
 the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen.
+A drag that starts on a word of a PDF selects the text instead, on a plan as
+on any other PDF; hold Alt (⌥) to frame from a word.
 **Anmerkung** drafts an Anmerkung at the frame. **Fragen** asks in a chat: beside
 a conversation, in that conversation, where a chip above the field says
 „Ausschnitt · Seite 1“ and the next question you type carries the place; on the

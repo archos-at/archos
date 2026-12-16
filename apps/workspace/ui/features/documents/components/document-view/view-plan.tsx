@@ -176,7 +176,6 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     meetingBlock: meeting.cardBlock,
     frame: state.frame,
     answer: state.answer,
-    drawing: state.drawing,
     quiet: state.answer !== null || changes.selected !== null,
     menu: useSheetMenuHost(state, fileMenu),
   }

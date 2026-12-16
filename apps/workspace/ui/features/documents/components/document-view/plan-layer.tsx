@@ -34,7 +34,6 @@ export interface PlanLayerProps {
   meetingBlock?: (annotation: AnnotationView) => ReactNode
   frame: PlanFrame
   answer: AnswerOnPlan | null
-  drawing: boolean
   /** An answer's places show or a change is open: every pin but the open one steps back. */
   quiet?: boolean
   menu?: SheetMenuHost | null
@@ -83,7 +82,7 @@ export function PlanPageLayer({
     <>
       <span ref={anchor} aria-hidden className="pointer-events-none absolute inset-0" />
       <CalibrationPageLayer page={page} calibration={calibration} />
-      <PlanFrameLayer page={page} frame={frame} drawing={props.drawing} />
+      <PlanFrameLayer page={page} frame={frame} />
       <ReviewPageLayer
         page={page}
         review={review}

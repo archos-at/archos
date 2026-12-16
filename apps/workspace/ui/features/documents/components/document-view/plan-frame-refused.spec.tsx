@@ -34,7 +34,7 @@ function Plan({ askRefusal, onAsk, review = REVIEW }: { askRefusal: string | nul
   return (
     <div>
       <div>
-        <PlanFrameLayer page={1} frame={frame} drawing />
+        <PlanFrameLayer page={1} frame={frame} />
       </div>
     </div>
   )
