@@ -372,6 +372,10 @@
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
   },
   {
+    "en": "A deck, Word or Excel file that an outside assistant makes through ARCHOS now uses the office's design with its fonts, comes back without the design files it was given, and opens cleanly in Word, PowerPoint and Excel Online.",
+    "de": "Eine Präsentation sowie Word- oder Excel-Datei, die eine externe Assistenz über ARCHOS erstellt, verwendet jetzt das Bürodesign samt Schriftarten, kommt ohne die mitgegebenen Designdateien zurück und lässt sich problemlos in Word, PowerPoint und Excel Online öffnen."
+  },
+  {
     "en": "A deep research is marked finished as soon as the report is ready, and an answer revised after checking looks up its missing evidence at the same time.",
     "de": "Eine Tiefenrecherche gilt als abgeschlossen, sobald der Bericht fertig ist, und eine nach der Prüfung überarbeitete Antwort sucht fehlende Belege gleichzeitig nach."
   },
@@ -8166,6 +8170,10 @@
   {
     "en": "When two documents in different folders share a name, {productName} now reads, searches and lists each one on its own: it opens the one you mean by its folder, asks which one when only the name is given, and counts search matches per document instead of adding them up under one name.",
     "de": "Wenn zwei Dokumente in unterschiedlichen Ordnern denselben Namen haben, liest, durchsucht und listet {productName} sie jetzt separat: Es öffnet das Dokument, das Sie anhand des Ordners meinen, fragt nach, welches Sie meinen, wenn Sie nur den Namen angeben, und zählt Suchtreffer pro Dokument, statt sie unter einem Namen zusammenzufassen."
+  },
+  {
+    "en": "When two files share a name, such as an IFC model in the project and one on the office shelf, the assistant now lists them with where each lives and its date instead of picking one silently. When a name did resolve to one of several, the answer says which file it read.",
+    "de": "Wenn zwei Dateien denselben Namen haben, etwa ein IFC-Modell im Projekt und eines in der Büroablage, listet der Assistent sie nun mit Speicherort und Datum auf, statt stillschweigend eine auszuwählen. Wird anhand eines Namens eine von mehreren Dateien ausgewählt, nennt die Antwort, welche Datei gelesen wurde."
   },
   {
     "en": "When two people open a draft of the same document at once, exactly one draft is created and the second person is told it already exists.",
