@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
-import type { Measurement } from '../lib/viewer-measure'
+import type { AreaMeasurement, Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
 interface RecordedRender {
@@ -409,6 +409,40 @@ describe('measuring', () => {
     const measured = onMeasure.mock.calls[0][0] as Measurement
     expect(measured.from.point).toEqual({ x: 0, y: 0, z: 0 })
     expect(measured.to.point).toEqual({ x: 3, y: 0, z: 4 })
+  })
+
+  it('chains clicks and closes an area on the first point', async () => {
+    const onMeasure = vi.fn()
+    raycasts.push(
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 4, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 4, y: 0, z: 3 }, snap: 'vertex' },
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' }
+    )
+    const { container } = await mountLoaded({ measuring: true, onMeasure })
+    const canvas = container.querySelector('canvas')!
+    for (const clientX of [10, 50, 90, 10]) clickCanvas(canvas, { clientX, clientY: 10 })
+
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(4))
+    const area = onMeasure.mock.calls[3][0] as AreaMeasurement
+    expect(area.squareMetres).toBeCloseTo(6)
+  })
+
+  it('ends the chain on Esc, so the next click starts afresh', async () => {
+    const onMeasure = vi.fn()
+    raycasts.push(
+      { point: { x: 0, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 2, y: 0, z: 0 }, snap: 'vertex' },
+      { point: { x: 5, y: 0, z: 0 }, snap: 'vertex' }
+    )
+    const { container } = await mountLoaded({ measuring: true, onMeasure })
+    const canvas = container.querySelector('canvas')!
+    clickCanvas(canvas, { clientX: 10, clientY: 10 })
+    clickCanvas(canvas, { clientX: 50, clientY: 10 })
+    await waitFor(() => expect(onMeasure).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(canvas, { key: 'Escape' })
+    clickCanvas(canvas, { clientX: 90, clientY: 10 })
+    expect(onMeasure).toHaveBeenCalledTimes(1)
   })
 
   it('does not select the element it measured', async () => {

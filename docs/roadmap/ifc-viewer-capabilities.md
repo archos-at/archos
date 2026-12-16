@@ -33,6 +33,7 @@ knowing what is *there*.
 | horizontal section, and a building section in an elevation | `sectionPlane` (explicit normal + distance), `cutMeshesStreaming` on x or z | `viewer-camera.ts`, `section-axis.ts` |
 | storey isolation, hide, isolate | `isolatedIds`, `hiddenIds` | `model-index.ts` |
 | measuring, with vertex/edge/face snap | `raycastScene({snapOptions})`, `Camera.projectToScreen` | `viewer-measure.ts`, `measure-overlay.ts` |
+| area measuring: a chain closed on its first point | `Camera.projectToScreen` for the close and the snap reach | `stepChain`, `enclosedSquareMetres` in `viewer-measure.ts`, `measure-overlay.ts` |
 | lighting + edge/contact/separation passes | `environment`, `visualEnhancement` | `viewer-scene.ts` |
 | quantized vertices, LOD1, contribution culling | `enableQuantizedBatches`, `Scene.setLodBuildsEnabled`, `contributionCull`, `lod` | `viewer-performance.ts` |
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |

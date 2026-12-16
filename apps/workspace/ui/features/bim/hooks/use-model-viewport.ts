@@ -25,14 +25,14 @@ import {
   type BimSection,
   type BimViewerCameraState,
 } from '../lib/viewer-camera'
-import { addMeasurement, type Measurement } from '../lib/viewer-measure'
+import { addMeasurement, type Measured } from '../lib/viewer-measure'
 import { modeOf } from '../lib/plan-mode'
 import { extentOf, sectionFacing, type Extent } from '../lib/section-axis'
 import { NO_PICKS, gatherPicks, togglePick, type PickStep } from '../lib/model-picks'
 import type { IfcViewerCanvasProps, IfcViewerStatus } from '../components/ifc-viewer-canvas'
 import type { ModelHeights } from '../components/ifc-viewer-canvas-contract'
 
-const EMPTY_MEASUREMENTS: readonly Measurement[] = []
+const EMPTY_MEASUREMENTS: readonly Measured[] = []
 
 export interface UseModelViewportOptions {
   sourceUrl: string | null
@@ -53,7 +53,7 @@ export interface UseModelViewportOptions {
 export interface ModelMeasuring {
   active: boolean
   pending: boolean
-  measurements: readonly Measurement[]
+  measurements: readonly Measured[]
   setActive: (active: boolean) => void
   clear: () => void
 }
@@ -244,9 +244,9 @@ export function useModelViewport({
 
   const [measuring, setMeasuring] = useState(false)
   const [measurePending, setMeasurePending] = useState(false)
-  const [measurements, setMeasurements] = useState<readonly Measurement[]>(EMPTY_MEASUREMENTS)
+  const [measurements, setMeasurements] = useState<readonly Measured[]>(EMPTY_MEASUREMENTS)
 
-  const handleMeasure = useCallback((measurement: Measurement) => {
+  const handleMeasure = useCallback((measurement: Measured) => {
     setMeasurements((existing) => addMeasurement(existing, measurement))
   }, [])
 

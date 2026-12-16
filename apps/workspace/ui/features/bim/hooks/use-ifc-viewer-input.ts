@@ -6,7 +6,6 @@ import type { Vec3 } from '../lib/viewpoint'
 import { quietUnderfoot } from '../lib/pick-through'
 import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
 import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
-import { completeMeasurement } from '../lib/viewer-measure'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
@@ -30,15 +29,15 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     isolatedRef,
     measureAt,
     measuringRef,
-    onMeasurePendingRef,
-    onMeasureRef,
     onSelectRef,
     onSelectManyRef,
     onHoverRef,
     onContextTargetRef,
     overlayRef,
     planarRef,
+    placeMeasureAnchor,
     placeMeasurePoint,
+    endMeasureChain,
     ready,
     rendererRef,
     requestFrame,
@@ -488,31 +487,13 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       if ((event.key === 'Enter' || event.key === ' ') && measuringRef.current) {
         event.preventDefault()
         const cursor = cursorRef.current ?? seedMeasureCursor()
-        if (cursor) {
-          const pending = anchorRef.current
-          if (!pending) {
-            anchorRef.current = cursor
-            onMeasurePendingRef.current?.(true)
-          } else {
-            const measurement = completeMeasurement(pending, cursor)
-            if (measurement) {
-              anchorRef.current = null
-              onMeasurePendingRef.current?.(false)
-              onMeasureRef.current?.(measurement)
-            }
-          }
-          overlayRef.current?.setPending(anchorRef.current, cursor)
-          requestFrame()
-        }
+        if (cursor) placeMeasureAnchor(cursor)
         return
       }
       if (event.key === 'Escape' && measuringRef.current && anchorRef.current) {
         event.preventDefault()
         event.stopPropagation()
-        anchorRef.current = null
-        onMeasurePendingRef.current?.(false)
-        overlayRef.current?.setPending(null, cursorRef.current)
-        requestFrame()
+        endMeasureChain()
       }
       return
     }

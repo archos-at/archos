@@ -61,10 +61,10 @@ export function formatMetres(metres: number, locale: string): string {
   return `${formatMetresIn(metres, locale)} m`
 }
 
+const pointKey = (point: MeasurePoint) => `${point.x.toFixed(3)},${point.y.toFixed(3)},${point.z.toFixed(3)}`
+
 export function measurementId(from: MeasurePoint, to: MeasurePoint): string {
-  const at = (point: MeasurePoint) =>
-    `${point.x.toFixed(3)},${point.y.toFixed(3)},${point.z.toFixed(3)}`
-  return `${at(from)}|${at(to)}`
+  return `${pointKey(from)}|${pointKey(to)}`
 }
 
 export function completeMeasurement(
@@ -76,8 +76,70 @@ export function completeMeasurement(
 }
 
 export function addMeasurement(
-  existing: readonly Measurement[],
-  next: Measurement
-): Measurement[] {
+  existing: readonly Measured[],
+  next: Measured
+): Measured[] {
   return [...existing.filter((candidate) => candidate.id !== next.id), next]
+}
+
+export interface AreaMeasurement {
+  id: string
+  corners: readonly MeasureAnchor[]
+  squareMetres: number
+}
+
+export type Measured = Measurement | AreaMeasurement
+
+export const isArea = (measured: Measured): measured is AreaMeasurement => 'corners' in measured
+
+/** Newell's method: the plane's area for a polygon on a wall or a roof, its footprint when the Grundriss asks for floor area. */
+export function enclosedSquareMetres(points: readonly MeasurePoint[], footprint: boolean): number {
+  const normal = { x: 0, y: 0, z: 0 }
+  points.forEach((p, index) => {
+    const q = points[(index + 1) % points.length]!
+    normal.x += (p.y - q.y) * (p.z + q.z)
+    normal.y += (p.z - q.z) * (p.x + q.x)
+    normal.z += (p.x - q.x) * (p.y + q.y)
+  })
+  return (footprint ? Math.abs(normal.y) : Math.hypot(normal.x, normal.y, normal.z)) / 2
+}
+
+export function formatSquareMetres(squareMetres: number, locale: string): string {
+  return `${formatMetresIn(squareMetres, locale)} m²`
+}
+
+export function centreOf(points: readonly MeasurePoint[]): MeasurePoint {
+  const sum = points.reduce((total, p) => ({ x: total.x + p.x, y: total.y + p.y, z: total.z + p.z }), { x: 0, y: 0, z: 0 })
+  return { x: sum.x / points.length, y: sum.y / points.length, z: sum.z / points.length }
+}
+
+export function completeArea(corners: readonly MeasureAnchor[], footprint: boolean): AreaMeasurement | null {
+  if (corners.length < 3) return null
+  const squareMetres = enclosedSquareMetres(corners.map((corner) => corner.point), footprint)
+  if (squareMetres < 0.0001) return null
+  return { id: `area|${corners.map((corner) => pointKey(corner.point)).join('|')}`, corners, squareMetres }
+}
+
+export interface ChainStep {
+  chain: readonly MeasureAnchor[] | null
+  done: Measured[]
+}
+
+export function stepChain(
+  chain: readonly MeasureAnchor[] | null,
+  anchor: MeasureAnchor,
+  closes: (first: MeasureAnchor) => boolean,
+  footprint: boolean
+): ChainStep {
+  const last = chain?.at(-1)
+  if (!chain || !last) return { chain: [anchor], done: [] }
+  if (distanceMetres(last.point, anchor.point) < 0.001) return { chain: null, done: [] }
+  const first = chain[0]!
+  if (chain.length >= 3 && closes(first)) {
+    const area = completeArea(chain, footprint)
+    const edge = completeMeasurement(last, first)
+    return { chain: null, done: [edge, area].filter((measured): measured is Measured => measured !== null) }
+  }
+  const edge = completeMeasurement(last, anchor)
+  return { chain: [...chain, anchor], done: edge ? [edge] : [] }
 }

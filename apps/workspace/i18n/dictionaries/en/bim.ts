@@ -433,15 +433,15 @@ export const bim = {
       horizontal: 'horizontal',
       vertical: 'vertical',
       first: 'Click the first point',
-      second: 'Click the second point · Esc cancels',
+      second: 'Click the next point · the first point closes an area · Esc ends',
       firstTouch: 'Tap the first point',
-      secondTouch: 'Tap the second point — Measure ends the measurement',
+      secondTouch: 'Tap the next point · the first closes an area · Measure ends',
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
       chip: {
         first: 'Click the first point',
-        second: 'Click the second point',
+        second: 'Click the next point',
       },
     },
     unavailable: {
@@ -543,7 +543,7 @@ export const bim = {
     annotate: 'Annotation',
     walk: 'Walk',
     hint: {
-      measure: 'Distances on the model, point by point',
+      measure: 'Distances and areas on the model, point by point',
       section: 'Cut the building horizontally',
       walk: 'Walk through the building at eye height',
       annotate: 'Put an annotation on the model',

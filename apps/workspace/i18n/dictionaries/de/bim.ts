@@ -437,15 +437,15 @@ export const bim: typeof en.bim = {
       horizontal: 'horizontal',
       vertical: 'vertikal',
       first: 'Ersten Punkt anklicken',
-      second: 'Zweiten Punkt anklicken · Esc bricht ab',
+      second: 'Nächsten Punkt anklicken · der erste Punkt schließt die Fläche · Esc beendet',
       firstTouch: 'Ersten Punkt antippen',
-      secondTouch: 'Zweiten Punkt antippen · „Messen“ beendet',
+      secondTouch: 'Nächsten Punkt antippen · der erste schließt die Fläche · „Messen“ beendet',
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',
       chip: {
         first: 'Ersten Punkt anklicken',
-        second: 'Zweiten Punkt anklicken',
+        second: 'Nächsten Punkt anklicken',
       },
     },
     unavailable: {
@@ -547,7 +547,7 @@ export const bim: typeof en.bim = {
     annotate: 'Anmerkung',
     walk: 'Begehen',
     hint: {
-      measure: 'Strecken am Modell, Punkt für Punkt',
+      measure: 'Strecken und Flächen am Modell, Punkt für Punkt',
       section: 'Das Gebäude waagrecht aufschneiden',
       walk: 'In Augenhöhe durch das Gebäude gehen',
       annotate: 'Eine Anmerkung an das Modell setzen',
