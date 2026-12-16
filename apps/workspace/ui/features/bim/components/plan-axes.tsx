@@ -17,7 +17,7 @@ const SETTLE_MS = 160
 const SPACING_MIN_PX = 44
 const SPACING_INSET_PX = 12
 
-/** The model's grid axes on the Grundriss, each tagged at both ends; a tag whose end is off screen waits at the edge. */
+/** The model's grid axes, each tagged at both ends; on the Grundriss a tag whose end is off screen waits at the edge, elsewhere it has no line to wait on. */
 interface PlanAxesProps {
   canvasRef: RefObject<HTMLCanvasElement | null>
   axes: readonly AxisLine[]
@@ -69,6 +69,7 @@ export function PlanAxes({ canvasRef, axes, bubblesOnly = false, rendererRef }: 
         const placed = [outward(from, a, -1), outward(to, b, 1)]
         ends.forEach((bubble, end) => bubble?.setAttribute('transform', `translate(${placed[end]!.x} ${placed[end]!.y})`))
         const exact = [from.x === a.x && from.y === a.y, to.x === b.x && to.y === b.y]
+        if (bubblesOnly) ends.forEach((bubble, end) => !exact[end] && bubble?.setAttribute('display', 'none'))
         ends.forEach((bubble, end) => {
           if (bubble && exact[end]) anchors.push({ bubble, point: end ? axis.end : axis.start, at: end ? b : a })
           else bubble?.removeAttribute('opacity')
