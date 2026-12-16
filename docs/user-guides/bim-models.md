@@ -419,12 +419,14 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   of the cut: walls and columns cut and filled, what lies below in projection,
   windows and doors as plan symbols, and stair arrows. A door swings the way the
   file states, on the door or else on its type (an IFC2x3 door style included);
-  a door that states no operation stays drawn as it is. What you hid stays out.
+  a door that states no operation stays drawn as it is. Each room the cut passes
+  through is named with its net floor area, in its middle or, where a door
+  swings or a wall runs there, beside it. What you hid stays out.
   The PDF is to scale: 1:100 on the smallest landscape sheet from A4 to A0 that
   holds the floor, 1:200 or coarser when none does, with the model, storey and
   scale in the corner and a scale bar. The DXF is in metres on the model's own
   coordinates, north up, so it lands where the model sits when you reference it
-  in a CAD drawing.
+  in a CAD drawing; the room names are on their own layer, IFC-ROOMS.
 - **Ausblenden / Isolieren**, on the card of a selected component, take that
   component out of the way or keep only it. They are different moves:
   *Ausblenden* removes the slab in front of the stair, *Isolieren* removes
