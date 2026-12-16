@@ -52,7 +52,7 @@ CREATE_DESCRIPTION = (
 )
 DOCUMENT_PARAM = f"File name from the inventory, or document id; {DEFAULT_DOCUMENT}."
 ELEMENTS = (
-    "The GlobalIds of the building model's elements the mark sits on, as bim_model_query or ifc_measure gave them "
+    "The GlobalIds of the building model's elements the mark sits on, as bim-model-query or ifc-measure gave them "
     "this turn."
 )
 FIELD_GUIDES = {

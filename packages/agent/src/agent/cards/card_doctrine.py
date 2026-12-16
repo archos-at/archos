@@ -29,7 +29,7 @@ _MODEL_PICKER_NOTE = """\
 The ifc_model_picker is the answer to "zeig mir das Modell" / "welches Modell soll ich öffnen":
 emit it INSTEAD of writing the file names as a prose bullet list. It renders the project's models
 as tiles the user clicks to open the viewer directly — you supply only the heading, never the file
-names, so there is nothing to get wrong. You do not need to call bim_model_query first to list them."""
+names, so there is nothing to get wrong. You do not need to call bim-model-query first to list them."""
 
 _CARD_TRIGGERS: tuple[tuple[str, str, str], ...] = (
     ("a riser, tread or stair width", "stair_diagram", ""),

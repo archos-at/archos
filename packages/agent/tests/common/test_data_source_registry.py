@@ -11,8 +11,6 @@ from agent.common.data_source_registry import reset_registry
 from agent.common.data_source_registry import set_group_source_map
 from agent.common.data_source_registry import set_tool_source_map
 from agent.common.data_source_registry import with_declared_tools
-from agent.common.tool_declaration import declared_member
-from agent.common.tool_declaration import qualified_tool_name
 
 
 @pytest.fixture(autouse=True)
@@ -260,11 +258,15 @@ class TestDataSourceEntry:
         assert entry.requires_auth is True
 
 
-def test_a_member_tool_is_handed_to_the_runtime_by_the_name_it_registers() -> None:
+def test_a_door_read_of_records_is_cited_by_its_operation_not_registered_as_a_tool() -> None:
+    from agent.common.data_sources import source_id_for_call
+    from agent.common.door_operations import DOOR_OPERATIONS
+
     sources = ("knowledge_layer", "ris", "web_search")
     populate_from_config(with_declared_tools([{"id": s, "name": s, "description": s, "tools": []} for s in sources]))
 
-    refs = get_all_tool_refs()
-    assert qualified_tool_name("cross_project_brief") in refs
-    assert "cross_project_brief" not in refs
-    assert get_source_id_for_tool("cross_project_brief") == declared_member("cross_project_brief").evidence.source
+    brief = DOOR_OPERATIONS["cross-project-brief"]
+    assert brief.evidence is not None and brief.evidence.records
+    assert "cross_project_brief" not in get_all_tool_refs()
+    call = {"name": "cross-project-brief", "input": {}}
+    assert source_id_for_call("call_operation", call) == brief.evidence.source

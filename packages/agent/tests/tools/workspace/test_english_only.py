@@ -22,7 +22,6 @@ MODULES = [
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "register.py",
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "cards.py",
     ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "presenters.py",
-    ROOT / "packages" / "agent" / "src" / "agent" / "tools" / "workspace" / "pinned.py",
     ROOT / "apps" / "agent-host" / "src" / "agent_host" / "routes" / "internal_tools.py",
 ]
 

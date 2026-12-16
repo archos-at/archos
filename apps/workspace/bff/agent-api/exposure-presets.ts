@@ -76,4 +76,4 @@ export const PROPOSAL_CREATE =
 export const CROSS_PROJECT =
   'Every agent looks things up in the office’s other projects: a turn within its conversation’s reach, a person’s token with ' +
   'the person’s reach. The route judges that reach and records the hand-out itself, so the read gate lets it through ' +
-  '(selfJudged); our agent’s client serves the search and the brief as named tools that render the hits as citable sources'
+  '(selfJudged); the answer carries its hits as citable sources and records, which our agent’s client hands to its citations'

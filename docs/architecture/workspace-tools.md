@@ -245,32 +245,17 @@ the turn's own context, and nothing is connected or cached between calls.
 `test_concurrent_turns_never_swap_identities`
 (`packages/agent/tests/tools/workspace/test_workspace_client.py`) pin it.
 
-A door read of the measuring, look, knowledge and law kind is no named tool: the client
-reads its status, step, corpus and source from the operation inside a `call_operation`
-call (`common/door_operations.py`), so retrieval rounds, the source gate, the citations
-and the chat rows work as they did for the named tool.
-
-An operation the exposure config marks `agent: 'tool'` is also a named tool of
-its own, named after the operation (`annotation-create` is `annotation_create`; `workspace/pinned.py`, the `workspace_operations`
-group, ADR-0221). The list is `workspace/pinned_tools.json`, written by
-`apps/workspace/bff/agent-api/pinned-tools.spec.ts`; the graph binds tools once
-at boot, so the list is a committed fixture, never asked for at run time. Each
-tool takes the operation's own input schema and runs `call-operation` in search
-mode through the same `run_call` as `call_operation`, so the envelope, the
-rate limit and the answer are the same. A write carries an `idempotencyKey`
-made of the answer's id and the tool call's id (`common/tool_call_scope.py`,
-bound around each call in `ToolGuardMiddleware`), so a repeated call changes
-nothing twice. What happens around a call is the operation's `Presenter`
-(`workspace/presenters.py`): `prepare` shapes the input, `present` turns the
-result into the model's text and the cards. A presenter may also narrow the
-schema the model gets (`schema`) and give the tool its own `description`, which
-the model reads instead of the BFF's; that is where the agent's words go when the
-operation also serves external clients (`annotation-create`) or the model's
-schema lacks fields the BFF text names. `PRESENTERS` is keyed by operation;
-an operation without its own gets `DEFAULT` (the proposal card, the read in the
-retrieval ledger, the result kept for `execute`). `call_operation` and a
-pinned tool use the same one. `test_pinned_tools.py` pins the envelope, the
-key, the schema round trip and the presenter.
+Every operation the agent uses is reached through `call_operation`: no operation is a named tool of its own. The client
+reads an operation's status, step, corpus, source and whether it writes from the operation inside the call
+(`common/door_operations.py`: measuring, look, knowledge and law reads, the model query, the reads of other projects,
+`annotation-create` and `conversation-message-change` `act: draft-file`), so retrieval rounds, the source gate,
+steering, the citations and the chat rows work as they did for the named tools. A write carries an `idempotencyKey`
+made of the answer's id and the tool call's id (`common/tool_call_scope.py`, bound around each call in
+`ToolGuardMiddleware`), so a repeated call changes nothing twice. What happens around a call is the operation's
+`Presenter` (`workspace/presenters.py`): `prepare` shapes the input, `present` turns the result into the model's text and
+the cards. `PRESENTERS` is keyed by operation; an operation without its own gets `DEFAULT` (the proposal card, the read in
+the retrieval ledger, the result kept for `execute`). `test_door_writes.py` pins the envelope, the key and the
+presenter. The memory judge the `workspace` group binds is configured on it (`memory_judge_llm`).
 
 `PRESENTERS`, the chat's labels (`OPERATION_STATUS_KEYS`) and the steering hold
 are keyed by route name. A call to a merged operation (ADR-0223) is matched by

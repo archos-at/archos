@@ -74,7 +74,6 @@ def arms_of(arm: str) -> list[str]:
 _TOOLS_KEY = "functions.shallow_research_agent.tools"
 _MODES_KEY = "functions.knowledge_search.match_modes"
 _FILESYSTEM_KEY = "functions.shallow_research_agent.filesystem"
-PINNED_GROUP = "ops"
 DOOR_GROUP = "workspace"
 _WITHHELD_KEY = f"function_groups.{DOOR_GROUP}.withheld_operations"
 SEARCH = "knowledge_search"

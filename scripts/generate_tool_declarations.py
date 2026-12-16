@@ -34,10 +34,10 @@ def step_kinds(declarations) -> dict[str, str]:
 
 
 def status_keys(declarations) -> list[str]:
-    from agent.common.door_operations import DOOR_READS
+    from agent.common.door_operations import DOOR_OPERATIONS
 
     keys = {tool.status for declaration in declarations for tool in (declaration, *declaration.members)}
-    keys |= {member.status for member in DOOR_READS.values()}
+    keys |= {member.status for member in DOOR_OPERATIONS.values()}
     return sorted(key for key in keys if key is not None)
 
 

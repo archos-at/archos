@@ -840,7 +840,7 @@ class TestAModelTooBigToMeasureIsNotAnOutage:
         assert "not an outage" in text and "waiting does not help" in text
         assert text != UNAVAILABLE_TEXT
         assert "ask for the limit to be raised" in text
-        assert "bim_model_query" in text
+        assert "bim-model-query" in text
         assert "Do not estimate dimensions" in text
 
     def test_it_is_still_an_unavailable_error_so_old_handlers_hold(self):
@@ -1070,7 +1070,7 @@ class TestUnavailableIsNotRejected:
 
     def test_a_missing_engine_is_not_reported_as_a_broken_model(self):
         assert "not installed" in ENGINE_UNAVAILABLE_TEXT
-        assert "bim_model_query" in ENGINE_UNAVAILABLE_TEXT
+        assert "bim-model-query" in ENGINE_UNAVAILABLE_TEXT
 
     def test_an_id_that_is_not_in_the_model_is_a_correctable_mistake(self):
         text = _unrunnable_text("Bauteil 0xyz ist in diesem Modell nicht enthalten")
@@ -1446,7 +1446,7 @@ class TestTheDescriptionDescribesTheRealTool:
         description, _ = self._description_and_parameters()
         first = description[: description.index(". ")]
 
-        assert "bim_model_query" in first and "only the geometry tells" in first
+        assert "bim-model-query" in first and "only the geometry tells" in first
         assert "a number the file does not state" in description
 
 

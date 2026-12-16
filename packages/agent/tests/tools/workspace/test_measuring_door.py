@@ -12,7 +12,7 @@ from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.common.action_rows import ActionRow
 from agent.common.action_rows import capturing_settled_rows
-from agent.common.door_operations import DOOR_READS
+from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.tool_calls import call_corpus
 from agent.common.tool_calls import is_search_call
 from agent.common.tool_declaration import declared_member
@@ -204,11 +204,11 @@ async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays()
 
 
 def test_the_person_sees_the_measuring_steps_and_the_look_as_before() -> None:
-    look = DOOR_READS["document-look"]
+    look = DOOR_OPERATIONS["document-look"]
     assert declared_tool("look") is None and declared_member("look") is None, "look is the door's document-look now"
     assert (look.status, look.step) == ("status.action.look", "drawing")
     for operation, corpus in (("ifc-measure", "ifc"), ("dxf-measure", "documents"), ("drawing-measure", "documents")):
-        member = DOOR_READS[operation]
+        member = DOOR_OPERATIONS[operation]
         assert declared_tool(member.name) is None and declared_member(member.name) is None, operation
         assert (member.status, member.step) == (None, "measure"), operation
         door_call = {"name": "call_operation", "args": {"name": operation, "input": {}}}

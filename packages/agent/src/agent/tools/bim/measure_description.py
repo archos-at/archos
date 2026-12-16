@@ -2,7 +2,7 @@ _TOOL_DESCRIPTION = (
     "Reads the project's IFC model from its geometry, for what only the geometry tells: clear dimensions, "
     "distances, unpublished areas, spatial relations (which room a window opens into, which elements bound a "
     "room); what the export declares (counts, property values, published quantities, schedules, the rule "
-    "catalogue) comes faster from bim_model_query. Use it for a number the file does not state, or as a second "
+    "catalogue) comes faster from bim-model-query. Use it for a number the file does not state, or as a second "
     "route to one it does.\n"
     "\n"
     "Call operation='briefing' first on each model: its storeys and elevations, the exporter's property vocabulary "

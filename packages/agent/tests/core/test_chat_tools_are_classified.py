@@ -67,12 +67,14 @@ def test_a_tool_that_is_not_a_source_is_in_no_data_source():
     assert not (_source_tools() & not_sources)
 
 
-def test_every_record_tool_is_a_chat_data_source():
+def test_records_come_from_the_door_operations_for_other_projects():
+    from agent.common.door_operations import DOOR_OPERATIONS
     from agent.core.retrieval_attempts import record_tools
 
     stale = {name for name in record_tools() if not ((found := declared_chat_tool(name)) and found.chat)} | (
         record_tools() - _source_tools()
     )
+    door = {name for name, member in DOOR_OPERATIONS.items() if member.evidence and member.evidence.records}
 
-    assert record_tools() == {"cross_project_search", "cross_project_brief"}
+    assert door == {"cross-project-search", "cross-project-brief"}
     assert not stale, f"{stale} in record_tools() is no data-source tool the chat binds"

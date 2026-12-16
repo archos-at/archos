@@ -50,7 +50,7 @@ SEARCH_DESCRIPTION = (
 
 BRIEF_DESCRIPTION = (
     "Reads one other project's confirmed key facts and summary, to judge whether a precedent from "
-    f"cross_project_search fits; not found means out of reach. {_REACH}"
+    f"cross-project-search fits; not found means out of reach. {_REACH}"
 )
 
 _ORDERED_SCOPES = ("similar", "closed")

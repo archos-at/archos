@@ -51,7 +51,7 @@ QUERY_UNAVAILABLE_TEXT = (
 
 ENGINE_UNAVAILABLE_TEXT = (
     "Error: geometric measurement is not available in this deployment (the spatial engine is not "
-    "installed). Metadata questions can still be answered with bim_model_query. Do NOT estimate the number."
+    "installed). Metadata questions can still be answered with `bim-model-query`. Do NOT estimate the number."
 )
 
 
@@ -83,7 +83,7 @@ def too_large_text(model_bytes: int | None, limit_bytes: int) -> str:
         f"(limit {limit}). This is a statement about the FILE, not an outage — waiting does not help. "
         "Tell the user: either export the model split by building element or construction phase, "
         "or ask for the limit to be raised. Metadata questions (element lists, "
-        "property values, counts) can still be answered with bim_model_query — they run on the "
+        "property values, counts) can still be answered with `bim-model-query` — they run on the "
         "extracted index and not on the file. Do not estimate dimensions."
     )
 
@@ -95,7 +95,7 @@ def unreadable_text(reason: str) -> str:
     return (
         f"Error: the model file could not be opened. The reason: {reason[:MAX_REASON_CHARS]} "
         "This is a statement about the FILE, not an outage — waiting or calling again does not help. "
-        "Pass this reason on to the user. Metadata questions can still be tried with bim_model_query, which "
+        "Pass this reason on to the user. Metadata questions can still be tried with `bim-model-query`, which "
         "reads the extracted index and not the file. Do NOT state anything about the building's geometry."
     )
 

@@ -26,7 +26,9 @@ const CLIENT_SIDE: Readonly<Record<string, string>> = {
 
 const OWN_CHAT = new RegExp(`${PRODUCT_NAME}['’]s own chat`)
 
-const TOOLS: ReadonlySet<string> = new Set([...Object.keys(TOOL_STEP_KINDS), ...Object.keys(CLIENT_SIDE)])
+const RETIRED_FOR_THE_DOOR = ['bim_model_query', 'annotation_create', 'conversation_draft_file', 'cross_project_search', 'cross_project_brief']
+
+const TOOLS: ReadonlySet<string> = new Set([...Object.keys(TOOL_STEP_KINDS), ...Object.keys(CLIENT_SIDE), ...RETIRED_FOR_THE_DOOR])
 
 const TICKED = /`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`|\btools\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\(/g
 

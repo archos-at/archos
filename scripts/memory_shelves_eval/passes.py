@@ -125,36 +125,32 @@ def _route_described(route: str) -> dict[str, Any]:
     return {**described, "inputSchema": {**schema, "properties": kept, "required": required}}
 
 
-def memory_operation() -> Any:
-    from agent.tools.workspace import pinned
+def memory_operation() -> dict[str, Any]:
+    from agent.tools.workspace.register import IDEMPOTENCY_KEY
 
     described = _route_described(MEMORY_NOTE)
-    return pinned.PinnedOperation(
-        name=MEMORY_NOTE,
-        tool=MEMORY_NOTE.replace("-", "_"),
-        title=described["annotations"]["title"],
-        description=described["description"],
-        input_schema=described["inputSchema"],
-        annotations=described["annotations"],
-        agent_writes=pinned.DIRECT,
-        feature=None,
-    )
+    schema = described["inputSchema"]
+    kept = {name: value for name, value in schema["properties"].items() if name != IDEMPOTENCY_KEY}
+    required = [name for name in schema.get("required", []) if name != IDEMPOTENCY_KEY]
+    return {**described, "inputSchema": {**schema, "properties": kept, "required": required}}
 
 
 @contextlib.asynccontextmanager
 async def memory_tools():
     from langchain_core.tools import StructuredTool
 
-    from agent.tools.workspace import pinned
+    from agent.tools.workspace.register import run_call
+    from agent.tools.workspace.tool_model import model_of
 
-    operation = memory_operation()
-    call = pinned.pinned_function(operation)
-    model = call.__annotations__["value"]
+    described = memory_operation()
+    name = MEMORY_NOTE.replace("-", "_")
+    model = model_of(name, described["inputSchema"])
 
     async def run(**arguments: Any) -> str:
-        return await call(model.model_validate(arguments))
+        value = model.model_validate(arguments)
+        return str(await run_call(MEMORY_NOTE, value.model_dump(mode="json", exclude_none=True)))
 
-    yield [StructuredTool(name=operation.tool, description=operation.description, args_schema=model, coroutine=run)]
+    yield [StructuredTool(name=name, description=described["description"], args_schema=model, coroutine=run)]
 
 
 async def _run_call(tool: Any, arguments: dict[str, Any]) -> str:

@@ -50,7 +50,7 @@ def test_the_worker_supplies_what_every_bound_tool_needs(config: dict, agent: st
     assert missing == {}, f"{agent} binds tools the job worker cannot serve: {missing}"
 
 
-@pytest.mark.parametrize("kind", ["propose_file_change", "workspace_operations", "document_canvas"])
+@pytest.mark.parametrize("kind", ["propose_file_change", "workspace_tools", "document_canvas"])
 def test_every_tool_that_acts_as_a_person_declares_the_envelope(kind: str):
     assert set(ENVELOPE) <= set(tool_context_requirements()[kind])
 

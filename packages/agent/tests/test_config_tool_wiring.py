@@ -5,10 +5,9 @@ import yaml
 
 from agent.common.backend_tools import is_backend_read_tool
 from agent.common.data_source_registry import with_declared_tools
-from agent.common.door_operations import DOOR_READS
+from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.door_operations import door_source_ids
 from agent.common.tool_declaration import chat_tool_refs
-from agent.tools.workspace.pinned import PINNED
 
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "config_oib_openrouter.yml"
 
@@ -38,6 +37,12 @@ def test_every_tool_an_agent_lists_is_declared(config: dict, functions: dict, ag
     assert missing == [], f"{agent} lists tools that no `functions:` or `function_groups:` entry declares: {missing}"
 
 
+def test_the_chat_binds_no_named_tool_for_a_door_operation(config: dict):
+    assert set(config["function_groups"]) == {"canvas", "workspace"}
+    assert config["function_groups"]["workspace"]["_type"] == "workspace_tools"
+    assert config["function_groups"]["workspace"]["memory_judge_llm"] in config["llms"]
+
+
 def test_the_chat_works_the_review_canvas_as_one_function_group(config: dict):
     assert config["function_groups"]["canvas"]["_type"] == "document_canvas"
     assert "canvas" in _tools(config, "shallow_research_agent")
@@ -47,8 +52,7 @@ def test_the_chat_works_the_review_canvas_as_one_function_group(config: dict):
 def test_the_agent_can_see_a_plan_and_not_only_its_caption(config: dict, agent: str):
     assert "look" not in _tools(config, agent), "the chat's look is the door's document-look (one-client step 4)"
     assert "workspace" in _tools(config, agent)
-    assert "document-look" not in {operation.name for operation in PINNED}
-    assert DOOR_READS["document-look"].name == "look"
+    assert DOOR_OPERATIONS["document-look"].name == "look"
     assert is_backend_read_tool("look")
 
 
@@ -65,8 +69,7 @@ def test_the_intake_agent_does_not_look(functions: dict):
 def test_the_chat_agent_reaches_knowledge_and_the_law(config: dict):
     shallow = set(_tools(config, "shallow_research_agent"))
     assert "knowledge_search" not in shallow, "the chat's knowledge_search is the door's knowledge-search"
-    assert {"knowledge-search", "document-look", "law-lookup"}.isdisjoint({operation.name for operation in PINNED})
-    assert {"knowledge-search", "document-look", "law-lookup"} <= set(DOOR_READS)
+    assert {"knowledge-search", "document-look", "law-lookup"} <= set(DOOR_OPERATIONS)
     assert is_backend_read_tool("knowledge_search")
 
 
@@ -74,7 +77,6 @@ def test_the_chat_agent_reads_the_law_through_the_door_and_the_door_runs_the_nat
     shallow = set(_tools(config, "shallow_research_agent"))
     assert "law_lookup" not in shallow, "the chat's law_lookup is the door's law-lookup (one-client step 4)"
     assert "workspace" in shallow
-    assert "law-lookup" not in {operation.name for operation in PINNED}
     assert is_backend_read_tool("law_lookup")
 
 

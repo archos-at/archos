@@ -2238,7 +2238,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model as bim_model_query reported it. Empty when the project has one model.",
+          "description": "File name of the model as bim-model-query reported it. Empty when the project has one model.",
           "title": "Model File"
         },
         "note": {
@@ -2255,7 +2255,7 @@
           "title": "Note"
         },
         "rule_ids": {
-          "description": "Rule ids from bim_model_query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to the requirements this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
+          "description": "Rule ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to the requirements this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
           "items": {
             "type": "string"
           },
@@ -2341,7 +2341,7 @@
       "description": "One element of the model, in full, with a link into the 3D view.\n\nUse when the answer is ABOUT a specific element the user will want to look\nat \u2014 the wall that fails a requirement, the door being discussed. The card\ncarries only the GlobalId; every property shown is read live from the model.",
       "properties": {
         "global_id": {
-          "description": "IFC GlobalId returned by bim_model_query. Never invent one: an unseen id resolves to nothing.",
+          "description": "IFC GlobalId returned by bim-model-query. Never invent one: an unseen id resolves to nothing.",
           "minLength": 1,
           "title": "Global Id",
           "type": "string"
@@ -2393,7 +2393,7 @@
       "type": "object"
     },
     "IfcElementMatch": {
-      "description": "The SET of elements to highlight, as a filter rather than a list of ids.\n\nExactly the ``filter`` object in the ``body`` of ``bim_model_query`` \u2014 the browser re-runs\nit against the model, so the highlight covers every matching element and\nnothing has to survive the model's context window.\n\n``bim_model_query`` spells its filter keys in camelCase (``ifcTypes``,\n``nameContains``) and this card is authored in snake_case like every other\ncard field. The agent is told to reuse the filter it already wrote, so BOTH\nspellings are accepted and normalise to the snake_case field: without the\naliases a copied filter validated cleanly with every key silently dropped,\nleaving an empty match, and a highlight group that selects nothing.",
+      "description": "The SET of elements to highlight, as a filter rather than a list of ids.\n\nExactly the ``filter`` object in the ``body`` of ``bim-model-query`` \u2014 the browser re-runs\nit against the model, so the highlight covers every matching element and\nnothing has to survive the model's context window.\n\n``bim-model-query`` spells its filter keys in camelCase (``ifcTypes``,\n``nameContains``) and this card is authored in snake_case like every other\ncard field. The agent is told to reuse the filter it already wrote, so BOTH\nspellings are accepted and normalise to the snake_case field: without the\naliases a copied filter validated cleanly with every key silently dropped,\nleaving an empty match, and a highlight group that selects nothing.",
       "properties": {
         "classification": {
           "anyOf": [
@@ -2503,7 +2503,7 @@
             }
           ],
           "default": null,
-          "description": "IFC GlobalIds returned by bim_model_query or by ifc_measure. Never invent these: an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a measurement, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
+          "description": "IFC GlobalIds returned by bim-model-query or by ifc_measure. Never invent these: an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a measurement, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
           "title": "Global Ids"
         },
         "label": {
@@ -2522,7 +2522,7 @@
             }
           ],
           "default": null,
-          "description": "The bim_model_query filter that selects this set. Preferred over global_ids for anything larger than a few elements \u2014 reuse the exact filters you queried with."
+          "description": "The bim-model-query filter that selects this set. Preferred over global_ids for anything larger than a few elements \u2014 reuse the exact filters you queried with."
         },
         "status": {
           "default": "info",
@@ -2579,7 +2579,7 @@
       "type": "object"
     },
     "IfcPropertyMatch": {
-      "description": "One property predicate, in the filter grammar of bim_model_query.",
+      "description": "One property predicate, in the filter grammar of bim-model-query.",
       "properties": {
         "name": {
           "description": "Property name, e.g. 'IsExternal' or 'FireRating'",
@@ -2666,7 +2666,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model as bim_model_query reported it. Empty when the project has one model.",
+          "description": "File name of the model as bim-model-query reported it. Empty when the project has one model.",
           "title": "Model File"
         },
         "note": {
@@ -2743,7 +2743,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model, exactly as bim_model_query reported it (e.g. 'haus-a.ifc'). Leave empty when the project has only one model.",
+          "description": "File name of the model, exactly as bim-model-query reported it (e.g. 'haus-a.ifc'). Leave empty when the project has only one model.",
           "title": "Model File"
         },
         "note": {

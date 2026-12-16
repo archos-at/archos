@@ -58,5 +58,5 @@ def test_the_tools_stay_under_their_ceiling(chat_tools):
     built = built_tools()
     for name, tokens in sorted(chat_tools.items(), key=lambda item: -item[1]):
         print(f"  {name}: {tokens} (description {_tokens(built[name][0])})")
-    assert len(chat_tools) >= 15, "the configured tool list did not resolve"
+    assert len(chat_tools) >= 12, "the configured tool list did not resolve"
     assert total <= TOOLS_CEILING

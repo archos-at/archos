@@ -17,12 +17,6 @@ def _canvas_members() -> set[str]:
     return set(DESCRIPTIONS)
 
 
-def _pinned_members() -> set[str]:
-    from agent.tools.workspace.pinned import PINNED
-
-    return {operation.tool for operation in PINNED}
-
-
 def _door_members() -> set[str]:
     from agent.tools.workspace.register import CALL_TOOL
     from agent.tools.workspace.register import SEARCH_TOOL
@@ -32,7 +26,6 @@ def _door_members() -> set[str]:
 
 GROUP_MEMBERS: dict[str, Callable[[], set[str]]] = {
     "document_canvas": _canvas_members,
-    "workspace_operations": _pinned_members,
     "workspace_tools": _door_members,
 }
 

@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from agent.common.door_operations import WRITES
 from agent.common.merged_routes import route_of
 from agent.common.message_utils import STEER_KEY
 from agent.common.tool_calls import tool_basename
@@ -59,7 +60,9 @@ def is_write_call(call: Any) -> bool:
     if not name:
         return False
     base = tool_basename(str(name))
-    return base in write_tool_basenames() or (base == DOOR_CALL and _door_operation(call) in _HELD_OPERATIONS)
+    if base in write_tool_basenames():
+        return True
+    return base == DOOR_CALL and _door_operation(call) in {*_HELD_OPERATIONS, *WRITES}
 
 
 @dataclass(frozen=True)

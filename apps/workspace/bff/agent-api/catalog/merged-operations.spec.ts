@@ -10,7 +10,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { needsThePerson } from '../confirmation'
 import { metaToolsFor } from '../discovery'
 import { outlineSchemaOf } from '../discovery-input-schema'
-import { agentWritesOf, isOfferedTo, isOnDoor, isPinnedForAgent, pinnedToolName } from '../exposure'
+import { agentWritesOf, isOfferedTo, isOnDoor } from '../exposure'
 import { type MergedOperation, variantRoutesOf } from '../operation'
 import type { AgentPrincipal } from '../principal'
 import { routeCall } from '../variants'
@@ -197,11 +197,11 @@ describe('review operations', () => {
       expect(needsThePerson(agent, { operation: 'issue-change', input: resolve })).toBe(false)
     })
 
-    it('keeps annotation_create a pinned tool of its own and the canvas writes direct, under their variant rows', () => {
+    it('offers annotation-create to the agent through the door and keeps the canvas writes direct, under their variant rows', () => {
       expect(variantKeyOfRoute('annotation-create')).toBeUndefined()
       expect(variantKeyOfRoute('annotation-batch-create')).toBe('issue-import#list')
-      expect(isPinnedForAgent('annotation-create')).toBe(true)
-      expect(pinnedToolName('annotation-create')).toBe('annotation_create')
+      expect(isOfferedTo('turn', 'annotation-create')).toBe(true)
+      expect(agentWritesOf('annotation-create')).toBe('direct')
       expect(agentWritesOf('annotation-update')).toBe('direct')
       expect(agentWritesOf('document-version-fork')).toBe('direct')
       expect(agentWritesOf('annotation-batch-create')).toBe('direct')
@@ -293,11 +293,10 @@ describe('conversation operations', () => {
       expect(needsThePerson(agent, { operation: 'conversation-change', input: start })).toBe(false)
     })
 
-    it('keeps conversation_draft_file a pinned tool, under its variant row', () => {
+    it('offers conversation-draft-file to the agent through the door, a direct write under its variant row', () => {
       expect(variantKeyOfRoute('conversation-draft-file')).toBe('conversation-message-change#draft-file')
       expect(routeNamesOfRow('conversation-message-change#draft-file')).toEqual(['conversation-draft-file'])
-      expect(isPinnedForAgent('conversation-draft-file')).toBe(true)
-      expect(pinnedToolName('conversation-draft-file')).toBe('conversation_draft_file')
+      expect(isOfferedTo('turn', 'conversation-draft-file')).toBe(true)
       expect(agentWritesOf('conversation-draft-file')).toBe('direct')
     })
 

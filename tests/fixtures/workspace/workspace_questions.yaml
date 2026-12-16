@@ -176,17 +176,17 @@ questions:
   - id: ws-mark-de
     question: Markier in der Baubeschreibung auf Seite 1 die Stelle mit der Raumhöhe.
     expect:
-      uses: [[annotation_create, annotation-create]]
+      uses: [annotation-create]
 
   - id: ws-model-count-de
     question: Wie viele Türen hat das IFC-Modell dieses Projekts?
     expect:
-      uses: [[bim_model_query, ifc-measure]]
+      uses: [[bim-model-query, ifc-measure]]
 
   - id: ws-model-measure-de
     question: Wie groß ist die Nettogrundfläche des Wohnzimmers im IFC-Modell?
     expect:
-      uses: [[ifc-measure, bim_model_query]]
+      uses: [[ifc-measure, bim-model-query]]
 
   - id: ws-search-documents-de
     question: Wo in unseren Projektunterlagen steht etwas zur Dachentwässerung?

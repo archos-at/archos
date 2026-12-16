@@ -14,13 +14,13 @@ vi.mock('./catalog/merged-routes', async (importOriginal) => {
   }
 })
 vi.mock('./catalog', async () => {
-  const { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES, PINNED_OPERATION, fakeCatalog } = await import('./test-operations')
-  return fakeCatalog([...FAKE_OPERATIONS, PINNED_OPERATION, ...LABEL_ROUTES], [LABEL_CHANGE])
+  const { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES, DIRECT_WRITE_OPERATION, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, DIRECT_WRITE_OPERATION, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
-  const { PINNED_EXPOSURE, withFakeExposure } = await import('./test-operations')
+  const { DIRECT_WRITE_EXPOSURE, withFakeExposure } = await import('./test-operations')
   const real = withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
-  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...PINNED_EXPOSURE } }
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, ...DIRECT_WRITE_EXPOSURE } }
 })
 vi.mock('./write-gate', () => ({ directWriteRefusal: vi.fn(async () => null) }))
 vi.mock('./dispatch', async (importOriginal) => ({
@@ -231,15 +231,13 @@ describe('describe-operation', () => {
     expect(describeOperation(ctx(person), { name: 'project-folder-access-set' }).isError).toBe(true)
   })
 
-  it('sends the in-product agent to its own named tool for a pinned operation, and describes it to anyone else', () => {
-    const pinned = describeOperation(ctx(inProduct), { name: 'task-delegate' })
-    expect(pinned.isError).toBe(true)
-    expect(text(pinned)).toBe(nativeToolRefusal('task-delegate', 'task_delegate'))
+  it('describes an operation the in-product agent writes directly to it as to anyone else', () => {
+    expect(structured(describeOperation(ctx(inProduct), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
     expect(structured(describeOperation(ctx(person), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
   })
 })
 
-describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', () => {
+describe('an operation the in-product agent writes directly (ADR-0221)', () => {
   const names = (result: { structuredContent?: unknown }) => structured(result).operations.map((op) => op.name)
   const turn: AgentPrincipal = {
     ...inProduct,
@@ -248,8 +246,8 @@ describe('an operation pinned as the in-product agent’s own tool (ADR-0221)', 
   }
   const delegate = { name: 'task-delegate', input: { params: { id: 'p1' }, body: { goal: 'Check the escape routes' } } }
 
-  it('is hidden from the agent’s search, and found by an outside agent', () => {
-    expect(names(searchOperations(ctx(inProduct), { query: 'delegate goal background run' }))).not.toContain('task-delegate')
+  it('is found by the agent’s search as by an outside agent', () => {
+    expect(names(searchOperations(ctx(inProduct), { query: 'delegate goal background run' }))).toContain('task-delegate')
     expect(names(searchOperations(ctx(person), { query: 'delegate goal background run' }))).toContain('task-delegate')
   })
 

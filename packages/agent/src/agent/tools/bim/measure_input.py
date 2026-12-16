@@ -36,7 +36,7 @@ class IfcMeasureInput(BaseModel):
     global_id: str | list[str] = Field(
         default="",
         description=(
-            "The element's IFC GlobalId, from 'find_elements', 'element' or a bim_model_query result in this "
+            "The element's IFC GlobalId, from 'find_elements', 'element' or a bim-model-query result in this "
             "turn; an invented id is refused. Usually one id. "
             "A list (or one comma-separated string) where the question is about a set: 'measure' over "
             f"an already-known selection (at most {MAX_BATCH}, each element keeping its own answer, "

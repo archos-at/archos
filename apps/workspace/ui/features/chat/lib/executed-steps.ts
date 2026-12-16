@@ -25,6 +25,11 @@ const STORED_TURN_LABEL_KEYS: Record<string, string> = {
   ifc_measure: 'measure',
   dxf_measure: 'measure',
   drawing_measure: 'measure',
+  bim_model_query: 'model',
+  annotation_create: 'annotations',
+  conversation_draft_file: 'filing',
+  cross_project_search: 'otherProjects',
+  cross_project_brief: 'otherProjects',
   // Retired for `look` (ADR-0128); a read-side alias, because stored turns carry it.
   view_knowledge_image: 'drawing',
   emit_card: 'card',

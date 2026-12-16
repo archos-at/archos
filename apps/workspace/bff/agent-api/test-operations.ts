@@ -112,7 +112,7 @@ export const FAKE_EXPOSURE: Readonly<Record<string, Exposure>> = {
   'platform-audit-portal-link': { platform: true },
 }
 
-export const PINNED_OPERATION: AgentOperation = {
+export const DIRECT_WRITE_OPERATION: AgentOperation = {
   name: 'task-delegate',
   domain: 'tasks',
   summary: 'Hand a goal to a background run',
@@ -124,8 +124,8 @@ export const PINNED_OPERATION: AgentOperation = {
   load,
 }
 
-export const PINNED_EXPOSURE: Readonly<Record<string, Exposure>> = {
-  'task-delegate': { shortcut: 'tool', agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
+export const DIRECT_WRITE_EXPOSURE: Readonly<Record<string, Exposure>> = {
+  'task-delegate': { agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
 }
 
 const labelRoute = (name: string, method: AgentOperation['method'], summary: string): AgentOperation => ({
