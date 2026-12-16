@@ -278,7 +278,7 @@ describe('every merged operation, in tools mode', () => {
     const lines = toolSchema(op).properties?.[op.discriminator]?.description ?? ''
     for (const value of Object.keys(op.variants)) {
       const marked = lines.includes(`- ${value} (destructive):`)
-      expect(marked).toBe(isDestructiveVariant(op.variants[value] as VariantRoutes))
+      expect(marked).toBe(isDestructiveVariant((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!))
     }
   })
 })
