@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { isAgentKind } from '@/lib/agent-kind'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FRICTION_CATEGORIES } from './discovery-missing-report'
@@ -42,8 +41,8 @@ const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Ex
   .sort()
   .join(', ')
 
-export function metaToolsFor(principal: Pick<AgentPrincipal, 'actor' | 'door'>): Record<MetaToolName, MetaTool> {
-  const inProduct = isAgentKind(principal.actor)
+export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'door'>): Record<MetaToolName, MetaTool> {
+  const inProduct = principal.credential === 'turn'
   const door = doorOfPrincipal(principal)
   const scope = SEARCH_SCOPE[door]
   const flatTools =

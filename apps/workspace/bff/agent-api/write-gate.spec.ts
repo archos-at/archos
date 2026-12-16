@@ -35,7 +35,7 @@ const session = {
   featureFlags: null,
 }
 
-const agent: AgentPrincipal = { actor: LEGACY_AGENT_KIND, session, clientId: null, scopes: [], conversationId: 'conv_1', projectId: 'proj_1' }
+const agent: AgentPrincipal = { actor: LEGACY_AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [], conversationId: 'conv_1', projectId: 'proj_1' }
 
 const write = (name: string): Pick<AgentOperation, 'name' | 'path'> => ({ name, path: '/api/documents/[id]/annotations' })
 const onDocument = { params: { id: 'doc_1' }, body: { text: 'Fluchtweg zu schmal' } }

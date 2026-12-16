@@ -3,7 +3,6 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import WebSocket from 'ws'
 import { z } from 'zod'
-import { isAgentKind } from '@/lib/agent-kind'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { needsThePerson } from './confirmation'
 import { callOperationTool } from './discovery-call'
@@ -37,8 +36,8 @@ export function codeRunnerUrl(): string | null {
   return url ? url : null
 }
 
-export function offersScriptRun(principal: Pick<AgentPrincipal, 'actor' | 'door'>): boolean {
-  return !isAgentKind(principal.actor) && doorOfPrincipal(principal) === 'office' && codeRunnerUrl() !== null
+export function offersScriptRun(principal: Pick<AgentPrincipal, 'credential' | 'door'>): boolean {
+  return principal.credential !== 'turn' && doorOfPrincipal(principal) === 'office' && codeRunnerUrl() !== null
 }
 
 export function scriptToolName(operation: string): string {

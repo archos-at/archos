@@ -36,8 +36,8 @@ describe('proposal decisions', () => {
   })
 
   it.each(DECISIONS)('%s is absent from the agent’s catalog and offered to an external agent', (name) => {
-    const officeAgent: AgentPrincipal = { actor: 'piloti', session: SESSION, clientId: null, scopes: [] }
-    const agent: AgentPrincipal = { actor: 'external_agent', session: SESSION, clientId: 'claude', scopes: [] }
+    const officeAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session: SESSION, clientId: null, scopes: [] }
+    const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session: SESSION, clientId: 'claude', scopes: [] }
     expect(visibleOperations(officeAgent).map((op) => op.name)).not.toContain(name)
     expect(findVisibleOperation(officeAgent, name)).toBeUndefined()
     expect(findVisibleOperation(agent, name)?.name).toBe(name)
@@ -76,7 +76,7 @@ describe('an operation the agent does with a native tool (exposure.config.ts, `n
   }
 
   it('is hidden from the agent and still applies when the person accepts an old card', async () => {
-    const officeAgent: AgentPrincipal = { actor: 'piloti', session: SESSION, clientId: null, scopes: [] }
+    const officeAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session: SESSION, clientId: null, scopes: [] }
     expect(findVisibleOperation(officeAgent, memory.operation)).toBeUndefined()
     expect(() => requireProposableOperation(memory)).not.toThrow()
     vi.mocked(callOperation).mockResolvedValue({ status: 201, ok: true, body: { id: 'note_1' } })

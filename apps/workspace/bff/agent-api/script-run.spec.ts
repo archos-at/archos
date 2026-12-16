@@ -61,7 +61,7 @@ afterEach(() => {
 })
 
 const outside = {
-  principal: { actor: 'external_agent', door: 'office', session: { organizationId: 'o1', userId: 'u1' } },
+  principal: { actor: 'external_agent', credential: 'person', door: 'office', session: { organizationId: 'o1', userId: 'u1' } },
   mode: 'discovery',
 } as never
 
@@ -81,9 +81,9 @@ function callsThen(calls: Array<{ name: string; args: unknown }>, finish: (repli
 
 describe('script-run, code mode for an outside agent', () => {
   it('is offered to an outside agent on the office door, never to the in-product agent or the platform door', () => {
-    expect(offersScriptRun({ actor: 'external_agent', door: 'office' } as never)).toBe(true)
-    expect(offersScriptRun({ actor: AGENT_KIND, door: 'office' } as never)).toBe(false)
-    expect(offersScriptRun({ actor: 'external_agent', door: 'platform' } as never)).toBe(false)
+    expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'office' } as never)).toBe(true)
+    expect(offersScriptRun({ actor: AGENT_KIND, credential: 'turn', door: 'office' } as never)).toBe(false)
+    expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'platform' } as never)).toBe(false)
   })
 
   it('names each operation for the script with _ for -', () => {

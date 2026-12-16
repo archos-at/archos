@@ -4,7 +4,6 @@ import { withConversationOrigin } from './operation-origin'
 import { ownShelfReadable } from './own-shelf'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { isAgentKind } from '@/lib/agent-kind'
 import { ApiError } from '@/lib/api/errors'
 import { offersAppViews } from './app-host'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
@@ -46,7 +45,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
 function turnOf(principal: AgentPrincipal): ActingTurn | undefined {
-  if (!isAgentKind(principal.actor) || !principal.conversationId) return undefined
+  if (principal.credential !== 'turn' || !principal.conversationId) return undefined
   return {
     conversationId: principal.conversationId,
     answerMessageId: principal.answerMessageId ?? null,
@@ -71,7 +70,7 @@ export async function runBackendOperation(
     }
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
-    const turn = isAgentKind(principal.actor) && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
+    const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
@@ -98,7 +97,7 @@ export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolRe
 }
 
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
-  const native = isAgentKind(ctx.principal.actor) ? nativeToolOf(name) : undefined
+  const native = ctx.principal.credential === 'turn' ? nativeToolOf(name) : undefined
   if (native) return problemFailure(nativeToolRefusal(name, native), 404, 'UNKNOWN_OPERATION')
   const feature = withheldFeature(ctx.principal, name)
   if (feature) return refusalResult({ status: 403, ok: false, body: featureDisabledProblem(feature) })
@@ -202,7 +201,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
 }
 
 function isOthersWorkRefusal(principal: AgentPrincipal, result: OperationResult): boolean {
-  if (!isAgentKind(principal.actor) || result.status !== 403 || !isRecord(result.body)) return false
+  if (principal.credential !== 'turn' || result.status !== 403 || !isRecord(result.body)) return false
   const details = result.body.details
   return isRecord(details) && details.reason === NOT_AGENT_OWN
 }

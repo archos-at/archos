@@ -28,6 +28,7 @@ const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
 
 const personOf = (featureFlags: string[]): AgentPrincipal => ({
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'c',
   scopes: [],
   session: {

@@ -42,6 +42,7 @@ export function platformSession(organizationId: string, userId: string, permissi
 
 export const platformOperator = (who: AuthorizedSession): AgentPrincipal => ({
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'client_claude',
   scopes: [],
   session: who,

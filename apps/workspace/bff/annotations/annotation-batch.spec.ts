@@ -49,8 +49,8 @@ describe('the batch of annotations', () => {
     expect(operation).toMatchObject({ method: 'POST', path: '/api/documents/[id]/annotations/batch' })
     expect(exposureOf('annotation-batch-create')).toMatchObject({ external: true, agent: true, agentWrites: 'direct' })
     const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
-    const agent: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
-    const outside: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
+    const agent: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [] }
+    const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
     expect(callDecision(agent, operation!)).toBe('run')
     expect(callDecision(outside, operation!)).toBe('run')
   })

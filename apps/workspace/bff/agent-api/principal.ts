@@ -29,6 +29,7 @@ import {
   requestHost,
 } from './mcp-config'
 import { SENSITIVITIES, type Sensitivity } from './operation'
+import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
@@ -42,6 +43,8 @@ import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 export type AgentActor = 'external_agent' | AgentKind
 
+export type AgentCredential = 'person' | 'turn' | 'job'
+
 export interface SignedHeader {
   header: string
   signature: string
@@ -54,6 +57,7 @@ export interface SignedTurn {
 
 export interface AgentPrincipal {
   actor: AgentActor
+  credential: AgentCredential
   session: AuthorizedSession
   clientId: string | null
   scopes: string[]
@@ -62,7 +66,7 @@ export interface AgentPrincipal {
   answerMessageId?: string | null
   decision?: ConversationDecision | null
   signedTurn?: SignedTurn | null
-  sensitiveOptIns?: readonly Sensitivity[]
+  sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
 }
 
@@ -92,6 +96,7 @@ export function isChallenge(value: AgentPrincipal | AuthChallenge): value is Aut
 
 export interface PrincipalDeps {
   jwks?: JWTVerifyGetKey
+  sensitiveScopeEnforced?: boolean
 }
 
 const challenge = (response: Response): AuthChallenge => ({ kind: 'challenge', response })
@@ -188,7 +193,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
     )
   }
 
-  if (door === 'platform') return platformPrincipal(auth, userId)
+  if (door === 'platform') return platformPrincipal(auth, userId, deps)
 
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.agentMcp, organizationId))) {
     return refuse(403, 'Agent access (MCP) is not enabled for this organization.')
@@ -199,10 +204,11 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(organizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(organizationId), auth.scopes, deps.sensitiveScopeEnforced),
   }
 }
 
@@ -210,7 +216,7 @@ function freshSession(userId: string, organizationId: string): Promise<Authorize
   return resolveMemberSession({ userId, email: null, organizationId })
 }
 
-async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentPrincipal | AuthChallenge> {
+async function platformPrincipal(auth: AuthInfo, userId: string, deps: PrincipalDeps): Promise<AgentPrincipal | AuthChallenge> {
   const platformOrganizationId = await getPlatformOrganizationId()
   if (!platformOrganizationId) return refuse(503, 'The platform organization could not be resolved. Try again shortly.')
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.platformAgentMcp, platformOrganizationId))) {
@@ -222,10 +228,11 @@ async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentP
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(platformOrganizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(platformOrganizationId), auth.scopes, deps.sensitiveScopeEnforced),
     door: 'platform',
   }
 }
@@ -256,6 +263,7 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
     const session = await requirePinnedSession(context)
     return {
       actor: AGENT_KIND,
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
