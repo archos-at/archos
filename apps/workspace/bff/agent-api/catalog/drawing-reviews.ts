@@ -73,7 +73,7 @@ export const drawingReviewOperations = [
     description: 'Tells the person the item waits on now. Refused when it waits on nobody else.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/remind',
-    params: documentParams.extend({ annotationId: z.string().describe('The annotation id, from annotation-list.') }),
+    params: documentParams.extend({ annotationId: z.string().describe('The issue (annotation) id, from issue-get.') }),
     idempotent: false,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/remind/route'),
   },

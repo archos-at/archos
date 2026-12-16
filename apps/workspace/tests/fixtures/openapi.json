@@ -6580,10 +6580,10 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "A published or superseded version, from document-version-list.",
+              "description": "A published or superseded version, from document-version-get `view: list`.",
               "type": "string"
             },
-            "description": "A published or superseded version, from document-version-list."
+            "description": "A published or superseded version, from document-version-get `view: list`."
           },
           {
             "name": "download",
@@ -15359,7 +15359,7 @@
       "delete": {
         "operationId": "annotation-delete",
         "summary": "Delete one of your own annotations",
-        "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.",
+        "description": "Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with `act: update`.",
         "tags": [
           "review"
         ],
@@ -15380,9 +15380,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "responses": {
@@ -15421,7 +15421,7 @@
       "get": {
         "operationId": "annotation-get",
         "summary": "Read one annotation with its thread",
-        "description": "One annotation with its thread, status and carry links (id from annotation-list).",
+        "description": "One annotation with its thread, status and carry links (id from `view: list`).",
         "tags": [
           "review"
         ],
@@ -15442,9 +15442,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "responses": {
@@ -15504,9 +15504,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "requestBody": {
@@ -15781,9 +15781,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get."
+              "description": "The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`."
             },
-            "description": "The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get."
+            "description": "The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`."
           }
         ],
         "responses": {
@@ -15843,9 +15843,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get."
+              "description": "The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`."
             },
-            "description": "The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get."
+            "description": "The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`."
           },
           {
             "name": "size",
@@ -15921,7 +15921,7 @@
       "post": {
         "operationId": "annotation-photo-upload",
         "summary": "Add a photo to the annotation or reply you are writing",
-        "description": "Uploads one JPEG, PNG or WebP photo (at most 10 MB; HEIC is refused) as your unsent draft on this document, `{ photo: { id } }`. Send its id in `photoIds` of annotation-create or annotation-reply-create; until then only you see it. At most 12 unsent photos per document.",
+        "description": "Uploads one JPEG, PNG or WebP photo (at most 10 MB; HEIC is refused) as your unsent draft on this document, `{ photo: { id } }`. Send its id in `photoIds` of issue-change `act: create` or issue-comment-change `act: add`; until then only you see it. At most 12 unsent photos per document.",
         "tags": [
           "review"
         ],
@@ -16091,9 +16091,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "responses": {
@@ -16155,9 +16155,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "requestBody": {
@@ -16276,9 +16276,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           },
           {
             "name": "replyId",
@@ -16286,9 +16286,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The reply id, from the annotation’s `replies` in annotation-get."
+              "description": "The reply id, from the annotation’s `replies` in issue-get `view: one`."
             },
-            "description": "The reply id, from the annotation’s `replies` in annotation-get."
+            "description": "The reply id, from the annotation’s `replies` in issue-get `view: one`."
           }
         ],
         "responses": {
@@ -16348,9 +16348,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           },
           {
             "name": "replyId",
@@ -16358,9 +16358,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The reply id, from the annotation’s `replies` in annotation-get."
+              "description": "The reply id, from the annotation’s `replies` in issue-get `view: one`."
             },
-            "description": "The reply id, from the annotation’s `replies` in annotation-get."
+            "description": "The reply id, from the annotation’s `replies` in issue-get `view: one`."
           }
         ],
         "requestBody": {
@@ -16521,7 +16521,7 @@
       "post": {
         "operationId": "annotation-set-aside",
         "summary": "Set a finding aside with a reason",
-        "description": "Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.",
+        "description": "Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: `act: set-aside-undo`.",
         "tags": [
           "review"
         ],
@@ -16542,9 +16542,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "requestBody": {
@@ -16633,9 +16633,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The annotation id, from annotation-list."
+              "description": "The issue (annotation) id, from issue-get."
             },
-            "description": "The annotation id, from annotation-list."
+            "description": "The issue (annotation) id, from issue-get."
           }
         ],
         "responses": {
@@ -16676,7 +16676,7 @@
       "get": {
         "operationId": "document-annotations-export",
         "summary": "Export a document’s annotations as a file",
-        "description": "The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.",
+        "description": "The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use `view: list`.",
         "tags": [
           "review"
         ],
@@ -16802,7 +16802,7 @@
       "post": {
         "operationId": "document-measure",
         "summary": "Measure lengths, areas and rooms, or count a symbol, on a page of a PDF drawing",
-        "description": "Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with document-rooms-keep), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; `count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places (`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).",
+        "description": "Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with drawing-change `act: rooms-keep`), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; `count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places (`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with issue-change `act: create` (a room as a `polygon` on its `points`).",
         "tags": [
           "review"
         ],
@@ -17084,7 +17084,7 @@
       "get": {
         "operationId": "document-review-list",
         "summary": "List what waits for the person’s review, across projects",
-        "description": "Versions in review waiting for the person’s decision (`role: reviewer`, default) or sent by them (`submitter`), newest first, across projects. `documentId` and `versionId` feed document-version-get and the decisions.",
+        "description": "Versions in review waiting for the person’s decision (`role: reviewer`, default) or sent by them (`submitter`), newest first, across projects. `documentId` and `versionId` feed document-version-get and the decisions of document-version-change.",
         "tags": [
           "review"
         ],
@@ -17178,7 +17178,7 @@
       "post": {
         "operationId": "document-revision-candidates",
         "summary": "Find documents a new file could replace",
-        "description": "For file names about to be added to a project (`projectId`, `names`, optional target `folders`) or the office shelf (`scope: office_shelf`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-link-set.",
+        "description": "For file names about to be added to a project (`projectId`, `names`, optional target `folders`) or the office shelf (`scope: office_shelf`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.",
         "tags": [
           "review"
         ],
@@ -17346,68 +17346,6 @@
         },
         "x-mcp-annotations": {
           "title": "Compare a document visually with the one it replaces",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
-    "/api/documents/{id}/revisions/{versionId}": {
-      "get": {
-        "operationId": "document-revision-get",
-        "summary": "Read one revision of a sheet as it stood",
-        "description": "Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an annotation-list id.",
-        "tags": [
-          "review"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
-            },
-            "description": "The document id, from a project document listing or workspace-search."
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Read one revision of a sheet as it stood",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -17651,7 +17589,7 @@
       "post": {
         "operationId": "document-revision-question-answer",
         "summary": "Answer whether a document is the next revision of another",
-        "description": "Ask the person first. `yes` links every sheet of document-revision-question-get, which compares them and carries open annotations; `no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
+        "description": "Ask the person first. `yes` links every sheet of document-revision-get `view: question`, which compares them and carries open annotations; `no` refuses them and they are not asked again. `answered` names the pairs it settled, `skipped` the sheets another reason kept, `revisions` the revision facts of both documents of each settled pair; nothing to ask answers empty lists.",
         "tags": [
           "review"
         ],
@@ -17677,7 +17615,7 @@
                   "older": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The earlier revision the question named (older.id from document-revision-question-get); a question that names another one now answers 409."
+                    "description": "The earlier revision the question named (older.id from document-revision-get `view: question`); a question that names another one now answers 409."
                   },
                   "answer": {
                     "type": "string",
@@ -17782,6 +17720,68 @@
         }
       }
     },
+    "/api/documents/{id}/revisions/{versionId}": {
+      "get": {
+        "operationId": "document-revision-state-get",
+        "summary": "Read one revision of a sheet as it stood",
+        "description": "Its review read-only and its items as of `asOf` (null: now): `state`, `closedHow`, `closedInRevision`. `annotationId` is an issue-get id.",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one revision of a sheet as it stood",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/rooms/{roomId}/corrections/{correctionId}/revert": {
       "post": {
         "operationId": "document-room-correction-revert",
@@ -17878,7 +17878,7 @@
       "patch": {
         "operationId": "document-room-update",
         "summary": "Correct a room’s outline on a PDF drawing",
-        "description": "Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; undo with document-room-correction-revert.",
+        "description": "Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; undo with `act: room-revert`.",
         "tags": [
           "review"
         ],
@@ -18192,7 +18192,7 @@
       "get": {
         "operationId": "document-rooms-list",
         "summary": "List the rooms read on the pages of a PDF drawing",
-        "description": "Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).",
+        "description": "Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (drawing-change `act: rooms-read`).",
         "tags": [
           "review"
         ],
@@ -18457,9 +18457,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -18525,7 +18525,7 @@
       "get": {
         "operationId": "document-version-content-get",
         "summary": "Read the text of a version",
-        "description": "The full text of one version of a draft-type document, as plain text. Use document-version-diff to compare two versions.",
+        "description": "The full text of one version of a draft-type document, as plain text. Use `view: diff` to compare two versions.",
         "tags": [
           "review"
         ],
@@ -18546,9 +18546,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "responses": {
@@ -18608,9 +18608,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -18676,7 +18676,7 @@
       "get": {
         "operationId": "document-version-diff",
         "summary": "Compare the text of two versions",
-        "description": "Both versions (state and full text) side by side, `from` and `to`, ids from document-version-list.",
+        "description": "Both versions (state and full text) side by side, `from` and `to`, ids from `view: list`.",
         "tags": [
           "review"
         ],
@@ -18697,9 +18697,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id to compare from, from document-version-list."
+              "description": "The version id to compare from, from document-version-get `view: list`."
             },
-            "description": "The version id to compare from, from document-version-list."
+            "description": "The version id to compare from, from document-version-get `view: list`."
           },
           {
             "name": "to",
@@ -18707,9 +18707,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id to compare to, from document-version-list."
+              "description": "The version id to compare to, from document-version-get `view: list`."
             },
-            "description": "The version id to compare to, from document-version-list."
+            "description": "The version id to compare to, from document-version-get `view: list`."
           }
         ],
         "responses": {
@@ -18771,9 +18771,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -18834,7 +18834,7 @@
       "post": {
         "operationId": "document-version-fork",
         "summary": "Start a new draft from the published version",
-        "description": "Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: document-version-content-replace; discard a fork you abandon.",
+        "description": "Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: `act: edit`; discard a fork you abandon.",
         "tags": [
           "review"
         ],
@@ -18948,70 +18948,6 @@
         }
       }
     },
-    "/api/documents/{id}/versions/{versionId}": {
-      "get": {
-        "operationId": "document-version-get",
-        "summary": "Read one version’s state",
-        "description": "One version of a document: lifecycle state, author, reviewers, decisions and `contentHash` (the `ifMatch` value for edits and decisions).",
-        "tags": [
-          "review"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The document id, from a project document listing or workspace-search."
-            },
-            "description": "The document id, from a project document listing or workspace-search."
-          },
-          {
-            "name": "versionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The version id, from document-version-list."
-            },
-            "description": "The version id, from document-version-list."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Read one version’s state",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/documents/{id}/versions/{versionId}/publish": {
       "post": {
         "operationId": "document-version-publish",
@@ -19037,9 +18973,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -19118,9 +19054,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -19211,9 +19147,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -19304,9 +19240,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -19359,7 +19295,7 @@
       "get": {
         "operationId": "document-version-reviewer-list",
         "summary": "List who can be asked to review a document",
-        "description": "The colleagues who hold edit rights on the document’s project and can be named as reviewers. Their user ids go into `reviewerUserIds` of document-version-submit.",
+        "description": "The colleagues who hold edit rights on the document’s project and can be named as reviewers. Their user ids go into `reviewerUserIds` of document-version-change `act: submit`.",
         "tags": [
           "review"
         ],
@@ -19409,6 +19345,70 @@
         }
       }
     },
+    "/api/documents/{id}/versions/{versionId}": {
+      "get": {
+        "operationId": "document-version-state-get",
+        "summary": "Read one version’s state",
+        "description": "One version of a document: lifecycle state, author, reviewers, decisions and `contentHash` (the `ifMatch` value for edits and decisions).",
+        "tags": [
+          "review"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The document id, from a project document listing or workspace-search."
+            },
+            "description": "The document id, from a project document listing or workspace-search."
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The version id, from document-version-get `view: list`."
+            },
+            "description": "The version id, from document-version-get `view: list`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read one version’s state",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/documents/{id}/versions/{versionId}/submit": {
       "post": {
         "operationId": "document-version-submit",
@@ -19434,9 +19434,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -19535,9 +19535,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The version id, from document-version-list."
+              "description": "The version id, from document-version-get `view: list`."
             },
-            "description": "The version id, from document-version-list."
+            "description": "The version id, from document-version-get `view: list`."
           }
         ],
         "requestBody": {
@@ -20473,7 +20473,7 @@
       "get": {
         "operationId": "project-annotations-export",
         "summary": "Export a project’s open items as a file",
-        "description": "The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.",
+        "description": "The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like `view: project-list`. An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.",
         "tags": [
           "review"
         ],
@@ -20946,7 +20946,7 @@
       "patch": {
         "operationId": "review-meeting-change",
         "summary": "Change who is present, or end the meeting",
-        "description": "Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with review-minutes-save.",
+        "description": "Sets the whole `present` list, or `end: true` ends the meeting; minutes are kept with `act: minutes-save`.",
         "tags": [
           "review"
         ],
@@ -21161,7 +21161,7 @@
       "get": {
         "operationId": "review-meeting-proposal-get",
         "summary": "Propose the sheets and people for a meeting",
-        "description": "The sheets with open items in this project and the people in their rounds, as review-meeting-start would take them.",
+        "description": "The sheets with open items in this project and the people in their rounds, as review-change `act: meeting-start` would take them.",
         "tags": [
           "review"
         ],
@@ -21348,9 +21348,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The minutes id, from review-meeting-get `minutes`."
+              "description": "The minutes id, from review-get `view: meeting` (`minutes`)."
             },
-            "description": "The minutes id, from review-meeting-get `minutes`."
+            "description": "The minutes id, from review-get `view: meeting` (`minutes`)."
           }
         ],
         "responses": {
@@ -21599,9 +21599,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The minutes id, from review-meeting-get `minutes`."
+              "description": "The minutes id, from review-get `view: meeting` (`minutes`)."
             },
-            "description": "The minutes id, from review-meeting-get `minutes`."
+            "description": "The minutes id, from review-get `view: meeting` (`minutes`)."
           },
           {
             "name": "copy",
@@ -21973,7 +21973,7 @@
       "post": {
         "operationId": "site-photo-check",
         "summary": "Say which open marks a site photo shows",
-        "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. An uploaded photo is checked on its own: read `site-photo-check-get` first. Never resolves.",
+        "description": "Shows the photo in `id` and its project’s open marks to a model: each mark it shows, `verdict` fixed, still or unclear, stored on the mark. An uploaded photo is checked on its own: read issue-get `view: site-photo-check` first. Never resolves.",
         "tags": [
           "review"
         ],
@@ -22100,9 +22100,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The mark’s id, from `site-photo-check-get`."
+              "description": "The mark’s id, from issue-get `view: site-photo-check`."
             },
-            "description": "The mark’s id, from `site-photo-check-get`."
+            "description": "The mark’s id, from issue-get `view: site-photo-check`."
           }
         ],
         "requestBody": {
@@ -22457,7 +22457,7 @@
       "post": {
         "operationId": "answer-annotation-create",
         "summary": "Set an answer as an annotation on a document",
-        "description": "Sets one answer once as an annotation on the document’s current version, visible to everyone who may open it, and returns it with its number. Omitted body and place come from answer-annotation-draft. Refused: 422 no_place or no_text, 409 already_set (with its id) or version_changed.",
+        "description": "Sets one answer once as an annotation on the document’s current version, visible to everyone who may open it, and returns it with its number. Omitted body and place come from issue-get `view: answer-draft`. Refused: 422 no_place or no_text, 409 already_set (with its id) or version_changed.",
         "tags": [
           "conversations"
         ],
@@ -22699,7 +22699,7 @@
       "get": {
         "operationId": "answer-annotation-draft",
         "summary": "Draft an annotation from an answer",
-        "description": "What answer-annotation-create would set for one answer (messageId from conversation-message-list) on one document: the text (the answer’s point and its sources, naming only the document itself, building law and the web), the first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet once it is set there. Changes nothing; show it to the person to edit.",
+        "description": "What issue-change `act: from-answer` would set for one answer (messageId from conversation-message-list) on one document: the text (the answer’s point and its sources, naming only the document itself, building law and the web), the first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet once it is set there. Changes nothing; show it to the person to edit.",
         "tags": [
           "conversations"
         ],
@@ -33652,9 +33652,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+              "description": "The id of a mark on the model, from issue-get `view: list` (anchor `view`)."
             },
-            "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+            "description": "The id of a mark on the model, from issue-get `view: list` (anchor `view`)."
           },
           {
             "name": "id",
@@ -33737,9 +33737,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+              "description": "The id of a mark on the model, from issue-get `view: list` (anchor `view`)."
             },
-            "description": "The id of a mark on the model, from annotation-list (anchor `view`)."
+            "description": "The id of a mark on the model, from issue-get `view: list` (anchor `view`)."
           },
           {
             "name": "id",
@@ -33946,7 +33946,7 @@
       "delete": {
         "operationId": "bim-check-withdraw",
         "summary": "Withdraw a confirmed OIB rule",
-        "description": "Take back the confirmation of `ruleId` for one model revision `modelId`; confirmations are keyed per revision, so both are required. Needs project:edit. Re-confirm with bim-check-confirm.",
+        "description": "Take back the confirmation of `ruleId` for one model revision `modelId`; confirmations are keyed per revision, so both are required. Needs project:edit. Re-confirm with `act: bim-check-confirm`.",
         "tags": [
           "bim"
         ],
@@ -34025,7 +34025,7 @@
       "get": {
         "operationId": "bim-checks-export",
         "summary": "Export the check register as a BCF archive",
-        "description": "The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by `modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them stand down. Attached up to 5 MiB; beyond that use bim-check-list. The most expensive read: it runs the whole catalogue and is rate limited. Needs the ifc-models feature.",
+        "description": "The project’s OIB rule check ledger for one model as a BCF 2.1 zip, a topic per finding. Name the model by `modelId` or `model` (file name) and state `buildingClass` (1 to 5) and `mainUse`, or rules needing them stand down. Attached up to 5 MiB; beyond that use review-get `view: bim-checks`. The most expensive read: it runs the whole catalogue and is rate limited. Needs the ifc-models feature.",
         "tags": [
           "bim"
         ],
@@ -34187,7 +34187,7 @@
       "get": {
         "operationId": "bim-model-list",
         "summary": "List the BIM models in scope for a project",
-        "description": "The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-confirm.",
+        "description": "The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and review-change `act: bim-check-confirm`.",
         "tags": [
           "bim"
         ],

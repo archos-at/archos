@@ -22,12 +22,9 @@ import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 
 const MEASURING = [
   'document-measure',
-  'document-room-correction-revert',
-  'document-room-update',
   'document-rooms-export',
-  'document-rooms-keep',
   'document-rooms-list',
-  'document-rooms-read',
+  'drawing-change',
   'drawing-measure',
 ] as const
 const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'

@@ -41,7 +41,7 @@ const documentParams = z.object({
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
 
 const versionParams = documentParams.extend({
-  versionId: z.string().describe('The version id, from document-version-list.'),
+  versionId: z.string().describe('The version id, from document-version-get `view: list`.'),
 })
 
 const calibrationParams = documentParams.extend({
@@ -49,16 +49,16 @@ const calibrationParams = documentParams.extend({
 })
 
 const annotationParams = documentParams.extend({
-  annotationId: z.string().describe('The annotation id, from annotation-list.'),
+  annotationId: z.string().describe('The issue (annotation) id, from issue-get.'),
 })
 
 const replyParams = annotationParams.extend({
-  replyId: z.string().describe('The reply id, from the annotation’s `replies` in annotation-get.'),
+  replyId: z.string().describe('The reply id, from the annotation’s `replies` in issue-get `view: one`.'),
 })
 
 const versionDiffQuery = z.object({
-  from: z.string().describe('The version id to compare from, from document-version-list.'),
-  to: z.string().describe('The version id to compare to, from document-version-list.'),
+  from: z.string().describe('The version id to compare from, from document-version-get `view: list`.'),
+  to: z.string().describe('The version id to compare to, from document-version-get `view: list`.'),
 })
 
 export const reviewOperations = [
@@ -68,7 +68,7 @@ export const reviewOperations = [
     summary: 'List what waits for the person’s review, across projects',
     description:
       'Versions in review waiting for the person’s decision (`role: reviewer`, default) or sent by them (`submitter`), newest first, ' +
-      'across projects. `documentId` and `versionId` feed document-version-get and the decisions.',
+      'across projects. `documentId` and `versionId` feed document-version-get and the decisions of document-version-change.',
     method: 'GET',
     path: '/api/review/queue',
     query: reviewQueueQuerySchema,
@@ -92,7 +92,7 @@ export const reviewOperations = [
     summary: 'Start a new draft from the published version',
     description:
       'Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. ' +
-      'Next: document-version-content-replace; discard a fork you abandon.',
+      'Next: `act: edit`; discard a fork you abandon.',
     method: 'POST',
     path: '/api/documents/[id]/versions',
     params: documentParams,
@@ -100,7 +100,7 @@ export const reviewOperations = [
     load: () => import('@/app/api/documents/[id]/versions/route'),
   },
   {
-    name: 'document-version-get',
+    name: 'document-version-state-get',
     domain: 'review',
     summary: 'Read one version’s state',
     description:
@@ -114,7 +114,7 @@ export const reviewOperations = [
     name: 'document-version-content-get',
     domain: 'review',
     summary: 'Read the text of a version',
-    description: 'The full text of one version of a draft-type document, as plain text. Use document-version-diff to compare two versions.',
+    description: 'The full text of one version of a draft-type document, as plain text. Use `view: diff` to compare two versions.',
     method: 'GET',
     path: '/api/documents/[id]/versions/[versionId]/content',
     params: versionParams,
@@ -138,7 +138,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Compare the text of two versions',
     description:
-      'Both versions (state and full text) side by side, `from` and `to`, ids from document-version-list.',
+      'Both versions (state and full text) side by side, `from` and `to`, ids from `view: list`.',
     method: 'GET',
     path: '/api/documents/[id]/versions/diff',
     params: documentParams,
@@ -151,7 +151,7 @@ export const reviewOperations = [
     summary: 'List who can be asked to review a document',
     description:
       'The colleagues who hold edit rights on the document’s project and can be named as reviewers. ' +
-      'Their user ids go into `reviewerUserIds` of document-version-submit.',
+      'Their user ids go into `reviewerUserIds` of document-version-change `act: submit`.',
     method: 'GET',
     path: '/api/documents/[id]/versions/reviewers',
     params: documentParams,
@@ -259,7 +259,7 @@ export const reviewOperations = [
     name: 'annotation-get',
     domain: 'review',
     summary: 'Read one annotation with its thread',
-    description: 'One annotation with its thread, status and carry links (id from annotation-list).',
+    description: 'One annotation with its thread, status and carry links (id from `view: list`).',
     method: 'GET',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -284,7 +284,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Set a finding aside with a reason',
     description:
-      'Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: annotation-set-aside-undo.',
+      'Closes a finding with a `reason` (and a short `note`); a later check does not raise the same finding here or on the next revision. Undo: `act: set-aside-undo`.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/[annotationId]/set-aside',
     params: annotationParams,
@@ -323,7 +323,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Delete one of your own annotations',
     description:
-      'Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with annotation-update.',
+      'Deletes your own annotation for good; a discussed or carried one is refused (409): resolve it with `act: update`.',
     method: 'DELETE',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
@@ -470,7 +470,7 @@ export const reviewOperations = [
     summary: 'Find documents a new file could replace',
     description:
       'For file names about to be added to a project (`projectId`, `names`, optional target `folders`) or the office shelf ' +
-      '(`scope: office_shelf`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-link-set.',
+      '(`scope: office_shelf`), lists existing documents each could be a new revision of. Read-only; feeds document-revision-change `act: link`.',
     method: 'POST',
     path: '/api/documents/revision-candidates',
     body: revisionCandidatesRequestSchema,
@@ -483,7 +483,7 @@ export const reviewOperations = [
     summary: 'Export a document’s annotations as a file',
     description:
       'The document’s annotations as one file: PDF (default), Word (docx) or Markdown (md), open or all, current revision or ' +
-      'every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use annotation-list.',
+      'every one. An attached resource up to 5 MiB; Markdown comes back as text. For the data use `view: list`.',
     method: 'GET',
     path: '/api/documents/[id]/annotations/export',
     params: documentParams,
@@ -501,7 +501,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Export a project’s open items as a file',
     description:
-      'The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like project-annotation-list. ' +
+      'The project’s open items as one file: PDF (default), Word (docx) or Markdown (md), filtered like `view: project-list`. ' +
       'An attached resource up to 5 MiB; Markdown comes back as text. Refused above 1000 matches: narrow the filters.',
     method: 'GET',
     path: '/api/projects/[id]/annotations/export',
@@ -519,10 +519,10 @@ export const reviewOperations = [
     description:
       'Measures a page of the document’s current version from its linework, by `operation`: `room` gives the area from ' +
       'the walls, doors closed, with outline `points` and stamp; `rooms_detected` every room (keep them with ' +
-      'document-rooms-keep), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; ' +
+      'drawing-change `act: rooms-keep`), each with its `name` (from a legend on the sheet) and empty `points` where its walls do not close; ' +
       '`count` one kind of symbol in an area (two corners, none for the page): name it in `what` or point at one; sure places ' +
       '(`total`, `boxes`), `unsure` ones and `suggestions` apart; `snap` where points tie to linework. Returns a number ' +
-      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with annotation-create (a room as a `polygon` on its `points`).',
+      'with its interval, provenance and scale state, a count, or none with a `code` and remedy. State a number with its interval; never recompute one. Keep it with issue-change `act: create` (a room as a `polygon` on its `points`).',
     method: 'POST',
     path: '/api/documents/[id]/measure',
     params: documentParams,

@@ -30,6 +30,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'task-get': TASKS_READ,
   'task-run-get': TASKS_READ,
   'project-task-run-list': TASKS_READ,
+  'issue-get': ANNOTATIONS_READ,
   'annotation-list': ANNOTATIONS_READ,
   'annotation-get': ANNOTATIONS_READ,
   'annotation-create': ANNOTATIONS_SET,

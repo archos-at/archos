@@ -8,7 +8,7 @@ const documentParams = z.object({
 })
 
 const photoParams = documentParams.extend({
-  photoId: z.string().describe('The photo id, from annotation-photo-upload or an annotation’s or reply’s `photos` in annotation-get.'),
+  photoId: z.string().describe('The photo id, from issue-comment-change `act: photo-add` or an issue’s or reply’s `photos` in issue-get `view: one`.'),
 })
 
 export const annotationPhotoOperations = [
@@ -18,7 +18,7 @@ export const annotationPhotoOperations = [
     summary: 'Add a photo to the annotation or reply you are writing',
     description:
       `Uploads one JPEG, PNG or WebP photo (at most ${MAX_ANNOTATION_PHOTO_BYTES / (1024 * 1024)} MB; HEIC is refused) as your unsent ` +
-      `draft on this document, \`{ photo: { id } }\`. Send its id in \`photoIds\` of annotation-create or annotation-reply-create; ` +
+      `draft on this document, \`{ photo: { id } }\`. Send its id in \`photoIds\` of issue-change \`act: create\` or issue-comment-change \`act: add\`; ` +
       `until then only you see it. At most ${MAX_DRAFT_PHOTOS} unsent photos per document.`,
     method: 'POST',
     path: '/api/documents/[id]/annotations/photos',
