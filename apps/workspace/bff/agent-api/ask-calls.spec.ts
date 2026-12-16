@@ -344,13 +344,13 @@ describe('listening to a task (notifications/tasks)', () => {
 })
 
 describe('the 2026-07-28 list results', () => {
-  it('carries cache hints: the person’s surface for minutes, the guide for an hour, both private', async () => {
+  it('carries cache hints: the person’s surface and guide for minutes, private', async () => {
     const discover = last((await modern('server/discover', {})).messages).result
     expect(discover).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
     const tools = last((await modern('tools/list', {})).messages).result
     expect(tools).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
     const guide = last((await modern('resources/read', { uri: 'workspace://guide' }, { name: 'workspace://guide' })).messages).result
-    expect(guide).toMatchObject({ ttlMs: 3_600_000, cacheScope: 'private' })
+    expect(guide).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
   })
 
   it('lists the tools in the same order every time', async () => {

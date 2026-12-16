@@ -189,12 +189,15 @@ export const issueFileGet = mergeOperations({
   name: 'issue-file-get',
   domain: 'review',
   summary: 'Read an issue’s photo or model view, or export issues as a PDF, Word, Markdown or BCF file',
-  description:
-    'What an issue (an annotation) shows, and issues as a file. `view`: `photo` a photo on an issue or reply ' +
-    '(`params.photoId`); `viewpoint` the camera a mark on a building model was set in, `viewpoint-snapshot` its ' +
-    'picture; `export` a document’s issues (`params.id`, a document id) as a PDF, Word or Markdown file; ' +
-    '`project-export` a project’s open points (`params.id`, a project id) the same way; `bcf` downloads a building ' +
-    'model’s marks as a BCF file for Revit, ArchiCAD or Solibri. The issues themselves: issue-get.',
+  description: 'What an issue (an annotation) shows, and issues as a file, by `view`. The issues themselves: issue-get.',
+  valueText: {
+    photo: '`photo` a photo on an issue or reply (`params.photoId`).',
+    viewpoint: '`viewpoint` the camera a mark on a building model was set in.',
+    'viewpoint-snapshot': '`viewpoint-snapshot` the picture of that camera.',
+    export: '`export` a document’s issues (`params.id`, a document id) as a PDF, Word or Markdown file.',
+    'project-export': '`project-export` a project’s open points (`params.id`, a project id) the same way.',
+    bcf: '`bcf` downloads a building model’s marks as a BCF file for Revit, ArchiCAD or Solibri.',
+  },
   discriminator: 'view',
   variants: {
     photo: route(ISSUE_FILE_GET.photo),
@@ -236,10 +239,13 @@ export const issueImport = mergeOperations({
   name: 'issue-import',
   domain: 'review',
   summary: 'Set many issues at once, from a list or a BCF file',
-  description:
-    'Makes issues from something else. `from`: `list` places up to 200 issues on a document at once (`params.id`, ' +
-    'a document id), all or none, each like annotation-create; `bcf` brings the topics of a BCF file onto a building ' +
-    'model. One issue: annotation-create.',
+  description: 'Makes issues from something else, by `from`. One issue: annotation-create.',
+  valueText: {
+    list:
+      '`list` places up to 200 issues on a document at once (`params.id`, a document id), all or none, each like ' +
+      'annotation-create.',
+    bcf: '`bcf` brings the topics of a BCF file onto a building model.',
+  },
   discriminator: 'from',
   variants: {
     list: route(ISSUE_IMPORT.list),
@@ -271,13 +277,18 @@ export const reviewGet = mergeOperations({
   name: 'review-get',
   domain: 'review',
   summary: 'Read review work: what waits for your review, a drawing’s review round, its meeting and minutes',
-  description:
-    '`view`: `queue` the versions waiting for the person’s review decision across projects, or ' +
-    'sent by them (`query.role`); `round` the newest review round on a drawing (`params.id`, a document id): who ' +
-    'reviews, drafts, responds or follows, their responses, the due day; `meeting` the review meeting (Besprechung) ' +
-    'running on a drawing and its past minutes, `meeting-proposal` the sheets and people a new one would walk; ' +
-    '`minutes-draft` the minutes the ended meeting would keep, `minutes` kept minutes (`params.minutesId` ' +
-    'from `meeting`), `minutes-bcf` them as BCF. Act with review-change; the BIM check register is bim-check-get.',
+  description: 'Reads review work, by `view`. Act with review-change; the BIM check register is bim-check-get.',
+  valueText: {
+    queue: '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`query.role`).',
+    round:
+      '`round` the newest review round on a drawing (`params.id`, a document id): who reviews, drafts, responds or ' +
+      'follows, their responses, the due day.',
+    meeting: '`meeting` the review meeting (Besprechung) running on a drawing and its past minutes.',
+    'meeting-proposal': '`meeting-proposal` the sheets and people a new meeting would walk.',
+    'minutes-draft': '`minutes-draft` the minutes the ended meeting would keep.',
+    minutes: '`minutes` kept minutes (`params.minutesId` from `meeting`).',
+    'minutes-bcf': '`minutes-bcf` kept minutes as BCF.',
+  },
   discriminator: 'view',
   variants: {
     queue: route(REVIEW_GET.queue),
@@ -294,13 +305,18 @@ export const reviewChange = mergeOperations({
   name: 'review-change',
   domain: 'review',
   summary: 'Run a review: start, change or close a round, hold a meeting and record decisions, keep minutes',
-  description:
-    '`act` on a drawing (`params.id`, a document id): `start` opens a review round with the people taking part ' +
-    '(ids from people-list `of: project-members`, guests from people-list `of: review-guests`) and a due day; `change` sets the due day, ' +
-    'note or people, or closes the round; `meeting-start` starts a meeting (Besprechung) that ' +
-    'walks the open items, `meeting-change` sets who is present or ends it, `meeting-record` records what it ' +
-    'decided on an item; `minutes-save` keeps the ended meeting’s minutes and can send them. Read the ' +
-    'state with review-get.',
+  description: 'Runs the review of a drawing (`params.id`, a document id), by `act`. Read its state with review-get.',
+  valueText: {
+    start:
+      '`start` opens a review round with the people taking part (ids from people-list `of: project-members`, ' +
+      'guests from people-list `of: review-guests`) and a due day.',
+    change: '`change` sets the open round’s due day, note or people, or closes it; a sheet with no open round has nothing to change.',
+    respond: '`respond` gives the person’s own response to the open round; the person decides it.',
+    'meeting-start': '`meeting-start` starts a meeting (Besprechung) that walks the open items.',
+    'meeting-change': '`meeting-change` sets who is present or ends the meeting.',
+    'meeting-record': '`meeting-record` records what the meeting decided on an item.',
+    'minutes-save': '`minutes-save` keeps the ended meeting’s minutes and can send them.',
+  },
   discriminator: 'act',
   variants: {
     start: route(REVIEW_CHANGE.start),

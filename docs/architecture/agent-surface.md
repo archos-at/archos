@@ -451,7 +451,9 @@ words find its operation in the first three of `search-operations`, no set
 names an operation and value twice or takes more than six steps, and every set
 is asked for in both languages. The guide resource (`workspace://guide`)
 ends with the sets, one line each, built from `CORE_WORKFLOWS` by `guideText`
-(`door/index.ts`).
+(`door/index.ts`): only the sets whose every step and value the reader may run,
+so an office without `review-invites` and `review-meetings` is not sent into the
+review round.
 
 | Workflow | Operations, in order |
 |---|---|
@@ -989,9 +991,10 @@ pinned origin the server lists the SVG mark alone. They add about 4 KB to a `too
 The 2026-07-28 revision puts `ttlMs` and `cacheScope` on the list and read
 results (`door/cache-hints.ts`): `server/discover`, `tools/list`,
 `prompts/list` and `resources/templates/list` for ten minutes, the catalog
-resource too (they follow the person's permissions), `resources/list` for one
-minute (the projects change; `list_changed` says when), and the guide, the
-glossary and the onboarding guide for an hour (they change with a deploy). All
+and guide resources too (they follow the person's permissions and the office's
+feature flags), `resources/list` for one minute (the projects change;
+`list_changed` says when), and the glossary and the onboarding guide for an
+hour (they change with a deploy). All
 are `private`, never for a shared cache. A tool call has no cache field in the
 spec: a client still runs `project-list` each time it wants the list.
 
@@ -1216,7 +1219,9 @@ destructive values, and a search hit says `destructiveWhen` when only some are.
 Search finds it under the domain of any value it runs, and by the summaries and
 descriptions of the values the caller may see, code-only values aside
 ([code-mode tier](#the-code-mode-tier)); its own summary and description
-name no value withheld from an audience (`variants.spec.ts`). Telemetry
+name no value withheld from an audience (`variants.spec.ts`), nor a value
+behind a feature flag, whose sentence is in `valueText` ([Operations behind a
+feature flag](#operations-behind-a-feature-flag)). Telemetry
 records `operation` and `variant`. A route keeps its own name as its identity
 (OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.
 Add a capability as a variant of an existing operation before you add an
@@ -1481,6 +1486,19 @@ drawing operations, the `document-read` values `measure`, `rooms`, `rooms-export
 flag `document-read` is offered with `text`, `visual` and `model` only), the rooms operations
 (`document-rooms-read`, `document-room-update`, `document-room-correction-revert`, `document-rooms-keep`)
 and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+
+A value of a merged operation behind a flag follows its route: the reader
+without the flag is not offered it, and its description does not name it. The
+operation's `description` is the text every reader shares; each value's own
+sentence is in `valueText`, and describe-operation and search show it only for
+the values the reader may run (`descriptionOf`, `operation.ts`).
+`variants.spec.ts` keeps a value behind a flag out of the shared text. Calling
+or describing such a value answers `feature_disabled` (403) naming the flag,
+that a platform operator switches it on, and the values that run here
+(`featureValueRefusal`, `policy.ts`), never `one of …` as for a value that does
+not exist. `review-change` `act: start` needs `review-invites`, its meeting and
+minutes values `review-meetings`; with neither, it runs `change` and `respond`
+(`feature-gate.spec.ts`).
 
 A backend operation that needs the turn to state a file kind names it in
 `statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and

@@ -8,12 +8,14 @@ import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
 import { AGENT_DOMAINS, annotationsOf, codeValuesOf, isCodeOperation, isMerged } from '../operation'
 import {
   doorOfPrincipal,
+  findVisibleBackendOperation,
   findVisibleOperation,
   findVisibleRouteOperation,
   visibleBackendOperations,
   visibleOperations,
   visibleVariants,
 } from '../policy'
+import type { AgentPrincipal } from '../principal'
 import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -49,8 +51,15 @@ function stepText(step: CoreWorkflowStep): string {
   return merged && step.value ? `\`${step.operation}\` \`${merged.discriminator}: ${step.value}\`` : `\`${step.operation}\``
 }
 
-export function guideText(): string {
-  const lines = CORE_WORKFLOWS.map((workflow) => `- ${workflow.goal} ${workflow.steps.map(stepText).join(' → ')}`)
+function runsStep(principal: AgentPrincipal, step: CoreWorkflowStep): boolean {
+  const op = findVisibleOperation(principal, step.operation)
+  if (!op) return findVisibleBackendOperation(principal, step.operation) !== undefined
+  return !isMerged(op) || !step.value || visibleVariants(principal, op).includes(step.value)
+}
+
+export function guideText(principal?: AgentPrincipal): string {
+  const runnable = CORE_WORKFLOWS.filter((workflow) => !principal || workflow.steps.every((step) => runsStep(principal, step)))
+  const lines = runnable.map((workflow) => `- ${workflow.goal} ${workflow.steps.map(stepText).join(' → ')}`)
   const workflows = `## Common workflows\n\nThe fewest operations that do each, in order:\n\n${lines.join('\n')}`
   return `${DOOR_DOCS['guide.md'].trimEnd()}\n\n${workflows}\n`
 }
@@ -196,8 +205,8 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
   server.registerResource(
     'guide',
     GUIDE_URI,
-    { title: 'Working in ' + PRODUCT_NAME, description: 'How the workspace fits together, how ids flow, and which operation reads what.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.guide, cacheHint: DEPLOY_TEXT },
-    async () => markdown(GUIDE_URI, guideText()),
+    { title: 'Working in ' + PRODUCT_NAME, description: 'How the workspace fits together, how ids flow, and which operation reads what.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.guide, cacheHint: PERSON_SURFACE },
+    async () => markdown(GUIDE_URI, guideText(ctx.principal)),
   )
   server.registerResource(
     'glossary',

@@ -4,7 +4,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
-import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
+import { featureValueResult, pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import {
@@ -14,12 +14,19 @@ import {
   type VariantRoutes,
   annotationsOf,
   codeValuesOf,
+  descriptionOf,
   isCodeOperation,
   isCodeTier,
   isShelfRoutes,
   routesOf,
 } from './operation'
-import { findCallableOperation, findVisibleBackendOperation, visibleVariants } from './policy'
+import {
+  featureValueRefusal,
+  findCallableOperation,
+  findVisibleBackendOperation,
+  visibleVariants,
+  withheldValueFeature,
+} from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 const describeInput = z.object({
@@ -81,7 +88,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         name: op.name,
         domain: op.domain,
         summary: op.summary,
-        description: op.description,
+        description: descriptionOf(op, values),
         annotations: annotationsOf(op),
         sensitivity: null,
         discriminator: op.discriminator,
@@ -93,6 +100,8 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       },
     }
   }
+  const feature = withheldValueFeature(ctx.principal, op, variant)
+  if (feature) return { refusal: featureValueResult(featureValueRefusal(ctx.principal, op, variant, feature), feature) }
   if (!values.includes(variant)) {
     return { refusal: failure(`describe-operation ${op.name}: ${op.discriminator} is one of ${values.join(', ')}, not "${variant}".`) }
   }

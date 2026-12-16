@@ -13,7 +13,15 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
 import { isRouteOfferedTo } from './exposure'
-import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, annotationsOf, isDestructiveVariant, routesOf } from './operation'
+import {
+  type MergedOperation,
+  OFFICE_SHELF,
+  type VariantRoutes,
+  annotationsOf,
+  descriptionOf,
+  isDestructiveVariant,
+  routesOf,
+} from './operation'
 import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
@@ -308,10 +316,25 @@ describe('what a merged operation says to a caller who may not see every value',
   it.each(EACH)('%s names no value withheld from a caller who reads its text', (_name, op) => {
     const values = Object.keys(op.variants)
     for (const caller of ['person', 'turn'] as const) {
-      if (!values.some((value) => seen(op, value, caller))) continue
+      const shown = values.filter((value) => seen(op, value, caller))
+      if (shown.length === 0) continue
       for (const value of values.filter((candidate) => !seen(op, candidate, caller))) {
         expect(op.summary).not.toContain(`\`${value}\``)
-        expect(op.description).not.toContain(`\`${value}\``)
+        expect(descriptionOf(op, shown)).not.toContain(`\`${value}\``)
+      }
+    }
+  })
+
+  it.each(EACH)('%s keeps a value behind a feature flag out of its shared description, so an office without the flag never reads it', (_name, op) => {
+    const featureOf = (value: string) => routesOfValue(op, value).find((route) => route.feature)?.feature
+    const values = Object.keys(op.variants)
+    const features = new Set(values.map(featureOf))
+    if (features.size === 1) return
+    for (const value of values.filter((candidate) => featureOf(candidate) !== undefined)) {
+      expect(op.summary, value).not.toContain(`\`${value}\``)
+      expect(op.description, value).not.toContain(`\`${value}\``)
+      for (const other of values.filter((candidate) => featureOf(candidate) !== featureOf(value))) {
+        expect(op.valueText?.[other] ?? '', `${other} names ${value}`).not.toContain(`\`${value}\``)
       }
     }
   })

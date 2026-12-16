@@ -98,13 +98,15 @@ export const documentRead = mergeOperations({
   domain: 'documents',
   summary: 'Read what a document holds: a text file’s text, what was seen on a drawing, its building model, the rooms of a PDF drawing',
   description:
-    `What one document holds, read from the stored file (${DOCUMENT_ID}). \`how\`: \`text\` the text of a plain ` +
-    'text, Markdown or CSV file (any other type answers 415, naming where to read it); `visual` what the visual ' +
-    'reading saw on the pages of a drawing or image; `model` the building model record behind an IFC document ' +
-    '(question the model with bim-model-query); `rooms` the rooms read on each page of a PDF drawing’s current ' +
-    'version, with outline, area and how it was measured; `rooms-export` those rooms as an Excel room list. The ' +
-    'values for PDF drawings need the drawing-measure feature. The passages of any document: passage-read or ' +
-    'knowledge-search; a page as an image: document-look.',
+    `What one document holds, read from the stored file (${DOCUMENT_ID}), by \`how\`. The passages of any ` +
+    'document: passage-read or knowledge-search; a page as an image: document-look.',
+  valueText: {
+    text: '`text` the text of a plain text, Markdown or CSV file (any other type answers 415, naming where to read it).',
+    visual: '`visual` what the visual reading saw on the pages of a drawing or image.',
+    model: '`model` the building model record behind an IFC document (question the model with bim-model-query).',
+    rooms: '`rooms` the rooms read on each page of a PDF drawing’s current version, with outline, area and how it was measured.',
+    'rooms-export': '`rooms-export` those rooms as an Excel room list.',
+  },
   discriminator: 'how',
   variants: {
     text: route(READ_ROUTES.text),

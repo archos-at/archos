@@ -40,15 +40,19 @@ export const taskChange = mergeOperations({
   name: 'task-change',
   domain: 'tasks',
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
-  description:
-    'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get). `act`: ' +
-    '`delegate` hands work over as a task that runs on its own with the asker’s rights (a norm check, a submission ' +
-    'check, a document to draft or a draft to revise), once by `due` or on a `cadence`; the work is created, not ' +
-    'done. `update` changes a task ' +
-    '(`enabled: false` pauses it); `delete` deletes it for good, its runs stay; `run` runs it now. On a run: ' +
-    '`run-cancel` stops it; `run-add-document` gives a running run one more document to read; `run-write-now` makes ' +
-    'a research run write its report now; `run-review` accepts or rejects a finished run, a rejection’s reason going ' +
-    'to the next run.',
+  description: 'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get), by `act`.',
+  valueText: {
+    delegate:
+      '`delegate` hands work over as a task that runs on its own with the asker’s rights (a norm check, a submission ' +
+      'check, a document to draft or a draft to revise), once by `due` or on a `cadence`; the work is created, not done.',
+    update: '`update` changes a task (`enabled: false` pauses it).',
+    delete: '`delete` deletes a task for good, its runs stay.',
+    run: '`run` runs a task now.',
+    'run-cancel': '`run-cancel` stops a running run.',
+    'run-add-document': '`run-add-document` gives a running run one more document to read.',
+    'run-write-now': '`run-write-now` makes a research run write its report now.',
+    'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
+  },
   discriminator: 'act',
   variants: {
     delegate: route(TASK_CHANGE.delegate),

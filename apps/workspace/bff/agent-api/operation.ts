@@ -113,6 +113,7 @@ export interface MergedOperation<
   readonly discriminator: string
   readonly defaultValue?: string
   readonly variants: V
+  readonly valueText?: { readonly [value in keyof V]?: string }
 }
 
 export type DoorOperation = AgentOperation | MergedOperation
@@ -140,6 +141,11 @@ export function annotationsOf(op: DoorOperation): ToolAnnotations {
 
 export function isCodeTier(routes: VariantRoutes): boolean {
   return routesOf(routes).some((route) => route.tier === 'code')
+}
+
+export function descriptionOf(op: MergedOperation, values: readonly string[]): string {
+  const said = values.flatMap((value) => op.valueText?.[value] ?? [])
+  return [op.description, ...said].join(' ')
 }
 
 export function codeValuesOf(op: MergedOperation, values: readonly string[]): string[] {

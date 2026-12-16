@@ -93,4 +93,21 @@ describe('the core workflows an outside agent runs', () => {
       expect(named).toEqual(workflow.steps.map((step) => step.operation))
     }
   })
+
+  describe('in the guide of an office without the review flags', () => {
+    const office: AgentPrincipal = {
+      ...agent,
+      session: { ...session, featureFlags: REGISTRY_FLAG_SLUGS.filter((flag) => flag !== 'review-invites' && flag !== 'review-meetings') },
+    }
+
+    it('leaves out the review round it may not run, and keeps the rest', () => {
+      const review = CORE_WORKFLOWS.find((workflow) => workflow.name === 'review-round-with-meeting')
+      expect(review).toBeDefined()
+      const guide = guideText(office)
+      expect(guide).not.toContain(`- ${review?.goal}`)
+      expect(guide).not.toContain('`act: start`')
+      for (const workflow of CORE_WORKFLOWS.filter((candidate) => candidate !== review)) expect(guide, workflow.name).toContain(`- ${workflow.goal}`)
+      expect(guideText(flagged)).toContain(`- ${review?.goal}`)
+    })
+  })
 })
