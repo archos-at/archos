@@ -7532,11 +7532,11 @@
    "domain": "knowledge",
    "sensitivity": null,
    "external": true,
-   "agent": "native:look",
+   "agent": "tool",
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "The agent reads with this native tool itself; the door offers it to outside agents"
+   "reason": "Every agent reads this through the door alike; our agent’s client serves it as a named tool that hands the answer’s structured sources and records to its citations and its chat (one-client step 4)"
   },
   "ifc-measure": {
    "kind": "backend",

@@ -537,3 +537,51 @@ def test_a_failed_tool_is_an_error_step(client: TestClient, fake_function: _Fake
     step = traced()["tool.knowledge_search"]
     assert step.attributes["langfuse.trace.metadata.outcome"] == "failed"
     assert step.attributes["langfuse.observation.level"] == "ERROR"
+
+
+def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_what_is_spent(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    from agent.common.image_view_budget import remaining_views_text
+    from agent.common.image_view_budget import try_consume_image_view
+
+    seen: list[Any] = []
+
+    async def look(value: _SearchInput) -> Any:
+        seen.extend([try_consume_image_view("overview"), remaining_views_text()])
+        return "a page"
+
+    monkeypatch.setattr(fake_function, "ainvoke", look)
+    spent = {"looks": 4, "pages": 1, "sheets": 0, "regions": 2}
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
+
+    assert response.status_code == 200
+    assert seen == [True, "1 look left this turn (0 of them whole pages, 1 contact sheet)."]
+    assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
+
+
+def test_a_spent_budget_refuses_the_look_whoever_calls(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    from agent.common.image_view_budget import try_consume_image_view
+
+    seen: list[bool] = []
+
+    async def look(value: _SearchInput) -> Any:
+        seen.append(try_consume_image_view("region"))
+        return "a page"
+
+    monkeypatch.setattr(fake_function, "ainvoke", look)
+    spent = {"looks": 6, "pages": 2, "sheets": 0, "regions": 4}
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
+
+    assert seen == [False]
+    assert response.json()["look_budget"]["looks"] == 6
+
+
+def test_a_read_the_door_does_not_count_answers_no_look_budget(client: TestClient, fake_function: _FakeFunction):
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
+
+    assert "look_budget" not in response.json()

@@ -721,6 +721,49 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('document-look, whose looks the door counts for every client alike (one-client step 4)', () => {
+    const looked = (looks: number) => ({
+      status: 200,
+      ok: true,
+      body: { result: [{ type: 'text', text: 'page' }], looks: [], look_budget: { looks, pages: 1, sheets: 0, regions: 0 } },
+    })
+
+    it('carries the looks this caller has spent to the next look, and keeps what the backend answers', async () => {
+      const caller: AgentPrincipal = { ...person, clientId: 'looks-client' }
+      vi.mocked(callBackendOperation).mockResolvedValueOnce(looked(1)).mockResolvedValueOnce(looked(2))
+      const input = { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } }
+
+      await callOperationTool(ctx(caller), input)
+      await callOperationTool(ctx(caller), input)
+
+      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks)
+      expect(sent).toEqual([
+        { looks: 0, pages: 0, sheets: 0, regions: 0 },
+        { looks: 1, pages: 1, sheets: 0, regions: 0 },
+      ])
+    })
+
+    it('counts a turn’s looks apart from a person’s own client', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue(looked(3))
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const turnOne: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn, answerMessageId: 'm_look_1' }
+
+      await callOperationTool(ctx(turnOne), { name: 'document-look', input: { document: 'EG.pdf' } })
+      await callOperationTool(ctx({ ...turnOne, answerMessageId: 'm_look_2' }), { name: 'document-look', input: { document: 'EG.pdf' } })
+
+      const sent = vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].looks?.looks)
+      expect(sent).toEqual([0, 0])
+    })
+
+    it('sends no look budget with a read that shows no page', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'x' } })
+
+      await callOperationTool(ctx(person), { name: 'files-list', input: { projectId: PROJECT } })
+
+      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3].looks).toBeUndefined()
+    })
+  })
+
   describe('the measuring reads, which every client reads through the door (one-client step 4)', () => {
     const MEASURED = { headline: 'Lichte Raumhöhe', statement: 'gemessen: 2.47 m (±5 mm)', provenance: 'computed', value: '2.47 m', method: 'clearHeight' }
     const RECORDS = {

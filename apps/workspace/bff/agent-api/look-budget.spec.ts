@@ -1,0 +1,36 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it } from 'vitest'
+import { AGENT_KIND } from '@/lib/agent-kind'
+import { LOOK_WINDOW_MS, lookBudgetKey, spentOf } from './look-budget'
+import type { AgentPrincipal } from './principal'
+
+const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
+const turn: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', session, clientId: null, scopes: [], conversationId: 'c_1', answerMessageId: 'm_1' }
+const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'client_1', scopes: [] }
+
+describe('the look budget of a call', () => {
+  it('is the turn’s on a turn credential, however long the turn takes', () => {
+    expect(lookBudgetKey(turn, 0)).toBe('look-budget:org_1:turn:m_1')
+    expect(lookBudgetKey(turn, 5 * LOOK_WINDOW_MS)).toBe(lookBudgetKey(turn, 0))
+  })
+
+  it('is the person’s client’s, per hour, on a person’s token', () => {
+    const now = 7 * LOOK_WINDOW_MS + 1
+    expect(lookBudgetKey(person, now)).toBe('look-budget:org_1:person:user_1:client_1:7')
+    expect(lookBudgetKey(person, now + LOOK_WINDOW_MS)).not.toBe(lookBudgetKey(person, now))
+    expect(lookBudgetKey({ ...person, clientId: 'client_2' }, now)).not.toBe(lookBudgetKey(person, now))
+  })
+
+  it('keys every budget by the organization', () => {
+    const other = { ...session, organizationId: 'org_2' } as AgentPrincipal['session']
+    expect(lookBudgetKey({ ...turn, session: other })).not.toBe(lookBudgetKey(turn))
+  })
+
+  it('reads only whole counts from the backend’s answer', () => {
+    expect(spentOf({ look_budget: { looks: 2, pages: 1, sheets: 0, regions: 1 } })).toEqual({ looks: 2, pages: 1, sheets: 0, regions: 1 })
+    expect(spentOf({ look_budget: { looks: -1, pages: 'x' } })).toEqual({ looks: 0, pages: 0, sheets: 0, regions: 0 })
+    expect(spentOf({ result: 'x' })).toBeUndefined()
+  })
+})

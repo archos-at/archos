@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextvars
+from dataclasses import dataclass
 from typing import Literal
 
 MAX_IMAGE_VIEWS_PER_TURN = 6
@@ -9,6 +10,14 @@ MAX_CONTACT_SHEETS_PER_TURN = 3
 PAGES_PER_CONTACT_SHEET = 16
 
 ViewKind = Literal["overview", "region", "contact_sheet"]
+
+
+@dataclass(frozen=True)
+class LooksSpent:
+    looks: int = 0
+    pages: int = 0
+    sheets: int = 0
+    regions: int = 0
 
 
 class ImageViewBudget:
@@ -69,8 +78,23 @@ class ImageViewBudget:
 _budget_var: contextvars.ContextVar[ImageViewBudget | None] = contextvars.ContextVar("_image_view_budget", default=None)
 
 
-def begin_image_view_budget(limit: int = MAX_IMAGE_VIEWS_PER_TURN, *, of_a_turn: bool = True) -> contextvars.Token:
-    return _budget_var.set(ImageViewBudget(limit, of_a_turn=of_a_turn))
+def begin_image_view_budget(
+    limit: int = MAX_IMAGE_VIEWS_PER_TURN, *, of_a_turn: bool = True, spent: LooksSpent | None = None
+) -> contextvars.Token:
+    budget = ImageViewBudget(limit, of_a_turn=of_a_turn)
+    if spent is not None:
+        budget.used, budget.overviews_used, budget.sheets_used = spent.looks, spent.pages, spent.sheets
+        budget.regions_viewed = spent.regions
+    return _budget_var.set(budget)
+
+
+def looks_spent() -> LooksSpent | None:
+    budget = _budget_var.get()
+    if budget is None:
+        return None
+    return LooksSpent(
+        looks=budget.used, pages=budget.overviews_used, sheets=budget.sheets_used, regions=budget.regions_viewed
+    )
 
 
 def end_image_view_budget(token: contextvars.Token) -> None:

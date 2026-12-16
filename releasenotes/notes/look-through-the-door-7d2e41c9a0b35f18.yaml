@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An AI client you connected, such as Claude or Cursor, now looks at pages
+    under the same rule as ARCHOS: at most six looks, two of them whole pages,
+    and every answer says how many are left, counted per hour for that client.
+    It can also tile a draft's pages into one contact sheet.
+operators:
+  - >
+    ARCHOS's own look now runs through the same MCP operation as every
+    connected client (document-look). Its name, its look card and its count
+    per turn are unchanged. The page no longer glows on the canvas while
+    ARCHOS reads it.

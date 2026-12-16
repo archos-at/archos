@@ -176,14 +176,14 @@ describe('backend operations', () => {
   })
 
   it('offer the in-product agent only the ones that moved through the door (one-client step 4)', () => {
-    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['ifc-measure', 'dxf-measure', 'law-lookup'])
+    expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual(['document-look', 'ifc-measure', 'dxf-measure', 'law-lookup'])
     expect(findVisibleBackendOperation(inProduct, 'law-lookup')?.name).toBe('law-lookup')
   })
 
   it('answer to a renamed one’s old name for one release, without listing it under that name', () => {
     expect(findVisibleBackendOperation(person(), 'knowledge-image-view')?.name).toBe('document-look')
     expect(visibleBackendOperations(person()).map((o) => o.name)).not.toContain('knowledge-image-view')
-    expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')).toBeUndefined()
+    expect(findVisibleBackendOperation(inProduct, 'knowledge-image-view')?.name).toBe('document-look')
     for (const current of Object.values(RENAMED_BACKEND_OPERATIONS)) {
       expect(visibleBackendOperations(person()).map((o) => o.name)).toContain(current)
     }

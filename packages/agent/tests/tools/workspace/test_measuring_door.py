@@ -208,9 +208,48 @@ async def test_what_the_engine_noted_in_the_backend_is_what_the_client_replays()
     assert (replayed.status, replayed.hits) == ("ok", 1)
 
 
-def test_the_person_sees_the_measuring_steps_as_before() -> None:
+def test_the_person_sees_the_measuring_steps_and_the_look_as_before() -> None:
+    look = declared_member("look")
+    assert declared_tool("look") is None, "look is the door's document-look now"
+    assert look is not None and (look.status, look.step) == ("status.action.look", "drawing")
     for tool, corpus in (("ifc_measure", "ifc"), ("dxf_measure", "documents"), ("drawing_measure", "documents")):
         assert declared_tool(tool) is None, f"{tool} is the door's operation now"
         member = declared_member(tool)
         assert member is not None and (member.status, member.step) == (None, "measure"), tool
         assert call_corpus(tool, {}) == corpus
+
+
+async def test_a_look_through_the_door_shows_its_image_and_holds_its_look_card(door) -> None:
+    from agent.common.image_view_budget import begin_image_view_budget
+    from agent.common.image_view_budget import end_image_view_budget
+    from agent.common.image_view_budget import get_image_view_budget
+    from agent.tools.look.cards import HELD as LOOK_HELD
+
+    look = {
+        "document": {"id": "doc_1", "name": "EG.pdf", "shelf": "stored"},
+        "item": {"origin": "look", "page": 2, "frame": "page", "scope": "region", "region": [0.1, 0.2, 0.3, 0.3]},
+        "read": "",
+        "shown": True,
+    }
+    door["answer"] = _answer(
+        [
+            {"type": "text", "text": "Region of EG.pdf, page 2. 4 looks left this turn."},
+            {"type": "image", "mimeType": "image/jpeg", "data": base64.b64encode(b"jpeg").decode()},
+        ],
+        {"looks": [look], "read": {"status": "ok", "target": "EG.pdf", "documentId": "doc_1", "pages": "2"}},
+    )
+    registry = CardRegistry()
+    card_token, budget_token = set_card_registry(registry), begin_image_view_budget()
+    try:
+        with capturing_settled_rows() as rows:
+            answer = await _call("document-look", document="EG.pdf", page=2, region=[0.1, 0.2, 0.3, 0.3])
+        regions = get_image_view_budget().regions_viewed
+    finally:
+        end_image_view_budget(budget_token)
+        reset_card_registry(card_token)
+
+    assert isinstance(answer, list) and answer[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    assert [held["item"]["page"] for held in registry.held(LOOK_HELD)] == [2]
+    assert regions == 1
+    [row] = rows
+    assert (row["verb"], row["target"], row["pages"], row["status"]) == ("look", "EG.pdf", "2", "ok")
