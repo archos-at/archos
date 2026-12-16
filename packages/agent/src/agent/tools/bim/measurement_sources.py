@@ -93,6 +93,50 @@ class MeasurementSource:
             "measurement": measurement,
         }
 
+    def to_door(self) -> dict[str, Any]:
+        record: dict[str, Any] = {
+            "headline": self.headline,
+            "statement": self.statement,
+            "provenance": self.provenance,
+            "value": self.value_text,
+            "tolerance": self.tolerance_text,
+            "method": self.method,
+            "elements": [
+                {"globalId": element.global_id, "name": element.name, "ifcType": element.ifc_type}
+                for element in self.elements
+            ],
+            "model": self.model,
+            "caveat": self.caveat,
+        }
+        return {key: value for key, value in record.items() if value is not None}
+
+    @classmethod
+    def from_door(cls, record: dict[str, Any]) -> MeasurementSource:
+        elements = record.get("elements")
+        return cls(
+            headline=str(record["headline"]),
+            statement=str(record["statement"]),
+            provenance=str(record["provenance"]),
+            value_text=str(record["value"]),
+            tolerance_text=_text(record.get("tolerance")),
+            method=str(record["method"]),
+            elements=tuple(
+                MeasuredElement(
+                    global_id=str(element["globalId"]),
+                    name=_text(element.get("name")),
+                    ifc_type=_text(element.get("ifcType")),
+                )
+                for element in (elements if isinstance(elements, list) else [])
+                if isinstance(element, dict) and element.get("globalId")
+            ),
+            model=_text(record.get("model")),
+            caveat=_text(record.get("caveat")),
+        )
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
 
 _turn_measurements: contextvars.ContextVar[list[MeasurementSource] | None] = contextvars.ContextVar(
     "_turn_measurements", default=None

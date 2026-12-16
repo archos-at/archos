@@ -27,7 +27,7 @@ const IN_PRODUCT_ACTOR = 'piloti' as const
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
 const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
-const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup'])
+const MOVED_TO_THE_DOOR: ReadonlySet<string> = new Set(['law-lookup', 'ifc-measure', 'dxf-measure', 'drawing-measure'])
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure
@@ -170,7 +170,7 @@ describe('the exposure config', () => {
       const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
       expect(entry(name).shortcut, name).toBe('tool')
       expect(op?.tool, name).toBe(pinnedToolName(name))
-      expect(op?.answersWithSources, name).toBe(true)
+      expect(Boolean(op?.answersWithSources || op?.answersWithRecords), name).toBe(true)
     }
   })
 

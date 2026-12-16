@@ -48,6 +48,7 @@ export interface BackendOperation {
   readonly doorArguments?: readonly string[]
   readonly readsKnowledgeContext?: true
   readonly answersWithSources?: true
+  readonly answersWithRecords?: true
 }
 
 interface FixtureTool {
@@ -72,6 +73,7 @@ interface Entry {
   readonly doorArguments?: Readonly<Record<string, unknown>>
   readonly readsKnowledgeContext?: true
   readonly answersWithSources?: true
+  readonly answersWithRecords?: true
 }
 
 const ENTRIES = [
@@ -185,24 +187,35 @@ const ENTRIES = [
     summary:
       'Measure distances, areas, topology and spatial relations in a project’s building model',
     description:
-      'Measure the project’s IFC (BIM) model: dimensions, distances, areas, clear heights and widths, and spatial relations, each ' +
-      'with how it was obtained. Use it when the file does not state the number and the geometry has to be read, or to check a ' +
-      'declared number another way; for counts and published values call bim-model-query first. Call `operation: "briefing"` ' +
-      'first, once per model: it names the storeys, the property vocabulary this export used, and what this file cannot answer; ' +
-      'copy storey and property names from it. Then `find_elements` for GlobalIds, `element`, `relations`, `measure` (one ' +
-      'element or a known set), `survey` (one measure across a whole selection, with the spread: use it whenever the question is ' +
-      'plural), `element_profile` (every measure that applies to one element), `distance` (centre to centre or between bounding ' +
-      'boxes, never a clear dimension), `clearance` (the smallest surface-to-surface gap), `sun_position`, `storey_heights` ' +
-      '(structural pitch, not clear room height), `room_inventory` (suspected room uses, a proposal), `fire` (OIB 2 geometry: a ' +
-      'height, never a building class), `envelope` (OIB 6 geometry of the whole building; no U-value is calculated), `overhang`, ' +
-      '`light_incidence` (the light prism over an opening, as geometry), `view` (a floor plan image for you to look at; never ' +
-      'read a number off it), `draw` (the plan as an SVG file for the person) and `shopping_list` (the model’s blind spots as an ' +
-      'IDS 1.0 file). Every answer says whether the value is declared by the file, computed from the geometry (with a tolerance ' +
-      'to quote) or inferred (a proposal to confirm). `decidable: false` is a finding about the export: report what is missing ' +
-      'and the remedy verbatim. Never recompute, round or convert a returned number, and pass only GlobalIds a call returned. ' +
-      'A measurement that contradicts a declared quantity is reported as a contradiction with both numbers. The first ' +
-      'geometric call on a model costs seconds; later calls are fast.',
+      'Read the project’s IFC (BIM) model from its geometry, for what only the geometry tells: clear dimensions, distances, ' +
+      'unpublished areas and spatial relations (which room a window opens into, which elements bound a room). What the export ' +
+      'declares (counts, property values, published quantities, schedules) comes faster from bim-model-query; use this for a ' +
+      'number the file does not state, or as a second route to one it does. Call `operation: "briefing"` first, once per ' +
+      'model: its storeys and elevations, the exporter’s property vocabulary, and the questions this file cannot answer; copy ' +
+      'storey and property names from it verbatim, since an invented name matches nothing and reads like an empty building. ' +
+      'Then `find_elements` (GlobalIds by `ifc_type`, `name_contains`, `storey` or `kind`, the input of the others), `element` ' +
+      '(one element and the relations it has), `relations` (one `relation` of one element), `measure` (one measure of one ' +
+      'element or a known set), `survey` (one measure over a whole selection, each element named, with the spread: use it for ' +
+      'a plural question; the spread is the finding), `element_profile` (every measure that applies to one element), ' +
+      '`distance` (axes, centroids or boxes of two elements: a centre distance, never a clear dimension), `clearance` (the ' +
+      'smallest surface-to-surface gap; one opening’s clear width is `measure` clearWidth), `storey_heights` (slab top to slab ' +
+      'top; the clear room height is `measure` clearHeight), `overhang`, `light_incidence` (the light prism over an ' +
+      'opening and the elements reaching into it, the host wall included), `fire` (OIB 2 geometry such as the escape level ' +
+      'height, never the building class), `envelope` (OIB 6 geometry; a declared U-value is repeated, none derived), ' +
+      '`sun_position` (azimuth and altitude at `when`; nothing about shading), `room_inventory` (rooms by a use guessed from ' +
+      'their names, always inferred), `view` (a storey plan cut at 1.2 m, returned as an image, about 6 s), `draw` (the same ' +
+      'plan as an SVG file for the person, about 5 s) and `shopping_list` (the model’s blind spots as a buildingSMART IDS 1.0 ' +
+      'file; offer it when several answers were undecidable). Every value carries its provenance, worded in the summary line: ' +
+      'declared („laut Modell …“), computed („gemessen: … (±Toleranz)“, the tolerance is part of the value) or inferred ' +
+      '(„vermutlich …“, for a person to confirm); quote that line. `decidable: false` is no error: report the gap in the export ' +
+      'and pass on `missing.remedy` verbatim. A computed value that contradicts a declared one is a contradiction: give both. ' +
+      'Quote numbers as returned, without rounding, converting or summing a declared quantity from its parts, and pass only ' +
+      'GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. `structuredContent` holds the ' +
+      'evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` ' +
+      '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and ' +
+      '`element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.',
     needsProject: true,
+    answersWithRecords: true,
   },
   {
     name: 'drawing-measure',
@@ -212,13 +225,28 @@ const ENTRIES = [
     domain: 'documents',
     summary: 'Read and measure a page of a project’s PDF drawing',
     description:
-      'Read and measure a page of a project’s PDF drawing from the file itself: `sheet` first (size, each region’s scale ' +
-      'and its state), then the `operation` the question needs. Places are shares of the page, 0 to 1, origin top left. ' +
-      'No number where a point ties to no linework, or where the region’s scale is neither calibrated by a person nor ' +
-      'corroborated by the sheet’s dimension figures; an estimated scale gives a length with a caveat, never a verdict ' +
-      'against `threshold_min` / `threshold_max`. State each number with its interval and provenance; never recompute one ' +
-      'or work one out from a printed scale.',
+      'Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the ' +
+      'file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, ' +
+      'origin top left, as a look’s `region`: look at the page first to see where things are, then pass points as [x, y]. ' +
+      '`sheet` first, once per page: size, format, whether it is a scan, each region’s scale with its state, the unit ' +
+      'convention. `figures`: printed figures in `region`, filtered by `query` or `kind`. `rooms`: the room stamps as printed. ' +
+      '`text_overlaps`: printed figures lying on top of each other, worst first. `scale_check`: whether the page’s dimension ' +
+      'figures corroborate the scale hinted for `region`. `clearance`: the clear width between two lines, `from` and `to` ' +
+      'placed near the two faces; with two lines in reach it returns the crossings and no number, and you call again with ' +
+      '`between`: [i, j]. `distance`: between two points, each moved to the line end or corner within reach. `path`, `area`: ' +
+      'along or inside `points`. `room`: the area of the room around `from`, from its walls, doors closed. `rooms_detected`: ' +
+      'every room of the page in one pass with outline, area and interval, its stamp, whether the printed area agrees, and the ' +
+      'total. `count`: how often one kind of symbol occurs in `region` (none: the page), named in `what`, pointed at with ' +
+      '`from`, or both; sure and unsure apart. `threshold_min` / `threshold_max` (m or m², from the requirement you looked up) ' +
+      'make the answer say met, not_met or undecidable. A scale is verified (a person calibrated it), estimated (the sheet’s ' +
+      'own figures corroborate a hinted scale) or uncalibrated: an estimated scale gives a length with a caveat and never a ' +
+      'verdict, an uncalibrated one no number. `snap: false` takes points as given. To keep a measurement, place it with ' +
+      'annotation-create (shape `line`, `path` or `polygon`) on the points answered. No number and undecidable are answers: ' +
+      'report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with ' +
+      'its interval and provenance. `structuredContent.read` holds the document, the page and the measured shape (points, ' +
+      'value, unit, basis, scale); `counts` the places a count found, as regions of the page.',
     needsProject: true,
+    answersWithRecords: true,
   },
   {
     name: 'dxf-measure',
@@ -226,14 +254,24 @@ const ENTRIES = [
     domain: 'documents',
     summary: 'Measure parcels, buildings, setbacks and layers in a project’s DXF drawing',
     description:
-      'Measure a project’s DXF drawing as a site, above all an Austrian cadastral extract (BEV Katastralmappe): parcel areas, ' +
-      'neighbours and shared boundary lengths, the buildings on a parcel with coverage, each building’s distance to each ' +
-      'boundary, and what remains buildable after the setbacks and limits you pass (from the zoning plan or building code; the ' +
-      'drawing holds none). For any other DXF: labels and what each layer holds. Start with `overview`. `document` is the file ' +
-      'name from files-list; name parcels as the drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not ' +
-      'binding: quote each answer’s accuracy note with its number. An undecidable answer is a finding about the file. Never ' +
-      'recompute, round or convert a returned number.',
+      'Measure a project’s DXF drawing as geometry, not as a picture, above all an Austrian cadastral extract (BEV ' +
+      'Katastralmappe). `overview` first, once per file: what the drawing is (cadastral map or not, KG, coordinate system, ' +
+      'unit), how many parcels and buildings, its layers. `parcels`: every parcel as a row (KG, cadastre, area, built-up area ' +
+      'and coverage, neighbours); `parcels` names some. `parcel` (with `parcel`): area, perimeter, enclosing rectangle, ' +
+      'boundary length per neighbour and to the edge of the extract, the buildings on it. `setbacks`: each building’s shortest ' +
+      'distance to each neighbour’s boundary. `buildable`: the parcel minus a band along each boundary (`setback_m` for every ' +
+      'side, `setbacks` per neighbour parcel in metres) and what `coverage_limit` (0.4 or 40) and `density_limit` (a ' +
+      'floor-area ratio such as 1.2) allow; pass these from the zoning plan or the building code (look them up first), the ' +
+      'drawing holds none. `distance`: the shortest distance between two things in `between` (parcel numbers or `building N`). ' +
+      '`texts`: labels containing `query`, with layer, position and parcel. `layers`: what each layer holds. `document` is the ' +
+      'file name as the project’s file listing shows it; empty means the document open on the canvas or the conversation’s subject; ' +
+      '`building_layers` names the layers of building outlines in a DXF that is not a cadastral map. Name parcels as the ' +
+      'drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not legally binding: quote each answer’s accuracy ' +
+      'note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. ' +
+      'Quote every number as returned, never recomputed, rounded or converted. `structuredContent.reads` names the file and ' +
+      'what was measured; `read.status` is `error` for an undecidable answer.',
     needsProject: true,
+    answersWithRecords: true,
   },
   {
     name: 'law-lookup',
@@ -389,6 +427,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
     ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
     ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
+    ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
   }
 }
 

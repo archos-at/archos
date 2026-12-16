@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from contextvars import Token
 from typing import Any
@@ -28,6 +30,18 @@ ACTION_STEP_PREFIX = "action:"
 
 
 _action_call: ContextVar[str | None] = ContextVar("action_call", default=None)
+
+_settled_rows: ContextVar[list[dict[str, Any]] | None] = ContextVar("settled_rows", default=None)
+
+
+@contextmanager
+def capturing_settled_rows() -> Iterator[list[dict[str, Any]]]:
+    rows: list[dict[str, Any]] = []
+    token = _settled_rows.set(rows)
+    try:
+        yield rows
+    finally:
+        _settled_rows.reset(token)
 
 
 def current_action_call() -> str | None:
@@ -71,6 +85,9 @@ class ActionRow:
         kept = {k: v for k, v in (counts or {}).items() if v is not None}
         if kept:
             self._fields["counts"] = kept
+        settled = _settled_rows.get()
+        if settled is not None:
+            settled.append(dict(self._fields))
         self._emit(started=False)
 
     def _release_call(self) -> None:

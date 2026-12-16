@@ -29,6 +29,7 @@ from nat.plugin_api import FunctionGroupBaseConfig
 from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
 
+from .client import ModelContent
 from .presenters import presenter_for
 from .register import IDEMPOTENCY_KEY
 from .register import idempotency_key
@@ -116,6 +117,10 @@ _STEPS = {
 
 _PHRASED_AS_A_SEARCH = {LAW_LOOKUP_OPERATION: LEGAL_DATABASE}
 
+MEASURE_STEP = "measure"
+
+_MEASURED_IN = {"ifc-measure": "ifc", "dxf-measure": "documents", "drawing-measure": "documents"}
+
 
 def _member(operation: PinnedOperation) -> Member:
     status: str | None
@@ -125,6 +130,9 @@ def _member(operation: PinnedOperation) -> Member:
     corpus = _PHRASED_AS_A_SEARCH.get(operation.name)
     if corpus is not None:
         status, step = None, corpus
+    measured = _MEASURED_IN.get(operation.name)
+    if measured is not None:
+        status, step, corpus = None, MEASURE_STEP, measured
     return Member(
         name=operation.tool,
         status=status,
@@ -182,15 +190,15 @@ def model_description(operation: PinnedOperation) -> str:
     return presenter_for(operation.name).description or operation.description
 
 
-def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitable[str]]:
+def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitable[ModelContent]]:
     shape = presenter_for(operation.name).schema
     schema = operation.model_schema()
     model = model_of(operation.tool, shape(schema) if shape else schema)
 
-    async def call(value: BaseModel) -> str:
+    async def call(value: BaseModel) -> ModelContent:
         return await run_call(*operation.door_call(operation_input(operation, value)))
 
-    call.__annotations__ = {"value": model, "return": str}
+    call.__annotations__ = {"value": model, "return": ModelContent}
     return call
 
 

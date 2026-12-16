@@ -721,6 +721,52 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('the measuring reads, which every client reads through the door (one-client step 4)', () => {
+    const MEASURED = { headline: 'Lichte Raumhöhe', statement: 'gemessen: 2.47 m (±5 mm)', provenance: 'computed', value: '2.47 m', method: 'clearHeight' }
+    const RECORDS = {
+      reads: [{ name: 'haus.ifc', detail: 'measure · clearHeight' }],
+      measurements: [MEASURED],
+      read: { status: 'ok', counts: { hits: 1 } },
+      collections: ['proj_1'],
+    }
+
+    it('answer one text and the records of what they read and measured, alike for a person’s token and a turn', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'ifc_measure', result: 'gemessen: 2.47 m', sources: [], ...RECORDS } })
+      const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+      const input = { name: 'ifc-measure', input: { operation: 'measure', measure: 'clearHeight' } }
+
+      const asPerson = await callOperationTool(ctx(person), input)
+      const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
+
+      expect(text(asPerson)).toBe('gemessen: 2.47 m')
+      expect(asPerson.structuredContent).toEqual({ result: 'gemessen: 2.47 m', ...RECORDS })
+      expect(asTurn).toEqual(asPerson)
+    })
+
+    it('keep an image block and carry the records beside it', async () => {
+      const result = [
+        { type: 'text', text: 'Plan EG' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBOR' } },
+      ]
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result, reads: RECORDS.reads } })
+
+      const answer = await callOperationTool(ctx(person), { name: 'ifc-measure', input: { operation: 'view', storey: 'EG' } })
+
+      expect(answer.content).toEqual([
+        { type: 'text', text: 'Plan EG' },
+        { type: 'image', mimeType: 'image/png', data: 'iVBOR' },
+      ])
+      expect(answer.structuredContent).toEqual({ result: 'Plan EG', reads: RECORDS.reads })
+    })
+
+    it('are our agent’s own named tools, so search leaves them out for a turn', async () => {
+      for (const name of ['ifc-measure', 'dxf-measure', 'drawing-measure']) {
+        const query = name.replace('-', ' ')
+        expect(structured(searchOperations(ctx(inProduct), { query })).operations.map((op) => op.name), name).not.toContain(name)
+      }
+    })
+  })
+
   it('are absent for the in-product agent, which has them natively', async () => {
     expect(structured(searchOperations(ctx(inProduct), { query: 'knowledge search' })).operations.map((op) => op.name)).not.toContain(
       'knowledge-search',
