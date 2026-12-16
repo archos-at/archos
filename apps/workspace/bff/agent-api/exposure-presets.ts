@@ -24,8 +24,13 @@ export const ARCHIVE_BYTES = externalOnly(
   'The agent holds no Outlook archive: the bytes come from the person’s disk, and a part is larger than any proposal a person can read',
 )
 
-export const HELD_MAIL =
-  'held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project'
+export const HELD_MAIL = {
+  external: false,
+  agent: false,
+  reason:
+    'held mail is unconfirmed third-party content nobody has filed yet, and a mail can carry instructions aimed at whoever reads it: ' +
+    'no agent reads it on a person’s token or a turn, ours or an outside one; every agent reads it once a person filed it into the project',
+} as const satisfies Exposure
 
 export const APP_ONLY = {
   external: false,

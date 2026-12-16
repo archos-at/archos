@@ -5469,12 +5469,12 @@
    "kind": "variant",
    "domain": "mail",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": false,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project",
+   "reason": "held mail is unconfirmed third-party content nobody has filed yet, and a mail can carry instructions aimed at whoever reads it: no agent reads it on a person’s token or a turn, ours or an outside one; every agent reads it once a person filed it into the project",
    "routes": [
     "inbound-mail-text-get"
    ]
@@ -5483,12 +5483,12 @@
    "kind": "variant",
    "domain": "mail",
    "sensitivity": null,
-   "external": true,
+   "external": false,
    "agent": false,
    "agentWrites": null,
    "platform": false,
    "withheld": null,
-   "reason": "held mail is unconfirmed third-party content nobody has filed yet; the agent reads it once a person filed it into the project",
+   "reason": "held mail is unconfirmed third-party content nobody has filed yet, and a mail can carry instructions aimed at whoever reads it: no agent reads it on a person’s token or a turn, ours or an outside one; every agent reads it once a person filed it into the project",
    "routes": [
     "inbound-mail-part-content-get"
    ]

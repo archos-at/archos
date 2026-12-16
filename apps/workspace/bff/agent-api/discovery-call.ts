@@ -26,6 +26,7 @@ import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
 import { doorNameOf, findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
+import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
 import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
 import { audienceOf } from './exposure'
@@ -217,6 +218,10 @@ async function proposeCall(
   record: (status: number) => void,
   called: string,
 ): Promise<CallToolResult> {
+  if (!takeProposal(ctx.proposals ?? ctx.principal.runProposals)) {
+    record(429)
+    return problemFailure(RUN_PROPOSALS_SPENT, 429, 'RUN_PROPOSALS_SPENT')
+  }
   try {
     const parsed = validateOperationInput(op, input)
     const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })

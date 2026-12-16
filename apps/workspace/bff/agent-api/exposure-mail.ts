@@ -15,7 +15,7 @@ export const MAIL_EXPOSURE = {
     'evidence',
     'the original message as received, kept as proof of what was sent; no model reads it, a person downloads it in the app',
   ),
-  'mail-get#held-part': externalOnly(HELD_MAIL),
+  'mail-get#held-part': HELD_MAIL,
   'inbound-mail-change#report': {
     external: false,
     agent: false,
@@ -23,7 +23,7 @@ export const MAIL_EXPOSURE = {
       'warns colleagues in their inbox that a mail is fraud; only a person who read the mail makes that call, never an agent or an outside one a mail could steer',
   },
   'inbound-mail-change#restore': OFFERED,
-  'mail-get#held-text': externalOnly(HELD_MAIL),
+  'mail-get#held-text': HELD_MAIL,
   'mail-thread-change#import-cancel': OFFERED,
   'mail-thread-change#import-complete': ARCHIVE_BYTES,
   'mail-get#import': OFFERED,

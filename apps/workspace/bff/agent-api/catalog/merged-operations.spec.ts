@@ -531,8 +531,9 @@ describe('office operations', () => {
     })
 
     it('serves each caller only the variants its rows offer it', () => {
-      expect(routedFor(outside, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('inbound-mail-text-get')
+      expect(routedFor(outside, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
       expect(routedFor(inProduct, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
+      expect(routedFor(outside, normSort, { act: 'settle', body: {} })).toBe('base-knowledge-settle')
       expect(routedFor(outside, mailGet, { view: 'held-original', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
       expect(routedFor(inProduct, normSort, { act: 'settle', body: {} })).toBe('refused')
       expect(routedFor(inProduct, normSort, { act: 'recognize', body: {} })).toBe('base-knowledge-recognize')
