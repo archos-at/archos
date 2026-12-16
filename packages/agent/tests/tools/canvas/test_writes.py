@@ -18,7 +18,6 @@ from agent_testing.canvas import answering
 from agent.common import bff_http
 from agent.common.focus_file import set_turn_intent
 from agent.tools.canvas import client as canvas_client
-from agent.tools.canvas.writes import CREATE_DESCRIPTION
 from agent.tools.canvas.writes import create_schema
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
@@ -328,22 +327,6 @@ class TestWhatTheModelSees:
         body = shaped["properties"]["body"]
         assert "viewpoint" not in body["properties"] and "elements" in body["properties"]
         assert body["required"] == ["body"] and "Dokument or Fassung" in body["properties"]["body"]["description"]
-
-    def test_the_description_names_only_fields_the_model_can_send(self) -> None:
-        import re
-
-        from agent.tools.workspace.pinned import PINNED
-
-        operation = next(operation for operation in PINNED if operation.name == "annotation-create")
-        shaped = create_schema(operation.model_schema())
-        fields = shaped["properties"]["body"]["properties"]
-        sendable = set(fields) | set(fields["shape"]["enum"])
-        named = set(re.findall(r"`([a-zA-Z]+)`", CREATE_DESCRIPTION))
-        text = json.dumps(shaped) + CREATE_DESCRIPTION
-
-        assert named <= sendable, named - sendable
-        assert not re.search(r"versionId|findingGroupId|mentions|viewpoint|camera|refused from anyone", text)
-        assert "applies at once" in CREATE_DESCRIPTION and ":place" in CREATE_DESCRIPTION
 
 
 def test_the_bff_envelope_is_read_into_the_reason() -> None:

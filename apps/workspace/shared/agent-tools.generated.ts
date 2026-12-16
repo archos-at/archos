@@ -2,13 +2,8 @@
 
 /** The step kind (`thinking.stepName.<kind>`) of each tool the agent binds, by the basename the turn records: `declare(ToolDeclaration(...))` beside each tool (`packages/agent/src/agent/common/tool_declaration.py`). */
 export const TOOL_STEP_KINDS: Readonly<Record<string, string>> = {
-  "annotation_create": "annotations",
   "annotation_list": "annotations",
-  "bim_model_query": "model",
   "call_operation": "workspace",
-  "conversation_draft_file": "filing",
-  "cross_project_brief": "otherProjects",
-  "cross_project_search": "otherProjects",
   "edit_file": "draft",
   "list_files": "documents",
   "ls": "draft",

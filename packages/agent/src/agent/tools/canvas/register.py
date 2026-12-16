@@ -48,13 +48,14 @@ DESCRIPTIONS = {
         "or „das“ is not settled by the focus region. `page`, `x`, `y` move your pointer there (optional `label`, at "
         "most 80 characters); `w`, `h` and a `label` add a frame, placed after `look`. Both show to colleagues in the "
         "document until your answer ends; for the asker write `:place[A]{page= x= y=}` in the answer, and a "
-        "lasting mark is annotation_create. Coordinates: shares of the page as shown, 0 to 1, from the top left. "
+        "lasting mark is `annotation-create` through call_operation. "
+        "Coordinates: shares of the page as shown, 0 to 1, from the top left. "
         f"{_DOCUMENT}"
     ),
     "annotation_list": (
         "Lists a document's annotations (Anmerkungen): number, page and place, kind, status, text, basis, "
         "assignee, due date, replies; open and proposed first, beyond 100 only a count. Read it before a protocol "
-        "and before annotation_create, so nothing is marked twice, and before acting on one with call_operation "
+        "and before `annotation-create`, so nothing is marked twice, and before acting on one with call_operation "
         "(`params.annotationId`: number or id; `params.id`: the document, or leave it out). These apply at once, "
         "so make only the change asked for: `issue-comment-change` `act: add` answers in its thread (`body.body` "
         "short, readable alone, no source marks; asked whether an earlier Fassung's marks are fixed, one reply per "

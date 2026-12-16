@@ -260,7 +260,7 @@ const EDITS_A_DRAWING: readonly string[] = [
 ]
 
 const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
-  ['andere Projekte des Büros', 'project-list'],
+  ['andere Projekte des Büros', 'cross-project-search'],
 ]
 
 describe('search-operations for every value an agent can reach', () => {

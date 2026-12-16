@@ -13,13 +13,9 @@ from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.grounding_text import parse_knowledge_layer
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
-from agent.common import data_source_registry
+from agent.common import door_operations
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
-from agent.common.tool_declaration import Member
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.core import retrieval_attempts
 from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import admit_tool_results
@@ -472,36 +468,13 @@ class TestWhatLangfuseSees:
 
 
 class TestTheSourceRegistries:
-    @pytest.fixture
-    def declarations(self, monkeypatch) -> None:
-        cited = Member(
-            name="cross_project_search",
-            status=None,
-            step=None,
-            writes_project_state=False,
-            scripts=Scripts.IN_THE_RUN,
-            evidence=presenter.LOOKUP_EVIDENCE,
-        )
-        plain = Member(
-            name="project_list", status=None, step=None, writes_project_state=False, scripts=Scripts.IN_THE_RUN
-        )
-        group = next(d for d in data_source_registry.declared_tools() if d.name == "ops")
-        ops = ToolDeclaration(**{**group.__dict__, "members": (cited, plain)})
-        rest = tuple(d for d in data_source_registry.declared_tools() if d.name != "ops")
-        monkeypatch.setattr(data_source_registry, "declared_tools", lambda: (*rest, ops))
-        monkeypatch.setattr(retrieval_attempts, "declared_tools", lambda: (*rest, ops))
-        retrieval_attempts.record_tools.cache_clear()
-        yield
-        retrieval_attempts.record_tools.cache_clear()
+    def test_a_door_search_of_other_projects_is_a_source_of_the_knowledge_layer_and_records_what_it_found(self) -> None:
+        args = {"name": "cross-project-search", "input": {"body": {"query": "Traufe"}}}
 
-    def test_a_pinned_lookup_is_a_source_of_the_knowledge_layer_and_records_what_it_found(self, declarations) -> None:
-        entries = [{"id": "knowledge_layer", "tools": []}, {"id": "web_search"}, {"id": "ris"}]
-        sources = data_source_registry.with_declared_tools(entries)
-        knowledge = next(entry for entry in sources if entry["id"] == "knowledge_layer")
-
-        assert TOOL in knowledge["tools"]
-        assert "ops__project_list" not in knowledge["tools"]
-        assert TOOL in retrieval_attempts.record_tools()
+        assert door_operations.source_of_call("call_operation", args) == door_operations.KNOWLEDGE_SOURCE
+        assert door_operations.handle_of("call_operation", args) == TOOL
+        assert door_operations.handle_of("call_operation", {"name": "project-list"}) != TOOL
+        assert door_operations.member_named(TOOL).evidence.records
 
     def test_every_lookup_presenter_names_the_same_evidence(self) -> None:
         for operation in OPS.values():

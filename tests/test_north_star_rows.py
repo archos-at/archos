@@ -32,16 +32,6 @@ DRAWINGS = {d["file_name"] for d in drawings.load_spec()["drawings"]}
 SCHEMA = {tool["name"]: tool for tool in json.loads(files_eval.TOOL_SCHEMA.read_text(encoding="utf-8"))["tools"]}
 
 
-def _pinned_tools() -> dict[str, dict]:
-    from agent.tools.workspace.pinned import PINNED
-
-    return {operation.tool: {"inputSchema": operation.input_schema} for operation in PINNED}
-
-
-PINNED_TOOLS = _pinned_tools()
-SCHEMA.update(PINNED_TOOLS)
-
-
 def _canvas_members() -> set[str]:
     source = (REPO_ROOT / "packages/agent/src/agent/tools/canvas/register.py").read_text(encoding="utf-8")
     block = source.split("DESCRIPTIONS = {", 1)[1].split("\n}\n", 1)[0]
@@ -56,9 +46,7 @@ def _file_change_operations() -> set[str]:
 
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}
 ALIASED = {"read_passage"}
-TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *PINNED_TOOLS, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {
-    "canvas"
-}
+TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *SCHEMA, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {"canvas"}
 
 
 def _tool_items(row: dict) -> list:

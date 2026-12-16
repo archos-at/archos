@@ -59,14 +59,14 @@ export const SURFACE_CAPABILITIES = {
   },
   propose: {
     summary: 'Propose marks a person takes over or dismisses',
-    tool: 'annotation_create',
+    tool: 'call_operation',
     operations: ['annotation-create'],
     canvas: { component: `${REVIEW}/mark-row.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },
   },
   createMark: {
     summary: 'Set a mark open, in the person’s name, when they asked for exactly that mark',
-    tool: 'annotation_create',
+    tool: 'call_operation',
     operations: ['annotation-create'],
     canvas: { component: `${REVIEW}/composer.tsx` },
     chat: { card: 'canvas_activity', component: ACTIVITY_CARD },

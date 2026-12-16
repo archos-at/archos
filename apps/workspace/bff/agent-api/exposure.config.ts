@@ -54,7 +54,7 @@ export interface Needs {
 export interface Exposure {
   readonly office?: false
   readonly needs?: Needs
-  readonly shortcut?: NativeTool | 'tool'
+  readonly shortcut?: NativeTool
   readonly agentWrites?: AgentWrites
   readonly platform?: true
   readonly app?: true
@@ -107,9 +107,9 @@ export const EXPOSURE = {
   'project-update#name': OFFERED,
   'project-update#restore': OFFERED,
   'project-list#same-address': OFFERED,
-  'project-get#brief': { shortcut: 'tool', reason: CROSS_PROJECT },
+  'project-get#brief': { reason: CROSS_PROJECT },
   'project-list#other-projects': { reason: CROSS_PROJECT },
-  'cross-project-search': { shortcut: 'tool', reason: CROSS_PROJECT },
+  'cross-project-search': { reason: CROSS_PROJECT },
   'project-update#status': OFFERED,
   'project-update#summary': OFFERED,
   'organization-settings-get#project-upload-screening': withheld('product-config', 'a project’s upload screening override; how the agent treats uploads, set by a person'),
@@ -210,7 +210,7 @@ export const EXPOSURE = {
   ...BASE_KNOWLEDGE_EXPOSURE,
 
   'issue-import#list': { agentWrites: 'direct', reason: CANVAS },
-  'annotation-create': { shortcut: 'tool', agentWrites: 'direct', reason: CANVAS },
+  'annotation-create': { agentWrites: 'direct', reason: CANVAS },
   'issue-change#delete': { agentWrites: 'direct', reason: CANVAS },
   'issue-get#one': OFFERED,
   'issue-get#list': OFFERED,
@@ -321,7 +321,6 @@ export const EXPOSURE = {
   'conversation-message-change#draft-delete': OFFERED,
   'conversation-get#draft-bytes': OFFERED,
   'conversation-message-change#draft-file': {
-    shortcut: 'tool',
     agentWrites: 'direct',
     reason:
       'The agent already files a draft straight into the project through its internal route when the person asks, marked as made by it; its filing is not a proposal the person accepts, so the door keeps that behaviour',
@@ -440,10 +439,7 @@ export const EXPOSURE = {
   'issue-file-get#bcf': OFFERED,
   'issue-import#bcf': OFFERED,
   'bim-model-get#list': OFFERED,
-  'bim-model-query': {
-    shortcut: 'tool',
-    reason: 'The agent counts and reads the model as a named tool, so the answer carries its provenance and says what the export cannot answer',
-  },
+  'bim-model-query': { reason: DOOR_READ },
   'bim-model-get#source': OFFERED,
   'document-upload#diagram': OFFERED,
 

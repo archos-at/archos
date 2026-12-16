@@ -17,8 +17,8 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 AGENT_DIR = Path(__file__).parent
 PROMPTS_DIR = AGENT_DIR / "prompts"
 
-MARK_TOOL = "annotation_create"
-MODEL_QUERY_TOOL = "bim_model_query"
+MARK_OPERATION = "annotation-create"
+MODEL_QUERY_OPERATION = "bim-model-query"
 CANVAS_TOOL = "presence"
 DOOR_TOOL = "call_operation"
 CHANGE_OPERATION = "issue-change"
@@ -71,8 +71,8 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
         lines.append(
             f"A spot you show the person goes in the answer as `:place`; `{CANVAS_TOOL}` only points the others in "
             "the document at it while you answer. You propose findings with "
-            f"`{MARK_TOOL}` as Anmerkungen, the spot read off what you saw. What the person explicitly asks for, "
-            f"you do in their name: `{MARK_TOOL}` with `proposed` false, or `{DOOR_TOOL}` with "
+            f"`{DOOR_TOOL}` `{MARK_OPERATION}` as Anmerkungen, the spot read off what you saw. What the person "
+            f"explicitly asks for, you do in their name: `{MARK_OPERATION}` with `proposed` false, or "
             f"`{CHANGE_OPERATION}` `act: update` or `act: delete`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
@@ -116,12 +116,12 @@ def focus_element_block(state: Any, tool_names: Sequence[str]) -> str | None:
         f"The person selected one element {model}: {what}{where}, GlobalId `{element.global_id}`. „Hier“, „das“, "
         "„dieses Bauteil“ and a question with no object mean this element.",
     ]
-    if MODEL_QUERY_TOOL in tool_names:
+    if DOOR_TOOL in tool_names:
         lines.append(
-            f'Read it with `{MODEL_QUERY_TOOL}` (`body: {{"op": "element", "globalId": "{element.global_id}"}}`'
+            f"Read it with `{DOOR_TOOL}` `{MODEL_QUERY_OPERATION}` "
+            f'(`body: {{"op": "element", "globalId": "{element.global_id}"}}`'
             + (f', `params: {{"modelId": "{file_name}"}}`' if file_name else "")
-            + ") before you answer about it"
-            + ("; `ifc-measure` takes the same id as `global_id`." if DOOR_TOOL in tool_names else ".")
+            + ") before you answer about it; `ifc-measure` takes the same id as `global_id`."
         )
     else:
         lines.append("You cannot read the model in this conversation: answer from what you have and say so.")

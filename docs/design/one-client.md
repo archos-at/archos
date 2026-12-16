@@ -86,12 +86,12 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 11 | `confirmation.ts:135-136` `refusalWithoutThePerson` | only `external_agent` is refused with a link | `confirm` none on a `person` credential; a turn's `card` is its yes |
 | 12 | `discovery-call.ts:48-55` `turnOf` | agent-kind actor with a conversation | `turn` |
 | 13 | `discovery-call.ts:72-79` backend call | agent-kind actor forwards its signed turn; the door label picks `kind`; `audienceOf` picks the answer text | `turn` forwards; `credential` picks the kind; the answer argument goes (row 27) |
-| 14 | `discovery-call.ts:95-98` `pinnedToolRefusal` | the `agent` audience is refused a pinned operation by name | goes in step 5: our agent's client keeps its own tool list; the door refuses nobody |
+| 14 | `discovery-call.ts:95-98` `pinnedToolRefusal` | the `agent` audience is refused a pinned operation by name | done (step 5): no operation is a named tool of our agent, and the door refuses nobody |
 | 15 | `discovery-call.ts:100-102` native refusal | agent-kind actor told to use its native tool | goes with the native copies (step 4) |
 | 16 | `discovery-call.ts:200-201`, `discovery-results.ts:59-64`, `:133-139` `presented` | the `agent` audience keeps `structuredContent` past the 40,000-character text cap | one rule for every client ([Answers](#answers)), measured first (risk 4) |
 | 17 | `discovery-call.ts:204-208` `isOthersWorkRefusal` | agent-kind actor turns a `not-agent-own` 403 into a proposal | `confirm: 'card'` |
 | 18 | `discovery-call.ts:250-252` | the `agent` audience's write passes the write gate; others the read gate | any write on a call with a `turn` passes the write gate |
-| 19 | `discovery-search.ts:31-32` | the `agent` audience does not find pinned operations | goes in step 5, with row 14 |
+| 19 | `discovery-search.ts:31-32` | the `agent` audience does not find pinned operations | done (step 5), with row 14 |
 | 20 | `discovery-meta-tools.ts:45-67` `metaToolsFor` | `inProduct` picks the writes paragraph, the search text and the flat-arguments note | the writes paragraph from `confirm`; the flat-arguments note from whether backend operations are visible; the native-tools sentence goes with step 4 |
 | 21 | `app-host.ts:19-20` `offersAppViews` | `external` audience on the office door | `appHost` on a `person` credential: a claimed app host must not turn a turn's press into a person's yes |
 | 22 | `mcp-apps.ts:90`, `:108` | `audienceOf` for the app tools | as row 21 |
@@ -269,10 +269,10 @@ for `script-run` and `execute` alike: `execute` sends what is left in
 4. **Backend reads through the door.** `law_lookup` first, with structured
    sources, the hop measured on dev and the golden run before and after. Then
    the other native copies, `knowledge_search` last.
-   **`law_lookup` is built.** The exposure row says `shortcut: 'tool'`, so our
-   agent's client binds `law-lookup` as the pinned tool `ops__law_lookup`, which
-   the model sees as `law_lookup`, the name, step (`ris`) and activity row
-   (`law`) it had. Its presenter (`knowledge/law_lookup/door.py`) reads the
+   **`law_lookup` is built.** The exposure row said `shortcut: 'tool'`, so our
+   agent's client bound `law-lookup` as the pinned tool `ops__law_lookup`, which
+   the model saw as `law_lookup`, with the name, step (`ris`) and activity row
+   (`law`) it had; it now calls the operation through `call_operation`. Its presenter (`knowledge/law_lookup/door.py`) reads the
    answer's `sources` back into the grounding block the citation pipeline
    reads, so citations, the sources step and code mode work as with the native
    tool. The native `law_lookup` is only the engine `/v1/internal/tools/law_lookup`
@@ -366,8 +366,15 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    - **Every passage, as before.** Natively the model read every ranked hit's
      passage (16 by default); the door shows 6 unless asked, so our client sends
      `excerpts: 50` unless the model asks for a number itself.
-5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
-   and descriptions do their job.
+5. **The shortcuts retire** (rows 14, 15, 19). **Done for `shortcut: 'tool'`:** the
+   last five rows (`annotation-create`, `project-get` `view: brief`,
+   `cross-project-search`, `conversation-message-change` `act: draft-file`,
+   `bim-model-query`) are reached through `call_operation` like every agent.
+   `common/door_operations.py` holds their status, step, source and write flag
+   (`annotation-create` and `act: draft-file` count as project-state writes for
+   steering), the `ops` function group and `workspace/pinned.py` are gone, and the
+   memory judge is configured on the `workspace` group. Only the two `native:`
+   rows (`passage-read`, `files-list`) keep a shortcut, with row 15.
 
 ## Risks to our agent's answers
 

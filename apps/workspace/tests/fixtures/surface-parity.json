@@ -1,5 +1,5 @@
 {
- "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `annotation_create`, `look`).",
+ "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `call_operation`, `look`).",
  "capabilities": {
   "look": {
    "summary": "Look at a page or a box on it, then answer from what was seen",
@@ -59,7 +59,7 @@
   },
   "propose": {
    "summary": "Propose marks a person takes over or dismisses",
-   "tool": "annotation_create",
+   "tool": "call_operation",
    "annotationOp": null,
    "operations": [
     "annotation-create"
@@ -79,7 +79,7 @@
   },
   "createMark": {
    "summary": "Set a mark open, in the person’s name, when they asked for exactly that mark",
-   "tool": "annotation_create",
+   "tool": "call_operation",
    "annotationOp": null,
    "operations": [
     "annotation-create"

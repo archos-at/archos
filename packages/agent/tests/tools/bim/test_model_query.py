@@ -418,57 +418,6 @@ class TestThroughTheDoor:
         assert "kein IFC-Modell hinterlegt" in text
 
 
-class TestAsAPinnedTool:
-    ENTRY = {
-        "name": "bim-model-query",
-        "tool": "bim_model_query",
-        "title": "Ask a structured question of a BIM model",
-        "description": "Exact facts about one model.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "params": {
-                    "type": "object",
-                    "properties": {"modelId": {"type": "string"}},
-                    "required": ["modelId"],
-                    "additionalProperties": False,
-                },
-                "body": {
-                    "type": "object",
-                    "properties": {"op": {"type": "string"}, "limit": {"type": "integer"}},
-                    "required": ["op"],
-                },
-            },
-            "required": ["params", "body"],
-            "additionalProperties": False,
-        },
-        "annotations": {"readOnlyHint": True},
-        "agentWrites": None,
-        "feature": None,
-    }
-
-    def test_the_model_may_leave_the_model_out_for_the_projects_own(self) -> None:
-        from agent.tools.workspace import pinned
-
-        call = pinned.pinned_function(pinned._operation(self.ENTRY))
-        arguments = call.__annotations__["value"]
-
-        assert arguments.model_validate({"body": {"op": "overview"}}).model_dump(exclude_none=True) == {
-            "body": {"op": "overview"}
-        }
-        assert arguments.model_validate({"params": {"modelId": "Haus-A"}, "body": {"op": "overview"}})
-
-    def test_the_body_stays_required(self) -> None:
-        from pydantic import ValidationError
-
-        from agent.tools.workspace import pinned
-
-        call = pinned.pinned_function(pinned._operation(self.ENTRY))
-
-        with pytest.raises(ValidationError):
-            call.__annotations__["value"].model_validate({"params": {"modelId": "Haus-A"}})
-
-
 def test_the_ops_reach_the_model_as_one_object_with_an_op_enum() -> None:
     from agent.tools.bim.model_query import one_object
 

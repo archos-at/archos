@@ -30,14 +30,8 @@ def test_every_canvas_tool_has_a_parity_entry(capabilities: dict[str, dict]) -> 
     assert missing == [], f"add an entry to parity.config.ts for: {missing}"
 
 
-def _pinned_tools() -> set[str]:
-    from agent.tools.workspace.pinned import PINNED
-
-    return {operation.tool for operation in PINNED}
-
-
 def test_every_entry_tool_is_one_agent_has(capabilities: dict[str, dict]) -> None:
-    bound = chat_tool_names() | _pinned_tools() | HANDLES
+    bound = chat_tool_names() | HANDLES
     unknown = sorted({e["tool"] for e in capabilities.values() if e["tool"]} - bound)
     assert unknown == [], f"not bound to the chat agent in the config: {unknown}"
 

@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 
 from agent.common import data_sources
-from agent.common.door_operations import DOOR_READS
+from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.door_operations import as_handled
 from agent.common.door_operations import handle_of
 from agent.common.door_operations import operation_of
@@ -24,13 +24,22 @@ def test_an_operation_inside_a_door_call_resolves_to_the_handle_the_registries_k
     assert operation_of("workspace__call_operation", _door("law-lookup")["args"]) == "law-lookup"
     assert handle_of("call_operation", _door("law-lookup")["args"]) == "law_lookup"
     assert handle_of("call_operation", _door("project-get")["args"]) == "call_operation"
-    assert {member.name for member in DOOR_READS.values()} == {
+    assert {member.name for member in DOOR_OPERATIONS.values()} == {
         "knowledge_search",
         "law_lookup",
         "look",
         "ifc_measure",
         "dxf_measure",
         "drawing_measure",
+        "bim_model_query",
+        "cross_project_search",
+        "cross_project_brief",
+        "annotation_create",
+        "conversation_draft_file",
+    }
+    assert {operation for operation, member in DOOR_OPERATIONS.items() if member.writes_project_state} == {
+        "annotation-create",
+        "conversation-draft-file",
     }
 
 
@@ -91,8 +100,8 @@ def test_retrieval_attempts_resolve_a_door_message_by_its_operation() -> None:
     assert not _source_lookup_attempted(_round("document-look", document="a.pdf"))
 
 
-@pytest.mark.parametrize("operation", sorted(DOOR_READS))
+@pytest.mark.parametrize("operation", sorted(DOOR_OPERATIONS))
 def test_every_door_read_keeps_its_status_step_and_corpus(operation: str) -> None:
-    member = DOOR_READS[operation]
+    member = DOOR_OPERATIONS[operation]
     assert member.step is not None
     assert (member.corpus is None) or (member.status is None)

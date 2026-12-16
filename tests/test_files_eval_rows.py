@@ -252,7 +252,7 @@ class TestTheArms:
 
         loaded = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
         assert "knowledge_search" in loaded["functions"] and "shallow_research_agent" in loaded["functions"]
-        assert loaded["function_groups"][files_eval.PINNED_GROUP]["exclude"] == []
+        assert loaded["function_groups"][files_eval.DOOR_GROUP].get("withheld_operations", []) == []
 
 
 class TestWhatTheCommitCanDo:

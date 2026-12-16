@@ -60,8 +60,8 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
     ? 'Finds workspace operations by plain words: projects and members, folders, document versions and review, the ' +
       'inbox and mail, tasks, conversations, skills, BIM checks and model lists, the office\'s base knowledge, the ' +
       'organization. Answers names, one line each, marked reads, writes or destroys; a clear match brings its ' +
-      'description and input schema as `match`. Run one with call-operation. Reading, searching and measuring ' +
-      'documents, laws and models is your own tools\' work; an operation that duplicates one is refused with that ' +
+      'description and input schema as `match`. Run one with call-operation. Reading a ' +
+      'document\'s text and listing files is your own tools\' work; an operation that duplicates one is refused with that ' +
       'tool\'s name.'
     : `Find what can be done in ${scope.area} by plain words, ranked over each operation's name, summary and description. Start here. Answers ` +
       'operation names with one line each and whether each reads, writes or destroys; when one clearly matches, its ' +

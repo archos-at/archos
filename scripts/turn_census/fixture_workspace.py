@@ -16,12 +16,6 @@ VOCABULARY = ROOT / "apps" / "workspace" / "bff" / "text" / "operation-search-vo
 
 DEFAULT_SEARCH_LIMIT = 10
 MAX_SEARCH_LIMIT = 50
-PINNED = frozenset(
-    tool["name"]
-    for tool in json.loads(
-        (ROOT / "packages/agent/src/agent/tools/workspace/pinned_tools.json").read_text(encoding="utf-8")
-    )["tools"]
-)
 MAX_SEARCH_QUERY_LENGTH = 200
 PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
@@ -246,8 +240,7 @@ class FixtureWorkspace:
 
     def rank(self, query: str, domain: str | None = None) -> list[dict[str, Any]]:
         query = query[:MAX_SEARCH_QUERY_LENGTH]
-        searched = [op for op in self.operations if op["name"] not in PINNED]
-        score = _scorer(query, self.vocabulary.groups(query), searched)
+        score = _scorer(query, self.vocabulary.groups(query), self.operations)
         hits = [
             {
                 "name": op["name"],
@@ -258,7 +251,7 @@ class FixtureWorkspace:
                 **_destructive_when(op),
                 "score": score(op),
             }
-            for op in searched
+            for op in self.operations
             if not domain or domain in _domains(op)
         ]
         groups = self.vocabulary.groups(query)

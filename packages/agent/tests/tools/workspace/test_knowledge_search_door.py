@@ -9,7 +9,7 @@ from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import bff_http
 from agent.common.action_rows import capturing_settled_rows
 from agent.common.action_rows import recording_literal_searches
-from agent.common.door_operations import DOOR_READS
+from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
@@ -155,7 +155,7 @@ async def test_a_turn_that_may_not_read_licensed_text_files_none(door) -> None:
 
 
 def test_the_person_sees_a_knowledge_search_as_before() -> None:
-    member = DOOR_READS["knowledge-search"]
+    member = DOOR_OPERATIONS["knowledge-search"]
 
     assert declared_tool("knowledge_search") is None and declared_member("knowledge_search") is None
     assert member is not None and (member.status, member.step) == (None, "corpus")

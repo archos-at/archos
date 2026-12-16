@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
 import { EXPOSURE } from './exposure.config'
-import { pinnedToolName } from './exposure'
-import { routeNamesOfRow } from './catalog/merged-routes'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
@@ -53,9 +51,8 @@ const OWED_AT_MOST = 0
 
 function nativeTools(): Set<string> {
   const tools = new Set<string>()
-  for (const [name, exposure] of Object.entries(EXPOSURE)) {
+  for (const exposure of Object.values(EXPOSURE)) {
     const agent = (exposure as { shortcut?: unknown }).shortcut
-    if (agent === 'tool') for (const route of routeNamesOfRow(name)) tools.add(pinnedToolName(route))
     if (typeof agent === 'string' && agent.startsWith('native:')) {
       tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
     }
@@ -71,7 +68,7 @@ describe('nothing for the agent alone', () => {
     )
     expect(
       unexplained,
-      'pin its operation (shortcut: \'tool\'), bind it (shortcut: native:<tool>) or list it in AGENT_ONLY'
+      'read its operation through call_operation, bind it (shortcut: native:<tool>) or list it in AGENT_ONLY'
     ).toEqual([])
   })
 

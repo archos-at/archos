@@ -105,7 +105,7 @@ TOOL_DESCRIPTION = (
     "the requirement you looked up; the answer then says met, not_met or undecidable. A scale is verified (a "
     "person calibrated it), estimated (the file hints at it and the sheet's own figures agree) or uncalibrated. "
     "An estimated scale gives a length with a caveat and never a verdict; an uncalibrated one gives no number. "
-    "`snap` false takes points as given. To keep a measurement, place it with annotation_create, shape `line`, "
+    "`snap` false takes points as given. To keep a measurement, place it with annotation-create, shape `line`, "
     "`path` or `polygon`, on the points answered; the server measures it again. "
     "'No number' and 'undecidable' are answers: report the reason and the remedy as given, and do not work a "
     "length out yourself from a printed scale. Quote every number as returned, with its interval and provenance."

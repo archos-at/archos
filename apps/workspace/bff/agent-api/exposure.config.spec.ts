@@ -12,7 +12,7 @@ import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
 import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
-import { agentWritesOf, exposureOf, isPinnedForAgent, isRouteOfferedTo, rowOfferedTo } from './exposure'
+import { agentWritesOf, exposureOf, isRouteOfferedTo, rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
 import { variantKey } from './variants'
 import { APP_TOOLS } from './catalog/app-views'
@@ -158,7 +158,7 @@ describe('the exposure config', () => {
 
   it('names a native tool by its bound name or an operation by its own, and gives each read tool its own', () => {
     for (const [name, exposure] of Object.entries(entries)) {
-      if (exposure.shortcut && exposure.shortcut !== 'tool') expect(exposure.shortcut, name).toMatch(NATIVE)
+      if (exposure.shortcut) expect(exposure.shortcut, name).toMatch(NATIVE)
     }
     for (const op of BACKEND_OPERATIONS.filter((op) => !MOVED_TO_THE_DOOR.has(op.name))) {
       expect(entry(op.name).shortcut, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
@@ -169,7 +169,6 @@ describe('the exposure config', () => {
     for (const name of MOVED_TO_THE_DOOR) {
       const op = BACKEND_OPERATIONS.find((candidate) => candidate.name === name)
       expect(entry(name).shortcut, name).toBeUndefined()
-      expect(isPinnedForAgent(name), name).toBe(false)
       expect(rowOfferedTo('turn', entry(name)), name).toBe(true)
       expect(Boolean(op?.answersWithSources || op?.answersWithRecords), name).toBe(true)
     }
@@ -187,14 +186,6 @@ describe('the exposure config', () => {
       expect(annotationsOf(op as AgentOperation).readOnlyHint, `${name}: a read runs anyway`).toBe(false)
       expect(rowOfferedTo('turn', exposure), `${name}: no turn is offered it`).toBe(true)
       if (exposure.agentWrites === 'direct') expect((exposure.reason ?? '').length, `${name}: say why it runs directly`).toBeGreaterThan(30)
-    }
-  })
-
-  it('serves a named tool to the agent only for an operation on its door, never a sensitive one', () => {
-    for (const op of AGENT_OPERATIONS) {
-      if (entry(op.name).shortcut !== 'tool') continue
-      expect(entry(op.name).withheld, op.name).toBeUndefined()
-      expect(op.sensitivity, op.name).toBeUndefined()
     }
   })
 
@@ -279,8 +270,7 @@ function render(): string {
     comment:
       'Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts ' +
       '(`task generate`). `external` is whether a person’s token is offered it, `agent` whether a turn is (a turn holds no ' +
-      'sensitivity grant): true, false, "tool" ' +
-      '(served to our agent as a named tool, pinned_tools.json) or "native:<tool>" (our agent’s client uses that tool; the door ' +
+      'sensitivity grant): true, false or "native:<tool>" (our agent’s client uses that tool; the door ' +
       'hides the operation from a turn). `turn` is the row’s need, where it has one: "only" a turn, or "never" a turn. ' +
       'Sensitivity and the person’s yes are properties of the operation, read against the call for every client. ' +
       '`agentWrites` is how a turn’s write runs: "direct", or null for a proposal. ' +

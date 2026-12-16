@@ -55,6 +55,21 @@ class TestWhatTheModelReads:
             assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})
         assert not is_write_call({"name": "call_operation", "args": {"name": "annotation-list"}})
 
+    def test_a_mark_or_a_filed_draft_through_the_door_is_a_project_state_write(self):
+        mark = {"name": "call_operation", "args": {"name": "annotation-create", "input": {"params": {"id": "d1"}}}}
+        filed = {
+            "name": "call_operation",
+            "args": {
+                "name": "conversation-message-change",
+                "input": {"act": "draft-file", "body": {"path": "/drafts/a.docx"}},
+            },
+        }
+        vote = {"name": "call_operation", "args": {"name": "conversation-message-change", "input": {"act": "vote"}}}
+
+        assert is_write_call(mark) and is_write_call(filed)
+        assert not is_write_call(vote)
+        assert not is_write_call({"name": "call_operation", "args": {"name": "bim-model-query", "input": {}}})
+
     def test_a_memory_note_or_a_task_through_the_door_is_held_like_a_canvas_write(self):
         for operation in ("memory-note-create", workspace_presenters.TASK_DELEGATE_OPERATION):
             assert is_write_call({"name": "call_operation", "args": {"name": operation, "input": {}}})

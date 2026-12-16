@@ -29,12 +29,15 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.memory.presenting import bind_memory_judge
+from agent.memory.presenting import build_memory_judge
 from agent.observability.langfuse_trace_attributes import add_trace_tag
 from agent.observability.retrieval_trace import emit_step_span
 from agent.turn.response import turn_answer_message_id
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionGroupBaseConfig
+from nat.plugin_api import LLMRef
 from nat.plugin_api import register_function_group
 
 from .client import CALL_OPERATION
@@ -147,6 +150,15 @@ declare(
 
 
 class WorkspaceConfig(FunctionGroupBaseConfig, name="workspace_tools"):
+    memory_judge_llm: LLMRef | None = Field(
+        default=None,
+        description=(
+            "Model that judges whether a memory note written in a turn with restricted folders in scope draws "
+            "on a restricted document it did not read (ADR-0087). Resolved like the memory-reflection stage's "
+            "model (same agent group, org override, BYOK). Unset: such a note is restricted to every restricted "
+            "folder in scope (fail closed)."
+        ),
+    )
     withheld_operations: list[str] = Field(
         default_factory=list,
         description=(
@@ -348,9 +360,10 @@ def model_function(
 
 
 @register_function_group(config_type=WorkspaceConfig)
-async def workspace_tools(config: WorkspaceConfig, _builder: Builder):
+async def workspace_tools(config: WorkspaceConfig, builder: Builder):
     global _withheld
     _withheld = frozenset(name.strip() for name in config.withheld_operations)
+    bind_memory_judge(await build_memory_judge(builder, config.memory_judge_llm))
     group = FunctionGroup(config=config)
     for step, name, fn in (("search", SEARCH_TOOL, run_search), ("call", CALL_TOOL, call_operation)):
         group.add_function(name, model_function(step, name, fn), description=DESCRIPTIONS[step])

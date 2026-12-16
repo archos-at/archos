@@ -21,7 +21,6 @@ import {
   routesOf,
 } from './operation'
 import { variantKey } from './variants'
-import { isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { SCRIPT_RUN, offersScriptRun } from './script-run-offer'
@@ -69,11 +68,7 @@ function rankedValues(principal: AgentPrincipal, op: MergedOperation, scope: Sea
 }
 
 function searchable(principal: AgentPrincipal) {
-  const unpinned = (op: { readonly name: string }) => principal.credential !== 'turn' || !isPinnedForAgent(op.name)
-  return {
-    catalog: visibleOperations(principal).filter(unpinned),
-    backend: visibleBackendOperations(principal).filter(unpinned),
-  }
+  return { catalog: visibleOperations(principal), backend: visibleBackendOperations(principal) }
 }
 
 export function searchableValues(principal: AgentPrincipal, scope: SearchScope = NO_CODE): string[] {

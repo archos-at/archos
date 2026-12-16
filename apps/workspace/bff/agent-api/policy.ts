@@ -34,7 +34,7 @@ import { type RoutedCall, routeCall } from './variants'
 export { SENSITIVE_SCOPE, SENSITIVE_SCOPE_ENFORCED_BY_WORKOS } from './sensitive-grant'
 
 export type { AgentDoor, Credential } from './exposure'
-export { doorOfPrincipal, isOnDoor, isPinnedForAgent, licensedTextFor, nativeToolOf, pinnedToolName } from './exposure'
+export { doorOfPrincipal, isOnDoor, licensedTextFor, nativeToolOf } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
 

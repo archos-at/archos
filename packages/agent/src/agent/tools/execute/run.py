@@ -343,7 +343,8 @@ def _report(
     if kept:
         lines.append(
             "A written file stays in the working directory, unseen by the person: present_draft shows one they "
-            "asked for or will use; conversation_draft_file puts it into the project when asked."
+            "asked for or will use; `conversation-message-change` `act: draft-file` puts it into the project "
+            "when asked."
         )
     return "\n".join(lines)
 

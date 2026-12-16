@@ -10,6 +10,7 @@ from langchain_core.tools import BaseTool
 
 from agent.common import citation_events
 from agent.common import get_source_id_for_tool
+from agent.common.door_operations import records_of_message
 from agent.common.door_operations import source_of_message
 from agent.common.door_operations import tool_calls_by_id
 from agent.common.tool_declaration import Source
@@ -50,6 +51,7 @@ def _passage_lookup_attempted(messages: Sequence[Any]) -> bool:
     return any(
         isinstance(msg, ToolMessage)
         and (getattr(msg, "name", "") or "") not in record_tools()
+        and not records_of_message(msg, calls)
         and _source_of(msg, calls) is not None
         for msg in messages
     )

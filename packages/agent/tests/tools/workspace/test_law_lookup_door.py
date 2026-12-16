@@ -10,7 +10,7 @@ import pytest
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import bff_http
 from agent.common import law_gate
-from agent.common.door_operations import DOOR_READS
+from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
@@ -151,7 +151,7 @@ async def test_the_client_waits_longer_than_the_door_waits_for_the_backend(door)
 
 
 def test_the_person_sees_a_law_search_as_before() -> None:
-    member = DOOR_READS["law-lookup"]
+    member = DOOR_OPERATIONS["law-lookup"]
 
     assert member is not None and member.status is None and member.step == "ris"
     assert call_corpus("law_lookup", {}) == "ris"

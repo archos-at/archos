@@ -23,12 +23,10 @@ function anyVariant(name: string, test: (route: string) => boolean): boolean {
 
 const onOffice = (entry: Exposure): boolean => !entry.withheld && entry.platform !== true && entry.office !== false
 
-const isNative = (shortcut: Exposure['shortcut']): boolean => shortcut !== undefined && shortcut !== 'tool'
-
 export function rowOfferedTo(credential: Credential, entry: Exposure): boolean {
   if (!onOffice(entry)) return false
   const turn = entry.needs?.turn
-  if (credential === 'turn') return turn !== 'never' && !isNative(entry.shortcut)
+  if (credential === 'turn') return turn !== 'never' && entry.shortcut === undefined
   return turn !== 'only'
 }
 
@@ -68,17 +66,6 @@ export function isAppToolFor(credential: Credential, name: string): boolean {
 export function nativeToolOf(name: string): string | undefined {
   const native = exposureOf(name)?.shortcut
   return native?.startsWith('native:') ? native.slice('native:'.length) : undefined
-}
-
-export function isPinnedForAgent(name: string): boolean {
-  const entry = exposureOf(name)
-  return entry?.shortcut === 'tool' && !entry.withheld
-}
-
-export const PINNED_TOOL_GROUP = 'ops'
-
-export function pinnedToolName(name: string): string {
-  return name.replaceAll('-', '_')
 }
 
 export function agentWritesOf(name: string): AgentWrites {

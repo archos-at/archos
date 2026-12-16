@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from langchain_core.tools import tool
@@ -8,6 +9,8 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from agent.common import tool_scope
 from agent.common import turn_file_kinds
+from agent.core.deep.middleware.guards import OUT_OF_SCOPE
+from agent.core.deep.middleware.guards import refusal_for
 from agent.core.register import ResearchAgentConfig
 from agent.core.register import _load_tools
 from agent.tools.execute.description import execute_description
@@ -88,3 +91,39 @@ class TestWhatATurnMayNotRunIsRefusedAtCallTime:
         assert _refusals(monkeypatch, "p-1", frozenset({"dxf"})) == {
             "bim_model_query": tool_scope.NO_FILE_OF_KIND["ifc"]
         }
+
+
+class TestADoorCallOfTheModelQueryIsScopedLikeTheNamedToolWas:
+    DOOR = SimpleNamespace(name="call_operation")
+
+    @staticmethod
+    def _call(operation: str) -> dict:
+        return {"name": "call_operation", "args": {"name": operation, "input": {}}}
+
+    def test_outside_a_project_or_without_an_ifc_model_it_is_refused_with_the_same_reason(self, monkeypatch):
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: None)
+        assert tool_scope.scope_refusals([self.DOOR])["bim_model_query"] == tool_scope.NO_PROJECT
+
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: "p-1")
+        turn_file_kinds.set_stated(frozenset({"dxf"}))
+        try:
+            assert tool_scope.scope_refusals([self.DOOR])["bim_model_query"] == tool_scope.NO_FILE_OF_KIND["ifc"]
+        finally:
+            turn_file_kinds.set_stated(None)
+
+    def test_in_a_project_with_an_ifc_model_it_passes_and_the_door_itself_is_never_refused(self, monkeypatch):
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: "p-1")
+        turn_file_kinds.set_stated(frozenset({"ifc"}))
+        try:
+            assert "bim_model_query" not in tool_scope.scope_refusals([self.DOOR])
+            assert tool_scope.tools_in_scope([self.DOOR]) == [self.DOOR]
+        finally:
+            turn_file_kinds.set_stated(None)
+
+    def test_the_guard_refuses_the_door_call_of_that_operation_and_lets_another_through(self, monkeypatch):
+        monkeypatch.setattr(tool_scope, "get_project_id_from_context", lambda: None)
+        refused = tool_scope.scope_refusals([self.DOOR])
+        refusal = refusal_for(SimpleNamespace(extras={OUT_OF_SCOPE: refused}))
+
+        assert refusal(self._call("bim-model-query")) == tool_scope.NO_PROJECT
+        assert refusal(self._call("project-get")) is None
