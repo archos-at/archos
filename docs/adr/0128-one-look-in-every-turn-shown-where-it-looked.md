@@ -320,3 +320,14 @@ in short:
   models (then `question` is only the text-only fallback); the 2-overview split
   is the binding limit in more than a tenth of visual turns; or a chat model
   gains native region zoom that makes the tool's crop redundant.
+
+## Amendment of 2026-12-16: twelve looks, four of them whole pages
+
+The owner raised the per-turn cap from 6 views to 12, and the whole pages
+within it from 2 to 4; contact sheets stay at 3 (`MAX_IMAGE_VIEWS_PER_TURN`,
+`MAX_OVERVIEW_VIEWS_PER_TURN`, `image_view_budget.py`). Six looks ran out on a
+question that needs one whole sheet and several details on two or three plans.
+The same cap is the door's one rule for every client (one-client step 4,
+`document-look`): a turn's looks for our agent, a person's client's looks per
+hour for an outside agent. The revisit conditions above stand; the
+`look-count` score shows whether turns now use the room.

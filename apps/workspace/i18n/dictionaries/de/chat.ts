@@ -1308,6 +1308,7 @@ export const chat: typeof en.chat = {
         bcfExport: { doing: 'Exportiert als BCF', done: 'Als BCF exportiert', name: 'Als BCF exportieren' },
         bcfImport: { doing: 'Übernimmt BCF-Themen ins Modell', done: 'BCF-Themen übernommen', name: 'BCF-Themen übernehmen' },
         modelQuery: { doing: 'Fragt das Gebäudemodell ab', done: 'Gebäudemodell abgefragt', name: 'Gebäudemodell abfragen' },
+        documentLook: { doing: 'Sieht eine Seite an', done: 'Seite angesehen', name: 'Seite ansehen' },
         modelMeasure: { doing: 'Misst im Gebäudemodell', done: 'Im Gebäudemodell gemessen', name: 'Im Gebäudemodell messen' },
         drawingMeasure: { doing: 'Misst in einem Plan', done: 'Im Plan gemessen', name: 'In einem Plan messen' },
         siteMeasure: { doing: 'Misst im Lageplan', done: 'Im Lageplan gemessen', name: 'Im Lageplan messen' },

@@ -34,6 +34,10 @@ UNDECLARED: dict[str, tuple[str, str]] = {
         "no_collection_content",
         "same model data as bim_model_query; the chat measures through ifc-measure",
     ),
+    "look": (
+        "reports",
+        "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",
+    ),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
     "project_intake_agent": (

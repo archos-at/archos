@@ -1,6 +1,6 @@
 # Our agent is one client of the door
 
-**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup` and the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`; their golden runs before and after are open); the rest is not.
+**Status:** design, 2026-12-16, revised after review. Steps 0 (#2708) to 3 are built; step 4 is built for `law_lookup`, the measuring reads (`ifc_measure`, `dxf_measure`, `drawing_measure`) and `look` (their golden runs before and after are open); `passage_read` stays native; the rest is not.
 **Related:** ADR-0225 (decides the rule), ADR-0122 (every capability is an operation), ADR-0124 (agents consult the agent),
 ADR-0221 (the agent gets every capability from the MCP server), ADR-0223 (merged
 operations), [`agent-surface.md`](../architecture/agent-surface.md),
@@ -309,6 +309,47 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    `agent_operation_called`, 30 days, 35 calls, all outside agents) p50 0.15 s,
    p95 22.7 s; `dxf-measure` and `drawing-measure` none. The hop alone is open
    until our agent's calls run through the door on dev.
+   **`look` is built.** `document-look` says `shortcut: 'tool'`, `answersWithRecords`
+   and `countsLooks`; our agent's `look` is the pinned tool of that operation, under
+   the name it had (`PINNED_TOOL_NAMES`), with its step and activity row. The image
+   budget per turn is one rule in the door for every client: the BFF keys the looks
+   spent by a call property (`lookBudgetKey`: a turn credential's answer message, or a
+   person's token's client per hour, since the door keeps no MCP session), sends them
+   to the endpoint, which runs the look on them and answers what is spent, and keeps
+   that (`look-budget.ts`, `internal_tools.py`). Every answer says how many looks are
+   left. The endpoint records each look for the card (`structuredContent.looks`), and
+   our client holds it and counts a region look for the turn
+   (`door_records.py`, `cards.show_look`). `contact_sheet` is now an argument for every
+   client: it tiles the drafts of the call's conversation, and a call in none has
+   none. Not carried: the glow on the canvas while the page is read (the endpoint has
+   no canvas presence), and a licensed copy's second reading (the licensed-text seam,
+   below). Two looks of one turn sent at once can each read the same count; the door
+   counts the later answer.
+   **`passage_read` stays native.** Our agent's counterpart of `passage-read`
+   is `read_file` over its mounted files, a different engine (the file
+   service's page text, paths, folder cards, versions) and one of its hottest
+   reads. On dev, native `read_file` (Langfuse, about 100 calls, 2026-12-15 to
+   16) p50 0.02 s, p95 0.12 s; the door's `passage-read` (PostHog
+   `agent_operation_called`, 30 days, 57 calls) p50 0.09 s, p95 0.92 s. A hot
+   read that is slower through the door without better answers does not move.
+   **`knowledge_search` waits on a licence decision.** The door is not slower
+   (native p50 1.45 s, p95 6.4 s on dev; the door's `knowledge-search` p50
+   0.86 s, p95 5.8 s), but a licensed passage (ADR-0164) reaches our agent
+   natively as a placeholder its turn holds and expands with the quote cap
+   (`licensed_body`, `licensed_text.py`). The backend endpoint binds no such
+   capture, so through the door every client gets the withheld note, and the
+   shared source record carries only the quotable part (`quotable`). Moving the
+   search would cost our agent the licensed text of an office's standards.
+   Carrying it across the door to a turn whose decision allows it is the
+   owner's decision: it hands licensed text to a credential through the MCP
+   door. The same seam holds `look`'s reading of a licensed copy. Two more
+   things the move needs: the shared source record lacks fields the citations
+   read (`folder_path`, `provenance`, `regions`, `version`, `licence`,
+   `stored_image_index`, `project`), and the engine's `retrieve.knowledge_search`
+   span and literal-search status, which the loop eval reads from the turn,
+   must be replayed into the turn. Our client would send `excerpts` at its
+   maximum: natively the model reads every ranked hit's passage (16 by
+   default), while the door shows 6 and only the headers of the rest.
 5. **The shortcuts retire** (rows 14, 15, 19), once the golden run shows search
    and descriptions do their job.
 
@@ -318,7 +359,7 @@ Each is measured before the step that causes it.
 
 | # | Risk | Caused by | Measured how, before |
 |---|---|---|---|
-| 1 | The Python door client read no image blocks: it kept text and resource blobs only, while backend answers carry `image` blocks (`toMcpContent`, `backend-operations.ts`) | step 4 (`look`, `document-look`, `ifc_measure` `view`) | **Fixed:** the client keeps `image` blocks (`ToolResult.images`) and a door call answers the model text and images (`run_workspace`); `test_measuring_door.py` reads an `ifc-measure` `view` through the door and gets its image. The door's per-call look budget no longer tells a client how many looks its turn has left (`of_a_turn`, `image_view_budget.py`); our agent's turn budget on the door path comes with `document-look`. The workspace set of the answer suite is open |
+| 1 | The Python door client read no image blocks: it kept text and resource blobs only, while backend answers carry `image` blocks (`toMcpContent`, `backend-operations.ts`) | step 4 (`look`, `document-look`, `ifc_measure` `view`) | **Fixed:** the client keeps `image` blocks (`ToolResult.images`) and a door call answers the model text and images (`run_workspace`); `test_measuring_door.py` reads an `ifc-measure` `view` through the door and gets its image. The door counts looks per turn for every client (`look-budget.ts`). The workspace set of the answer suite is open |
 | 2 | The Python client timed out at 30 s; the backend allows 120 s (`BACKEND_TOOL_TIMEOUT_MS`) | step 4 | **Fixed:** the client waits 130 s (`BACKEND_READ_TIMEOUT_SECONDS` + 10, `client.py`), and `test_law_lookup_door.py` reads the backend's value. Native `law_lookup` on dev, 150 calls, 2026-12-15 14:10 to 12-16 13:11 UTC: p50 0.10 s, p95 3.25 s, p99 6.4 s, max 6.7 s |
 | 3 | The extra hop adds latency | step 4 | the door hop on dev (trace duration minus backend duration) for `law_lookup`, p50 and p95. **Partly measured:** the door's `law-lookup` end to end (PostHog `agent_operation_called`, 30 days, 11 calls, all outside agents) p50 1.91 s, p95 3.06 s, against the native full lookups (Langfuse, 47 calls over 0.5 s) p50 2.2 s, p95 6.2 s. The hop alone (door trace minus backend span) is readable in Langfuse since #2730, once our agent's calls run through it on dev |
 | 4 | The 40,000-character text cap (`discovery-results.ts:25`) truncates what our agent reads today in full | step 2 (row 16) and step 4 | answers over 40,000 characters per tool, counted from Langfuse over a week |

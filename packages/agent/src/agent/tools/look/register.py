@@ -13,12 +13,6 @@ from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
 from agent.common.image_view_budget import PAGES_PER_CONTACT_SHEET
-from agent.common.tool_declaration import NotASource
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
 from agent.observability.retrieval_trace import emit_step_span
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -74,28 +68,6 @@ DESCRIPTION = (
     f"is no card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
     f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages and {MAX_CONTACT_SHEETS_PER_TURN} contact sheets; every "
     "result says how many are left. Fails open with a sentence saying why."
-)
-
-
-declare(
-    ToolDeclaration(
-        name="look",
-        nat_type="look",
-        chat=True,
-        evidence=NotASource(
-            "shows a page, a region of it or an image of a document already searchable; an image is no passage"
-        ),
-        corpus=None,
-        status="status.action.look",
-        step="drawing",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",
-        ),
-    )
 )
 
 

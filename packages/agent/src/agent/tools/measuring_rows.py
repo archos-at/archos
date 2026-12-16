@@ -24,3 +24,7 @@ def drawing_row(given: Mapping[str, Any]) -> ActionRow:
     operation = str(given.get("operation") or "")
     verb = "measure" if operation in DRAWING_MEASURING else "read"
     return ActionRow(verb, query=f"drawing {operation} p.{given.get('page') or 1}")
+
+
+def look_row(given: Mapping[str, Any]) -> ActionRow:
+    return ActionRow("look", target=str(given.get("document") or "").strip(), pages=str(given.get("page") or 1))

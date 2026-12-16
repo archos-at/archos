@@ -11,6 +11,7 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from agent.common.action_rows import capturing_settled_rows
+from agent.common.image_view_budget import note_region_viewed
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
@@ -25,6 +26,8 @@ from agent.tools.bim.measurement_sources import record_measurements
 from agent.tools.execute.tool_data import ToolData
 from agent.tools.execute.tool_data import handing_tool_data_to_the_door
 from agent.tools.execute.tool_data import keep_tool_data
+from agent.tools.look.cards import looking_for_the_door
+from agent.tools.look.cards import show_look
 from agent.tools.look.counts import counting_for_the_door
 from agent.tools.look.counts import hold_door_count
 
@@ -39,8 +42,9 @@ READ_KEY = "read"
 DATA_KEY = "data"
 COUNTS_KEY = "counts"
 COLLECTIONS_KEY = "collections"
+LOOKS_KEY = "looks"
 
-RECORD_KEYS = (READS_KEY, MEASUREMENTS_KEY, READ_KEY, DATA_KEY, COUNTS_KEY, COLLECTIONS_KEY)
+RECORD_KEYS = (READS_KEY, MEASUREMENTS_KEY, READ_KEY, DATA_KEY, COUNTS_KEY, COLLECTIONS_KEY, LOOKS_KEY)
 
 _LANE_FIELDS = ("name", "title", "detail", "shelf")
 
@@ -60,6 +64,7 @@ class _Recorded:
     data: list[ToolData]
     counted: list[dict[str, Any]]
     collections: set[str]
+    looked: list[dict[str, Any]]
 
     def records(self) -> dict[str, Any]:
         records: dict[str, Any] = {
@@ -69,6 +74,7 @@ class _Recorded:
             COUNTS_KEY: list(self.counted),
             READ_KEY: _read_of(self.rows[-1]) if self.rows else None,
             COLLECTIONS_KEY: sorted(self.collections),
+            LOOKS_KEY: list(self.looked),
         }
         return to_jsonable_python({key: value for key, value in records.items() if value}, fallback=str)
 
@@ -87,8 +93,9 @@ def recording_door_records() -> Iterator[_Recorded]:
             handing_tool_data_to_the_door() as data,
             counting_for_the_door() as counted,
             collecting_collections_read() as collections,
+            looking_for_the_door() as looked,
         ):
-            yield _Recorded(rows=rows, data=data, counted=counted, collections=collections)
+            yield _Recorded(rows=rows, data=data, counted=counted, collections=collections, looked=looked)
     finally:
         end_measurement_capture(measurements)
         end_lane_capture(lanes)
@@ -148,8 +155,20 @@ def _replay_collections(structured: dict[str, Any]) -> None:
         note_collections_read(name for name in collections if isinstance(name, str))
 
 
+def _replay_looks(structured: dict[str, Any]) -> None:
+    for look in structured.get(LOOKS_KEY) or []:
+        document = look.get("document") if isinstance(look, dict) else None
+        item = look.get("item") if isinstance(look, dict) else None
+        if not isinstance(document, dict) or not isinstance(item, dict) or not document.get("name"):
+            continue
+        show_look(look)
+        if item.get("scope") == "region":
+            note_region_viewed()
+
+
 async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
     records = structured or {}
+    _replay_looks(records)
     _replay_collections(records)
     _replay_reads(records)
     _replay_measurements(records)

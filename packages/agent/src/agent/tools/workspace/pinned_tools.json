@@ -1795,6 +1795,57 @@
       "feature": null
     },
     {
+      "name": "document-look",
+      "tool": "look",
+      "call": {
+        "name": "document-look",
+        "input": {}
+      },
+      "title": "Look at a page, a region of a page or an embedded image of a stored document",
+      "description": "See a stored document’s page, a region of it, or a draft of this conversation, as an image: a drawing, a section, a photo or a chart; where something lies on a drawing is read off the image, not off the text. `document` is a file name from the file listing or a hit’s Citation line (not the display title), a document id, or a draft’s path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened surroundings. `contact_sheet: true` tiles up to 16 pages of a draft from `page` on into one numbered image. `question`: a second reader, the office’s vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per hour): at most 12, at most 4 of them whole pages and 3 contact sheets; every answer says how many are left. A look at a document is headed by its id, and `structuredContent.looks` holds each look (document, page, region, the reading). Returns an image content block, or a sentence saying why it could not.",
+      "inputSchema": {
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "The project this call reads from, from project-list. The person must be able to chat in it."
+          },
+          "contact_sheet": {
+            "default": false,
+            "type": "boolean"
+          },
+          "document": {
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "region": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "projectId"
+        ]
+      },
+      "annotations": {
+        "title": "Look at a page, a region of a page or an embedded image of a stored document",
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "agentWrites": null,
+      "feature": null
+    },
+    {
       "name": "ifc-measure",
       "tool": "ifc_measure",
       "call": {

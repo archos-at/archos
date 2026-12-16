@@ -77,8 +77,10 @@ export function isPinnedForAgent(name: string): boolean {
 
 export const PINNED_TOOL_GROUP = 'ops'
 
+const PINNED_TOOL_NAMES: Readonly<Record<string, string>> = { 'document-look': 'look' }
+
 export function pinnedToolName(name: string): string {
-  return name.replaceAll('-', '_')
+  return PINNED_TOOL_NAMES[name] ?? name.replaceAll('-', '_')
 }
 
 export function agentWritesOf(name: string): AgentWrites {

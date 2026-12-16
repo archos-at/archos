@@ -16,12 +16,11 @@ import { type OperationResult, readResponseBody } from './dispatch'
 import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, type ToolNames } from './door-text'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
-import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
-import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
-import type { SignedTurn } from './principal'
+import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
+import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
 
 export type { OperationResult }
 
@@ -51,6 +50,7 @@ export interface BackendOperation {
   readonly readsKnowledgeContext?: true
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
+  readonly countsLooks?: true
 }
 
 interface FixtureTool {
@@ -71,12 +71,12 @@ interface Entry {
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
-  readonly chatOnlyArguments?: readonly string[]
   readonly carriesEditions?: true
   readonly doorArguments?: Readonly<Record<string, unknown>>
   readonly readsKnowledgeContext?: true
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
+  readonly countsLooks?: true
 }
 
 const ENTRIES = [
@@ -178,15 +178,22 @@ const ENTRIES = [
     domain: 'knowledge',
     summary: 'Look at a page, a region of a page or an embedded image of a stored document',
     description:
-      'See a stored document’s page, a region of it, or an image embedded in it, as an image: a drawing, a ' +
-      'section, a photo or a chart. `document` is a file name from files-list or from a hit’s citation line (not the display ' +
-      'title), or a document id. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin ' +
-      'top left) shows that box, sharper, outlined in blue in its lightened surroundings; `image_index` (from a hit that ' +
-      'names an embedded image) returns that image alone at its own resolution. On a large sheet look at the whole page ' +
-      'once, then at one to three regions; a region costs about as much as a whole page and shows far more. Returns an ' +
+      'See a stored document’s page, a region of it, or a draft of this conversation, as an image: a drawing, a section, a ' +
+      'photo or a chart; where something lies on a drawing is read off the image, not off the text. `document` is a file ' +
+      'name from the file listing or a hit’s Citation line (not the display title), a document id, or a draft’s path ' +
+      '(`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s ' +
+      'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
+      'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
+      'surroundings. `contact_sheet: true` tiles up to 16 pages of a draft from `page` on into one numbered image. ' +
+      '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
+      '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
+      'at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per hour): at most 12, ' +
+      'at most 4 of them whole pages and 3 contact sheets; every answer says how many are left. A look at a document is ' +
+      'headed by its id, and `structuredContent.looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
-    chatOnlyArguments: ['contact_sheet'],
+    answersWithRecords: true,
+    countsLooks: true,
   },
   {
     name: 'ifc-measure',
@@ -395,7 +402,7 @@ function build(entry: Entry): BackendOperation {
   )
   if (!tool)
     throw new Error(`backend-tools.schema.json has no tool ${entry.tool} (operation ${entry.name})`)
-  const dropped = new Set([...STATUS_ONLY_ARGUMENTS, ...(entry.chatOnlyArguments ?? [])])
+  const dropped = new Set(STATUS_ONLY_ARGUMENTS)
   const own = withoutPythonDocstring(withoutArguments(compacted(glossed(tool.inputSchema)), dropped))
   const inputSchema = entry.doorArguments ? { ...own, properties: { ...own.properties, ...entry.doorArguments } } : own
   return {
@@ -417,6 +424,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
     ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
     ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
+    ...(entry.countsLooks ? { countsLooks: true as const } : {}),
   }
 }
 
@@ -477,19 +485,6 @@ export function backendRefusal(status: number, body: unknown): OperationResult {
   return refusal(status, `http_${status}`, `The backend answered HTTP ${status}`)
 }
 
-export interface ForwardedTurn {
-  readonly signed: SignedTurn
-  readonly projectId: string | null
-}
-
-function forwardedHeaders({ envelope, decision }: SignedTurn): Record<string, string> {
-  return {
-    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT.toLowerCase()]: envelope.header,
-    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG.toLowerCase()]: envelope.signature,
-    ...(decision ? { [TURN_DECISION_HEADER]: decision.header, [TURN_DECISION_SIGNATURE_HEADER]: decision.signature } : {}),
-  }
-}
-
 function otherProjectRefusal(name: string, own: string | null): OperationResult {
   return refusal(
     403,
@@ -509,7 +504,7 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string }
+  options: { projectId?: string; kind: ContextKind; turn?: ForwardedTurn; traceparent?: string; looks?: LooksSpent & { readonly period: LookPeriod } }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -579,6 +574,7 @@ export async function callBackendOperation(
         ...(op.statedKinds ? { stated_kinds: op.statedKinds } : {}),
         ...(editions.length > 0 ? { knowledge_editions: editions } : {}),
         ...(signed.knowledgeContext ? { knowledge_context: signed.knowledgeContext } : {}),
+        ...(op.countsLooks && options.looks ? { [LOOK_BUDGET_KEY]: options.looks } : {}),
       }),
       cache: 'no-store',
       redirect: 'error',

@@ -171,25 +171,6 @@
     "members": []
   },
   {
-    "name": "look",
-    "nat_type": "look",
-    "chat": true,
-    "evidence": {
-      "not_a_source": "shows a page, a region of it or an image of a document already searchable; an image is no passage"
-    },
-    "corpus": null,
-    "status": "status.action.look",
-    "step": "drawing",
-    "writes_project_state": false,
-    "needs": [],
-    "scripts": "in_the_run",
-    "restricted": {
-      "kind": "reports",
-      "proof": "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read"
-    },
-    "members": []
-  },
-  {
     "name": "ls",
     "nat_type": null,
     "chat": true,
@@ -268,6 +249,13 @@
         "name": "bim_model_query",
         "status": "status.action.modelQuery",
         "step": "model",
+        "writes_project_state": false,
+        "scripts": "in_the_run"
+      },
+      {
+        "name": "look",
+        "status": "status.action.look",
+        "step": "drawing",
         "writes_project_state": false,
         "scripts": "in_the_run"
       },
