@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
+import { fileRunChange, fileRunGet, fileRunStart } from './catalog/file-run-operations'
 import { folderChange, folderList } from './catalog/folder-operations'
 import { needsThePerson } from './confirmation'
 import { outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
@@ -165,5 +166,72 @@ describe('shelf belongs to the variants that are a shelf pair, not to the whole 
     const folders = variantSchemaOf(mixed, 'folders') as Schema
     expect(folders.required).toContain('shelf')
     expect(folders.properties).not.toHaveProperty('params')
+  })
+})
+
+describe('the file runs: one route per kind, the shelf only where a root is sorted', () => {
+  const RUN = '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b'
+  type Schema = { properties: Record<string, { description?: string; enum?: string[] }>; required?: string[] }
+
+  it('starts each kind on its own route, the root sort on the shelf it names', () => {
+    const items = { items: [{ kind: 'document', id: RUN }], folderId: null }
+    expect(routed(fileRunStart, { kind: 'move', body: items })).toEqual({
+      name: 'document-move-run-start',
+      input: { body: items },
+      variant: 'move',
+    })
+    expect(routed(fileRunStart, { kind: 'bin-entries', body: { scope: 'office_shelf', kind: 'purge' } }).name).toBe('bin-entry-run-start')
+    expect(routed(fileRunStart, { kind: 'root-sort', shelf: PROJECT })).toEqual({
+      name: 'project-root-sort-start',
+      input: { params: { id: PROJECT } },
+      variant: 'root-sort',
+    })
+    expect(routed(fileRunStart, { kind: 'root-sort', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-start')
+  })
+
+  it('refuses a shelf on a copy, whose target names the shelf, instead of copying to the wrong one', () => {
+    expect(routeCall(fileRunStart, { kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } })).toEqual({
+      refusal: expect.stringContaining('file-run-start with kind copy takes no shelf'),
+    })
+  })
+
+  it('reads a run by its runId, a shelf root by its shelf, and the bin terms with nothing', () => {
+    expect(routed(fileRunGet, { kind: 'bin', params: { runId: RUN } })).toEqual({
+      name: 'document-bin-run-get',
+      input: { params: { runId: RUN } },
+      variant: 'bin',
+    })
+    expect(routed(fileRunGet, { kind: 'shelf-root', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-get')
+    expect(routed(fileRunGet, { kind: 'bin-terms' })).toEqual({ name: 'document-bin-terms-get', input: {}, variant: 'bin-terms' })
+    expect(routeCall(fileRunGet, { kind: 'shelf-root' })).toEqual({ refusal: expect.stringContaining('needs shelf') })
+  })
+
+  it('acts on a run by an act that names the kind, and refuses a missing act with every value and the next call', () => {
+    expect(routed(fileRunChange, { act: 'undo-bin', params: { runId: RUN } }).name).toBe('document-bin-run-restore')
+    expect(routed(fileRunChange, { act: 'apply-root-sort', params: { runId: RUN }, body: { keep: [] } }).name).toBe('root-sort-run-apply')
+    const refused = routeCall(fileRunChange, { params: { runId: RUN } })
+    expect(refused).toEqual({
+      refusal: expect.stringContaining(
+        'needs act: one of resolve-move, undo-move, resolve-copy, undo-copy, undo-bin, apply-root-sort, cancel-root-sort, undo-root-sort',
+      ),
+    })
+    expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
+  })
+
+  it('outlines the discriminator first, one line per value, and shelf as optional for root-sort only', () => {
+    const outline = outlineSchemaOf(fileRunStart, Object.keys(fileRunStart.variants)) as Schema
+    expect(Object.keys(outline.properties)[0]).toBe('kind')
+    expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'bin', 'bin-entries', 'root-sort'])
+    expect(outline.properties.kind?.description).toContain('root-sort: Propose a folder for every loose file in a shelf root')
+    expect(outline.required).toEqual(['kind'])
+    expect(outline.properties.shelf?.description).toContain('with kind root-sort only')
+  })
+
+  it('asks the person before a bin or an emptied bin, not before a move', () => {
+    const bin = { kind: 'bin', body: { documentIds: [RUN] } }
+    const move = { kind: 'move', body: { items: [{ kind: 'document', id: RUN }], folderId: null } }
+    expect(needsThePerson(agent, { operation: 'file-run-start', input: bin })).toBe(true)
+    expect(needsThePerson(agent, { operation: 'file-run-start', input: { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } } })).toBe(true)
+    expect(needsThePerson(agent, { operation: 'file-run-start', input: move })).toBe(false)
   })
 })

@@ -15,6 +15,32 @@ export const MERGED_ROUTES = {
     restore: { project: 'project-folder-restore', office: 'office-shelf-folder-restore' },
     purge: { project: 'project-folder-bin-purge', office: 'office-shelf-folder-bin-purge' },
   },
+  'file-run-start': {
+    move: 'document-move-run-start',
+    copy: 'document-copy-run-start',
+    bin: 'document-bin-run-start',
+    'bin-entries': 'bin-entry-run-start',
+    'root-sort': { project: 'project-root-sort-start', office: 'office-shelf-root-sort-start' },
+  },
+  'file-run-get': {
+    move: 'document-move-run-get',
+    copy: 'document-copy-run-get',
+    bin: 'document-bin-run-get',
+    'bin-entries': 'bin-entry-run-get',
+    'root-sort': 'root-sort-run-get',
+    'shelf-root': { project: 'project-root-sort-get', office: 'office-shelf-root-sort-get' },
+    'bin-terms': 'document-bin-terms-get',
+  },
+  'file-run-change': {
+    'resolve-move': 'document-move-run-resolve',
+    'undo-move': 'document-move-run-undo',
+    'resolve-copy': 'document-copy-run-resolve',
+    'undo-copy': 'document-copy-run-undo',
+    'undo-bin': 'document-bin-run-restore',
+    'apply-root-sort': 'root-sort-run-apply',
+    'cancel-root-sort': 'root-sort-run-cancel',
+    'undo-root-sort': 'root-sort-run-undo',
+  },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>
 
 const OF_ROUTE = new Map<string, VariantOfRoute>()

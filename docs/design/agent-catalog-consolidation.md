@@ -1,9 +1,10 @@
 # Agent catalog consolidation: 460 office operations into 66
 
-**Status:** PR 1 of 9 built (folders, the variant mechanism). ADR-0223 decides
+**Status:** PRs 1 and 2 of 9 built (the variant mechanism, folders, file runs). ADR-0223 decides
 the rule; this is the target and the order of work.
 **Related:** `apps/workspace/bff/agent-api/variants.ts`,
 `apps/workspace/bff/agent-api/catalog/folder-operations.ts`,
+`apps/workspace/bff/agent-api/catalog/file-run-operations.ts`,
 `apps/workspace/bff/agent-api/agent-catalog-ceiling.spec.ts`,
 [`agent-surface.md`](../architecture/agent-surface.md).
 
@@ -61,7 +62,7 @@ and a verb, with the routes below them unchanged.
 
 ## The 66 operations
 
-Rows 16 and 17 are built. The rest is the target; the "Absorbs" column names
+Rows 13 to 17 are built. The rest is the target; the "Absorbs" column names
 every office operation once. Two owner decisions of 2026-12-16 are in it: the BIM
 model reads stay their own `bim-model-get` (row 31b), and drawing calibration
 (row 27) and `proposal-change` `act: create` (row 40) are offered to outside
@@ -82,9 +83,9 @@ from an outside agent except browser plumbing and the intake job's own writes.
 | 10 | `document-upload` | Put a file on a shelf, a conversation, the base knowledge, or as the next revision/edition | `{ file, projectId\|scope\|conversationId, as?: 'file'\|'revision'\|'edition'\|'base-knowledge'\|'diagram'\|'batch-open'\|'batch-seal' }` | write | 8: base-knowledge-edition-add, base-knowledge-upload, diagram-file, document-revision-upload, document-upload, session-document-upload, upload-batch-open, upload-batch-seal | - |
 | 11 | `document-update` | Change one document: rename, move, tags, archive, read again, bin, restore, role, ask to allow | `{ id, act: 'rename'\|'move'\|'tags'\|'archive'(archived: bool)\|'reingest'(scope?: document\|failed\|project, cancel?)\|'bin'\|'delete-permanently'\|'restore'\|'role'(role\|null)\|'request-allow' }` | write | 16: document-archive, document-bin, document-delete, document-ingest-cancel, document-move, document-quarantine-allow-request, document-reingest, document-rename, document-restore, document-role-clear, document-role-declare, document-tags-update, document-unarchive, organization-failed-document-reingest, project-cleanup-confirm, project-reindex | destructiveWhen(act=delete-permanently, role:null, bin with cleanup); project-wide reingest and cleanup bin dispatch by input |
 | 12 | `workspace-search` | Search what the person may read: by meaning, by name, by revision, by passage, across other projects; complete a filter or export the hits | `{ mode?: 'text'\|'name'\|'name-match'\|'revision-candidates'\|'similar-passage'\|'other-projects'\|'suggest'\|'export', ... }` | read | 8: cross-project-search, document-by-name-resolve, document-name-match, document-revision-candidates, passage-similar-search, workspace-search, workspace-search-export, workspace-search-suggest | - |
-| 13 | `file-run-start` | Start a server-owned run over many files of one shelf: move, copy, bin, restore or empty a bin, sort the root | `{ kind: 'move'\|'copy'\|'bin'\|'bin-restore'\|'bin-empty'\|'root-sort', shelf, items, target? }` | write | 6: bin-entry-run-start, document-bin-run-start, document-copy-run-start, document-move-run-start, office-shelf-root-sort-start, project-root-sort-start | destructiveWhen(kind in bin, bin-empty) |
-| 14 | `file-run-get` | Read a file run, the latest root sort of a shelf, or until when deleted files stay restorable | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort'\|'bin-terms', runId? , shelf? }` | read | 8: bin-entry-run-get, document-bin-run-get, document-bin-terms-get, document-copy-run-get, document-move-run-get, office-shelf-root-sort-get, project-root-sort-get, root-sort-run-get | - |
-| 15 | `file-run-change` | Answer, apply, stop or undo a file run | `{ runId, kind, act: 'resolve'\|'apply'\|'cancel'\|'undo' }` | write | 8: document-bin-run-restore, document-copy-run-resolve, document-copy-run-undo, document-move-run-resolve, document-move-run-undo, root-sort-run-apply, root-sort-run-cancel, root-sort-run-undo | - |
+| 13 | `file-run-start` | Start a server-owned run over many files of one shelf: move, copy, bin, restore or empty a bin, sort a root | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort', shelf (root-sort only), body }` | write | 6: bin-entry-run-start, document-bin-run-start, document-copy-run-start, document-move-run-start, office-shelf-root-sort-start, project-root-sort-start | destructive per variant (bin, bin-entries) |
+| 14 | `file-run-get` | Follow a file run by its runId, read what a shelf root holds, or until when deleted files stay restorable | `{ kind: 'move'\|'copy'\|'bin'\|'bin-entries'\|'root-sort'\|'shelf-root'\|'bin-terms', params.runId (runs), shelf (shelf-root only) }` | read | 8: bin-entry-run-get, document-bin-run-get, document-bin-terms-get, document-copy-run-get, document-move-run-get, office-shelf-root-sort-get, project-root-sort-get, root-sort-run-get | - |
+| 15 | `file-run-change` | Answer a run's name conflicts, apply or cancel a root sort, undo a run | `{ act: 'resolve-move'\|'undo-move'\|'resolve-copy'\|'undo-copy'\|'undo-bin'\|'apply-root-sort'\|'cancel-root-sort'\|'undo-root-sort', params.runId }`: one value names the act and the run's kind, so the enum holds only pairs that exist | write | 8: document-bin-run-restore, document-copy-run-resolve, document-copy-run-undo, document-move-run-resolve, document-move-run-undo, root-sort-run-apply, root-sort-run-cancel, root-sort-run-undo | - |
 | 16 | `folder-list` | List a shelf's folders, or its bin | `{ shelf: projectId\|'office_shelf', view?: 'folders'\|'bin' }` | read | 4: office-shelf-folder-bin-list, office-shelf-folder-list, project-folder-bin-list, project-folder-list | - |
 | 17 | `folder-change` | Create, ensure, rename/move/describe, bin, restore or purge a folder on a shelf | `{ shelf: projectId\|'office_shelf', act: 'create'\|'ensure'\|'update'\|'bin'\|'restore'\|'purge', folderId?, ... }` | write | 12: office-shelf-folder-bin-purge, office-shelf-folder-create, office-shelf-folder-delete, office-shelf-folder-ensure, office-shelf-folder-restore, office-shelf-folder-update, project-folder-bin-purge, project-folder-create, project-folder-delete, project-folder-ensure, project-folder-restore, project-folder-update | destructive per variant (bin, purge) |
 | 18 | `document-version-get` | Read a document's versions (Freigabe): list, one, its text, a diff | `{ id, view?: 'list'\|'one'\|'content'\|'diff', versionId? }` | read | 4: document-version-content-get, document-version-diff, document-version-get, document-version-list | - |

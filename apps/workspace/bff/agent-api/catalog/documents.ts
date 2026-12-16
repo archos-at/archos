@@ -10,17 +10,9 @@ import {
   updateTagsSchema,
 } from '@/lib/documents/document-wire'
 import { nameProbeRequestSchema } from '@/lib/documents/name-probe-types'
-import { documentBinRunParamsSchema, startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
-import {
-  documentMoveRunParamsSchema,
-  resolveDocumentMoveRunSchema,
-  startDocumentMoveRunSchema,
-} from '@/lib/projects/document-move-runs/types'
-import {
-  documentCopyRunParamsSchema,
-  resolveDocumentCopyRunSchema,
-  startDocumentCopyRunSchema,
-} from '@/lib/projects/document-copy-runs/types'
+import { startDocumentBinRunSchema } from '@/lib/projects/document-bin-runs/types'
+import { resolveDocumentMoveRunSchema, startDocumentMoveRunSchema } from '@/lib/projects/document-move-runs/types'
+import { resolveDocumentCopyRunSchema, startDocumentCopyRunSchema } from '@/lib/projects/document-copy-runs/types'
 import { DOCUMENT_STATUSES } from '@/lib/documents/document-status'
 import { SHELF_SCOPES } from '@/lib/documents/shelf-scope'
 import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
@@ -34,6 +26,7 @@ import {
 import type { AgentOperation } from '../operation'
 import { MAX_UPLOAD_BYTES, documentUploadFields, uploadBodySchemaWith, uploadConflictField } from '../upload-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { fileRunParams } from './file-run-params'
 
 const documentParams = z.object({
   id: z.string().describe('The document id, from document-list or workspace-search.'),
@@ -158,8 +151,8 @@ export const documentsOperations = [
     description:
       'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
       'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
-      '`binning`; follow it with document-bin-run-get. Files the caller may not delete are listed in `refused` with their reason, ' +
-      'never skipped silently. Undo with document-bin-run-restore.',
+      '`binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, ' +
+      'never skipped silently. Undo with file-run-change `act: undo-bin`.',
     method: 'POST',
     path: '/api/documents/bin-runs',
     body: startDocumentBinRunSchema,
@@ -175,7 +168,7 @@ export const documentsOperations = [
       '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/bin-runs/[runId]',
-    params: documentBinRunParamsSchema,
+    params: fileRunParams('bin'),
     spansProjects: 'always',
     load: () => import('@/app/api/documents/bin-runs/[runId]/route'),
   },
@@ -185,10 +178,10 @@ export const documentsOperations = [
     summary: 'Undo a multi-document delete',
     description:
       'Brings every document a run moved to the bin back to the folder it came from; answers at once with the run in ' +
-      '`restoring`, follow it with document-bin-run-get.',
+      '`restoring`, follow it with file-run-get `kind: bin`.',
     method: 'POST',
     path: '/api/documents/bin-runs/[runId]/restore',
-    params: documentBinRunParamsSchema,
+    params: fileRunParams('bin'),
     load: () => import('@/app/api/documents/bin-runs/[runId]/restore/route'),
   },
   {
@@ -198,9 +191,9 @@ export const documentsOperations = [
     description:
       'Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top' +
       ' level), one by one: a folder with everything below it. Answers at once in `moving`; follow with ' +
-      'document-move-run-get. A folder into itself or below itself, and what the caller may not move, is in ' +
-      '`refused` with the reason; name clashes are in `conflicts`, for document-move-run-resolve. Undo: ' +
-      'document-move-run-undo.',
+      'file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in ' +
+      '`refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. Undo: ' +
+      'file-run-change `act: undo-move`.',
     method: 'POST',
     path: '/api/documents/move-runs',
     body: startDocumentMoveRunSchema,
@@ -215,7 +208,7 @@ export const documentsOperations = [
       'name `conflicts` that wait for an answer, the documents `skipped`, and after an undo what was `returned`. Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/move-runs/[runId]',
-    params: documentMoveRunParamsSchema,
+    params: fileRunParams('move'),
     spansProjects: 'always',
     load: () => import('@/app/api/documents/move-runs/[runId]/route'),
   },
@@ -226,10 +219,10 @@ export const documentsOperations = [
     description:
       'For each document of the run’s `conflicts`, `replace` (it becomes the new version of the document holding the name), ' +
       '`keep_both` (it moves under the free name the conflict suggests) or `skip` (it stays). Answers at once with the run in ' +
-      '`moving` while answered documents move; follow it with document-move-run-get.',
+      '`moving` while answered documents move; follow it with file-run-get `kind: move`.',
     method: 'POST',
     path: '/api/documents/move-runs/[runId]/resolve',
-    params: documentMoveRunParamsSchema,
+    params: fileRunParams('move'),
     body: resolveDocumentMoveRunSchema,
     load: () => import('@/app/api/documents/move-runs/[runId]/resolve/route'),
   },
@@ -239,10 +232,10 @@ export const documentsOperations = [
     summary: 'Undo a multi-item move',
     description:
       'Moves every item a run moved back to the folder it came from; a document that replaced another as its new version stays. ' +
-      'Answers at once with the run in `returning`; follow it with document-move-run-get. What cannot go back is in `returnFailed`.',
+      'Answers at once with the run in `returning`; follow it with file-run-get `kind: move`. What cannot go back is in `returnFailed`.',
     method: 'POST',
     path: '/api/documents/move-runs/[runId]/undo',
-    params: documentMoveRunParamsSchema,
+    params: fileRunParams('move'),
     load: () => import('@/app/api/documents/move-runs/[runId]/undo/route'),
   },
   {
@@ -255,8 +248,8 @@ export const documentsOperations = [
       'read on every item and write on the target; a licensed standard never leaves the office shelf. Each copy is ' +
       'a new document, read again; versions, annotations and review state stay with the original; a copy into its ' +
       'own folder is named „<name> (Kopie)“, numbered when that is taken. Answers at once in `copying`; follow with' +
-      ' document-copy-run-get. What the caller may not read or write is in `refused`; name clashes in `conflicts`, ' +
-      'for document-copy-run-resolve. Undo: document-copy-run-undo, which deletes the copies.',
+      ' file-run-get `kind: copy`. What the caller may not read or write is in `refused`; name clashes in `conflicts`, ' +
+      'for file-run-change `act: resolve-copy`. Undo: file-run-change `act: undo-copy`, which deletes the copies.',
     method: 'POST',
     path: '/api/documents/copy-runs',
     body: startDocumentCopyRunSchema,
@@ -272,7 +265,7 @@ export const documentsOperations = [
       'copies `removed`. Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/copy-runs/[runId]',
-    params: documentCopyRunParamsSchema,
+    params: fileRunParams('copy'),
     spansProjects: 'always',
     load: () => import('@/app/api/documents/copy-runs/[runId]/route'),
   },
@@ -283,10 +276,10 @@ export const documentsOperations = [
     description:
       'For each document of the run’s `conflicts`, `replace` (the copy becomes the new version of the document holding the name), ' +
       '`keep_both` (the copy is stored under the free name the conflict suggests) or `skip` (no copy). Answers at once with the run ' +
-      'in `copying` while the answered documents are copied; follow it with document-copy-run-get.',
+      'in `copying` while the answered documents are copied; follow it with file-run-get `kind: copy`.',
     method: 'POST',
     path: '/api/documents/copy-runs/[runId]/resolve',
-    params: documentCopyRunParamsSchema,
+    params: fileRunParams('copy'),
     body: resolveDocumentCopyRunSchema,
     load: () => import('@/app/api/documents/copy-runs/[runId]/resolve/route'),
   },
@@ -296,10 +289,10 @@ export const documentsOperations = [
     summary: 'Undo a copy run',
     description:
       'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
-      'run in `removing`; follow it with document-copy-run-get. What could not be deleted is in `removeFailed`.',
+      'run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.',
     method: 'POST',
     path: '/api/documents/copy-runs/[runId]/undo',
-    params: documentCopyRunParamsSchema,
+    params: fileRunParams('copy'),
     load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
   },
   {
