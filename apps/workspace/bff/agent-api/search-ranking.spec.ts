@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
@@ -9,6 +9,7 @@ import { searchOperations } from './discovery'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
 import type { AgentPrincipal } from './principal'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const session = {
   userId: 'user_eval',
@@ -22,6 +23,7 @@ const session = {
   featureFlags: null,
 }
 const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
+const flagged: AgentPrincipal = { ...agent, session: { ...session, featureFlags: [...REGISTRY_FLAG_SLUGS] } }
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, session, clientId: null, scopes: [] }
 
 function topNames(query: string, limit = 3, principal: AgentPrincipal = agent): string[] {
@@ -201,14 +203,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['OIB Regel bestätigen', 'bim-check-change'],
   ['withdraw a confirmed OIB rule', 'bim-check-change'],
   ['OIB Bestätigung zurückziehen', 'bim-check-change'],
-  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
-  ['Räume eines Plans einlesen', 'drawing-change'],
-  ['keep detected rooms on the sheet', 'drawing-change'],
-  ['erkannte Räume übernehmen', 'drawing-change'],
-  ['correct a room outline', 'drawing-change'],
-  ['Raumumriss korrigieren', 'drawing-change'],
-  ['undo a room correction', 'drawing-change'],
-  ['Raumkorrektur rückgängig machen', 'drawing-change'],
   ['Projekte auflisten', 'project-list'],
   ['find projects at an address', 'project-list'],
   ['Projekte an dieser Adresse', 'project-list'],
@@ -329,6 +323,17 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Sortierung rückgängig machen', 'file-run-change'],
 ]
 
+const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
+  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
+  ['Räume eines Plans einlesen', 'drawing-change'],
+  ['keep detected rooms on the sheet', 'drawing-change'],
+  ['erkannte Räume übernehmen', 'drawing-change'],
+  ['correct a room outline', 'drawing-change'],
+  ['Raumumriss korrigieren', 'drawing-change'],
+  ['undo a room correction', 'drawing-change'],
+  ['Raumkorrektur rückgängig machen', 'drawing-change'],
+]
+
 const FOUND_BY_THE_IN_PRODUCT_AGENT: ReadonlyArray<readonly [string, string]> = [
   ['other projects of the office', 'project-list'],
   ['andere Projekte des Büros', 'project-list'],
@@ -344,6 +349,14 @@ describe('search-operations for the requests agents typed', () => {
 
   it.each(FOUND_IN_THE_FIRST_THREE)('finds %s → %s in the first three', (query, wanted) => {
     expect(topNames(query)).toContain(wanted)
+  })
+
+  describe('with the drawing-measure flag on', () => {
+    beforeAll(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+    afterAll(() => vi.unstubAllEnvs())
+    it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
+      expect(topNames(query, 3, flagged)).toContain(wanted)
+    })
   })
 
   it('ranks the operation whose summary opens with the verb first among same-named ones', () => {
