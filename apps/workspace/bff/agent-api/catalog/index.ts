@@ -2,9 +2,17 @@ import {
   AGENT_DOMAINS,
   type AgentOperation,
   type DoorOperation,
+  OFFICE_SHELF,
   type OperationExample,
 } from '../operation'
-import { MERGED_OPERATIONS, type MergedOperationName, VARIANTS_OF_ROUTES, type VariantRouteName, findMergedOperation } from './merged'
+import {
+  MERGED_OPERATIONS,
+  type MergedOperationName,
+  VARIANTS_OF_ROUTES,
+  type VariantRouteName,
+  findMergedOperation,
+  variantOfRoute,
+} from './merged'
 import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
@@ -199,6 +207,26 @@ export function renamedTo(name: string): string | undefined {
 
 export function findDoorOperation(name: string): DoorOperation | undefined {
   return findMergedOperation(name) ?? findOperation(name)
+}
+
+export interface DoorCall {
+  readonly name: string
+  readonly input: Readonly<Record<string, string>>
+}
+
+export function doorCallOf(route: string): DoorCall {
+  const of = variantOfRoute(route)
+  const merged = of && findMergedOperation(of.operation)
+  if (!of || !merged) return { name: route, input: {} }
+  const input: Record<string, string> = { [merged.discriminator]: of.variant }
+  if (of.shelf === 'office') input.shelf = OFFICE_SHELF
+  return { name: merged.name, input }
+}
+
+export function doorNameOf(route: string): string {
+  const { name, input } = doorCallOf(route)
+  const values = Object.entries(input).map(([key, value]) => ` \`${key}: ${value}\``)
+  return `${name}${values.join('')}`
 }
 
 export function findOperation(name: string): AgentOperation | undefined {

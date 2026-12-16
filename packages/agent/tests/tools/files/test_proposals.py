@@ -267,7 +267,7 @@ class TestTheRequest:
         assert request.full_url == "http://bff.test/api/mcp"
         assert request.get_method() == "POST"
         assert request.get_header("X-answer-message-id") == answer_message_id(CONVERSATION, USER_MESSAGE)
-        assert [call["name"] for call in fake.calls()] == ["proposal-create"]
+        assert [(call["name"], call["input"]["act"]) for call in fake.calls()] == [("proposal-change", "create")]
         assert fake.bodies() == [
             {
                 "kind": "file_operation",

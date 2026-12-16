@@ -192,6 +192,7 @@ export function fakeCatalog(operations: readonly AgentOperation[], merged: reado
       return routes.length > 0 ? routes : undefined
     },
     isVariantRoute: (name: string) => variants.has(name),
+    renamedTo: (_name: string): string | undefined => undefined,
   }
 }
 

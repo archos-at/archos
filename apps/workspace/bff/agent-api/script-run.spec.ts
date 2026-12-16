@@ -13,7 +13,8 @@ const destructive = new Set(['document-delete'])
 
 vi.mock('./policy', () => ({
   doorOfPrincipal: (principal: { door?: string }) => principal.door ?? 'office',
-  findVisibleOperation: (_principal: unknown, name: string) => (visible.has(name) && name !== 'knowledge-search' ? { name } : undefined),
+  retiredNameRefusal: () => undefined,
+  findCallableOperation: (_principal: unknown, name: string) => (visible.has(name) && name !== 'knowledge-search' ? { name } : undefined),
   findVisibleBackendOperation: (_principal: unknown, name: string) => (name === 'knowledge-search' ? { name } : undefined),
 }))
 vi.mock('./confirmation', () => ({

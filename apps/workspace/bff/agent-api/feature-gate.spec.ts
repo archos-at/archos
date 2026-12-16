@@ -98,13 +98,13 @@ describe('an operation behind a feature flag on the door', () => {
 
   it('runs the call through the route where the organization holds the flag', async () => {
     const result = await callOperationTool(ctx(holding), {
-      name: 'document-measure',
-      input: { params: { id: DOCUMENT }, body: { page: 1, operation: 'distance', points: [[0.21, 0.4], [0.36, 0.4]] } },
+      name: 'document-read',
+      input: { how: 'measure', params: { id: DOCUMENT }, body: { page: 1, operation: 'distance', points: [[0.21, 0.4], [0.36, 0.4]] } },
     })
     expect(result.isError).toBeUndefined()
     expect(callOperation).toHaveBeenCalledWith(expect.objectContaining({ name: 'document-measure' }), expect.anything(), holding.session, 'agent', expect.anything())
     await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
-    expect(describeOperation(ctx(holding), { name: 'document-rooms-keep' }).isError).toBeUndefined()
+    expect(describeOperation(ctx(holding), { name: 'drawing-change', variant: 'rooms-keep' }).isError).toBeUndefined()
   })
 })

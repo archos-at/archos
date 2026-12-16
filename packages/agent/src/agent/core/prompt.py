@@ -21,9 +21,8 @@ MARK_TOOL = "annotation_create"
 MODEL_QUERY_TOOL = "bim_model_query"
 CANVAS_TOOL = "presence"
 DOOR_TOOL = "call_operation"
-UPDATE_OPERATION = "annotation-update"
-DELETE_OPERATION = "annotation-delete"
-REPLY_OPERATION = "annotation-reply-create"
+CHANGE_OPERATION = "issue-change"
+REPLY_OPERATION = "issue-comment-change"
 
 
 def record_static_prompt_metadata() -> None:
@@ -74,7 +73,7 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
             "the document at it while you answer. You propose findings with "
             f"`{MARK_TOOL}` as Anmerkungen, the spot read off what you saw. What the person explicitly asks for, "
             f"you do in their name: `{MARK_TOOL}` with `proposed` false, or `{DOOR_TOOL}` with "
-            f"`{UPDATE_OPERATION}` or `{DELETE_OPERATION}`."
+            f"`{CHANGE_OPERATION}` `act: update` or `act: delete`."
         )
     if getattr(state, "reply_in_thread", False) and region.annotation_id and canvas:
         lines.append(
@@ -92,7 +91,7 @@ def focus_region_block(state: Any, tool_names: Sequence[str]) -> str | None:
 
 
 def _reply_input(annotation_id: str) -> str:
-    return f'`input` `{{"params": {{"annotationId": "{annotation_id}"}}, "body": {{"body": "…"}}}}`'
+    return f'`input` `{{"act": "add", "params": {{"annotationId": "{annotation_id}"}}, "body": {{"body": "…"}}}}`'
 
 
 _MODEL_TEXT_DROPS = re.compile(r"[\x00-\x1f\x7f`„“\"]")

@@ -132,7 +132,7 @@ export const createAskSchema = z
     conversationId: conversationIdSchema
       .optional()
       .describe(
-        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ' +
+        'Continue an earlier ask: its conversationId, from agent-ask `act: ask` or agent-ask-get. ' +
           PRODUCT_NAME + ' then sees the earlier questions and answers. Omit to start a new conversation.',
       ),
     focus: askFocusSchema
@@ -156,7 +156,7 @@ export const createAskSchema = z
 export type CreateAskRequest = z.infer<typeof createAskSchema>
 
 export const askParamsSchema = z.object({
-  id: z.guid().describe('The ask id, from agent-ask-create.'),
+  id: z.guid().describe('The ask id, from agent-ask `act: ask`.'),
 })
 
 export const getAskQuerySchema = z

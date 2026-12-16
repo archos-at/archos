@@ -42,7 +42,7 @@ CREATE_DESCRIPTION = (
     "unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is "
     "proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a "
     "place, write `:place[A]{page= x= y=}` in the answer; presence points for colleagues while you answer; "
-    "many marks on one document go through call_operation `annotation-batch-create`. On a page: `page`, "
+    "many marks on one document go through call_operation `issue-import` `from: list`. On a page: `page`, "
     "`shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the "
     "page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered "
     "`points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, "

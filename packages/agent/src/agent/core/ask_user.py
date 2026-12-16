@@ -122,8 +122,8 @@ def _reject_arguments(question: str, labels: list[str]) -> str | None:
 _HEADLESS = (
     "Nobody is watching this turn live: it was started by an event, not typed, so a question here would "
     "never be answered. Do not wait. If you need something from the person, ask it where you were "
-    "addressed (in the Anmerkung's thread with `call_operation` `annotation-reply-create`, or in your answer), and "
-    "meanwhile answer with the most reasonable assumption, saying which assumption you made."
+    "addressed (in the Anmerkung's thread with `call_operation` `issue-comment-change` `act: add`, or in your "
+    "answer), and meanwhile answer with the most reasonable assumption, saying which assumption you made."
 )
 
 ALREADY_ASKED = "You already asked the user once this turn."

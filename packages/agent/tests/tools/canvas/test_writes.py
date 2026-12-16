@@ -166,8 +166,11 @@ class TestAMark:
         answering(monkeypatch, calls, LIST_BODY)
         sent = door(ok({"annotations": [MARK, {**MARK, "id": "m2", "number": 6}]}))
 
-        result = await workspace.run_call("annotation-batch-create", {"body": {"annotations": [PROPOSAL, PROPOSAL]}})
+        result = await workspace.run_call(
+            "issue-import", {"from": "list", "body": {"annotations": [PROPOSAL, PROPOSAL]}}
+        )
 
+        assert (sent[0]["name"], sent[0]["input"]["from"]) == ("issue-import", "list")
         assert len(sent[0]["input"]["body"]["annotations"]) == 2
         assert "Proposed: 2 annotation(s)" in result
         assert len(registry.snapshot()[0]["items"]) == 2
@@ -179,9 +182,12 @@ class TestAnUpdate:
         sent = door(ok(UPDATED))
         change = {"status": "resolved", "assignee": "Anna Berger", "dueOn": "-", "note": NOTE}
 
-        result = await workspace.run_call("annotation-update", {"params": {"annotationId": "#4"}, "body": change})
+        result = await workspace.run_call(
+            "issue-change", {"act": "update", "params": {"annotationId": "#4"}, "body": change}
+        )
 
         call = sent[0]["input"]
+        assert (sent[0]["name"], call["act"]) == ("issue-change", "update")
         assert call["params"] == {"id": DOCUMENT, "annotationId": ANNOTATION}
         assert call["body"] == {**change, "dueOn": None, "expectedStatus": "open"}
         assert "no. 4" in result and "open → resolved" in result and "→ Anna Berger" in result
@@ -197,7 +203,9 @@ class TestAnUpdate:
         answering(monkeypatch, calls, LIST_BODY)
         sent = door()
 
-        result = await workspace.run_call("annotation-update", {"params": {"annotationId": "4"}, "body": body})
+        result = await workspace.run_call(
+            "issue-change", {"act": "update", "params": {"annotationId": "4"}, "body": body}
+        )
 
         assert sent == [] and calls == [] and expected in result
 
@@ -206,7 +214,8 @@ class TestAnUpdate:
         sent = door()
 
         result = await workspace.run_call(
-            "annotation-update", {"params": {"annotationId": "9"}, "body": {"status": "resolved", "note": NOTE}}
+            "issue-change",
+            {"act": "update", "params": {"annotationId": "9"}, "body": {"status": "resolved", "note": NOTE}},
         )
 
         assert sent == [] and "This annotation does not exist" in result
@@ -216,7 +225,8 @@ class TestAnUpdate:
         door(ok({**UPDATED, "noted": False}))
 
         result = await workspace.run_call(
-            "annotation-update", {"params": {"annotationId": ANNOTATION}, "body": {"status": "open", "note": NOTE}}
+            "issue-change",
+            {"act": "update", "params": {"annotationId": ANNOTATION}, "body": {"status": "open", "note": NOTE}},
         )
 
         assert "Nothing changed" in result and registry.snapshot() == []
@@ -239,7 +249,8 @@ class TestAnUpdate:
         token = bind_thread_reply(record)
         try:
             result = await workspace.run_call(
-                "annotation-update", {"params": {"annotationId": "4"}, "body": {"status": "resolved", "note": NOTE}}
+                "issue-change",
+                {"act": "update", "params": {"annotationId": "4"}, "body": {"status": "resolved", "note": NOTE}},
             )
         finally:
             reset_thread_reply(token)
@@ -254,10 +265,11 @@ class TestADeleteAndAReply:
         record = ThreadReply(annotation_id=ANNOTATION, document_id=DOCUMENT)
         token = bind_thread_reply(record)
         try:
-            result = await workspace.run_call("annotation-delete", {"params": {"annotationId": "4"}})
+            result = await workspace.run_call("issue-change", {"act": "delete", "params": {"annotationId": "4"}})
         finally:
             reset_thread_reply(token)
 
+        assert sent[0]["name"] == "issue-change" and sent[0]["input"]["act"] == "delete"
         assert "body" not in sent[0]["input"]
         assert "Deleted" in result and "no. 4" in result and "cannot be undone" in result
         assert registry.snapshot()[0]["items"] == [
@@ -269,7 +281,7 @@ class TestADeleteAndAReply:
         answering(monkeypatch, calls, LIST_BODY)
         door(refused({"status": 403, "code": "FORBIDDEN"}))
 
-        result = await workspace.run_call("annotation-delete", {"params": {"annotationId": ANNOTATION}})
+        result = await workspace.run_call("issue-change", {"act": "delete", "params": {"annotationId": ANNOTATION}})
 
         assert "set themselves" in result and "`resolved`" in result
 
@@ -280,7 +292,7 @@ class TestADeleteAndAReply:
         token = bind_thread_reply(record)
         try:
             result = await workspace.run_call(
-                "annotation-reply-create", {"params": {"annotationId": "Nr. 4"}, "body": {"body": "Passt."}}
+                "issue-comment-change", {"act": "add", "params": {"annotationId": "Nr. 4"}, "body": {"body": "Passt."}}
             )
         finally:
             reset_thread_reply(token)

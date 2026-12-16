@@ -69,8 +69,8 @@ def _version_refusal(wanted: str, target: str) -> str:
     return (
         f'"{named[0]}" is a version of one file. `compare_to` compares files as indexed, and the index holds only '
         f'each file\'s current version. Read the versions instead: `read_file("{named[0]}")` or '
-        f'`look(document="{named[0]}")` beside "{base}", or `document-version-diff` with version ids from '
-        "`document-version-list` for their text side by side."
+        f'`look(document="{named[0]}")` beside "{base}", or `document-version-get` `view: diff` with version ids '
+        "from `document-version-get` `view: list` for their text side by side."
     )
 
 

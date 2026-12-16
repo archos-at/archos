@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+from agent.common.merged_routes import as_route_call
+
 from .fixture import REPO_ROOT
 from .fixture import Fixture
 
@@ -170,7 +172,10 @@ class FakeIntakeRoute:
 
     def _door(self, request: urllib.request.Request) -> Any:
         message = json.loads(request.data)
-        arguments = message["params"]["arguments"]
+        sent = message["params"]["arguments"]
+        arguments = as_route_call(sent)
+        if arguments["name"] == sent["name"]:
+            raise KeyError(f"{sent['name']} is a route; the door takes the merged operation and its value")
         op = MOVED_OPERATIONS[arguments["name"]]
         self.door.append((arguments["name"], arguments["input"]))
         payload = {**arguments["input"].get("query", {}), **arguments["input"].get("body", {})}

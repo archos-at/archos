@@ -50,6 +50,12 @@ class PinnedOperation:
     annotations: dict[str, Any]
     agent_writes: str | None
     feature: str | None
+    call: dict[str, Any] | None = None
+
+    def door_call(self, call_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        if not self.call:
+            return self.name, call_input
+        return str(self.call["name"]), {**call_input, **(self.call.get("input") or {})}
 
     @property
     def writes(self) -> bool:
@@ -82,6 +88,7 @@ def _operation(entry: dict[str, Any]) -> PinnedOperation:
         annotations=entry.get("annotations") or {},
         agent_writes=entry.get("agentWrites"),
         feature=entry.get("feature"),
+        call=entry.get("call") if isinstance(entry.get("call"), dict) else None,
     )
 
 
@@ -172,7 +179,7 @@ def pinned_function(operation: PinnedOperation) -> Callable[[BaseModel], Awaitab
     model = model_of(operation.tool, shape(schema) if shape else schema)
 
     async def call(value: BaseModel) -> str:
-        return await run_call(operation.name, operation_input(operation, value))
+        return await run_call(*operation.door_call(operation_input(operation, value)))
 
     call.__annotations__ = {"value": model, "return": str}
     return call

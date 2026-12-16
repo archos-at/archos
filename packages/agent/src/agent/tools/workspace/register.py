@@ -15,7 +15,9 @@ from agent import project_context
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
+from agent.common.merged_routes import route_of
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
@@ -172,7 +174,8 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         outcome.failed = True
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"refused": "no_envelope"})
         return _NO_ENVELOPE
-    if step == "call" and has_presenter(as_route_call(arguments)["name"]):
+    routed = step == "call" and has_presenter(as_route_call(arguments)["name"])
+    if routed:
         arguments = as_route_call(arguments)
     presenter = presenter_for(str(arguments.get("name") or "")) if step == "call" else None
     if presenter is not None:
@@ -186,7 +189,7 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         result = await asyncio.to_thread(
             call_tool_result,
             SERVER_TOOLS[step],
-            sent_arguments(arguments),
+            as_merged_call(sent_arguments(arguments)) if routed else sent_arguments(arguments),
             envelope,
             answer_message_id=_answer_message_id(),
         )
@@ -281,7 +284,7 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
     outcome = ActionOutcome()
-    row = ActionRow("workspace", target=name)
+    row = ActionRow("workspace", target=route_of(name, input))
     try:
         result = await run_workspace("call", {"name": name, "input": input or {}}, outcome)
     except BaseException:

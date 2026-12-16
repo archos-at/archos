@@ -104,8 +104,9 @@ class TestTheDecision:
         request = fallback_reply_request(_settled(), _finished(), answer_message_id=ANSWER)
 
         assert request == {
-            "name": "annotation-reply-create",
+            "name": "issue-comment-change",
             "input": {
+                "act": "add",
                 "params": {"id": DOCUMENT, "annotationId": ANNOTATION},
                 "body": {"body": "Die Breite reicht nicht."},
                 "idempotencyKey": f"{ANSWER}:thread-reply",
@@ -205,7 +206,7 @@ class TestThePost:
 
         [(name, arguments, envelope, answer)] = posted
         assert (name, envelope, answer) == ("call-operation", ENVELOPE, ANSWER)
-        assert arguments["name"] == "annotation-reply-create"
+        assert (arguments["name"], arguments["input"]["act"]) == ("issue-comment-change", "add")
         assert arguments["input"]["params"]["annotationId"] == ANNOTATION
 
     async def test_without_an_envelope_nothing_is_sent(self, posted) -> None:

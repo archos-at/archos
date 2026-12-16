@@ -47,7 +47,7 @@ const noteFields = memoryNoteEnvelopeSchema.extend({
       .describe(
         'Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, ' +
           'without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with ' +
-          'personal-memory-forget first.',
+          'personal-memory-change `act: forget` first.',
       ),
 })
 
@@ -61,7 +61,7 @@ function scopeRules(note: NoteFields, ctx: z.RefinementCtx): void {
       if (!PERSONAL_KINDS.has(note.kind)) issue('kind', 'a personal note is a preference or a profile')
       if (note.confidence) issue('confidence', 'a personal note has no confidence')
       if (note.supersedesContent) {
-        issue('supersedesContent', 'a personal note is corrected by removing it with personal-memory-forget first')
+        issue('supersedesContent', 'a personal note is corrected by removing it with personal-memory-change `act: forget` first')
       }
     } else if (!SHARED_KINDS.has(note.kind)) {
       issue('kind', 'a profile is about a person and goes to scope personal')

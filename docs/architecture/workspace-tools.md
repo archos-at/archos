@@ -272,8 +272,12 @@ are keyed by route name. A call to a merged operation (ADR-0223) is matched by
 the route its value runs, from `common/merged_routes.json`, which
 `merged-routes-fixture.spec.ts` writes from the catalog: `memory-change` with
 `act: create` shows the note's label, is held like `memory-note-create`, and,
-because that route has a presenter, is sent as `memory-note-create` with the
-value taken out of its input (`as_route_call`, `test_merged_routes.py`).
+because that route has a presenter, is handed to it as `memory-note-create` with
+the value taken out of its input (`as_route_call`, `test_merged_routes.py`). The
+door is always sent the merged call: it refuses a route name a merged operation
+absorbed, so a caller that holds a route name turns it into the merged call with
+`merged_call`, and the chat records the route the call ran (`route_of`) as the
+action's target, which is what the UI labels.
 
 ## Content from another project is recorded by the BFF before it arrives
 

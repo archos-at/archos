@@ -83,8 +83,8 @@ class TestTheReadingOperations:
         message = json.loads(request.data)
         assert message["params"]["name"] == "call-operation"
         assert message["params"]["arguments"] == {
-            "name": "project-intake-reading-needs",
-            "input": {"params": {"id": PROJECT}, "query": {"jobId": JOB}},
+            "name": "project-get",
+            "input": {"view": "intake-needs", "params": {"id": PROJECT}, "query": {"jobId": JOB}},
         }
         assert request.get_header("X-request-context") == HEADER
         assert request.get_header("X-request-context-sig") == SIGNATURE
@@ -99,9 +99,14 @@ class TestTheReadingOperations:
 
         assert recorded.ok and withdrawn.ok
         record, withdraw = (json.loads(request.data)["params"]["arguments"] for request in fake.requests)
-        assert record["name"] == "project-intake-reading-record"
-        assert record["input"] == {"params": {"id": PROJECT}, "body": {"jobId": JOB, "values": [VALUE]}}
-        assert withdraw["name"] == "project-intake-reading-withdraw"
+        assert record["name"] == "project-intake-change"
+        assert record["input"] == {
+            "act": "reading-record",
+            "params": {"id": PROJECT},
+            "body": {"jobId": JOB, "values": [VALUE]},
+        }
+        assert withdraw["name"] == "project-intake-change"
+        assert withdraw["input"]["act"] == "reading-withdraw"
         assert withdraw["input"]["body"] == {"jobId": JOB, "keys": ["project_phase"]}
 
     async def test_record_never_sends_more_values_than_the_operation_takes(self, signed_run, project, route):

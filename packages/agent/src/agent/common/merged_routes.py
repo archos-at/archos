@@ -9,7 +9,7 @@ MERGED_ROUTES_PATH = Path(__file__).with_name("merged_routes.json")
 
 OFFICE_SHELF = "office_shelf"
 
-_ROUTE_INPUT_FIELDS = ("params", "query", "body")
+SHELF = "shelf"
 
 
 @cache
@@ -30,16 +30,53 @@ def route_of(name: str, given: Any) -> str:
     routes = _routes(name, given)
     if isinstance(routes, dict):
         params = given.get("params")
-        shelf = given.get("shelf") or (params.get("id") if isinstance(params, dict) else None)
+        shelf = given.get(SHELF) or (params.get("id") if isinstance(params, dict) else None)
         return routes["office"] if shelf == OFFICE_SHELF else routes["project"]
     return routes or name
 
 
+MergedCall = tuple[str, dict[str, str]]
+
+
+def _value_calls(name: str, picked: dict[str, str], routes: str | dict[str, str]) -> dict[str, MergedCall]:
+    if isinstance(routes, str):
+        return {routes: (name, picked)}
+    return {routes["project"]: (name, picked), routes["office"]: (name, {**picked, SHELF: OFFICE_SHELF})}
+
+
+@cache
+def _merged_names() -> dict[str, MergedCall]:
+    return {
+        route: call
+        for name, operation in merged_operations().items()
+        for value, routes in operation["routes"].items()
+        for route, call in _value_calls(name, {operation["discriminator"]: value}, routes).items()
+    }
+
+
+def merged_call(route: str, input: dict[str, Any]) -> tuple[str, dict[str, Any]]:  # noqa: A002 - the door's own argument name
+    merged = None if route in merged_operations() else _merged_names().get(route)
+    if merged is None:
+        return route, input
+    name, picked = merged
+    return name, {**picked, **{key: value for key, value in input.items() if key not in picked}}
+
+
+def _call_parts(arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    given = arguments.get("input")
+    return str(arguments.get("name") or "").strip(), given if isinstance(given, dict) else {}
+
+
+def as_merged_call(arguments: dict[str, Any]) -> dict[str, Any]:
+    route, given = _call_parts(arguments)
+    name, sent = merged_call(route, given)
+    return arguments if name == route else {**arguments, "name": name, "input": sent}
+
+
 def as_route_call(arguments: dict[str, Any]) -> dict[str, Any]:
-    name = str(arguments.get("name") or "").strip()
-    given = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
-    route = _routes(name, given)
-    if not isinstance(route, str):
+    name, given = _call_parts(arguments)
+    if _routes(name, given) is None:
         return arguments
-    kept = {field: given[field] for field in _ROUTE_INPUT_FIELDS if field in given}
-    return {**arguments, "name": route, "input": kept}
+    picked = (merged_operations()[name]["discriminator"], SHELF)
+    kept = {key: value for key, value in given.items() if key not in picked}
+    return {**arguments, "name": route_of(name, given), "input": kept}

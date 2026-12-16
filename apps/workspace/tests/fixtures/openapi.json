@@ -169,7 +169,7 @@
                   "projectId": {
                     "type": "string",
                     "format": "uuid",
-                    "description": "The project to read: an id from cross-project-projects, a hit or the reference projects."
+                    "description": "The project to read: an id from project-list `list: other-projects`, a hit or the reference projects."
                   }
                 },
                 "required": [
@@ -6817,12 +6817,12 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Read-state families, comma-separated: readable, reading, failed, held, unindexed. Held files await a reviewer (quarantine-list); review requests are in inbox-list, filter `requests`.",
+              "description": "Read-state families, comma-separated: readable, reading, failed, held, unindexed. Held files await a reviewer (document-list `view: quarantine`); review requests are in inbox-get `view: list`, filter `requests`.",
               "type": "string",
               "maxLength": 100,
               "pattern": "^(readable|reading|failed|held|unindexed)(,(readable|reading|failed|held|unindexed))*$"
             },
-            "description": "Read-state families, comma-separated: readable, reading, failed, held, unindexed. Held files await a reviewer (quarantine-list); review requests are in inbox-list, filter `requests`."
+            "description": "Read-state families, comma-separated: readable, reading, failed, held, unindexed. Held files await a reviewer (document-list `view: quarantine`); review requests are in inbox-get `view: list`, filter `requests`."
           },
           {
             "name": "limit",
@@ -8258,7 +8258,7 @@
                     "const": "name"
                   },
                   "uploadBatchId": {
-                    "description": "The batch uuid given to upload-batch-open, to file this upload under that batch.",
+                    "description": "The batch uuid given to document-upload-batch `act: open`, to file this upload under that batch.",
                     "type": "string",
                     "format": "uuid"
                   },
@@ -9129,7 +9129,7 @@
                   "conversationId": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "The conversation the file is attached to (`s_` plus a UUID with underscores), from conversation-list."
+                    "description": "The conversation the file is attached to (`s_` plus a UUID with underscores), from conversation-get `view: list`."
                   },
                   "projectId": {
                     "description": "The project of the conversation, only used when the conversation is created by this call.",
@@ -9145,7 +9145,7 @@
                     "const": "name"
                   },
                   "uploadBatchId": {
-                    "description": "The batch uuid given to upload-batch-open, to file this upload under that batch.",
+                    "description": "The batch uuid given to document-upload-batch `act: open`, to file this upload under that batch.",
                     "type": "string",
                     "format": "uuid"
                   }
@@ -14876,7 +14876,7 @@
                       "type": "string",
                       "format": "uuid"
                     },
-                    "description": "Photos you uploaded with annotation-photo-upload on this document and have not sent yet; they go with this message."
+                    "description": "Photos you uploaded with issue-comment-change `act: photo-add` on this document and have not sent yet; they go with this message."
                   },
                   "viewpoint": {
                     "type": "object",
@@ -16224,7 +16224,7 @@
                       "type": "string",
                       "format": "uuid"
                     },
-                    "description": "Photos you uploaded with annotation-photo-upload on this document and have not sent yet; they go with this message."
+                    "description": "Photos you uploaded with issue-comment-change `act: photo-add` on this document and have not sent yet; they go with this message."
                   }
                 },
                 "required": [
@@ -20644,7 +20644,7 @@
                     "description": "allow: read each like any other upload. delete: remove each for good. recheck: screen each again with the rules in force now; a match holds it again."
                   },
                   "documentIds": {
-                    "description": "The held documents, at most 50, as quarantine-list names them.",
+                    "description": "The held documents, at most 50, as document-list `view: quarantine` names them.",
                     "minItems": 1,
                     "maxItems": 50,
                     "type": "array",
@@ -22196,9 +22196,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The ask id, from agent-ask-create."
+              "description": "The ask id, from agent-ask `act: ask`."
             },
-            "description": "The ask id, from agent-ask-create."
+            "description": "The ask id, from agent-ask `act: ask`."
           }
         ],
         "responses": {
@@ -22266,7 +22266,7 @@
                     "type": "boolean"
                   },
                   "conversationId": {
-                    "description": "Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ARCHOS then sees the earlier questions and answers. Omit to start a new conversation.",
+                    "description": "Continue an earlier ask: its conversationId, from agent-ask `act: ask` or agent-ask-get. ARCHOS then sees the earlier questions and answers. Omit to start a new conversation.",
                     "type": "string",
                     "pattern": "^s_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$"
                   },
@@ -22420,9 +22420,9 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "The ask id, from agent-ask-create."
+              "description": "The ask id, from agent-ask `act: ask`."
             },
-            "description": "The ask id, from agent-ask-create."
+            "description": "The ask id, from agent-ask `act: ask`."
           },
           {
             "name": "waitSeconds",
@@ -22486,9 +22486,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -22496,9 +22496,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           }
         ],
         "requestBody": {
@@ -22639,7 +22639,7 @@
                     ]
                   },
                   "assigneeUserId": {
-                    "description": "Who is to answer it, from project-member-list.",
+                    "description": "Who is to answer it, from people-list `of: project-members`.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -22717,7 +22717,7 @@
       "get": {
         "operationId": "answer-annotation-draft",
         "summary": "Draft an annotation from an answer",
-        "description": "What issue-import `from: answer` would set for one answer (messageId from conversation-message-list) on one document: the text (the answer’s point and its sources, naming only the document itself, building law and the web), the first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet once it is set there. Changes nothing; show it to the person to edit.",
+        "description": "What issue-import `from: answer` would set for one answer (messageId from conversation-get `view: messages`) on one document: the text (the answer’s point and its sources, naming only the document itself, building law and the web), the first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet once it is set there. Changes nothing; show it to the person to edit.",
         "tags": [
           "conversations"
         ],
@@ -22728,9 +22728,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -22738,9 +22738,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           },
           {
             "name": "documentId",
@@ -22792,7 +22792,7 @@
       "get": {
         "operationId": "answer-feedback-list",
         "summary": "Read the person’s votes in a conversation",
-        "description": "The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-list).",
+        "description": "The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-get `view: list`).",
         "tags": [
           "conversations"
         ],
@@ -22844,7 +22844,7 @@
       "delete": {
         "operationId": "answer-feedback-retract",
         "summary": "Take back a vote on an answer",
-        "description": "Removes the person’s vote on one answer (messageId from answer-feedback-list). Nothing happens if there is no vote.",
+        "description": "Removes the person’s vote on one answer (messageId from conversation-get `view: votes`). Nothing happens if there is no vote.",
         "tags": [
           "conversations"
         ],
@@ -22896,7 +22896,7 @@
       "post": {
         "operationId": "answer-feedback-submit",
         "summary": "Vote on an answer",
-        "description": "Votes on one answer (messageId from conversation-message-list); voting again replaces the vote. A down-vote feeds ARCHOS’s failure learning: add the reason.",
+        "description": "Votes on one answer (messageId from conversation-get `view: messages`); voting again replaces the vote. A down-vote feeds ARCHOS’s failure learning: add the reason.",
         "tags": [
           "conversations"
         ],
@@ -23154,9 +23154,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "limit",
@@ -23395,7 +23395,7 @@
       "get": {
         "operationId": "conversation-list",
         "summary": "List the conversations the person can see",
-        "description": "The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. Its ids feed conversation-get and conversation-message-list.",
+        "description": "The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. Its ids feed conversation-get `view: one` and `view: messages`.",
         "tags": [
           "conversations"
         ],
@@ -23500,9 +23500,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "responses": {
@@ -23541,7 +23541,7 @@
       "get": {
         "operationId": "conversation-get",
         "summary": "Read one conversation",
-        "description": "One conversation: title, project, visibility, engagement mode (when ARCHOS answers) and the person’s role. Messages: conversation-message-list.",
+        "description": "One conversation: title, project, visibility, engagement mode (when ARCHOS answers) and the person’s role. Messages: conversation-get `view: messages`.",
         "tags": [
           "conversations"
         ],
@@ -23552,9 +23552,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "responses": {
@@ -23604,9 +23604,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "requestBody": {
@@ -23685,9 +23685,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "path",
@@ -23747,9 +23747,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "path",
@@ -23811,9 +23811,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "path",
@@ -23932,9 +23932,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "requestBody": {
@@ -24059,9 +24059,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "path",
@@ -24132,9 +24132,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "requestBody": {
@@ -24323,7 +24323,7 @@
       "get": {
         "operationId": "conversation-message-list",
         "summary": "Read the messages of a conversation",
-        "description": "The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. `withheldFrom`, when present, is the first message left out; it and every later one are withheld, because from that turn the chat rests on a source the person may not open.",
+        "description": "The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project values resolved. `include` adds citations, steps or metadata. Ids feed conversation-get `view: message-changes`. `withheldFrom`, when present, is the first message left out; it and every later one are withheld, because from that turn the chat rests on a source the person may not open.",
         "tags": [
           "conversations"
         ],
@@ -24334,9 +24334,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           },
           {
             "name": "limit",
@@ -24423,9 +24423,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -24433,9 +24433,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           }
         ],
         "responses": {
@@ -24476,7 +24476,7 @@
       "get": {
         "operationId": "conversation-message-export",
         "summary": "Export one saved answer as a Word document",
-        "description": "One answer from ARCHOS as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-message-list.",
+        "description": "One answer from ARCHOS as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-get `view: messages`.",
         "tags": [
           "conversations"
         ],
@@ -24487,9 +24487,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -24497,9 +24497,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           }
         ],
         "responses": {
@@ -24560,9 +24560,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -24570,9 +24570,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           }
         ],
         "requestBody": {
@@ -24673,9 +24673,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           },
           {
             "name": "messageId",
@@ -24683,9 +24683,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The message id (a UUID), from conversation-message-list."
+              "description": "The message id (a UUID), from conversation-get `view: messages`."
             },
-            "description": "The message id (a UUID), from conversation-message-list."
+            "description": "The message id (a UUID), from conversation-get `view: messages`."
           }
         ],
         "responses": {
@@ -24737,9 +24737,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "requestBody": {
@@ -24815,9 +24815,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+              "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
             },
-            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-list."
+            "description": "The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`."
           }
         ],
         "requestBody": {
@@ -25437,7 +25437,7 @@
       "post": {
         "operationId": "agent-change-undo",
         "summary": "Undo a change ARCHOS made",
-        "description": "Reverses one change ARCHOS applied (id from conversation-message-changes); 409 `moved-on` if the object changed since, or `already-undone`. Runs with the person’s rights.",
+        "description": "Reverses one change ARCHOS applied (id from conversation-get `view: message-changes`); 409 `moved-on` if the object changed since, or `already-undone`. Runs with the person’s rights.",
         "tags": [
           "collaboration"
         ],
@@ -25448,9 +25448,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The change id (a UUID), from conversation-message-changes."
+              "description": "The change id (a UUID), from conversation-get `view: message-changes`."
             },
-            "description": "The change id (a UUID), from conversation-message-changes."
+            "description": "The change id (a UUID), from conversation-get `view: message-changes`."
           }
         ],
         "responses": {
@@ -25810,9 +25810,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           }
         ],
         "responses": {
@@ -25864,9 +25864,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The conversation id, from conversation-list."
+              "description": "The conversation id, from conversation-get `view: list`."
             },
-            "description": "The conversation id, from conversation-list."
+            "description": "The conversation id, from conversation-get `view: list`."
           }
         ],
         "responses": {
@@ -26681,7 +26681,7 @@
                     "description": "1–3 words in the person's language; reuse a topic. null: none."
                   },
                   "supersedesContent": {
-                    "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-forget first.",
+                    "description": "Project and organization notes only: the note this one corrects, quoted verbatim from the memory shown to you, without its [kind] tag and quotes; it is retired. A personal note is corrected by removing it with personal-memory-change `act: forget` first.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2000
@@ -26734,7 +26734,7 @@
       "post": {
         "operationId": "mention-request-release",
         "summary": "Carry on without the person a thread waits on",
-        "description": "Releases an open hand-off (id from conversation-awaiting-get) so the thread stops waiting. Any contributor may. The colleague’s inbox item is settled.",
+        "description": "Releases an open hand-off (id from conversation-get `view: awaiting`) so the thread stops waiting. Any contributor may. The colleague’s inbox item is settled.",
         "tags": [
           "collaboration"
         ],
@@ -26745,9 +26745,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The mention request id, from conversation-awaiting-get."
+              "description": "The mention request id, from conversation-get `view: awaiting`."
             },
-            "description": "The mention request id, from conversation-awaiting-get."
+            "description": "The mention request id, from conversation-get `view: awaiting`."
           }
         ],
         "responses": {
@@ -27164,7 +27164,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2000,
-                    "description": "The note to remove, quoted as personal-memory-list or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter."
+                    "description": "The note to remove, quoted as memory-get `scope: personal` or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter."
                   }
                 },
                 "required": [
@@ -28285,7 +28285,7 @@
       "delete": {
         "operationId": "session-document-delete",
         "summary": "Remove a file attached to a conversation",
-        "description": "Deletes one chat attachment (id from session-document-list) permanently. Needs the collaborator role on the conversation.",
+        "description": "Deletes one chat attachment (id from conversation-get `view: files`) permanently. Needs the collaborator role on the conversation.",
         "tags": [
           "collaboration"
         ],
@@ -28296,9 +28296,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The attachment’s document id, from session-document-list."
+              "description": "The attachment’s document id, from conversation-get `view: files`."
             },
-            "description": "The attachment’s document id, from session-document-list."
+            "description": "The attachment’s document id, from conversation-get `view: files`."
           }
         ],
         "responses": {
@@ -28339,7 +28339,7 @@
       "get": {
         "operationId": "session-document-list",
         "summary": "List the files attached to a conversation",
-        "description": "The documents attached privately to one conversation (conversationId from conversation-list).",
+        "description": "The documents attached privately to one conversation (conversationId from conversation-get `view: list`).",
         "tags": [
           "collaboration"
         ],
@@ -34271,9 +34271,9 @@
             "schema": {
               "type": "string",
               "maxLength": 255,
-              "description": "The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
+              "description": "The BIM model (revision) id, from bim-model-get `view: list`. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
             },
-            "description": "The BIM model (revision) id, from bim-model-list. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
+            "description": "The BIM model (revision) id, from bim-model-get `view: list`. The product’s own agent may give a part of the file name instead, and may leave `params` out for the one model the project holds of its own; a model on the office shelf is read only when named."
           }
         ],
         "requestBody": {
@@ -34372,7 +34372,7 @@
                         "const": "compliance-diff"
                       },
                       "baseModelId": {
-                        "description": "The older revision, by id from bim-model-list.",
+                        "description": "The older revision, by id from bim-model-get `view: list`.",
                         "type": "string",
                         "format": "uuid"
                       },
@@ -34568,7 +34568,7 @@
                         "const": "compare"
                       },
                       "baseModelId": {
-                        "description": "The older revision, by id from bim-model-list.",
+                        "description": "The older revision, by id from bim-model-get `view: list`.",
                         "type": "string",
                         "format": "uuid"
                       },
@@ -42324,7 +42324,7 @@
       "post": {
         "operationId": "platform-knowledge-golden-run",
         "summary": "Run a country’s golden cases through the real answer path and score them",
-        "description": "Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` those of a change request published to preview. Each case is asked as you, in the platform organization, as agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; the platform organization must be entitled to it. Each answer is scored against its case: expected values present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and never decides the case. A case with `followUps` is one conversation: each later question is asked in the same conversation once the answer before it settled, each turn is scored against its own expectations and the case’s must-nots, and the case passes when every turn does. A case with `context.projectName` is asked in the project of that name in the platform organization, and settles unanswered without one. Asks four cases at once and returns the run; then call platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.",
+        "description": "Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` those of a change request published to preview. Each case is asked as you, in the platform organization, as an outside agent asks, at the site and with the facts the case states, on the law released for that country; the platform organization must be entitled to it. Each answer is scored against its case: expected values present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and never decides the case. A case with `followUps` is one conversation: each later question is asked in the same conversation once the answer before it settled, each turn is scored against its own expectations and the case’s must-nots, and the case passes when every turn does. A case with `context.projectName` is asked in the project of that name in the platform organization, and settles unanswered without one. Asks four cases at once and returns the run; then call platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.",
         "tags": [
           "platform"
         ],

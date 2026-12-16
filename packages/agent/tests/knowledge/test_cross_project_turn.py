@@ -125,8 +125,8 @@ class TestTheDoorsStayShut:
 
         for scope in ("project", "organization"):
             result = await workspace.run_call(
-                "memory-note-create",
-                {"body": {"scope": scope, "kind": "derived_fact", "content": "Traufe hinterlüftet."}},
+                "memory-change",
+                {"act": "create", "body": {"scope": scope, "kind": "derived_fact", "content": "Traufe hinterlüftet."}},
             )
             assert "other projects" in result
 
@@ -137,8 +137,11 @@ class TestTheDoorsStayShut:
         monkeypatch.setattr(memory_presenting, "_emit_memory_proposal_card", cards)
 
         result = await workspace.run_call(
-            "memory-note-create",
-            {"body": {"scope": "organization", "kind": "derived_fact", "content": "Traufe hinterlüftet."}},
+            "memory-change",
+            {
+                "act": "create",
+                "body": {"scope": "organization", "kind": "derived_fact", "content": "Traufe hinterlüftet."},
+            },
         )
 
         assert "other projects" in result

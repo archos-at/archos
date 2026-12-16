@@ -4,6 +4,7 @@ from typing import Any
 
 from agent import project_context
 from agent.common.estate_paths import is_draft_path
+from agent.common.merged_routes import merged_call
 
 from ..documents.draft_store import DRAFT_ROOT
 from ..documents.draft_store import RUN_WORKSPACE
@@ -99,7 +100,8 @@ async def draft_view(
 
 async def _rendition(conversation_id: str, path: str) -> bytes | str:
     try:
-        result = await read_operation_result(RENDITION, {"params": {"id": conversation_id}, "query": {"path": path}})
+        asked = {"params": {"id": conversation_id}, "query": {"path": path}}
+        result = await read_operation_result(*merged_call(RENDITION, asked))
     except WorkspaceError:
         return NOT_NOW.format(path=path)
     if result is None:

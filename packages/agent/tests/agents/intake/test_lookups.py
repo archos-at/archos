@@ -38,7 +38,7 @@ async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):
     monkeypatch.setattr(lookups, "read_operation", fake_read)
     monkeypatch.setattr(lookups, "get_project_id_from_context", lambda: "project_1")
     text = await lookups._project_base_get()
-    assert calls == [("project-base-get", {"params": {"id": "project_1"}})]
+    assert calls == [("project-get", {"view": "base", "params": {"id": "project_1"}})]
     assert "site_unknown" in text
 
 

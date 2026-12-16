@@ -1113,7 +1113,19 @@ under what the caller sends (`withInputDefaults`, `operation.ts`). A rename that
 also renamed fields adds `rewrite`: `document-search` and
 `office-shelf-document-search` (one shelf, by meaning) are `workspace-search`
 over that shelf (ADR-0136), their `q`, `topK` and shelf rewritten to `text`,
-`limit` and the query's `projectId` or `scope`. PostHog's
+`limit` and the query's `projectId` or `scope`.
+
+A route name a merged operation absorbed (ADR-0223) is retired at the door:
+call-operation, describe-operation and script-run refuse it with
+`UNKNOWN_OPERATION` and name the call that replaces it, such as
+`"annotation-update" is now \`issue-change\` with \`act: update\``, so a stored
+skill or an outside agent's script learns the new call from the refusal
+(`retiredNameRefusal`, `policy.ts`; `retired-names.spec.ts`). The pointer names
+only a value the caller may see; a withheld one is an unknown name. Inside the
+BFF a route keeps its name: `findVisibleOperation` still finds it, and only the
+door's entry points ask `findCallableOperation`. Every caller of ours sends the
+merged name: the Python agent through `merged_call` (`common/merged_routes.py`),
+pinned tools through each entry's `call` in `pinned_tools.json`. PostHog's
 `agent_operation_called` carries the new names from then on: an insight over the
 history needs both.
 
@@ -1355,7 +1367,8 @@ The catalogued ones, and their class, are the `SENSITIVE` map of
 `agent-reachability.spec.ts`, which fails when an operation carries a sensitivity
 the map does not give it, or none where it does. At the door they are the values
 of three operations, one class each, so an office's opt-in maps to one operation
-(`catalog/sensitive-operations.ts`); the old route names still answer. Since the
+(`catalog/sensitive-operations.ts`); an old route name is refused like any other
+(below). Since the
 amendment most of them are withheld or on the platform door; the ones still on
 the office door are every `access-change` act and `control-change`'s
 `hold-release`, `quarantine-allow`, `quarantine-decide` and `thread-follow`, so
