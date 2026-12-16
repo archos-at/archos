@@ -3,7 +3,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
-import { LOOK_WINDOW_MS, lookBudgetKey, lookPeriodOf, spentOf } from './look-budget'
+import { CHAT_TURN_DEADLINE_SECONDS } from '../agent-asks/ask-wire'
+import { LOOK_WINDOW_MS, lookBudgetKey, looksKeptMsOf, lookPeriodOf, spentOf } from './look-budget'
 import type { AgentPrincipal } from './principal'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
@@ -26,6 +27,12 @@ describe('the look budget of a call', () => {
   it('names the period a caller’s looks are counted over', () => {
     expect(lookPeriodOf(turn)).toBe('turn')
     expect(lookPeriodOf(person)).toBe('five_minutes')
+  })
+
+  it('keeps a turn’s looks as long as the turn may run, and a token’s for its 5 minutes', () => {
+    expect(looksKeptMsOf(turn)).toBe(CHAT_TURN_DEADLINE_SECONDS * 1000)
+    expect(looksKeptMsOf(turn)).toBeGreaterThan(LOOK_WINDOW_MS)
+    expect(looksKeptMsOf(person)).toBe(LOOK_WINDOW_MS)
   })
 
   it('keys every budget by the organization', () => {
