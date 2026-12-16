@@ -1,4 +1,4 @@
-import { HatchGenerator, type Bounds2D, type Drawing2D, type Point2D, type SectionAxis } from '@ifc-lite/drawing-2d'
+import { HatchGenerator, TYPE_LINE_WEIGHTS, type Bounds2D, type Drawing2D, type Point2D, type SectionAxis } from '@ifc-lite/drawing-2d'
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import type { PlanRoomLabel } from './plan-export'
 import { clearSpot, labelObstacles } from './plan-label-spot'
@@ -90,7 +90,7 @@ export async function planPdf(drawing: Drawing2D, title: string, rooms: readonly
   }
   for (const line of drawing.lines) {
     if (line.visibility === 'hidden' || line.category === 'hidden') continue
-    stroke(page, toPage(line.line.start), toPage(line.line.end), line.category === 'cut' ? WEIGHT_MM.cut : WEIGHT_MM.other)
+    stroke(page, toPage(line.line.start), toPage(line.line.end), weightOf(line.ifcType, line.category === 'cut'))
   }
   for (const symbol of drawing.planSymbols ?? []) {
     for (const line of symbol.lines) stroke(page, toPage(line.start), toPage(line.end), WEIGHT_MM.symbol)
@@ -134,6 +134,13 @@ function drawLabel(page: PDFPage, font: PDFFont, at: { x: number; y: number }, {
     baseline -= row.size * 1.2
     page.drawText(row.text, { x: at.x - font.widthOfTextAtSize(row.text, row.size) / 2, y: baseline + row.size * 0.25, size: row.size, font, color: rgb(0, 0, 0) })
   }
+}
+
+const WEIGHT_BY_TYPE = new Map(Object.entries(TYPE_LINE_WEIGHTS).map(([type, weight]) => [type.toLowerCase(), weight]))
+
+export function weightOf(ifcType: string | undefined, cut: boolean): number {
+  const weight = WEIGHT_BY_TYPE.get((ifcType ?? '').toLowerCase())
+  return (cut ? weight?.cut : weight?.projection) ?? (cut ? WEIGHT_MM.cut : WEIGHT_MM.other)
 }
 
 function stroke(page: PDFPage, start: { x: number; y: number }, end: { x: number; y: number }, weightMm: number): void {

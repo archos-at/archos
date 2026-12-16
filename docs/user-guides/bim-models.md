@@ -418,7 +418,8 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   for it — so the image is complete enough to attach to a Befund.
 - **Grundriss als PDF speichern** and **Grundriss als DXF speichern**, in the
   view menu of the Grundriss, draw the floor you look at as a plan at the height
-  of the cut: walls and columns cut, filled and hatched by type (in the PDF), what lies below in projection,
+  of the cut: walls and columns cut, filled and hatched by type (in the PDF, where each type also
+  keeps its own pen width, cut walls heaviest and furniture finest), what lies below in projection,
   windows and doors as plan symbols, and stair arrows. A door swings the way the
   file states, on the door or else on its type (an IFC2x3 door style included);
   a door that states no operation stays drawn as it is. Each room the cut passes
