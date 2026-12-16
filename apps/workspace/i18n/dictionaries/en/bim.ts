@@ -450,6 +450,7 @@ export const bim = {
       clear: 'Clear measurements',
       count: '{count} measurements',
       countOne: '1 measurement',
+      total: 'Total {value}',
       chip: {
         first: 'Click the first point',
         second: 'Click the next point',

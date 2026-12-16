@@ -454,6 +454,7 @@ export const bim: typeof en.bim = {
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',
+      total: 'Summe {value}',
       chip: {
         first: 'Ersten Punkt anklicken',
         second: 'Nächsten Punkt anklicken',
