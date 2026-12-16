@@ -61,6 +61,7 @@ export const drawingReviewOperations = [
     description:
       'The response a party who `responds` owes the round: `no_comments`, `comments_proceed` or `comments_revise`, with a note.',
     method: 'POST',
+    personDecides: true,
     path: '/api/documents/[id]/review/response',
     params: documentParams,
     body: reviewResponseRequestSchema,

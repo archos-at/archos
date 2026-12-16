@@ -102,14 +102,14 @@ export const PLATFORM_FAKE_OPERATIONS: readonly AgentOperation[] = [
 ]
 
 export const FAKE_EXPOSURE: Readonly<Record<string, Exposure>> = {
-  'project-list': { external: true, agent: true },
-  'project-member-add': { external: true, agent: true },
-  'project-delete': { external: true, agent: true },
-  'workspace-search': { external: true, agent: true },
-  'project-folder-access-set': { external: true, agent: false, reason: 'sensitive: Piloti never proposes it' },
-  'platform-overview-get': { external: false, agent: false, platform: true },
-  'platform-model-defaults-update': { external: false, agent: false, platform: true },
-  'platform-audit-portal-link': { external: false, agent: false, platform: true },
+  'project-list': {},
+  'project-member-add': {},
+  'project-delete': {},
+  'workspace-search': {},
+  'project-folder-access-set': { reason: 'sensitive: only under the earned grant, which a turn never holds' },
+  'platform-overview-get': { platform: true },
+  'platform-model-defaults-update': { platform: true },
+  'platform-audit-portal-link': { platform: true },
 }
 
 export const PINNED_OPERATION: AgentOperation = {
@@ -125,7 +125,7 @@ export const PINNED_OPERATION: AgentOperation = {
 }
 
 export const PINNED_EXPOSURE: Readonly<Record<string, Exposure>> = {
-  'task-delegate': { external: true, agent: 'tool', agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
+  'task-delegate': { shortcut: 'tool', agentWrites: 'direct', reason: 'the agent hands a goal on in the turn' },
 }
 
 const labelRoute = (name: string, method: AgentOperation['method'], summary: string): AgentOperation => ({
@@ -160,11 +160,9 @@ export const LABEL_CHANGE = mergeOperations({
 })
 
 export const LABEL_EXPOSURE: Readonly<Record<string, Exposure>> = {
-  [variantKey('label-change', 'add')]: { external: true, agent: true },
-  [variantKey('label-change', 'remove')]: { external: true, agent: true },
+  [variantKey('label-change', 'add')]: {},
+  [variantKey('label-change', 'remove')]: {},
   [variantKey('label-change', 'lock')]: {
-    external: false,
-    agent: false,
     withheld: { category: 'ui-state', reason: 'a lock a person sets in the label picker of the document view' },
   },
 }

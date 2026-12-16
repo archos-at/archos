@@ -85,6 +85,9 @@ export const READ_REFUSALS = {
   personalShelf:
     'That reads the person’s own shelf of files, which ' + PRODUCT_NAME + ' reads only in a conversation without a project ' +
     'that is theirs alone. Tell the person to open it themselves, or to ask in such a conversation.',
+  ownProjectOnly:
+    'This turn runs without a conversation, so ' + PRODUCT_NAME + ' reads only the project it was started in: no other ' +
+    'project, no conversation and no one\'s own shelf. Name something in this project, or ask the person in a conversation.',
   audienceChanged:
     'Who reads this conversation changed while ' + PRODUCT_NAME + ' was reading, so nothing was read. Call again: the read is ' +
     'judged against the readers the conversation has now.',
@@ -173,6 +176,25 @@ export async function judgeWorkspaceRead(
       personalShelf: readsShelf || namesPersonalScope(input) || places.some((place) => place?.document?.personal === true),
     }
   })
+}
+
+export async function judgeTurnWithoutConversation(
+  principal: AgentPrincipal,
+  op: Pick<AgentOperation, 'path' | 'spansProjects'>,
+  input: TargetInput,
+): Promise<string | null> {
+  const own = principal.projectId ?? null
+  if (!own) return READ_REFUSALS.ownProjectOnly
+  const targets = namedTargets(principal, op, input)
+  if (typeof targets === 'string') return targets
+  if (namesPersonalScope(input)) return READ_REFUSALS.ownProjectOnly
+  const { organizationId, userId } = principal.session
+  const places = await withTenant(tenantOf(principal), () => placesOf(organizationId, userId, targets))
+  for (const place of places) {
+    if (!place) return READ_REFUSALS.unknown
+    if (place.conversationId !== null || place.projectId !== own) return READ_REFUSALS.ownProjectOnly
+  }
+  return null
 }
 
 export function namesPersonalScope(input: TargetInput): boolean {

@@ -17,6 +17,7 @@ from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import not_script_callable
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
+from agent.tools.workspace.client import run_proposals_left
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,8 @@ MAX_ERROR_CHARS = 1_000
 MAX_LISTED = 40
 
 _DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
+
+RUN_PROPOSAL_CAP = 20
 
 _PROPOSAL = re.compile(r"Proposal ([0-9a-f-]{36}): (.+?)\.?$", re.MULTILINE)
 
@@ -69,6 +72,7 @@ class CodeTools:
     deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)
+    in_flight: int = 0
 
     @property
     def names(self) -> list[str]:
@@ -99,6 +103,8 @@ class CodeTools:
 
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
+        budget = run_proposals_left.set(RUN_PROPOSAL_CAP - len(self.proposals) - self.in_flight)
+        self.in_flight += 1
         try:
             output = await tool.ainvoke(call)
         except ValidationError as exc:
@@ -106,6 +112,9 @@ class CodeTools:
         except Exception as exc:
             logger.warning("execute: the tool %s failed when called from a run", name, exc_info=True)
             return _failed(f"the tool failed: {exc}")
+        finally:
+            self.in_flight -= 1
+            run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))
         grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None))

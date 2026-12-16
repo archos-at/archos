@@ -1202,7 +1202,8 @@ describe('rows, weights and the phone', () => {
   })
 
   it('the view’s name is a step of its crumb, and its page lies at elevation 2 on the desk at any width', () => {
-    expect(hasClassAttribute(parseSource(moduleOf('ViewHeader')), 'text-foreground min-w-0 truncate text-sm font-medium')).toBe(true)
+    expect(summaryOf(moduleOf('DocumentHeader')).literals).toContain('text-foreground min-w-0 truncate text-sm font-medium')
+    expect(mentions(moduleOf('ViewHeader'), 'DOCUMENT_HEADER_NAME')).toBe(true)
     for (const name of ['ViewPlan', 'FileTextPage']) {
       expect(summaryOf(moduleOf(name)).literals.some((literal) => literal.split(' ').includes('shadow-lg')), name).toBe(false)
     }
