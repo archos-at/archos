@@ -70,6 +70,7 @@ const camera = {
   update: vi.fn(() => false),
   setOrbitCenter: vi.fn(),
   setAspect: vi.fn(),
+  getAspect: vi.fn(() => 1.5),
   zoomExtent: vi.fn(async () => {}),
   frameBounds: vi.fn(async () => {}),
   setPresetView: vi.fn(),
