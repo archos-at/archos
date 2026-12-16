@@ -3,8 +3,8 @@ import { editionsOn, type EditionBindings } from './resolve'
 
 const held: EditionBindings = {
   editions: [
-    { id: 'edition:code-4-2023', label: 'Edition May 2023', corpusFiles: ['code-4-2023.pdf'] },
-    { id: 'edition:code-4-2019', label: 'Edition April 2019', corpusFiles: ['code-4-2019.pdf'] },
+    { id: 'edition:code-4-2023', workId: 'work:code-4', label: 'Edition May 2023', corpusFiles: ['code-4-2023.pdf'] },
+    { id: 'edition:code-4-2019', workId: 'work:code-4', label: 'Edition April 2019', corpusFiles: ['code-4-2019.pdf'] },
   ],
   bindings: [
     { editionId: 'edition:code-4-2019', territoryIds: ['XA-1'], validFrom: '2020-01-01', validTo: '2024-01-01' },
