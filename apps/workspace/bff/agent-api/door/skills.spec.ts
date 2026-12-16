@@ -7,9 +7,10 @@
  */
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { parse as parseYaml } from 'yaml'
 import { AGENT_KIND } from '@/lib/agent-kind'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 import { serialiseSkillMd, sha256Hex } from '@/lib/skills/folder'
 import * as discovery from '../discovery'
 import { buildMcpServer, createAgentDoorHandler } from '../mcp-server'
@@ -25,13 +26,18 @@ const session = {
   organizationMembershipId: 'om_1',
   role: 'admin' as const,
   permissions: [],
-  featureFlags: null,
+  featureFlags: [...REGISTRY_FLAG_SLUGS],
 }
 const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
 const inProduct: AgentPrincipal = { actor: AGENT_KIND, credential: 'turn', clientId: null, scopes: [], session }
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
+  vi.stubEnv('REQUIRE_AUTH', 'true')
+})
+
+afterAll(() => {
+  vi.unstubAllEnvs()
 })
 
 afterEach(() => {

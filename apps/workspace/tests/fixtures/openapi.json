@@ -30985,7 +30985,7 @@
       "get": {
         "operationId": "skill-get",
         "summary": "Read one of the office’s procedures",
-        "description": "One enabled skill by name, with its full Markdown body. Pass the `projectId` you searched with, so the project’s skill of that name wins. Read it before the work it describes.",
+        "description": "One skill by name: its full Markdown body and its `files` (SKILL.md, and the scripts and references beside it); `file` reads one of them. Pass the `projectId` you searched with, so the project’s skill of that name wins. Read it before the work it describes.",
         "tags": [
           "skills"
         ],
@@ -31010,6 +31010,18 @@
               "format": "uuid"
             },
             "description": "A project you are in; its skills join in and win by name."
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "One of the skill’s `files` (`SKILL.md`, `scripts/…`, `references/…`): answers that file, as `text` or `base64`, instead of the skill.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "description": "One of the skill’s `files` (`SKILL.md`, `scripts/…`, `references/…`): answers that file, as `text` or `base64`, instead of the skill."
           }
         ],
         "responses": {
@@ -31174,7 +31186,7 @@
       "get": {
         "operationId": "skill-search",
         "summary": "Find the office’s procedures for a task",
-        "description": "Skills are the office’s ways of working: search them before office work. Ranks enabled skills by name, description, then body, with up to three matching body lines per hit. With `projectId`, the project’s too. Read one with skill-get.",
+        "description": "Skills are the office’s ways of working and the platform’s ways of making PowerPoint, Word, Excel and PDF files: search them before office work. Ranks every skill you may read (yours, the office’s and the platform’s, the always-on ones included) by name, description, then body, with each hit’s `files` and up to three matching body lines. With `projectId`, the project’s too. Read one with skill-get.",
         "tags": [
           "skills"
         ],
@@ -31197,12 +31209,12 @@
             "required": false,
             "schema": {
               "default": 10,
-              "description": "Most hits (default 10, most 25).",
+              "description": "Most hits (default 10, most 100).",
               "type": "integer",
               "minimum": 1,
-              "maximum": 25
+              "maximum": 100
             },
-            "description": "Most hits (default 10, most 25)."
+            "description": "Most hits (default 10, most 100)."
           },
           {
             "name": "projectId",
