@@ -5,7 +5,7 @@ import { readOperationBody } from '../discovery'
 import { audienceOf } from '../exposure'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
 import { AGENT_DOMAINS, annotationsOf } from '../operation'
-import { doorOfPrincipal, findVisibleOperation, visibleBackendOperations, visibleOperations } from '../policy'
+import { doorOfPrincipal, findVisibleOperation, findVisibleRouteOperation, visibleBackendOperations, visibleOperations } from '../policy'
 import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -123,7 +123,7 @@ function argsSchema(args: Readonly<Record<string, string>>, completers: Readonly
 const userMessage = (text: string) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }] })
 
 async function skillNames(ctx: McpCallContext): Promise<string[]> {
-  const read = await readOperationBody(ctx, 'skill-search', { query: { limit: SKILL_SEARCH_MAX } })
+  const read = await readOperationBody(ctx, 'skill-get', { view: 'search', query: { limit: SKILL_SEARCH_MAX } })
   if ('refusal' in read) return []
   return ((read.body as { skills?: { name: string }[] } | null)?.skills ?? []).map((skill) => skill.name)
 }
@@ -141,7 +141,7 @@ export function offersDoorGuide(ctx: McpCallContext): boolean {
 }
 
 export function offersProjectResource(ctx: McpCallContext): boolean {
-  return offersDoorGuide(ctx) && findVisibleOperation(ctx.principal, 'project-overview-get') !== undefined
+  return offersDoorGuide(ctx) && findVisibleRouteOperation(ctx.principal, 'project-overview-get') !== undefined
 }
 
 export const MAX_RESOURCE_SUBSCRIPTIONS = 50
@@ -154,7 +154,7 @@ export async function readableProjectUris(ctx: McpCallContext, uris: readonly st
   const readable = await Promise.all(
     candidates.map(async (uri) => {
       const id = PROJECT_URI.exec(uri)?.[1] ?? ''
-      const read = await readOperationBody(ctx, 'project-overview-get', { params: { id } })
+      const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
       return 'refusal' in read ? null : uri
     }),
   )
@@ -183,7 +183,7 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
     { title: 'Operations you can run', description: 'Every operation this connection may run, by domain, and whether it reads or writes.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.catalog, cacheHint: PERSON_SURFACE },
     async () => markdown(CATALOG_URI, catalogText(ctx)),
   )
-  if (findVisibleOperation(ctx.principal, 'project-overview-get')) registerProjectResource(server, ctx)
+  if (findVisibleRouteOperation(ctx.principal, 'project-overview-get')) registerProjectResource(server, ctx)
   for (const prompt of DOOR_PROMPTS) {
     const doc = promptDoc(prompt.name)
     const config = { title: prompt.title, description: prompt.description, icons: PROMPT_ICONS[prompt.name as keyof typeof PROMPT_ICONS] }
@@ -230,7 +230,7 @@ function registerProjectResource(server: McpServer, ctx: McpCallContext): void {
     { title: 'A project', description: 'One project’s overview: its profile summary, counts and latest activity.', mimeType: 'application/json', icons: RESOURCE_ICONS.project },
     async (uri, variables) => {
       const id = String(variables.projectId ?? '')
-      const read = await readOperationBody(ctx, 'project-overview-get', { params: { id } })
+      const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
       const text = 'refusal' in read ? JSON.stringify({ error: read.refusal }) : JSON.stringify(read.body)
       return { contents: [{ uri: uri.href, mimeType: 'application/json', text }] }
     },

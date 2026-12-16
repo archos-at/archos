@@ -73,8 +73,8 @@ export function findVisibleOperation(principal: AgentPrincipal, name: string): D
 }
 
 export function findVisibleRouteOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {
-  const op = findVisibleOperation(principal, name)
-  return op && !isMerged(op) ? op : undefined
+  const op = findOperation(name)
+  return op && canSee(principal, op) ? op : undefined
 }
 
 export function visibleVariants(principal: AgentPrincipal, op: MergedOperation): string[] {

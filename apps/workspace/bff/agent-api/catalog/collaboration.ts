@@ -43,7 +43,7 @@ const personalMemoryParams = z.object({
 })
 
 const conversationParams = z.object({
-  id: z.string().describe('The conversation id, from conversation-list.'),
+  id: z.string().describe('The conversation id, from conversation-get `view: list`.'),
 })
 
 const proposalParams = z.object({
@@ -368,11 +368,11 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Carry on without the person a thread waits on',
     description:
-      'Releases an open hand-off (id from conversation-awaiting-get) so the thread stops waiting. Any contributor may. The colleague’s inbox item is settled.',
+      'Releases an open hand-off (id from conversation-get `view: awaiting`) so the thread stops waiting. Any contributor may. The colleague’s inbox item is settled.',
     method: 'POST',
     path: '/api/mentions/[requestId]/release',
     params: z.object({
-      requestId: z.string().describe('The mention request id, from conversation-awaiting-get.'),
+      requestId: z.string().describe('The mention request id, from conversation-get `view: awaiting`.'),
     }),
     destructive: true,
     load: () => import('@/app/api/mentions/[requestId]/release/route'),
@@ -445,10 +445,10 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Undo a change ' + PRODUCT_NAME + ' made',
     description:
-      'Reverses one change ' + PRODUCT_NAME + ' applied (id from conversation-message-changes); 409 `moved-on` if the object changed since, or `already-undone`. Runs with the person’s rights.',
+      'Reverses one change ' + PRODUCT_NAME + ' applied (id from conversation-get `view: message-changes`); 409 `moved-on` if the object changed since, or `already-undone`. Runs with the person’s rights.',
     method: 'POST',
     path: '/api/piloti-changes/[id]/undo',
-    params: z.object({ id: z.string().describe('The change id (a UUID), from conversation-message-changes.') }),
+    params: z.object({ id: z.string().describe('The change id (a UUID), from conversation-get `view: message-changes`.') }),
     load: () => import('@/app/api/piloti-changes/[id]/undo/route'),
   },
 
@@ -602,7 +602,7 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'List the files attached to a conversation',
     description:
-      'The documents attached privately to one conversation (conversationId from conversation-list).',
+      'The documents attached privately to one conversation (conversationId from conversation-get `view: list`).',
     method: 'GET',
     path: '/api/session/documents',
     query: listSessionDocumentsQuerySchema,
@@ -613,10 +613,10 @@ export const collaborationOperations = [
     domain: 'collaboration',
     summary: 'Remove a file attached to a conversation',
     description:
-      'Deletes one chat attachment (id from session-document-list) permanently. Needs the collaborator role on the conversation.',
+      'Deletes one chat attachment (id from conversation-get `view: files`) permanently. Needs the collaborator role on the conversation.',
     method: 'DELETE',
     path: '/api/session/documents/[id]',
-    params: z.object({ id: z.string().describe('The attachment’s document id, from session-document-list.') }),
+    params: z.object({ id: z.string().describe('The attachment’s document id, from conversation-get `view: files`.') }),
     load: () => import('@/app/api/session/documents/[id]/route'),
   },
 ] as const satisfies readonly AgentOperation[]

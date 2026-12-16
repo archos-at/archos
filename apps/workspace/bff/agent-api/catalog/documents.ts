@@ -62,7 +62,7 @@ const sessionUploadBody = uploadBodySchemaWith({
   conversationId: z
     .string()
     .min(1)
-    .describe('The conversation the file is attached to (`s_` plus a UUID with underscores), from conversation-list.'),
+    .describe('The conversation the file is attached to (`s_` plus a UUID with underscores), from conversation-get `view: list`.'),
   projectId: z.string().optional().describe('The project of the conversation, only used when the conversation is created by this call.'),
   ...documentUploadFields,
 })

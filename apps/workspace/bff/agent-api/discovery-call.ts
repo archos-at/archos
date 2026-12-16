@@ -24,7 +24,7 @@ import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery
 import { failure, fromBackendResult, fromOperationResult, isRecord } from './discovery-results'
 import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
-import { findMergedOperation, variantOfRoute } from './catalog'
+import { doorNameOf, findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
@@ -116,7 +116,7 @@ export function refusalStatusOf(result: CallToolResult): number {
 export async function readOperationBody(
   ctx: McpCallContext,
   name: string,
-  given: OperationInput,
+  given: OperationInput & Readonly<Record<string, unknown>>,
 ): Promise<{ body: unknown } | { refusal: string }> {
   const found = findVisibleOperation(ctx.principal, name)
   const routed = found ? visibleRoute(ctx.principal, found, given) : undefined
@@ -291,7 +291,7 @@ function failureOf(op: AgentOperation, error: unknown, record: (status: number) 
   }
   console.error('[mcp] operation failed', op.name, error)
   record(500)
-  return { refusal: problemFailure(`${op.name} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR'), status: 500 }
+  return { refusal: problemFailure(`${doorNameOf(op.name)} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR'), status: 500 }
 }
 
 const INLINE_SCHEMA_CHARS = 2_000

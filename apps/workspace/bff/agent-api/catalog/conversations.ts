@@ -32,7 +32,7 @@ import { generatedRows } from '../ai-generated-meta'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const conversationParams = z.object({
-  id: z.string().describe('The conversation id (`s_` plus a UUID with underscores), from conversation-list.'),
+  id: z.string().describe('The conversation id (`s_` plus a UUID with underscores), from conversation-get `view: list`.'),
 })
 
 const feedbackReportParams = z.object({
@@ -40,8 +40,8 @@ const feedbackReportParams = z.object({
 })
 
 const messageParams = z.object({
-  id: z.string().describe('The conversation id, from conversation-list.'),
-  messageId: z.string().describe('The message id (a UUID), from conversation-message-list.'),
+  id: z.string().describe('The conversation id, from conversation-get `view: list`.'),
+  messageId: z.string().describe('The message id (a UUID), from conversation-get `view: messages`.'),
 })
 
 export const conversationsOperations = [
@@ -53,7 +53,7 @@ export const conversationsOperations = [
     description:
       'The conversations the person may open, their own and shared ones, most recently active first, with id, title, project and ' +
       'unread state. Narrow with projectId (from project-list) and place; page with `nextCursor`. ' +
-      'Its ids feed conversation-get and conversation-message-list.',
+      'Its ids feed conversation-get `view: one` and `view: messages`.',
     method: 'GET',
     path: '/api/conversations',
     query: listConversationsQuerySchema,
@@ -80,7 +80,7 @@ export const conversationsOperations = [
     links: 'conversation',
     summary: 'Read one conversation',
     description:
-      'One conversation: title, project, visibility, engagement mode (when ' + PRODUCT_NAME + ' answers) and the person’s role. Messages: conversation-message-list.',
+      'One conversation: title, project, visibility, engagement mode (when ' + PRODUCT_NAME + ' answers) and the person’s role. Messages: conversation-get `view: messages`.',
     method: 'GET',
     path: '/api/conversations/[id]',
     params: conversationParams,
@@ -133,7 +133,7 @@ export const conversationsOperations = [
     description:
       'The newest messages of a conversation, oldest first within the page; earlier ones via `nextCursor`. Each has' +
       ' id, role, content, author, time and mentions; an assistant’s content is Markdown with its cards and project' +
-      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-message-changes. ' +
+      ' values resolved. `include` adds citations, steps or metadata. Ids feed conversation-get `view: message-changes`. ' +
       '`withheldFrom`, when present, is the first message left out; it and every later one are withheld, because ' +
       'from that turn the chat rests on a source the person may not open.',
     method: 'GET',
@@ -317,7 +317,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Draft an annotation from an answer',
     description:
-      'What issue-import `from: answer` would set for one answer (messageId from conversation-message-list) on one document: ' +
+      'What issue-import `from: answer` would set for one answer (messageId from conversation-get `view: messages`) on one document: ' +
       'the text (the answer’s point and its sources, naming only the document itself, building law and the web), the ' +
       'first place it names on the current version, else the place its question framed, or none; canSet, and alreadySet ' +
       'once it is set there. Changes nothing; show it to the person to edit.',
@@ -346,7 +346,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Read the person’s votes in a conversation',
     description:
-      'The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-list).',
+      'The person’s own thumbs-up and thumbs-down votes on answers in one conversation (conversationId from conversation-get `view: list`).',
     method: 'GET',
     path: '/api/feedback/answers',
     query: conversationFeedbackQuerySchema,
@@ -357,7 +357,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Vote on an answer',
     description:
-      'Votes on one answer (messageId from conversation-message-list); voting again replaces the vote. A down-vote feeds ' + PRODUCT_NAME + '’s failure learning: add the reason.',
+      'Votes on one answer (messageId from conversation-get `view: messages`); voting again replaces the vote. A down-vote feeds ' + PRODUCT_NAME + '’s failure learning: add the reason.',
     method: 'POST',
     path: '/api/feedback/answers',
     body: upsertAnswerFeedbackSchema,
@@ -369,7 +369,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Take back a vote on an answer',
     description:
-      'Removes the person’s vote on one answer (messageId from answer-feedback-list). Nothing happens if there ' +
+      'Removes the person’s vote on one answer (messageId from conversation-get `view: votes`). Nothing happens if there ' +
       'is no vote.',
     method: 'DELETE',
     path: '/api/feedback/answers',
@@ -491,7 +491,7 @@ export const conversationsOperations = [
     domain: 'conversations',
     summary: 'Export one saved answer as a Word document',
     description:
-      'One answer from ' + PRODUCT_NAME + ' as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-message-list.',
+      'One answer from ' + PRODUCT_NAME + ' as a .docx with its sources, an attached resource (base64 `blob`) up to 5 MiB. Message ids: conversation-get `view: messages`.',
     method: 'GET',
     path: '/api/conversations/[id]/messages/[messageId]/export',
     params: messageParams,

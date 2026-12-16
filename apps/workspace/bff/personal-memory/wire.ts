@@ -66,6 +66,6 @@ export const agentPersonalMemorySchema = agentPersonalMemoryBodySchema
 
 export const forgetPersonalMemorySchema = z.object({
   content: content.describe(
-    'The note to remove, quoted as personal-memory-list or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter.'
+    'The note to remove, quoted as memory-get `scope: personal` or the memory shown to you gives it, without its [kind] tag and quotes; case and spacing do not matter.'
   ),
 })
