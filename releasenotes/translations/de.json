@@ -3812,6 +3812,10 @@
     "de": "In 3D füllt Einpassen bei geöffnetem Panel jetzt den freien Platz neben dem Panel, statt das Modell auf die gesamte Ansicht zu verkleinern."
   },
   {
+    "en": "In 3D, grid axis tags no longer pile up along the edge of the properties panel in the middle of the model; an axis cut off by the edge shows no tag there.",
+    "de": "In 3D häufen sich Rasterachsenbeschriftungen nicht mehr entlang des Rands des Eigenschaften-Panels mitten im Modell; eine am Rand abgeschnittene Achse wird dort nicht beschriftet."
+  },
+  {
     "en": "In Chrome and Edge, buttons, cards, dialogs and chat messages now have softer corners that curve gradually into the edge, at the same size as before. Safari and Firefox keep the round corners.",
     "de": "In Chrome und Edge haben Buttons, Karten, Dialoge und Chatnachrichten jetzt weichere Ecken, die sanft in den Rand übergehen – bei gleicher Größe wie bisher. Safari und Firefox behalten die runden Ecken."
   },
