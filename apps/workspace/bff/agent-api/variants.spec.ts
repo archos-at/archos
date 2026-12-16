@@ -32,6 +32,8 @@ const session = {
 }
 const agent: AgentPrincipal = { actor: 'external_agent', session, clientId: 'eval', scopes: [] }
 
+const asInput = (input: Record<string, unknown>): Parameters<typeof routeCall>[1] => input
+
 function routed(op: Parameters<typeof routeCall>[0], input: Record<string, unknown>) {
   const call = routeCall(op, input)
   if ('refusal' in call) throw new Error(call.refusal)
@@ -72,6 +74,7 @@ describe('a call to folder-change goes to exactly one route', () => {
     })
     expect(refusalOf({ act: 'drop', shelf: PROJECT })).toEqual({
       refusal: expect.stringContaining('got "drop" for act'),
+      unknownValue: true,
     })
     expect(refusalOf({ act: 'create', body: { name: 'X' } })).toEqual({
       refusal: expect.stringContaining('needs shelf'),
@@ -143,10 +146,10 @@ describe('shelf belongs to the variants that are a shelf pair, not to the whole 
   })
 
   it('asks the pair for a shelf and refuses one on the single variant, naming the variant and the next call', () => {
-    expect(routeCall(mixed, { view: 'folders' })).toEqual({
+    expect(routeCall(mixed, asInput({ view: 'folders' }))).toEqual({
       refusal: expect.stringContaining('folder-mixed with view folders needs shelf'),
     })
-    const refused = routeCall(mixed, { view: 'run', shelf: PROJECT, params: { runId: 'r1' } })
+    const refused = routeCall(mixed, asInput({ view: 'run', shelf: PROJECT, params: { runId: 'r1' } }))
     expect(refused).toEqual({ refusal: expect.stringContaining('folder-mixed with view run takes no shelf') })
     expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "folder-mixed", variant: "run" }') })
   })
@@ -190,7 +193,7 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
   })
 
   it('refuses a shelf on a copy, whose target names the shelf, instead of copying to the wrong one', () => {
-    expect(routeCall(fileRunStart, { kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } })).toEqual({
+    expect(routeCall(fileRunStart, asInput({ kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } }))).toEqual({
       refusal: expect.stringContaining('file-run-start with kind copy takes no shelf'),
     })
   })
@@ -203,7 +206,7 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     })
     expect(routed(fileRunGet, { kind: 'shelf-root', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-get')
     expect(routed(fileRunGet, { kind: 'bin-terms' })).toEqual({ name: 'document-bin-terms-get', input: {}, variant: 'bin-terms' })
-    expect(routeCall(fileRunGet, { kind: 'shelf-root' })).toEqual({ refusal: expect.stringContaining('needs shelf') })
+    expect(routeCall(fileRunGet, asInput({ kind: 'shelf-root' }))).toEqual({ refusal: expect.stringContaining('needs shelf') })
   })
 
   it('acts on a run by an act that names the kind, and refuses a missing act with every value and the next call', () => {
@@ -231,7 +234,8 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     const bin = { kind: 'bin', body: { documentIds: [RUN] } }
     const move = { kind: 'move', body: { items: [{ kind: 'document', id: RUN }], folderId: null } }
     expect(needsThePerson(agent, { operation: 'file-run-start', input: bin })).toBe(true)
-    expect(needsThePerson(agent, { operation: 'file-run-start', input: { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } } })).toBe(true)
+    const purge = { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } }
+    expect(needsThePerson(agent, { operation: 'file-run-start', input: purge })).toBe(true)
     expect(needsThePerson(agent, { operation: 'file-run-start', input: move })).toBe(false)
   })
 })
