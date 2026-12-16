@@ -199,8 +199,11 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     }
     const renderer = rendererRef.current
     const bounds = modelBoundsMetres(renderer)
+    const box = renderer?.getModelBounds()
     onBoundsRef.current?.(
-      bounds && renderer ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer) } : null
+      bounds && renderer && box
+        ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer), box: { min: { ...box.min }, max: { ...box.max } } }
+        : null
     )
   }, [ready])
 

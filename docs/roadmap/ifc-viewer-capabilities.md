@@ -30,7 +30,7 @@ knowing what is *there*.
 | GPU pick + CPU raycast hover | `pick`, `raycastScene` | canvas input |
 | highlight colours | `Scene.setColorOverrides` | `model-index.ts` |
 | x-ray context | `ghostExceptIds` | `frameOptions` |
-| horizontal section | `sectionPlane` (explicit normal + distance) | `viewer-camera.ts` |
+| horizontal section, and a building section in an elevation | `sectionPlane` (explicit normal + distance), `cutMeshesStreaming` on x or z | `viewer-camera.ts`, `section-axis.ts` |
 | storey isolation, hide, isolate | `isolatedIds`, `hiddenIds` | `model-index.ts` |
 | measuring, with vertex/edge/face snap | `raycastScene({snapOptions})`, `Camera.projectToScreen` | `viewer-measure.ts`, `measure-overlay.ts` |
 | lighting + edge/contact/separation passes | `environment`, `visualEnhancement` | `viewer-scene.ts` |

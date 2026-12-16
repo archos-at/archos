@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 
 import { formatMetresIn } from '../lib/format-value'
+import { atDepth, depthOf } from '../lib/section-axis'
 import { measurementText } from '../lib/measure-overlay'
 import type { ModelViewController } from './use-model-view-controller'
 import { ViewerSlider, ViewerSurface } from './viewer'
@@ -111,14 +112,31 @@ function MeasureBeside({ model, touch }: { model: ModelViewController; touch: bo
 
 function SectionBeside({ model }: { model: ModelViewController }): JSX.Element | null {
   const { locale, section, t, viewport } = model
-  if (!section || !viewport.bounds) return null
+  const extent = viewport.cutExtent
+  if (!section || !viewport.bounds || !extent) return null
+  if (section.axis) {
+    const depth = depthOf(section, extent)
+    return (
+      <ViewerSlider
+        orientation="vertical"
+        className="w-max max-w-none"
+        label={t('viewer.section.depth')}
+        min={0}
+        max={extent.maxMetres - extent.minMetres}
+        value={depth}
+        display={t('viewer.section.metres', { value: formatMetresIn(depth, locale) })}
+        onChange={(next) => viewport.previewCut(atDepth(next, section, extent))}
+        onCommit={(next) => viewport.setSection({ ...section, atMetres: atDepth(next, section, extent) })}
+      />
+    )
+  }
   return (
     <ViewerSlider
       orientation="vertical"
       className="w-max max-w-none"
       label={t('viewer.section.height')}
-      min={viewport.bounds.minMetres}
-      max={viewport.bounds.maxMetres}
+      min={extent.minMetres}
+      max={extent.maxMetres}
       value={section.atMetres}
       display={t('viewer.section.metres', { value: formatMetresIn(section.atMetres, locale) })}
       onChange={viewport.previewCut}

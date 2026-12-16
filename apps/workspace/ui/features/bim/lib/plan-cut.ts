@@ -1,6 +1,7 @@
 import type { MeshData } from '@ifc-lite/geometry'
 import type { CutPolygon2D, SectionCapStyleOptions } from '@ifc-lite/renderer'
 import type { ViewerTheme } from './viewer-scene'
+import type { CutAxis } from './section-axis'
 
 type Rgba = [number, number, number, number]
 
@@ -59,27 +60,31 @@ export interface CutVisibility {
   isolated: ReadonlySet<number> | null
 }
 
-const verticalSpans = new WeakMap<MeshData, readonly [number, number]>()
+const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const
+type Span = readonly [number, number]
+const spans = { x: new WeakMap<MeshData, Span>(), y: new WeakMap<MeshData, Span>(), z: new WeakMap<MeshData, Span>() }
 
-function verticalSpan(mesh: MeshData): readonly [number, number] {
-  const known = verticalSpans.get(mesh)
+function spanAlong(mesh: MeshData, axis: CutAxis): readonly [number, number] {
+  const known = spans[axis].get(mesh)
   if (known) return known
   const positions = mesh.positions
-  const lift = mesh.origin?.[1] ?? 0
+  const index = AXIS_INDEX[axis]
+  const lift = mesh.origin?.[index] ?? 0
   let min = Infinity
   let max = -Infinity
-  for (let i = 1; i < positions.length; i += 3) {
-    const y = positions[i]
-    if (y < min) min = y
-    if (y > max) max = y
+  for (let i = index; i < positions.length; i += 3) {
+    const at = positions[i]
+    if (at < min) min = at
+    if (at > max) max = at
   }
   const span = [min + lift, max + lift] as const
-  verticalSpans.set(mesh, span)
+  spans[axis].set(mesh, span)
   return span
 }
 
 export function meshesAcross(
   meshes: Iterable<MeshData>,
+  axis: CutAxis,
   atMetres: number,
   visibility: CutVisibility
 ): MeshData[] {
@@ -88,7 +93,7 @@ export function meshesAcross(
     if (isVolume(mesh.ifcType)) continue
     if (visibility.hidden?.has(mesh.expressId)) continue
     if (visibility.isolated && !visibility.isolated.has(mesh.expressId)) continue
-    const [min, max] = verticalSpan(mesh)
+    const [min, max] = spanAlong(mesh, axis)
     if (min <= atMetres && atMetres <= max) across.push(mesh)
   }
   return across

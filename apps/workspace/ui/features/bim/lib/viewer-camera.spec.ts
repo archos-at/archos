@@ -140,6 +140,14 @@ describe('the camera state in a link', () => {
   })
 })
 
+describe('a building section in the link', () => {
+  it('keeps the axis it was cut along', () => {
+    const state: BimViewerCameraState = { view: 'south', section: { atMetres: -4.2, flipped: false, axis: 'z' }, orthographic: true }
+    expect(roundTrip(state)).toEqual(state)
+    expect(parseCameraState(new URLSearchParams('cut=1&cutup=0&cutaxis=up')).section).toEqual({ atMetres: 1, flipped: false })
+  })
+})
+
 describe('a link written by the old encoding', () => {
   const read = (query: string) => parseCameraState(new URLSearchParams(query))
 

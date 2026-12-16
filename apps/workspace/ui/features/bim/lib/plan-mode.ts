@@ -28,7 +28,7 @@ export function round2(metres: number): number {
 }
 
 export function heightAboveFloor(section: BimSection | null, floorMetres: number | null): number | null {
-  if (!section || floorMetres === null) return null
+  if (!section || section.axis || floorMetres === null) return null
   return round2(section.atMetres - floorMetres)
 }
 
