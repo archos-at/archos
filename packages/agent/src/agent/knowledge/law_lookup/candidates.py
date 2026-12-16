@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
+from dataclasses import replace
 
 from public_sources.access.base import fold
 from public_sources.access.base import placeholders
@@ -10,6 +11,7 @@ from public_sources.access.base import placeholders
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import section_in
 from agent.knowledge.law_lookup.as_of import in_force_on
+from agent.knowledge.law_lookup.as_of import not_ended_on
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.client import SourceRequestError
@@ -35,10 +37,14 @@ class Candidate:
     version_date: str = ""
     provision: str = ""  # the provision a version document holds, as the hit states it (``Engine.provision_field``)
     unavailable: str = ""  # why there is no full text, stated verbatim to the model
+    fallback: Candidate | None = None
 
     @property
     def fetchable(self) -> bool:
         return bool(self.url)
+
+    def read_in(self, fetched: list[str]) -> bool:
+        return self.url in fetched or (self.fallback is not None and self.fallback.url in fetched)
 
 
 @dataclass(frozen=True)
@@ -71,7 +77,7 @@ async def collect_candidates(search: Search, question: str, address: Address, tr
     if sections:
         return sections
     live = await live_candidates(search, question, address, trace)
-    return (catalog + live)[:MAX_CANDIDATES]
+    return sorted(catalog + live, key=lambda candidate: not candidate.fetchable)[:MAX_CANDIDATES]
 
 
 def _signals_case_law(question: str, law: LawSource) -> bool:
@@ -163,6 +169,20 @@ def catalog_candidates(question: str, address: Address, search: Search) -> list[
     return [candidate_from_entry(entry, search.law) for entry in matches[:MAX_CANDIDATES]]
 
 
+def territory_example(search: Search, territory: str) -> str:
+    from agent.common.norm_registry import load_registry
+
+    catalog = load_registry(search.catalog_path or None) if territory else None
+    if catalog is None:
+        return ""
+    own = [
+        entry
+        for entry in catalog.entries
+        if entry.application and entry.document_number and fold(entry.federal_state) == fold(territory)
+    ]
+    return own[0].title if own else ""
+
+
 def candidate_from_entry(entry, law: LawSource) -> Candidate:
     in_source = bool(entry.application and entry.document_number)
     name = law.wording.source
@@ -187,19 +207,45 @@ def candidate_from_entry(entry, law: LawSource) -> Candidate:
 
 def candidate_from_hit(hit, law: LawSource, *, whole_law: bool = True) -> Candidate:
     engine = law.engine
-    reads_today = whole_law and bool(hit.full_law_url)
-    url = hit.full_law_url if reads_today else hit.fetch_url
-    own_date = hit.metadata.get(engine.in_force_from, "") if engine.in_force_from else ""
-    return Candidate(
+    own = Candidate(
         title=hit.title,
-        url=url,
+        url=hit.fetch_url,
         citation_url=hit.citation_url or hit.fetch_url,
         document_number=hit.document_number,
         collection=hit.application,
         territory=hit.metadata.get(engine.territory_field, "") if engine.territory_field else "",
         origin="live",
-        version_date="" if reads_today else own_date,
+        version_date=hit.metadata.get(engine.in_force_from, "") if engine.in_force_from else "",
         provision=hit.metadata.get(engine.provision_field, "") if engine.provision_field else "",
+    )
+    if not (whole_law and hit.full_law_url):
+        return own
+    fallback = own if own.url and own.url != hit.full_law_url else None
+    return replace(own, url=hit.full_law_url, version_date="", fallback=fallback)
+
+
+def ranked_candidates(hits, law: LawSource) -> list[Candidate]:
+    day = today()
+    current = [hit for hit in hits if not_ended_on(hit.metadata, day, law.engine)]
+    ended = [hit for hit in hits if not not_ended_on(hit.metadata, day, law.engine)]
+    ranked = [candidate_from_hit(hit, law) for hit in current]
+    read_today = {candidate.title for candidate in ranked}
+    ranked += [_not_in_force(hit, law) for hit in ended if hit.title not in read_today]
+    distinct: dict[str, Candidate] = {}
+    for candidate in ranked:
+        distinct.setdefault(candidate.url or candidate.title or candidate.citation_url, candidate)
+    return list(distinct.values())[:MAX_CANDIDATES]
+
+
+def _not_in_force(hit, law: LawSource) -> Candidate:
+    engine = law.engine
+    until = hit.metadata.get(engine.in_force_until, "") if engine.in_force_until else ""
+    since = hit.metadata.get(engine.in_force_from, "") if engine.in_force_from else ""
+    span = f"in force until {until}" if until else f"in force from {since}"
+    return replace(
+        candidate_from_hit(hit, law, whole_law=False),
+        url="",
+        unavailable=f"not in force today ({span}); the text of a past day is read with as_of",
     )
 
 
@@ -212,7 +258,7 @@ async def live_candidates(
     hits = await _hits(search, _search_args(search.law, plan, as_of))
     if as_of:
         return versions_on(hits, as_of, trace, search.law)
-    return [candidate_from_hit(hit, search.law) for hit in hits[:MAX_CANDIDATES]]
+    return ranked_candidates(hits, search.law)
 
 
 async def dated_candidates(

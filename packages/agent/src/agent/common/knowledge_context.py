@@ -412,6 +412,36 @@ def binding_editions() -> frozenset[str]:
     return frozenset(use.edition_id for use in context.uses if use.role == "binding" and use.edition_id)
 
 
+NOT_NAMED_AT_SITE = (
+    "not an edition the law at this project's site names; check which edition binds there before citing it "
+    "as a requirement"
+)
+
+
+def edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -> str | None:
+    context = _turn_knowledge_context.get()
+    if context is None or not context.uses or not gate_policy(context.gate).may_bind:
+        return None
+    use = _use_of_hit(context.uses, edition_id, file_name if base else None)
+    if use is None:
+        return NOT_NAMED_AT_SITE if edition_id and gate_policy(context.gate).settled else None
+    label = use.edition_label or use.designation or "this edition"
+    through = f" through {use.route.designation}" if use.route is not None and use.route.designation else ""
+    since = f" since {use.role_since}" if use.role_since else ""
+    uncurated = ", from a source not yet reviewed" if use.qualifier == "uncurated" else ""
+    role = "binding" if use.role == "binding" else use.role.replace("_", " ")
+    return f"{label}: {role} at this project's site{through}{since}{uncurated}"
+
+
+def _use_of_hit(uses: tuple[EditionUse, ...], edition_id: str | None, file_name: str | None) -> EditionUse | None:
+    if edition_id:
+        return next((use for use in uses if use.edition_id == edition_id), None)
+    name = (file_name or "").rsplit("/", 1)[-1].lower()
+    if not name:
+        return None
+    return next((use for use in uses if name in (corpus.lower() for corpus in use.corpus_files)), None)
+
+
 def base_corpus_readable() -> bool | None:
     countries = corpus_countries()
     return None if countries is UNSCOPED else bool(countries)

@@ -23,6 +23,7 @@ from agent.knowledge.law_lookup.as_of import today_note
 from agent.knowledge.law_lookup.cache import ttl_seconds
 from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
+from agent.knowledge.law_lookup.candidates import territory_example
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
 from agent.knowledge.law_lookup.description import input_model
@@ -235,7 +236,8 @@ class _Lookup:
         if not passages and trace.listings:
             return format_listing(trace.listings, address, law, tool, notes)
         if not passages:
-            return "\n".join([*notes, miss_message(question, address, trace, law)])
+            example = territory_example(bound.search, address.territory)
+            return "\n".join([*notes, miss_message(question, address, trace, law, example)])
         capture_passages(passages)
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
         return format_passages(passages, ingested, address, law, tool, notes)
