@@ -296,7 +296,7 @@ brand-word renames are in ADR-0149's map, not here.
 | Jev | agent-host docs | turn decision model | Low |
 | stage (post-answer stage, `StageSpec`) | agent, BFF | post-answer step | Low |
 | workspace primitive | AGENTS.md, ADR-0055 | capability API | Low |
-| search mode | MCP server `?mode=` | meta-tool mode; `search` stays accepted | Low |
+| search mode | MCP server (the only mode since ADR-0224) | meta-tool mode | Low |
 | `grid/*` lint rule prefix | `apps/workspace/.oxlintrc.json`, `eslint-rules/` | a brand-free plugin namespace | Low (brand rule; rename on touch) |
 
 Kept after review: `shelf` (the domain's Ablage), `card` (the answer block,

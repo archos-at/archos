@@ -264,7 +264,7 @@ class TestTheRequest:
         await _propose("move", document="Brandschutzkonzept.pdf", target_folder="Einreichung")
 
         (request,) = fake.requests
-        assert request.full_url == "http://bff.test/api/mcp?mode=search"
+        assert request.full_url == "http://bff.test/api/mcp"
         assert request.get_method() == "POST"
         assert request.get_header("X-answer-message-id") == answer_message_id(CONVERSATION, USER_MESSAGE)
         assert [call["name"] for call in fake.calls()] == ["proposal-create"]

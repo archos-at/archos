@@ -39,7 +39,7 @@ const session = {
 }
 vi.stubEnv('REQUIRE_AUTH', 'true')
 const agent: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
-const ctx = { principal: agent, mode: 'search' as const }
+const ctx = { principal: agent }
 
 export const SEARCH_QUERIES = [
   'add member project',

@@ -55,7 +55,7 @@ describe('describe-operation over the real catalog', () => {
   }
   const principal: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: ['documents:sensitive'] }
   const run = (args: Record<string, unknown>) =>
-    describeOperation({ principal, mode: 'search' }, args) as { isError?: boolean; structuredContent: Record<string, unknown> }
+    describeOperation({ principal }, args) as { isError?: boolean; structuredContent: Record<string, unknown> }
 
   it('opens a layered field of the largest input', () => {
     const outline = run({ name: 'project-profile-replace' })

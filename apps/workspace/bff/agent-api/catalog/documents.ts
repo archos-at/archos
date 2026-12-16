@@ -76,7 +76,7 @@ export const documentsOperations = [
     description:
       'One document by id, as the shelf lists it: name, folder, tags, reading status, version summary and `projectId` ' +
       '(null on the office shelf). ' +
-      'Use document-status to follow ingestion.',
+      'Follow its reading with document-get `view: status`.',
     method: 'GET',
     path: '/api/documents/[id]',
     params: documentParams,
@@ -102,7 +102,7 @@ export const documentsOperations = [
     summary: 'Permanently delete a project document',
     description:
       'Erases a project document, its versions and its indexed text permanently. This cannot be undone, and a legal hold refuses ' +
-      'it with a 409. To delete it restorably, call document-bin; to only take it out of the working set, document-archive.',
+      'it with a 409. To delete it restorably, use `act: bin`; to only take it out of the working set, `act: archive`.',
     method: 'DELETE',
     path: '/api/documents/[id]',
     params: documentParams,
@@ -115,7 +115,7 @@ export const documentsOperations = [
     summary: 'Move a document to its shelf’s bin',
     description:
       'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
-      'in its shelf’s bin until `purgeAfter`. Undo with document-restore. A norm leaves through the base knowledge, and a legal hold ' +
+      'in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold ' +
       'refuses it (each 409).',
     method: 'POST',
     path: '/api/documents/[id]/bin',
@@ -127,7 +127,7 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Restore a deleted document from the bin',
     description:
-      'Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that ' +
+      'Undoes `act: bin`: brings it back to the folder it came from, and reads it again. One that ' +
       'went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.',
     method: 'POST',
     path: '/api/documents/[id]/restore',
@@ -329,7 +329,7 @@ export const documentsOperations = [
     summary: 'Archive a document',
     description:
       'Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file ' +
-      'and every version stay. Send an empty body. Undo with document-unarchive. Needs write access on the document’s project.',
+      'and every version stay. Send an empty body. Undo with `act: unarchive`. Needs write access on the document’s project.',
     method: 'POST',
     path: '/api/documents/[id]/archive',
     params: documentParams,
@@ -342,8 +342,8 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Bring an archived document back',
     description:
-      'The reverse of document-archive: back in the default listings and read into the index again. Follow ' +
-      '`ingest: "queued"` with document-status.',
+      'The reverse of `act: archive`: back in the default listings and read into the index again. Follow ' +
+      '`ingest: "queued"` with document-get `view: status`.',
     method: 'POST',
     path: '/api/documents/[id]/unarchive',
     params: documentParams,
@@ -356,7 +356,7 @@ export const documentsOperations = [
     summary: 'Read a document’s ingestion status',
     description:
       `Where the document is in reading and indexing: \`status\` is one of ${DOCUMENT_STATUSES.join(', ')}. Poll it after ` +
-      'an upload; on `failed` call document-reingest, on a stuck run document-ingest-cancel.',
+      'an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`.',
     method: 'GET',
     path: '/api/documents/[id]/status',
     params: documentParams,
@@ -403,7 +403,7 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Read a document again',
     description:
-      'Queues the document for ingestion once more, for example after a failed read. Follow it with document-status. ' +
+      'Queues the document for ingestion once more, for example after a failed read. Follow it with document-get `view: status`. ' +
       'Needs write access on the document’s project.',
     method: 'POST',
     path: '/api/documents/[id]/reingest',
@@ -521,7 +521,7 @@ export const documentsOperations = [
       'A presigned URL for the document’s current file: `{ downloadUrl, filename, contentType, fileSize }`. ' +
       '`format=pdf` links the PDF rendered from an office document or a DXF drawing (at a standard scale), to print' +
       ' or attach. The link is this person’s and expires in minutes: hand it on at once, or call again. No bytes ' +
-      'here; for a PDF use document-file-get. Records the access.',
+      'here; for a PDF’s bytes use `view: file`. Records the access.',
     method: 'GET',
     path: '/api/documents/[id]/download',
     params: documentParams,
@@ -536,7 +536,7 @@ export const documentsOperations = [
       'The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), ' +
       'or with `versionId` that version’s ' +
       'own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; ' +
-      'document-download gives a link.',
+      '`view: download` gives a link.',
     method: 'GET',
     path: '/api/documents/[id]/file',
     params: documentParams,
@@ -575,7 +575,7 @@ export const documentsOperations = [
     summary: 'Upload a file to a project or the office shelf',
     description:
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
-      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.',
+      '{ name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-get `view: status`.',
     method: 'POST',
     path: '/api/documents/upload',
     body: uploadBody,
@@ -590,7 +590,7 @@ export const documentsOperations = [
     description:
       `Stores one file privately on one conversation, outside every project shelf, and ingests it there. ${SIZE_NOTE} ` +
       'Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). ' +
-      'Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-status.',
+      'Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-get `view: status`.',
     method: 'POST',
     path: '/api/session/documents/upload',
     body: sessionUploadBody,

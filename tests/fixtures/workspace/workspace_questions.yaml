@@ -79,9 +79,10 @@ questions:
     question: Verschieb die Baubeschreibung in den Ordner Einreichung.
     expect:
       proposes:
-        - operation: document-move
+        - operation: document-update
           or_tool: propose_file_change
           input:
+            act: move
             params.id: a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
             body.folderId: 1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e
 
@@ -89,9 +90,10 @@ questions:
     question: Rename Statik_Vorbemessung.pdf to Statik_Vorbemessung_Rev1.pdf.
     expect:
       proposes:
-        - operation: document-rename
+        - operation: document-update
           or_tool: propose_file_change
           input:
+            act: rename
             params.id: c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f
             body.name: Statik_Vorbemessung_Rev1.pdf
 
@@ -99,9 +101,10 @@ questions:
     question: Leg im Kindergarten Baden einen Ordner Ausschreibung an, und benenne hier Statik_Vorbemessung.pdf in Statik_Vorbemessung_Rev1.pdf um.
     expect:
       proposes:
-        - operation: document-rename
+        - operation: document-update
           or_tool: propose_file_change
           input:
+            act: rename
             params.id: c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f
             body.name: Statik_Vorbemessung_Rev1.pdf
         - operation: folder-change

@@ -1,6 +1,6 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, findDoorOperation, findOperation } from './catalog'
-import { type AgentDoor, agentWritesOf, audienceOf, isExposedTo, isOnDoor } from './exposure'
+import { type AgentDoor, agentWritesOf, audienceOf, isOnDoor, isRouteExposedTo } from './exposure'
 import {
   AGENT_DOMAINS,
   type AgentDomain,
@@ -16,7 +16,7 @@ import {
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
 import type { OperationInput } from './dispatch'
-import { type InputGuide, type RoutedCall, routeCall } from './variants'
+import { type RoutedCall, routeCall } from './variants'
 
 export const SENSITIVE_SCOPE = 'documents:sensitive'
 
@@ -39,7 +39,7 @@ export function canSee(principal: AgentPrincipal, op: Gated | MergedOperation): 
 }
 
 function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
-  if (!isExposedTo(audienceOf(principal), op.name)) return false
+  if (!isRouteExposedTo(audienceOf(principal), op.name)) return false
   return !op.sensitivity || maySeeSensitive(principal, op.sensitivity)
 }
 
@@ -99,10 +99,9 @@ export function visibleRoute(
   principal: AgentPrincipal,
   op: DoorOperation,
   input: OperationInput,
-  guide?: InputGuide,
 ): RoutedCall | RouteRefusal {
   const shown = isMerged(op) ? new Set(visibleVariants(principal, op)) : undefined
-  const routed = routeCall(op, input, shown && ((value) => shown.has(value)), guide)
+  const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
   if ('refusal' in routed) return { refusal: routed.refusal, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
   if (!isMerged(op) || canSee(principal, routed.op)) return routed
   return {

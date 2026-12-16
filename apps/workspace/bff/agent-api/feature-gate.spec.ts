@@ -16,17 +16,14 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 import { callBackendOperation } from './backend-operations'
 import { callOperation } from './dispatch'
 import { callOperationTool, describeOperation, searchOperations } from './discovery'
-import { visibleBackendOperations, visibleOperations } from './policy'
+import { visibleBackendOperations, visibleOperations, visibleVariants } from './policy'
+import { documentRead } from './catalog/document-operations'
 import type { AgentPrincipal } from './principal'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 
-const MEASURING = [
-  'document-measure',
-  'document-rooms-export',
-  'document-rooms-list',
-  'drawing-change',
-  'drawing-measure',
-] as const
+const MEASURING = ['drawing-change', 'drawing-measure'] as const
+
+const MEASURING_READS = ['rooms', 'rooms-export', 'measure'] as const
 const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
 
 const personOf = (featureFlags: string[]): AgentPrincipal => ({
@@ -48,7 +45,7 @@ const personOf = (featureFlags: string[]): AgentPrincipal => ({
 
 const without = personOf([FEATURE_FLAGS.agentMcp])
 const holding = personOf([FEATURE_FLAGS.agentMcp, FEATURE_FLAGS.drawingMeasure])
-const ctx = (principal: AgentPrincipal) => ({ principal, mode: 'search' as const })
+const ctx = (principal: AgentPrincipal) => ({ principal })
 
 const offered = (principal: AgentPrincipal) =>
   new Set([...visibleOperations(principal), ...visibleBackendOperations(principal)].map((op) => op.name))
@@ -75,10 +72,14 @@ describe('an operation behind a feature flag on the door', () => {
       expect(offered(without).has(name), name).toBe(false)
       expect(offered(holding).has(name), name).toBe(true)
     }
-    expect(found(without, 'measure distance area rooms PDF drawing')).not.toEqual(expect.arrayContaining(['document-measure']))
     expect(found(holding, 'measure distance area rooms PDF drawing')).toEqual(
-      expect.arrayContaining(['document-measure', 'drawing-measure']),
+      expect.arrayContaining(['document-read', 'drawing-measure']),
     )
+  })
+
+  it('offers the values of an operation behind the flag only where the organization holds it', () => {
+    expect(visibleVariants(without, documentRead)).toEqual(['text', 'visual', 'model'])
+    expect(visibleVariants(holding, documentRead)).toEqual(expect.arrayContaining([...MEASURING_READS]))
   })
 
   it('refuses a call without the flag as the route does, and never reaches the route', async () => {

@@ -4,7 +4,7 @@ import { OFFERED, externalOnly } from './exposure-presets'
 export const BASE_KNOWLEDGE_EXPOSURE = {
   'base-knowledge-change#bulk': OFFERED,
   'base-knowledge-change#check': OFFERED,
-  'base-knowledge-edition-add': OFFERED,
+  'document-upload#edition': OFFERED,
   'base-knowledge-change#folder-create': OFFERED,
   'base-knowledge-get#folders': OFFERED,
   'knowledge-get#edition-as-of': OFFERED,
@@ -24,7 +24,7 @@ export const BASE_KNOWLEDGE_EXPOSURE = {
   'base-knowledge-change#unlist': OFFERED,
   'base-knowledge-change#remove': OFFERED,
   'base-knowledge-change#update': OFFERED,
-  'base-knowledge-upload': OFFERED,
+  'document-upload#base-knowledge': OFFERED,
   'project-check#classification': OFFERED,
   'organization-get#countries': OFFERED,
   'knowledge-get#coverage': OFFERED,

@@ -12,7 +12,6 @@ export interface ToolCallRecord {
   variant?: string | null
   domain: string | null
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
-  mode: 'search' | 'tools' | null
   decision: 'run' | 'propose' | 'refused' | 'confirm' | 'declined' | 'person_required'
   decisionSource?: 'elicitation' | 'app' | 'app-unverified' | null
   status: number
@@ -64,7 +63,6 @@ export function toolCallBatch(call: ToolCallRecord, ids: { traceId: string; obse
     ...(call.variant ? { variant: call.variant } : {}),
     domain: call.domain,
     door: call.door,
-    mode: call.mode,
     decision: call.decision,
     ...(call.decisionSource ? { decision_source: call.decisionSource } : {}),
     status: call.status,

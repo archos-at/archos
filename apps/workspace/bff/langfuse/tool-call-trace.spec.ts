@@ -20,7 +20,6 @@ const call: ToolCallRecord = {
   operation: 'project-rename',
   domain: 'projects',
   door: 'piloti',
-  mode: 'search',
   decision: 'propose',
   status: 202,
   startedAt: Date.parse('2026-10-21T09:00:00.000Z'),
@@ -55,16 +54,16 @@ describe('toolCallBatch', () => {
         level: 'DEFAULT',
         startTime: '2026-10-21T09:00:00.000Z',
         endTime: '2026-10-21T09:00:00.120Z',
-        metadata: { operation: 'project-rename', domain: 'projects', door: 'piloti', mode: 'search', decision: 'propose', status: 202, duration_ms: 120 },
+        metadata: { operation: 'project-rename', domain: 'projects', door: 'piloti', decision: 'propose', status: 202, duration_ms: 120 },
       },
     })
   })
 
-  it('names an A2A door call for its door, which has no mode', () => {
-    const a2a: ToolCallRecord = { ...call, operation: 'agent-ask-create', domain: 'conversations', door: 'a2a', mode: null, decision: 'run' }
+  it('names an A2A door call for its door', () => {
+    const a2a: ToolCallRecord = { ...call, operation: 'agent-ask-create', domain: 'conversations', door: 'a2a', decision: 'run' }
     const [trace, observation] = toolCallBatch(a2a, ids).batch
     expect(trace?.body).toMatchObject({ tags: expect.arrayContaining(['door:a2a']) })
-    expect(observation?.body).toMatchObject({ name: 'a2a.agent-ask-create', metadata: { door: 'a2a', mode: null } })
+    expect(observation?.body).toMatchObject({ name: 'a2a.agent-ask-create', metadata: { door: 'a2a' } })
   })
 
   it('names nobody unless identity attributes are on, and never carries the agent’s own text', () => {
@@ -127,7 +126,7 @@ describe('posting', () => {
       session: { userId: 'user_1', organizationId: 'org_1' },
     } as unknown as AgentPrincipal
 
-    recordOperationCalled({ principal, mode: 'tools' }, {
+    recordOperationCalled({ principal }, {
       operation: 'project-list',
       domain: 'projects',
       decision: 'run',

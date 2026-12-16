@@ -41,7 +41,7 @@ function operation(name: string) {
 }
 
 function found(principal: AgentPrincipal, query: string): string[] {
-  const result = searchOperations({ principal, mode: 'search' }, { query })
+  const result = searchOperations({ principal }, { query })
   return (result.structuredContent as { operations: { name: string }[] }).operations.map((op) => op.name)
 }
 

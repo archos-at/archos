@@ -55,6 +55,7 @@ import {
   runBackendOperation,
   searchOperations,
 } from './discovery'
+import { outlineSchemaOf } from './discovery-input-schema'
 import type { AgentOperation } from './operation'
 import { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
@@ -76,7 +77,7 @@ const session = {
 }
 const person: AgentPrincipal = { actor: 'external_agent', session, clientId: 'c', scopes: [] }
 const inProduct: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
-const ctx = (principal: AgentPrincipal) => ({ principal, mode: 'search' as const })
+const ctx = (principal: AgentPrincipal) => ({ principal })
 
 interface Structured extends Record<string, unknown> {
   operations: { name: string }[]
@@ -679,13 +680,13 @@ describe('an operation with variants', () => {
     expect(callOperation).not.toHaveBeenCalled()
   })
 
-  it('names no withheld value in the outline, the tools-mode schema or a wrong variant', () => {
+  it('names no withheld value in the outline or a wrong variant', () => {
     const outline = structured(describeOperation(ctx(person), { name: 'label-change' }))
     expect(JSON.stringify(outline.inputSchema)).not.toContain('lock')
     expect((outline.inputSchema as { properties: { act: { enum: string[] } } }).properties.act.enum).toEqual(['add', 'remove'])
     expect(text(describeOperation(ctx(person), { name: 'label-change', variant: 'lock' }))).toContain('one of add, remove, not "lock"')
-    expect(JSON.stringify(inputSchemaOf(LABEL_CHANGE, ['add', 'remove', 'lock']))).toContain('lock')
-    expect(JSON.stringify(inputSchemaOf(LABEL_CHANGE, ['add', 'remove']))).not.toContain('lock')
+    expect(JSON.stringify(outlineSchemaOf(LABEL_CHANGE, ['add', 'remove', 'lock']))).toContain('lock')
+    expect(JSON.stringify(outlineSchemaOf(LABEL_CHANGE, ['add', 'remove']))).not.toContain('lock')
   })
 
   it('records the call under the operation and its variant', async () => {

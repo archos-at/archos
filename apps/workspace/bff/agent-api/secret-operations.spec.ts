@@ -53,7 +53,7 @@ const principal: AgentPrincipal = {
     featureFlags: [FEATURE_FLAGS.byokLlm],
   },
 }
-const ctx = { principal, mode: 'search' as const }
+const ctx = { principal }
 
 function storedRow(): OrgLlmCredential {
   return {

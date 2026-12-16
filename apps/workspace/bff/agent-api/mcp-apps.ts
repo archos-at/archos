@@ -130,12 +130,10 @@ export function registerAppViews(
 ): void {
   if (!offersAppViews(ctx)) return
   registerViewResources(server)
-  if (ctx.mode === 'search') {
-    for (const view of APP_VIEWS) {
-      for (const name of view.drawsResultOf) {
-        const op = findOperation(name)
-        if (op) registerOperationTool(op)
-      }
+  for (const view of APP_VIEWS) {
+    for (const name of view.drawsResultOf) {
+      const op = findOperation(name)
+      if (op) registerOperationTool(op)
     }
   }
   registerAppTools(server, ctx)

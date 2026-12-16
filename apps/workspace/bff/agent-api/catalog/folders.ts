@@ -37,7 +37,7 @@ const bindingParams = projectParams.extend({
   bindingId: z.string().describe('The role binding id, from project-get `view: document-roles`.'),
 })
 const batchParams = z.object({
-  id: z.string().describe('The upload batch id, the uuid given to upload-batch-open.'),
+  id: z.string().describe('The upload batch id, the uuid given to document-upload-batch `act: open`.'),
 })
 const rootSortRunParams = z.object({
   runId: z.string().describe('The run’s `id`, as file-run-start `kind: root-sort` answered it, or the `run` of file-run-get `kind: shelf-root`.'),
@@ -230,7 +230,7 @@ export const foldersOperations = [
     description:
       'The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) ' +
       'in `roles`, plus `missing`: the roles ' + PRODUCT_NAME + ' expects the project to hold and does not. Binding ' +
-      'ids feed document-role-clear.',
+      'ids feed document-update `act: role-clear`.',
     method: 'GET',
     path: '/api/projects/[id]/document-roles',
     params: projectParams,
@@ -289,7 +289,7 @@ export const foldersOperations = [
     summary: 'Clear a document-role binding',
     description:
       'Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. ' +
-      'Declare the role again with document-role-declare.',
+      'Declare the role again with `act: role`.',
     method: 'DELETE',
     path: '/api/projects/[id]/document-roles/[bindingId]',
     params: bindingParams,
@@ -302,7 +302,7 @@ export const foldersOperations = [
     description:
       'Who brought how many files into the project when, and how each upload ended, one page at a time; ' +
       'follow `nextCursor` (pass it as `cursor`) until it is null. Per-file detail is in ' +
-      'upload-batch-get, which only the uploader may read.',
+      'document-list `view: upload-batch`, which only the uploader may read.',
     method: 'GET',
     path: '/api/projects/[id]/uploads',
     params: projectParams,
@@ -316,7 +316,7 @@ export const foldersOperations = [
     description:
       'Announces an upload before its first file: pass a fresh uuid `id`, the `scope` (project, ' +
       'office_shelf or session), `projectId` for a project upload, and `expectedCount`. The server then ' +
-      'knows when all files are read and keeps the upload history. Seal it with upload-batch-seal after ' +
+      'knows when all files are read and keeps the upload history. Seal it with `act: seal` after ' +
       'the last file.',
     method: 'POST',
     path: '/api/upload-batches',
@@ -330,7 +330,7 @@ export const foldersOperations = [
     description:
       'Closes an upload batch after the last file: `unchanged` and `failed` count the files that wrote ' +
       'no row, `excluded` the names the screening refused as terms and counts. Only the uploader may ' +
-      'seal. The id is the one given to upload-batch-open.',
+      'seal. The id is the one given to `act: open`.',
     method: 'POST',
     path: '/api/upload-batches/[id]/seal',
     params: batchParams,

@@ -892,7 +892,7 @@
       "post": {
         "operationId": "project-cleanup-propose",
         "summary": "Have ARCHOS propose what to clear out",
-        "description": "Before a project closes (clearing out): ARCHOS proposes which documents the finished project no longer needs, among those the person may read and write. Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with project-cleanup-confirm.",
+        "description": "Before a project closes (clearing out): ARCHOS proposes which documents the finished project no longer needs, among those the person may read and write. Starts a paid model call, so call it once. Nothing is removed; show the proposal, then send their choice with document-update `act: cleanup`.",
         "tags": [
           "projects"
         ],
@@ -5550,7 +5550,7 @@
       "post": {
         "operationId": "document-archive",
         "summary": "Archive a document",
-        "description": "Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file and every version stay. Send an empty body. Undo with document-unarchive. Needs write access on the document’s project.",
+        "description": "Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file and every version stay. Send an empty body. Undo with `act: unarchive`. Needs write access on the document’s project.",
         "tags": [
           "documents"
         ],
@@ -5616,7 +5616,7 @@
       "post": {
         "operationId": "document-bin",
         "summary": "Move a document to its shelf’s bin",
-        "description": "Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with document-restore. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).",
+        "description": "Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).",
         "tags": [
           "documents"
         ],
@@ -6309,7 +6309,7 @@
       "delete": {
         "operationId": "document-delete",
         "summary": "Permanently delete a project document",
-        "description": "Erases a project document, its versions and its indexed text permanently. This cannot be undone, and a legal hold refuses it with a 409. To delete it restorably, call document-bin; to only take it out of the working set, document-archive.",
+        "description": "Erases a project document, its versions and its indexed text permanently. This cannot be undone, and a legal hold refuses it with a 409. To delete it restorably, use `act: bin`; to only take it out of the working set, `act: archive`.",
         "tags": [
           "documents"
         ],
@@ -6361,7 +6361,7 @@
       "get": {
         "operationId": "document-get",
         "summary": "Read one document’s listing row",
-        "description": "One document by id, as the shelf lists it: name, folder, tags, reading status, version summary and `projectId` (null on the office shelf). Use document-status to follow ingestion.",
+        "description": "One document by id, as the shelf lists it: name, folder, tags, reading status, version summary and `projectId` (null on the office shelf). Follow its reading with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -6493,7 +6493,7 @@
       "get": {
         "operationId": "document-download",
         "summary": "Get a time-limited download link for a document",
-        "description": "A presigned URL for the document’s current file: `{ downloadUrl, filename, contentType, fileSize }`. `format=pdf` links the PDF rendered from an office document or a DXF drawing (at a standard scale), to print or attach. The link is this person’s and expires in minutes: hand it on at once, or call again. No bytes here; for a PDF use document-file-get. Records the access.",
+        "description": "A presigned URL for the document’s current file: `{ downloadUrl, filename, contentType, fileSize }`. `format=pdf` links the PDF rendered from an office document or a DXF drawing (at a standard scale), to print or attach. The link is this person’s and expires in minutes: hand it on at once, or call again. No bytes here; for a PDF’s bytes use `view: file`. Records the access.",
         "tags": [
           "documents"
         ],
@@ -6570,7 +6570,7 @@
       "get": {
         "operationId": "document-file-get",
         "summary": "Read a document’s or a version’s bytes",
-        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; document-download gives a link.",
+        "description": "The document’s current pages (a stored PDF, the PDF rendition of an office document, or a PNG, JPEG or WebP as it is), or with `versionId` that version’s own bytes of any type, as an attached resource (base64 `blob`) up to 5 MiB. A larger file is not sent; `view: download` gives a link.",
         "tags": [
           "documents"
         ],
@@ -7481,7 +7481,7 @@
       "post": {
         "operationId": "document-reingest",
         "summary": "Read a document again",
-        "description": "Queues the document for ingestion once more, for example after a failed read. Follow it with document-status. Needs write access on the document’s project.",
+        "description": "Queues the document for ingestion once more, for example after a failed read. Follow it with document-get `view: status`. Needs write access on the document’s project.",
         "tags": [
           "documents"
         ],
@@ -7535,7 +7535,7 @@
       "post": {
         "operationId": "document-restore",
         "summary": "Restore a deleted document from the bin",
-        "description": "Undoes deleting a document with document-bin: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.",
+        "description": "Undoes `act: bin`: brings it back to the folder it came from, and reads it again. One that went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.",
         "tags": [
           "documents"
         ],
@@ -7589,7 +7589,7 @@
       "delete": {
         "operationId": "document-role-clear",
         "summary": "Clear a document-role binding",
-        "description": "Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. Declare the role again with document-role-declare.",
+        "description": "Removes one role binding; the document itself stays. Binding ids come from project-get `view: document-roles`. Declare the role again with `act: role`.",
         "tags": [
           "documents"
         ],
@@ -7755,7 +7755,7 @@
       "get": {
         "operationId": "document-role-list",
         "summary": "List a project’s document roles",
-        "description": "The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) in `roles`, plus `missing`: the roles ARCHOS expects the project to hold and does not. Binding ids feed document-role-clear.",
+        "description": "The role bindings of the project (which document is the Baugenehmigung, the Lageplan and so on) in `roles`, plus `missing`: the roles ARCHOS expects the project to hold and does not. Binding ids feed document-update `act: role-clear`.",
         "tags": [
           "documents"
         ],
@@ -7809,7 +7809,7 @@
       "get": {
         "operationId": "document-status",
         "summary": "Read a document’s ingestion status",
-        "description": "Where the document is in reading and indexing: `status` is one of uploaded, pending, processing, completed, failed, quarantined, stored, cancelled. Poll it after an upload; on `failed` call document-reingest, on a stuck run document-ingest-cancel.",
+        "description": "Where the document is in reading and indexing: `status` is one of uploaded, pending, processing, completed, failed, quarantined, stored, cancelled. Poll it after an upload; on `failed` call document-reingest, on a stuck run document-reingest `act: cancel`.",
         "tags": [
           "documents"
         ],
@@ -8146,7 +8146,7 @@
       "post": {
         "operationId": "document-unarchive",
         "summary": "Bring an archived document back",
-        "description": "The reverse of document-archive: back in the default listings and read into the index again. Follow `ingest: \"queued\"` with document-status.",
+        "description": "The reverse of `act: archive`: back in the default listings and read into the index again. Follow `ingest: \"queued\"` with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -8200,7 +8200,7 @@
       "post": {
         "operationId": "document-upload",
         "summary": "Upload a file to a project or the office shelf",
-        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-status.",
+        "description": "Stores one file on a shelf, optionally in a folder, and ingests it. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and in `body.fields` `projectId` or `scope: office_shelf`. Follow it with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -8713,7 +8713,7 @@
       "get": {
         "operationId": "project-upload-list",
         "summary": "List a project’s upload history",
-        "description": "Who brought how many files into the project when, and how each upload ended, one page at a time; follow `nextCursor` (pass it as `cursor`) until it is null. Per-file detail is in upload-batch-get, which only the uploader may read.",
+        "description": "Who brought how many files into the project when, and how each upload ended, one page at a time; follow `nextCursor` (pass it as `cursor`) until it is null. Per-file detail is in document-list `view: upload-batch`, which only the uploader may read.",
         "tags": [
           "documents"
         ],
@@ -9110,7 +9110,7 @@
       "post": {
         "operationId": "session-document-upload",
         "summary": "Attach a file to a conversation",
-        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-status.",
+        "description": "Stores one file privately on one conversation, outside every project shelf, and ingests it there. Up to 32 MiB per call through the agent door; the document limit of the office applies too. Send `body.files[0]` as { name, mimeType, contentBase64 } and `body.fields.conversationId` (created if missing). Returns `{ documentId, status, filename, collectionName }`; follow the reading with document-get `view: status`.",
         "tags": [
           "documents"
         ],
@@ -9207,9 +9207,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The upload batch id, the uuid given to upload-batch-open."
+              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
             },
-            "description": "The upload batch id, the uuid given to upload-batch-open."
+            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
           }
         ],
         "responses": {
@@ -9250,7 +9250,7 @@
       "post": {
         "operationId": "upload-batch-open",
         "summary": "Open an upload batch",
-        "description": "Announces an upload before its first file: pass a fresh uuid `id`, the `scope` (project, office_shelf or session), `projectId` for a project upload, and `expectedCount`. The server then knows when all files are read and keeps the upload history. Seal it with upload-batch-seal after the last file.",
+        "description": "Announces an upload before its first file: pass a fresh uuid `id`, the `scope` (project, office_shelf or session), `projectId` for a project upload, and `expectedCount`. The server then knows when all files are read and keeps the upload history. Seal it with `act: seal` after the last file.",
         "tags": [
           "documents"
         ],
@@ -9378,7 +9378,7 @@
       "post": {
         "operationId": "upload-batch-seal",
         "summary": "Seal an upload batch",
-        "description": "Closes an upload batch after the last file: `unchanged` and `failed` count the files that wrote no row, `excluded` the names the screening refused as terms and counts. Only the uploader may seal. The id is the one given to upload-batch-open.",
+        "description": "Closes an upload batch after the last file: `unchanged` and `failed` count the files that wrote no row, `excluded` the names the screening refused as terms and counts. Only the uploader may seal. The id is the one given to `act: open`.",
         "tags": [
           "documents"
         ],
@@ -9389,9 +9389,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The upload batch id, the uuid given to upload-batch-open."
+              "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
             },
-            "description": "The upload batch id, the uuid given to upload-batch-open."
+            "description": "The upload batch id, the uuid given to document-upload-batch `act: open`."
           }
         ],
         "requestBody": {
@@ -10388,7 +10388,7 @@
       "get": {
         "operationId": "office-shelf-folder-bin-list",
         "summary": "List the office shelf’s bin: deleted folders and documents",
-        "description": "The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with folder-change `act: restore`. Any member may read.",
+        "description": "The office shelf's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-update `act: restore`; a folder with folder-change `act: restore`. Any member may read.",
         "tags": [
           "folders"
         ],
@@ -11328,7 +11328,7 @@
       "get": {
         "operationId": "project-folder-bin-list",
         "summary": "List a project’s bin: deleted folders and documents",
-        "description": "The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-restore; a folder with folder-change `act: restore`.",
+        "description": "The project's bin, newest first, paged (`nextCursor`): deleted folders, who deleted each, when it is purged. An entry with `document` is one document: restore it with document-update `act: restore`; a folder with folder-change `act: restore`.",
         "tags": [
           "folders"
         ],
@@ -13500,7 +13500,7 @@
       "delete": {
         "operationId": "mail-import-cancel",
         "summary": "Cancel a mail import",
-        "description": "For good: sent parts and the staged archive are discarded. Filed mails stay (document-bin removes them). Only its starter or an org project administrator.",
+        "description": "For good: sent parts and the staged archive are discarded. Filed mails stay (document-update `act: bin` removes them). Only its starter or an org project administrator.",
         "tags": [
           "mail"
         ],
@@ -16939,7 +16939,7 @@
       "post": {
         "operationId": "document-quarantine-allow",
         "summary": "Allow a held document through screening",
-        "description": "A reviewer allows a held file through screening so it reads like any other document. Needs the reviewer permission (see document-quarantine-get). No body; the decision cannot be taken back.",
+        "description": "A reviewer allows a held file through screening so it reads like any other document. Needs the reviewer permission (see document-get `view: quarantine`). No body; the decision cannot be taken back.",
         "tags": [
           "review"
         ],
@@ -17048,7 +17048,7 @@
       "get": {
         "operationId": "document-quarantine-get",
         "summary": "Read why a document is held and who may allow it",
-        "description": "For a document held back by upload screening: the reason and what the caller may do (ask for it to be allowed, or allow it as a reviewer). The uploader’s next call is document-quarantine-allow-request; allowing it is a reviewer’s own decision.",
+        "description": "For a document held back by upload screening: the reason and what the caller may do (ask for it to be allowed, or allow it as a reviewer). The uploader’s next call is document-update `act: request-allow`; allowing it is a reviewer’s own decision.",
         "tags": [
           "review"
         ],
@@ -17296,7 +17296,7 @@
       "post": {
         "operationId": "document-revision-compare",
         "summary": "Compare a document visually with the one it replaces",
-        "description": "Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-revision-candidates. Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`. `moves` lists what was taken away at one place and drawn again elsewhere (a door moved along its wall): `before` and `after` on this page, `shift_mm` on the sheet (x right, y down), `shift_m` in metres of the building with its `scale` only where the plan’s scale was confirmed, else null.",
+        "description": "Marks what changed on one page between the older document (`older`, an id) and this one: boxed regions plus short sentences. Both must be readable and screened. Candidates: document-find `mode: revision-candidates`. Also lays a consultant's plan (`older`) on ours: `openings` lists each tagged opening of either plan (printed `tag`, `size`, `side`, box on this page) with `counterpart` `wall` when the other plan draws the wall through there, else `opening`. `moves` lists what was taken away at one place and drawn again elsewhere (a door moved along its wall): `before` and `after` on this page, `shift_mm` on the sheet (x right, y down), `shift_m` in metres of the building with its `scale` only where the plan’s scale was confirmed, else null.",
         "tags": [
           "review"
         ],
@@ -17825,9 +17825,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "From document-rooms-list."
+              "description": "From document-read `how: rooms`."
             },
-            "description": "From document-rooms-list."
+            "description": "From document-read `how: rooms`."
           },
           {
             "name": "correctionId",
@@ -17835,9 +17835,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The room’s `correction.id` in document-rooms-list."
+              "description": "The room’s `correction.id` in document-read `how: rooms`."
             },
-            "description": "The room’s `correction.id` in document-rooms-list."
+            "description": "The room’s `correction.id` in document-read `how: rooms`."
           }
         ],
         "requestBody": {
@@ -17917,9 +17917,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "From document-rooms-list."
+              "description": "From document-read `how: rooms`."
             },
-            "description": "From document-rooms-list."
+            "description": "From document-read `how: rooms`."
           }
         ],
         "requestBody": {
@@ -18297,7 +18297,7 @@
       "post": {
         "operationId": "document-rooms-read",
         "summary": "Read every room of a page of a PDF drawing",
-        "description": "Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed page at its `retryAt`. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`. Refuses `not-a-drawing` for a PDF whose reading found no drawing.",
+        "description": "Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed page at its `retryAt`. Returns the page as document-read `how: rooms` does; `scan` or `too_dense` comes with a `reason`. Refuses `not-a-drawing` for a PDF whose reading found no drawing.",
         "tags": [
           "review"
         ],
@@ -19899,7 +19899,7 @@
       "post": {
         "operationId": "drawing-calibration-withdraw",
         "summary": "Withdraw a calibration of a PDF drawing",
-        "description": "Withdraws one active calibration (id from drawing-calibration-list); its region is uncalibrated again, and the calibration it had superseded is not brought back. One that is not active is refused (409).",
+        "description": "Withdraws one active calibration (id from document-read `how: calibrations`); its region is uncalibrated again, and the calibration it had superseded is not brought back. One that is not active is refused (409).",
         "tags": [
           "review"
         ],
@@ -19920,9 +19920,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "The calibration id, from drawing-calibration-list."
+              "description": "The calibration id, from document-read `how: calibrations`."
             },
-            "description": "The calibration id, from drawing-calibration-list."
+            "description": "The calibration id, from document-read `how: calibrations`."
           }
         ],
         "responses": {
@@ -20623,7 +20623,7 @@
       "post": {
         "operationId": "quarantine-decide",
         "summary": "Allow, delete or recheck several held documents at once",
-        "description": "A reviewer decides about up to 50 held documents from quarantine-list: `allow` reads each like any upload, `delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.",
+        "description": "A reviewer decides about up to 50 held documents from document-list `view: quarantine`: `allow` reads each like any upload, `delete` removes each for good, `recheck` screens each again with today’s rules (a match holds it again). Each is checked on its own; `results` holds one `{ id, outcome }` each: allowed, rechecking, deleted, changed (someone decided first), not_found, forbidden or failed. It cannot be taken back.",
         "tags": [
           "review"
         ],

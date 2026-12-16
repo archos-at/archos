@@ -49,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const authInfoFor = (principal: AgentPrincipal): AuthInfo => ({ token: '', clientId: 'c', scopes: [], extra: { principal, mode: 'search' } })
+const authInfoFor = (principal: AgentPrincipal): AuthInfo => ({ token: '', clientId: 'c', scopes: [], extra: { principal } })
 
 function modernRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal): Request {
   return new Request('https://app.example.test/api/mcp', {
@@ -163,7 +163,7 @@ describe('listening to a project', () => {
 
 describe('capabilities', () => {
   async function capabilitiesOf(principal: AgentPrincipal, era: 'modern' | 'legacy') {
-    const server = buildMcpServer(principal, 'search', era)
+    const server = buildMcpServer(principal, era)
     return server.server.getCapabilities()
   }
 

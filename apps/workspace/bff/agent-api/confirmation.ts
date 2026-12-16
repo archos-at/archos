@@ -136,8 +136,7 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
   if (ctx.principal.actor !== 'external_agent') return null
   const routed = routedCall(ctx.principal, call)
   const op = routed?.op
-  const confirmation = op?.requiresPersonConfirmation
-  if (!routed || !op || !confirmation || callDecision(ctx.principal, op) !== 'run') return null
+  if (!routed || !op || callDecision(ctx.principal, op) !== 'run') return null
   let input: OperationInput
   try {
     input = validateOperationInput(op, routed.input)
@@ -145,9 +144,11 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
     if (error instanceof OperationInputError) return null
     throw error
   }
+  const confirmation = op.requiresPersonConfirmation
+  if (!confirmation && !op.personDecides && !op.personDecidesWhen?.(input)) return null
   const origin = configuredAppOrigin()
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
-  return personRequiredResult(call.operation, origin ? `${origin}${confirmation.decideAt(input)}` : null)
+  return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
 }
 
 async function namedTargets(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string[]> {

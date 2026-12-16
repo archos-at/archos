@@ -1,0 +1,46 @@
+export const AGENT_NOUNS = [
+  'agent',
+  'annotation',
+  'assignment',
+  'base-knowledge',
+  'bim',
+  'conversation',
+  'cross-project',
+  'design-system',
+  'document',
+  'drawing',
+  'dxf',
+  'feedback',
+  'file-run',
+  'files',
+  'folder',
+  'hold',
+  'ifc',
+  'inbound-mail',
+  'inbox',
+  'issue',
+  'knowledge',
+  'law',
+  'mail',
+  'memory',
+  'norm',
+  'organization',
+  'passage',
+  'people',
+  'personal-memory',
+  'preference',
+  'project',
+  'proposal',
+  'quarantine',
+  'review',
+  'sharing',
+  'skill',
+  'task',
+  'workspace',
+] as const
+
+export type AgentNoun = (typeof AGENT_NOUNS)[number]
+
+export function nounOf(name: string): AgentNoun | undefined {
+  return AGENT_NOUNS.filter((noun) => name === noun || name.startsWith(`${noun}-`)).sort((a, b) => b.length - a.length)[0]
+}
