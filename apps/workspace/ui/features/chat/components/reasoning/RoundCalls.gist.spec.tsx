@@ -91,7 +91,7 @@ describe('a settled step says its work in one line and opens to every call', () 
     restore()
   })
 
-  const herleitung = (live: boolean) =>
+  const derivation = (live: boolean) =>
     render(
       <ChatThinking
         steps={foldScene(live ? mockupLiveScene() : mockupScene())}
@@ -104,14 +104,14 @@ describe('a settled step says its work in one line and opens to every call', () 
 
   test('in the Herleitung a settled step folds its calls', () => {
     const restore = installLayoutObservers()
-    herleitung(false)
+    derivation(false)
     expect(screen.getAllByTestId('work-round-gist').length).toBeGreaterThan(0)
     restore()
   })
 
   test('one tap opens every step at once, and the same control folds them back', async () => {
     const restore = installLayoutObservers()
-    herleitung(false)
+    derivation(false)
     const control = screen.getByTestId('reasoning-every-step')
     expect(control).toHaveTextContent('Alle Schritte aufklappen')
     expect(screen.queryAllByTestId('work-row')).toHaveLength(0)
@@ -129,7 +129,7 @@ describe('a settled step says its work in one line and opens to every call', () 
 
   test('a folded step shows each document on one line; opening the step shows the whole card', async () => {
     const restore = installLayoutObservers()
-    const { container } = herleitung(false)
+    const { container } = derivation(false)
     const brief = () => container.querySelectorAll('[data-source-card][data-brief]').length
     expect(brief()).toBeGreaterThan(0)
     expect(container.querySelector('[data-source-card][data-brief] [data-source-kind]')).toBeNull()
@@ -142,14 +142,14 @@ describe('a settled step says its work in one line and opens to every call', () 
 
   test('a live turn offers no control to open what is already open', () => {
     const restore = installLayoutObservers()
-    herleitung(true)
+    derivation(true)
     expect(screen.queryByTestId('reasoning-every-step')).toBeNull()
     restore()
   })
 
   test('a live step keeps every row, since people watch the agent work', () => {
     const restore = installLayoutObservers()
-    herleitung(true)
+    derivation(true)
     expect(screen.queryByTestId('work-round-gist')).toBeNull()
     restore()
   })
@@ -157,7 +157,7 @@ describe('a settled step says its work in one line and opens to every call', () 
   test('with technical steps switched on in the profile, nothing folds', () => {
     const restore = installLayoutObservers()
     useLayoutStore.setState({ showTechnicalReasoning: true })
-    herleitung(false)
+    derivation(false)
     expect(screen.queryByTestId('work-round-gist')).toBeNull()
     expect(screen.getAllByTestId('work-row').length).toBeGreaterThan(0)
     restore()
