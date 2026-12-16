@@ -133,10 +133,13 @@ What the registries know about a tool is declared once, beside its code
    from its declaration.
 3. Write its status line and step name in `apps/workspace/i18n/dictionaries/{de,en}/chat.ts`
    (`thinking.turnStatus.status.action.<key>`, `thinking.stepName.<step>`). A catalog operation
-   is phrased by its name instead: a pinned one's status and step in `_PHRASING`
-   (`tools/workspace/pinned.py`), and any operation's row, live line, step name and card in
-   `OPERATION_WORDING` (`apps/workspace/ui/features/chat/lib/workspace-operations.ts`,
-   `thinking.work.operation.<phrase>`); one not listed reads as work in the workspace.
+   is phrased by its route instead: a pinned one's status and step in `_PHRASING`
+   (`tools/workspace/pinned.py`), and every route's row, live line, step name, proposal-card
+   title (`doing`, `done`, `name`), card and destructive mark in `OPERATION_WORDING`
+   (`apps/workspace/shared/operation-wording.ts`, `thinking.work.operation.<phrase>`). A route
+   an agent may call that the table lacks, a proposed write without the `operation_proposal`
+   card, or a destructive mark the catalog disagrees with fails
+   `ui/features/chat/lib/workspace-operations.spec.ts`.
 4. Run `task generate`: it rewrites the declaration index, the UI's `agent-tools.generated.ts`
    and the model-facing text fixture.
 5. A chat tool costs every turn its description and schema. Run
