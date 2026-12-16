@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod against_stores;
+mod fields;
 
 use crate::domain::{Digest, DocumentId, Org, Scope};
 use crate::outside::provider::Secret;
@@ -7,19 +8,18 @@ use crate::read::references::references;
 use crate::read::understanding::Learned;
 use crate::read::understanding::document::TypeTag;
 use caseless::default_case_fold_str;
+use fields::{Wanted, missing_fields, stored_type, wanted_fields};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use passages::Passage;
 use qdrant_client::qdrant::r#match::MatchValue;
-use qdrant_client::qdrant::payload_index_params::IndexParams;
 use qdrant_client::qdrant::vector_output::Vector as StoredVector;
 use qdrant_client::qdrant::vectors_config::Config;
 use qdrant_client::qdrant::with_vectors_selector::SelectorOptions as VectorsWanted;
 use qdrant_client::qdrant::{
     CollectionInfo, Condition, CreateAliasBuilder, CreateCollectionBuilder, CreateFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, DeletePointsBuilder,
-    Distance, DocumentBuilder, FieldType, Filter, HnswConfigDiffBuilder, KeywordIndexParamsBuilder, Modifier, NamedVectors, PayloadIncludeSelector,
-    PayloadSchemaType, PointId, PointStruct, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder,
-    SparseVectorsConfigBuilder, StrictModeConfigBuilder, TextIndexParamsBuilder, TokenizerType, TurboQuantBitSize, TurboQuantizationBuilder,
-    UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
+    Distance, DocumentBuilder, Filter, HnswConfigDiffBuilder, Modifier, NamedVectors, PayloadIncludeSelector, PointId, PointStruct, RetrievedPoint,
+    ScrollPointsBuilder, SetPayloadPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder, StrictModeConfigBuilder, TurboQuantBitSize,
+    TurboQuantizationBuilder, UpsertPointsBuilder, Vector, VectorParamsBuilder, VectorsConfigBuilder, VectorsSelector,
 };
 use qdrant_client::{Payload, Qdrant, QdrantError};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
@@ -506,7 +506,12 @@ impl Index {
         };
         created.get_or_try_init(|| self.create_if_missing(collection, dense_size)).await?;
         let alias = collection.alias();
-        let described = self.qdrant.collection_info(alias).await?.result.ok_or_else(|| IndexError::Unreachable(format!("{alias} was not described")))?;
+        let mut described = self.described(alias).await?;
+        let missing = missing_fields(&described);
+        if !missing.is_empty() {
+            self.add_fields(alias, missing).await?;
+            described = self.described(alias).await?;
+        }
         let differences = differences(&described, dense_size, &self.fingerprint());
         if !differences.is_empty() {
             return Err(IndexError::Different { collection: alias, differences });
@@ -525,17 +530,26 @@ impl Index {
         {
             return Err(refused.into());
         }
-        for (field, kind, params) in wanted_fields() {
-            let mut index = CreateFieldIndexCollectionBuilder::new(&name, field, kind).wait(true);
-            if let Some(params) = params {
-                index = index.field_index_params(params);
-            }
-            self.qdrant.create_field_index(index).await?;
-        }
+        self.add_fields(&name, wanted_fields()).await?;
         if let Err(refused) = self.qdrant.create_alias(CreateAliasBuilder::new(name, alias)).await
             && !self.has_alias(alias).await?
         {
             return Err(refused.into());
+        }
+        Ok(())
+    }
+
+    async fn described(&self, alias: &str) -> Result<CollectionInfo, IndexError> {
+        self.qdrant.collection_info(alias).await?.result.ok_or_else(|| IndexError::Unreachable(format!("{alias} was not described")))
+    }
+
+    async fn add_fields(&self, collection: &str, fields: Vec<Wanted>) -> Result<(), IndexError> {
+        for (field, kind, params) in fields {
+            let mut index = CreateFieldIndexCollectionBuilder::new(collection, field, kind).wait(true);
+            if let Some(params) = params {
+                index = index.field_index_params(params);
+            }
+            self.qdrant.create_field_index(index).await?;
         }
         Ok(())
     }
@@ -747,34 +761,6 @@ fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, content_hash: Opt
     fields.insert("chunk_ordinal".to_owned(), json!(ordinal));
     fields.insert("paragraph_refs".to_owned(), json!(paragraph_refs(&passage.text)));
     fields
-}
-
-fn wanted_fields() -> Vec<(&'static str, FieldType, Option<IndexParams>)> {
-    let text = || TextIndexParamsBuilder::new(TokenizerType::Word).lowercase(true).ascii_folding(true).phrase_matching(true);
-    let plain = |fields: &'static [&'static str], kind: FieldType| fields.iter().map(move |field| (*field, kind, None));
-    let mut wanted = vec![
-        (TENANT_FIELD, FieldType::Keyword, Some(IndexParams::from(KeywordIndexParamsBuilder::default().is_tenant(true)))),
-        (TEXT_FIELD, FieldType::Text, Some(IndexParams::from(text()))),
-        (STEMMED_FIELD, FieldType::Text, Some(IndexParams::from(text().snowball_stemmer(STEMMER_LANGUAGE.to_owned())))),
-    ];
-    wanted.extend(plain(&KEYWORD_FIELDS, FieldType::Keyword));
-    wanted.extend(plain(&INTEGER_FIELDS, FieldType::Integer));
-    wanted.extend(plain(&DATETIME_FIELDS, FieldType::Datetime));
-    wanted.extend(plain(&BOOL_FIELDS, FieldType::Bool));
-    wanted
-}
-
-fn stored_type(kind: FieldType) -> PayloadSchemaType {
-    match kind {
-        FieldType::Keyword => PayloadSchemaType::Keyword,
-        FieldType::Integer => PayloadSchemaType::Integer,
-        FieldType::Float => PayloadSchemaType::Float,
-        FieldType::Geo => PayloadSchemaType::Geo,
-        FieldType::Text => PayloadSchemaType::Text,
-        FieldType::Bool => PayloadSchemaType::Bool,
-        FieldType::Datetime => PayloadSchemaType::Datetime,
-        FieldType::Uuid => PayloadSchemaType::Uuid,
-    }
 }
 
 fn differences(described: &CollectionInfo, dense_size: u64, fingerprint: &str) -> Vec<String> {

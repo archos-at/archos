@@ -14,7 +14,10 @@ use qdrant_client::Qdrant;
 use qdrant_client::qdrant::r#match::MatchValue;
 use qdrant_client::qdrant::point_id::PointIdOptions;
 use qdrant_client::qdrant::vector_output::Vector as Stored;
-use qdrant_client::qdrant::{Condition, CountPointsBuilder, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder, SetPayloadPointsBuilder};
+use qdrant_client::qdrant::{
+    Condition, CountPointsBuilder, DeleteFieldIndexCollectionBuilder, DeletePayloadPointsBuilder, Filter, RetrievedPoint, ScrollPointsBuilder,
+    SetPayloadPointsBuilder,
+};
 use reader::Pdf;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -549,6 +552,17 @@ async fn index_refuses_a_collection_written_with_another_embedding() -> Fallible
     let file = a_file(&scope("proj_"), "Plan.pdf", "")?;
     let uneven = world.index.replace(file.entry(&Facts::default()), &passages_of(&THREE_PAGES)?, vec![vec![0.5; DENSE_SIZE]]).await;
     assert!(matches!(uneven, Err(IndexError::Uneven { passages: 3, vectors: 1 })));
+    Ok(())
+}
+
+#[tokio::test]
+async fn index_adds_a_field_a_collection_made_before_it_lacks() -> Fallible<()> {
+    let world = World::open().await?;
+    world.index.open(Collection::Office, DENSE_SIZE as u64).await?;
+    world.qdrant.delete_field_index(DeleteFieldIndexCollectionBuilder::new(Collection::Office.alias(), "file_name").wait(true)).await?;
+    world.index.open(Collection::Office, DENSE_SIZE as u64).await?;
+    let described = world.qdrant.collection_info(Collection::Office.alias()).await?.result.ok_or("not described")?;
+    assert!(described.payload_schema.contains_key("file_name"), "the missing field is added, not refused");
     Ok(())
 }
 
