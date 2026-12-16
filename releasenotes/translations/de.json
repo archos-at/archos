@@ -1936,6 +1936,10 @@
     "de": "Ein mit Ihrem Workspace verbundener KI-Assistent fragt Sie jetzt in seinem eigenen Chat, bevor er etwas löscht oder überschreibt – sofern der Assistent solche Rückfragen unterstützt. Es wird erst etwas geändert, wenn Sie bestätigen, und Ihre Antwort wird im Audit-Log Ihrer Organisation protokolliert."
   },
   {
+    "en": "An AI client you connected, such as Claude or Cursor, can now look at the slides, documents and spreadsheets it just made in ARCHOS before it hands them over: a whole page, a detail, or every slide of a deck on one contact sheet, as ARCHOS checks its own drafts.",
+    "de": "Ein AI-Client wie Claude oder Cursor, den Sie mit ARCHOS verbunden haben, kann jetzt die Folien, Dokumente und Tabellen ansehen, die er gerade erstellt hat, bevor er sie übergibt: eine ganze Seite, ein Detail oder alle Folien einer Präsentation auf einem einzigen Kontaktbogen – während ARCHOS seine eigenen Entwürfe prüft."
+  },
+  {
     "en": "An AI client you connected, such as Claude or Cursor, now gets its twelve looks at pages back every five minutes instead of every hour, so it can check a plan or its own slides again without waiting. Every answer says how many looks are left in these five minutes.",
     "de": "Ein von Ihnen verbundener KI-Client wie Claude oder Cursor erhält sein Kontingent von zwölf Seitenaufrufen nun alle fünf Minuten statt jede Stunde zurück und kann so einen Plan oder eigene Folien erneut prüfen, ohne warten zu müssen. Jede Antwort zeigt, wie viele Seitenaufrufe in diesen fünf Minuten noch verfügbar sind."
   },
