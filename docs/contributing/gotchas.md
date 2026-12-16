@@ -794,3 +794,4 @@ Searched: `remaining connection slots are reserved`, `53300`. The batch step of
 to `DB_POOL_MAX` (10). With the default `max_connections` of 100 a late file in the
 batch failed to connect once the mail suites joined (2026-11-19, a suite unrelated to
 the change failed). The throwaway cluster now starts with `max_connections=400`.
+| `read_file` of an OIB-Richtlinie or another base-corpus file answers `'oib-rl-….pdf' may not be read in this conversation (refused)` | The base corpus lives in the backend and the index, not in the office's documents table, so `/api/internal/document-file` answers 404 for it, and a 404 is a refusal that never falls back to the index. `read_stored` (`packages/knowledge-layer/src/knowledge_layer/stored_pages.py`) reads the base corpus from the index without asking the document store; `test_stored_pages_refusal.py` holds it. |
