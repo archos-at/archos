@@ -155,6 +155,10 @@ from an outside agent except browser plumbing and the intake job's own writes.
 5. **Sensitive acts stay in three operations** (`access-change`,
    `control-change`, `organization-secret-change`), one sensitivity class each,
    so the opt-in entitlements still map one to one.
+6. **A withheld variant's name still shows.** The refusal for an unknown value,
+   the outline's enum and the schema cache list every variant, also one the
+   caller may not run. Folders withhold none, so nothing leaks today; the first
+   slice that withholds a variant (PR 2) filters all three by `visibleRoute`.
 
 ## Slicing
 

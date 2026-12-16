@@ -1,10 +1,20 @@
 import { mergeOperations } from '../variants'
 import { binOperations } from './bins'
 import { foldersOperations } from './folders'
+import { MERGED_ROUTES } from './merged-routes'
 import { routeNamed } from './route-named'
 
-const route = <const N extends (typeof foldersOperations | typeof binOperations)[number]['name']>(name: N) =>
-  routeNamed([...foldersOperations, ...binOperations], name)
+type FolderRouteName = (typeof foldersOperations | typeof binOperations)[number]['name']
+
+const route = <const N extends FolderRouteName>(name: N) => routeNamed([...foldersOperations, ...binOperations], name)
+
+const onShelves = <const P extends FolderRouteName, const O extends FolderRouteName>(names: { project: P; office: O }) => ({
+  project: route(names.project),
+  office: route(names.office),
+})
+
+const LIST = MERGED_ROUTES['folder-list']
+const CHANGE = MERGED_ROUTES['folder-change']
 
 const SHELF =
   '`shelf` names whose folders: a project id (from project-list), or `office_shelf` for the office shelf.'
@@ -25,13 +35,11 @@ export const folderList = mergeOperations({
   variants: {
     folders: {
       summary: 'The shelf’s folder tree, with ids, paths and access',
-      project: route('project-folder-list'),
-      office: route('office-shelf-folder-list'),
+      ...onShelves(LIST.folders),
     },
     bin: {
       summary: 'The shelf’s bin: deleted folders and documents, newest first',
-      project: route('project-folder-bin-list'),
-      office: route('office-shelf-folder-bin-list'),
+      ...onShelves(LIST.bin),
     },
   },
 })
@@ -52,33 +60,27 @@ export const folderChange = mergeOperations({
   variants: {
     create: {
       summary: 'Create one folder under parentId',
-      project: route('project-folder-create'),
-      office: route('office-shelf-folder-create'),
+      ...onShelves(CHANGE.create),
     },
     ensure: {
       summary: 'Resolve folder paths, creating the missing ones',
-      project: route('project-folder-ensure'),
-      office: route('office-shelf-folder-ensure'),
+      ...onShelves(CHANGE.ensure),
     },
     update: {
       summary: 'Rename, move or describe a folder',
-      project: route('project-folder-update'),
-      office: route('office-shelf-folder-update'),
+      ...onShelves(CHANGE.update),
     },
     bin: {
       summary: 'Move a folder with its contents to the bin',
-      project: route('project-folder-delete'),
-      office: route('office-shelf-folder-delete'),
+      ...onShelves(CHANGE.bin),
     },
     restore: {
       summary: 'Bring a binned folder back',
-      project: route('project-folder-restore'),
-      office: route('office-shelf-folder-restore'),
+      ...onShelves(CHANGE.restore),
     },
     purge: {
       summary: 'Delete a binned folder for good',
-      project: route('project-folder-bin-purge'),
-      office: route('office-shelf-folder-bin-purge'),
+      ...onShelves(CHANGE.purge),
     },
   },
 })

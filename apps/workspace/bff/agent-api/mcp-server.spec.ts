@@ -79,6 +79,13 @@ describe('tools mode over the real catalog', () => {
     expect(new Set(names).size).toBe(names.length)
     expect(AGENT_OPERATIONS.length).toBeGreaterThan(0)
   })
+
+  it('gives no tool a top-level oneOf, anyOf or allOf, which the Anthropic API refuses for the whole request', async () => {
+    const tools = await listTools('tools', everyFlag)
+    const combined = tools.filter((tool) => ['oneOf', 'anyOf', 'allOf'].some((key) => key in (tool.inputSchema as object)))
+    expect(combined.map((tool) => tool.name)).toEqual([])
+    expect(tools.map((tool) => tool.name)).toContain('folder-change')
+  })
 })
 
 describe('backend read tools in tools mode', () => {

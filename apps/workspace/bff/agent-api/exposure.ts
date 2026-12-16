@@ -1,6 +1,5 @@
-import { findMergedOperation, variantKeyOfRoute } from './catalog'
+import { routeNamesOf, variantKeyOfRoute } from './catalog/merged-routes'
 import { type AgentWrites, EXPOSURE, type Exposure } from './exposure.config'
-import { variantRoutesOf } from './operation'
 import type { AgentPrincipal } from './principal'
 import { isAgentKind } from '@/lib/agent-kind'
 
@@ -25,8 +24,7 @@ export function exposureOf(name: string): Exposure | undefined {
 }
 
 function anyVariant(name: string, test: (route: string) => boolean): boolean | undefined {
-  const merged = findMergedOperation(name)
-  return merged && variantRoutesOf(merged).some((route) => test(route.name))
+  return routeNamesOf(name)?.some(test)
 }
 
 export function isExposedTo(audience: Audience, name: string): boolean {

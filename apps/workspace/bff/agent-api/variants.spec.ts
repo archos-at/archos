@@ -12,6 +12,8 @@ import { OFFICE_SHELF } from './operation'
 import type { AgentPrincipal } from './principal'
 import { scriptCallRefusal } from './script-run'
 import { routeCall, variantsOfRoutes } from './variants'
+import { MERGED_OPERATIONS } from './catalog'
+import { MERGED_ROUTES, variantOfRoute } from './catalog/merged-routes'
 
 const PROJECT = '3f0b1c2d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const session = {
@@ -97,5 +99,18 @@ describe('a variant of folder-change', () => {
   it('belongs to one operation only', () => {
     const twin = { ...folderList, name: 'folder-twin' as const }
     expect(() => variantsOfRoutes([folderList, twin])).toThrow('project-folder-list is a variant of two operations')
+  })
+})
+
+describe('MERGED_ROUTES, the names-only layout that telemetry and exposure read', () => {
+  it('names exactly the routes of every merged operation, under the same variant', () => {
+    const declared = variantsOfRoutes(MERGED_OPERATIONS)
+    for (const [route, of] of declared) {
+      expect(variantOfRoute(route), route).toMatchObject({ operation: of.operation, variant: of.variant })
+    }
+    const named = Object.values(MERGED_ROUTES).flatMap((variants) =>
+      Object.values(variants).flatMap((names) => (typeof names === 'string' ? [names] : [names.project, names.office])),
+    )
+    expect(named.toSorted()).toEqual([...declared.keys()].toSorted())
   })
 })

@@ -1,0 +1,31 @@
+import type { AgentOperation, MergedOperation, ShelfRoutes } from '../operation'
+import { variantsOfRoutes } from '../variants'
+import { folderMergedOperations } from './folder-operations'
+
+export const MERGED_OPERATIONS = [...folderMergedOperations] as const
+
+type Merged = (typeof MERGED_OPERATIONS)[number]
+
+type RouteNamesOf<R> = R extends ShelfRoutes ? R['project']['name'] | R['office']['name'] : R extends AgentOperation ? R['name'] : never
+
+type VariantsOf<M> = M extends MergedOperation<string, infer V> ? V : never
+
+export type VariantRouteName = Merged extends infer M ? (M extends Merged ? RouteNamesOf<VariantsOf<M>[keyof VariantsOf<M>]> : never) : never
+
+export type VariantKey = Merged extends infer M
+  ? M extends Merged
+    ? `${M['name']}#${keyof VariantsOf<M> & string}`
+    : never
+  : never
+
+export type MergedOperationName = Merged['name']
+
+export const VARIANTS_OF_ROUTES = variantsOfRoutes(MERGED_OPERATIONS)
+
+export { isVariantRoute, variantKeyOfRoute, variantOfRoute } from './merged-routes'
+
+const mergedByName = new Map<string, MergedOperation>(MERGED_OPERATIONS.map((op) => [op.name, op]))
+
+export function findMergedOperation(name: string): MergedOperation | undefined {
+  return mergedByName.get(name)
+}

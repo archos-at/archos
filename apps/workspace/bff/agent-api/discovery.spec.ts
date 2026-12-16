@@ -3,6 +3,16 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('./catalog/merged-routes', async (importOriginal) => {
+  const fake = await import('./catalog')
+  return {
+    ...(await importOriginal<object>()),
+    variantOfRoute: fake.variantOfRoute,
+    variantKeyOfRoute: fake.variantKeyOfRoute,
+    routeNamesOf: fake.routeNamesOf,
+    isVariantRoute: fake.isVariantRoute,
+  }
+})
 vi.mock('./catalog', async () => {
   const { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES, PINNED_OPERATION, fakeCatalog } = await import('./test-operations')
   return fakeCatalog([...FAKE_OPERATIONS, PINNED_OPERATION, ...LABEL_ROUTES], [LABEL_CHANGE])

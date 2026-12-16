@@ -187,6 +187,11 @@ export function fakeCatalog(operations: readonly AgentOperation[], merged: reado
       const of = variants.get(name)
       return of && variantKey(of.operation, of.variant)
     },
+    routeNamesOf: (name: string) => {
+      const routes = [...variants].filter(([, of]) => of.operation === name).map(([route]) => route)
+      return routes.length > 0 ? routes : undefined
+    },
+    isVariantRoute: (name: string) => variants.has(name),
   }
 }
 

@@ -43,22 +43,20 @@ function cachedSchema(key: string, build: () => JsonSchemaNode): JsonSchemaNode 
 
 export function inputSchemaOf(op: DoorOperation): JsonSchemaNode {
   if (!isMerged(op)) return cachedSchema(op.name, () => schemaOf(op))
-  return cachedSchema(op.name, () => ({
-    ...outlineSchemaOf(op),
-    oneOf: Object.keys(op.variants).map((value) => branchOf(op, variantSchemaOf(op, value))),
-  }))
+  return cachedSchema(op.name, () => withSlotBranches(op, outlineSchemaOf(op)))
 }
 
-const SHARED_FIELDS = new Set(['shelf', 'ifMatch', 'idempotencyKey'])
-
-function branchOf(op: MergedOperation, schema: JsonSchemaNode): JsonSchemaNode {
-  const properties = Object.fromEntries(
-    Object.entries(schema.properties as Record<string, JsonSchemaNode>)
-      .filter(([name]) => !SHARED_FIELDS.has(name))
-      .map(([name, node]) => [name, name === op.discriminator ? { const: node.const } : node]),
-  )
-  const required = ((schema.required as string[] | undefined) ?? []).filter((name) => !SHARED_FIELDS.has(name))
-  return { properties, ...(required.length > 0 ? { required } : {}) }
+function withSlotBranches(op: MergedOperation, outline: JsonSchemaNode): JsonSchemaNode {
+  const properties = { ...(outline.properties as Record<string, JsonSchemaNode>) }
+  for (const slot of ['params', 'query', 'body'] as const) {
+    if (!properties[slot]) continue
+    const branches = Object.keys(op.variants).flatMap((value) => {
+      const node = (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
+      return node ? [{ ...node, description: `With ${op.discriminator} ${value}.${node.description ? ` ${String(node.description)}` : ''}` }] : []
+    })
+    properties[slot] = { description: properties[slot].description, anyOf: branches }
+  }
+  return { ...outline, properties }
 }
 
 const SHELF_SCHEMA = {

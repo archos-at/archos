@@ -5,6 +5,16 @@ import { webcrypto } from 'node:crypto'
 import { CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('./catalog/merged-routes', async (importOriginal) => {
+  const fake = await import('./catalog')
+  return {
+    ...(await importOriginal<object>()),
+    variantOfRoute: fake.variantOfRoute,
+    variantKeyOfRoute: fake.variantKeyOfRoute,
+    routeNamesOf: fake.routeNamesOf,
+    isVariantRoute: fake.isVariantRoute,
+  }
+})
 vi.mock('./catalog', async () => {
   const { FAKE_OPERATIONS } = await import('./test-operations')
   const { z } = await import('zod')
