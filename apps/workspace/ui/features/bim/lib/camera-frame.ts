@@ -9,6 +9,7 @@ export interface CameraPose {
 export interface CameraFrame extends CameraPose {
   /** Screen pixels a metre at the target spans across the screen; null when the camera cannot say. */
   pixelsPerMetre: number | null
+  project?: (point: Vec3) => { x: number; y: number } | null
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })

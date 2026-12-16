@@ -4,7 +4,9 @@ import { unwrapModelSource } from '../lib/model-source'
 import { downloadWithProgress } from '../lib/viewer-camera'
 import { readViewerTheme, viewerOverlayTheme } from '../lib/viewer-scene'
 import { runExclusive } from '../lib/geometry-queue'
-import { noteGeometryEvent } from '../lib/render-frame'
+import { frameOf, noteGeometryEvent } from '../lib/render-frame'
+import { axesInRenderFrame, hasGrid } from '../lib/plan-axes'
+import { totalYupOffset } from '@ifc-lite/geometry/world-frame'
 import { classifyLoadFailure, GpuInitError, ModelDownloadError } from '../lib/load-failure'
 import { guardedKernel, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
@@ -25,6 +27,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
     setHovering,
     setReady,
     setTrueNorth,
+    setAxes,
     sourceUrl,
     stopFrames,
     streamingRef,
@@ -75,6 +78,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
         const buffer = await unwrapModelSource(downloaded)
         if (cancelled) return
         setTrueNorth(trueNorthOf(buffer))
+        setAxes([])
 
         enter('waiting')
         report({ phase: 'parsing', percent: null, meshCount: 0 })
@@ -127,6 +131,14 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             count += event.meshes.length
             report({ phase: 'parsing', percent: null, meshCount: count })
             requestFrame()
+          }
+          if (!cancelled && hasGrid(buffer)) {
+            try {
+              const axes = geometry.parseGridAxes(buffer, { x: 0, y: 0, z: 0, needsShift: false }) ?? []
+              setAxes(axesInRenderFrame(axes, totalYupOffset(frameOf(renderer))))
+            } catch (error) {
+              capturePosthogException(error, { source: 'ifc-viewer-axes' })
+            }
           }
           kernel.release()
           return cancelled ? null : count

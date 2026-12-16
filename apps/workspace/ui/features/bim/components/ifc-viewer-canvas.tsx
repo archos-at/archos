@@ -11,6 +11,7 @@ import { useViewpointBridge } from './use-viewpoint-bridge'
 import { ViewCube } from './view-cube'
 import { PlanScaleBar } from './plan-scale-bar'
 import { PlanNorthArrow } from './plan-north-arrow'
+import { PlanAxes } from './plan-axes'
 export type { IfcViewerCanvasProps, IfcViewerStatus } from './use-ifc-viewer-canvas-controller'
 
 export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanvasProps): JSX.Element {
@@ -25,6 +26,7 @@ export function IfcViewerCanvas({ bridge, onCubeView, ...props }: IfcViewerCanva
       chrome={
         props.planar ? (
           <>
+            <PlanAxes canvasRef={controller.canvasRef} axes={controller.axes} />
             <PlanScaleBar canvasRef={controller.canvasRef} />
             <PlanNorthArrow canvasRef={controller.canvasRef} trueNorth={controller.trueNorth} />
           </>
