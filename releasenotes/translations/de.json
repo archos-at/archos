@@ -6628,6 +6628,10 @@
     "de": "Die Modellansicht sieht jetzt wie der Rest von ARCHOS aus: mit undurchsichtigen Werkzeugleisten und denselben abgerundeten Ecken wie die anderen Menüs, einem schlichten Hintergrund statt eines Himmels, einer Ansichtsauswahl, durch die Sie mit den Pfeiltasten navigieren können, und „Fassung“ statt „Revision“."
   },
   {
+    "en": "The model viewer's right-click menu selects every component of a type, so the selection pill can isolate all furniture or hide it in one step.",
+    "de": "Das Rechtsklick-Menü des Modell-Viewers wählt alle Komponenten eines Typs aus, sodass Sie mit der Auswahl-Pill alle Möbel auf einmal isolieren oder ausblenden können."
+  },
+  {
     "en": "The model's tools Messen, Schnitt and Anmerkung are now square glyphs in the rail, as in the file view, each named with a short hint when you rest the pointer on it; both rails are now one and the same.",
     "de": "Die Werkzeuge Messen, Schnitt und Anmerkung werden jetzt wie in der Dateiansicht als quadratische Symbole in der Leiste angezeigt und erhalten beim Darüberfahren mit dem Mauszeiger jeweils einen kurzen Hinweis; beide Leisten sind jetzt identisch."
   },
