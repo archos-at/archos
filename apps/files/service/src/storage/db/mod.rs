@@ -32,10 +32,15 @@ macro_rules! documents {
     };
 }
 
+macro_rules! holds_an_older_cut {
+    () => {
+        "NOT gone AND wanted = 'searchable' AND shown IS NOT NULL AND coalesce(shown_cut, 0) < $1"
+    };
+}
+
 macro_rules! cut_by_an_older_version {
     () => {
-        "NOT gone AND wanted = 'searchable' AND failed IS NULL AND held IS NULL AND done >= asked AND learned IS NOT NULL AND screened IS NOT NULL
-         AND shown = scope AND shown_file = file AND shown_round = round AND coalesce(shown_cut, 0) < $1"
+        concat!(holds_an_older_cut!(), " AND failed IS NULL AND held IS NULL AND done >= asked AND shown = scope AND shown_file = file AND shown_round = round")
     };
 }
 
@@ -60,6 +65,7 @@ pub(crate) struct Counted {
     pub(crate) unbooked: i64,
     pub(crate) outdated_cut_pending: i64,
     pub(crate) outdated_cut_skipped: i64,
+    pub(crate) outdated_cut_unswept: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -169,7 +175,12 @@ impl Db {
             " AND coalesce(recut_skipped, 0) < $1) AS outdated_cut_pending,
                count(*) FILTER (WHERE ",
             cut_by_an_older_version!(),
-            " AND recut_skipped >= $1) AS outdated_cut_skipped
+            " AND recut_skipped >= $1) AS outdated_cut_skipped,
+               count(*) FILTER (WHERE ",
+            holds_an_older_cut!(),
+            " AND NOT coalesce(",
+            cut_by_an_older_version!(),
+            ", false)) AS outdated_cut_unswept
              FROM files.document WHERE NOT gone"
         ))
         .bind(Cut::current())

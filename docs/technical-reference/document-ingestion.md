@@ -433,6 +433,7 @@ only until the sweep is through:
   ends the service cannot keep a replica restarting.
   `files_documents_outdated_cut` ([metrics](../observability/metrics.md#the-file-service))
   counts both, and every batch logs how many it cut, skipped and left for later.
+- A document read before screening existed (`screened` NULL, as the base corpus's older files) is cut again like any other and recorded as `unchecked`; one without `learned` is skipped as `kept_reads_missing`. A document holding passages of an older cut that the sweep does not take (a read queued or running, or its shown file or round not the declared one) shows as `unswept`, so no document stays on an older cut unseen.
 
 ---
 
