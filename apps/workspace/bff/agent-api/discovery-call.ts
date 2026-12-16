@@ -42,7 +42,7 @@ import {
   visibleRoute,
   withheldFeature,
 } from './policy'
-import { keepLooksSpent, lookBudgetKey, looksSpent } from './look-budget'
+import { keepLooksSpent, looksSpent } from './look-budget'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
@@ -76,15 +76,15 @@ export async function runBackendOperation(
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
     const turn = principal.credential === 'turn' && principal.signedTurn ? { signed: principal.signedTurn, projectId: principal.projectId ?? null } : undefined
-    const looksKey = op.countsLooks ? lookBudgetKey(principal) : undefined
+    const looksAt = Date.now()
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
       traceparent: traceparentOf(trace),
       ...(turn ? { turn } : {}),
-      ...(looksKey ? { looks: await looksSpent(looksKey) } : {}),
+      ...(op.countsLooks ? { looks: await looksSpent(principal, looksAt) } : {}),
     })
-    if (looksKey && result.ok) await keepLooksSpent(looksKey, result.body)
+    if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status)
     return fromBackendResult(op, result, ctx.codeRun === true)
   } catch (error) {

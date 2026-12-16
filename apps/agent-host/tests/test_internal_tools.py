@@ -588,6 +588,27 @@ def test_a_look_the_door_counts_runs_on_the_spent_looks_it_carries_and_answers_w
     assert response.json()["look_budget"] == {"looks": 5, "pages": 2, "sheets": 0, "regions": 2}
 
 
+def test_a_look_on_a_persons_token_names_the_hour_it_is_counted_over(
+    client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
+):
+    from agent.common.image_view_budget import remaining_views_text
+    from agent.common.image_view_budget import try_consume_image_view
+
+    seen: list[Any] = []
+
+    async def look(value: _SearchInput) -> Any:
+        seen.extend([try_consume_image_view("region"), remaining_views_text()])
+        return "a page"
+
+    monkeypatch.setattr(fake_function, "ainvoke", look)
+    spent = {"looks": 0, "pages": 0, "sheets": 0, "regions": 0, "period": "hour"}
+
+    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}, "look_budget": spent}, _headers())
+
+    assert seen == [True, "11 looks left this hour (4 of them whole pages, 3 contact sheets)."]
+    assert response.json()["look_budget"] == {"looks": 1, "pages": 0, "sheets": 0, "regions": 0}
+
+
 def test_a_spent_budget_refuses_the_look_whoever_calls(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):

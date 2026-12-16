@@ -33,11 +33,18 @@ export function spentOf(body: unknown): LooksSpent | undefined {
   return { looks: count(record.looks), pages: count(record.pages), sheets: count(record.sheets), regions: count(record.regions) }
 }
 
-export function looksSpent(key: string): Promise<LooksSpent> {
-  return getCached(key, LOOK_WINDOW_MS, async () => NOTHING_SPENT)
+export type LookPeriod = 'turn' | 'hour'
+
+export function lookPeriodOf(principal: AgentPrincipal): LookPeriod {
+  return principal.credential === 'turn' && (principal.answerMessageId || principal.conversationId) ? 'turn' : 'hour'
 }
 
-export async function keepLooksSpent(key: string, body: unknown): Promise<void> {
+export async function looksSpent(principal: AgentPrincipal, now: number): Promise<LooksSpent & { readonly period: LookPeriod }> {
+  const spent = await getCached(lookBudgetKey(principal, now), LOOK_WINDOW_MS, async () => NOTHING_SPENT)
+  return { ...spent, period: lookPeriodOf(principal) }
+}
+
+export async function keepLooksSpent(principal: AgentPrincipal, now: number, body: unknown): Promise<void> {
   const spent = spentOf(body)
-  if (spent) await setCached(key, spent, LOOK_WINDOW_MS)
+  if (spent) await setCached(lookBudgetKey(principal, now), spent, LOOK_WINDOW_MS)
 }

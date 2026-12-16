@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Any
+from typing import Literal
 
 from fastapi import APIRouter
 from fastapi import HTTPException
@@ -66,6 +67,7 @@ class LooksSpentIn(BaseModel):
     pages: int = Field(default=0, ge=0, le=100)
     sheets: int = Field(default=0, ge=0, le=100)
     regions: int = Field(default=0, ge=0, le=100)
+    period: Literal["turn", "hour"] = "turn"
 
 
 class ToolCall(BaseModel):
@@ -166,7 +168,7 @@ def _metered_call(spent: LooksSpentIn | None) -> Iterator[None]:
     if spent is None:
         token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL, of_a_turn=False)
     else:
-        token = begin_image_view_budget(spent=LooksSpent(**spent.model_dump()))
+        token = begin_image_view_budget(spent=LooksSpent(**spent.model_dump(exclude={"period"})), period=spent.period)
     try:
         with track_llm_costs():
             yield
