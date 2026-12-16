@@ -4849,21 +4849,6 @@
     "memory-note-create"
    ]
   },
-  "memory-change#project-create": {
-   "kind": "variant",
-   "domain": "projects",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "turn": "only",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
-   "routes": [
-    "project-memory-create"
-   ]
-  },
   "memory-change#project-update": {
    "kind": "variant",
    "domain": "projects",
@@ -4906,21 +4891,6 @@
     "project-memory-topic-rename"
    ]
   },
-  "memory-change#organization-create": {
-   "kind": "variant",
-   "domain": "organization",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "turn": "only",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
-   "routes": [
-    "organization-memory-create"
-   ]
-  },
   "memory-change#organization-update": {
    "kind": "variant",
    "domain": "organization",
@@ -4961,21 +4931,6 @@
    "reason": null,
    "routes": [
     "project-experience-extract"
-   ]
-  },
-  "personal-memory-change#create": {
-   "kind": "variant",
-   "domain": "collaboration",
-   "sensitivity": null,
-   "external": false,
-   "agent": "native:memory-note-create",
-   "turn": "only",
-   "agentWrites": null,
-   "platform": false,
-   "withheld": null,
-   "reason": "Every agent, ours and an outside one, writes a note at any scope, project, personal or organization, with `memory-change` `act: create`, whose `scope` names who reads it: one operation for one act, so no agent weighs three. The door offers this route to no client and keeps it only so a card a person accepts from before still applies",
-   "routes": [
-    "personal-memory-create"
    ]
   },
   "personal-memory-change#update": {

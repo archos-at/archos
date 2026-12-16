@@ -14,10 +14,8 @@ from agent.knowledge import scoping
 from agent.knowledge.restricted_collections import restricted_collections_in
 from agent.knowledge.restricted_use import drew_on_other_projects
 from agent.memory.notes import CROSS_PROJECT_MEMORY
-from agent.memory.notes import OFFICE_NOTE
+from agent.memory.notes import MEMORY_NOTE
 from agent.memory.notes import ORG_MEMORY_DISABLED
-from agent.memory.notes import PROJECT_NOTE
-from agent.memory.notes import SCOPE_OF
 from agent.memory.notes import TEMPORARY_CONVERSATION
 from agent.memory.notes import NoteRefused
 from agent.memory.notes import forget_of
@@ -158,6 +156,12 @@ def _with(
     return {**arguments, "name": name, "input": {**given, **({"params": params} if params else {}), "body": body}}
 
 
+def _note(arguments: dict[str, Any], scope: str, body: dict[str, Any], project_id: str | None = None) -> dict[str, Any]:
+    given = {key: value for key, value in _input(arguments).items() if key not in ("params", "body")}
+    kept = {"scope": scope, **({"projectId": project_id} if project_id else {}), **body}
+    return {**arguments, "name": MEMORY_NOTE, "input": {**given, "body": kept}}
+
+
 def _shared_body(arguments: dict[str, Any], scope: str) -> dict[str, Any]:
     if memory_log.turn_is_temporary():
         _refuse(TEMPORARY_RESULT)
@@ -221,8 +225,7 @@ def _turn_project(arguments: dict[str, Any]) -> str:
     project_id = project_context.get_project_id_from_context()
     if not project_id:
         _refuse(NO_PROJECT_RESULT)
-    params = _input(arguments).get("params")
-    named = str(params.get("id") or "").strip() if isinstance(params, dict) else ""
+    named = str(_body(arguments).get("projectId") or "").strip()
     if named and named != project_id:
         _refuse(OTHER_PROJECT_RESULT)
     return project_id
@@ -232,19 +235,19 @@ async def prepare_project_note(arguments: dict[str, Any]) -> dict[str, Any]:
     body = _shared_body(arguments, "project")
     project_id = _turn_project(arguments)
     decision = await _restriction_of(body["content"])
-    return _with(arguments, PROJECT_NOTE, _restricted(body, decision), {"id": project_id})
+    return _note(arguments, "project", _restricted(body, decision), project_id)
 
 
 async def prepare_office_note(arguments: dict[str, Any]) -> dict[str, Any]:
     body = _shared_body(arguments, "organization")
     decision = await _restriction_of(body["content"])
     if decision.restriction is None:
-        return _with(arguments, OFFICE_NOTE, _restricted(body, decision))
+        return _note(arguments, "organization", _restricted(body, decision))
     project_id = project_context.get_project_id_from_context()
     if not project_id:
         _refuse(RESTRICTED_NO_PROJECT_RESULT)
     logger.info("memory: a restricted organization-scoped finding is filed as restricted project memory")
-    return _with(arguments, PROJECT_NOTE, _restricted(body, decision), {"id": project_id})
+    return _note(arguments, "project", _restricted(body, decision), project_id)
 
 
 async def _emit_memory_proposal_card(body: dict[str, Any]) -> bool:
@@ -284,7 +287,7 @@ async def _shared_refusal(refused: NoteRefused, arguments: dict[str, Any]) -> st
         return CROSS_PROJECT_RESULT
     if refused.code == ORG_MEMORY_DISABLED:
         logger.warning("memory: an organization-scoped note was refused by the deployment (org memory disabled)")
-        shown = arguments.get("name") == OFFICE_NOTE and await _emit_memory_proposal_card(_body(arguments))
+        shown = _body(arguments).get("scope") == "organization" and await _emit_memory_proposal_card(_body(arguments))
         return CARD_SHOWN_RESULT if shown else ORG_DISABLED_RESULT
     if refused.status == 404:
         return UNKNOWN_PROJECT_RESULT
@@ -315,7 +318,8 @@ def _presenting_shared(asked: str):
         if refused is not None:
             outcome.update({"refused": refused.code or refused.status})
             return await _shared_refusal(refused, arguments)
-        body, scope = _body(arguments), SCOPE_OF[str(arguments.get("name"))]
+        body = _body(arguments)
+        scope = str(body["scope"])
         item_id = memory_log.record_note_write(result.structured or {}, body, scope=scope)
         if item_id is None:
             return UNAVAILABLE_RESULT
@@ -326,14 +330,14 @@ def _presenting_shared(asked: str):
             scope,
             supersedes=bool(body.get("supersedesContent")),
             restricted=restricted,
-            demoted=scope != SCOPE_OF[asked],
+            demoted=scope != asked,
         )
 
     return present
 
 
-present_project_note = _presenting_shared(PROJECT_NOTE)
-present_office_note = _presenting_shared(OFFICE_NOTE)
+present_project_note = _presenting_shared("project")
+present_office_note = _presenting_shared("organization")
 
 
 async def prepare_personal_note(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -346,7 +350,7 @@ async def prepare_personal_note(arguments: dict[str, Any]) -> dict[str, Any]:
     kept = {"kind": body.get("kind"), "content": content}
     if topic := memory_log.memory_topic(body.get("topic")):
         kept["topic"] = topic
-    return _with(arguments, str(arguments.get("name")), kept)
+    return _note(arguments, "personal", kept)
 
 
 async def present_personal_note(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:

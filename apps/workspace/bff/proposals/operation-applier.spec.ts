@@ -68,24 +68,6 @@ describe('an operation off the office door (ADR-0122, amendment of 2026-10-21)',
   )
 })
 
-describe('an operation the agent does with a native tool (exposure.config.ts, `native:<tool>`)', () => {
-  const memory: OperationPayload = {
-    operation: 'project-memory-create',
-    input: { params: { id: '6f1c2b8e-3d4a-4b6c-8d7e-9f0a1b2c3d4e' }, body: { kind: 'decision', content: 'Die Bauherrin will alle Pläne als PDF.' } },
-    summary: 'Keep a note',
-  }
-
-  it('is hidden from the agent and still applies when the person accepts an old card', async () => {
-    const officeAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session: SESSION, clientId: null, scopes: [] }
-    expect(findVisibleOperation(officeAgent, memory.operation)).toBeUndefined()
-    expect(() => requireProposableOperation(memory)).not.toThrow()
-    vi.mocked(callOperation).mockResolvedValue({ status: 201, ok: true, body: { id: 'note_1' } })
-    const results = await applyOperation(memory, { session: SESSION })
-    expect(results).toEqual([expect.objectContaining({ ok: true })])
-    expect(callOperation).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('an accepted card reaches its route as that card', () => {
   it('passes the proposal id, so a decision the route records says it came from a card', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })

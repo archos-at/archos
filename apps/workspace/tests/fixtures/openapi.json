@@ -2686,214 +2686,6 @@
         }
       }
     },
-    "/api/projects/{id}/memory": {
-      "post": {
-        "operationId": "project-memory-create",
-        "summary": "Add a memory item",
-        "description": "Writes one memory item about the project, which its members read: `kind`, `content` (one self-contained sentence, max 2000 characters), optional `confidence`, `pinned`, `topic`. Answers `{ item }` with its id. Needs project:memory:write. Check memory-get `scope: project` first so you do not repeat an item. A note about the person asking goes to personal-memory-change `act: create`, a convention for every project to `act: organization-create`. Never a secret (password, key, account or identity number), general building-code knowledge, or a restatement of the conversation.",
-        "tags": [
-          "projects"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The project id, from project-list."
-            },
-            "description": "The project id, from project-list."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "decision",
-                      "constraint",
-                      "open_question",
-                      "derived_fact",
-                      "preference"
-                    ]
-                  },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
-                  },
-                  "confidence": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "medium",
-                      "high"
-                    ]
-                  },
-                  "pinned": {
-                    "type": "boolean"
-                  },
-                  "topic": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "1–3 words in the person's language; reuse a topic. null: none."
-                  }
-                },
-                "required": [
-                  "kind",
-                  "content"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Add a memory item",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      },
-      "get": {
-        "operationId": "project-memory-list",
-        "summary": "List a project’s memory items",
-        "description": "The facts, decisions and notes ARCHOS keeps for the project, pinned first then newest, as `{ items, nextCursor }` (`limit` default 50; pass `nextCursor` as `cursor`). Pass `includeArchived: \"true\"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed memory-change `act: project-update` and `act: project-delete`.",
-        "tags": [
-          "projects"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The project id, from project-list."
-            },
-            "description": "The project id, from project-list."
-          },
-          {
-            "name": "includeArchived",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "conversationId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "topic",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "This topic only; empty: none.",
-              "type": "string",
-              "maxLength": 200
-            },
-            "description": "This topic only; empty: none."
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "Default 50, max 200.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200
-            },
-            "description": "Default 50, max 200."
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "List a project’s memory items",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/projects/{id}/memory/{itemId}": {
       "delete": {
         "operationId": "project-memory-delete",
@@ -3080,6 +2872,108 @@
         "x-mcp-annotations": {
           "title": "Edit a memory item",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/memory": {
+      "get": {
+        "operationId": "project-memory-list",
+        "summary": "List a project’s memory items",
+        "description": "The facts, decisions and notes ARCHOS keeps for the project, pinned first then newest, as `{ items, nextCursor }` (`limit` default 50; pass `nextCursor` as `cursor`). Pass `includeArchived: \"true\"` for archived ones, or `conversationId` for those noted in one conversation. `topics` counts the caller’s active items. Item ids feed memory-change `act: project-update` and `act: project-delete`.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The project id, from project-list."
+            },
+            "description": "The project id, from project-list."
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "This topic only; empty: none.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "This topic only; empty: none."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List a project’s memory items",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
@@ -27572,92 +27466,6 @@
           "openWorldHint": false
         }
       },
-      "post": {
-        "operationId": "personal-memory-create",
-        "summary": "Add a personal memory note",
-        "description": "Keeps one note about the person themself, which only they read, without their name or the third person: `kind` and `content`, optional `pinned` and `topic`. A preference that may be the person’s or the team’s is the person’s; a note about a project goes to memory-change `act: project-create`. A note saying what one already says returns that one: `{ item, created }`, 201 and true when new, 200 and false when held. 400 when the content holds a secret (password, API key, account or identity number) or no letter or digit. To correct a note, remove it with `act: forget` first.",
-        "tags": [
-          "collaboration"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "preference",
-                      "profile"
-                    ],
-                    "description": "`preference`: how the person wants the agent to work. `profile`: their role, responsibilities and recurring topics."
-                  },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000,
-                    "description": "One self-contained sentence about the person, max 2000 characters."
-                  },
-                  "pinned": {
-                    "description": "A pinned note reaches every turn first.",
-                    "type": "boolean"
-                  },
-                  "topic": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "1–3 words in the person's language; reuse a topic. null: none."
-                  }
-                },
-                "required": [
-                  "kind",
-                  "content"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Add a personal memory note",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
       "get": {
         "operationId": "personal-memory-list",
         "summary": "List the person’s personal memory",
@@ -32408,7 +32216,7 @@
       "get": {
         "operationId": "base-knowledge-edition-as-of",
         "summary": "Which edition of a law or norm applied on a date or to a permit procedure",
-        "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. It reads one work’s own editions; which edition a law made binding at a site on a day (a guideline or standard a law names) is project-get `view: base` with `asOf`.",
+        "description": "Which edition applied when something was submitted. Ask by `asOf`, by `projectId` and `procedureId` (profile facts filed_on@p1, decided_on@p1, …), or by the procedure. The reference-date rule and the editions’ transitions decide. `undetermined` says what is missing; an unknown date is never today. `inForceTo` is the first day an edition no longer holds. Asked by `asOf`, the editions a law makes binding in the territory come first (a guideline per state: the data project-get `view: base` shows), then the work’s own editions.",
         "tags": [
           "knowledge"
         ],
@@ -38268,202 +38076,6 @@
         }
       }
     },
-    "/api/organization/memory": {
-      "post": {
-        "operationId": "organization-memory-create",
-        "summary": "Add an organization memory item",
-        "description": "Records one item of organization-wide knowledge that every project then carries and everyone in the organization reads: a convention for all projects, never a finding about one project or one person. Any member may add one. Returns the created item with its id. Check memory-get `scope: organization` first to avoid a duplicate.",
-        "tags": [
-          "organization"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "decision",
-                      "constraint",
-                      "open_question",
-                      "derived_fact",
-                      "preference"
-                    ]
-                  },
-                  "content": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
-                  },
-                  "confidence": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "medium",
-                      "high"
-                    ]
-                  },
-                  "pinned": {
-                    "type": "boolean"
-                  },
-                  "topic": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "1–3 words in the person's language; reuse a topic. null: none."
-                  }
-                },
-                "required": [
-                  "kind",
-                  "content"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Add an organization memory item",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": false,
-          "openWorldHint": false
-        }
-      },
-      "get": {
-        "operationId": "organization-memory-list",
-        "summary": "List organization memory",
-        "description": "Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. `topics` counts active items; `topic` filters. Any member reads. Ids feed memory-change `act: organization-update` and `act: organization-delete`.",
-        "tags": [
-          "organization"
-        ],
-        "parameters": [
-          {
-            "name": "includeArchived",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "\"true\" includes archived.",
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "description": "\"true\" includes archived."
-          },
-          {
-            "name": "conversationId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "This conversation only.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            },
-            "description": "This conversation only."
-          },
-          {
-            "name": "topic",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "This topic only; empty: none.",
-              "type": "string",
-              "maxLength": 200
-            },
-            "description": "This topic only; empty: none."
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "description": "Default 50, max 200.",
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200
-            },
-            "description": "Default 50, max 200."
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 64
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "List organization memory",
-          "readOnlyHint": true,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
     "/api/organization/memory/{itemId}": {
       "delete": {
         "operationId": "organization-memory-delete",
@@ -38630,6 +38242,108 @@
         "x-mcp-annotations": {
           "title": "Edit an organization memory item",
           "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/organization/memory": {
+      "get": {
+        "operationId": "organization-memory-list",
+        "summary": "List organization memory",
+        "description": "Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. `topics` counts active items; `topic` filters. Any member reads. Ids feed memory-change `act: organization-update` and `act: organization-delete`.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "\"true\" includes archived.",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "\"true\" includes archived."
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "This conversation only.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "description": "This conversation only."
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "This topic only; empty: none.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "description": "This topic only; empty: none."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "List organization memory",
+          "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false

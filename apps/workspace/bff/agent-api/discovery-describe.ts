@@ -6,7 +6,8 @@ import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
 import { featureValueResult, pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
-import { failure, success } from './discovery-results'
+import type { BackendOperation } from './backend-operations'
+import { failure, RECORD_KEYS, success } from './discovery-results'
 import {
   type AgentOperation,
   CODE_MODE_LINE,
@@ -53,9 +54,23 @@ const FILE_ANSWER =
   'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link. ' +
   'No structuredContent.'
 
-const BACKEND_ANSWER =
-  'Text: the text block, and structuredContent { result } holding the same text. An image the operation returns ' +
-  'is an image block in content only.'
+const IMAGE_ANSWER = 'An image the operation returns is an image block in content only.'
+
+function backendAnswer(op: BackendOperation): string {
+  if (op.answersWithSources)
+    return (
+      'Text: the text block, and structuredContent { result, sources }: result holds the same text, sources the ' +
+      'passages it cites as records (a record carries only the fields the source states). ' +
+      IMAGE_ANSWER
+    )
+  if (op.answersWithRecords)
+    return (
+      `Text: the text block, and structuredContent { result, ${RECORD_KEYS.join(', ')} }: result holds the same text, ` +
+      'the other keys the records the operation read (only those it has). ' +
+      IMAGE_ANSWER
+    )
+  return `Text: the text block, and structuredContent { result } holding the same text. ${IMAGE_ANSWER}`
+}
 
 function answerOf(routes: readonly AgentOperation[]): string {
   if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
@@ -145,7 +160,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
         description: backend.description,
         annotations: backend.annotations,
         sensitivity: null,
-        answer: BACKEND_ANSWER,
+        answer: backendAnswer(backend),
         ...view.shown,
       },
     }

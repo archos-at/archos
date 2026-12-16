@@ -727,10 +727,9 @@ client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
 `SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
 and `HELD_MAIL`. A `native:<tool>` is the name the model binds: a function of
 `shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function by its own name (`annotation_list`). The three single-scope
-memory writes name `native:memory-note-create` with `turn: 'only'`: offered to no
-client, since `memory-change` `act: create` writes every scope, and kept on the
-door only so a card a person accepts from before still applies.
+group's function by its own name (`annotation_list`). Every client writes
+a memory note, at any scope, with `memory-change` `act: create`; no row of memory is a
+turn's alone, and the single-scope routes are gone from the catalog.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
@@ -782,7 +781,6 @@ the door's `ifc-measure`, `dxf-measure` and `drawing-measure`, its `look` is the
 
 | The agent uses | Instead of |
 |---|---|
-| `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files` | `passage-read`, `files-list` |
 | `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
@@ -1733,10 +1731,16 @@ one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
 that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
 `structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
-`locus`, `page`, `versionDate`, `url`, ids (`documentId`, `workId`, `editionId`), the
+`locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
+whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
-40,000-character cap the text is cut and `sources` stays. Our agent's client turns
+40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names the shape per operation: `{ result, sources }` for these, `{ result }` for a text only.
+A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
+knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
+`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
+`project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`, today the measuring reads) returns
 `structuredContent` with what the read did, whoever calls: `reads` (the files or model

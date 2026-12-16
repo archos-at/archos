@@ -174,6 +174,18 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'ui-state',
     reason: 'the „Rückgängig“ of the toast after „Nicht mehr als Norm führen“, seconds after the person took the norm off; an agent proposes the file again (base-knowledge-change `act: propose`) and the person confirms it',
   },
+  'POST /api/organization/memory': {
+    category: 'other',
+    reason: 'the organization memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
+  },
+  'POST /api/projects/[id]/memory': {
+    category: 'other',
+    reason: 'the project memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
+  },
+  'POST /api/user/memory': {
+    category: 'other',
+    reason: 'the personal memory panel’s own add form; an agent keeps a note at every scope through memory-change `act: create`, whose route is /api/memory/notes',
+  },
   '* /api/openapi': {
     category: 'other',
     reason: 'the machine-readable description of these operations; an agent reads it through describe-operation instead',

@@ -4,6 +4,9 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { getProjectProfile } from '@/lib/project-profile/profile-service'
 import { procedureSchema, type AsOfQuery, type Procedure } from '@/lib/base-knowledge/wire/time'
 import { readRulesetsInForce } from '../store/rulesets'
+import { loadEditionBindings } from '../chain/load'
+import { countryOf } from '../chain/territory-chain'
+import { editionBoundOn } from './bound-edition'
 import { editionAsOf, editionForProcedure, type AsOfAnswer } from './as-of'
 import { procedureFromProfile, profileHasProcedure } from './profile-procedure'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
@@ -59,7 +62,14 @@ export async function editionAsOfForSession(
       ...base,
       answer: { status: 'undetermined', reason: 'records_unreadable', recordIds: read.unreadable },
     }
-  if (procedure === null) return { ...base, answer: editionAsOf(read.work, query.asOf as string) }
+  if (procedure === null) {
+    const day = query.asOf as string
+    const country = countryOf(query.territoryId)
+    const held = country ? await loadEditionBindings(organizationId, [country]) : null
+    const bound = held ? editionBoundOn(held, query.workId, chain, day) : null
+    if (bound) return { ...base, answer: bound.status === 'determined' ? { ...bound, referenceDate: null, transitions: [] } : bound }
+    return { ...base, answer: editionAsOf(read.work, day) }
+  }
   const rules = await readRulesetsInForce(organizationId, {
     purpose: 'reference_date',
     territoryIds: chain,
