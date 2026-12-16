@@ -8,7 +8,7 @@ import { needsThePerson } from './confirmation'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './discovery-results'
 import { problemFailure } from './door-problem'
-import { doorOfPrincipal, findVisibleBackendOperation, findVisibleOperation } from './policy'
+import { doorOfPrincipal, findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
@@ -153,9 +153,9 @@ function refusalText(result: CallToolResult): string {
 }
 
 export function scriptCallRefusal(principal: AgentPrincipal, operation: string, input: unknown): string | null {
-  const catalog = findVisibleOperation(principal, operation)
+  const catalog = findCallableOperation(principal, operation)
   if (!catalog && !findVisibleBackendOperation(principal, operation)) {
-    return `${operation} is not an operation this connection may run.`
+    return retiredNameRefusal(principal, operation) ?? `${operation} is not an operation this connection may run.`
   }
   if (catalog && needsThePerson(principal, { operation, input: isRecord(input) ? input : {} })) {
     return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
@@ -323,8 +323,8 @@ export function scriptResult(body: RunnerBody, calls: ScriptCall[]): CallToolRes
 function declaredOperations(principal: AgentPrincipal, names: readonly string[]): Map<string, string> | string {
   const declared = new Map<string, string>()
   for (const name of names) {
-    if (!findVisibleOperation(principal, name) && !findVisibleBackendOperation(principal, name)) {
-      return `${name} is not an operation this connection may run. Use search-operations to find the right name.`
+    if (!findCallableOperation(principal, name) && !findVisibleBackendOperation(principal, name)) {
+      return retiredNameRefusal(principal, name) ?? `${name} is not an operation this connection may run. Use search-operations to find the right name.`
     }
     const tool = scriptToolName(name)
     if (declared.has(tool)) return `${name} and ${declared.get(tool)} share the script name ${tool}.`

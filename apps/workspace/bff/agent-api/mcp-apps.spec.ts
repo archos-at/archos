@@ -289,8 +289,8 @@ describe('a model deciding a proposal itself', () => {
   const ELICITS = { ...RENDERS_APPS, elicitation: { form: {} } }
 
   it.each([
-    { name: 'proposal-apply', input: { params: { id: PROPOSAL_ID } } },
-    { name: 'proposal-dismiss', input: { params: { id: PROPOSAL_ID } } },
+    { name: 'proposal-change', input: { act: 'apply', params: { id: PROPOSAL_ID } } },
+    { name: 'proposal-change', input: { act: 'dismiss', params: { id: PROPOSAL_ID } } },
     { name: 'proposal-change', input: { act: 'apply', params: { id: PROPOSAL_ID }, body: {} } },
     { name: 'proposal-change', input: { act: 'dismiss', params: { id: PROPOSAL_ID } } },
   ])('is put to the person first (%j), and nothing runs yet', async (args) => {
@@ -311,7 +311,7 @@ describe('a model deciding a proposal itself', () => {
       payload: { operation: 'document-delete', summary: 'Delete the document Grundriss EG.pdf', input: { params: { id: 'd-1' } } },
       targets: [{ type: 'document', id: 'd-1', name: 'Grundriss EG.pdf' }],
     } as ProposedChangeView)
-    const apply = await callTool(outside, 'call-operation', { name: 'proposal-apply', input: { params: { id: PROPOSAL_ID } } }, ELICITS)
+    const apply = await callTool(outside, 'call-operation', { name: 'proposal-change', input: { act: 'apply', params: { id: PROPOSAL_ID } } }, ELICITS)
     expect(questionOf(apply)).toBe(
       `An agent connected to ${PRODUCT_NAME} wants to apply this ${PRODUCT_NAME} proposal as you: an action, "Delete the document Grundriss EG.pdf" ` +
         '(document-delete), on document "Grundriss EG.pdf". In project "Wohnhaus Lindengasse". Nothing happens unless you confirm.',
@@ -322,7 +322,7 @@ describe('a model deciding a proposal itself', () => {
   it('asks in the operation’s own words when the proposal cannot be read as the person, and tells nothing of it', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', 'a-real-internal-token-for-the-mcp-apps-spec')
     vi.mocked(getProposal).mockRejectedValueOnce(new NotFoundError('Proposal not found'))
-    const apply = await callTool(outside, 'call-operation', { name: 'proposal-apply', input: { params: { id: PROPOSAL_ID } } }, ELICITS)
+    const apply = await callTool(outside, 'call-operation', { name: 'proposal-change', input: { act: 'apply', params: { id: PROPOSAL_ID } } }, ELICITS)
     const question = questionOf(apply)
     expect(question.startsWith(`An agent connected to ${PRODUCT_NAME} wants to make this change as you: Apply a proposed change`)).toBe(true)
     expect(question).toMatch(/Nothing changes unless you confirm\.$/)
@@ -338,7 +338,7 @@ describe('a model deciding a proposal itself', () => {
       projectId: null,
       payload: { operation: 'move', operations: [{ document: 'Schnitt A-A.pdf', current: 'Nachweise', target_folder: 'Einreichung' }] },
     } as unknown as ProposedChangeView)
-    const dismiss = await callTool(outside, 'call-operation', { name: 'proposal-dismiss', input: { params: { id: PROPOSAL_ID } } }, ELICITS)
+    const dismiss = await callTool(outside, 'call-operation', { name: 'proposal-change', input: { act: 'dismiss', params: { id: PROPOSAL_ID } } }, ELICITS)
     expect(questionOf(dismiss)).toBe(
       `An agent connected to ${PRODUCT_NAME} wants to discard this ${PRODUCT_NAME} proposal as you: a file move of one file: "Schnitt A-A.pdf". ` +
         'Discarding changes nothing in the workspace. Nothing happens unless you confirm.',

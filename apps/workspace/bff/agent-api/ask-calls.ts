@@ -26,7 +26,6 @@ const ASK = 'agent-ask'
 
 export function askCreateInputOf(name: unknown, input: unknown): OperationInput | null {
   if (input !== undefined && !isRecord(input)) return null
-  if (name === ASK_CREATE) return (input ?? {}) as OperationInput
   if (name !== ASK) return null
   const { act, ...rest } = (input ?? {}) as Record<string, unknown>
   return act === undefined || act === 'ask' ? (rest as OperationInput) : null
@@ -99,11 +98,11 @@ export async function runAskCreate(
   const budget = waitBudget(input)
   const waits = !ops || !call || (!tasks && (token === undefined || budget === 0))
   const ctx: McpCallContext = { ...callCtx, askPath: waits ? 'wait' : tasks ? 'task' : 'progress' }
-  if (waits) return runOperation(ctx, ASK_CREATE, input)
+  if (waits) return runOperation(ctx, ASK, { ...input, act: 'ask' } as OperationInput)
   try {
     validateOperationInput(ops.create, input)
   } catch (error) {
-    if (error instanceof OperationInputError) return runOperation(ctx, ASK_CREATE, input)
+    if (error instanceof OperationInputError) return runOperation(ctx, ASK, { ...input, act: 'ask' } as OperationInput)
     throw error
   }
   const startedAt = Date.now()

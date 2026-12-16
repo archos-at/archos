@@ -32,7 +32,9 @@ import { audienceOf } from './exposure'
 import {
   callDecision,
   findVisibleBackendOperation,
+  findCallableOperation,
   findVisibleOperation,
+  retiredNameRefusal,
   isPinnedForAgent,
   nativeToolOf,
   pinnedToolName,
@@ -99,6 +101,8 @@ export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolRe
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
   const native = ctx.principal.credential === 'turn' ? nativeToolOf(name) : undefined
   if (native) return problemFailure(nativeToolRefusal(name, native), 404, 'UNKNOWN_OPERATION')
+  const retired = retiredNameRefusal(ctx.principal, name)
+  if (retired) return problemFailure(retired, 404, 'UNKNOWN_OPERATION')
   const feature = withheldFeature(ctx.principal, name)
   if (feature) return refusalResult({ status: 403, ok: false, body: featureDisabledProblem(feature) })
   const near = rank(ctx, name.slice(0, MAX_SEARCH_QUERY_LENGTH), undefined)
@@ -165,7 +169,7 @@ export async function readOperationBody(
 
 export async function runOperation(ctx: McpCallContext, name: string, given: OperationInput): Promise<CallToolResult> {
   const startedAt = Date.now()
-  const found = findVisibleOperation(ctx.principal, name)
+  const found = findCallableOperation(ctx.principal, name)
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
     if (backend) return runBackendOperation(ctx, backend, isRecord(given) ? { ...given } : {})
@@ -328,7 +332,7 @@ const backendCallInput = z.object({ name: z.string().min(1), input: z.record(z.s
 
 export function catalogCallOf(principal: AgentPrincipal, args: unknown): { operation: string; input: OperationInput } | null {
   const parsed = callInput.safeParse(args)
-  if (!parsed.success || !findVisibleOperation(principal, parsed.data.name)) return null
+  if (!parsed.success || !findCallableOperation(principal, parsed.data.name)) return null
   return { operation: parsed.data.name, input: parsed.data.input ?? {} }
 }
 
@@ -340,7 +344,7 @@ export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<C
     if (!flat.success) return Promise.resolve(failure(`call-operation needs { name, input } with ${backend.name}'s arguments.`))
     return runBackendOperation(ctx, backend, flat.data.input ?? {})
   }
-  if (backendName && !findVisibleOperation(ctx.principal, backendName)) {
+  if (backendName && !findCallableOperation(ctx.principal, backendName)) {
     return runOperation(ctx, backendName, {})
   }
   const parsed = callInput.safeParse(args)

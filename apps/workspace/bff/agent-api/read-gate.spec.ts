@@ -46,6 +46,7 @@ import { callDecision, canSee } from './policy'
 import { callOperation } from './dispatch'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 import { runBackendOperation, runOperation } from './discovery'
+import { doorCall } from './testing/door-call'
 import { type AgentOperation, annotationsOf } from './operation'
 import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
@@ -114,7 +115,7 @@ describe('in a shared conversation', () => {
   })
 
   it.each(unlisted.map((op) => [op.name]))('%s never reaches callOperation', async (name) => {
-    const result = await runOperation(ctx(inProduct()), name, {})
+    const result = await runOperation(ctx(inProduct()), ...doorCall(name, { params: { id: 'proj_1' } }))
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
@@ -144,7 +145,7 @@ describe('in a shared conversation', () => {
   it('runs a listed read of a project in the audience’s reach, recorded before it runs', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_closed', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf(['proj_closed'], false))
-    const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_closed' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_closed' } }))
     expect(result.isError).toBeUndefined()
     expect(recordWorkspaceHandOut).toHaveBeenCalledWith(expect.anything(), audienceOf(false), {
       projectIds: ['proj_closed'],
@@ -159,7 +160,7 @@ describe('in a shared conversation', () => {
   it('refuses a listed read of a project outside the reach, and records nothing', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_active', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], false))
-    const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_active' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_active' } }))
     expect(text(result)).toBe(READ_REFUSALS.outsideReach)
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
@@ -170,13 +171,13 @@ describe('in a shared conversation', () => {
     vi.mocked(placesOf).mockResolvedValueOnce([
       { projectId: 'proj_closed', conversationId: null, document: { folderId: null, passedScreening: false } },
     ])
-    expect(text(await runOperation(ctx(inProduct()), 'document-get', { params: { id: 'doc_1' } }))).toBe(
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_1' } })))).toBe(
       READ_REFUSALS.notEveryReader,
     )
     vi.mocked(placesOf).mockResolvedValueOnce([
       { projectId: 'proj_1', conversationId: 'conv_other', document: { folderId: null, passedScreening: true } },
     ])
-    expect(text(await runOperation(ctx(inProduct()), 'document-get', { params: { id: 'doc_2' } }))).toBe(
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_2' } })))).toBe(
       READ_REFUSALS.notEveryReader,
     )
     expect(callOperation).not.toHaveBeenCalled()
@@ -184,7 +185,7 @@ describe('in a shared conversation', () => {
 
   it('reads the audience once per request, however many reads it carries', async () => {
     const principal = inProduct()
-    for (const op of unlisted.slice(0, 5)) await runOperation(ctx(principal), op.name, {})
+    for (const op of unlisted.slice(0, 5)) await runOperation(ctx(principal), ...doorCall(op.name, {}))
     expect(conversationAudienceOf).toHaveBeenCalledTimes(1)
   })
 
@@ -192,7 +193,7 @@ describe('in a shared conversation', () => {
     vi.mocked(proposeOperation).mockResolvedValue({ proposalId: 'prop_1', summary: 'Rename' })
     const write = visibleRoutes(inProduct()).find((op) => callDecision(inProduct(), op) === 'propose' && !op.params)
     expect(write).toBeDefined()
-    await runOperation(ctx(inProduct()), write!.name, {})
+    await runOperation(ctx(inProduct()), ...doorCall(write!.name, {}))
     expect(callOperation).not.toHaveBeenCalled()
   })
 
@@ -205,7 +206,7 @@ describe('in a shared conversation', () => {
 
   it('fails closed when the audience cannot be read', async () => {
     vi.mocked(conversationAudienceOf).mockRejectedValue(new Error('database down'))
-    const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_1' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_1' } }))
     expect(result.isError).toBe(true)
     expect(callOperation).not.toHaveBeenCalled()
   })
@@ -228,7 +229,7 @@ describe('a read that judges its own reach', () => {
   ])('runs in %s of a project, unjudged and unrecorded by the gate', async (_label, solo) => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(solo))
     for (const op of selfJudged) {
-      const result = await runOperation(ctx(inProduct()), op.name, { body: { projectId: '33333333-3333-4333-8333-333333333333', query: 'Traufe' } })
+      const result = await runOperation(ctx(inProduct()), ...doorCall(op.name, { body: { projectId: '33333333-3333-4333-8333-333333333333', query: 'Traufe' } }))
       expect(result.isError, op.name).toBeUndefined()
     }
     expect(callOperation).toHaveBeenCalledTimes(selfJudged.length)
@@ -238,7 +239,7 @@ describe('a read that judges its own reach', () => {
 
   it('leaves every other read that spans projects refused in a project conversation', async () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
-    expect(text(await runOperation(ctx(inProduct()), 'project-list', {}))).toBe(READ_REFUSALS.spansProjects)
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('project-list', {})))).toBe(READ_REFUSALS.spansProjects)
     expect(callOperation).not.toHaveBeenCalled()
   })
 })
@@ -251,8 +252,8 @@ describe('in a conversation that is the requester’s alone', () => {
   it('records each read before it runs, with the own project’s folders computed once per request', async () => {
     const principal = inProduct()
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
-    await runOperation(ctx(principal), 'project-get', { params: { id: 'proj_1' } })
-    await runOperation(ctx(principal), 'project-member-list', { params: { id: 'proj_1' } })
+    await runOperation(ctx(principal), ...doorCall('project-get', { params: { id: 'proj_1' } }))
+    await runOperation(ctx(principal), ...doorCall('project-member-list', { params: { id: 'proj_1' } }))
     expect(recordWorkspaceHandOut).toHaveBeenCalledTimes(2)
     expect(recordWorkspaceHandOut).toHaveBeenCalledWith(principal, audienceOf(true), {
       projectIds: [],
@@ -270,7 +271,7 @@ describe('in a conversation that is the requester’s alone', () => {
     vi.mocked(shelfUseSinceJudged).mockResolvedValueOnce({ refusal: READ_REFUSALS.personalShelf })
     vi.mocked(callOperation).mockResolvedValueOnce({ status: 200, ok: true, body: { title: 'Bewerbung privat' } })
 
-    const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_1' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_1' } }))
 
     expect(result.isError).toBe(true)
     expect(JSON.stringify(result)).not.toContain('Bewerbung privat')
@@ -283,18 +284,18 @@ describe('in a conversation that is the requester’s alone', () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
     vi.mocked(shelfUseSinceJudged).mockResolvedValue({ ownerShelf: true })
 
-    expect((await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_1' } })).isError).toBeUndefined()
+    expect((await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_1' } }))).isError).toBeUndefined()
     expect(admitPersonalShelfRead).toHaveBeenCalledTimes(1)
 
     vi.mocked(admitPersonalShelfRead).mockResolvedValueOnce(false)
-    expect((await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_1' } })).isError).toBe(true)
+    expect((await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_1' } }))).isError).toBe(true)
     vi.mocked(shelfUseSinceJudged).mockResolvedValue(null)
   })
 
   it('runs a read of another project in reach as a hand-out of that project', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf(['proj_b'], true))
-    const result = await runOperation(ctx(inProduct()), 'project-get', { params: { id: 'proj_b' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_b' } }))
     expect(result.isError).toBeUndefined()
     expect(recordWorkspaceHandOut).toHaveBeenCalledWith(expect.anything(), audienceOf(true), {
       projectIds: ['proj_b'],
@@ -310,12 +311,12 @@ describe('in a conversation that is the requester’s alone', () => {
 
     vi.mocked(placesOf).mockResolvedValue(filedIn('proj_b'))
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
-    expect(text(await runOperation(ctx(inProduct()), 'design-system-import', input))).toBe(READ_REFUSALS.outsideReach)
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('design-system-import', input)))).toBe(READ_REFUSALS.outsideReach)
     expect(placesOf).toHaveBeenCalledWith('org_1', 'user_1', [{ type: 'document', id: letterhead }])
     expect(callOperation).not.toHaveBeenCalled()
 
     vi.mocked(placesOf).mockResolvedValue(filedIn('proj_1'))
-    expect((await runOperation(ctx(inProduct()), 'design-system-import', input)).isError).toBeUndefined()
+    expect((await runOperation(ctx(inProduct()), ...doorCall('design-system-import', input))).isError).toBeUndefined()
     expect(recordWorkspaceHandOut).toHaveBeenCalledWith(expect.anything(), audienceOf(true), { projectIds: [], folderIds: ['folder_own'] })
     expect(callOperation).toHaveBeenCalledTimes(1)
   })
@@ -323,14 +324,14 @@ describe('in a conversation that is the requester’s alone', () => {
   it('runs nothing outside the reach, and relays the refusal', async () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
-    const result = await runOperation(ctx(inProduct()), 'document-get', { params: { id: 'doc_1' } })
+    const result = await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_1' } }))
     expect(text(result)).toBe(READ_REFUSALS.outsideReach)
     expect(callOperation).not.toHaveBeenCalled()
   })
 
   it('runs nothing once the lock finds the audience changed', async () => {
     vi.mocked(recordWorkspaceHandOut).mockResolvedValue(false)
-    const result = await runOperation(ctx(inProduct()), 'inbox-summary-get', {})
+    const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
     expect(text(result)).toBe(READ_REFUSALS.audienceChanged)
     expect(callOperation).not.toHaveBeenCalled()
   })
@@ -350,7 +351,7 @@ describe('in a conversation that is the requester’s alone', () => {
 
   it('runs nothing when the record cannot be written', async () => {
     vi.mocked(recordWorkspaceHandOut).mockRejectedValue(new Error('lock timeout'))
-    const result = await runOperation(ctx(inProduct()), 'inbox-summary-get', {})
+    const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
     expect(result.isError).toBe(true)
     expect(callOperation).not.toHaveBeenCalled()
   })
@@ -438,7 +439,7 @@ describe('outside a conversation', () => {
   it('reads the audience of nothing and records nothing for an external agent', async () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(null)
     const person: AgentPrincipal = { actor: 'external_agent', credential: 'person', session, clientId: 'c', scopes: [] }
-    const result = await runOperation(ctx(person), 'project-list', {})
+    const result = await runOperation(ctx(person), ...doorCall('project-list', {}))
     expect(result.isError).toBeUndefined()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(callOperation).toHaveBeenCalledTimes(1)

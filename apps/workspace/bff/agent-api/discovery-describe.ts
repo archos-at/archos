@@ -8,7 +8,7 @@ import { pinnedToolRefusal, refusalStatusOf, unknownOperation } from './discover
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { type MergedOperation, type VariantRoutes, annotationsOf, isShelfRoutes } from './operation'
-import { findVisibleBackendOperation, findVisibleOperation, visibleVariants } from './policy'
+import { findCallableOperation, findVisibleBackendOperation, visibleVariants } from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 const describeInput = z.object({
@@ -86,7 +86,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       },
     }
   }
-  const op = findVisibleOperation(ctx.principal, name)
+  const op = findCallableOperation(ctx.principal, name)
   if (!op || pinnedToolRefusal(ctx, op.name)) return null
   if ('variants' in op) return describedMerged(ctx, op, field, variant)
   const view = schemaView(op.name, inputSchemaOf(op), field)
@@ -115,7 +115,7 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   if (!parsed.success) return failure('describe-operation needs { name, field?, variant? }.')
   const found = described(ctx, parsed.data.name, parsed.data.field, parsed.data.variant)
   if (!found) {
-    const op = findVisibleOperation(ctx.principal, parsed.data.name)
+    const op = findCallableOperation(ctx.principal, parsed.data.name)
     const refusal = (op && pinnedToolRefusal(ctx, op.name)) || unknownOperation(ctx, parsed.data.name)
     recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal

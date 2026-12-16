@@ -1,5 +1,14 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
-import { AGENT_OPERATIONS, DOOR_OPERATIONS, findDoorOperation, findOperation } from './catalog'
+import {
+  AGENT_OPERATIONS,
+  DOOR_OPERATIONS,
+  findDoorOperation,
+  findMergedOperation,
+  findOperation,
+  isVariantRoute,
+  renamedTo,
+  variantOfRoute,
+} from './catalog'
 import { type AgentDoor, agentWritesOf, audienceOf, isOnDoor, isRouteExposedTo } from './exposure'
 import {
   AGENT_DOMAINS,
@@ -70,6 +79,23 @@ export function visibleOperations(principal: AgentPrincipal): readonly DoorOpera
 export function findVisibleOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
   const op = findDoorOperation(name)
   return op && canSee(principal, op) ? op : undefined
+}
+
+export function isRetiredName(name: string): boolean {
+  const current = renamedTo(name) ?? name
+  return isVariantRoute(current) && !findMergedOperation(current)
+}
+
+export function findCallableOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
+  return isRetiredName(name) ? undefined : findVisibleOperation(principal, name)
+}
+
+export function retiredNameRefusal(principal: AgentPrincipal, name: string): string | undefined {
+  const of = isRetiredName(name) ? variantOfRoute(renamedTo(name) ?? name) : undefined
+  const op = of && findMergedOperation(of.operation)
+  if (!of || !op || !visibleVariants(principal, op).includes(of.variant)) return undefined
+  const shelf = of.shelf === 'office' ? ' and `shelf: office_shelf`' : ''
+  return `"${name}" is now \`${op.name}\` with \`${op.discriminator}: ${of.variant}\`${shelf}. Call that.`
 }
 
 export function findVisibleRouteOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {

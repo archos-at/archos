@@ -14,7 +14,8 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapability
 vi.mock('./policy', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./policy')>()
   const { findOperation } = await import('./catalog')
-  return { ...actual, findVisibleOperation: (_principal: unknown, name: string) => findOperation(name) }
+  const open = (_principal: unknown, name: string) => findOperation(name)
+  return { ...actual, findVisibleOperation: open, findCallableOperation: open }
 })
 
 import { UnprocessableError } from '@/lib/api/errors'

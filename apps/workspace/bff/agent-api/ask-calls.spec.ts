@@ -121,7 +121,7 @@ const last = (messages: Message[]) => messages[messages.length - 1]
 
 const askCall = (input: Record<string, unknown> = { body: { question: 'Wie hoch darf die Attika sein?' } }) => ({
   name: 'call-operation',
-  arguments: { name: 'agent-ask-create', input },
+  arguments: { name: 'agent-ask', input: { act: 'ask', ...input } },
 })
 
 describe('progress while the agent answers', () => {
