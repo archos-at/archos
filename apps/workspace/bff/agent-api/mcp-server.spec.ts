@@ -118,9 +118,9 @@ describe('the office door’s instructions', () => {
     expect(capabilityLines().some((line) => line.startsWith('- platform:'))).toBe(false)
   })
 
-  it('name no noun some caller is not offered: cross-project search is the agent’s, sharing needs a sensitive opt-in', () => {
+  it('name no noun some caller is not offered: sharing needs a sensitive grant, which a turn never holds', () => {
     const named = capabilityLines().join('\n')
-    expect(named).not.toContain('cross project')
+    expect(named).toContain('cross project')
     expect(named).not.toContain('sharing')
   })
 })

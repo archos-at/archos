@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type WebSocket, WebSocketServer } from 'ws'
 import { AGENT_KIND } from '@/lib/agent-kind'
+import { RUN_PROPOSAL_CAP } from './proposal-budget'
 
 
 const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
@@ -65,8 +66,9 @@ const outside = {
   principal: { actor: 'external_agent', credential: 'person', door: 'office', session: { organizationId: 'o1', userId: 'u1' } },
   mode: 'discovery',
 } as never
+const budgeted = { ...(outside as object), proposals: { left: RUN_PROPOSAL_CAP } }
 
-const inScript = { ...(outside as object), via: 'script' }
+const inScript = { ...budgeted, via: 'script' }
 
 function callsThen(calls: Array<{ name: string; args: unknown }>, finish: (replies: unknown[]) => unknown) {
   return (socket: WebSocket) => {

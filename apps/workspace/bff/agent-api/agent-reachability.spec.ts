@@ -455,7 +455,7 @@ describe('what the door offers (ADR-0122, amendments of 2026-10-21)', () => {
   })
 
   it('lets the in-product agent write directly, or serves it a named tool, only on an office door operation (ADR-0221)', () => {
-    const named = AGENT_OPERATIONS.filter((op) => entry(op.name).agentWrites === 'direct' || entry(op.name).agent === 'tool')
+    const named = AGENT_OPERATIONS.filter((op) => entry(op.name).agentWrites === 'direct' || entry(op.name).shortcut === 'tool')
     expect(named.length).toBeGreaterThan(0)
     for (const op of named) {
       expect(isOnDoor(op.name, 'office'), op.name).toBe(true)

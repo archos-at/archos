@@ -2,41 +2,29 @@ import type { Exposure } from '../exposure.config'
 import type { platformOperations } from '../catalog/platform'
 
 export const PLATFORM_PUBLIC = {
-  external: false,
-  agent: false,
   platform: true,
   reason: 'the operator console is the platform operator’s, not an office’s: every write there reaches every tenant',
 } as const satisfies Exposure
 
 export const RATED_TURN = {
-  external: false,
-  agent: false,
   platform: true,
   reason:
     'a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content',
 } as const satisfies Exposure
 
 export interface TenantContentExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
   readonly withheld: { readonly category: 'tenant-content'; readonly reason: string }
 }
 
 export const tenantContent = (reason: string): TenantContentExposure => ({
-  external: false,
-  agent: false,
   withheld: { category: 'tenant-content', reason },
 })
 
 export interface RetiredExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
   readonly withheld: { readonly category: 'product-config'; readonly reason: string }
 }
 
 export const retired = (reason: string): RetiredExposure => ({
-  external: false,
-  agent: false,
   withheld: { category: 'product-config', reason },
 })
 

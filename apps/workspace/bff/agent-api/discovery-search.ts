@@ -9,7 +9,7 @@ import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
 import { failure, success } from './discovery-results'
 import { type DoorOperation, type MergedOperation, type VariantRoutes, annotationsOf, destructiveWhen, isMerged, routesOf } from './operation'
-import { audienceOf, isPinnedForAgent } from './exposure'
+import { isPinnedForAgent } from './exposure'
 import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
@@ -29,7 +29,7 @@ interface Hit {
 }
 
 function searchable(principal: AgentPrincipal) {
-  const unpinned = (op: { readonly name: string }) => audienceOf(principal) !== 'agent' || !isPinnedForAgent(op.name)
+  const unpinned = (op: { readonly name: string }) => principal.credential !== 'turn' || !isPinnedForAgent(op.name)
   return {
     catalog: visibleOperations(principal).filter(unpinned),
     backend: visibleBackendOperations(principal).filter(unpinned),

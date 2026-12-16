@@ -11,6 +11,7 @@ import { problemFailure } from './door-problem'
 import { doorOfPrincipal, findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
+import { RUN_PROPOSAL_CAP } from './proposal-budget'
 
 export const SCRIPT_RUN = 'script-run'
 
@@ -375,7 +376,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   runningFor.set(key, running + 1)
   const calls: ScriptCall[] = []
   try {
-    const answered = await run(url, parsed.data, declared, answerer(ctx, declared, calls), signal, calls)
+    const answered = await run(url, parsed.data, declared, answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls), signal, calls)
     if (answered.status === 400) {
       record(400)
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
