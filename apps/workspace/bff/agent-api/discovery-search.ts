@@ -228,8 +228,9 @@ const LOOK_FIRST = 'To make the file (PowerPoint, Word, Excel, PDF), read the of
 export function makingAFileHint(principal: AgentPrincipal): string {
   if (offersScriptRun(principal)) {
     return (
-      `${LOOK_FIRST} Then write the file in a ${SCRIPT_RUN} script (pptxgenjs, docx, exceljs, pdf-lib), which answers ` +
-      'it as a resource item or a download link; document-upload files it into a project.'
+      `${LOOK_FIRST} Then write the file in a ${SCRIPT_RUN} script, with the format skill’s own scripts under ` +
+      '/workspace/skills/pptx/ (docx, xlsx, pdf) or pptxgenjs, docx, exceljs, pdf-lib; the run answers the file as a ' +
+      'resource item or a download link, and document-upload files it into a project.'
     )
   }
   if (principal.credential === 'turn') {

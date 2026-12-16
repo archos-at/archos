@@ -26,6 +26,8 @@ vi.mock('./discovery-call', () => ({ callOperationTool: (...args: unknown[]) => 
 vi.mock('./telemetry', () => ({ recordOperationCalled: () => undefined }))
 const linkRunFile = vi.fn()
 vi.mock('./script-run-link', () => ({ RUN_FILE_LINK_SECONDS: 3600, linkRunFile: (...args: unknown[]) => linkRunFile(...args) }))
+const skillsForRun = vi.fn()
+vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
 const { offersScriptRun, runScript, scriptToolName } = await import('./script-run')
 
@@ -58,6 +60,8 @@ beforeEach(() => {
   received.length = 0
   callOperationTool.mockReset()
   linkRunFile.mockReset()
+  skillsForRun.mockReset()
+  skillsForRun.mockResolvedValue({ files: [], skills: [], leftOut: {} })
 })
 
 afterEach(() => {
@@ -195,6 +199,21 @@ describe('script-run, code mode for an outside agent', () => {
     expect((result.structuredContent as { files: unknown[] }).files[0]).toMatchObject({ path: '/workspace/b.pdf', notReturned: 'Storage quota exceeded' })
     expect(text).toContain('not returned (Storage quota exceeded)')
     expect(text).toContain('document-get `view: download`')
+  })
+
+  it('mounts the skills the source names under /workspace/skills/ and returns none of their files', async () => {
+    const mounted = [{ path: '/workspace/skills/pptx/scripts/deck.js', base64: 'eA==' }]
+    skillsForRun.mockResolvedValue({ files: mounted, skills: ['pptx'], leftOut: { ours: 'it holds no files beside its SKILL.md' } })
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [{ path: '/workspace/skills/pptx/scripts/deck.js', base64: 'eQ==', size: 1 }] }))
+    const source = 'import { deck } from "/workspace/skills/pptx/scripts/deck.js"; export default () => deck()'
+    const result = await runScript(outside, { source })
+    const text = (result.content?.[0] as { text: string }).text
+
+    expect(skillsForRun).toHaveBeenCalledWith((outside as { principal: unknown }).principal, source, expect.any(Number))
+    expect(received[0]).toMatchObject({ files: mounted })
+    expect(result.structuredContent).toMatchObject({ files: [], skills: ['pptx'], skillsLeftOut: { ours: 'it holds no files beside its SKILL.md' } })
+    expect(text).toContain('skills in the run: pptx at /workspace/skills/pptx/')
+    expect(text).toContain('skill not in the run: ours (it holds no files beside its SKILL.md)')
   })
 
   it('reports a failed script as an error with its stderr', async () => {

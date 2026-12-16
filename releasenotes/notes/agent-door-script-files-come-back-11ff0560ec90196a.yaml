@@ -13,3 +13,7 @@ improvements:
     When such an agent searches for how to make a presentation, a report or a
     spreadsheet, the search now names the office's design system first and says
     how to make the file in it.
+  - >
+    Such an agent's scripts can now use the office's format skills for
+    PowerPoint, Word, Excel and PDF the same way ARCHOS itself does, so the
+    files it makes follow the same layouts.

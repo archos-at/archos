@@ -16,6 +16,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
+import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
 
@@ -26,6 +27,7 @@ export const SCRIPT_LIMITS = Object.freeze({
   maxSeconds: 180,
   maxInlineFileBytes: 4 * 1024 * 1024,
   maxToolResultBytes: 16 * 1024 * 1024,
+  maxRunInputBytes: 50 * 1024 * 1024,
 })
 
 const INLINE_MIB = SCRIPT_LIMITS.maxInlineFileBytes / (1024 * 1024)
@@ -56,7 +58,10 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
     'read the office’s look first with design-system-get `view: resolved`; docx, exceljs, pdf-lib, papaparse, mathjs, ' +
-    'date-fns, jszip, vega-lite and pptxgenjs can be imported. Each file the run writes under /workspace comes back ' +
+    'date-fns, jszip, vega-lite and pptxgenjs can be imported. The office’s skills that carry files, such as the ' +
+    `format skills pptx, docx, xlsx and pdf, are under ${RUN_SKILLS_ROOT}<name>/ once the source names that path ` +
+    `(with the skills their scripts import): \`import { x } from "${RUN_SKILLS_ROOT}pptx/scripts/x.js"\` runs a ` +
+    'format skill’s own script, and its SKILL.md there says how to use it (a run can read and return it). Each file the run writes under /workspace comes back ' +
     `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
     `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes. structuredContent.files names each ` +
     '(`path`, `size`, `mimeType`, and `resource` or `link`). A linked file is kept unfiled for the person: ' +
@@ -369,9 +374,18 @@ function callsText(calls: readonly ScriptCall[]): string {
   return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
 }
 
-export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, calls: ScriptCall[]): Promise<CallToolResult> {
-  const { handed, blocks } = await handOver(principal, body.files)
-  const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files: handed, calls, durationMs: body.durationMs }
+function skillLines(mounted: MountedSkills): string[] {
+  const left = Object.entries(mounted.leftOut)
+  return [
+    ...(mounted.skills.length > 0 ? [`skills in the run: ${mounted.skills.map((name) => `${name} at ${RUN_SKILLS_ROOT}${name}/`).join(', ')}`] : []),
+    ...left.map(([name, reason]) => `skill not in the run: ${name} (${reason})`),
+  ]
+}
+
+export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, calls: ScriptCall[], mounted: MountedSkills): Promise<CallToolResult> {
+  const { handed, blocks } = await handOver(principal, body.files.filter((file) => !file.path.startsWith(RUN_SKILLS_ROOT)))
+  const skills = { skills: mounted.skills, ...(Object.keys(mounted.leftOut).length > 0 ? { skillsLeftOut: mounted.leftOut } : {}) }
+  const structured = { status: body.status, value: body.value, stdout: body.stdout, stderr: body.stderr, files: handed, ...skills, calls, durationMs: body.durationMs }
   const failed = calls.filter((call) => !call.ok).length
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
@@ -379,6 +393,7 @@ export async function scriptResult(principal: AgentPrincipal, body: RunnerBody, 
     `value: ${valueText(body.value)}`,
     ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
     ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
+    ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
     ...(handed.some((file) => file.notReturned !== undefined) ? [NOT_RETURNED_NOTE] : []),
     ...(calls.length > 0 ? [`calls: ${callsText(calls)}`] : []),
@@ -443,7 +458,9 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   runningFor.set(key, running + 1)
   const calls: ScriptCall[] = []
   try {
-    const answered = await run(url, parsed.data, declared, answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls), signal, calls)
+    const mounted = await skillsForRun(ctx.principal, parsed.data.source, skillBudget(parsed.data))
+    const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
+    const answered = await run(url, parsed.data, mounted, declared, answer, signal, calls)
     if (answered.status === 400) {
       record(400)
       const error = isRecord(answered.body) && typeof answered.body.error === 'string' ? answered.body.error : 'bad request'
@@ -459,7 +476,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     }
     const body = runnerBody(answered.body)
     record(RUN_STATUS[body.status] ?? 500)
-    return await scriptResult(ctx.principal, body, calls)
+    return await scriptResult(ctx.principal, body, calls, mounted)
   } catch (error) {
     if (error instanceof RunCancelled) {
       record(499)
@@ -475,9 +492,15 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
   }
 }
 
+function skillBudget(input: ScriptInput): number {
+  const carried = Buffer.byteLength(input.source) + Buffer.byteLength(JSON.stringify(input.input ?? null))
+  return Math.max(0, SCRIPT_LIMITS.maxRunInputBytes - carried)
+}
+
 function run(
   url: string,
   input: ScriptInput,
+  mounted: MountedSkills,
   declared: ReadonlyMap<string, string>,
   answer: CallAnswer,
   signal: AbortSignal | undefined,
@@ -488,7 +511,7 @@ function run(
     source: input.source,
     language: input.language ?? 'ts',
     input: input.input ?? null,
-    files: [],
+    files: mounted.files,
     timeoutMs,
     tools: [...declared.keys()],
   }

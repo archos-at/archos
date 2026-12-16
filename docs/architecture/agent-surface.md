@@ -800,7 +800,14 @@ signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
 (the office's storage is full, the file service is down) is named with the reason and the
 way to get it: file it from the script with `document-upload`, then `document-get`
 `view: download`. `structuredContent.files` names each file (`path`, `size`, `mimeType`,
-and `resource`, `link` or `notReturned`) and never repeats its bytes. A run
+and `resource`, `link` or `notReturned`) and never repeats its bytes. A run mounts the
+skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
+mounts them for the agent in-product: each named skill in the person's reach
+(`resolveSkillsForAgent` with the person's reach, the always-on platform skills included)
+that carries files, and the skills its scripts import, within the runner's 50 MiB of input
+(`script-run-skills.ts`). So a script imports a format skill's own script
+(`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
+its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
 that breaks off after a call is never retried, and its answer names the calls that ran,
 because a write among them may have happened; a script gives each write an
 `idempotencyKey` so a second run repeats none. A person has at most two runs at a time

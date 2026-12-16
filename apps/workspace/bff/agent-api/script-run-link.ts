@@ -2,6 +2,7 @@ import 'server-only'
 
 import { randomUUID } from 'node:crypto'
 import { ApiError } from '@/lib/api/errors'
+import { withTenant } from '@/lib/db/tenant-context'
 import { files } from '@/lib/files/client'
 import { uploadLinkHome } from '@/lib/files/home'
 import { stageFile } from '@/lib/storage/admission'
@@ -24,13 +25,15 @@ export async function linkRunFile(
   const { organizationId, userId } = principal.session
   const stagedFileId = randomUUID()
   try {
-    await stageFile(organizationId, stagedFileId, uploadLinkHome(userId), {
-      body: new Blob([file.bytes as BlobPart]).stream(),
-      length: file.bytes.byteLength,
-      contentType: file.mimeType,
+    return await withTenant({ organizationId, userId }, async () => {
+      await stageFile(organizationId, stagedFileId, uploadLinkHome(userId), {
+        body: new Blob([file.bytes as BlobPart]).stream(),
+        length: file.bytes.byteLength,
+        contentType: file.mimeType,
+      })
+      const link = await files.link(organizationId, stagedFileId, { form: 'original', name: file.name, seconds: RUN_FILE_LINK_SECONDS })
+      return { linked: { url: link.url, expiresAt: link.expires, stagedFileId } }
     })
-    const link = await files.link(organizationId, stagedFileId, { form: 'original', name: file.name, seconds: RUN_FILE_LINK_SECONDS })
-    return { linked: { url: link.url, expiresAt: link.expires, stagedFileId } }
   } catch (error) {
     if (error instanceof ApiError) return { refused: error.message }
     console.error('[mcp] script-run could not link a file', error)
