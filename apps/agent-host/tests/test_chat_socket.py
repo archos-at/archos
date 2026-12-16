@@ -30,6 +30,7 @@ from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.human_prompt import build_human_prompt
 from agent.common.human_prompt import extract_user_response
+from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
@@ -3019,14 +3020,19 @@ async def test_a_thread_question_the_model_left_unanswered_is_answered_in_the_th
     [(payload, envelope)] = thread_posts
     answer = answer_message_id(CONV, WAKE)
     assert payload == {
-        "name": annotation_reply.REPLY_OPERATION,
-        "input": {
-            "params": {"id": MARKED_DOCUMENT, "annotationId": MARK},
-            "body": {"body": "Die Tür ist zu schmal."},
-            "idempotencyKey": f"{answer}:thread-reply",
-        },
+        **as_merged_call(
+            {
+                "name": annotation_reply.REPLY_OPERATION,
+                "input": {
+                    "params": {"id": MARKED_DOCUMENT, "annotationId": MARK},
+                    "body": {"body": "Die Tür ist zu schmal."},
+                    "idempotencyKey": f"{answer}:thread-reply",
+                },
+            }
+        ),
         "answerMessageId": answer,
     }
+    assert payload["name"] == "issue-comment-change"
     assert (envelope.header, envelope.signature) == (SIGNED[0][1].decode(), SIGNED[1][1].decode())
     assert [report["outcome"] for report in bff.outcomes] == ["answered"]
 
