@@ -11,8 +11,9 @@ import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import type { IfcViewerCamera } from './use-ifc-viewer-camera'
 import type { IfcViewerMeasure } from './use-ifc-viewer-measure'
+import type { IfcViewerWalk } from './use-ifc-viewer-walk'
 
-export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure) {
+export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
   const {
     anchorRef,
     cameraLoopRef,
@@ -46,6 +47,12 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     setDragging,
     setHovering,
     sourceUrl,
+    walkingRef,
+    standingRef,
+    standAt,
+    lookBy,
+    stepBy,
+    walkKeyDown,
   } = viewer
   const dragRef = useRef<{
     x: number
@@ -273,6 +280,10 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     drag.x = event.clientX
     drag.y = event.clientY
     if (drag.pointerType !== 'mouse' && !wasMoved) return
+    if (walkingRef.current && standingRef.current) {
+      lookBy(dx, dy)
+      return
+    }
     if (planarRef.current || drag.button === 1 || drag.button === 2 || event.shiftKey) {
       renderer.getCamera().pan(dx, dy)
     } else {
@@ -337,6 +348,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       placeMeasurePoint(event.clientX, event.clientY)
       return
     }
+    if (walkingRef.current && standAt(event.clientX, event.clientY)) return
 
     if (drag.pointerType !== 'mouse') {
       const tap = { at: performance.now(), x: event.clientX, y: event.clientY }
@@ -360,7 +372,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   const frameAt = async (clientX: number, clientY: number) => {
     const renderer = rendererRef.current
     if (!renderer || !ready) return
-    if (measuringRef.current) return
+    if (measuringRef.current || walkingRef.current) return
     try {
       const element = await pickAt(clientX, clientY)
       if (!element) {
@@ -434,6 +446,10 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       if (!renderer) return
       if (!wheelZooms(event, compact, document.activeElement === canvas)) return
       event.preventDefault()
+      if (walkingRef.current && standingRef.current) {
+        stepBy(event.deltaY)
+        return
+      }
       const rect = canvas.getBoundingClientRect()
       const at = { at: event.timeStamp, x: event.clientX, y: event.clientY }
       const previous = wheelPivotRef.current
@@ -456,12 +472,12 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [runCameraLoop, compact, surfaceAt])
+  }, [runCameraLoop, compact, surfaceAt, stepBy])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
     wheelPivotRef.current = null
     const renderer = rendererRef.current
-    if (!renderer || !ready) return
+    if (!renderer || !ready || walkKeyDown(event)) return
     const step = keyboardCameraStep(event.key)
     if (step === null) {
       if ((event.key === 'f' || event.key === 'F' || event.key === 'Home') && !event.metaKey && !event.ctrlKey) {

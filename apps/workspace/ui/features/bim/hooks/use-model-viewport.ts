@@ -57,6 +57,12 @@ export interface ModelMeasuring {
   clear: () => void
 }
 
+export interface ModelWalking {
+  active: boolean
+  standing: boolean
+  setActive: (active: boolean) => void
+}
+
 export interface ModelVisibility extends ViewerVisibility {
   edited: boolean
   hide: (expressId: number) => void
@@ -96,6 +102,7 @@ export interface ModelViewport {
   focus: () => void
   defaultCut: (storeyElevation: number | null) => number
   measure: ModelMeasuring
+  walk: ModelWalking
   visibility: ModelVisibility
   picks: ModelPicks
   capture: () => void
@@ -232,8 +239,22 @@ export function useModelViewport({
 
   const setMeasureActive = useCallback((active: boolean) => {
     setMeasuring(active)
+    if (active) setWalking(false)
     if (!active) setMeasurePending(false)
   }, [])
+
+  const [walking, setWalking] = useState(false)
+  const [standing, setStanding] = useState(false)
+  const setWalkActive = useCallback((active: boolean) => {
+    setWalking(active)
+    if (active) setMeasuring(false)
+  }, [])
+  const planar = modeOf(cameraState) === 'plan'
+  useEffect(() => {
+    if (planar) setWalking(false)
+  }, [planar, sourceUrl])
+  const inside = walking && standing
+  const walk = useMemo<ModelWalking>(() => ({ active: walking, standing, setActive: setWalkActive }), [walking, standing, setWalkActive])
 
   const clearMeasurements = useCallback(() => {
     setMeasurements(EMPTY_MEASUREMENTS)
@@ -381,7 +402,7 @@ export function useModelViewport({
       sourceUrl,
       elements,
       colorOverrides,
-      isolatedExpressIds,
+      isolatedExpressIds: inside ? resolveIsolation(null, edits.isolated) : isolatedExpressIds,
       hiddenExpressIds: edits.hidden,
       boxedExpressId: edits.boxed ?? null,
       selectedExpressId,
@@ -394,8 +415,8 @@ export function useModelViewport({
       captureNonce,
       onCapture,
       orthographic: cameraState.orthographic,
-      planar: modeOf(cameraState) === 'plan',
-      section,
+      planar,
+      section: inside ? null : section,
       onBounds: setBounds,
       onSelect: handleCanvasSelect,
       onSelectMany: handleCanvasSelectMany,
@@ -405,6 +426,8 @@ export function useModelViewport({
       measurements,
       onMeasure: handleMeasure,
       onMeasurePending: setMeasurePending,
+      walking,
+      onWalkStand: setStanding,
       onStatus: handleStatus,
       onCubeView: setView,
     }
@@ -433,6 +456,10 @@ export function useModelViewport({
     measuring,
     measurements,
     handleMeasure,
+    walking,
+    inside,
+    edits.isolated,
+    planar,
     handleStatus,
     setView,
   ])
@@ -468,6 +495,7 @@ export function useModelViewport({
     focus,
     defaultCut: cutFor,
     measure,
+    walk,
     visibility,
     picks: pickState,
     capture,

@@ -118,7 +118,9 @@ While an IFC model is open and the pointer is over it
 | **⌘** / **Ctrl** held while dragging | Select every component wholly inside the box |
 | **Shift** held while dragging | Pan instead of orbit (3D) |
 | **F** | Fit the whole model |
-| **Esc** | One step back: the measurement, the tool, the selection |
+| **W A S D**, **↑ ↓** | Walk, while **Begehen** stands you on a floor; **Shift** walks faster |
+| **← →** | Turn, while walking |
+| **Esc** | One step back: the measurement, the tool (walking ends where it began), the selection |
 
 ## The search window
 

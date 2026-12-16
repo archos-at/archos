@@ -458,6 +458,7 @@ export function useModelViewController(options: ModelViewOptions) {
   const { open: marksOpen, draft: markDraft, capturing, review: markReview, dropDraft, openMark } = marks
   const state = modelViewOf({
     measuring: measure.active,
+    walking: viewport.walk.active,
     pending: measure.pending,
     details: toolTab !== null,
     properties: propertiesOpen,
@@ -466,7 +467,7 @@ export function useModelViewController(options: ModelViewOptions) {
     selected: selectedGlobalId !== null,
   })
   const steps: Record<ModelLayer, () => unknown> = {
-    tool: () => measure.setActive(false),
+    tool: () => (measure.active ? measure.setActive(false) : viewport.walk.setActive(false)),
     details: closeTool,
     properties: closeProperties,
     draft: dropDraft,

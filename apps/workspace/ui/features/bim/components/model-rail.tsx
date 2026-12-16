@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { ArrowDownToLine, ArrowUpToLine, MessageSquarePlus, Ruler, Scissors } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, Footprints, MessageSquarePlus, Ruler, Scissors } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 
@@ -39,7 +39,27 @@ export function ModelRail({ model, touch }: { model: ModelViewController; touch:
         data-attr="model-section"
         data-testid="model-tool-section"
         onClick={model.toggleSection}
-        beside={section && viewport.bounds ? <SectionBeside model={model} /> : null}
+        beside={section && viewport.bounds && !viewport.walk.standing ? <SectionBeside model={model} /> : null}
+      />
+      <RailTool
+        label={t('view.walk')}
+        hint={t('view.hint.walk')}
+        icon={Footprints}
+        armed={viewport.walk.active}
+        disabled={!ready || model.mode === 'plan'}
+        data-attr="model-walk"
+        data-testid="model-tool-walk"
+        onClick={() => {
+          viewport.walk.setActive(!viewport.walk.active)
+          model.focusViewport()
+        }}
+        beside={
+          viewport.walk.active ? (
+            <ViewerSurface className="text-muted-foreground w-max max-w-64 px-3 py-1.5 text-xs" data-testid="model-walk-strip" role="status">
+              {t(viewport.walk.standing ? 'viewer.walk.standing' : touch ? 'viewer.walk.startTouch' : 'viewer.walk.start')}
+            </ViewerSurface>
+          ) : null
+        }
       />
       {marks.available && marks.review.canAnnotate && (
         <RailTool

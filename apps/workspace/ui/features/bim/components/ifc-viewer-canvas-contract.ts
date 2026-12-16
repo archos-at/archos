@@ -41,6 +41,8 @@ export interface IfcViewerCanvasProps {
   measurements?: readonly Measurement[]
   onMeasure?: (measurement: Measurement) => void
   onMeasurePending?: (pending: boolean) => void
+  walking?: boolean
+  onWalkStand?: (standing: boolean) => void
   captureNonce?: number
   onCapture?: (dataUrl: string | null) => void
   bridge?: ViewerBridge

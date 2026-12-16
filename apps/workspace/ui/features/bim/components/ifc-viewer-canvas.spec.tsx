@@ -61,7 +61,7 @@ const caps: { uploads: unknown[][]; clears: number } = { uploads: [], clears: 0 
 
 const entityBoxes = new Map<number, { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }>()
 const raycastHidden: number[][] = []
-const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string } | null)[] = []
+const raycasts: ({ point: { x: number; y: number; z: number }; snap?: string; normal?: { x: number; y: number; z: number } } | null)[] = []
 
 const camera = {
   orbit: vi.fn(),
@@ -79,6 +79,17 @@ const camera = {
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
   setSceneBounds: vi.fn(),
+  stopInertia: vi.fn(),
+  animateTo: vi.fn(async () => {}),
+  getPosition: vi.fn(() => ({ x: 0, y: 20, z: 20 })),
+  getTarget: vi.fn(() => ({ x: 0, y: 0, z: 0 })),
+  getUp: vi.fn(() => ({ x: 0, y: 1, z: 0 })),
+  getFOV: vi.fn(() => Math.PI / 4),
+  setFOV: vi.fn(),
+  setUp: vi.fn(),
+  setPosition: vi.fn(),
+  setTarget: vi.fn(),
+  getLensShift: vi.fn(() => ({ x: -0.2, y: 0 })),
   projectToScreen: vi.fn((point: { x: number; y: number }) => ({
     x: point.x * 10,
     y: point.y * 10,
@@ -127,7 +138,7 @@ vi.mock('@ifc-lite/renderer', () => ({
       const next = raycasts.shift()
       if (!next) return null
       return {
-        intersection: { point: next.point, expressId: 21 },
+        intersection: { point: next.point, normal: next.normal ?? { x: 0, y: 0, z: 1 }, expressId: 21 },
         ...(next.snap ? { snap: { type: next.snap, position: next.point, expressId: 21 } } : {}),
       }
     }
@@ -1079,5 +1090,43 @@ describe('the context menu', () => {
     const canvas = container.querySelector('canvas')!
     const opened = fireEvent.contextMenu(canvas, { clientX: 40, clientY: 30 })
     expect(opened).toBe(false)
+  })
+})
+
+describe('walking the building', () => {
+  beforeEach(() => {
+    stubCanvasHost()
+    camera.animateTo.mockClear()
+    camera.setFOV.mockClear()
+    camera.setLensShift.mockClear()
+  })
+
+  it('stands at eye height on the floor that was clicked and goes back when walking ends', async () => {
+    const onWalkStand = vi.fn()
+    const { container, rerender } = await mountLoaded({ walking: true, onWalkStand })
+    const canvas = container.querySelector('canvas')!
+    raycasts.push({ point: { x: 2, y: 0, z: 4 }, normal: { x: 0, y: 1, z: 0 } })
+    clickCanvas(canvas, { clientX: 400, clientY: 300 })
+
+    await waitFor(() => expect(onWalkStand).toHaveBeenCalledWith(true))
+    const [position] = camera.animateTo.mock.calls.at(-1) as unknown as [{ x: number; y: number; z: number }]
+    expect(position).toEqual({ x: 2, y: 1.6, z: 4 })
+    expect(camera.setLensShift).toHaveBeenCalledWith(0, 0)
+
+    rerender(<IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} walking={false} onWalkStand={onWalkStand} />)
+    await waitFor(() => expect(onWalkStand).toHaveBeenLastCalledWith(false))
+    expect(camera.setFOV).toHaveBeenLastCalledWith(Math.PI / 4)
+    expect(camera.setLensShift).toHaveBeenLastCalledWith(-0.2, 0)
+    expect(camera.animateTo.mock.calls.at(-1)?.slice(0, 2)).toEqual([{ x: 0, y: 20, z: 20 }, { x: 0, y: 0, z: 0 }])
+  })
+
+  it('does not stand on a wall', async () => {
+    const onWalkStand = vi.fn()
+    const { container } = await mountLoaded({ walking: true, onWalkStand })
+    raycasts.push({ point: { x: 2, y: 1, z: 4 }, normal: { x: 1, y: 0, z: 0 } })
+    clickCanvas(container.querySelector('canvas')!, { clientX: 400, clientY: 300 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(onWalkStand).not.toHaveBeenCalledWith(true)
+    expect(camera.animateTo).not.toHaveBeenCalled()
   })
 })

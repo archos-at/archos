@@ -425,6 +425,11 @@ export const bim: typeof en.bim = {
       down: 'Blick nach unten',
       up: 'Blick nach oben',
     },
+    walk: {
+      start: 'Auf einen Boden klicken, um dort zu stehen',
+      startTouch: 'Auf einen Boden tippen, um dort zu stehen',
+      standing: 'Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet',
+    },
     measure: {
       toggle: 'Messen',
       horizontal: 'horizontal',
@@ -533,14 +538,16 @@ export const bim: typeof en.bim = {
     stopMeasuring: 'Messen beenden',
   },
   view: {
-    tools: 'Messen, schneiden und anmerken',
+    tools: 'Messen, schneiden, begehen und anmerken',
     place: 'Blick auf das Modell',
     measure: 'Messen',
     section: 'Schnitt',
     annotate: 'Anmerkung',
+    walk: 'Begehen',
     hint: {
       measure: 'Strecken am Modell, Punkt für Punkt',
       section: 'Das Gebäude waagrecht aufschneiden',
+      walk: 'In Augenhöhe durch das Gebäude gehen',
       annotate: 'Eine Anmerkung an das Modell setzen',
     },
     ask: 'Fragen',
