@@ -50,7 +50,8 @@ function opensSearch(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 export function ModelView({ model, narrow }: { model: ModelViewController; narrow: boolean }): JSX.Element {
-  const plan = usePlanDownload(model.model?.filename ?? null)
+  const planTitle = [model.model?.filename?.replace(/\.(ifc|ifczip)$/i, ''), model.storey, model.t('view.plan')].filter(Boolean).join(' · ')
+  const plan = usePlanDownload(model.model?.filename ?? null, planTitle)
   return (
     <div
       ref={model.stageRef}
@@ -414,10 +415,16 @@ function ModelBar({ model, plan }: { model: ModelViewController; plan: PlanDownl
                   {captureFailed ? t('viewer.capture.failed') : t('viewer.capture.action')}
                 </DropdownMenuItem>
                 {modeOf(viewport.camera) === 'plan' && (
-                  <DropdownMenuItem onSelect={plan.request} data-attr="model-plan-dxf">
-                    <FileDown className="size-3.5" aria-hidden />
-                    {plan.failed ? t('viewer.planExport.failed') : t('viewer.planExport.action')}
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem onSelect={() => plan.request('pdf')} data-attr="model-plan-pdf">
+                      <FileDown className="size-3.5" aria-hidden />
+                      {plan.failed === 'pdf' ? t('viewer.planExport.failed') : t('viewer.planExport.pdf')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => plan.request('dxf')} data-attr="model-plan-dxf">
+                      <FileDown className="size-3.5" aria-hidden />
+                      {plan.failed === 'dxf' ? t('viewer.planExport.failed') : t('viewer.planExport.action')}
+                    </DropdownMenuItem>
+                  </>
                 )}
                 {model.copyViewLink && (
                   <DropdownMenuItem onSelect={model.copyViewLink} data-attr="model-copy-link">
