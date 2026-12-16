@@ -55,3 +55,12 @@ export function routeNamesOf(merged: string): readonly string[] | undefined {
 export function isVariantRoute(name: string): boolean {
   return OF_ROUTE.has(name)
 }
+
+const ROUTE_NAMES: Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>> = MERGED_ROUTES
+
+export function routeNamesOfRow(row: string): readonly string[] {
+  const [operation = '', variant] = row.split('#')
+  const names = variant === undefined ? undefined : ROUTE_NAMES[operation]?.[variant]
+  if (names === undefined) return [row]
+  return typeof names === 'string' ? [names] : [names.project, names.office]
+}

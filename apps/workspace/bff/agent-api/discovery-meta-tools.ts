@@ -4,6 +4,7 @@ import { isAgentKind } from '@/lib/agent-kind'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { FRICTION_CATEGORIES } from './discovery-missing-report'
+import { routeNamesOfRow } from './catalog/merged-routes'
 import { EXPOSURE, type Exposure } from './exposure.config'
 import { DEFAULT_SEARCH_LIMIT, MAX_SEARCH_LIMIT, MAX_SEARCH_QUERY_LENGTH } from './discovery-search'
 import { type AgentDoor, doorOfPrincipal, visibleDomains } from './policy'
@@ -37,7 +38,7 @@ const SEARCH_SCOPE: Readonly<Record<AgentDoor, { area: string; example: string; 
 
 const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Exposure>>)
   .filter(([, exposure]) => exposure.agent === true && exposure.agentWrites === 'direct')
-  .map(([name]) => name)
+  .flatMap(([name]) => routeNamesOfRow(name))
   .sort()
   .join(', ')
 
