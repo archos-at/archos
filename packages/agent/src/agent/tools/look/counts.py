@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
 from collections.abc import Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from agent.cards.look_card import MAX_COUNT_RINGS
@@ -42,9 +45,23 @@ def _room_for(registry: Any, document: dict[str, Any], count: dict[str, Any]) ->
     return _same(count) in held or len(held) < MAX_LOOK_COUNTS
 
 
+_counted_for_the_door: ContextVar[list[dict[str, Any]] | None] = ContextVar("counted_for_the_door", default=None)
+
+
+@contextmanager
+def counting_for_the_door() -> Iterator[list[dict[str, Any]]]:
+    counted: list[dict[str, Any]] = []
+    token = _counted_for_the_door.set(counted)
+    try:
+        yield counted
+    finally:
+        _counted_for_the_door.reset(token)
+
+
 def note_count(document_id: str, file_name: str, found: Count, revision_id: str | None = None) -> str:
     registry = get_card_registry()
-    if registry is None or not document_id or not (found.boxes or found.unsure):
+    door = _counted_for_the_door.get()
+    if (registry is None and door is None) or not document_id or not (found.boxes or found.unsure):
         return ""
     rings = [{"region": box} for box in map(clamp_region, found.boxes) if box is not None]
     rings += [{"region": box, "unsure": True} for box in map(clamp_region, found.unsure) if box is not None]
@@ -61,15 +78,32 @@ def note_count(document_id: str, file_name: str, found: Count, revision_id: str 
     if (within := clamp_region(found.within)) is not None and within != [0.0, 0.0, 1.0, 1.0]:
         count["within"] = within
     document = {"id": document_id, "name": file_name, "shelf": "stored"}
-    if not _room_for(registry, document, count):
-        return ""
     held: dict[str, Any] = {"document": document, "count": count}
     if found.with_example > found.total and (example := clamp_region(found.example)) is not None:
         held["example"] = example
     if found.symbol is not None and found.symbol.meaning:
         held["meaning"] = found.symbol.meaning
+    ringed = _ringed(found, len(count["rings"]))
+    if registry is None and door is not None:
+        door.append({**held, "ringed": ringed == RINGED})
+        return ""
+    return hold_count(held, ringed)
+
+
+def hold_count(held: dict[str, Any], ringed: str) -> str:
+    registry = get_card_registry()
+    if registry is None or not _room_for(registry, held["document"], held["count"]):
+        return ""
     registry.hold(HELD, held)
-    return _ringed(found, len(count["rings"]))
+    return ringed
+
+
+def hold_door_count(counted: dict[str, Any]) -> str:
+    document, count = counted.get("document"), counted.get("count")
+    if not isinstance(document, dict) or not isinstance(count, dict) or not document.get("id"):
+        return ""
+    held = {key: value for key, value in counted.items() if key != "ringed"}
+    return hold_count(held, RINGED if counted.get("ringed") else PARTLY_RINGED)
 
 
 def take_counts() -> list[dict[str, Any]]:

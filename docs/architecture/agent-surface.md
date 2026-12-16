@@ -722,8 +722,8 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 381 |
 | `agent: true` | 348 |
-| `agent: 'tool'` | 6 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `pinned_tools.json`) |
-| `agent: 'native:…'` | 11 |
+| `agent: 'tool'` | 9 (served as a tool named after the operation, `annotation-create` as `annotation_create`, `law-lookup` as `law_lookup`, `ifc-measure` as `ifc_measure`, `pinned_tools.json`) |
+| `agent: 'native:…'` | 8 |
 | `agent: false` | 180 |
 | `turn: 'never'` / `turn: 'only'` | 7 / 7 |
 | `agentWrites: 'direct'` | 16 |
@@ -731,19 +731,19 @@ step-up scope), which no file can know; its entry states the ceiling.
 | `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
 
-A person's token and a turn see the same office rows except 35, each for a property
+A person's token and a turn see the same office rows except 32, each for a property
 of the call: 16 sensitive rows (the grant), 7 `turn: 'never'`, 4 `turn: 'only'`, and
-8 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
+5 `native:` shortcuts, which go with one-client step 4. `law-lookup` was the first
 to move: our agent's `law_lookup` is the door's `law-lookup`, served as a named tool.
+The measuring reads followed: `ifc_measure`, `dxf_measure` and `drawing_measure` are
+the door's `ifc-measure`, `dxf-measure` and `drawing-measure`.
 
 | The agent uses | Instead of |
 |---|---|
 | `knowledge_search` | `knowledge-search` |
-| `ifc_measure` | `ifc-measure` |
-| `dxf_measure` | `dxf-measure` |
 | `memory-note-create` through `call_operation` | `project-memory-create`, `personal-memory-create`, `organization-memory-create` |
 | `read_file`, `list_files`, `look` | `passage-read`, `files-list`, `document-look` |
-| `drawing_measure` | `drawing-measure`, `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
+| `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
@@ -870,7 +870,7 @@ own and the page that runs it is the asker's. Regenerate it with
 |---|---|---|
 | 1. Atomic operations | Every person-facing route method is exactly one variant of one operation ([ADR-0223](../adr/0223-every-route-method-is-one-variant-of-one-agent-operation.md)). The layer the rule is checked on | `lib/agent-api/catalog/` |
 | 2. Task-shaped tools | Where an agent needs more than CRUD: retrieval, IFC, canvas | `packages/agent/src/agent/tools/`, served through the MCP in phase 2 |
-| 3. Workflows and skills | "Brief me on a project"; the office's own skills, found and read by the agent | MCP prompts, `lib/agent-api/door/`; `skill-search` and `skill-get` ([below](#the-offices-skills)) |
+| 3. Workflows and skills | "Brief me on a project"; the skills the agent follows, found and read by every agent | MCP prompts and MCP skills, `lib/agent-api/door/`; `skill-search` and `skill-get` ([below](#the-offices-skills)) |
 
 The Python-only reads (`knowledge_search`, `read_passage`, `list_files`,
 `look`, `ifc_measure`, `dxf_measure`, `law_lookup`) reach the
@@ -878,7 +878,9 @@ server in phase 2 through an internal backend endpoint, so an external agent
 searches with the retrieval the agent uses. Our own agent reads the law the same
 way: its `law_lookup` is the pinned tool `ops__law_lookup`, which calls the door's
 `law-lookup` (one-client step 4); the native `law_lookup` is now only the engine
-that endpoint runs.
+that endpoint runs. The measuring reads do the same: `ifc_measure`, `dxf_measure` and
+`drawing_measure` are pinned tools calling `ifc-measure`, `dxf-measure` and
+`drawing-measure`, and the native tools are the engines behind the endpoint.
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -895,6 +897,7 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 | `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
 | `workspace://catalog` | Every operation this caller may run, by domain, read or write, except code-only ones, with a line on how to find those ([code-mode tier](#the-code-mode-tier)); generated per caller |
+| `skill://<name>/SKILL.md` and the files beside it | Every skill the person's agent may read, as MCP skills ([below](#the-offices-skills)); `skill://projects/<projectId>/<name>/…` in a project's reach |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
 
 Prompts: `project-briefing`, `building-law-check`, `my-day` (each
@@ -908,23 +911,48 @@ operations its door leaves to its native tools.
 
 ### The office's skills
 
-A prompt is something a person picks in their client; an agent does not call
-one on its own. So the office's skills are also two reads an agent finds through
-`search-operations`, as PostHog's MCP serves its skills, and the guide tells it
-to load the office's procedure before it acts:
+Every agent reads the skills the in-product agent follows: the office's, the
+person's, a project's, the platform offers the office switched on and the
+always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
+`document-design`) and `execute` among them, with the files beside each
+SKILL.md. Nothing about a skill is the in-product agent's alone.
+
+A client that loads MCP skills gets them natively. The door serves the
+`io.modelcontextprotocol/skills` extension ([SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview),
+the shape Claude's "skills over MCP" loads) with the SDK's own
+`SkillsExtension` (`@modelcontextprotocol/server/ext/skills`) over a
+`SkillSource` in `door/skills.ts`, declared in `server/discover`:
+
+| Method | Answers |
+|---|---|
+| `skills/list` | One entry per skill `skill-get` `view: search` finds with an empty query (at most `SKILL_SEARCH_MAX`): `uri` `skill://<name>/SKILL.md`, `frontmatter` exactly as the served SKILL.md carries it, and `resources`, the manifest of every file with `sha256:` digest and size |
+| `skills/get` | One entry by URI, through `skill-get`; `skill://projects/<projectId>/<name>/SKILL.md` reads with that project's reach, so its skill of that name wins. An unknown URI is `-32602` |
+| `resources/read` | SKILL.md or any file of the manifest, through `skill-get` with `file`; text as `text`, other bytes as `blob` |
+
+SKILL.md is rendered from the skill's name, description, metadata and body
+(`serialiseSkillMd`), for every holder alike; a platform skill's other files
+are the stored ones (`platform_skill_files`). Every read goes through
+`readOperationBody`, so the rights are `skill-get`'s: the door offers the
+extension only where it offers the guide (an outside agent's person
+credential), `skill-get` is visible and the skills feature is on. The
+in-product agent's turn is not offered it: it gets the same skills at turn
+start and reads them with its own `read_file`.
+
+A client without skills support, a script (`script-run`) and the in-product
+agent read the same set through `skill-get`:
 
 | Operation | Route | Answers |
 |---|---|---|
-| `skill-search` | `GET /api/skills/search?query=&limit=` | The enabled skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin and up to three matching body lines with their line numbers. An empty query lists them all |
-| `skill-get` | `GET /api/skills/by-name/[name]` | One enabled skill by name: description and full Markdown body |
+| `skill-search` (`view: search`) | `GET /api/skills/search?query=&limit=` | The skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin, scope, metadata, `files` manifest and up to three matching body lines with their line numbers. An empty query lists them all, up to 100 |
+| `skill-get` (`view: one`) | `GET /api/skills/by-name/[name]?file=` | One skill by name: description, metadata, `files` and full Markdown body; with `file`, that one file (`text`, or `base64` for bytes) |
 
-Both read the set a person may pick (`resolveSelectableSkills`, every agent):
-the organization's enabled skills and the platform offers it switched on, never
-the pipeline's machinery. A skill is one SKILL.md body with no files of its
-own, so there is no file index and no third read for a referenced file. Any
-member may read; the routes are gated on the skills feature. The agent is not
-offered either (`agent: false`): it gets the same catalogue at turn start and
-reads a body with its own `read_file` (ADR-0135).
+Both read every skill the person may read (`readableSkills` in
+`bff/skills/service.ts`: `resolveAll` with no agent filter), the always-on
+platform skills included. `resolveSelectableSkills`, which leaves those out,
+is the composer's "/" menu only (`view: invocable`): an always-on skill is
+already loaded, so a person has nothing to pick. `view: list` is the
+management list and leaves them out too, since they cannot be switched. Any
+member may read; the routes are gated on the skills feature.
 
 ### Output schemas and icons
 
@@ -1609,6 +1637,17 @@ that answers with sources (`answersWithSources`, today `law-lookup`) also return
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
 40,000-character cap the text is cut and `sources` stays. Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
+that answers with records (`answersWithRecords`, today the measuring reads) returns
+`structuredContent` with what the read did, whoever calls: `reads` (the files or model
+read), `measurements` (each value with provenance, tolerance, method and elements),
+`read` (its outcome, the document, page and measured shape), `counts` (the places a
+count found), `data` (the engine's whole answer as JSON) and `collections` (the
+collections read, so a restricted folder's read is accounted to the turn). The backend
+endpoint records them while the engine runs (`agent/tools/door_records.py`); our
+agent's client replays them into the turn: the activity row, the sources step, the
+measurement sources, the count rings and the data `execute` reads. An image the engine
+answers with stays an `image` block, and our agent's client hands it to the model
+(`ToolResult.images`, `client.py`). An operation
 that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
 the knowledge context the BFF resolves for the call, so every client's lookup reads
 the released source record and edition ids. A

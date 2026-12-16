@@ -515,9 +515,9 @@ export const EXPOSURE = {
   'passage-read': { shortcut: 'native:read_file', reason: NATIVE_READ },
   'files-list': { shortcut: 'native:list_files', reason: NATIVE_READ },
   'document-look': { shortcut: 'native:look', reason: NATIVE_READ },
-  'ifc-measure': { shortcut: 'native:ifc_measure', reason: NATIVE_READ },
-  'dxf-measure': { shortcut: 'native:dxf_measure', reason: NATIVE_READ },
-  'drawing-measure': { shortcut: 'native:drawing_measure', reason: NATIVE_READ },
+  'ifc-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
+  'dxf-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
+  'drawing-measure': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
   'law-lookup': { shortcut: 'tool', reason: DOOR_READ_AS_TOOL },
 
   'proposal-card-apply': APP_ONLY,

@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+from typing import Any
+
+from pydantic_core import to_jsonable_python
+
+from agent.common.action_rows import capturing_settled_rows
+from agent.common.turn_status import begin_lane_capture
+from agent.common.turn_status import end_lane_capture
+from agent.common.turn_status import get_lane_captures
+from agent.common.turn_status import record_lane_hit
+from agent.knowledge.restricted_use import collecting_collections_read
+from agent.knowledge.restricted_use import note_collections_read
+from agent.tools.bim.measurement_sources import MeasurementSource
+from agent.tools.bim.measurement_sources import begin_measurement_capture
+from agent.tools.bim.measurement_sources import end_measurement_capture
+from agent.tools.bim.measurement_sources import get_measurement_captures
+from agent.tools.bim.measurement_sources import record_measurements
+from agent.tools.execute.tool_data import ToolData
+from agent.tools.execute.tool_data import handing_tool_data_to_the_door
+from agent.tools.execute.tool_data import keep_tool_data
+from agent.tools.look.counts import counting_for_the_door
+from agent.tools.look.counts import hold_door_count
+
+if TYPE_CHECKING:
+    from agent.tools.workspace.client import ToolResult
+
+logger = logging.getLogger(__name__)
+
+READS_KEY = "reads"
+MEASUREMENTS_KEY = "measurements"
+READ_KEY = "read"
+DATA_KEY = "data"
+COUNTS_KEY = "counts"
+COLLECTIONS_KEY = "collections"
+
+RECORD_KEYS = (READS_KEY, MEASUREMENTS_KEY, READ_KEY, DATA_KEY, COUNTS_KEY, COLLECTIONS_KEY)
+
+_LANE_FIELDS = ("name", "title", "detail", "shelf")
+
+_READ_FIELDS = {
+    "status": "status",
+    "target": "target",
+    "document_id": "documentId",
+    "pages": "pages",
+    "measure": "measure",
+    "counts": "counts",
+}
+
+
+@dataclass
+class _Recorded:
+    rows: list[dict[str, Any]]
+    data: list[ToolData]
+    counted: list[dict[str, Any]]
+    collections: set[str]
+
+    def records(self) -> dict[str, Any]:
+        records: dict[str, Any] = {
+            READS_KEY: [{key: hit[key] for key in _LANE_FIELDS if key in hit} for hit in get_lane_captures()],
+            MEASUREMENTS_KEY: [entry.to_door() for entry in get_measurement_captures()],
+            DATA_KEY: asdict(self.data[-1]) if self.data else None,
+            COUNTS_KEY: list(self.counted),
+            READ_KEY: _read_of(self.rows[-1]) if self.rows else None,
+            COLLECTIONS_KEY: sorted(self.collections),
+        }
+        return to_jsonable_python({key: value for key, value in records.items() if value}, fallback=str)
+
+
+def _read_of(row: dict[str, Any]) -> dict[str, Any]:
+    return {name: row[key] for key, name in _READ_FIELDS.items() if row.get(key) is not None}
+
+
+@contextmanager
+def recording_door_records() -> Iterator[_Recorded]:
+    lanes = begin_lane_capture()
+    measurements = begin_measurement_capture()
+    try:
+        with (
+            capturing_settled_rows() as rows,
+            handing_tool_data_to_the_door() as data,
+            counting_for_the_door() as counted,
+            collecting_collections_read() as collections,
+        ):
+            yield _Recorded(rows=rows, data=data, counted=counted, collections=collections)
+    finally:
+        end_measurement_capture(measurements)
+        end_lane_capture(lanes)
+
+
+@dataclass(frozen=True)
+class Replayed:
+    text: str
+    status: str | None
+    placed: dict[str, Any]
+    hits: int | None
+
+
+def _replay_reads(structured: dict[str, Any]) -> None:
+    for hit in structured.get(READS_KEY) or []:
+        if isinstance(hit, dict) and isinstance(hit.get("name"), str):
+            record_lane_hit(hit["name"], title=hit.get("title"), detail=hit.get("detail"), shelf=hit.get("shelf"))
+
+
+def _replay_measurements(structured: dict[str, Any]) -> None:
+    entries: list[MeasurementSource] = []
+    for record in structured.get(MEASUREMENTS_KEY) or []:
+        try:
+            entries.append(MeasurementSource.from_door(record))
+        except KeyError, TypeError, AttributeError:
+            logger.warning("A measurement on a door answer did not read as one", exc_info=True)
+    record_measurements(entries)
+
+
+def _replay_counts(structured: dict[str, Any]) -> list[str]:
+    return [line for line in (hold_door_count(counted) for counted in structured.get(COUNTS_KEY) or []) if line]
+
+
+async def _replay_data(structured: dict[str, Any]) -> str:
+    data = structured.get(DATA_KEY)
+    if not isinstance(data, dict):
+        return ""
+    try:
+        return await keep_tool_data(ToolData(**data))
+    except TypeError:
+        logger.warning("The data on a door answer did not read as a tool's result", exc_info=True)
+        return ""
+
+
+def _record(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _placed(read: dict[str, Any]) -> dict[str, Any]:
+    placed = {key: read[name] for key, name in _READ_FIELDS.items() if key not in ("status", "counts") and name in read}
+    return {key: value for key, value in placed.items() if value is not None}
+
+
+def _replay_collections(structured: dict[str, Any]) -> None:
+    collections = structured.get(COLLECTIONS_KEY)
+    if isinstance(collections, list):
+        note_collections_read(name for name in collections if isinstance(name, str))
+
+
+async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
+    records = structured or {}
+    _replay_collections(records)
+    _replay_reads(records)
+    _replay_measurements(records)
+    lines = [text, *_replay_counts(records), await _replay_data(records)]
+    read = _record(records.get(READ_KEY))
+    counts = _record(read.get("counts"))
+    status = read.get("status") if read.get("status") in ("ok", "empty", "error") else None
+    hits = counts.get("hits")
+    return Replayed(
+        text="\n".join(line for line in lines if line),
+        status=status,
+        placed=_placed(read),
+        hits=hits if isinstance(hits, int) else None,
+    )
+
+
+async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict[str, Any]) -> str:
+    if result.is_error:
+        return result.text
+    replayed = await replay(result.text, result.structured)
+    if replayed.status is not None:
+        observed["settled"] = replayed.status
+    if replayed.placed:
+        observed["placed"] = replayed.placed
+    if replayed.hits is not None:
+        observed["hits"] = replayed.hits
+    return replayed.text
+
+
+def in_the_turns_project(schema: dict[str, Any]) -> dict[str, Any]:
+    properties = {key: value for key, value in (schema.get("properties") or {}).items() if key != "projectId"}
+    required = [key for key in schema.get("required") or [] if key != "projectId"]
+    shaped = {**schema, "properties": properties, "required": required}
+    return shaped if required else {key: value for key, value in shaped.items() if key != "required"}

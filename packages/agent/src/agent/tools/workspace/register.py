@@ -36,6 +36,7 @@ from nat.plugin_api import FunctionGroupBaseConfig
 from nat.plugin_api import register_function_group
 
 from .client import CALL_OPERATION
+from .client import ModelContent
 from .client import ToolResult
 from .client import WorkspaceError
 from .client import call_tool_result
@@ -167,7 +168,7 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
     emit_step_span(f"workspace.{step}", request, outcome)
 
 
-async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> str:
+async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
     outcome = outcome if outcome is not None else ActionOutcome()
     envelope = _envelope()
     if envelope is None:
@@ -212,8 +213,14 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         text = await presenter.present(result, arguments, observed)
         if isinstance(observed.get("hits"), int):
             outcome.hits = observed["hits"]
+        if observed.get("settled") in ("ok", "empty", "error"):
+            outcome.settled = observed.pop("settled")
+        if isinstance(observed.get("placed"), dict):
+            outcome.placed = observed.pop("placed")
+    if result.images:
+        observed["images"] = len(result.images)
     _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, observed)
-    return text
+    return result.model_content(text)
 
 
 async def read_operation(name: str, input: dict[str, Any]) -> dict[str, Any] | None:  # noqa: A002 - the server's own argument name
@@ -253,7 +260,7 @@ async def read_operation_result(name: str, input: dict[str, Any]) -> ToolResult 
     return result
 
 
-async def run_search(query: str, domain: str = "", limit: int = 10) -> str:
+async def run_search(query: str, domain: str = "", limit: int = 10) -> ModelContent:
     arguments: dict[str, Any] = {"query": query, "limit": limit}
     if (domain or "").strip():
         arguments["domain"] = domain.strip()
@@ -281,7 +288,7 @@ def idempotency_key() -> str | None:
     return key if _IDEMPOTENCY_KEY_PATTERN.match(key) else None
 
 
-async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
+async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     step = DOOR_STEPS.get(name.strip())
     if step is not None:
         return await run_workspace(step, door_step_arguments(step, input or {}))
@@ -297,19 +304,21 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> str:  # no
     return result
 
 
-async def call_operation(name: str, input: dict[str, Any] | None = None) -> str:  # noqa: A002 - the server's own argument name
+async def call_operation(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     given = dict(input or {})
     key = given.get(IDEMPOTENCY_KEY) or idempotency_key()
     return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
 
 
-def model_function(step: str, name: str, run: Callable[..., Awaitable[str]]) -> Callable[[BaseModel], Awaitable[str]]:
+def model_function(
+    step: str, name: str, run: Callable[..., Awaitable[ModelContent]]
+) -> Callable[[BaseModel], Awaitable[ModelContent]]:
     model = model_of(name, SCHEMAS[step])
 
-    async def call(value: BaseModel) -> str:
+    async def call(value: BaseModel) -> ModelContent:
         return await run(**value.model_dump(mode="json", exclude_none=True))
 
-    call.__annotations__ = {"value": model, "return": str}
+    call.__annotations__ = {"value": model, "return": ModelContent}
     return call
 
 

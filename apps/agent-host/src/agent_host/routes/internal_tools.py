@@ -43,6 +43,7 @@ from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import USER_ID_HEADER
 from agent.project_context import RequestContext
+from agent.tools.door_records import recording_door_records
 
 from ..jobs.access import JOB_ENVELOPE_MAX_AGE_MS
 from .builder_state import get_active_builder
@@ -150,7 +151,7 @@ def _metered_call() -> Iterator[None]:
     from agent.common.image_view_budget import begin_image_view_budget
     from agent.common.image_view_budget import end_image_view_budget
 
-    token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL)
+    token = begin_image_view_budget(limit=DOOR_LOOKS_PER_CALL, of_a_turn=False)
     try:
         with track_llm_costs():
             yield
@@ -260,6 +261,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         reading_only(),
         door_editions(parse_editions(call.knowledge_editions)),
         capturing_grounding_blocks(),
+        recording_door_records() as recorded,
     ):
         try:
             result = await function.ainvoke(arguments)
@@ -267,4 +269,5 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
             logger.exception("Read tool %s failed for user %s", name, context.user_id)
             raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
         sources = _sources(result)
-    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources}
+        records = recorded.records()
+    return {"tool": name, "result": _wire(result), SOURCES_KEY: sources, **records}

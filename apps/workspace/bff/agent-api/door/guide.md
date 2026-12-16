@@ -10,10 +10,14 @@
 - **The office shelf.** The office's own documents and models, visible in every project. A shelf item is not the project's own, and an answer that treats it as the project's misleads: say which it is.
 - **Review.** A person submits a version for approval; reviewers approve it, reject it or ask for changes. Annotations are the marks and threads on a document.
 - **Tasks and task runs.** A task is a standing or one-off assignment for {productName}; a task run is one attempt at it, with a report a person accepts or rejects.
-- **Memory and skills.** Project and organization memory is what the office asked {productName} to keep; skills are the office's written procedures. Before you act on office work, find the procedure with `skill-get` `view: search` and load it with `skill-get`, then follow it.
+- **Memory and skills.** Project and organization memory is what the office asked {productName} to keep. Skills are the office's written procedures and the platform's ways of making files (PowerPoint, Word, Excel, PDF), the same ones {productName} follows. Before you act on office work or make a file, load the skill for it and follow it.
 - **Building law.** The OIB guidelines (1 to 6), Austrian law through RIS, and the norms an office uploads.
 
 The office's German words for all of this are in `workspace://glossary`.
+
+## Skills
+
+This server serves every skill you may read as an MCP skill: `skills/list` lists them, and `resources/read` reads `skill://<name>/SKILL.md` and the scripts and references its manifest lists beside it. In a project, read `skill://projects/<projectId>/<name>/SKILL.md`: the project's skill of that name wins there, as it does for the person. A client that does not load MCP skills finds them with `skill-get` `view: search` (with `projectId` for a project's) and reads one with `skill-get`, a file beside it with `file`. A script reads them with `skill-get` too.
 
 ## Reading what documents and the law say
 

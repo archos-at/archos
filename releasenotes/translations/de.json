@@ -304,6 +304,10 @@
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
   },
   {
+    "en": "A connected assistant such as Claude or Claude Code now loads your office's skills as its own skills, including the ones {productName} follows to make PowerPoint, Word, Excel and PDF files, with their scripts. Any other assistant finds and reads the same skills by searching them.",
+    "de": "Ein angebundener Assistent wie Claude oder Claude Code lädt die Skills Ihres Büros jetzt als eigene Skills, einschließlich jener, die {productName} zum Erstellen von PowerPoint-, Word-, Excel- und PDF-Dateien samt Skripten verwendet. Andere Assistenten finden und lesen dieselben Skills, indem sie danach suchen."
+  },
+  {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
     "de": "Eine Verbindung, deren Aufbau hängen bleibt, wird nach einigen Sekunden erneut hergestellt. Der Chat meldet auch „Verbindung wird wiederhergestellt“, wenn Sie während einer Antwort zu einem Tab zurückkehren."
   },
@@ -896,6 +900,10 @@
     "de": "Eine große Datei (ab 40 MB) wird jetzt mit mehr Speicher und einzeln eingelesen, sodass der Vorgang nicht mehr abbricht, wenn parallel andere Uploads eingelesen werden."
   },
   {
+    "en": "A large file an outside agent sends through an upload link that is never filed no longer keeps counting against your office's storage; it is cleared about an hour after the link expires.",
+    "de": "Eine große Datei, die ein externer Projektbeteiligter über einen Upload-Link sendet und die nie abgelegt wird, belastet den Speicherplatz Ihres Büros nicht mehr; sie wird etwa eine Stunde nach Ablauf des Links gelöscht."
+  },
+  {
     "en": "A large model in an answer now waits for „3D-Ansicht laden“ instead of loading by itself, and a load can be stopped at any point, not only during the download.",
     "de": "Ein großes Modell in einer Antwort wird jetzt erst nach Klick auf „3D-Ansicht laden“ geladen und der Ladevorgang kann jederzeit abgebrochen werden, nicht nur während des Downloads."
   },
@@ -1290,6 +1298,10 @@
   {
     "en": "A query of the building model or a call in the workspace no longer shows the name of the internal operation it ran.",
     "de": "Eine Abfrage des Gebäudemodells oder ein Aufruf im Workspace zeigt nicht mehr den Namen der ausgeführten internen Operation an."
+  },
+  {
+    "en": "A question about a Land's building law now finds the version in force today, or on the day you name, instead of stopping at older versions of the same paragraph that are no longer in force.",
+    "de": "Bei einer Frage zu einer Landesbauordnung wird jetzt die heute geltende Fassung oder die am von Ihnen genannten Tag geltende Fassung gefunden, statt bei älteren, nicht mehr geltenden Fassungen desselben Paragraphen stehenzubleiben."
   },
   {
     "en": "A question about a file you just attached now waits until the file can be searched, instead of being answered from everything except that document. The chat says what it is waiting for, and one click asks right away.",
@@ -6814,6 +6826,10 @@
   {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
     "de": "Die Liste der Namen, nach denen ein Ordner-Upload fragt, zeigt jede Datei mit ihrem ganzen Pfad, bricht lange Namen um, statt sie abzuschneiden, und „Kopieren“ kopiert alle Pfade auf einmal."
+  },
+  {
+    "en": "The list of passages in an opened source is now a plain list of rows: each passage's citation numbers, its page and its first two lines, with the one you are reading shaded.",
+    "de": "Die Liste der Passagen in einer geöffneten Quelle ist jetzt eine einfache Zeilenliste mit den Zitiernummern, der Seite und den ersten beiden Zeilen jeder Passage; die Passage, die Sie gerade lesen, ist schattiert."
   },
   {
     "en": "The list of references now always sits beside the document and shows which passage you are reading, and the toolbar shows the page you are on.",
