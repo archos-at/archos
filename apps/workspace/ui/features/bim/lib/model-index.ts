@@ -199,7 +199,7 @@ export function flattenSpatialTree(node: BimSpatialNode | null): SpatialTreeRow[
 export function formatElevation(storey: Pick<BimStorey, 'elevation'>, locale: string): string {
   if (storey.elevation === null) return '—'
   const rounded = Math.round(storey.elevation * 100) / 100
-  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString(locale)} m`
+  return `${rounded > 0 ? '+' : ''}${rounded.toLocaleString(locale, { signDisplay: 'negative' })} m`
 }
 
 export function shortIfcType(ifcType: string): string {
