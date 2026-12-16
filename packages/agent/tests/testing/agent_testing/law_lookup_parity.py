@@ -7,6 +7,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import date
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -17,6 +18,7 @@ import httpx
 FIXTURES = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "law_lookup"
 UPSTREAM = FIXTURES / "upstream.json"
 GOLDEN = FIXTURES / "golden.json"
+RECORDED_ON = date(2026, 12, 16)
 
 TOOL_NAME = "law_lookup"
 OLD_TOOL_NAME = "ris_lookup"
@@ -329,6 +331,7 @@ async def run_law_lookup(
     with contextlib.ExitStack() as stack:
         stack.enter_context(patch("agent.knowledge.law_lookup.tool.SourceClient", _client))
         stack.enter_context(patch("agent.knowledge.law_lookup.tool._resolve_llms", _resolve))
+        stack.enter_context(patch("agent.knowledge.law_lookup.candidates.today", lambda: RECORDED_ON))
         stack.enter_context(_turn_carrying(turn_record, uses))
         records = stack.enter_context(_capturing_hits("agent.knowledge.law_lookup.render"))
         async with law_lookup(config, MagicMock()) as info:

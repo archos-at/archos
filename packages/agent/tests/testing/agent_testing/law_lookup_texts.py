@@ -88,6 +88,18 @@ Bebauung
 § 12. (1) Auf einem Kleingarten darf ein Kleingartenhaus errichtet werden.
 """,
     ),
+    "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018197/LWI40018197.html": (
+        "Bauordnung für Wien § 63",
+        """
+Bauordnung für Wien
+Bauansuchen
+§ 63. (1) Dem Ansuchen um Baubewilligung sind anzuschließen:
+a) der Nachweis des Eigentums,
+b) die Baupläne in dreifacher Ausfertigung.
+(2) Die Baupläne müssen von einem hierzu Befugten verfasst sein.
+(3) Die Behörde kann weitere Unterlagen verlangen.
+""",
+    ),
     "__default__": (
         "Rechtsvorschrift",
         """

@@ -221,7 +221,8 @@
               "Umse": "EntscheidungsdatumVon",
               "Bks": "EntscheidungsdatumVon",
               "BgblAuth": "Kundmachung.Von",
-              "BrKons": "Fassung.FassungVom"
+              "BrKons": "Fassung.FassungVom",
+              "LrKons": "Fassung.FassungVom"
             }
           },
           "provision_type": {
