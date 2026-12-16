@@ -8,14 +8,11 @@ import type { Confirmation } from './confirmation'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
 
-export type McpMode = 'search' | 'tools'
-
 export type { CallDoor, SessionSource } from './call-origin'
 export { sessionSourceOf }
 
 export interface McpCallContext {
   principal: AgentPrincipal
-  mode: McpMode | null
   door?: CallDoor
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource
@@ -60,7 +57,7 @@ export function recordOperationCalled(
     startedAt: number
   },
 ): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   const endedAt = Date.now()
   const of = call.operation === null ? undefined : variantOfRoute(call.operation)
   const operation = of?.operation ?? call.operation
@@ -70,7 +67,6 @@ export function recordOperationCalled(
     variant,
     domain: call.domain,
     door: callDoorOf(ctx),
-    mode,
     decision: call.decision,
     ...(ctx.decisionSource ? { decisionSource: ctx.decisionSource } : {}),
     status: call.status,
@@ -93,7 +89,6 @@ export function recordOperationCalled(
       domain: call.domain,
       door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       decision: call.decision,
       ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
       status: call.status,
@@ -105,7 +100,7 @@ export function recordOperationCalled(
 }
 
 export function recordOperationMissing(ctx: McpCallContext, description: string, category: string): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   captureServer({
     event: 'agent_operation_missing',
     distinctId: principal.session.userId,
@@ -115,7 +110,6 @@ export function recordOperationMissing(ctx: McpCallContext, description: string,
       category,
       door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       client_id: principal.clientId,
     },
   })

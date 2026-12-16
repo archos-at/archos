@@ -166,7 +166,7 @@ class TestTheWire:
         await delegate({"body": BODY})
 
         (request,) = sent
-        assert request.full_url == "http://bff.test/api/mcp?mode=search"
+        assert request.full_url == "http://bff.test/api/mcp"
         assert sent_input(request) == {"params": {"id": PROJECT}, "body": BODY}
 
     async def test_it_echoes_the_envelope_of_its_own_turn(self, monkeypatch, sent) -> None:

@@ -84,7 +84,7 @@ const TASKS = { extensions: { [TASKS_EXTENSION]: {} } }
 async function modern(
   method: string,
   params: Record<string, unknown>,
-  options: { name?: string; capabilities?: object; meta?: object; principal?: AgentPrincipal; mode?: 'search' | 'tools' } = {},
+  options: { name?: string; capabilities?: object; meta?: object; principal?: AgentPrincipal } = {},
 ) {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -105,7 +105,7 @@ async function modern(
       headers,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta } }),
     }),
-    { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: options.principal ?? outside, mode: options.mode ?? 'search' } } },
+    { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: options.principal ?? outside } } },
   )
   return { type: response.headers.get('content-type') ?? '', messages: messagesOf(await response.text()) }
 }
@@ -165,17 +165,6 @@ describe('progress while the agent answers', () => {
       meta: { progressToken: 7 },
     })
     expect(messages.find((message) => message.method === 'notifications/progress')?.params).toMatchObject({ progressToken: 7, total: 12 })
-  })
-
-  it('streams progress in tools mode too', async () => {
-    const { type, messages } = await modern(
-      'tools/call',
-      { name: 'agent-ask', arguments: { act: 'ask', body: { question: 'Q' } } },
-      { name: 'agent-ask', mode: 'tools', meta: { progressToken: 'p' } },
-    )
-    expect(type).toMatch(/^text\/event-stream/)
-    expect(messages.some((message) => message.method === 'notifications/progress')).toBe(true)
-    expect((last(messages).result as { structuredContent: AskView }).structuredContent.state).toBe('completed')
   })
 
   it('without a progress token is today’s single call: one JSON body, the route’s own wait', async () => {
@@ -358,7 +347,7 @@ describe('the 2026-07-28 list results', () => {
   it('carries cache hints: the person’s surface for minutes, the guide for an hour, both private', async () => {
     const discover = last((await modern('server/discover', {})).messages).result
     expect(discover).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
-    const tools = last((await modern('tools/list', {}, { mode: 'tools' })).messages).result
+    const tools = last((await modern('tools/list', {})).messages).result
     expect(tools).toMatchObject({ ttlMs: 600_000, cacheScope: 'private' })
     const guide = last((await modern('resources/read', { uri: 'workspace://guide' }, { name: 'workspace://guide' })).messages).result
     expect(guide).toMatchObject({ ttlMs: 3_600_000, cacheScope: 'private' })
@@ -366,7 +355,7 @@ describe('the 2026-07-28 list results', () => {
 
   it('lists the tools in the same order every time', async () => {
     const names = async () =>
-      ((last((await modern('tools/list', {}, { mode: 'tools' })).messages).result as { tools: { name: string }[] }).tools).map((tool) => tool.name)
+      ((last((await modern('tools/list', {})).messages).result as { tools: { name: string }[] }).tools).map((tool) => tool.name)
     expect(await names()).toEqual(await names())
   })
 })
@@ -379,7 +368,7 @@ describe('the 2025-era path', () => {
         headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { ...askCall(), _meta: { progressToken: 'p' } } }),
       }),
-      { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: outside, mode: 'search' } } },
+      { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: outside } } },
     )
     expect(response.headers.get('content-type')).toMatch(/^application\/json/)
     expect(calls('agent-ask-create')).toHaveLength(1)

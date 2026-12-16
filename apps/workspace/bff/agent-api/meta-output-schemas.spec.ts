@@ -43,8 +43,8 @@ type Rpc = {
   error?: { message: string }
 }
 
-async function rpc(method: string, params: Record<string, unknown> = {}, mode: 'search' | 'tools' = 'search'): Promise<Rpc> {
-  const handler = createMcpHandler(() => buildMcpServer(principal, mode), { responseMode: 'json' })
+async function rpc(method: string, params: Record<string, unknown> = {}): Promise<Rpc> {
+  const handler = createMcpHandler(() => buildMcpServer(principal), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',

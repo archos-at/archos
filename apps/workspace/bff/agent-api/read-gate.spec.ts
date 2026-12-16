@@ -75,7 +75,7 @@ const inProduct = (): AgentPrincipal => ({
   projectId: 'proj_1',
   answerMessageId: '6f1c2b8e-3d4a-5b6c-8d7e-9f0a1b2c3d4e',
 })
-const ctx = (principal: AgentPrincipal) => ({ principal, mode: 'search' as const })
+const ctx = (principal: AgentPrincipal) => ({ principal })
 
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text
 

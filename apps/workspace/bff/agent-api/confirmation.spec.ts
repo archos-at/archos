@@ -126,11 +126,9 @@ const handler = createAgentDoorHandler(() => undefined)
 async function modernCall(
   principal: AgentPrincipal,
   call: { name: string; arguments: unknown },
-  options: { capabilities?: Record<string, unknown>; mode?: 'search' | 'tools'; extra?: Record<string, unknown> } = {},
+  options: { capabilities?: Record<string, unknown>; extra?: Record<string, unknown> } = {},
 ): Promise<Rpc> {
-  const { capabilities = ELICITS, mode = 'search', extra = {} } = options
-  const tool = mode === 'search' ? 'call-operation' : call.name
-  const args = mode === 'search' ? call.arguments : (call.arguments as { input: unknown }).input
+  const { capabilities = ELICITS, extra = {} } = options
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
@@ -139,15 +137,15 @@ async function modernCall(
         accept: 'application/json, text/event-stream',
         'mcp-protocol-version': '2026-07-28',
         'mcp-method': 'tools/call',
-        'mcp-name': tool,
+        'mcp-name': 'call-operation',
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
         params: {
-          name: tool,
-          arguments: args,
+          name: 'call-operation',
+          arguments: call.arguments,
           ...extra,
           _meta: {
             [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
@@ -157,27 +155,27 @@ async function modernCall(
         },
       }),
     }),
-    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode } } },
+    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
   )
   return JSON.parse(await response.text()) as Rpc
 }
 
-async function legacyCall(principal: AgentPrincipal, call: { name: string; arguments: unknown }): Promise<string> {
+async function legacyCall(principal: AgentPrincipal, call: { name: string; arguments: unknown }, tool = 'call-operation'): Promise<string> {
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'call-operation', arguments: call.arguments } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: call.arguments } }),
     }),
-    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode: 'search' } } },
+    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
   )
   return response.text()
 }
 
 const accept = (confirm: unknown) => ({ confirm: { action: 'accept', content: { confirm } } })
 
-async function askFor(principal = outside, call = DELETE_P1, mode: 'search' | 'tools' = 'search') {
-  const first = await modernCall(principal, call, { mode })
+async function askFor(principal = outside, call = DELETE_P1) {
+  const first = await modernCall(principal, call)
   return { first, state: first.result?.requestState as string }
 }
 
@@ -243,14 +241,6 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
   })
-
-  it('asks the same question in tools mode', async () => {
-    const { first, state } = await askFor(outside, DELETE_P1, 'tools')
-    expect(first.result?.resultType).toBe('input_required')
-    const second = await modernCall(outside, DELETE_P1, { mode: 'tools', extra: { inputResponses: accept(true), requestState: state } })
-    expect(second.result?.content?.[0].text).toBe('{"deleted":true}')
-    expect(callOperation).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe('an operation with variants is judged by the variant its input names', () => {
@@ -276,17 +266,11 @@ describe('an operation with variants is judged by the variant its input names', 
     expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: 'd-1' } })
   })
 
-  it('lists the operation as destructive, the worst of its variants', async () => {
-    const response = await handler.fetch(
-      new Request('https://app.example.test/api/mcp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
-      }),
-      { authInfo: { token: '', clientId: 'client_a', scopes: [], extra: { principal: outside, mode: 'tools' } } },
-    )
-    const tools = (JSON.parse(await response.text()) as { result: { tools: { name: string; annotations: Record<string, unknown> }[] } }).result.tools
-    expect(tools.find((tool) => tool.name === 'label-change')?.annotations).toMatchObject({ destructiveHint: true })
+  it('describes the operation as destructive, the worst of its variants', async () => {
+    const described = JSON.parse(await legacyCall(outside, { name: 'label-change', arguments: { name: 'label-change' } }, 'describe-operation')) as {
+      result: { structuredContent: { annotations: Record<string, unknown> } }
+    }
+    expect(described.result.structuredContent.annotations).toMatchObject({ destructiveHint: true })
   })
 })
 
@@ -430,10 +414,10 @@ describe('an operation that runs only on the person’s own yes', () => {
     expectRefused((JSON.parse(await legacyCall(outside, FILE_ITEM)) as Rpc).result)
   })
 
-  it('is refused for a 2026-07-28 client that does not declare form elicitation, in either mode', async () => {
+  it('is refused for a 2026-07-28 client that does not declare form elicitation, URL elicitation alone included', async () => {
     expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: {} })).result)
     vi.mocked(recordOperationCalled).mockReset()
-    expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: { elicitation: { url: {} } }, mode: 'tools' })).result)
+    expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: { elicitation: { url: {} } } })).result)
   })
 
   it('is refused when no signing key exists to carry the question to a second round', async () => {
