@@ -3292,6 +3292,10 @@
     "de": "Eigenschaften führt die Mengen einer Komponente unter „Mengen“ mit deutschen Bezeichnungen und der im Modell angegebenen Einheit auf, zum Beispiel Breite 470 mm oder Bruttofläche 146,20 m². Bisher standen die Zahlen allein unter ihren IFC-Namen."
   },
   {
+    "en": "Einpassen and switching into 3D now frame the building from the south-east so that it fills the free space with a small margin, a sixth larger than before. Long infrastructure models such as railways keep the view along their length.",
+    "de": "Einpassen und der Wechsel in die 3D-Ansicht rahmen das Gebäude jetzt aus Südosten so ein, dass es den verfügbaren Platz mit kleinem Rand ausfüllt – um ein Sechstel größer als bisher. Lange Infrastrukturmodelle wie Bahnstrecken behalten die Ansicht entlang ihrer Länge bei."
+  },
+  {
     "en": "Einpassen now resets the zoom in the Grundriss and the elevations, which it used to keep. It also frames the model beside the storey list, the tool rail and an open panel instead of underneath them.",
     "de": "Einpassen setzt jetzt den Zoom im Grundriss und in den Ansichten zurück, den es bisher beibehalten hat. Außerdem passt es das Modell im Bereich neben der Geschossliste, der Werkzeugleiste und einem geöffneten Panel ein, statt darunter."
   },
