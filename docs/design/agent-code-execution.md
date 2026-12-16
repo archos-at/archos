@@ -387,6 +387,9 @@ and the embedded faces for Word, `build/xlsx-styles.json` for Excel, `build/typs
 template or what the person asked for wins over it; nothing forces it. A run imports a skill's
 script from `/workspace/skills/<name>/scripts/`. The old names `office-word`, `office-excel`,
 `office-powerpoint`, `office-pdf` and `office-design` resolve through `LEGACY_SKILL_NAMES`.
+Through the door the run is `script-run`, and a format skill names it, `document-look` and the
+filing operations rather than `execute`, `look` and `conversation_draft_file`; those stay in a
+paragraph that says they are the in-product chat's own ([the check](../architecture/agent-surface.md#the-offices-skills)).
 `apps/code-runner/test/skill-scripts.test.mjs` runs every script of every folder the migrations
 seed, beside the brand default design system, and checks that each format skill's file carries its
 theme and faces; a library change also runs it against the skills exported from dev (`SKILLS_DIR`,

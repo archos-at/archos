@@ -288,7 +288,7 @@ records its `TOOL` observation under the same ids. The route
 under it (`step_trace.observed_step`), with observation metadata `tool`,
 `operation` (the door's name for it), `outcome` (`answered`, `refused` with
 level `WARNING` and `HTTP <status> <code>` as its status message, `failed` with
-level `ERROR`) and `duration_ms`; the `tool.law_lookup` span also records the call's arguments as input and the same compact outcome as output (`step_trace.StepRecorder.recorded`); the decisions the tool asks for
+level `ERROR`) and `duration_ms`; the `tool.law_lookup` and `tool.read_passage` spans also record the call's arguments as input and the same compact outcome as output (`step_trace.StepRecorder.recorded`); a `read_passage` call that returned no passage has `outcome` `no_passage` (level `WARNING`, its first line as status message and as `miss` in the output), so a miss no longer looks like a hit; the decisions the tool asks for
 (`decide.passages` and the like) are generations under that span, where they
 used to be root `decision` traces of their own. A call that came without a
 `traceparent` is its own root trace `backend-tool-call`, the same facts as trace metadata.

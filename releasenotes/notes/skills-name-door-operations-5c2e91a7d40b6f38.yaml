@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    The PowerPoint, Word, Excel, PDF and drawing skills that an outside agent
+    loads over MCP now name the operations it has (look at a page, run a
+    script, file an upload) instead of tools that only ARCHOS's own chat holds.
