@@ -18,7 +18,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER } from '@/lib/conversation-context/wire'
 import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
-import type { Audience } from './exposure'
+import type { Credential } from './exposure'
 import type { SignedTurn } from './principal'
 
 export type { OperationResult }
@@ -433,7 +433,7 @@ export async function callBackendOperation(
   name: string,
   args: Record<string, unknown>,
   session: AuthorizedSession,
-  options: { projectId?: string; kind: ContextKind; audience?: Audience; turn?: ForwardedTurn }
+  options: { projectId?: string; kind: ContextKind; credential?: Credential; turn?: ForwardedTurn }
 ): Promise<OperationResult> {
   const op = findBackendOperation(name)
   if (!op) return refusal(404, 'unknown_operation', `${name} is not a backend operation`)
@@ -491,7 +491,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: options.audience === 'agent' ? body : withDoorText(op, toolArguments, body) }
+      ? { status: response.status, ok: true, body: options.credential === 'turn' ? body : withDoorText(op, toolArguments, body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

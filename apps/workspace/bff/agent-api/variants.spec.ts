@@ -12,7 +12,7 @@ import { outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { searchOperations } from './discovery'
 import { resolvePath, validateOperationInput } from './dispatch'
-import { isRouteExposedTo } from './exposure'
+import { isRouteOfferedTo } from './exposure'
 import { type MergedOperation, OFFICE_SHELF, type VariantRoutes, annotationsOf, isDestructiveVariant, routesOf } from './operation'
 import { visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -302,12 +302,12 @@ describe('every merged operation’s examples', () => {
 })
 
 describe('what a merged operation says to a caller who may not see every value', () => {
-  const seen = (op: MergedOperation, value: string, caller: 'external' | 'agent') =>
-    routesOfValue(op, value).every((route) => isRouteExposedTo(caller, route.name))
+  const seen = (op: MergedOperation, value: string, caller: 'person' | 'turn') =>
+    routesOfValue(op, value).every((route) => isRouteOfferedTo(caller, route.name))
 
   it.each(EACH)('%s names no value withheld from a caller who reads its text', (_name, op) => {
     const values = Object.keys(op.variants)
-    for (const caller of ['external', 'agent'] as const) {
+    for (const caller of ['person', 'turn'] as const) {
       if (!values.some((value) => seen(op, value, caller))) continue
       for (const value of values.filter((candidate) => !seen(op, candidate, caller))) {
         expect(op.summary).not.toContain(`\`${value}\``)
@@ -317,7 +317,7 @@ describe('what a merged operation says to a caller who may not see every value',
   })
 
   it.each(EACH)('%s asks for its value when the default is withheld from the caller', (_name, op) => {
-    for (const caller of ['external', 'agent'] as const) {
+    for (const caller of ['person', 'turn'] as const) {
       const values = Object.keys(op.variants).filter((value) => seen(op, value, caller))
       if (values.length === 0 || !op.defaultValue || values.includes(op.defaultValue)) continue
       const outline = outlineSchemaOf(op, values) as { properties: Record<string, { description: string }>; required?: string[] }

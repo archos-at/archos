@@ -5,6 +5,7 @@ import {
   type ReadCarries,
   READ_REFUSALS,
   conversationAudienceOf,
+  judgeTurnWithoutConversation,
   judgeWorkspaceRead,
   ownRestrictingFolders,
   recordWorkspaceHandOut,
@@ -65,6 +66,9 @@ function buildGate(principal: AgentPrincipal): ReadGate {
   return {
     async beforeRead(op, input = {}) {
       if (op.selfJudged) return null
+      if (principal.credential === 'turn' && !principal.conversationId) {
+        return op.path ? judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input) : null
+      }
       const now = await audienceOnce()
       if (!now) return null
       const shape = op.path ? { path: op.path, spansProjects: op.spansProjects } : null

@@ -49,7 +49,8 @@ function strings(value: unknown, where: string, into: Found[]): Found[] {
 function germanIn(found: readonly Found[]): string[] {
   return found.flatMap(({ where, text }) => {
     if (STORED_TAGS.has(text)) return []
-    const scrubbed = DOMAIN_DATA.reduce((rest, { text: data }) => rest.split(data).join(''), text)
+    const quotedTags = [...STORED_TAGS].reduce((rest, tag) => rest.split(JSON.stringify(tag)).join(''), text)
+    const scrubbed = DOMAIN_DATA.reduce((rest, { text: data }) => rest.split(data).join(''), quotedTags)
     const words = germanProseWords(scrubbed)
     return words.length > 0 ? [`${where}: ${[...new Set(words)].join(', ')}`] : []
   })

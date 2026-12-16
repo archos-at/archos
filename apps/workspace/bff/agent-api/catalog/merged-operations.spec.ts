@@ -10,7 +10,7 @@ import { AGENT_KIND } from '@/lib/agent-kind'
 import { needsThePerson } from '../confirmation'
 import { metaToolsFor } from '../discovery'
 import { outlineSchemaOf } from '../discovery-input-schema'
-import { agentWritesOf, isExposedTo, isOnDoor, isPinnedForAgent, pinnedToolName } from '../exposure'
+import { agentWritesOf, isOfferedTo, isOnDoor, isPinnedForAgent, pinnedToolName } from '../exposure'
 import { type MergedOperation, variantRoutesOf } from '../operation'
 import type { AgentPrincipal } from '../principal'
 import { routeCall } from '../variants'
@@ -20,7 +20,7 @@ import { routeNamesOfRow, variantKeyOfRoute } from './merged-routes'
 import { documentRevisionGet, documentVersionGet, issueChange, issueGet, issueImport, reviewChange } from './review-operations'
 import type { OperationInput } from '../dispatch'
 import { agentAsk, conversationChange, conversationGet, conversationMessageChange, feedbackChange, feedbackGet } from './conversation-operations'
-import { visibleRoute } from '../policy'
+import { visibleRoute, visibleVariants } from '../policy'
 import { bimModelGet } from './bim-operations'
 import { skillChange, skillGet, taskChange, taskGet } from './task-operations'
 import { inboundMailChange, mailGet, mailThreadChange } from './mail-operations'
@@ -113,11 +113,12 @@ describe('project operations', () => {
   describe('exposure of an operation named like its default route', () => {
     it('judges the merged name by its variants and each route by its own row, without recursing', () => {
       expect(isOnDoor('project-list')).toBe(true)
-      expect(isExposedTo('external', 'project-list')).toBe(true)
-      expect(isExposedTo('external', 'cross-project-projects')).toBe(false)
-      expect(isExposedTo('agent', 'cross-project-projects')).toBe(true)
-      expect(isExposedTo('agent', 'project-update')).toBe(true)
-      expect(isExposedTo('agent', 'project-base-confirm')).toBe(false)
+      expect(isOfferedTo('person', 'project-list')).toBe(true)
+      expect(isOfferedTo('person', 'cross-project-projects')).toBe(true)
+      expect(isOfferedTo('turn', 'cross-project-projects')).toBe(true)
+      expect(isOfferedTo('turn', 'project-update')).toBe(true)
+      expect(isOfferedTo('turn', 'project-intake-reading-needs')).toBe(true)
+      expect(isOfferedTo('person', 'project-intake-reading-needs')).toBe(false)
     })
 
     it('names the routes of a direct-writing variant in the in-product agent’s call-operation, never an op#variant key', () => {
@@ -531,10 +532,11 @@ describe('office operations', () => {
     })
 
     it('serves each caller only the variants its rows offer it', () => {
-      expect(routedFor(outside, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('inbound-mail-text-get')
+      expect(routedFor(outside, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
       expect(routedFor(inProduct, mailGet, { view: 'held-text', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
+      expect(routedFor(outside, normSort, { act: 'settle', body: {} })).toBe('base-knowledge-settle')
       expect(routedFor(outside, mailGet, { view: 'held-original', params: { id: PROJECT, mailId: 'm1' } })).toBe('refused')
-      expect(routedFor(inProduct, normSort, { act: 'settle', body: {} })).toBe('refused')
+      expect(routedFor(inProduct, normSort, { act: 'settle', body: {} })).toBe('base-knowledge-settle')
       expect(routedFor(inProduct, normSort, { act: 'recognize', body: {} })).toBe('base-knowledge-recognize')
       expect(routedFor(outside, organizationChange, { act: 'budget-set', body: {} })).toBe('refused')
     })
@@ -648,7 +650,7 @@ describe('document operations', () => {
 
     it('keeps the thumbnail link off the door and the drawing reads for whom their rows offer them', () => {
       expect(variantKeyOfRoute('document-thumbnail-get')).toBe('document-get#thumbnail')
-      expect(isExposedTo('external', 'document-thumbnail-get')).toBe(false)
+      expect(isOfferedTo('person', 'document-thumbnail-get')).toBe(false)
       expect(routedFor(outside, documentGet, { view: 'thumbnail', params: { id: DOCUMENT } })).toBe('refused')
       expect(routedFor(outside, documentRead, { how: 'calibrations', params: { id: DOCUMENT } })).toBe('refused')
       expect(routedFor(inProduct, documentGet, { view: 'status', params: { id: DOCUMENT } })).toBe('document-status')
@@ -657,8 +659,8 @@ describe('document operations', () => {
     it('sends the in-product agent to its own drawing_measure, under the measure value’s row', () => {
       expect(variantKeyOfRoute('document-measure')).toBe('document-read#measure')
       expect(routeNamesOfRow('document-read#measure')).toEqual(['document-measure'])
-      expect(isExposedTo('agent', 'document-measure')).toBe(false)
-      expect(isExposedTo('external', 'document-measure')).toBe(true)
+      expect(isOfferedTo('turn', 'document-measure')).toBe(false)
+      expect(isOfferedTo('person', 'document-measure')).toBe(true)
     })
 
     it('offers every document operation on the door', () => {
@@ -758,12 +760,14 @@ describe('sensitive operations', () => {
       expect(classes(organizationSecretChange)).toEqual(new Set(['secret']))
     })
 
-    it('offers outside agents what their rows offered them, and the in-product agent none of it', () => {
-      expect(isExposedTo('external', 'project-member-add')).toBe(true)
-      expect(isExposedTo('agent', 'project-member-add')).toBe(false)
-      expect(isExposedTo('external', 'hold-release')).toBe(true)
-      expect(isExposedTo('external', 'organization-zdr-set')).toBe(false)
-      expect(isExposedTo('external', 'organization-llm-credential-list')).toBe(false)
+    it('offers every client what its rows offer, and a turn, which earns no grant, none of it', () => {
+      expect(isOfferedTo('person', 'project-member-add')).toBe(true)
+      expect(isOfferedTo('turn', 'project-member-add')).toBe(true)
+      expect(visibleVariants(inProduct, accessChange)).toEqual([])
+      expect(visibleVariants(inProduct, controlChange)).toEqual([])
+      expect(isOfferedTo('person', 'hold-release')).toBe(true)
+      expect(isOfferedTo('person', 'organization-zdr-set')).toBe(false)
+      expect(isOfferedTo('person', 'organization-llm-credential-list')).toBe(false)
     })
 
     it('refuses every sensitive act to a caller without the office’s opt-in, and a withheld one as if it did not exist', () => {
