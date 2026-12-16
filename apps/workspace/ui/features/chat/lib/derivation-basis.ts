@@ -15,6 +15,7 @@ import {
   allRows,
   isInterrupted,
   prefetchRounds,
+  recoveredFailures,
   withActionRounds,
   workRounds,
   type WorkRound,
@@ -340,9 +341,10 @@ const missingName = (t: Translator, action: StoredAction): string | null => {
 export function openPoints(
   t: Translator,
   rounds: readonly WorkRound[],
-  cards: readonly CitedDocument[] = []
+  cards: readonly CitedDocument[] = [],
+  recovered: ReadonlySet<string> = new Set()
 ): string[] {
-  const rows = rounds.flatMap(allRows)
+  const rows = rounds.flatMap(allRows).filter((row) => !recovered.has(row.id))
   const ordered = [
     ...rows.filter((row) => row.action.status === 'error'),
     ...rows.filter((row) => row.action.status === 'empty' || isInterrupted(row)),
@@ -369,7 +371,8 @@ export function derivationOverview(
     (round) => !prefetch.has(round.index)
   )
   const rows = work.flatMap(allRows)
-  const settled = rows.filter((row) => !row.running)
+  const recovered = recoveredFailures(steps)
+  const settled = rows.filter((row) => !row.running && !recovered.has(row.id))
   const only = rows.length === 1 && !rows[0].fold ? rows[0] : null
   return {
     steps: rounds.length,

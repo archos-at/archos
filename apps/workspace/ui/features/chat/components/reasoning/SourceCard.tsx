@@ -20,6 +20,8 @@ import { documentEdition, documentShortName } from '../../lib/document-names'
 import { documentLocation, documentLocationDetail, locusLabel } from '../../lib/derivation-basis'
 import { operationWording } from '../../lib/workspace-operations'
 
+const SHOWN_MARKERS = 3
+
 const SIGNAL_ICON: Record<SourceSignal, LucideIcon> = {
   law: Scale,
   project: FileText,
@@ -67,13 +69,14 @@ export const SourceCard: FC<{
   link?: CardLink
   brief?: boolean
   onSelect?: () => void
-}> = ({ document: doc, live = false, loci, link, brief = false, onSelect }) => {
+}> = ({ document: doc, live = false, loci, link, brief: folded = false, onSelect }) => {
   const t = useTranslations(chatCopy)
   const tabLabel = documentTabLabel(doc, t)
   const Icon = SIGNAL_ICON[KIND_TO_SIGNAL[doc.kind]]
   const used = isCited(doc)
   const numbers = citationNumbers(doc)
   const allRepeat = !!loci && loci.length > 0 && loci.every((locus) => locus.repeat)
+  const brief = folded || allRepeat
   const showAuthority = !!doc.authority && !labelNamesAuthority(tabLabel, doc.authority)
   const fileName = doc.fileName ?? doc.title
   const edition = documentEdition(fileName, doc.title)
@@ -81,7 +84,7 @@ export const SourceCard: FC<{
   const location = loci
     ? loci.flatMap((locus) => (locus.detail ? [locusLabel(t, locus.detail)] : [])).filter(Boolean).join(', ')
     : (documentLocation(t, doc) ?? '')
-  const locationDetail = loci ? undefined : documentLocationDetail(t, doc)
+  const locationDetail = loci ? location : documentLocationDetail(t, doc)
   const kind = showAuthority ? (
     <AuthorityTag authority={doc.authority} label={tabLabel} />
   ) : (
@@ -98,13 +101,20 @@ export const SourceCard: FC<{
       className={cn('absolute inset-0 cursor-pointer rounded-control outline-none', FOCUS_RING)}
     />
   )
+  const shown = numbers.slice(0, SHOWN_MARKERS)
   const markers = numbers.length > 0 && (
     <span
       data-source-card-markers=""
-      className="text-foreground relative z-10 ml-auto shrink-0 text-[15px] font-medium tabular-nums"
+      className={cn(
+        'text-foreground relative z-10 inline-flex shrink-0 items-center text-[15px] font-medium tabular-nums',
+        brief ? '-my-0.5 ml-auto' : 'mt-1.5 -ml-0.5'
+      )}
       onClick={(event) => event.stopPropagation()}
     >
-      <CitationMarkers numbers={numbers} />
+      <CitationMarkers numbers={shown} />
+      {numbers.length > shown.length && (
+        <span className="text-muted-foreground ml-1 text-xs">+{numbers.length - shown.length}</span>
+      )}
     </span>
   )
   const sheet = cn(
@@ -176,44 +186,25 @@ export const SourceCard: FC<{
         />
         {!brief && edition && <p className="text-muted-foreground text-[13px] leading-[19px]">{edition}</p>}
 
-        {!brief && (location || allRepeat || numbers.length > 0) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] leading-[19px]">
-            {location && (
-              <span
-                className="text-muted-foreground tabular-nums"
-                title={locationDetail}
-              >
-                {loci ? (
-                  <RoundLoci
-                    loci={loci}
-                    marked={!allRepeat}
-                    repeatLabel={t('thinking.node.roundDocRepeat')}
-                  />
-                ) : (
-                  location
-                )}
-              </span>
-            )}
-            {/* A round that only re-fetched what it already had states THAT:
-                the turn aggregate is identical on every repeat of the same
-                file, which made a re-read indistinguishable from a new fetch. */}
-            {allRepeat && (
-              <span className="text-muted-foreground italic">
-                {t('thinking.node.roundDocRepeat')}
-              </span>
-            )}
-            {/* Which markers in the answer this document carries — the link
-                between "what was read" and "what was used". */}
-            {/* The answer's own marker: it peeks the passage and opens the
-                document at its page, as the `[N]` in the prose does. Its press
-                stays its own: the card's tap links the rows of the calls, and
-                a press on the marker (or inside the peek and the viewer it
-                opens, which bubble through React's tree from their portals)
-                is not a tap on the card. */}
-            {markers}
-          </div>
+        {!brief && location && (
+          <p className="text-muted-foreground mt-1.5 line-clamp-1 text-[13px] leading-[19px] tabular-nums" title={locationDetail}>
+            {loci ? <RoundLoci loci={loci} marked repeatLabel={t('thinking.node.roundDocRepeat')} /> : location}
+          </p>
         )}
-        {brief && markers}
+        {/* A re-read says THAT, with its places on hover: the turn aggregate is
+            identical on every repeat of the same file, which made a re-read
+            indistinguishable from a new fetch. */}
+        {brief && allRepeat && (
+          <span
+            className="text-muted-foreground shrink-0 text-[13px] italic"
+            title={[t('thinking.node.roundDocRepeat'), location].filter(Boolean).join(': ')}
+          >
+            <span aria-hidden>{t('thinking.node.roundDocReread')}</span>
+            <span className="sr-only">{t('thinking.node.roundDocRepeat')}</span>
+          </span>
+        )}
+        {!brief && markers}
+        {brief && !allRepeat && markers}
         {/* "abgerufen, nicht zitiert" is a claim about the FINISHED answer, so
             it waits for the turn to land. Said to a screen reader; the dashed
             hairline says it to the eye. */}

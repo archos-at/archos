@@ -8,6 +8,7 @@ import {
   isLinked,
   operationStep,
   prefetchRounds,
+  recoveredFailures,
   withActionRounds,
   workKind,
   workRounds,
@@ -149,7 +150,7 @@ export function buildGraph(
   const degradations = live ? [] : answerDegradations(props.steps)
   const limitLines = limitations(cutoff, degradations, t)
   const basis = live ? null : basisLines(t, cards)
-  const open = live ? [] : openPoints(t, work, cards)
+  const open = live ? [] : openPoints(t, work, cards, recoveredFailures(props.steps))
   const B = 'thinking.node.basis.'
   const basisGroups: FindingsData['basis'] = basis
     ? [

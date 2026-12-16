@@ -1,12 +1,15 @@
 import type { Variants } from 'motion/react'
-import { motionBase, motionInstant, motionQuickExit } from '@/components/motion'
+import { motionInstant, motionQuickExit } from '@/components/motion'
+import { morphContentFrom, morphContentTo, morphContentTransition } from '@/components/motion/morph'
 
+/** Opening, the content comes into focus as the box grows (`useMorph`);
+ *  closing, it folds away. */
 export const contentVariants: Variants = {
-  hidden: { opacity: 0 },
+  hidden: morphContentFrom,
   shown: (reducedMotion: boolean) => ({
-    opacity: 1,
+    ...morphContentTo,
     height: 'auto',
-    transition: reducedMotion ? motionInstant : motionBase,
+    transition: reducedMotion ? motionInstant : morphContentTransition,
   }),
   leave: (reducedMotion: boolean) => ({
     opacity: 0,

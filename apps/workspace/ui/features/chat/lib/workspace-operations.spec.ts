@@ -72,7 +72,7 @@ describe('a workspace step says what it does', () => {
       kind: 'action',
       action: call('task-delegate', 'running'),
     }
-    expect(liveLine([running], tDe)).toBe('Legt eine Aufgabe an …')
+    expect(liveLine([running], tDe, '')).toBe('Legt eine Aufgabe an …')
   })
 
   test('a turn of one workspace step ends on what it did', () => {

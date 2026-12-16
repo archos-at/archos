@@ -325,3 +325,15 @@ export function operationStep(round: WorkRound): string | null {
   const [step] = steps
   return steps.size === 1 && step ? step : null
 }
+
+const callSubject = (action: StoredAction): string =>
+  `${action.verb}:${action.documentId ?? action.target ?? action.shelf ?? action.mount ?? action.query ?? ''}`
+
+/** Failed calls the turn made good: a call of the same kind on the same thing came back. */
+export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {
+  const calls = steps.filter((step) => step.scope !== 'deep' && step.action)
+  const done = new Set(calls.filter((step) => step.action?.status === 'ok').map((step) => callSubject(step.action!)))
+  return new Set(
+    calls.filter((step) => step.action?.status === 'error' && done.has(callSubject(step.action))).map((step) => step.id)
+  )
+}

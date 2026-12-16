@@ -1061,6 +1061,31 @@ provenance or error content is tween-only; and anything appearing more than
 about five times per screenful is tween-only, because a spring repeated thirty
 times stops being a physical cue and becomes texture.
 
+### A box that opens grows out of what it was (the morph)
+
+A disclosure whose closed form is a line, a pill or a chip opens the way the
+Dynamic Island does: the box grows out of that shape, and what stands below
+it moves down with it, so nothing appears in one frame and nothing jumps.
+`useMorph(boxRef, open, anchor)` in `ui/components/motion/morph.ts` is the one
+way to do it; the Herleitung uses it first.
+
+- The box's `clip-path` opens from the anchor's rect to the whole box, and
+  every element after it inside the nearest `data-morph-flow` container
+  starts where it stood and slides down by the box's growth. Both are WAAPI on
+  `clip-path` and `translate`: nothing is laid out per frame.
+- The curve is `motionDeliberateMove`, a tween. The travel is the box's
+  height, hundreds of pixels, past any spring's pixel budget (Springs), and
+  what such a box holds is often provenance, which is tween-only. The ease-in-out of
+  the move curve is what keeps the frames in between: on the entrance curve a
+  900px slide is mostly done in its first 80ms and reads as a jump.
+- What is uncovered comes into focus: `morphContentFrom` → `morphContentTo`
+  (opacity, a 6px blur to sharp, an 8px rise) on `morphContentTransition`. It
+  is Apple's blur-replace, a focus pull, not motion blur.
+- A box that measures itself after mounting (a graph) re-aims the morph from
+  where it stands on screen, so the content below never overshoots its place.
+- Closing is a plain fold on `motionQuickExit`; under reduced motion the box
+  stands open at once.
+
 ### Fixed choreography
 
 - **A keyboard-summoned overlay does not animate.** The ⌘K palette and the
@@ -1470,7 +1495,7 @@ More than one ambient loop on screen. `ease-linear`. `transition-all`.
 ## Domain-specific treatments
 
 - **LegalBasisCard** = the product's proof-of-work. Treat as a first-class quotation: a distinct but quiet card on the card ground, the law/Richtlinie + article/§ in a header row (§ refs in `font-mono`, the law's chip carrying the provenance signal), the cited excerpt as an actual blockquote set with the `Quote` atom (italic, readable measure, no rule down its edge), and a plain-language summary. It should read like an authoritative citation, not a chat bubble. This used to prescribe a law-tinted left accent (`border-l-2 border-l-source-law/40`) and a muted `border-l` on the excerpt; both went on 2026-10-27, when the owner said he prefers boxes without side stripes (see **Emphasis without a stripe**).
-- **Herleitung** (2026-12) — calm by default, whole on demand. From the send it is one line on the paper, the status icon, the live or settled sentence and a chevron that follows the words: it opens only when the reader taps it and stays open through the answer once they have, never by itself, so nothing folds above the answer the reader is on. Open, it is the desk (`bg-desk`) with no shadow: a spine runs under the header's status icon and carries one 20px node per beat, a „?“ ring for the question, a numbered ring per step and the Basis as the one filled node with a check (`SpineMark` in `flow-nodes.tsx`). The files and calculations a turn made are one more numbered step, never a section of their own ([agent-made-files-ux.md](agent-made-files-ux.md#in-der-herleitung)). Steps and the Basis are text beside their node, never cards: the documents are the only sheets, so the eye lands on the evidence. A settled step folds its calls to their gist (verb icons, „3 Aktionen · 1 ohne Ergebnis“, `roundGist` in `lib/work-list.ts`), its documents to one line each (glyph, name, markers; `brief` in `SourceCard.tsx`) and what it read but the answer did not cite to one muted line, and opens on a tap or when a citation in the answer points into it; „Alle Schritte aufklappen“ under the graph opens every step at once for the whole picture and folds them back (`reasoning-every-step` in `ReasoningFlow.tsx`); a live step shows its rows, and the profile switch „Technische Herleitung anzeigen“ opens every step. The reasoning is chunked the way people read a derivation: question, steps, basis, each with one sentence first and its detail one tap below (preview `/dev/derivation?variant=work`).
+- **Herleitung** (2026-12) — calm by default, whole on demand. From the send it is one line on the paper, the status icon, the live or settled sentence and a chevron that follows the words (while it works the sentence names the work, each phrase held at least 1.2 s, its box gliding to new words so they are uncovered, never drawn over what follows; a clock only past 15 s; [streaming-chat-answer.md](streaming-chat-answer.md#from-the-send-to-the-settle)): it opens only when the reader taps it and stays open through the answer once they have, never by itself, so nothing folds above the answer the reader is on. Open, it is the desk (`bg-desk`) with no shadow: a spine runs under the header's status icon and carries one 20px node per beat, a „?“ ring for the question, a numbered ring per step and the Basis as the one filled node with a check (`SpineMark` in `flow-nodes.tsx`). The files and calculations a turn made are one more numbered step, never a section of their own ([agent-made-files-ux.md](agent-made-files-ux.md#in-der-herleitung)). Steps and the Basis are text beside their node, never cards: the documents are the only sheets, so the eye lands on the evidence. A settled step folds its calls to their gist (verb icons, „3 Aktionen · 1 ohne Ergebnis“, `roundGist` in `lib/work-list.ts`), its documents to one line each (glyph, name, markers; `brief` in `SourceCard.tsx`) and what it read but the answer did not cite to one muted line, and opens on a tap or when a citation in the answer points into it; „Alle Schritte aufklappen“ under the graph opens every step at once for the whole picture and folds them back (`reasoning-every-step` in `ReasoningFlow.tsx`); a live step shows its rows, and the profile switch „Technische Herleitung anzeigen“ opens every step. The reasoning is chunked the way people read a derivation: question, steps, basis, each with one sentence first and its detail one tap below (preview `/dev/derivation?variant=work`).
 - **Citations/sources** — numbered, verifiable, hover-to-preview where possible; every citation chip carries its provenance signal (icon + label + color); source filenames in the file corpus should feel traceable.
 - **Knowledge gaps ("Lücke")** — missing knowledge is rendered honestly as a first-class source entry in the gray `--source-auto` family (gap icon + label + remediation hint), never hidden.
 - **Deep-research progress** — legible over noisy: a calm task checklist as the primary signal; thinking/tools/files are secondary tabs. Progress should feel like watching a competent analyst work, not a log stream.

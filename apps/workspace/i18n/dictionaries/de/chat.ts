@@ -305,7 +305,6 @@ export const chat: typeof en.chat = {
     wholeDocument: 'Gesamtes Dokument',
     openAtPage: 'An dieser Stelle öffnen',
     notOpenable: 'Zu dieser Quelle liegt in {productName} keine Datei vor.',
-    marker: 'Quelle {number}',
     sheetDescription: 'Die Fundstelle im Wortlaut und der Weg ins Dokument.',
     noInlineViewer:
       'Dieses Dateiformat lässt sich in {productName} nicht anzeigen. Sie können das Dokument herunterladen und in Ihrem Programm öffnen.',
@@ -1370,6 +1369,7 @@ export const chat: typeof en.chat = {
         },
         retrieval: {
           withQuery: 'Sucht {corpus} …',
+          query: 'Sucht nach „{query}“ …',
           plain: 'Sucht {corpus} …',
           clause: 'Liest {document}, Pkt.\u00A0{clause} …',
           page: 'Liest {document} …',
@@ -1701,6 +1701,7 @@ export const chat: typeof en.chat = {
       roundFold: 'Schritt {n} zuklappen',
       roundUnfold: 'Schritt {n} aufklappen',
       roundDocRepeat: 'bereits abgerufen',
+      roundDocReread: 'erneut',
       workspaceRead: 'Aus dem Arbeitsbereich gelesen',
       contextLabel: 'Kontext',
       sourcesTab: 'Quellen',

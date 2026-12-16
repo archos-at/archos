@@ -255,7 +255,7 @@ stopping a run is done from its block.
 Above the answer sits the *Herleitung*. Folded, it is one line: how many steps
 the turn took, how many sources the answer cites, and at most one warning, the
 worst there is. A cited source that says something else than the answer comes
-first („1 Aussage widerspricht der Quelle“), then „1 Abruf fehlgeschlagen“,
+first („1 Aussage widerspricht der Quelle“), then „1 Abruf fehlgeschlagen“ (a call ARCHOS made good by asking again counts for nothing there, and its row in the step still shows it),
 then „1 Punkt offen“; the glyph then turns into a warning triangle. Nothing
 else the check found reaches the header: a source that says nothing about a
 statement, or a statement of law without a citation, is named in the
@@ -267,7 +267,8 @@ never shows as a finding. An
 answer that cites nothing and ends by asking you something reads „Rückfrage“ on
 the right, with a question mark for its glyph; a cited answer that closes by
 inviting you to correct its assumption („Liegt das Projekt in einem anderen
-Bundesland?“) is a complete answer and keeps its check. Opened, it
+Bundesland?“) is a complete answer and keeps its check. Opening it grows the
+panel out of that line while the answer below glides down. Opened, it
 is the graph of how the turn got there: the question, each step with its calls,
 the sources each step returned, and a last card, „Grundlagen · Entwurf“.
 
@@ -287,8 +288,9 @@ an“, „Liest die Anmerkungen“), and a step of an operation the chat has no 
 says „Arbeitet im Arbeitsbereich“, never the operation's name. A step whose rows
 are all of one such kind is named for it („Schritt 2 · Anmerkungen“), and its card
 says what was done („Anmerkungen gelesen“). While the turn runs,
-the line at the top says the same: „Sucht in den Dokumenten …“, „Liest
-OIB-Richtlinie 2, Ausgabe Mai 2023 …“. A status is a shape and a word (a ring for no
+the line at the top says the same: „Sucht nach „Fluchtwege Gebäudeklasse 4“ …“,
+„Liest OIB-Richtlinie 2, Ausgabe Mai 2023 …“, each long enough to read, and a
+clock only when an answer takes longer than 15 seconds. A status is a shape and a word (a ring for no
 hit, a triangle for a failed call with what that means for the answer on a line
 under it, a quiet dot for a call still running, a hollow one and „abgebrochen“
 for a call the turn ended under); colour is kept for where a source comes from.
@@ -327,11 +329,14 @@ like any other.
 
 **Sources fan out under the step that found them.** Each card carries its kind
 (OIB-Richtlinie, Projektwissen …), the name, the edition when the title states
-one („Ausgabe Mai 2023“), the place („Pkt. 3.1.1“, „S. 7“) and the answer's
-marker („[1]“). What a step retrieved and the answer did not cite folds into one
+one („Ausgabe Mai 2023“), the places on one line („Pkt. 3.1.1“, „S. 7“; all
+of them on hover) and, last, the answer's markers: the first three and a count
+of the rest („1 2 3 +4“). What a step retrieved and the answer did not cite folds into one
 dashed card marked „Nicht zitiert“, „+2 abgerufen“; tapping it opens those cards. While
 the answer is still being written nothing is cited yet, so it reads „+2
-weitere“. „bereits abgerufen“ still marks a passage a step fetched again.
+weitere“. „bereits abgerufen“ still marks a passage a step fetched again; a
+step that only fetched again a document shown above is one line, its name and
+„erneut“, with the places on hover and the markers left on the card above.
 
 **Tap a row and its sources stay bright; tap a source and its row lights up.**
 Everything else steps back until you tap again. Rows and cards are real buttons,
@@ -348,7 +353,8 @@ made („noch nie an der Quelle geprüft“) or when the last one was („zuletz
 from an official source nobody curated says that too. The place is what a reader would write down, a point,
 a paragraph, a table, an annex, and the pages to open; a source card shows the same, and its hover lists
 each citation's page and the heading around it. „Belegt durch“ the cited project and office
-documents with theirs, and „Offen“ every call that failed or found nothing:
+documents with theirs, and „Offen“ every call that failed, unless ARCHOS made it good by asking
+again, or found nothing:
 „Nicht beurteilbar, weil die Suche in OIB-RL 2 nach „Brandabschnitt
 Tiefgarage“ keine Fundstelle ergab.“ It is the basis of a draft, never a proof.
 
@@ -467,7 +473,7 @@ against the Bodenfläche (OIB-RL 3 Pkt. 9.1.1 to 9.1.4). The card is headed
 
 Answers that already carry source data show a provenance block: structured citations from shallow/deep research (`origin` plus optional `file_name`/`page`/`number`, with `[KB]`/`[RIS]`/`[Web]` tokens and URL heuristics as fallback) and the laws named by `legal_basis` cards. Sources are tinted by origin (law / project / web) and always pair icon + label with the color; web and RIS sources link out. Answers without source data show no block — sources are never fabricated.
 
-**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. In the text a marker is a pill that says „Quelle 1“, 20px high in the source's colour; in the Herleitung's lists it carries the bare number. On a touch screen the nearest pill in the answer text takes a tap up to 13px above and below it, a 44px target or more that never reaches over its neighbour; in the Herleitung the bare number is itself 44px. Hovering a marker shows its preview; clicking it opens the source at the cited passage, as „An dieser Stelle öffnen“ in the preview does (a web source opens in a new tab). A source with nothing to open keeps its preview pinned instead, and on a touch screen a tap opens the preview as a sheet titled with the source's name; the number stays on the chip and the pill, where „Quelle 1“ binds the two. The preview is one quiet card: the source's kind in its colour, with a Fassung's chip at the end of that row, the title across the card's full width, one meta line (the page, and the Fassung when the quote is not from today's), then the passage itself on the card's one surface (`Quote variant="excerpt"`, upright, no tint of the source's colour), which scrolls inside its padding when it is long. Below it the ways on (open at the passage, download, the source's own page, its place in the Ablage) stand in ink, each with a „›“, and on the same row the two copies, link and citation, are two glyphs, each named by its tooltip and its accessible name; in the sheet a hairline sets this foot apart, and it stays on screen while a long passage scrolls above it. A region a source was read at, on a drawing, is drawn in the evidence ink of the plan's letters and the answer's crops; the source's colour stays with its origin. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
+**One row, not a row plus a written list.** A verified answer ends in a written sources section (`## Quellen` / `**References:**`, produced by the backend's citation verification). Its sources settle during the stream, so the chips are there before the answer ends. That section is *not* rendered a second time under the answer: it is lifted out of the answer body and folded into the chip row. The chip keeps its compact shape and gains the citation's `[N]`; everything else the written list said — the untruncated title, the cited page or host, and a copyable citation — sits **one click away**, in the chip's existing preview popover or document dialog. Each chip is also the anchor its inline `[N]` marker scrolls to. A marker is the source's number in a rounded box, 20px high in the source's colour, in the text as in the Herleitung; a screen reader hears „Quelle 1“ and the source's name. On a touch screen the nearest pill in the answer text takes a tap up to 13px above and below it, a 44px target or more that never reaches over its neighbour; out of running text, as on a source card, the box is itself 44px. Hovering a marker shows its preview; clicking it opens the source at the cited passage, as „An dieser Stelle öffnen“ in the preview does (a web source opens in a new tab). A source with nothing to open keeps its preview pinned instead, and on a touch screen a tap opens the preview as a sheet titled with the source's name; the number on the chip and on the marker binds the two. The preview is one quiet card: the source's kind in its colour, with a Fassung's chip at the end of that row, the title across the card's full width, one meta line (the page, and the Fassung when the quote is not from today's), then the passage itself on the card's one surface (`Quote variant="excerpt"`, upright, no tint of the source's colour), which scrolls inside its padding when it is long. Below it the ways on (open at the passage, download, the source's own page, its place in the Ablage) stand in ink, each with a „›“, and on the same row the two copies, link and citation, are two glyphs, each named by its tooltip and its accessible name; in the sheet a hairline sets this foot apart, and it stays on screen while a long passage scrolls above it. A region a source was read at, on a drawing, is drawn in the evidence ink of the plan's letters and the answer's crops; the source's colour stays with its origin. The `[N]` → source binding comes from the backend (`sources[].number`, resolved by `verify_citations`); when it is absent (legacy messages, deep-research SSE) the frontend falls back to matching on document identity, and an answer whose sources were never numbered simply shows no indices.
 
 ### Citing a source elsewhere
 
