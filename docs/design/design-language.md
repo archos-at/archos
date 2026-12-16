@@ -1312,8 +1312,8 @@ times stops being a physical cue and becomes texture.
   - Radix Collapsible, for an accordion the reader opened.
   - `useSlideBelow(listRef, clipRef?)` (`components/motion`): a list growing
     while the reader watches it, where the growth is not at its end (the
-    Herleitung's rows and the blocks under its graph, live and while the
-    panel folds). It measures the children's layout in the commit that moved
+    Herleitung's rows and the blocks under its graph, live and when the reader
+    opens a step). It measures the children's layout in the commit that moved
     them and plays the move as motion the browser does not count as a layout
     shift: what moved slides from where it stood by `translate`, and what grew
     or joined is revealed from its top by `clip-path`, both on
@@ -1334,7 +1334,7 @@ times stops being a physical cue and becomes texture.
   a new turn mounting). A block above the reading point never animates its
   height: it moves the text the reader is on. Anything else that must change
   size while visible **fades first, then changes height in one frame while
-  invisible** (a masthead gated out, the Herleitung's fold). Any other
+  invisible** (a masthead gated out). Any other
   `height` in a motion target carries an
   `eslint-disable-next-line grid/motion-vocabulary -- <why>` above the element.
 - **Disabled eases.** A control turning disabled or dimmed (`opacity-50`,
@@ -1400,18 +1400,18 @@ times stops being a physical cue and becomes texture.
   `--ease-cycle`, `motion-reduce:animate-none`, resting at full ink). It sits
   inside the text and takes no width
   ([streaming-chat-answer.md](streaming-chat-answer.md#the-reveal-is-paced-not-typed)).
-- **The live Herleitung moves only its frontier edges.** While a turn is
-  live, the connectors into the newest row march (`reasoning-flow-edge-live`
-  in `globals.css`, the dash React Flow's `animated` edge drew,
-  standing still under reduced motion); nothing else in the graph loops, and
-  a settled graph has no marching edge. The cost is accepted and bounded: one marching edge measured ~245 ms of main thread per second on a
-  4x throttled phone, so the flag is limited to the frontier edges and to live
-  turns (`renderedEdges` in `flow-inner.tsx`, preview
+- **The live Herleitung moves only its frontier segment.** While a turn is
+  live, the spine segment into the newest node marches (`reasoning-flow-edge-live`
+  in `globals.css`, standing still under reduced motion); nothing else in the
+  graph loops, and a settled graph has no marching segment. The cost is
+  accepted and bounded: one marching edge measured ~245 ms of main thread per
+  second on a 4x throttled phone, so the flag is limited to the frontier and
+  to live turns (`renderedEdges` in `flow-inner.tsx`, preview
   `/dev/derivation?variant=live`).
 - **The Herleitung is laid out before it is painted.** Its rows are CSS
   (`flow-inner.tsx`): each node stands in its row at the column its fan
   planned, so the graph has its height in the first frame, a stored one
-  included, and its connectors are drawn from the boxes the browser laid out
+  included, and its spine is drawn from the boxes the browser laid out
   in the same frame. Until 2026-11 React Flow placed the nodes once it had
   measured them, after the paint: the graph stood invisible at 160 px and then
   took its height (CLS 0.150 on a cold `/dev/chat-turn` at 390). What joins a
@@ -1426,9 +1426,9 @@ times stops being a physical cue and becomes texture.
   progress sweep, text shimmer, the caret breath) runs on `--motion-ambient`
   (or `-slow`) and `--ease-cycle`, and at most one of them is on screen at a
   time. The working chat turn is the one exception, on purpose: its
-  Herleitung header spins and shimmers, the graph's frontier connectors march
-  and a running step chip pulses, because people watch that panel to see the
-  agent work (2026-10). While the answer streams the label stops shimmering and
+  Herleitung header spins and shimmers, the spine's frontier segment marches
+  and a running step chip pulses, because people who open that panel watch it
+  to see the agent work (2026-10). While the answer streams the label stops shimmering and
   the caret is the text's one loop, pending citation pills muted and still;
   after the settle, none. At rest, only a skeleton. A spinner is a loop too: a state that repeats on rows (each attachment being scanned or filed) is a still glyph, and the one spinner is the surface's own line („Wird abgelegt …“). A stagger inside a loop belongs to its `@utility` and derives from
   the token (`animate-typing-dot` staggers its own siblings), never to an
@@ -1470,6 +1470,7 @@ More than one ambient loop on screen. `ease-linear`. `transition-all`.
 ## Domain-specific treatments
 
 - **LegalBasisCard** = the product's proof-of-work. Treat as a first-class quotation: a distinct but quiet card on the card ground, the law/Richtlinie + article/§ in a header row (§ refs in `font-mono`, the law's chip carrying the provenance signal), the cited excerpt as an actual blockquote set with the `Quote` atom (italic, readable measure, no rule down its edge), and a plain-language summary. It should read like an authoritative citation, not a chat bubble. This used to prescribe a law-tinted left accent (`border-l-2 border-l-source-law/40`) and a muted `border-l` on the excerpt; both went on 2026-10-27, when the owner said he prefers boxes without side stripes (see **Emphasis without a stripe**).
+- **Herleitung** (2026-12) — calm by default, whole on demand. From the send it is one line on the paper, the status icon, the live or settled sentence and a chevron that follows the words: it opens only when the reader taps it and stays open through the answer once they have, never by itself, so nothing folds above the answer the reader is on. Open, it is the desk (`bg-desk`) with no shadow: a spine runs under the header's status icon and carries one 20px node per beat, a „?“ ring for the question, a numbered ring per step and the Basis as the one filled node with a check (`SpineMark` in `flow-nodes.tsx`). The files and calculations a turn made are one more numbered step, never a section of their own ([agent-made-files-ux.md](agent-made-files-ux.md#in-der-herleitung)). Steps and the Basis are text beside their node, never cards: the documents are the only sheets, so the eye lands on the evidence. A settled step folds its calls to their gist (verb icons, „3 Aktionen · 1 ohne Ergebnis“, `roundGist` in `lib/work-list.ts`), its documents to one line each (glyph, name, markers; `brief` in `SourceCard.tsx`) and what it read but the answer did not cite to one muted line, and opens on a tap or when a citation in the answer points into it; „Alle Schritte aufklappen“ under the graph opens every step at once for the whole picture and folds them back (`reasoning-every-step` in `ReasoningFlow.tsx`); a live step shows its rows, and the profile switch „Technische Herleitung anzeigen“ opens every step. The reasoning is chunked the way people read a derivation: question, steps, basis, each with one sentence first and its detail one tap below (preview `/dev/derivation?variant=work`).
 - **Citations/sources** — numbered, verifiable, hover-to-preview where possible; every citation chip carries its provenance signal (icon + label + color); source filenames in the file corpus should feel traceable.
 - **Knowledge gaps ("Lücke")** — missing knowledge is rendered honestly as a first-class source entry in the gray `--source-auto` family (gap icon + label + remediation hint), never hidden.
 - **Deep-research progress** — legible over noisy: a calm task checklist as the primary signal; thinking/tools/files are secondary tabs. Progress should feel like watching a competent analyst work, not a log stream.

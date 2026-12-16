@@ -74,7 +74,7 @@ export default function DerivationRecordsPreviewPage() {
             <ChatThinking
               steps={steps}
               isThinking={false}
-              autoOpen
+              defaultOpen
               userQuestion={turn.question.content}
               answerConfidence={answer?.answerConfidence}
               citations={answer?.citations}
