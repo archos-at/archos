@@ -8,7 +8,7 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationM
 import { CORE_WORKFLOWS, type CoreWorkflowStep } from './core-workflows'
 import { searchOperations } from './discovery'
 import { guideText } from './door'
-import { isRouteExposedTo } from './exposure'
+import { isRouteOfferedTo } from './exposure'
 import { isMerged } from './operation'
 import { findVisibleBackendOperation, findVisibleOperation, isOnDoor, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -51,7 +51,7 @@ function offeredValue(step: CoreWorkflowStep): string | undefined {
   if (step.value !== undefined && step.value === op.defaultValue) return undefined
   const value = step.value ?? op.defaultValue
   if (value === undefined || !visibleVariants(flagged, op).includes(value)) return undefined
-  return isRouteExposedTo('external', `${op.name}#${value}`) ? `${op.name}#${value}` : undefined
+  return isRouteOfferedTo('person', `${op.name}#${value}`) ? `${op.name}#${value}` : undefined
 }
 
 describe('the core workflows an outside agent runs', () => {

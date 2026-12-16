@@ -344,7 +344,7 @@ describe('in a conversation that is the requester’s alone', () => {
 
     expect(recordWorkspaceHandOut).toHaveBeenCalled()
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toMatchObject({
-      audience: 'agent',
+      credential: 'turn',
       turn: { signed: signedTurn, projectId: 'proj_1' },
     })
   })
@@ -395,6 +395,7 @@ const READS_WITHOUT_PROJECT_CONTENT: Readonly<Record<string, string>> = {
   'organization-countries-get': 'the organization’s home country and the countries it is entitled to',
   'coverage-get': 'how far the platform’s base knowledge goes per entitled country, records that belong to no project',
   'skill-list': 'the organization’s skills',
+  'skill-search': 'the organization’s skills, which every member reads',
   'skill-invocable-list': 'the skills the person may invoke',
   'skill-category-list': 'the skill categories',
   'personal-memory-list':

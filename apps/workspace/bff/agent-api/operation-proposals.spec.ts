@@ -577,7 +577,7 @@ describe('applying an operation proposal', () => {
     catalog = [FOLDER_RENAME]
     const entries = EXPOSURE as Record<string, Exposure>
     const before = entries['folder-rename']
-    entries['folder-rename'] = { external: false, agent: false, platform: true }
+    entries['folder-rename'] = { platform: true }
     try {
       const hidden = await applyProposal(ACCEPTER, second.proposalId, new Request('https://example.test'))
       expect(hidden.status).toBe('failed')

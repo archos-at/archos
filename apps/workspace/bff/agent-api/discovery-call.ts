@@ -29,7 +29,6 @@ import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
 import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
-import { audienceOf } from './exposure'
 import {
   callDecision,
   findVisibleBackendOperation,
@@ -77,7 +76,7 @@ export async function runBackendOperation(
     const result = await callBackendOperation(op.name, input, principal.session, {
       projectId,
       kind: kindOf(door, sessionSource),
-      audience: audienceOf(principal),
+      credential: principal.credential,
       ...(turn ? { turn } : {}),
     })
     record(result.status)
@@ -95,7 +94,7 @@ export function nativeToolRefusal(name: string, tool: string): string {
 }
 
 export function pinnedToolRefusal(ctx: McpCallContext, name: string): CallToolResult | null {
-  if (audienceOf(ctx.principal) !== 'agent' || !isPinnedForAgent(name)) return null
+  if (ctx.principal.credential !== 'turn' || !isPinnedForAgent(name)) return null
   return problemFailure(nativeToolRefusal(name, pinnedToolName(name)), 404, 'UNKNOWN_OPERATION')
 }
 
@@ -201,7 +200,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       found.name,
     )
   }
-  const presented = audienceOf(ctx.principal) === 'agent'
+  const presented = ctx.principal.credential === 'turn'
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), presented)
 }
 
@@ -256,7 +255,7 @@ export async function executeOperation(
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
   try {
     const gate = readGateFor(ctx.principal)
-    const agentWrite = audienceOf(ctx.principal) === 'agent' && !annotationsOf(op).readOnlyHint
+    const agentWrite = ctx.principal.credential === 'turn' && !annotationsOf(op).readOnlyHint
     const refused = agentWrite ? await directWriteRefusal(ctx.principal, op, input) : await gate.beforeRead(op, input)
     if (refused) {
       record(403)

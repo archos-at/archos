@@ -256,7 +256,7 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 
@@ -274,7 +274,7 @@ describe('callBackendOperation', () => {
       await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: 'proj_turn' },
       })
 
@@ -290,7 +290,7 @@ describe('callBackendOperation', () => {
       const result = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
         projectId: PROJECT,
         kind: 'chat',
-        audience: 'agent',
+        credential: 'turn',
         turn: { signed, projectId: PROJECT },
       })
 

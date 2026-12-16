@@ -313,6 +313,7 @@ export const mailOperations = [
     summary: 'Stop following an email thread',
     description: 'Ends your follow of the thread; with `userId`, another person’s (needs project:manage).',
     method: 'DELETE',
+    personDecides: true,
     path: '/api/projects/[id]/mail-threads/[threadId]/follow',
     params: threadParams,
     query: mailThreadUnfollowQuerySchema,

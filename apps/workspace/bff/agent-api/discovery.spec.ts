@@ -602,7 +602,7 @@ describe('the Python agent’s read tools', () => {
     for (const [caller, kind] of [[person, 'external'], [script, 'external']] as const) {
       vi.mocked(callBackendOperation).mockClear()
       await callOperationTool(ctx(caller), { name: 'knowledge-search', input: { projectId: PROJECT, query: 'Stellplätze' } })
-      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({ projectId: PROJECT, kind, audience: 'external' })
+      expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3], caller.actor + String(caller.clientId)).toEqual({ projectId: PROJECT, kind, credential: 'person' })
     }
   })
 
@@ -616,7 +616,7 @@ describe('the Python agent’s read tools', () => {
       'knowledge-search',
       { projectId: PROJECT, query: 'Stellplätze' },
       session,
-      { projectId: PROJECT, kind: 'external', audience: 'external' },
+      { projectId: PROJECT, kind: 'external', credential: 'person' },
     )
     expect(callOperation).not.toHaveBeenCalled()
     expect(result.structuredContent).toEqual({ result: 'a passage' })
@@ -638,7 +638,7 @@ describe('the Python agent’s read tools', () => {
     expect(vi.mocked(callBackendOperation).mock.calls[0]?.[3]).toEqual({
       projectId: PROJECT,
       kind: 'chat',
-      audience: 'agent',
+      credential: 'turn',
       turn: { signed: signedTurn, projectId: PROJECT },
     })
   })

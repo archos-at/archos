@@ -12,14 +12,15 @@ import { AGENT_ASK_OPERATIONS } from '@/lib/agent-asks/ask-wire'
 import { PROPOSAL_DECISION_OPERATIONS } from '@/lib/proposals/operation-applier'
 import { BACKEND_OPERATIONS, AGENT_TOOL_FOR } from './backend-operations'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, variantOfRoute } from './catalog'
-import { exposureOf } from './exposure'
+import { agentWritesOf, exposureOf, isRouteOfferedTo, rowOfferedTo } from './exposure'
 import { EXPOSURE, type Exposure, WITHHELD_CATEGORIES } from './exposure.config'
 import { variantKey } from './variants'
 import { APP_TOOLS } from './catalog/app-views'
 import { type AgentOperation, type Sensitivity, annotationsOf, isMerged, routesOf } from './operation'
-import { maySeeSensitive, SENSITIVE_SCOPE, visibleOperations } from './policy'
+import { callDecision, maySeeSensitive, SENSITIVE_SCOPE, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
-import { externalOnly, HELD_MAIL, SENSITIVE } from './exposure-presets'
+import { HELD_MAIL, OFFERED, SENSITIVE } from './exposure-presets'
+import { mailThreadChange } from './catalog/mail-operations'
 
 const IN_PRODUCT_ACTOR = 'piloti' as const
 
@@ -29,7 +30,8 @@ const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure
 const variantKeys = MERGED_OPERATIONS.flatMap((op) => Object.keys(op.variants).map((value) => variantKey(op.name, value)))
-const plainlyOffered = (exposure: Exposure): boolean => exposure.external && exposure.agent === true
+const plainlyOffered = (exposure: Exposure): boolean =>
+  exposure.needs === undefined && exposure.shortcut === undefined && exposure.office !== false && exposure.platform !== true
 
 describe('the exposure config', () => {
   it('has an entry for every operation, the read tools and the app-only tools, and for nothing else (no silent default)', () => {
@@ -48,9 +50,10 @@ describe('the exposure config', () => {
       if (!exposure.withheld) continue
       expect(WITHHELD_CATEGORIES, name).toContain(exposure.withheld.category)
       expect(exposure.withheld.reason.length, name).toBeGreaterThan(30)
-      expect({ external: exposure.external, agent: exposure.agent, platform: exposure.platform }, name).toEqual({
-        external: false,
-        agent: false,
+      expect({ office: exposure.office, needs: exposure.needs, shortcut: exposure.shortcut, platform: exposure.platform }, name).toEqual({
+        office: undefined,
+        needs: undefined,
+        shortcut: undefined,
         platform: undefined,
       })
     }
@@ -69,15 +72,23 @@ describe('the exposure config', () => {
       const exposure = entry(op.name)
       if (exposure.withheld) continue
       expect(exposure.platform === true, op.name).toBe(op.domain === 'platform')
-      if (op.domain === 'platform') expect([exposure.external, exposure.agent], op.name).toEqual([false, false])
+      if (op.domain === 'platform') expect([exposure.office, exposure.needs, exposure.shortcut], op.name).toEqual([undefined, undefined, undefined])
     }
     for (const op of BACKEND_OPERATIONS) expect(entry(op.name).platform, op.name).toBeUndefined()
   })
 
-  it('never offers the in-product agent what it may not propose: a sensitive operation, an ask, a decision on a proposal', () => {
-    for (const op of AGENT_OPERATIONS) {
-      if (op.sensitivity && !entry(op.name).withheld) expect(entry(op.name).agent, op.name).toBe(false)
+  it('never offers a turn what it may not propose: a sensitive operation, an ask, a decision on a proposal', () => {
+    const session = { userId: 'user_1', organizationId: 'org_1', role: 'admin', permissions: [] } as unknown as AgentPrincipal['session']
+    const turn: AgentPrincipal = { actor: IN_PRODUCT_ACTOR, credential: 'turn', session, clientId: null, scopes: [SENSITIVE_SCOPE] }
+    const seen = new Set(visibleOperations(turn).map((op) => op.name))
+    for (const op of MERGED_OPERATIONS) {
+      if (!seen.has(op.name)) continue
+      for (const value of visibleVariants(turn, op)) {
+        const routes = routesOf((op.variants as Record<string, Parameters<typeof routesOf>[0]>)[value] as Parameters<typeof routesOf>[0])
+        expect(routes.filter((route) => route.sensitivity).map((route) => route.name), `${op.name} ${value}`).toEqual([])
+      }
     }
+    for (const op of AGENT_OPERATIONS) if (op.sensitivity && seen.has(op.name)) throw new Error(`${op.name} is sensitive`)
     for (const op of MERGED_OPERATIONS) {
       for (const [value, routes] of Object.entries(op.variants)) {
         expect(routesOf(routes).map((route) => entry(route.name)), variantKey(op.name, value)).toEqual(
@@ -86,7 +97,7 @@ describe('the exposure config', () => {
       }
     }
     for (const name of [...AGENT_ASK_OPERATIONS, ...PROPOSAL_DECISION_OPERATIONS]) {
-      expect(entry(name).agent, name).toBe(false)
+      expect(entry(name).needs?.turn, name).toBe('never')
     }
   })
 
@@ -99,17 +110,19 @@ describe('the exposure config', () => {
     }
   })
 
-  it('never lets the agent make or end a standing decision to follow a mail thread (D31)', () => {
+  it('lets no agent make a standing decision to follow a mail thread, and ends one only on the person’s yes (D31)', () => {
     const follow = AGENT_OPERATIONS.find((op) => op.name === 'mail-thread-follow')
     expect(follow?.sensitivity).toBe('control')
     expect(entry('mail-thread-follow')).toMatchObject(SENSITIVE)
-    expect(entry('mail-thread-unfollow')).toEqual(externalOnly(entry('mail-thread-unfollow').reason ?? ''))
+    expect(entry('mail-thread-unfollow')).toEqual(OFFERED)
+    const unfollow = AGENT_OPERATIONS.find((op) => op.name === 'mail-thread-unfollow') as AgentOperation
+    expect(unfollow.personDecides).toBe(true)
     const session = { userId: 'user_1', organizationId: 'org_1', role: 'admin', permissions: [] } as unknown as AgentPrincipal['session']
     const inProduct: AgentPrincipal = { actor: IN_PRODUCT_ACTOR, credential: 'turn', session, clientId: null, scopes: [SENSITIVE_SCOPE] }
     const names = visibleOperations(inProduct).map((op) => op.name)
-    expect(names).not.toContain('mail-thread-follow')
     expect(names).not.toContain('control-change')
-    expect(names).not.toContain('mail-thread-unfollow')
+    expect(visibleVariants(inProduct, mailThreadChange)).toContain('unfollow')
+    expect(callDecision(inProduct, unfollow)).toBe('propose')
     expect(maySeeSensitive(inProduct, 'control')).toBe(false)
     const outside = (sensitiveGrant: Sensitivity[]): AgentPrincipal => ({
       actor: 'external_agent',
@@ -132,9 +145,9 @@ describe('the exposure config', () => {
   it('offers an app-only tool to a view and to no model, and names only operations on the door (ADR-0142)', () => {
     const operations = new Set(AGENT_OPERATIONS.map((op) => op.name))
     for (const tool of APP_TOOLS) {
-      expect(entry(tool.name), tool.name).toMatchObject({ external: false, agent: false, app: true })
+      expect(entry(tool.name), tool.name).toMatchObject({ office: false, app: true })
       expect(operations.has(tool.name), `${tool.name} must not be an operation name`).toBe(false)
-      expect(entry(tool.operation).external, `${tool.operation} must be on the office door`).toBe(true)
+      expect(isRouteOfferedTo('person', tool.operation), `${tool.operation} must be on the office door`).toBe(true)
     }
     for (const [name, exposure] of Object.entries(entries)) {
       if (exposure.app) expect(APP_TOOLS.map((tool) => tool.name), name).toContain(name)
@@ -143,10 +156,10 @@ describe('the exposure config', () => {
 
   it('names a native tool by its bound name or an operation by its own, and gives each read tool its own', () => {
     for (const [name, exposure] of Object.entries(entries)) {
-      if (typeof exposure.agent === 'string' && exposure.agent !== 'tool') expect(exposure.agent, name).toMatch(NATIVE)
+      if (exposure.shortcut && exposure.shortcut !== 'tool') expect(exposure.shortcut, name).toMatch(NATIVE)
     }
     for (const op of BACKEND_OPERATIONS) {
-      expect(entry(op.name).agent, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
+      expect(entry(op.name).shortcut, op.name).toBe(`native:${AGENT_TOOL_FOR[op.tool] ?? op.tool}`)
     }
   })
 
@@ -160,17 +173,46 @@ describe('the exposure config', () => {
       const op = operations.get(name)
       expect(op, `${name}: agentWrites is for a catalog write`).toBeDefined()
       expect(annotationsOf(op as AgentOperation).readOnlyHint, `${name}: a read runs anyway`).toBe(false)
-      expect(exposure.agent, `${name}: the agent is not offered it`).not.toBe(false)
+      expect(rowOfferedTo('turn', exposure), `${name}: no turn is offered it`).toBe(true)
       if (exposure.agentWrites === 'direct') expect((exposure.reason ?? '').length, `${name}: say why it runs directly`).toBeGreaterThan(30)
     }
   })
 
   it('serves a named tool to the agent only for an operation on its door, never a sensitive one', () => {
     for (const op of AGENT_OPERATIONS) {
-      if (entry(op.name).agent !== 'tool') continue
+      if (entry(op.name).shortcut !== 'tool') continue
       expect(entry(op.name).withheld, op.name).toBeUndefined()
       expect(op.sensitivity, op.name).toBeUndefined()
     }
+  })
+
+  it('states confirming on the operation, never as a direct write: what the person decides a turn proposes on a card', () => {
+    for (const op of AGENT_OPERATIONS) {
+      if (!op.personDecides && !op.requiresPersonConfirmation && !op.sensitivity) continue
+      expect(agentWritesOf(op.name), op.name).toBe('propose')
+    }
+  })
+
+  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a superseded route', () => {
+    const needs = Object.entries(entries).filter(([, exposure]) => exposure.needs?.turn).map(([name, exposure]) => `${name} ${exposure.needs?.turn}`)
+    expect(needs.sort()).toEqual(
+      [
+        'agent-ask#ask never',
+        'agent-ask#cancel never',
+        'agent-ask-get never',
+        'memory-change#organization-create only',
+        'memory-change#project-create only',
+        'personal-memory-change#create only',
+        'project-get#intake-needs only',
+        'project-intake-change#reading-record only',
+        'project-intake-change#reading-withdraw only',
+        'proposal-change#apply never',
+        'proposal-change#create only',
+        'proposal-change#dismiss never',
+        'proposal-change#undo-change never',
+        'review-change#respond never',
+      ].sort(),
+    )
   })
 
   it('is what tests/fixtures/exposure.json says (`task generate` rewrites it)', () => {
@@ -188,8 +230,9 @@ function render(): string {
         kind,
         domain,
         sensitivity,
-        external: exposure.external,
-        agent: exposure.agent,
+        external: rowOfferedTo('person', exposure),
+        agent: sensitivity ? false : (exposure.shortcut ?? rowOfferedTo('turn', exposure)),
+        ...(exposure.needs?.turn ? { turn: exposure.needs.turn } : {}),
         agentWrites: exposure.agentWrites ?? null,
         platform: exposure.platform === true,
         withheld: exposure.withheld ?? null,
@@ -214,9 +257,12 @@ function render(): string {
   const fixture = {
     comment:
       'Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts ' +
-      '(`task generate`). `agent` is true, false, "tool" (served to the in-product agent as a named tool, pinned_tools.json) or ' +
-      '"native:<tool>" (the in-product agent uses that tool; the door hides the operation from it). `agentWrites` is how a write by ' +
-      'the in-product agent runs: "direct", or null for a proposal. ' +
+      '(`task generate`). `external` is whether a person’s token is offered it, `agent` whether a turn is (a turn holds no ' +
+      'sensitivity grant): true, false, "tool" ' +
+      '(served to our agent as a named tool, pinned_tools.json) or "native:<tool>" (our agent’s client uses that tool; the door ' +
+      'hides the operation from a turn). `turn` is the row’s need, where it has one: "only" a turn, or "never" a turn. ' +
+      'Sensitivity and the person’s yes are properties of the operation, read against the call for every client. ' +
+      '`agentWrites` is how a turn’s write runs: "direct", or null for a proposal. ' +
       '`appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is ' +
       'one value of a merged operation (`folder-change#create`), keyed `<operation>#<value>`; `routes` are the catalog ' +
       'operations it runs, one per shelf where it has one.',

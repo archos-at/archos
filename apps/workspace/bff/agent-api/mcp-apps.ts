@@ -13,7 +13,7 @@ import { executeOperation, fromOperationResult } from './discovery'
 import { RESOURCE_ICONS } from './icons'
 import type { OperationInput } from './dispatch'
 import { offersAppViews } from './app-host'
-import { audienceOf, isAppToolFor, isOnDoor } from './exposure'
+import { isAppToolFor, isOnDoor } from './exposure'
 import type { AgentOperation } from './operation'
 import type { McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -87,7 +87,7 @@ function inputOf(tool: AppTool, args: Record<string, unknown>): OperationInput {
 
 export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unknown): Promise<CallToolResult> {
   const op: AgentOperation | undefined = findOperation(tool.operation)
-  if (!op || !isOnDoor(op.name) || !offersAppViews(ctx) || !isAppToolFor(audienceOf(ctx.principal), tool.name)) return notOffered(tool)
+  if (!op || !isOnDoor(op.name) || !offersAppViews(ctx) || !isAppToolFor(ctx.principal.credential, tool.name)) return notOffered(tool)
   const parsed = tool.input.safeParse(args ?? {})
   if (!parsed.success) {
     const text = `${tool.name}: ${parsed.error.issues[0]?.message ?? 'invalid input'}`
@@ -105,9 +105,9 @@ export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unkno
 }
 
 function registerAppTools(server: McpServer, ctx: McpCallContext): void {
-  const audience = audienceOf(ctx.principal)
+  const credential = ctx.principal.credential
   for (const tool of APP_TOOLS) {
-    if (!isAppToolFor(audience, tool.name)) continue
+    if (!isAppToolFor(credential, tool.name)) continue
     registerAppTool(
       server,
       tool.name,
