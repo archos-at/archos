@@ -1928,6 +1928,10 @@
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
   {
+    "en": "An agent connected to {productName} can no longer accept or dismiss a proposal on its own. Its client now has to ask you first; a client that cannot ask is told that you decide it in {productName} yourself, and nothing changes.",
+    "de": "Ein mit {productName} verbundener Agent kann einen Vorschlag nicht mehr selbst annehmen oder ablehnen. Sein Client muss Sie jetzt zuerst fragen; kann er das nicht, wird ihm mitgeteilt, dass Sie selbst in {productName} entscheiden und nichts geändert wird."
+  },
+  {
     "en": "An agent that lists a project's members now gets the people who hold a role, with the id it needs to remove one, and long memory lists come in pages.",
     "de": "Ein Agent, der die Mitglieder eines Projekts auflistet, erhält jetzt Personen mit einer Rolle samt der zum Entfernen benötigten ID; lange Listen aus dem Langzeitgedächtnis werden seitenweise ausgegeben."
   },
