@@ -4,7 +4,7 @@
 import * as api from '@opentelemetry/api'
 import * as sdk from '@opentelemetry/sdk-trace'
 import { describe, expect, it } from 'vitest'
-import { buildTracerProvider, requestSampler, shouldRecordRequest } from './otel-traces.js'
+import { buildTracerProvider, redactSecretQuery, requestSampler, shouldRecordRequest } from './otel-traces.js'
 
 describe('shouldRecordRequest', () => {
   it.each(['/api/projects', '/api/projects/42?include=members', '/projects/42', '/', '/api/healthcheck-report'])(
@@ -68,6 +68,40 @@ describe('buildTracerProvider', () => {
     }
     await provider.forceFlush()
     expect(exporter.getFinishedSpans().map((s) => s.name).sort()).toEqual(['GET /api/projects', 'fetch POST'])
+    await provider.shutdown()
+  })
+})
+
+describe('redactSecretQuery', () => {
+  it('replaces an upload link token wherever it stands in the query', () => {
+    expect(redactSecretQuery('/api/documents/upload-links/6f1c?token=eyJ.abc')).toBe('/api/documents/upload-links/6f1c?token=REDACTED')
+    expect(redactSecretQuery('https://app.example/x?a=1&token=eyJ.abc&b=2')).toBe('https://app.example/x?a=1&token=REDACTED&b=2')
+    expect(redactSecretQuery('token=eyJ.abc')).toBe('token=REDACTED')
+  })
+
+  it('leaves a URL without one, and a parameter that only ends in token, as it is', () => {
+    expect(redactSecretQuery('/api/projects/42?include=members')).toBe('/api/projects/42?include=members')
+    expect(redactSecretQuery('/x?csrftoken=1')).toBe('/x?csrftoken=1')
+    expect(redactSecretQuery(undefined)).toBe(undefined)
+  })
+})
+
+describe('the exported spans', () => {
+  it('carry no upload link token in their URL attributes', async () => {
+    const exporter = new sdk.InMemorySpanExporter()
+    const provider = buildTracerProvider(sdk, api, { exporter })
+    const target = '/api/documents/upload-links/6f1c?token=eyJwYXlsb2FkIn0.c2lnbmF0dXJl'
+    provider
+      .getTracer('next.js')
+      .startSpan('PUT /api/documents/upload-links/[id]', {
+        attributes: { 'http.target': target, 'http.url': `https://app.example${target}` },
+      })
+      .end()
+    await provider.forceFlush()
+    const [span] = exporter.getFinishedSpans()
+    expect(span.attributes['http.target']).toBe('/api/documents/upload-links/6f1c?token=REDACTED')
+    expect(span.attributes['http.url']).toBe('https://app.example/api/documents/upload-links/6f1c?token=REDACTED')
+    expect(JSON.stringify(span.attributes)).not.toContain('c2lnbmF0dXJl')
     await provider.shutdown()
   })
 })

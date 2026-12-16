@@ -19,6 +19,44 @@ export const GATEWAY_CLASS = objectName("gatewayClass");
 
 export const ENVOY_GATEWAY_CHART_VERSION = "1.10.0";
 
+export const EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY: Record<string, string> = {
+  start_time: "%START_TIME%",
+  method: "%REQ(:METHOD)%",
+  "x-envoy-origin-path": "%REQ_WITHOUT_QUERY(X-ENVOY-ORIGINAL-PATH?:PATH)%",
+  protocol: "%PROTOCOL%",
+  response_code: "%RESPONSE_CODE%",
+  response_flags: "%RESPONSE_FLAGS%",
+  response_code_details: "%RESPONSE_CODE_DETAILS%",
+  connection_termination_details: "%CONNECTION_TERMINATION_DETAILS%",
+  upstream_transport_failure_reason: "%UPSTREAM_TRANSPORT_FAILURE_REASON%",
+  bytes_received: "%BYTES_RECEIVED%",
+  bytes_sent: "%BYTES_SENT%",
+  duration: "%DURATION%",
+  "x-envoy-upstream-service-time": "%RESP(X-ENVOY-UPSTREAM-SERVICE-TIME)%",
+  "x-forwarded-for": "%REQ(X-FORWARDED-FOR)%",
+  "user-agent": "%REQ(USER-AGENT)%",
+  "x-request-id": "%REQ(X-REQUEST-ID)%",
+  ":authority": "%REQ(:AUTHORITY)%",
+  upstream_host: "%UPSTREAM_HOST%",
+  upstream_cluster: "%UPSTREAM_CLUSTER%",
+  upstream_local_address: "%UPSTREAM_LOCAL_ADDRESS%",
+  downstream_local_address: "%DOWNSTREAM_LOCAL_ADDRESS%",
+  downstream_remote_address: "%DOWNSTREAM_REMOTE_ADDRESS%",
+  requested_server_name: "%REQUESTED_SERVER_NAME%",
+  route_name: "%ROUTE_NAME%",
+};
+
+export const EDGE_TELEMETRY: NonNullable<IEnvoyProxySpec["telemetry"]> = {
+  accessLog: {
+    settings: [
+      {
+        format: { type: "JSON", json: EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY },
+        sinks: [{ type: "File", file: { path: "/dev/stdout" } }],
+      },
+    ],
+  },
+};
+
 export function installGatewayController(
   cfg: DeployConfig,
   provider: k8s.Provider,
@@ -151,6 +189,7 @@ export function installGatewayResources(
       },
     },
     shutdown: EDGE_SHUTDOWN,
+    telemetry: EDGE_TELEMETRY,
   };
   const envoyProxyConfig = new k8s.apiextensions.CustomResource(
     logicalName("grid-envoy-proxy-config"),
