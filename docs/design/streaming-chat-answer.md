@@ -745,13 +745,14 @@ after the chevron, so its arrival moves nothing.
 
 **The line glides when its words change.** The label and the wide panel's
 summary each sit in a `WidthGlide` box (`chat-thinking/width-glide.tsx`) that
-opens or closes to its new width on `motionMove`: the new words are uncovered
-as the box widens, never drawn over the summary beside them, and the parts
-after it (the summary, the ending word, the chevron, the clock) ride along in
-the flow. A leaving summary, lifted out by `popLayout`, is carried to where
-the line now ends (`data-rides-glide`). Without the glide the summary jumped
-sideways in one frame at every new phrase; moved by a `translate` from its old
-place, it slid under the longer phrase for a few frames. Under reduced motion
+takes its new width in one pass and, on `motionMove`, uncovers the new words
+with a `clip-path` (or covers the old ones) while the parts after it (the
+summary, the ending word, the chevron, the clock) slide from where they stood
+by `translate`; two glides at once add up (`composite: 'add'`). Nothing
+animates a width (design-language.md, Binding constraints). Without the glide
+the summary jumped sideways in one frame at every new phrase; moved by a
+`translate` alone, with no clip on the words, it slid under the longer phrase
+for a few frames. Under reduced motion
 nothing glides. The screen reader hears the phase, never the per-step phrase,
 at most once every 3 s. The header's icon slot holds a spinner while the turn
 works.

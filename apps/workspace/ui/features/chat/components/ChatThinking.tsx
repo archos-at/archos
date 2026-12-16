@@ -403,7 +403,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   phrases at one origin read as one word („Fertigtung"). Its box
                   opens to the new width. Keyed by the WORDS: a new count rolls
                   only the digits (`RollingCount`). */}
-              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-clip">
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
@@ -457,13 +457,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   is 28rem wide: at 390 px the label read „Such…" (Herleitung
                   audit, 2026-09). From the answer's first word the label IS the
                   summary, and this slot stays empty. */}
-              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-clip empty:hidden @md:block">
+              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {shimmer && (
                     <motion.span
                       key={`summary:${summaryLabel}`}
                       data-derivation-summary
-                      data-rides-glide
                       className="block text-xs whitespace-nowrap text-muted-foreground"
                       {...swap}
                     >
