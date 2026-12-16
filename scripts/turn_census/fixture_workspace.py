@@ -120,7 +120,14 @@ def _contains(words: list[str], word: str) -> bool:
 
 
 def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
-    return _words(op["name"]), _words(op["summary"]), _words(op["description"])
+    variants = list(op.get("variants", {}).values())
+    routes = [name for variant in variants for name in variant["routes"].values()]
+    name = " ".join([op["name"], *routes])
+    summary = ". ".join([op["summary"], *(variant["summary"] for variant in variants)])
+    description = " ".join(
+        [op["description"], *(json.loads(variant["describe"])["description"] for variant in variants)]
+    )
+    return _words(name), _words(summary), _words(description)
 
 
 def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -> Any:
@@ -189,6 +196,18 @@ def _missing(schema: dict[str, Any], value: Any, where: str) -> list[str]:
     return gaps
 
 
+def _domains(op: dict[str, Any]) -> set[str]:
+    return {op["domain"], *(name for variant in op.get("variants", {}).values() for name in variant["domains"])}
+
+
+def _destructive_when(op: dict[str, Any]) -> dict[str, str]:
+    values = op.get("variants", {})
+    destructive = [value for value, variant in values.items() if variant["destructive"]]
+    if not destructive or len(destructive) == len(values):
+        return {}
+    return {"destructiveWhen": f"{op['discriminator']}: {', '.join(destructive)}"}
+
+
 def _value_refusal(op: dict[str, Any]) -> str:
     values = ", ".join(op["variants"])
     return (
@@ -220,10 +239,11 @@ class FixtureWorkspace:
                 "domain": op["domain"],
                 "readOnly": op["readOnly"],
                 "destructive": op["destructive"],
+                **_destructive_when(op),
                 "score": score(op),
             }
             for op in searched
-            if not domain or op["domain"] == domain
+            if not domain or domain in _domains(op)
         ]
         return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: hit["score"], reverse=True)
 

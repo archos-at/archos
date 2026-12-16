@@ -28,10 +28,11 @@ export const crossProjectOperations = [
   {
     name: 'cross-project-projects',
     domain: 'projects',
-    summary: 'List the office’s other projects',
+    summary: 'List the office’s other and reference projects',
     description:
-      'Lists the office’s other projects with status, period, federal state, rule edition and address; `query` finds one by ' +
-      'name or address, and the project asked from is marked `current`. ' +
+      'Lists the office’s other projects, closed reference projects above all, with status, period, federal state, rule ' +
+      'edition and address; `query` finds one by name or address, and the project asked from is marked `current`. Its ids ' +
+      'feed project-get `view: brief`. ' +
       REACH,
     method: 'POST',
     path: '/api/cross-project/projects',
@@ -46,7 +47,8 @@ export const crossProjectOperations = [
     domain: 'projects',
     summary: 'Read another project’s key facts',
     description:
-      'Reads one other project’s confirmed key facts and summary; not found outside the reach. ' +
+      'Reads one other project’s confirmed key facts and summary, by `projectId` from project-list `list: other-projects`; ' +
+      'not found outside the reach. ' +
       REACH,
     method: 'POST',
     path: '/api/cross-project/brief',

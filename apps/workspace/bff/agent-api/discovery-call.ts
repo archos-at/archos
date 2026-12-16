@@ -27,6 +27,7 @@ import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
 import { findMergedOperation, variantOfRoute } from './catalog'
 import { proposeOperation } from './operation-proposals'
+import { type InputGuide, whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
 import { audienceOf } from './exposure'
 import {
@@ -119,7 +120,7 @@ export async function readOperationBody(
   given: OperationInput,
 ): Promise<{ body: unknown } | { refusal: string }> {
   const found = findVisibleOperation(ctx.principal, name)
-  const routed = found ? visibleRoute(ctx.principal, found, given) : undefined
+  const routed = found ? visibleRoute(ctx.principal, found, given, inputGuideOf(ctx)) : undefined
   if (routed && 'refusal' in routed) return { refusal: routed.refusal }
   const op = routed?.op
   const input = routed?.input ?? {}
@@ -151,7 +152,7 @@ export async function readOperationBody(
   } catch (error) {
     if (error instanceof OperationInputError) {
       record(400)
-      return { refusal: inputRefusal(op, error) }
+      return { refusal: inputRefusal(op, error, inputGuideOf(ctx)) }
     }
     if (error instanceof ApiError) {
       record(error.status)
@@ -173,7 +174,7 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal
   }
-  const routed = visibleRoute(ctx.principal, found, given)
+  const routed = visibleRoute(ctx.principal, found, given, inputGuideOf(ctx))
   if ('refusal' in routed) {
     const status = routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
     recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt })
@@ -227,7 +228,7 @@ async function proposeCall(
       },
     }
   } catch (error) {
-    return operationFailure(op, error, record)
+    return operationFailure(op, error, record, inputGuideOf(ctx))
   }
 }
 
@@ -272,18 +273,18 @@ export async function executeOperation(
     }
     return { result }
   } catch (error) {
-    return failureOf(op, error, record)
+    return failureOf(op, error, record, inputGuideOf(ctx))
   }
 }
 
-function operationFailure(op: AgentOperation, error: unknown, record: (status: number) => void): CallToolResult {
-  return failureOf(op, error, record).refusal
+function operationFailure(op: AgentOperation, error: unknown, record: (status: number) => void, guide: InputGuide): CallToolResult {
+  return failureOf(op, error, record, guide).refusal
 }
 
-function failureOf(op: AgentOperation, error: unknown, record: (status: number) => void): OperationRefusal {
+function failureOf(op: AgentOperation, error: unknown, record: (status: number) => void, guide: InputGuide): OperationRefusal {
   if (error instanceof OperationInputError) {
     record(400)
-    return { refusal: problemFailure(inputRefusal(op, error), 400, 'VALIDATION_ERROR'), status: 400, code: 'VALIDATION_ERROR' }
+    return { refusal: problemFailure(inputRefusal(op, error, guide), 400, 'VALIDATION_ERROR'), status: 400, code: 'VALIDATION_ERROR' }
   }
   if (error instanceof ApiError) {
     record(error.status)
@@ -296,19 +297,24 @@ function failureOf(op: AgentOperation, error: unknown, record: (status: number) 
 
 const INLINE_SCHEMA_CHARS = 2_000
 
-function inputRefusal(op: AgentOperation, error: OperationInputError): string {
-  const of = variantOfRoute(op.name)
-  const merged = of && findMergedOperation(of.operation)
-  if (!of || !merged) return schemaHint(error.message, op.name, inputSchemaOf(op))
-  const message = error.message.replace(`${op.name}:`, `${merged.name} (${merged.discriminator} ${of.variant}):`)
-  return schemaHint(message, `${merged.name} with variant ${of.variant}`, variantSchemaOf(merged, of.variant))
+export function inputGuideOf(ctx: McpCallContext): InputGuide {
+  return ctx.mode === 'tools' ? 'tool-schema' : 'describe-operation'
 }
 
-function schemaHint(message: string, of: string, schema: unknown): string {
+function inputRefusal(op: AgentOperation, error: OperationInputError, guide: InputGuide): string {
+  const of = variantOfRoute(op.name)
+  const merged = of && findMergedOperation(of.operation)
+  if (!of || !merged) {
+    const where = guide === 'tool-schema' ? `The ${op.name} tool's input schema shows its input.` : `Use describe-operation for ${op.name} to see its input schema.`
+    return schemaHint(error.message, op.name, inputSchemaOf(op), where)
+  }
+  const message = error.message.replace(`${op.name}:`, `${merged.name} (${merged.discriminator} ${of.variant}):`)
+  return schemaHint(message, `${merged.name} with variant ${of.variant}`, variantSchemaOf(merged, of.variant), whereInputIs(merged, of.variant, guide))
+}
+
+function schemaHint(message: string, of: string, schema: unknown, where: string): string {
   const text = JSON.stringify(schema)
-  return text.length <= INLINE_SCHEMA_CHARS
-    ? `${message}. The input schema of ${of}: ${text}`
-    : `${message}. Use describe-operation for ${of} to see its input schema.`
+  return text.length <= INLINE_SCHEMA_CHARS ? `${message}. The input schema of ${of}: ${text}` : `${message}. ${where}`
 }
 
 const callInput = z.object({

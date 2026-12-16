@@ -25,14 +25,14 @@ export const BASE_KNOWLEDGE_EXPOSURE = {
   'base-knowledge-remove': OFFERED,
   'base-knowledge-update': OFFERED,
   'base-knowledge-upload': OFFERED,
-  'classification-evaluate': OFFERED,
+  'project-check#classification': OFFERED,
   'organization-countries-get': OFFERED,
   'coverage-get': OFFERED,
-  'project-base-get': OFFERED,
+  'project-get#base': OFFERED,
   'project-norm-list': OFFERED,
   'project-norm-place': OFFERED,
   'base-knowledge-report': OFFERED,
-  'project-base-confirm': externalOnly(
+  'project-update#base-confirm': externalOnly(
     'which base a project’s answers rest on is the person’s confirmation; the agent shows the base, the person confirms it',
   ),
 } as const satisfies Record<string, Exposure>

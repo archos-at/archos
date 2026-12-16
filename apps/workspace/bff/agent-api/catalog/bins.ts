@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import { binEntryRunParamsSchema, startBinEntryRunSchema } from '@/lib/projects/bin-entry-runs/types'
+import { startBinEntryRunSchema } from '@/lib/projects/bin-entry-runs/types'
 import { binListQuerySchema } from '@/lib/projects/folder-bin-wire'
 import type { AgentOperation } from '../operation'
+import { fileRunParams } from './file-run-params'
 
 const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
 const folderParams = projectParams.extend({
@@ -100,7 +101,7 @@ export const binOperations = [
       'Starts a run over one bin (`scope`: project with `projectId`, office_shelf, or personal: the caller’s own), ' +
       'one entry at a time. `kind: restore` brings back the entries in `folderIds` (ids from the bin listing); ' +
       '`kind: purge` empties the bin of every entry the caller may delete for good, which cannot be undone. Answers' +
-      ' at once in `running`; follow with bin-entry-run-get. Entries under a legal hold or out of the caller’s ' +
+      ' at once in `running`; follow with file-run-get `kind: bin-entries`. Entries under a legal hold or out of the caller’s ' +
       'reach are listed in `refused` with the reason.',
     method: 'POST',
     path: '/api/documents/bin-entry-runs',
@@ -117,7 +118,7 @@ export const binOperations = [
       '`refused` with a reason (forbidden, legal_hold, name_taken, gone, failed). Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/bin-entry-runs/[runId]',
-    params: binEntryRunParamsSchema,
+    params: fileRunParams('bin-entries'),
     spansProjects: 'always',
     load: () => import('@/app/api/documents/bin-entry-runs/[runId]/route'),
   },

@@ -1035,8 +1035,15 @@ operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
 `feature` and confirmation flags, and its exposure row is keyed `op#value` in
 `exposure.config.ts`. A pair of project and office-shelf routes is one variant
 picked by `shelf` (a project id, or `office_shelf`). One call runs exactly one
-route; `describe-operation` with `variant` shows one branch; confirmation judges
-the variant the input picks, while the MCP annotation stays worst case; telemetry
+route; `describe-operation` with `variant` shows one branch, and in tools mode,
+which has no `describe-operation`, the tool's schema carries each value's route
+description, one branch per distinct slot shape and the examples; a refusal points
+at whichever of the two the caller has. Confirmation judges the variant the input
+picks, while the MCP annotation stays worst case: the value lines mark the
+destructive values, and a search hit says `destructiveWhen` when only some are.
+Search finds it under the domain of any value it runs, and by the summaries and
+descriptions of the values the caller may see; its own summary and description
+name no value withheld from an audience (`variants.spec.ts`). Telemetry
 records `operation` and `variant`. A route keeps its own name as its identity
 (OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.
 Add a capability as a variant of an existing operation before you add an

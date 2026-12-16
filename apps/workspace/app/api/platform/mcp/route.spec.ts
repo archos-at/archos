@@ -285,7 +285,7 @@ describe('the office door, for the same operator', () => {
   it('does not list the platform domain', async () => {
     const tools = await toolsOf(officePOST, `${OFFICE}?mode=tools`, await bearer({ aud: OFFICE }))
     const names = tools.map((tool) => tool.name)
-    expect(names).toContain('project-list')
+    expect(names).toContain('workspace-search')
     expect(names.filter((name) => name.startsWith('platform-'))).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', PLATFORM_ORG)
   })

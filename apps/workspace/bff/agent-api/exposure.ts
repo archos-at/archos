@@ -23,13 +23,11 @@ export function exposureOf(name: string): Exposure | undefined {
   return key === undefined ? undefined : ROWS[key]
 }
 
-function anyVariant(name: string, test: (route: string) => boolean): boolean | undefined {
-  return routeNamesOf(name)?.some(test)
+function anyVariant(name: string, test: (route: string) => boolean): boolean {
+  return routeNamesOf(name)?.some(test) ?? test(name)
 }
 
-export function isExposedTo(audience: Audience, name: string): boolean {
-  const merged = anyVariant(name, (route) => isExposedTo(audience, route))
-  if (merged !== undefined) return merged
+function routeExposedTo(audience: Audience, name: string): boolean {
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   if (audience === 'external') return entry.external
@@ -37,12 +35,18 @@ export function isExposedTo(audience: Audience, name: string): boolean {
   return entry.platform === true
 }
 
-export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
-  const merged = anyVariant(name, (route) => isOnDoor(route, door))
-  if (merged !== undefined) return merged
+export function isExposedTo(audience: Audience, name: string): boolean {
+  return anyVariant(name, (route) => routeExposedTo(audience, route))
+}
+
+function routeOnDoor(name: string, door: AgentDoor): boolean {
   const entry = exposureOf(name)
   if (!entry || entry.withheld) return false
   return door === 'platform' ? entry.platform === true : entry.external || entry.agent !== false
+}
+
+export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
+  return anyVariant(name, (route) => routeOnDoor(route, door))
 }
 
 export function isAppToolFor(audience: Audience, name: string): boolean {
