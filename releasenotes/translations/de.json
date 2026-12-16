@@ -5860,6 +5860,10 @@
     "de": "Die englische Website verwendet jetzt englische URLs, zum Beispiel /en/use-cases/ und /en/why-piloti/ statt deutscher Begriffe nach /en/. Links, die Sie zuvor gespeichert oder geteilt haben, funktionieren weiterhin und führen zur neuen Adresse."
   },
   {
+    "en": "The Grundriss of a model shows a north arrow that points to true north when the file states it.",
+    "de": "Der Grundriss eines Modells zeigt einen Nordpfeil, der nach geografischem Norden weist, sofern die Datei dies angibt."
+  },
+  {
     "en": "The Grundriss of an IFC model shows a scale bar at the bottom right with a round length such as 2 m, which follows the zoom.",
     "de": "Der Grundriss eines IFC-Modells zeigt unten rechts einen Maßstabsbalken mit einem gerundeten Wert wie 2 m, der sich an den Zoom anpasst."
   },
