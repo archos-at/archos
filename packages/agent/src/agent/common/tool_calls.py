@@ -6,6 +6,7 @@ import re
 from functools import cache
 from typing import Any
 
+from agent.common.merged_routes import route_of
 from agent.common.status_keys import KEY_ACTION_CARD
 from agent.common.status_keys import KEY_ACTION_HISTORY_READ
 from agent.common.status_keys import KEY_ACTION_RESULTS_READ
@@ -60,7 +61,7 @@ def action_status_key(base: str, args: Any, name: str = "") -> str | None:
         if key is not None:
             return key
     if base == WORKSPACE_CALL and isinstance(args, dict):
-        key = OPERATION_STATUS_KEYS.get(str(args.get("name") or "").strip())
+        key = OPERATION_STATUS_KEYS.get(route_of(str(args.get("name") or "").strip(), args.get("input")))
         if key is not None:
             return key
     member = declared_member(name)

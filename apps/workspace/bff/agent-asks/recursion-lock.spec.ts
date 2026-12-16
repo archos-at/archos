@@ -45,8 +45,8 @@ describe('the lock names real operations', () => {
 })
 
 describe('the agent does not see an ask', () => {
-  const officeAgent: AgentPrincipal = { actor: 'piloti', session: SESSION, clientId: null, scopes: [] }
-  const agent: AgentPrincipal = { actor: 'external_agent', session: SESSION, clientId: 'claude', scopes: [] }
+  const officeAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session: SESSION, clientId: null, scopes: [] }
+  const agent: AgentPrincipal = { actor: 'external_agent', credential: 'person', session: SESSION, clientId: 'claude', scopes: [] }
 
   it.each(AGENT_ASK_OPERATIONS)('%s is absent from the agent’s catalog and offered to an external agent', (name) => {
     expect(visibleOperations(officeAgent).map((op) => op.name)).not.toContain(name)

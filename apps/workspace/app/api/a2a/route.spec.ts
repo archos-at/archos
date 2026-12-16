@@ -50,7 +50,7 @@ const SESSION: AuthorizedSession = {
   featureFlags: ['agent-requests'],
 }
 
-const PERSON: AgentPrincipal = { actor: 'external_agent', session: SESSION, clientId: 'claude', scopes: [] }
+const PERSON: AgentPrincipal = { actor: 'external_agent', credential: 'person', session: SESSION, clientId: 'claude', scopes: [] }
 
 const view = (over: Partial<AskView> = {}): AskView => ({
   id: ID,
@@ -130,7 +130,7 @@ describe('who is turned away', () => {
   })
 
   it('refuses the agent’s own credential: the agent never asks the agent', async () => {
-    vi.mocked(resolvePrincipal).mockResolvedValue({ ...PERSON, actor: 'piloti', clientId: null })
+    vi.mocked(resolvePrincipal).mockResolvedValue({ ...PERSON, actor: 'piloti', credential: 'turn', clientId: null })
     const response = await POST(rpc('SendMessage', { message: userMessage('Hallo?') }, V1))
     expect(response.status).toBe(403)
     expect((await response.json()).error).toContain(`${PRODUCT_NAME} cannot ask ${PRODUCT_NAME}`)

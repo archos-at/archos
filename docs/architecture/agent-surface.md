@@ -666,9 +666,9 @@ applier keeps its own reasons (an ask, a decision on a proposal, a sensitive
 operation, an operation off the door), so moving an operation to
 `native:<tool>` never fails a card the person is about to accept. A
 `sensitivity` stays on the operation: whether a caller may see a sensitive one
-is decided per call from the organization's opt-in flags and the token's
-step-up scope (`maySeeSensitive`), which no file can know; its entry states the
-ceiling.
+is decided per call from the grant the call earned when its credential was
+verified (`sensitiveGrant`, from the organization's opt-in flags and the token's
+step-up scope), which no file can know; its entry states the ceiling.
 
 **Changing an entry.**
 
@@ -1332,12 +1332,13 @@ reads `read-only-writes.spec.ts` lists with why they return no secret, and:
 - **An external agent sees one only when its organization switched the class
   on**: the entitlements `agent-mcp-access`, `agent-mcp-secrets` and
   `agent-mcp-controls`, off by
-  default, read per organization into `AgentPrincipal.sensitiveOptIns` when the
-  token is verified (`SENSITIVE_OPT_IN_FLAGS`, `principal.ts`), and checked by
-  `maySeeSensitive` (`policy.ts`). Rows in
+  default, read per organization when the token is verified
+  (`SENSITIVE_OPT_IN_FLAGS`, `principal.ts`) and kept as the call's earned
+  `sensitiveGrant` (`earnedGrant`, `sensitive-grant.ts`), which `maySeeSensitive`
+  (`policy.ts`) reads alone. A turn credential earns none (ADR-0225). Rows in
   [`workos-provisioning.md`](../deployment/workos-provisioning.md).
 - **And only with the step-up scope `documents:sensitive`,
-  and only once `SENSITIVE_SCOPE_ENFORCED_BY_WORKOS` (`policy.ts`) is true.** It
+  and only once `SENSITIVE_SCOPE_ENFORCED_BY_WORKOS` (`sensitive-grant.ts`) is true.** It
   is false: WorkOS does not define the scope yet, so a token carrying the string
   proves nothing. Flip it in the change that records here how the scope is
   defined and granted (on the person's step-up consent) in each WorkOS

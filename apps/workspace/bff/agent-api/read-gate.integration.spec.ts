@@ -125,6 +125,7 @@ describe.skipIf(!url)('the in-product agent’s workspace reads against Postgres
     )
   const principal = (conversationId: string, projectId: string | null, answerMessageId: string | null = null) => ({
     actor: 'piloti' as const,
+    credential: 'turn' as const,
     session,
     clientId: null,
     scopes: [],

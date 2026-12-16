@@ -234,3 +234,7 @@ PRESENTERS: dict[str, Presenter] = {
 
 def presenter_for(operation: str) -> Presenter:
     return PRESENTERS.get(operation, DEFAULT)
+
+
+def has_presenter(operation: str) -> bool:
+    return operation in PRESENTERS

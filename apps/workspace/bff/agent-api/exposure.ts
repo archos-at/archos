@@ -1,7 +1,6 @@
 import { routeNamesOf, variantKeyOfRoute } from './catalog/merged-routes'
 import { type AgentWrites, EXPOSURE, type Exposure } from './exposure.config'
 import type { AgentPrincipal } from './principal'
-import { isAgentKind } from '@/lib/agent-kind'
 
 export type AgentDoor = 'office' | 'platform'
 
@@ -11,9 +10,9 @@ export function doorOfPrincipal(principal: Pick<AgentPrincipal, 'door'>): AgentD
   return principal.door ?? 'office'
 }
 
-export function audienceOf(principal: Pick<AgentPrincipal, 'actor' | 'door'>): Audience {
+export function audienceOf(principal: Pick<AgentPrincipal, 'credential' | 'door'>): Audience {
   if (doorOfPrincipal(principal) === 'platform') return 'platform'
-  return isAgentKind(principal.actor) ? 'agent' : 'external'
+  return principal.credential === 'turn' ? 'agent' : 'external'
 }
 
 const ROWS = EXPOSURE as Readonly<Record<string, Exposure>>

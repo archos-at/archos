@@ -9,7 +9,7 @@ import type { AgentPrincipal } from './principal'
 import { recordOperationCalled, sessionSourceOf } from './telemetry'
 
 const principal = (actor: AgentPrincipal['actor'], clientId: string | null): AgentPrincipal =>
-  ({ actor, clientId, scopes: [], session: {} }) as unknown as AgentPrincipal
+  ({ actor, credential: actor === 'external_agent' ? 'person' : 'turn', clientId, scopes: [], session: {} }) as unknown as AgentPrincipal
 
 describe('sessionSourceOf', () => {
   test('the in-product agent in a person chat is the UI', () => {
@@ -27,7 +27,7 @@ describe('sessionSourceOf', () => {
 })
 
 describe('agent_operation_called', () => {
-  const ctx = { principal: { actor: 'external_agent', clientId: 'c', scopes: [], session: { userId: 'u', organizationId: 'o' } } as unknown as AgentPrincipal }
+  const ctx = { principal: { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session: { userId: 'u', organizationId: 'o' } } as unknown as AgentPrincipal }
   const call = (operation: string) => recordOperationCalled(ctx, { operation, domain: 'folders', decision: 'run', status: 200, startedAt: Date.now() })
 
   test('names the merged operation and the variant a route ran as, the old name included', () => {

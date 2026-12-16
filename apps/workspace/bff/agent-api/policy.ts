@@ -18,9 +18,7 @@ import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-fla
 import type { OperationInput } from './dispatch'
 import { type RoutedCall, routeCall } from './variants'
 
-export const SENSITIVE_SCOPE = 'documents:sensitive'
-
-export const SENSITIVE_SCOPE_ENFORCED_BY_WORKOS = false
+export { SENSITIVE_SCOPE, SENSITIVE_SCOPE_ENFORCED_BY_WORKOS } from './sensitive-grant'
 
 export type { AgentDoor, Audience } from './exposure'
 export { doorOfPrincipal, isOnDoor, isPinnedForAgent, nativeToolOf, pinnedToolName } from './exposure'
@@ -53,13 +51,8 @@ export function withheldFeature(principal: AgentPrincipal, name: string): KnownF
   return op.feature
 }
 
-export function maySeeSensitive(
-  principal: AgentPrincipal,
-  sensitivity: Sensitivity,
-  scopeEnforced: boolean = SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
-): boolean {
-  if (principal.actor !== 'external_agent') return false
-  return (principal.sensitiveOptIns ?? []).includes(sensitivity) && scopeEnforced && principal.scopes.includes(SENSITIVE_SCOPE)
+export function maySeeSensitive(principal: AgentPrincipal, sensitivity: Sensitivity): boolean {
+  return (principal.sensitiveGrant ?? []).includes(sensitivity)
 }
 
 export function visibleDomains(door: AgentDoor = 'office'): readonly AgentDomain[] {
@@ -125,7 +118,7 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 }
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
-  if (principal.actor === 'external_agent') return 'run'
+  if (principal.credential === 'person') return 'run'
   if (annotationsOf(op).readOnlyHint) return 'run'
   return agentWritesOf(op.name) === 'direct' ? 'run' : 'propose'
 }
