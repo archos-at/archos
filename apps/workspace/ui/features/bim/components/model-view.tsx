@@ -64,7 +64,7 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       <ModelBar model={model} />
       {!model.toolTab && <ModelModeSwitch model={model} />}
       {!narrow && !model.toolTab && (
-        <div className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
+        <div data-viewer-cover="left" className="pointer-events-none absolute top-14 bottom-16 left-3 z-20 flex items-center">
           <ModelStoreys
             levels={model.levels}
             storey={model.storey}
@@ -484,7 +484,7 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
     )
   }
   return (
-    <div className={side}>
+    <div data-viewer-cover="right" className={side}>
       {panel && <div className="pointer-events-auto flex h-full items-start">{panel}</div>}
       <div className="flex h-full items-center pb-13">
         <ModelRail model={model} touch={model.touch} />

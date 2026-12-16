@@ -1,0 +1,86 @@
+import type { WorldBox } from '@/lib/annotations/view-frame'
+
+export interface FreeSpan {
+  from: number
+  to: number
+}
+
+export interface Cover {
+  side: 'left' | 'right'
+  left: number
+  right: number
+}
+
+type Preset = 'top' | 'front' | 'back' | 'left' | 'right'
+
+const WHOLE: FreeSpan = { from: 0, to: 1 }
+const GAP_PX = 8
+const NARROWEST = 0.35
+const RENDERER_ZOOM_EXTENT_PADDING = 1.5
+
+const SCREEN_RIGHT: Record<Preset, { axis: 'x' | 'z'; sign: 1 | -1 }> = {
+  top: { axis: 'x', sign: 1 },
+  front: { axis: 'x', sign: 1 },
+  back: { axis: 'x', sign: -1 },
+  right: { axis: 'z', sign: -1 },
+  left: { axis: 'z', sign: 1 },
+}
+
+/** The part of the stage's width, as fractions 0..1, that no rail or panel covers; the whole width when too little is left. */
+export function freeSpanOf(
+  stage: { left: number; width: number },
+  covers: readonly Cover[]
+): FreeSpan {
+  if (stage.width <= 0) return WHOLE
+  let from = 0
+  let to = 1
+  for (const cover of covers) {
+    if (cover.side === 'left')
+      from = Math.max(from, (cover.right + GAP_PX - stage.left) / stage.width)
+    else to = Math.min(to, (cover.left - GAP_PX - stage.left) / stage.width)
+  }
+  from = Math.max(0, from)
+  to = Math.min(1, to)
+  return to - from < NARROWEST ? WHOLE : { from, to }
+}
+
+/** What to fit so the box lands in the free span: widened toward the covers in a parallel view, grown and lens-shifted in perspective. */
+export function fitInFreeSpan(
+  box: WorldBox,
+  span: FreeSpan,
+  preset: Preset | null
+): { box: WorldBox; lensShiftX: number } {
+  const share = span.to - span.from
+  if (share >= 0.999) return { box, lensShiftX: 0 }
+  if (preset === null) {
+    const grow = 1 / share
+    const centre = {
+      x: (box.min.x + box.max.x) / 2,
+      y: (box.min.y + box.max.y) / 2,
+      z: (box.min.z + box.max.z) / 2,
+    }
+    const at = (axis: 'x' | 'y' | 'z', end: 'min' | 'max') =>
+      centre[axis] + (box[end][axis] - centre[axis]) * grow
+    return {
+      box: {
+        min: { x: at('x', 'min'), y: at('y', 'min'), z: at('z', 'min') },
+        max: { x: at('x', 'max'), y: at('y', 'max'), z: at('z', 'max') },
+      },
+      lensShiftX: span.from + span.to - 1,
+    }
+  }
+  const { axis, sign } = SCREEN_RIGHT[preset]
+  const width = box.max[axis] - box.min[axis]
+  const centre = (span.from + span.to) / 2
+  const startInFit = Math.min(
+    1 - share,
+    Math.max(0, 0.5 + (centre - 0.5) * RENDERER_ZOOM_EXTENT_PADDING - share / 2)
+  )
+  const towardLeft = (width * startInFit) / share
+  const towardRight = (width * (1 - startInFit - share)) / share
+  const min = { ...box.min }
+  const max = { ...box.max }
+  min[axis] -= sign > 0 ? towardLeft : towardRight
+  max[axis] += sign > 0 ? towardRight : towardLeft
+  return { box: { min, max }, lensShiftX: 0 }
+}

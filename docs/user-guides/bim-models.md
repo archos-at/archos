@@ -363,7 +363,9 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   and never after one. For one, use the switch itself, or **Letzte Änderung
   rückgängig machen** below.
 - **Einpassen** re-frames the whole building without reloading it, or only what
-  is isolated while something is.
+  is isolated while something is. It resets the zoom in the Grundriss and the
+  elevations too, and frames the model in the space the storey list, the tool
+  rail and an open panel leave free.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
   the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the

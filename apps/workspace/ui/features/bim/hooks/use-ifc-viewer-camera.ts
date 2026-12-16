@@ -5,11 +5,31 @@ import { boundsCentre, framedBounds, rendererPreset } from '../lib/viewer-camera
 import { captureFrameOptions } from '../lib/viewer-performance'
 import { modelBoundsMetres } from '../components/ifc-viewer-canvas-helpers'
 import { storeyBaseOf } from '../lib/render-frame'
+import { fitInFreeSpan, freeSpanOf, type Cover } from '../lib/free-span'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
+function freeSpanAround(canvas: HTMLCanvasElement | null) {
+  const stage = canvas?.getBoundingClientRect()
+  if (!canvas || !stage) return freeSpanOf({ left: 0, width: 0 }, [])
+  const root = canvas.closest('[data-testid="model-view"]') ?? canvas.parentElement
+  const covers: Cover[] = Array.from(
+    root?.querySelectorAll<HTMLElement>('[data-viewer-cover]') ?? [],
+    (element) => {
+      const rect = element.getBoundingClientRect()
+      return {
+        side: element.dataset.viewerCover === 'left' ? 'left' : 'right',
+        left: rect.left,
+        right: rect.right,
+      }
+    }
+  )
+  return freeSpanOf({ left: stage.left, width: stage.width }, covers)
+}
+
 export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
   const {
+    canvasRef,
     captureNonce,
     fitNonce,
     fittedOnLoadRef,
@@ -33,8 +53,13 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     const renderer = rendererRef.current
     if (!renderer) return
     const scene = renderer.getScene()
-    const bounds = framedBounds(renderer.getModelBounds(), isolatedRef.current, (id) => scene.getEntityBoundingBox(id))
+    const whole = framedBounds(renderer.getModelBounds(), isolatedRef.current, (id) =>
+      scene.getEntityBoundingBox(id)
+    )
     const preset = rendererPreset(view)
+    const fit = whole ? fitInFreeSpan(whole, freeSpanAround(canvasRef.current), preset) : null
+    const bounds = fit?.box ?? whole
+    renderer.getCamera().setLensShift(fit?.lensShiftX ?? 0, 0)
     if (preset !== null) {
       renderer.getCamera().resetPresetTracking()
       renderer.getCamera().setPresetView(preset, bounds ?? undefined)
@@ -44,7 +69,7 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
       renderer.fitToView()
     }
     runCameraLoop()
-  }, [runCameraLoop, view])
+  }, [runCameraLoop, view, canvasRef])
 
   const fittedRef = useRef(fitNonce)
   useEffect(() => {
@@ -92,7 +117,9 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
         : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
       void framed
         .then(() => requestFrame())
-        .catch((error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' }))
+        .catch((error: unknown) =>
+          capturePosthogException(error, { source: 'ifc-viewer-zoom-to-selection' })
+        )
     },
     [requestFrame, runCameraLoop]
   )
@@ -133,7 +160,9 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
     }
     const renderer = rendererRef.current
     const bounds = modelBoundsMetres(renderer)
-    onBoundsRef.current?.(bounds && renderer ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer) } : null)
+    onBoundsRef.current?.(
+      bounds && renderer ? { ...bounds, storeyBaseMetres: storeyBaseOf(renderer) } : null
+    )
   }, [ready])
 
   useEffect(() => {
@@ -145,7 +174,9 @@ export function useIfcViewerCamera(viewer: IfcViewerState & IfcViewerFrame) {
 
   useEffect(() => {
     if (!ready) return
-    rendererRef.current?.getCamera().setProjectionMode(orthographic ? 'orthographic' : 'perspective')
+    rendererRef.current
+      ?.getCamera()
+      .setProjectionMode(orthographic ? 'orthographic' : 'perspective')
     requestFrame()
   }, [orthographic, ready, requestFrame])
 

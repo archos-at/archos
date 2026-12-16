@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+
+import { fitInFreeSpan, freeSpanOf } from './free-span'
+
+const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 3, z: 6 } }
+const stage = { left: 100, width: 1000 }
+
+describe('freeSpanOf', () => {
+  it('is the width between the rails and panels, less a gap', () => {
+    const span = freeSpanOf(stage, [
+      { side: 'left', left: 112, right: 292 },
+      { side: 'right', left: 708, right: 1088 },
+    ])
+    expect(span.from).toBeCloseTo(0.2)
+    expect(span.to).toBeCloseTo(0.6)
+  })
+
+  it('is the whole stage when too little is left over', () => {
+    expect(freeSpanOf(stage, [{ side: 'right', left: 300, right: 1088 }])).toEqual({
+      from: 0,
+      to: 1,
+    })
+  })
+})
+
+describe('fitInFreeSpan', () => {
+  const span = { from: 0.2, to: 0.6 }
+  const padding = 1.5
+  const onScreen = (fitted: typeof box, worldX: number) =>
+    0.5 + ((worldX - fitted.min.x) / (fitted.max.x - fitted.min.x) - 0.5) / padding
+
+  it('leaves the box alone when nothing covers the stage', () => {
+    expect(fitInFreeSpan(box, { from: 0, to: 1 }, 'top')).toEqual({ box, lensShiftX: 0 })
+  })
+
+  it('widens a plan view so the model lands centred in the free span, padded like a fit', () => {
+    const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, 'top')
+    expect(lensShiftX).toBe(0)
+    expect(fitted.min.z).toBe(0)
+    expect((onScreen(fitted, 0) + onScreen(fitted, 10)) / 2).toBeCloseTo(0.4)
+    expect(onScreen(fitted, 10) - onScreen(fitted, 0)).toBeCloseTo(0.4 / padding)
+  })
+
+  it('widens the other way when screen right is world -x', () => {
+    const { box: fitted } = fitInFreeSpan(box, span, 'back')
+    const mirrored = 1 - (onScreen(fitted, 0) + onScreen(fitted, 10)) / 2
+    expect(mirrored).toBeCloseTo(0.4)
+  })
+
+  it('grows the perspective box to the span and shifts the lens to its centre', () => {
+    const { box: fitted, lensShiftX } = fitInFreeSpan(box, span, null)
+    expect(fitted.max.x - fitted.min.x).toBeCloseTo(25)
+    expect(lensShiftX).toBeCloseTo(-0.2)
+  })
+})

@@ -39,6 +39,7 @@ export type CameraLike = Pick<
   | 'resetPresetTracking'
   | 'setProjectionMode'
   | 'fitBoundsAdaptive'
+  | 'setLensShift'
   | 'stopInertia'
   | 'setSceneBounds'
   | 'projectToScreen'

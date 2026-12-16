@@ -1,31 +1,70 @@
-diff --git a/dist/shaders/main.wgsl.js b/dist/shaders/main.wgsl.js
-index 83863e6..2753267 100644
---- a/dist/shaders/main.wgsl.js
-+++ b/dist/shaders/main.wgsl.js
-@@ -453,7 +453,8 @@ export const mainShaderSource = `
-             // selectionColor is already linear-light (set by Renderer.setOverlayTheme
-             // from the app theme, #5484) — no srgbToLinear here, unlike the constant
-             // it replaces.
--            color = selectionColor.rgb * shade;
-+            // Alpha is the share of the highlight over the element's own lit colour: 1 replaces it, less tints it.
-+            color = mix(color, selectionColor.rgb * shade, selectionColor.a);
-           }
-
-           // Public getOverlayPipeline() callers can still use the emphasized
-@@ -464,8 +465,9 @@ export const mainShaderSource = `
-             color = baseColor * facet;
-           }
-
--          // Selected objects and emphasized overlays draw fully opaque.
--          var finalAlpha = select(input.color.a, 1.0, isSelected || emphasizedOverlay);
-+          // Emphasized overlays draw fully opaque; a selected object as opaque as its highlight's share.
-+          var finalAlpha = select(input.color.a, mix(input.color.a, 1.0, selectionColor.a), isSelected);
-+          finalAlpha = select(finalAlpha, 1.0, emphasizedOverlay);
-
-           // Specular (#5386; specular.wgsl.ts), after the diffuse above. Not
-           // on the selection highlight or legacy overlay (it would wash out
+diff --git a/dist/camera-animation.js b/dist/camera-animation.js
+index e46712f9bc54081dcbc659c5a040536eb0dac98c..4bd861f4aae7f78c443e34aaea236575832466b0 100644
+--- a/dist/camera-animation.js
++++ b/dist/camera-animation.js
+@@ -239,7 +239,7 @@ export class CameraAnimator {
+             this.presetViewRotation = 0;
+         }
+         const fit = presetViewTarget(this.state, view, useBounds, this.presetViewRotation, buildingRotation);
+-        this.animateToWithUp(fit.position, fit.target, fit.up, 300);
++        this.animateToWithUp(fit.position, fit.target, fit.up, 300, fit.orthoSize);
+     }
+     /**
+      * Animate to a diagonal preset (a ViewCube edge or corner). `direction` is
+@@ -255,7 +255,7 @@ export class CameraAnimator {
+             return;
+         this.lastPresetView = null;
+         this.presetViewRotation = 0;
+-        this.animateToWithUp(fit.position, fit.target, fit.up, 300);
++        this.animateToWithUp(fit.position, fit.target, fit.up, 300, fit.orthoSize);
+     }
+     /** Animate camera to position and target. */
+     async animateTo(endPos, endTarget, duration = 500, endOrthoSize) {
+diff --git a/dist/camera-framing.js b/dist/camera-framing.js
+index 37ce3cb339e1940cce7fb6b9ace1a5e3a5e1f98f..0737ea8a616cb0737d364e099746d68591325b9a 100644
+--- a/dist/camera-framing.js
++++ b/dist/camera-framing.js
+@@ -22,7 +22,7 @@ function maxExtentOf(min, max) {
+  * down a south-east isometric direction a 20-unit cube reaches 15.9 units
+  * above the centre line, against the 10 the largest-side rule allowed.
+  */
+-function orthoSizeFor(state, bounds, axes, padding) {
++export function orthoSizeFor(state, bounds, axes, padding) {
+     if (state.projectionMode !== 'orthographic')
+         return undefined;
+     return Math.max(0.01, orthoHalfHeightFor(bounds, axes, usableAspect(state))) * padding;
+diff --git a/dist/camera-preset-view.js b/dist/camera-preset-view.js
+index 1574ad63aae2573eb42d823d0add7a4a134275c2..5059cee98c9fc01dbaa6ceebbf54f30e7f66f82d 100644
+--- a/dist/camera-preset-view.js
++++ b/dist/camera-preset-view.js
+@@ -2,7 +2,7 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+ import { isUsableBounds } from './camera-guards.js';
+-import { centerOf, fitDistanceFor } from './camera-framing.js';
++import { centerOf, fitDistanceFor, orthoSizeFor } from './camera-framing.js';
+ import { viewBasis } from './math.js';
+ import { CAMERA_CONSTANTS } from './constants.js';
+ /**
+@@ -169,6 +169,7 @@ export function presetViewTarget(state, view, bounds, rotation, buildingRotation
+         },
+         target: center,
+         up: upVector,
++        orthoSize: orthoSizeFor(state, bounds, basis, CAMERA_CONSTANTS.ZOOM_EXTENT_PADDING),
+     };
+ }
+ /**
+@@ -211,6 +212,7 @@ export function presetDirectionTarget(state, direction, bounds, buildingRotation
+         },
+         target: center,
+         up: upVector,
++        orthoSize: orthoSizeFor(state, bounds, basis, CAMERA_CONSTANTS.ZOOM_EXTENT_PADDING),
+     };
+ }
+ //# sourceMappingURL=camera-preset-view.js.map
+\ No newline at end of file
 diff --git a/dist/camera.d.ts b/dist/camera.d.ts
-index c89348e..acba400 100644
+index c89348eda91678ff3e3e3c3087bd2d205af641e2..acba40044472386c3dfdf81e60372bcc6d15cce9 100644
 --- a/dist/camera.d.ts
 +++ b/dist/camera.d.ts
 @@ -238,6 +238,8 @@ export declare class Camera {
@@ -38,7 +77,7 @@ index c89348e..acba400 100644
      getDistance(): number;
      getRotation(): {
 diff --git a/dist/camera.js b/dist/camera.js
-index 8be40c7..6d9ac09 100644
+index 8be40c71c17f05317c6d7d072462470880266904..6d9ac09cd7f68778e4ff5a6a30154475e70514cb 100644
 --- a/dist/camera.js
 +++ b/dist/camera.js
 @@ -399,6 +399,10 @@ export class Camera {
@@ -3418,3 +3457,29 @@ index 0000000000000000000000000000000000000000..74ef516f6e4ebdf7b83962a49992f89e
 +}
 +//# sourceMappingURL=renderer.js.map
 \ No newline at end of file
+diff --git a/dist/shaders/main.wgsl.js b/dist/shaders/main.wgsl.js
+index 83863e6b37f2824ec5e3e6a2bfa902805b646907..2753267c822b83783809aeb4880d7fbc4a6afa79 100644
+--- a/dist/shaders/main.wgsl.js
++++ b/dist/shaders/main.wgsl.js
+@@ -453,7 +453,8 @@ export const mainShaderSource = `
+             // selectionColor is already linear-light (set by Renderer.setOverlayTheme
+             // from the app theme, #5484) — no srgbToLinear here, unlike the constant
+             // it replaces.
+-            color = selectionColor.rgb * shade;
++            // Alpha is the share of the highlight over the element's own lit colour: 1 replaces it, less tints it.
++            color = mix(color, selectionColor.rgb * shade, selectionColor.a);
+           }
+
+           // Public getOverlayPipeline() callers can still use the emphasized
+@@ -464,8 +465,9 @@ export const mainShaderSource = `
+             color = baseColor * facet;
+           }
+
+-          // Selected objects and emphasized overlays draw fully opaque.
+-          var finalAlpha = select(input.color.a, 1.0, isSelected || emphasizedOverlay);
++          // Emphasized overlays draw fully opaque; a selected object as opaque as its highlight's share.
++          var finalAlpha = select(input.color.a, mix(input.color.a, 1.0, selectionColor.a), isSelected);
++          finalAlpha = select(finalAlpha, 1.0, emphasizedOverlay);
+
+           // Specular (#5386; specular.wgsl.ts), after the diffuse above. Not
+           // on the selection highlight or legacy overlay (it would wash out
