@@ -986,10 +986,10 @@ always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
 SKILL.md. Nothing about a skill is the in-product agent's alone.
 
 So a skill names the door's operations, never a tool only the in-product agent holds:
-`document-look` for `look`, `script-run` for `execute`, `conversation-message-change`
+`document-look` (which also tiles a contact sheet) for `look`, `script-run` for `execute`, `conversation-message-change`
 `act: draft-file` or `document-upload` `as: file` for `conversation_draft_file`,
 `bim-model-query` for `bim_model_query`. A tool only ARCHOS's own screen has
-(`present_draft`, `presence`, `look`'s `contact_sheet`) is named in a paragraph that
+(`present_draft`, `presence`) is named in a paragraph that
 says "in ARCHOS's own chat" and gives the way for every other client beside it.
 `apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
 names any other tool of the agent. A change to a platform skill's text ships as a

@@ -18,10 +18,9 @@ const url = process.env.TEST_DATABASE_URL
 
 const CLIENT_SIDE: Readonly<Record<string, string>> = {
   execute: 'script-run',
-  look: 'document-look',
   present_draft: 'the files a script-run returns',
   presence: 'the sheet the answer points at',
-  show_in_viewer: 'document-look',
+  show_in_viewer: 'the answer itself',
   show_view: 'the answer itself',
 }
 
@@ -63,8 +62,8 @@ describe('the tool names a skill may use', () => {
   })
 
   it('fails a client-side tool named without saying it is the product’s own', () => {
-    expect(toolNamesNotServable('Look at it with `look`.')).toHaveLength(1)
-    expect(toolNamesNotServable(`\`look\` shows it.\n\nIn ${OWN}, \`look\` shows it.`)).toHaveLength(1)
+    expect(toolNamesNotServable('Show it with `present_draft`.')).toHaveLength(1)
+    expect(toolNamesNotServable(`\`presence\` marks it.\n\nIn ${OWN}, \`presence\` marks it.`)).toHaveLength(1)
   })
 })
 

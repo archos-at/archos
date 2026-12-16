@@ -3,8 +3,8 @@
 -- Word, Excel, PDF and drawing skills was told to call `look`, `execute`,
 -- `present_draft` and `conversation_draft_file`, which it does not have: they
 -- name `document-look`, `script-run`, `conversation-message-change` `act: draft-file`
--- and `document-upload` `as: file` now. `present_draft`, `presence` and `look`'s
--- contact sheet stay, in a sentence that says "in ARCHOS's own chat" beside the
+-- and `document-upload` `as: file` now. `present_draft` and `presence` stay, in a
+-- sentence that says "in ARCHOS's own chat" beside the
 -- way for every other client. The pinned tools `bim_model_query`, `ifc_measure`,
 -- `annotation_create`, `annotation_list`, `drawing_measure` and `call_operation`
 -- are named by their operation (`bim-model-query`, `ifc-measure`, `annotation-create`,
@@ -80,12 +80,10 @@ also takes `documents` and `data` (below); through the door a run takes `source`
 or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
 workbook. A deck is the exception: every slide is looked at, all of them on one
 contact sheet (`contact_sheet=true`), and again after the fix, as `pptx`
-says.$o9$, $n9$Look with `document-look` (`document`: the stored file's name or id, `page`): page 1 of a PDF or Word file, the first sheet of a
-workbook. A draft not filed yet is rendered to a PNG in a run and looked at as that;
-in ARCHOS's own chat, `look` also takes the draft's path (`/workspace/<Name>`
-or `/drafts/<Name>`). A deck is the exception: every slide is looked at, in
-ARCHOS's own chat all of them on one contact sheet (`contact_sheet=true` on
-`look`), through the door slide by slide, and again after the fix, as `pptx`
+says.$o9$, $n9$Look with `document-look` on the draft's path (`/workspace/<Name>`
+or `/drafts/<Name>`): page 1 of a PDF or Word file, the first sheet of a
+workbook. A deck is the exception: every slide is looked at, all of them on one
+contact sheet (`contact_sheet: true`), and again after the fix, as `pptx`
 says.$n9$),
       ('docx', 'SKILL.md', $o10$`jszip`. Read `execute` first, and `document-design` before a document others
 will read.$o10$, $n10$`jszip`. Read the `execute` skill first, and `document-design` before a document others
@@ -98,9 +96,7 @@ will read.$n10$),
 `document-design` before a deck others will see.$n12$),
       ('pdf', 'SKILL.md', $o13$Read `execute` first in this conversation$o13$, $n13$Read the `execute` skill first in this conversation$n13$),
       ('pdf', 'SKILL.md', $o14$check it as `execute` says$o14$, $n14$check it as the `execute` skill says$n14$),
-      ('pptx', 'SKILL.md', $o15$2. **Contact sheet.** `look` with `contact_sheet=true`: up to 16 numbered
-   slides per image (`page=17` for more).$o15$, $n15$2. **Contact sheet.** In ARCHOS's own chat, `look` with `contact_sheet=true`: up to 16 numbered
-   slides per image (`page=17` for more); through the door, `document-look` slide by slide.$n15$),
+      ('pptx', 'SKILL.md', $o15$2. **Contact sheet.** `look` with `contact_sheet=true`:$o15$, $n15$2. **Contact sheet.** `document-look` with `contact_sheet: true`:$n15$),
       ('pptx', 'SKILL.md', $o16$6. **Hand it over** with `present_draft`, also with a flaw left:$o16$, $n16$6. **Hand it over** (in ARCHOS's own chat, with `present_draft`; through the door, the
    file the run returns), also with a flaw left:$n16$),
       ('reading-drawings', 'SKILL.md', $o17$proposals (`annotation_create`).$o17$, $n17$proposals (`annotation-create`).$n17$),
