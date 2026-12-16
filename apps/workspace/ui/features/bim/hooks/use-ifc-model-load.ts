@@ -13,6 +13,7 @@ import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import { trueNorthOf } from '../lib/true-north'
+import { planOpeningsOf } from '../lib/plan-openings'
 
 type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
 
@@ -33,6 +34,7 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
     streamingRef,
     themeRef,
     overlayBaseRef,
+    openingsRef,
   } = viewer
   useEffect(() => {
     let cancelled = false
@@ -141,6 +143,13 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
               setAxes(axesInRenderFrame(axes, totalYupOffset(frameOf(renderer))))
             } catch (error) {
               capturePosthogException(error, { source: 'ifc-viewer-axes' })
+            }
+          }
+          if (!cancelled) {
+            try {
+              openingsRef.current = planOpeningsOf(buffer)
+            } catch (error) {
+              capturePosthogException(error, { source: 'ifc-viewer-openings' })
             }
           }
           kernel.release()

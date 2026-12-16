@@ -46,7 +46,7 @@ knowing what is *there*.
 | view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
 | room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
 | Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
-| Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, `exportToDXF`; the PDF drawn with `pdf-lib` | `plan-export.ts`, `plan-pdf.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
+| Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, door operations and window partitionings read from the file at load, `exportToDXF`; the PDF drawn with `pdf-lib` | `plan-export.ts`, `plan-pdf.ts`, `plan-openings.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
 
 ## What is there and unused
 

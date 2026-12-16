@@ -7,6 +7,7 @@ import type { MeasureOverlay } from '../lib/measure-overlay'
 import type { MeasureAnchor } from '../lib/viewer-measure'
 import type { TrueNorth } from '../lib/true-north'
 import type { AxisLine } from '../lib/plan-axes'
+import type { PlanOpenings } from '../lib/plan-openings'
 import type { IfcViewerCanvasProps } from '../components/ifc-viewer-canvas-contract'
 
 export function useIfcViewerState(props: IfcViewerCanvasProps) {
@@ -51,6 +52,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
   const overlayLabelsRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<RendererLike | null>(null)
   const overlayBaseRef = useRef<OverlayTheme | null>(null)
+  const openingsRef = useRef<PlanOpenings | null>(null)
   const [ready, setReady] = useState(false)
   const [trueNorth, setTrueNorth] = useState<TrueNorth | null>(null)
   const [axes, setAxes] = useState<readonly AxisLine[]>([])
@@ -182,6 +184,7 @@ export function useIfcViewerState(props: IfcViewerCanvasProps) {
     onContextTargetRef,
     hoveredIdRef,
     overlayBaseRef,
+    openingsRef,
     onBoundsRef,
     onMeasureRef,
     onMeasurePendingRef,
