@@ -34205,7 +34205,7 @@
       "get": {
         "operationId": "bim-model-list",
         "summary": "List the BIM models in scope for a project",
-        "description": "The IFC models a project can use, each with id, name, revision and `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
+        "description": "The IFC models a project can use, newest first, each with id, name, revision, status, `shelf`: `project` (its own upload) or `office` (the office shelf’s, never the project’s building), and a short summary: storeys, totals and floor areas. `detail: \"full\"` adds the whole extracted summary (large); one model’s is bim-model-get `view: one`. Pages with `limit` and `cursor` (`nextCursor`). Needs the ifc-models feature. Model ids feed bim-model-get, bim-model-query and bim-check-change `act: confirm`.",
         "tags": [
           "bim"
         ],
@@ -34219,6 +34219,41 @@
               "description": "The project id, from project-list."
             },
             "description": "The project id, from project-list."
+          },
+          {
+            "name": "detail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`summary` (the default): each model’s header with its storeys and totals. `full` adds the whole extracted summary: spatial tree, type counts, property set and material names, health (large; bim-model-get `view: one` reads it for one model).",
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ]
+            },
+            "description": "`summary` (the default): each model’s header with its storeys and totals. `full` adds the whole extracted summary: spatial tree, type counts, property set and material names, health (large; bim-model-get `view: one` reads it for one model)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Default 50, max 200.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Default 50, max 200."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
           }
         ],
         "responses": {
