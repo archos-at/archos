@@ -198,8 +198,19 @@ const placeKey = (page: number | undefined, citationKey?: string): string => {
   return key ? `k:${key}` : 'whole'
 }
 
-export const locusKey = (page: number | undefined, citationKey?: string, versionId?: string): string =>
-  versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
+const clauseKey = (clause: string | undefined): string =>
+  clause?.trim().replace(/\s+/g, ' ').toLowerCase() ?? ''
+
+export const locusKey = (
+  page: number | undefined,
+  citationKey?: string,
+  versionId?: string,
+  clause?: string
+): string => {
+  const place = versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
+  const clauseText = clauseKey(clause)
+  return clauseText ? `${place}~${clauseText}` : place
+}
 
 const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWire | undefined => {
   if (!line?.version) return line
@@ -445,8 +456,13 @@ export class CitationAccumulator {
       typeof locus.page === 'number' && Number.isFinite(locus.page) ? locus.page : undefined
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
-    const key = locusKey(page, locus.citationKey, locusVersionKey(locus.version))
-    const existing = doc.loci.find((candidate) => candidate.key === key)
+    const clause = locus.clause?.trim() || undefined
+    const at = (wanted: string | undefined): string =>
+      locusKey(page, locus.citationKey, locusVersionKey(locus.version), wanted)
+    const key = at(clause)
+    const existing =
+      doc.loci.find((candidate) => candidate.key === key) ??
+      (clause ? undefined : doc.loci.find((candidate) => candidate.key === at(candidate.clause)))
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
       existing.numbers = withNumber(existing, locus.number)
@@ -574,7 +590,12 @@ const FILENAME_LIKE_RE = /^\S*\.\w{2,5}$/
 const looksLikeFilename = (value: string): boolean => FILENAME_LIKE_RE.test(value.trim())
 
 export const locusOf = (citation: CitationSource): CitationLocus => ({
-  key: locusKey(citation.page, citation.citationKey, locusVersionKey(locusVersionOf(citation.line))),
+  key: locusKey(
+    citation.page,
+    citation.citationKey,
+    locusVersionKey(locusVersionOf(citation.line)),
+    citation.clause
+  ),
   page: typeof citation.page === 'number' ? citation.page : undefined,
   clause: citation.clause?.trim() || undefined,
   score: typeof citation.score === 'number' ? citation.score : undefined,
