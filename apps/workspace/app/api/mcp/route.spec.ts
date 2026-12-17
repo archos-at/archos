@@ -257,7 +257,7 @@ describe('MCP round trip as the agent', () => {
     const response = await POST(
       rpc('tools/call', { name: 'search-operations', arguments: { query: 'project' } }, signedMcpHeaders()),
     )
-    const body = await messageOf<{ result: { structuredContent: { operations: { name: string }[] } } }>(response)
-    expect(body.result.structuredContent.operations.map((op) => op.name)).toContain('project-list')
+    const body = await messageOf<{ result: { content: { text: string }[]; structuredContent?: unknown } }>(response)
+    expect(body.result.content[0]?.text).toMatch(/^project-list \| reads \|/m)
   })
 })

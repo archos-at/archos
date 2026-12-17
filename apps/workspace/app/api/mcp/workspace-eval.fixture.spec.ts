@@ -89,10 +89,20 @@ function searchNames(query: string): string[] {
   return operations.map((op) => op.name)
 }
 
-function describeText(name: string, variant?: string): string {
+function described(name: string, variant?: string): { describe: string; describeText: string } {
   const result = describeOperation(ctx, { name, ...(variant ? { variant } : {}) })
   const first = result.content[0]
-  return first && first.type === 'text' ? first.text : ''
+  const data = result.structuredContent as { summary: string; description: string; inputSchema: unknown; variants?: Record<string, string> }
+  const text = first && first.type === 'text' ? first.text : ''
+  const values = Object.entries(data.variants ?? {}).map(([value, line]) => `\n${value}: ${line}`).join('')
+  return {
+    describe: JSON.stringify(data),
+    describeText: text
+      .replace(values, () => (values ? '\n{values}' : ''))
+      .replace(JSON.stringify(data.inputSchema), () => '{inputSchema}')
+      .replace(data.description, () => '{description}')
+      .replace(data.summary, () => '{summary}'),
+  }
 }
 
 function variantsOf(op: DoorOperation) {
@@ -106,7 +116,7 @@ function variantsOf(op: DoorOperation) {
         readOnly: annotationsOf(isShelfRoutes(routes) ? routes.project : routes).readOnlyHint,
         destructive: isDestructiveVariant(routes),
         routes: isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : { any: routes.name },
-        describe: describeText(op.name, value),
+        ...described(op.name, value),
       },
     ]),
   )
@@ -123,7 +133,7 @@ function render(): string {
       description: isMerged(op) ? descriptionOf(op, visibleVariants(agent, op)) : op.description,
       readOnly: annotations.readOnlyHint,
       destructive: annotations.destructiveHint,
-      describe: describeText(op.name),
+      ...described(op.name),
       ...variantsOf(op),
     }
   })
@@ -134,7 +144,7 @@ function render(): string {
     description: op.description,
     readOnly: op.annotations.readOnlyHint,
     destructive: op.annotations.destructiveHint,
-    describe: describeText(op.name),
+    ...described(op.name),
   }))
   const search = Object.fromEntries(SEARCH_QUERIES.map((query) => [query, searchNames(query)]))
   const fixture = {

@@ -41,7 +41,6 @@ import { getProposal } from '@/lib/proposals/service'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { proposalResponseSchema } from '@/lib/proposals/types'
 import { APP_TOOLS, PROPOSAL_CARD_URI } from './catalog/app-views'
-import { MAX_RESULT_CHARS } from './discovery'
 import { callOperation } from './dispatch'
 import { isAppToolFor } from './exposure'
 import { createAgentDoorHandler } from './mcp-server'
@@ -360,11 +359,11 @@ describe('a large proposal', () => {
     return { ...big, payload: { ...big.payload, input: { params: { id: 'p-1' }, body: { name: 'x'.repeat(50_000) } } } }
   }
 
-  it('keeps its structured content for the card; only the text the model reads is capped', async () => {
+  it('keeps its structured content for the card; the text the model reads is a page', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: large() } })
     const read = await callTool(outside, 'proposal-get', { params: { id: PROPOSAL_ID } })
-    expect(read.content[0]?.text?.length).toBeLessThan(MAX_RESULT_CHARS + 1_000)
-    expect(read.content[0]?.text).toContain('[Truncated')
+    expect(read.content[0]?.text?.length).toBeLessThanOrEqual(20_000)
+    expect(read.content[0]?.text).toMatch(/^More: call-operation \{"name":"proposal-get"/m)
     expect(proposalResponseSchema.safeParse(read.structuredContent).success).toBe(true)
 
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: { ...large(), status: 'applied', canDecide: false } } })
@@ -373,10 +372,10 @@ describe('a large proposal', () => {
     expect(proposalResponseSchema.parse(applied.structuredContent).proposal.status).toBe('applied')
   })
 
-  it('is capped as any answer for a caller not offered the views: no structured content past the cap', async () => {
+  it('is paged as any answer for a caller not offered the views, with no structured content', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { proposal: large() } })
     const read = await callTool(outside, 'call-operation', { name: 'proposal-get', input: { params: { id: PROPOSAL_ID } } }, {})
-    expect(read.content[0]?.text).toContain('[Truncated')
+    expect(read.content[0]?.text).toMatch(/^More: call-operation \{"name":"proposal-get"/m)
     expect(read.structuredContent).toBeUndefined()
   })
 })

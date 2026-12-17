@@ -82,7 +82,8 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     note_proposed(proposal.summary, proposal.proposal_id)
     shown = emit_operation_proposal_card(proposal, arguments.get("input"))
     outcome.update({"proposed": proposal.operation, "card": shown})
-    text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
+    if proposal.proposal_id not in text:
+        text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
     return text if shown else text + _PROPOSED_WITHOUT_CARD
 
 

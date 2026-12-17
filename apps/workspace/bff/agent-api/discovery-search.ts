@@ -7,7 +7,8 @@ import { type SearchableOperation, nameCoverage, operationScorer, searchWordGrou
 import { AGENT_OPERATIONS } from './catalog'
 import { describedForSearch } from './discovery-describe'
 import { routeDescription } from './discovery-input-schema'
-import { failure, success } from './discovery-results'
+import { failure, said } from './discovery-results'
+import { foundText } from './print'
 import {
   type DoorOperation,
   type MergedOperation,
@@ -262,7 +263,8 @@ function drawingEditMiss(ctx: McpCallContext, startedAt: number, domain: string 
   const found = rank(ctx, 'look measure drawing annotation', domain)
   const pointed = ON_A_DRAWING.flatMap((name) => found.filter((hit) => hit.name === name)).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
-  return success({ total: pointed.length, operations: pointed, next: NO_DRAWING_EDIT_NOTE })
+  const answer = { total: pointed.length, operations: pointed.map((hit) => ({ ...hit })), next: NO_DRAWING_EDIT_NOTE }
+  return said(foundText(answer), answer)
 }
 
 export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: string | undefined, plain: readonly Hit[]): string | null {
@@ -292,20 +294,16 @@ export function searchOperations(ctx: McpCallContext, args: unknown): CallToolRe
     shown.length === 0
       ? nothingMatched(ctx)
       : match
-        ? `${clear?.name} clearly matches; its input schema is in match. Call call-operation with it, or describe-operation for another.`
+        ? `${clear?.name} clearly matches; its input is above. Call call-operation with it, or describe-operation for another.`
         : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
   const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
-  const said = [
+  const notes = [
     ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
     ...(codeNote ? [codeNote] : []),
     ...(asksToMakeAFile(query) ? [makingAFileHint(ctx.principal)] : []),
     next,
   ]
-  return success({
-    total: hits.length,
-    operations: shown,
-    ...(match ? { match } : {}),
-    next: said.join(' '),
-  })
+  const found = { total: hits.length, operations: shown.map((hit) => ({ ...hit })), ...(match ? { match } : {}), next: notes.join(' ') }
+  return said(foundText(found), found)
 }
