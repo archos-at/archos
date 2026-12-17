@@ -723,6 +723,22 @@ in the product only when it beats it on every line of `--compare`. The scoring
 and the label rules are covered offline by
 [`tests/test_room_reading_eval_scoring.py`](../../tests/test_room_reading_eval_scoring.py).
 
+## The binding-rule eval
+
+`task be:eval:binding-rule` asks 45 plain building-law questions at a site
+where the 2019 OIB guidelines bind and one where the 2023 ones do, through the
+production `KnowledgeSearch` with its cross-encoder, and scores whether the
+clause that binds there comes back: hit@3, hit@6 and MRR per kind of question
+(rules, definitions, Erläuterungen, other editions, project documents). Run it
+before and after a change to query building, fusion, reranking or the order
+after the rerank, and quote both tables in the PR. It needs the released texts
+as the file service cuts them, a Qdrant 1.19 server and `OPENROUTER_API_KEY`;
+how to get the texts and the last measurement:
+[`evals/oib-retrieval/README.md`](../../evals/oib-retrieval/README.md#the-binding-rule-set-binding_rule).
+Its labels and arithmetic are checked offline by
+`evals/oib-retrieval/tests/test_binding_rule_set.py`. It is no substitute for
+the golden run on dev, which still gates the change.
+
 ## The loop eval
 
 `task be:eval:loop` measures the **shape** of a chat turn rather than the
