@@ -39,6 +39,9 @@ UNREAD_ENUMS: dict[str, str] = {
     "/properties/gate/properties/leaves/items/properties/certainty": (
         "the gate already says what an unverified site may claim"
     ),
+    "/properties/gate/properties/leaves/items/properties/basis": (
+        "a basis with no words of its own is worded as the bare place"
+    ),
     "/properties/gate/properties/leaves/items/properties/coverage/anyOf/0": (
         "kept as the first leaf's coverage token, never branched on"
     ),

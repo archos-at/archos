@@ -5,6 +5,8 @@ import { MAX_SOURCE_REFS, sourceRefSchema } from '../chain/source-refs'
 
 export const MAX_CONTEXT_USES = 500
 
+export const MAX_SITE_PLACES = 16
+
 export const MAX_ISSUER_CHARS = 200
 
 export { GATE_STATES, type GateState } from '../wire/vocab'
@@ -12,6 +14,8 @@ export { GATE_STATES, type GateState } from '../wire/vocab'
 export { SITE_UNKNOWN_REASONS } from '../wire/vocab'
 
 export const SITE_CERTAINTY = ['verified', 'unverified'] as const
+
+export const SITE_BASES = ['project', 'office', 'stated'] as const
 
 export const USE_LABELS = ['uncurated_source', 'check_overdue', 'unchecked_since', 'depends_on_connecting_factor'] as const
 
@@ -22,6 +26,8 @@ export const leafSchema = z
     territoryId: z.string(),
     country: z.string().regex(/^[A-Z]{2}$/),
     certainty: z.enum(SITE_CERTAINTY),
+    basis: z.enum(SITE_BASES),
+    places: z.array(z.string()).max(MAX_SITE_PLACES),
     entitled: z.boolean(),
     coverage: z.enum(COVERAGE_LEVELS).nullable(),
     municipalLaw: z.boolean().nullable(),

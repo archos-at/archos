@@ -279,7 +279,6 @@ brand-word renames are in ADR-0149's map, not here.
 | „Anmerkung“ in German copy, beside the place „Offene Punkte“ | i18n dictionaries | one German word for the issue in both, chosen by the product owner with an office | High |
 | German words used as concept names in the bodies of `CONTEXT.md` | `CONTEXT.md` | the entry's English name; the count is `prose` in `ci/domain_language_baseline.json` | Medium (rewrite on touch) |
 | `document-bin` operation, `/dev/bin` | `catalog/documents.ts:98` | `document-trash`, `/dev/trash`, old name aliased one release | High |
-| `## Trace-Lanes` heading in tool results | the grounding block (`common/grounding_block.py`), parsed in `citations/grounding_text.py` | `## Collections searched` | High |
 | `document-version-*` operations, `document_versions` | `catalog/`, `bff/db/schema/documents.ts` | `document-approval-*`, `revision_approvals` | High |
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |

@@ -59,8 +59,9 @@ def describe(law: LawSource) -> str:
         f"says so; a past day is read only from {name} version documents of that day, a miss rather than today's "
         "text; which law binds that day is the project's legal basis (`project-get` "
         f"`view: base` with asOf). `application`: only for {_collections_line(law)}.\n"
-        "Returns passages, each headed by its id `[S…]`, which the answer cites, with Source, Dokumentart, Punkt, "
-        f"Citation and the provision's text. A miss says what was searched, which {word} was assumed and where "
+        "Returns the provisions read, under the law they stand in, each headed by its id `[S…]`, which the answer "
+        f"cites, its {sign} and, in backticks, its citation. A miss says what was searched, which {word} "
+        "was assumed and where "
         "that came from, what matched but was not read, and one concrete retry."
     )
 

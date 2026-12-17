@@ -334,6 +334,6 @@ async def session(
 
 
 def body_of(output: str, index: int = 1) -> str:
-    from agent.citations.grounding_text import _extract_kl_chunk_bodies
+    from agent.citations.grounding_text import printed_passages
 
-    return _extract_kl_chunk_bodies(output)[index - 1]
+    return printed_passages(output)[index - 1].body

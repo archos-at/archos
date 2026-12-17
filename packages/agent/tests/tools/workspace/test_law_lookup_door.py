@@ -53,9 +53,14 @@ HIT = GroundingHit(
 )
 
 DOOR_TEXT = (
-    "Found 1 relevant passage(s) in 1 document(s):\n\n--- Result 1 ---\nSource: Bauordnung für Wien\n"
-    "Punkt: § 63 Abs. 1\nCitation: § 63 BO für Wien\n\n"
-    "Die Bauwerber haben dem Ansuchen um Baubewilligung beizulegen ..."
+    "Found 1 relevant passage(s) in 1 document(s):\n"
+    "\n"
+    "## Bauordnung für Wien\n"
+    "\n"
+    "### [1] § 63 Abs. 1 · `§ 63 BO für Wien`\n"
+    "<document_content>\n"
+    "Die Bauwerber haben dem Ansuchen um Baubewilligung beizulegen ...\n"
+    "</document_content>"
 )
 
 

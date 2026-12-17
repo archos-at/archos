@@ -7,13 +7,11 @@ from agent_testing.deep_rounds import DeepRounds
 from agent_testing.scripted_chat import ScriptedChatModel
 from agent_testing.scripted_chat import batch
 from agent_testing.scripted_chat import call
-from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 
 from agent.common import LLMProvider
 from agent.common import turn_status
-from agent.common.grounding_block import strip_trace_lanes
 from agent.common.model_vision import current_chat_model
 from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
 from agent.knowledge.restricted_use import _call_reads
@@ -23,10 +21,15 @@ SEEN: list[str | None] = []
 SKILLS_SEEN: list[object] = []
 
 _RESULT = (
-    "Found 1 relevant document(s):\n\n--- Result 1 ---\n"
-    "Source: OIB-Richtlinie 2, Ausgabe Mai 2023\nCitation: oib-rl_2_ausgabe_mai_2023.pdf, p.3\n\n"
-    "Diese Richtlinie gilt für …\n\n## Trace-Lanes\n"
-    '{"lanes": [{"key": "building_law_oib", "sources": [{"name": "oib-rl_2_ausgabe_mai_2023.pdf"}]}]}\n'
+    "Found 1 passage, best first:\n"
+    "\n"
+    "## OIB-Richtlinie 2, Ausgabe Mai 2023\n"
+    "\n"
+    "### [1] `oib-rl_2_ausgabe_mai_2023.pdf, p.3`\n"
+    "<document_content>\n"
+    "Diese Richtlinie gilt für …\n"
+    "</document_content>\n"
+    "\n"
 )
 
 
@@ -78,12 +81,6 @@ class TestTheTurnModel:
         assert len(turn.calls) == 2
         assert SEEN == ["deepseek/deepseek-v4-pro"]
         assert current_chat_model() is None
-
-
-class _StripLanes(AgentMiddleware):
-    async def awrap_tool_call(self, request, handler):
-        result = await handler(request)
-        return result.model_copy(update={"content": strip_trace_lanes(str(result.content))})
 
 
 class TestWhatACallReads:

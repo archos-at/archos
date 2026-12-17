@@ -17,7 +17,7 @@ _OUTLINE_DEPTHS = (1, 2)
 
 _OUTLINE_INSTRUCTION = (
     "Open a listed Punkt by its number. The Gliederung is an index, not evidence: only the passages above "
-    "carry a Citation."
+    "carry a citation."
 )
 
 _NO_CLAUSES_LINE = (

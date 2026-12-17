@@ -83,14 +83,14 @@ async def test_a_document_that_was_read_but_answers_nothing_returns_its_index():
     assert portal.documents_requested == [xa.CODE_URL], "the law was read; it just answers nothing"
     assert "INDEX, not evidence" in output
     assert "§ 63 — Permit application" in output
-    assert "Citation:" not in output, "an index is not evidence and must carry no citation key"
+    assert "\n### [" not in output, "an index is not evidence and must carry no citation key"
 
 
 async def test_a_named_provision_the_law_does_not_have_is_a_miss_not_a_guess():
     output = await _ask(catalog=[xa.catalog_entry()], question="What does § 999 require?", instrument="Building Code")
 
     assert "No Statutes passage answered" in output
-    assert "Citation:" not in output
+    assert "\n### [" not in output
 
 
 @pytest.mark.parametrize(

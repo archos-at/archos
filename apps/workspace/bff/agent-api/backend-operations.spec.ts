@@ -323,10 +323,10 @@ describe('callBackendOperation', () => {
     })
   })
 
-  it('puts the operations’ names in the tool’s hints and says what a ranked order means', async () => {
+  it('puts the operations’ names in the tool’s hints', async () => {
     backendAnswers(200, {
       tool: 'knowledge_search',
-      result: 'Found 3 relevant document(s):\n\nOpen with `read_passage(document=…, page=…)`.',
+      result: 'Found 3 passages in 3 documents, best first:\n\nOpen with `read_passage(document=…, page=…)`.',
     })
 
     const ranked = await callBackendOperation('knowledge-search', { query: 'x' }, session, {
@@ -336,22 +336,12 @@ describe('callBackendOperation', () => {
     const text = (ranked.body as { result: string }).result
     expect(text).toContain('`passage-read` with input {document=…, page=…}')
     expect(text).not.toContain('read_passage')
-    expect(text).toContain('final order')
-
-    backendAnswers(200, { tool: 'knowledge_search', result: 'Found 3 relevant document(s):\n' })
-    const literal = await callBackendOperation(
-      'knowledge-search',
-      { query: 'x', match: 'exact' },
-      session,
-      { projectId: PROJECT, kind: 'external' }
-    )
-    expect((literal.body as { result: string }).result).not.toContain('final order')
   })
 
-  it('keeps the door’s own excerpts argument from the tool, and shows that many passages with every header', async () => {
+  it('keeps the door’s own excerpts argument from the tool, and shows that many passages with every heading', async () => {
     const hit = (n: number) =>
-      `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\n\n<document_content>\npassage ${n}\n</document_content>\n\n`
-    backendAnswers(200, { tool: 'knowledge_search', result: `Found 8 relevant document(s):\n\n${Array.from({ length: 8 }, (_, i) => hit(i + 1)).join('')}` })
+      `## Doc ${n}\n\n### [${n}] \`doc-${n}.pdf, p.${n}\`\n<document_content>\npassage ${n}\n</document_content>\n\n`
+    backendAnswers(200, { tool: 'knowledge_search', result: `Found 8 passages in 8 documents, best first:\n\n${Array.from({ length: 8 }, (_, i) => hit(i + 1)).join('')}` })
 
     const ranked = await callBackendOperation('knowledge-search', { query: 'x', excerpts: 2 }, session, {
       kind: 'external',
@@ -367,8 +357,8 @@ describe('callBackendOperation', () => {
     const text = (ranked.body as { result: string }).result
     expect(text).toContain('passage 2')
     expect(text).not.toContain('passage 3')
-    for (let n = 1; n <= 8; n++) expect(text).toContain(`Citation: doc-${n}.pdf, p.${n}`)
-    expect(text).toContain('Hits 3 to 8 show their header only')
+    for (let n = 1; n <= 8; n++) expect(text).toContain(`### [${n}] \`doc-${n}.pdf, p.${n}\``)
+    expect(text).toContain('Passages 3 to 8 show the heading only')
   })
 
   describe('for the in-product agent, the turn’s own signed envelope (ADR-0221)', () => {
@@ -428,7 +418,7 @@ describe('callBackendOperation', () => {
     })
 
     it('gets the one text every client reads, with operation names (one-client step 4)', async () => {
-      const raw = 'Found 3 relevant document(s):\n\nOpen with `read_passage(document=…, page=…)`.'
+      const raw = 'Found 3 passages in 3 documents, best first:\n\nOpen with `read_passage(document=…, page=…)`.'
       backendAnswers(200, { tool: 'knowledge_search', result: raw })
       const asTurn = await callBackendOperation('knowledge-search', { query: 'x', match: 'exact' }, session, {
         projectId: PROJECT,

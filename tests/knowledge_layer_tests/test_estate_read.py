@@ -25,6 +25,7 @@ from knowledge_layer_testing.estate_read import _backend
 from knowledge_layer_testing.estate_read import _capture  # noqa: F401 - autouse fixture
 from knowledge_layer_testing.estate_read import _page_reader
 
+from agent.citations.grounding_text import printed_passages
 from agent.common import file_service
 from agent.common.citation_collector import collect_citations
 from agent.common.grounding_block import get_grounding_block
@@ -85,7 +86,7 @@ class TestPrivacy:
         finally:
             reset_restricted_use(token)
         assert after.status == "ok"
-        assert "Citation: Vertrag.pdf, p.1" in after.text
+        assert "`Vertrag.pdf, p.1`" in after.text
 
     async def test_a_restricted_document_is_never_suggested(self) -> None:
         backend = _backend(restricted=[SECRET])
@@ -96,7 +97,7 @@ class TestPrivacy:
         twin = FileRow(file_name="Brandschutzkonzept.pdf", shelf="project", collection=RESTRICTED, folder="Personal")
         backend = _backend(restricted=[twin])
         result = await backend.read_file("/project/Brandschutzkonzept.pdf.md", pages="1")
-        assert "Collection: proj_a\n" in result.text
+        assert [hit.collection for hit in result.hits] == ["proj_a"]
         assert "Moved: /project/Brandschutzkonzept.pdf.md is now" not in result.text
 
 
@@ -109,7 +110,9 @@ class TestTheBlocks:
             "Brandschutzkonzept.pdf, p.3",
         ]
         assert "Path: /project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md" in result.text
-        assert "--- Result 2 ---" in result.text and "--- Result 3 ---" not in result.text
+        assert [passage.citation_key for passage in printed_passages(result.text)] == [
+            hit.citation_key for hit in result.hits
+        ]
         assert result.text.startswith("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md, pages 2-3 of 3. ")
 
     async def test_a_body_is_the_page_verbatim_with_no_line_gutter(self) -> None:

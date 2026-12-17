@@ -9,6 +9,12 @@
             "territoryId": "AT-1",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Burgenland",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -1710,6 +1716,12 @@
             "territoryId": "AT-2",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Kärnten",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -3411,6 +3423,12 @@
             "territoryId": "AT-3",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Niederösterreich",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -5112,6 +5130,12 @@
             "territoryId": "AT-4",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Oberösterreich",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -6813,6 +6837,12 @@
             "territoryId": "AT-5",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Salzburg",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -8514,6 +8544,12 @@
             "territoryId": "AT-6",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Steiermark",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -10215,6 +10251,12 @@
             "territoryId": "AT-7",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Tirol",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -11916,6 +11958,12 @@
             "territoryId": "AT-8",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Vorarlberg",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -13617,6 +13665,12 @@
             "territoryId": "AT-9",
             "country": "AT",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Wien",
+              "Österreich",
+              "Europäische Union"
+            ],
             "entitled": true,
             "coverage": "core",
             "municipalLaw": null
@@ -15318,6 +15372,12 @@
             "territoryId": "DE-NW",
             "country": "DE",
             "certainty": "verified",
+            "basis": "project",
+            "places": [
+              "Nordrhein-Westfalen",
+              "Deutschland",
+              "EU"
+            ],
             "entitled": true,
             "coverage": "open",
             "municipalLaw": null

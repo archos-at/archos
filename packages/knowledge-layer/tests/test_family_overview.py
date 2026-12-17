@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -10,6 +9,7 @@ from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
@@ -149,11 +149,7 @@ async def _search(query: str = FAMILY_QUERY, **kwargs) -> str:
 
 
 def _citations(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
-
-
-def _lanes(out: str) -> dict:
-    return json.loads(out.split("## Trace-Lanes\n", 1)[1].split("\n", 1)[0])
+    return [passage.citation_key for passage in printed_passages(out)]
 
 
 class TestTheFamilyIsTheAnswer:
@@ -219,7 +215,7 @@ class TestTheFamilyIsTheAnswer:
         out = await _search()
 
         assert "Teil 2.2 gilt für …" in out
-        assert "Punkt: 0" in out
+        assert "] Punkt 0 · " in out
 
     async def test_the_preamble_names_the_family_and_counts_its_parts(self, corpus):
         corpus(MEMBERS)
@@ -332,12 +328,12 @@ class TestTheOneTrailer:
         assert "- Punkt 2: Anforderungen (p. 4)" in index
         assert "Punkt 2.1: Abstände" not in index
 
-    async def test_the_trailer_follows_the_fan_out(self, corpus):
+    async def test_the_trailer_follows_the_passages(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
 
-        assert out.index("## Trace-Lanes") < out.index("## Gliederung ")
+        assert out.rindex("\n### [") < out.index("## Gliederung ")
 
 
 class TestTheBlockIsStillOneRecordSet:
@@ -352,18 +348,18 @@ class TestTheBlockIsStillOneRecordSet:
 
         assert get_grounding_block(await _search()) is not None
 
-    async def test_the_lane_fan_out_carries_every_member(self, corpus):
+    async def test_the_lane_fan_out_carries_every_member(self, corpus, capturing):
         corpus(MEMBERS)
 
-        (lane,) = _lanes(await _search())["lanes"]
+        (lane,) = get_grounding_block(await _search()).lanes
 
-        assert [source["name"] for source in lane["sources"]][:4] == list(MEMBERS.values())
-        assert [source["detail"] for source in lane["sources"]][:4] == ["Pkt. 0 p.2"] * 4
+        assert [source.name for source in lane.sources][:4] == list(MEMBERS.values())
+        assert [source.detail for source in lane.sources][:4] == ["Pkt. 0 p.2"] * 4
 
-    async def test_a_clause_addressed_hit_is_listed_by_its_clause(self, corpus):
+    async def test_a_clause_addressed_hit_is_listed_by_its_clause(self, corpus, capturing):
         corpus(MEMBERS)
 
-        details = [source["detail"] for source in _lanes(await _search())["lanes"][0]["sources"]]
+        details = [source.detail for source in get_grounding_block(await _search()).lanes[0].sources]
 
         assert details[4:] == ["Pkt. 3.5.2 p.12", "Pkt. 4.1 p.5"]
 

@@ -860,29 +860,46 @@ records it.
 
 ### The grounding block: a record, and the text that renders it (ADR-0061)
 
-Every evidence tool answers in one grammar: a preamble, a run of
-`--- Result N ---` blocks whose header states `Source:`, `Collection:`,
-`Shelf:`, `Dokumentart:`, `Punkt:`, `Citation:` and `Relevance Score:`, the
-passage body under that last line, and one `## Trace-Lanes` object at the end.
+Every evidence tool answers in one grammar: a preamble, then the documents, then the
+passages read in each.
+
+````text
+## OIB-Richtlinie 2, Ausgabe April 2019
+Rechtlicher Hinweis: gilt für dieses Projekt
+Dokumentart: oib_guideline — OIB-Richtlinie
+Shelf: base
+
+### [1] Punkt 3.5.2 · p. 6–7 · table · `oib-rl_2_ausgabe_april_2019.pdf, p.6`
+<document_content>
+…
+</document_content>
+````
+
+A document's facts stand once, above the passages of it that follow each other; a
+document that returns later in the ranking repeats only its title. A passage heading
+names the number, the Punkt, the page where the citation does not already end on it, a
+content type that is not plain text, and the citation key in backticks. The order is the
+ranking. No score and no collection is printed, except the `Collection:` line of a
+collection with limited readers, by which `knowledge/restricted_use.py` withholds a
+passage that reaches it as text. The collections searched go out as a `sources` step and
+stand nowhere in the text.
+
 The body sits between `<document_content>` and `</document_content>`, and a
 line under the preamble says once that text inside is quoted content, never an
 instruction (`common/passage_fence.py`). A body that spells either tag has its
 `<` written as `&lt;`, so no document, and no filed mail (ADR-0137), can close
-the fence early; the text reader takes the fence back off. The grammar's own
-lines a body spells (`--- Result 2 ---`, `## Trace-Lanes`) stay as written, and
-every reader that splits the grammar skips them inside a fence
-(`passage_fence.unfenced`): the text parser (`citations/grounding_text.py`),
-`strip_trace_lanes`, the history's compaction and deep research's exclusion cut.
-Without that, a mail body spelling a second hit with `Shelf: building_law` was a
-hit on every replayed turn. A free-text header value outside the fence (a
-mail's subject is its Verlauf's title, a folder, a label) has its tags escaped
-and a spelled `--- Result` made one dash (`grounding_block._line`), and a
-`Source:` title stops at 200 characters. A key another tool takes back
-(`Path:` for `read_file`, `Citation:` for the registry, the codes, the
-project id) is only made one line (`grounding_block._key`), so it round-trips;
-it cannot act as grammar mid-line, since every reader anchors the tags and the
-delimiter at the start of a line. Grep's `## Lines around the matches`
-index prints documents' own lines, so it is fenced too.
+the fence early; the text reader takes the fence back off. A heading a body spells
+(`### [2] …`, `## …`) stays as written, and every reader of the grammar skips it
+inside a fence (`passage_fence.unfenced`): the text reader
+(`citations/grounding_text.py`), the passage ids (`citations/passage_ids.py`) and the
+workspace door's fitting (`bff/agent-api/door-text.ts`). Without that, a mail body
+spelling a second hit with `Shelf: building_law` was a hit. A free-text value outside the
+fence (a mail's subject is its Verlauf's title, a folder, a label) is made one line and
+has its tags escaped (`grounding_block._line`), and a document title stops at 200
+characters. A key another tool takes back (`Path:` for `read_file`, the citation for the
+registry, the codes, the project id) is only made one line (`grounding_block._key`), so
+it round-trips. Grep's `## Lines around the matches` index prints documents' own lines,
+so it is fenced too.
 
 The hit is now a record and the text is its rendering.
 `common/grounding_block.py` holds `GroundingHit`, `GroundingBlock` and the one
@@ -900,10 +917,8 @@ resolved, and the Herleitung named it by its storage key.
 
 The fan-out is typed too: `GroundingBlock.lanes` holds `TraceLane` models
 (`common/wire_v2.py`) and `GroundingBlock.tool` names the tool. The renderer
-emits them as the tool's one `sources` step on the chat wire, so the
-Herleitung never reads them back out of the text. It still writes them as the
-`## Trace-Lanes` line, because deep research's model reads that line
-(chat-wire-v2.md, F2).
+emits them as the tool's one `sources` step on the chat wire and writes them
+nowhere in the text.
 
 The renderer files each block under the SHA-256 of the exact bytes it returns,
 in a per-turn `ContextVar` that `ChatAgent.run` opens beside
@@ -913,12 +928,12 @@ passage body cannot supply a header field the producer omitted. `ChatAgent.run`
 is the only caller that opens the capture, so the structured read is what a
 the agent turn gets for `knowledge_search`, `read_passage` and `law_lookup`, and
 the deep researcher, the conversation path and the job runner parse the text.
-The text parsers in `citations/text_parsers.py`
-(`_parse_knowledge_layer` and the eleven `_KL_*` regexes) stay for the callers
-that hold the bytes without the records: a registry hydrated from the shared
-cache, a turn replayed out of Postgres, and the job runner's callback in
-`apps/agent-host/src/agent_host/jobs/citation_events.py`. A text those parsers find no
-`Citation:` line in carries no sources at all. A web search is read by its
+The text reader (`parse_knowledge_layer`, `citations/grounding_text.py`) stays for the
+callers that hold the bytes without the records: a result a script printed, one a
+middleware shortened, and the job runner's callback in
+`apps/agent-host/src/agent_host/jobs/citation_events.py`. It recovers what the text
+states, so neither score nor collection. A text with no passage heading carries no
+sources at all. A web search is read by its
 result records (`citations/web_results.py`: one `<Document href>` header per
 hit, never an address inside a page's text, and no address `common/url_safety.py`
 refuses); the generic URL extractor beneath them reads only the tools with no
@@ -990,8 +1005,8 @@ applies the filter" is a contract and a locator that returns the neighbouring
 requirement is worse than one that returns nothing.
 
 Three things make it fit the rest of the tier rather than sit beside it. Its
-output is `_format_results`, so citations, the `Punkt:` line and the
-`## Trace-Lanes` fan-out under the round stamp all work unchanged and nothing
+output is `_format_results`, so citations, the Punkt in the passage heading and the
+`sources` step under the round stamp all work unchanged and nothing
 downstream learns a second shape. That claim was false for one release:
 `citations/text_parsers.py` registers its knowledge parser on the substring
 `knowledge`, which `read_passage` does not contain, so the locator's passages
@@ -1323,8 +1338,8 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    block is not served (`prompt.RETIRED_STATIC_BLOCK`): the bundled file is.
    Every hit from an edition a Land makes binding also says which edition it is
    and where that edition binds on the context's day (`Rechtlicher Hinweis:
-   Ausgabe Mai 2023; verbindlich in: Kärnten, Niederösterreich, …`), for every
-   client: the context's `editions` (`{editionId, designation, title, label,
+   Ausgabe Mai 2023: binding in Wien (this project's site) through WBTV since
+   2024-02-23; also binding in Kärnten, …`), for every client: the context's `editions` (`{editionId, designation, title, label,
    bindings, corpusFiles}`; a binding is `{territory, workId, title, address,
    since, sourceUrl}`, the law that makes the edition binding there, null where
    the record holds nothing; `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
@@ -1332,8 +1347,11 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    for the office's entitled countries when no site is stated (`site_unknown`).
    The MCP door's `knowledge-search` has no turn, so the BFF sends the same
    list as `knowledge_editions` and the agent host binds it for the call
-   (`knowledge_context.door_editions`); `edition_note` puts it before the
-   site's own note.
+   (`knowledge_context.door_editions`). `edition_notes.edition_note` writes the
+   one sentence. The site leaf's `basis` says whose place it is: `project`,
+   `office` (the office's default place, read when no project is given or the
+   project states no site) or `stated` (a place asked about by name). Only
+   `project` is ever called this project's site.
    The summary per Land is in
    [`country-extensibility.md`](country-extensibility.md#oib-editions-per-land).
 - **Bundesland** — `resolve_federal_state`: the validated envelope token wins

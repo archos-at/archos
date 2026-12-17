@@ -13,6 +13,7 @@ import {
   MAX_BINDING_TERRITORIES,
   MAX_CONTEXT_EDITIONS,
   MAX_ISSUER_CHARS,
+  MAX_SITE_PLACES,
   type ContextEdition,
   type ContextEditionBinding,
   type ContextUse,
@@ -28,6 +29,7 @@ import {
 export interface SiteLeaf {
   territoryId: string
   certainty: Leaf['certainty']
+  basis: Leaf['basis']
 }
 
 export interface ContextInputs {
@@ -292,7 +294,14 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
   if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
-  const leaf: Leaf = { territoryId: first.territoryId, country, certainty: first.certainty, entitled: inputs.entitled.has(country), coverage: null, municipalLaw: null }
+  const leaf: Leaf = {
+    ...first,
+    places: [],
+    country,
+    entitled: inputs.entitled.has(country),
+    coverage: null,
+    municipalLaw: null,
+  }
   if (!leaf.entitled) return refusal('not_entitled', inputs, [leaf], [])
   const graph = inputs.graph
   if (!graph || inputs.truncated) return refusal('knowledge_unavailable', inputs, [leaf], [])
@@ -301,6 +310,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   const held = coverageAt(graph, chain, country)
   leaf.coverage = held.level
   leaf.municipalLaw = held.municipalLaw
+  leaf.places = chain.slice(0, MAX_SITE_PLACES).flatMap((id) => nameOf(graph.territories.get(id)?.name) || [])
   const coverage = leaf.coverage ?? 'none'
   const retrieval = retrievalOf(graph, chain, country)
   const base: KnowledgeContext = withEditions({

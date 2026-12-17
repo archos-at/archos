@@ -20,7 +20,6 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.document_names import name_key
-from agent.common.grounding_block import strip_trace_lanes
 from agent.common.message_utils import content_to_text
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
@@ -366,10 +365,6 @@ class IntakeToolMiddleware(AgentMiddleware):
             )
         if (SEARCH_TOOL in name or PASSAGE_TOOL in name) and isinstance(result, ToolMessage):
             log_tool_result(name, result.content)
-            if isinstance(result.content, str):
-                stripped = strip_trace_lanes(result.content)
-                if stripped != result.content:
-                    result = result.model_copy(update={"content": stripped})
         if isinstance(result, ToolMessage) and isinstance(result.content, str) and name != self.finish_tool:
             result = result.model_copy(update={"content": result.content + self._clock_text()})
         await self._after_call()

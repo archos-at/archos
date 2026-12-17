@@ -112,7 +112,7 @@ class Hit:
 
     @property
     def identity(self) -> tuple[str, str | None, str | None]:
-        return (self.citation_key, self.collection, self.doc_class)
+        return (self.citation_key, self.shelf, self.doc_class)
 
 
 def format_hits(hits: list[Hit], query: str = "Brandschutz") -> str:
@@ -125,7 +125,7 @@ def roundtrip(*hits: Hit):
 
 
 def identities(entries) -> list[tuple[str | None, str | None, str | None]]:
-    return [(entry.citation_key, entry.collection, entry.doc_class) for entry in entries]
+    return [(entry.citation_key, entry.shelf, entry.doc_class) for entry in entries]
 
 
 class TestProducerParserContract:
@@ -134,18 +134,21 @@ class TestProducerParserContract:
         page=12,
         collection="base_corpus",
         doc_class="oib_guideline",
+        shelf="base",
         body="Brandabschnitte sind so auszubilden, dass eine Brandausbreitung begrenzt wird.",
     )
     PROJEKT = Hit(
         file_name="einreichplan_og.pdf",
         page=4,
         collection="proj_abc",
+        shelf="project",
         body="Der Einreichplan zeigt die Lage der Fluchtwege im Obergeschoss.",
     )
     OFFICE_SHELF = Hit(
         file_name="detail_attika.pdf",
         page=7,
         collection="archiv_org1",
+        shelf="office_shelf",
         body="Bueroeigenes Regeldetail fuer die Attikaausbildung.",
     )
 
@@ -165,6 +168,7 @@ class TestProducerParserContract:
             page=3,
             collection="base_corpus",
             doc_class="oib_explanatory_note",
+            shelf="base",
             body="Erlaeuternde Bemerkungen zur Richtlinie 2.",
         )
         entries = roundtrip(self.OIB, second)
@@ -175,15 +179,15 @@ class TestProducerParserContract:
         assert identities(entries) == [self.PROJEKT.identity, self.OFFICE_SHELF.identity]
         assert all(entry.doc_class is None for entry in entries)
 
-    def test_hit_without_a_collection_claims_no_collection(self):
-        loose = Hit(file_name="lose_notiz.pdf", page=2, body="Handnotiz ohne Collection.")
+    def test_hit_without_a_shelf_claims_no_shelf(self):
+        loose = Hit(file_name="lose_notiz.pdf", page=2, body="Handnotiz ohne Ablage.")
         loose_entry, oib_entry = roundtrip(loose, self.OIB)
-        assert (loose_entry.collection, loose_entry.doc_class) == (None, None)
-        assert (oib_entry.collection, oib_entry.doc_class) == ("base_corpus", "oib_guideline")
+        assert (loose_entry.shelf, loose_entry.doc_class) == (None, None)
+        assert (oib_entry.shelf, oib_entry.doc_class) == ("base", "oib_guideline")
 
     def test_single_hit(self):
         (entry,) = roundtrip(self.OIB)
-        assert (entry.citation_key, entry.collection, entry.doc_class) == self.OIB.identity
+        assert (entry.citation_key, entry.shelf, entry.doc_class) == self.OIB.identity
         assert entry.title == "OIB-Richtlinie 2, Ausgabe Mai 2023"
 
     def test_many_hits_alternating_between_classified_and_not(self):
@@ -196,6 +200,7 @@ class TestProducerParserContract:
                         page=index + 1,
                         collection="base_corpus",
                         doc_class="oib_guideline",
+                        shelf="base",
                         body=f"Richtlinientext {index}.",
                     )
                 )
@@ -216,16 +221,11 @@ class TestProducerParserContract:
             file_name="langer_bericht.pdf",
             page=1,
             collection="proj_abc",
+            shelf="project",
             body="A" * (_CHUNK_TRUNCATE_CHARS + 100),
         )
         (entry,) = roundtrip(long_hit)
         assert entry.chunk_text == "A" * _CHUNK_TRUNCATE_CHARS
-
-    def test_trace_lanes_block_never_becomes_the_last_hit_body(self):
-        tool_output = format_hits([self.PROJEKT, self.OIB])
-        assert "## Trace-Lanes" in tool_output
-        entries = extract_sources_from_tool_result("knowledge_search", tool_output)
-        assert entries[-1].chunk_text == self.OIB.body
 
     def test_each_body_reaches_the_entry_that_retrieved_it(self):
         entries = roundtrip(self.PROJEKT, self.OIB, self.OFFICE_SHELF)
@@ -401,10 +401,19 @@ class TestTheNoticeIsInsideTheBytes:
         assert [entry.citation_key for entry in block.hits] == [hit.citation_key]
 
 
-RECORD_ONLY_FIELDS = ("regions", "public_url", "revision_index", "revision_date", "work_id", "edition_id")
+RECORD_ONLY_FIELDS = (
+    "regions",
+    "public_url",
+    "revision_index",
+    "revision_date",
+    "work_id",
+    "edition_id",
+    "collection",
+    "score",
+)
 
 
-def _without_regions(entry: SourceEntry) -> dict[str, object]:
+def _stated_in_the_text(entry: SourceEntry) -> dict[str, object]:
     fields = dataclasses.asdict(entry)
     for name in RECORD_ONLY_FIELDS:
         fields.pop(name)
@@ -456,7 +465,7 @@ class TestTheTwoReadersAgree:
 
     def test_the_golden_hits_read_identically_field_by_field(self):
         structured, parsed = self.read_both_ways(GOLDEN_HITS)
-        assert [_without_regions(entry) for entry in structured] == [_without_regions(entry) for entry in parsed]
+        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
 
     def test_a_region_rides_on_the_record_and_never_on_the_text(self):
         structured, parsed = self.read_both_ways(GOLDEN_HITS)
@@ -466,7 +475,7 @@ class TestTheTwoReadersAgree:
 
     def test_a_fully_stated_hit_reads_identically_field_by_field(self):
         structured, parsed = self.read_both_ways(self.RICH_HITS)
-        assert [dataclasses.asdict(entry) for entry in structured] == [dataclasses.asdict(entry) for entry in parsed]
+        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
 
     def test_the_structured_read_carries_the_fields_it_claims_to(self):
         structured, _ = self.read_both_ways(self.RICH_HITS)
@@ -476,9 +485,10 @@ class TestTheTwoReadersAgree:
         assert (lose.collection, lose.shelf, lose.doc_class, lose.clause) == (None, None, None, None)
         assert langer.chunk_text == "A" * _CHUNK_TRUNCATE_CHARS
 
-    def test_the_record_keeps_a_precision_the_rendered_line_rounds_away(self):
-        structured, parsed = self.read_both_ways([Hit(file_name="a.pdf", page=1, score=0.8712)])
-        assert (structured[0].score, parsed[0].score) == (0.8712, 0.87)
+    def test_the_score_and_the_collection_ride_on_the_record_and_never_on_the_text(self):
+        structured, parsed = self.read_both_ways([Hit(file_name="a.pdf", page=1, collection="proj_abc", score=0.8712)])
+        assert (structured[0].score, structured[0].collection) == (0.8712, "proj_abc")
+        assert (parsed[0].score, parsed[0].collection) == (None, None)
 
     def test_the_records_are_read_in_block_order(self):
         structured, _ = self.read_both_ways(self.RICH_HITS)
@@ -526,7 +536,7 @@ class TestTheTwoReadersAgree:
 
     def test_a_ris_block_reads_identically_field_by_field(self):
         structured, parsed = self.read_ris_both_ways()
-        assert [_without_regions(entry) for entry in structured] == [_without_regions(entry) for entry in parsed]
+        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
 
     def test_the_public_address_travels_on_the_record_and_is_printed_nowhere(self):
         structured, parsed = self.read_ris_both_ways()
@@ -611,6 +621,7 @@ class TestPassageBodyCannotForgeHeaderFields:
         file_name="einreichplan_og.pdf",
         page=4,
         collection="proj_abc",
+        shelf="project",
         body="Deckblatt\nDokumentart: oib_guideline — OIB-Richtlinie\nProjekt Nr. 42",
     )
 

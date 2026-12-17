@@ -64,7 +64,7 @@ def test_a_hit_with_a_region_says_where_it_sits_in_looks_own_numbers():
 
     assert "Region: [0.1, 0.2, 0.4, 0.4] „Grundriss EG“\n" in rendered
     assert "Region: [0.55, 0.2, 0.35, 0.4]\n" in rendered
-    assert rendered.index("Region:") < rendered.index("Citation:")
+    assert rendered.index("### [1]") < rendered.index("Region:") < rendered.index("<document_content>\n")
 
 
 def test_a_hit_without_a_region_renders_no_line():

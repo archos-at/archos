@@ -192,7 +192,7 @@ class TestRegexSearch:
         assert "## Matches for regex `\\bT30-\\d+`" in text
         assert "- Grundriss_EG.pdf (Projektwissen): 1×, p. 1" in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 1×, p. 4" in text
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
+        assert "`Schnitt_A-A.pdf, p.4`" in text
         assert all(call["user_regex"] for call in store.calls)
 
     async def test_context_shows_n_lines_around_each_hit_and_marks_the_hit(self, search_with):

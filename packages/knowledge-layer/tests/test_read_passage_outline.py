@@ -273,17 +273,15 @@ class TestTheClauseOutline:
         head = out.split("## Gliederung", 1)[0]
 
         assert "Diese Richtlinie gilt für …" in head
-        assert f"Citation: {OIB}, p.3" in head
-        assert "Punkt: 0" in head
-        assert "## Trace-Lanes" in head
+        assert f"### [1] Punkt 0 · `{OIB}, p.3`" in head
 
     async def test_the_headings_are_not_rendered_as_passages(self, store):
         store.outline_chunks = _oib_outline()
 
         out = await _read(document=OIB)
 
-        assert "Read 2 passage(s) of" in out
-        assert "--- Result 3 ---" not in out
+        assert "2 passages of" in out
+        assert "### [3]" not in out
 
     async def test_it_closes_by_saying_the_index_is_not_evidence(self, store):
         store.outline_chunks = _oib_outline()
@@ -304,7 +302,7 @@ class TestTheClauseOutline:
         out = await _read(document=OIB)
         head = out.split("## Gliederung", 1)[0]
 
-        assert "Read 1 passage(s) of" in head
+        assert "1 passage of" in head
         assert "Erstens …" in head
         assert "Zweitens …" not in head
         assert _outline(out)[0] == "- Punkt 1: Begriffsbestimmungen (p. 3) — Erstens …"
@@ -360,8 +358,8 @@ class TestThePerPageFallback:
 
         out = await _read(document=PLAN)
 
-        assert "Read 3 passage(s) of" in out
-        assert f"Citation: {PLAN}, p.1" in out
+        assert "3 passages of" in out
+        assert f"`{PLAN}, p.1`" in out
         assert "Seite 3 des Konzepts" in out
 
     async def test_there_is_no_outline_and_it_says_so(self, store):
@@ -378,14 +376,14 @@ class TestThePerPageFallback:
 
         out = await _read(document=PLAN)
 
-        assert out.index(f"Citation: {PLAN}, p.1") < out.index(f"Citation: {PLAN}, p.3")
+        assert out.index(f"`{PLAN}, p.1`") < out.index(f"`{PLAN}, p.3`")
 
     async def test_only_the_opening_passages_travel(self, store):
         store.page_chunks = [_page_chunk(page, f"Seite {page}") for page in range(1, 41)]
 
         out = await _read(document=PLAN)
 
-        assert f"Read {rp._MAX_PASSAGE_CHUNKS} passage(s) of" in out
+        assert f"{rp._MAX_PASSAGE_CHUNKS} passages of" in out
         assert "Seite 1" in out
         assert "Seite 40" not in out
 
@@ -394,7 +392,7 @@ class TestThePerPageFallback:
 
         assert "no passage of it could be read" in out
         assert "knowledge_search" in out
-        assert "--- Result 1 ---" not in out
+        assert "### [1]" not in out
 
 
 class TestWhatTheStoreIsAsked:
@@ -450,7 +448,7 @@ class TestADocumentWhosePageLabelIsNotAPage:
 
         out = await _read(document=SHEET, conclusion="Ich weiß noch nicht, was die Datei enthält.")
 
-        assert "Read 2 passage(s) of" in out
+        assert "2 passages of" in out
         assert "Position | Betrag …" in out
         assert "Preisbasis 2024 …" in out
         assert "no passage of it could be read" not in out
@@ -461,8 +459,7 @@ class TestADocumentWhosePageLabelIsNotAPage:
 
         out = await _read(document=SHEET)
 
-        assert f"Citation: {SHEET}" in out
-        assert "## Trace-Lanes" in out
+        assert f"`{SHEET}`" in out
 
 
 class TestTheDepthClauseMatchesTheRecheck:

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 import uuid
 from collections import OrderedDict
 from collections.abc import Iterator
+from collections.abc import Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from contextvars import Token
@@ -24,7 +24,6 @@ from agent.common.licensed_text import licensed_body
 from agent.common.passage_fence import DATA_NOTE
 from agent.common.passage_fence import fence
 from agent.common.passage_fence import neutralise_tags
-from agent.common.passage_fence import unfenced
 from agent.common.provenance import AGENT_AUTHOR
 from agent.common.provenance import AgentProvenance
 from agent.common.provenance import provenance_label
@@ -103,7 +102,6 @@ class GroundingBlock(BaseModel):
     tool: str
     trailer: str = ""
     coverage_gap: str | None = None
-    shared_header: bool = False
 
 
 COVERAGE_GAP_LABEL = "Coverage: insufficient —"
@@ -115,32 +113,13 @@ COVERAGE_GAP_NOTE = (
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
 
-TRACE_LANES_MARKER = "## Trace-Lanes"
-
-_TRACE_LANES_RE = re.compile(rf"\n*{re.escape(TRACE_LANES_MARKER)}\n[^\n]*\n*")
-
-
-def strip_trace_lanes(text: str) -> str:
-    lanes = next(unfenced(_TRACE_LANES_RE, text), None)
-    if lanes is None:
-        return text
-    stripped = f"{text[: lanes.start()]}\n\n{text[lanes.end() :]}"
-    return stripped.rstrip("\n") + ("\n" if text.endswith("\n") else "")
-
 
 def render_grounding_block(block: GroundingBlock) -> str:
     lines: list[str] = block.preamble.split("\n") if block.preamble else []
     if block.coverage_gap:
         lines.append(f"{COVERAGE_GAP_LABEL} {_line(block.coverage_gap).rstrip('.')}. {COVERAGE_GAP_NOTE}")
     lines.extend([DATA_NOTE, ""] if block.hits else [""])
-    shared = _shared_document_lines(block.hits) if block.shared_header else []
-    if shared:
-        lines.extend([SHARED_HEADER_MARKER, *shared, ""])
-    for index, hit in enumerate(block.hits, 1):
-        lines.extend(_hit_lines(index, hit, shared=frozenset(shared)))
-    lines.append("## Trace-Lanes")
-    lines.append(_lanes_line(block.lanes))
-    lines.append("")
+    lines.extend(_passage_lines(block.hits))
     if block.trailer:
         lines.append(block.trailer)
     rendered = block.degraded_banner + "\n".join(lines)
@@ -188,108 +167,85 @@ def _nameable_lanes(block: GroundingBlock) -> list[TraceLane]:
     return lanes
 
 
-def _lanes_line(lanes: tuple[TraceLane, ...]) -> str:
-    return json.dumps(
-        {
-            "lanes": [
-                {
-                    "key": lane.key,
-                    "label": lane.label,
-                    "kind": lane.kind,
-                    "hitCount": lane.hit_count,
-                    "sources": [source.model_dump(exclude_none=True) for source in lane.sources],
-                }
-                for lane in lanes
-            ]
-        },
-        ensure_ascii=False,
-    )
+PASSAGE_HEADING_RE = re.compile(r"^### \[(S?\d{1,5})\] (?:(.+) · )?`(.+)`[^\S\n]*$", re.MULTILINE | re.IGNORECASE)
+
+DOCUMENT_HEADING_RE = re.compile(r"^## (.+)$", re.MULTILINE)
 
 
-SHARED_HEADER_MARKER = "## Dokument"
+def passage_heading(label: str, parts: Sequence[str], citation_key: str) -> str:
+    return f"### [{label}] " + " · ".join([*parts, f"`{_key(citation_key)}`"])
 
 
-def _shared_document_lines(hits: tuple[GroundingHit, ...]) -> list[str]:
-    if not hits:
-        return []
-    first = [line for group, line in _header_fields(hits[0]) if group == _DOCUMENT]
-    common = set(first)
-    for hit in hits[1:]:
-        common &= {line for group, line in _header_fields(hit) if group == _DOCUMENT}
-    return [line for line in first if line in common]
+def _passage_lines(hits: tuple[GroundingHit, ...]) -> Iterator[str]:
+    stated: dict[str, tuple[str, ...]] = {}
+    open_document: tuple[str, tuple[str, ...]] | None = None
+    for index, hit in enumerate(hits, 1):
+        title, facts = document = _capped(_line(hit.display_title)), tuple(_document_facts(hit))
+        if open_document != document:
+            yield from [f"## {title}", *(() if stated.get(title) == facts else facts), ""]
+        open_document, stated[title] = document, facts
+        yield from _one_passage(str(index), hit)
 
 
-def _hit_lines(index: int, hit: GroundingHit, shared: frozenset[str] = frozenset()) -> list[str]:
+def _one_passage(label: str, hit: GroundingHit) -> Iterator[str]:
+    yield passage_heading(label, list(_locus(hit)), hit.citation_key)
+    yield from (_region_line(region) for region in hit.regions[:MAX_RENDERED_REGIONS])
+    yield fence(_shown_body(hit))
+    yield ""
+
+
+def _shown_body(hit: GroundingHit) -> str:
     body = (hit.body + TRUNCATION_MARKER) if hit.body_truncated else hit.body
     anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id) if hit.licence else None
-    body = licensed_body(body, hit.licence, anchor=anchor)
-    return [f"--- Result {index} ---", *_header_lines(hit, shared=shared), "", fence(body), ""]
+    return licensed_body(body, hit.licence, anchor=anchor)
 
 
-_DOCUMENT = "document"
+PLAIN_CONTENT_TYPES = frozenset({"text", "pdf"})
 
-_PASSAGE = "passage"
-
-
-def _header_lines(hit: GroundingHit, shared: frozenset[str] = frozenset()) -> Iterator[str]:
-    for group, line in _header_fields(hit):
-        if shared and (_is_score(line) or (group == _DOCUMENT and line in shared)):
-            continue
-        yield line
+CLAUSE_WORD = "Punkt "
 
 
-def _is_score(line: str) -> bool:
-    return line.startswith("Relevance Score:")
-
-
-def _header_fields(hit: GroundingHit) -> list[tuple[str, str]]:
-    return [(_group_of(line), line) for line in _header_text(hit)]
-
-
-_PASSAGE_PREFIXES = ("Page:", "Region:", "Punkt:", "Licence:", "Citation:", "Content Type:", "Relevance Score:")
-
-
-def _group_of(line: str) -> str:
-    return _PASSAGE if line.startswith(_PASSAGE_PREFIXES) else _DOCUMENT
-
-
-def _header_text(hit: GroundingHit) -> Iterator[str]:
-    yield f"Source: {_capped(_line(hit.display_title))}"
-    if hit.project is not None:
-        yield f"Projekt: {_project_line(hit.project)}"
-        if hit.project.federal_state_note:
-            yield f"Bundesland: {_line(hit.project.federal_state_note)}"
-    if hit.path:
-        yield f"Path: {_key(hit.path)}"
-    if hit.collection:
-        yield f"Collection: {_key(hit.collection)}"
-    if hit.shelf is not None:
-        yield f"Shelf: {hit.shelf}"
-    if hit.folder_path:
-        yield f"Ordner: {_line(hit.folder_path)}"
-    if hit.doc_class:
-        yield f"Dokumentart: {_key(hit.doc_class)} — {_line(_doc_class_label(hit.doc_class))}"
-    if hit.provenance is not None:
-        yield f"Herkunft: {_line(provenance_label(hit.provenance))} — {AGENT_DOCUMENT_NOTE}"
-    if hit.source_format:
-        yield f"Format: {_key(hit.source_format)} — {_line(_source_format_label(hit.source_format))}"
-    if hit.page is not None:
-        yield f"Page: {hit.page}–{hit.page_end}" if hit.page_end and hit.page_end > hit.page else f"Page: {hit.page}"
-    for region in hit.regions[:MAX_RENDERED_REGIONS]:
-        yield _region_line(region)
+def _locus(hit: GroundingHit) -> Iterator[str]:
     if hit.clause:
-        yield f"Punkt: {_line(hit.clause)}"
+        clause = _line(hit.clause)
+        yield f"{CLAUSE_WORD}{clause}" if clause[:1].isdigit() else clause
+    if hit.page is not None and hit.page_end and hit.page_end > hit.page:
+        yield f"p. {hit.page}–{hit.page_end}"
+    elif hit.page is not None and not hit.citation_key.endswith(f", p.{hit.page}"):
+        yield f"p. {hit.page}"
+    if hit.content_type not in PLAIN_CONTENT_TYPES:
+        yield _line(hit.content_type)
+
+
+def _document_facts(hit: GroundingHit) -> Iterator[str]:
+    from agent.knowledge.restricted_collections import is_restricted_collection
+
     if hit.status_note:
         yield f"Rechtlicher Hinweis: {_line(hit.status_note)}"
     if licence := licence_line(hit.licence):
         yield f"Licence: {licence}"
-    yield f"Citation: {_key(hit.citation_key)}"
+    if hit.project is not None:
+        yield f"Projekt: {_project_line(hit.project)}"
+        if hit.project.federal_state_note:
+            yield f"Bundesland: {_line(hit.project.federal_state_note)}"
+    if hit.provenance is not None:
+        yield f"Herkunft: {_line(provenance_label(hit.provenance))} — {AGENT_DOCUMENT_NOTE}"
+    if hit.doc_class:
+        yield f"Dokumentart: {_key(hit.doc_class)} — {_line(_doc_class_label(hit.doc_class))}"
+    if hit.source_format:
+        yield f"Format: {_key(hit.source_format)} — {_line(_source_format_label(hit.source_format))}"
+    if hit.shelf is not None:
+        yield f"Shelf: {hit.shelf}"
+    if is_restricted_collection(hit.collection):
+        yield f"Collection: {_key(hit.collection or '')}"
+    if hit.path:
+        yield f"Path: {_key(hit.path)}"
+    elif hit.folder_path:
+        yield f"Ordner: {_line(hit.folder_path)}"
     if hit.document_id:
         yield f"Document-ID: {_key(hit.document_id)}"
     if hit.version is not None:
         yield version_header(hit.version)
-    yield f"Content Type: {_key(hit.content_type)}"
-    yield f"Relevance Score: {hit.score:.2f}"
 
 
 MAX_RENDERED_REGIONS = 3
@@ -321,8 +277,6 @@ def _project_line(project: SourceProject) -> str:
 
 MAX_SOURCE_TITLE_CHARS = 200
 
-_MARKER_IN_VALUE_RE = re.compile(r"-{3,}(?=\s*(?:Result\s+\d|\[S\d))", re.IGNORECASE)
-
 
 def _capped(title: str) -> str:
     return title if len(title) <= MAX_SOURCE_TITLE_CHARS else f"{title[: MAX_SOURCE_TITLE_CHARS - 1].rstrip()}…"
@@ -333,7 +287,7 @@ def _key(value: str) -> str:
 
 
 def _line(value: str) -> str:
-    return _MARKER_IN_VALUE_RE.sub("—", neutralise_tags(_key(value)))
+    return neutralise_tags(_key(value))
 
 
 def _source_format_label(source_format: str) -> str:

@@ -102,7 +102,7 @@ class TestAnAttachmentSaysWhichMailBroughtIt:
         assert first == (
             "Berechnung.pdf kam mit der E-Mail vom 04.05.2026 08:30 von Ing. Paul Gruber (verkehrsplanung-gruber.at)."
         )
-        assert out.index(first) < out.index("Citation:")
+        assert out.index(first) < out.index("### [1]")
 
     async def test_an_unconfirmed_sender_is_never_the_domains_owner(self, store):
         out = await _read(document="Bescheid_Kopie.pdf", clause="1")
@@ -130,7 +130,7 @@ class TestAVerlaufPassageIsMail:
             end_grounding_capture(token)
 
         assert "Format: mail — E-Mail" in out
-        assert f"Punkt: {HEADING}" in out
+        assert f"### [1] Punkt {HEADING} · `" in out
         assert "kam mit der E-Mail" not in out, "a Verlauf IS the mails; it came with none"
         (entry,) = entries
         wire = source_entry_to_wire(entry)

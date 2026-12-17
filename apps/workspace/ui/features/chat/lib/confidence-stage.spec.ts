@@ -3,8 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../types'
-import { CONFIDENCE_PENDING_MS } from '@/lib/conversations/confidence-check'
-import { settleStoredConfidence } from './confidence-stage'
+import { CONFIDENCE_PENDING_MS, settleStoredConfidence } from './confidence-stage'
 import { mapServerMessageToChatMessage } from './server-message-mapper'
 
 const AT = new Date('2026-12-01T09:00:00Z')

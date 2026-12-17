@@ -12,14 +12,13 @@ WEB_URL = "https://www.wien.gv.at/wohnen/bauantraege-formulare"
 
 def _hit(number: int, work: str, locus: str, text: str) -> str:
     return (
-        f"--- Result {number} ---\nSource: {work}\nCollection: ris/LrKons/Wien\nShelf: base\n"
-        f"Dokumentart: law — Gesetz / Bauordnung\nPunkt: {locus}\nCitation: {work}, {locus}\n"
-        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{text}\n</document_content>\n"
+        f"## {work}\nDokumentart: law — Gesetz / Bauordnung\nShelf: base\n\n"
+        f"### [{number}] {locus} · `{work}, {locus}`\n<document_content>\n{text}\n</document_content>\n"
     )
 
 
 def _law_lookup(*hits: str) -> str:
-    return f"Found {len(hits)} relevant passage(s) in 1 document(s):\n\n" + "\n".join(hits)
+    return f"Found {len(hits)} passages in 1 document, best first:\n\n" + "\n".join(hits)
 
 
 @pytest.fixture
@@ -154,12 +153,11 @@ VIENNESE_ORDINANCE_2020 = "Wiener Bautechnikverordnung 2020 – WBTV 2020"
 
 def _ris_hit(number: int, work: str, locus: str | None, state: str = "Wien") -> str:
     version = "2020-09-01" if state == "Steiermark" else "2020-02-01"
-    locus_line = f"Punkt: {locus}\n" if locus else ""
+    printed = f"{locus} · " if locus else ""
     key = f"{work}, {locus} (Fassung {version})" if locus else f"{work} (Fassung {version})"
     return (
-        f"--- Result {number} ---\nSource: {work}\nCollection: ris/LrKons/{state}\nShelf: base\n"
-        f"Dokumentart: law — Gesetz / Bauordnung\n{locus_line}Citation: {key}\n"
-        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{work}\n</document_content>\n"
+        f"## {work}\nDokumentart: law — Gesetz / Bauordnung\nShelf: base\n\n"
+        f"### [{number}] {printed}`{key}`\n<document_content>\n{work}\n</document_content>\n"
     )
 
 

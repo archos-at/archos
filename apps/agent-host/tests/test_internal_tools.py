@@ -137,19 +137,6 @@ def test_it_runs_the_tool_for_the_person_the_envelope_names(client: TestClient, 
     ]
 
 
-def test_it_drops_the_trace_lanes_the_product_keeps_for_its_own_trace(client: TestClient, fake_function: _FakeFunction):
-    fake_function.result = (
-        "Found 1 relevant document(s):\n\n--- Result 1 ---\nbody\n\n"
-        '## Trace-Lanes\n{"lanes": []}\n\n## Gliederung\n1 A\n'
-    )
-
-    response = _post(client, "knowledge_search", {"arguments": {"query": "x"}}, _headers())
-
-    text = response.json()["result"]
-    assert "Trace-Lanes" not in text and '"lanes"' not in text
-    assert "--- Result 1 ---\nbody" in text and "## Gliederung\n1 A" in text
-
-
 def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
     client: TestClient, fake_function: _FakeFunction
 ):
@@ -183,7 +170,6 @@ def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
     response = _post(client, "knowledge_search", {"arguments": {"query": "Bauwerber"}}, _headers())
 
     assert response.status_code == 200
-    assert "## Trace-Lanes" not in response.json()["result"]
     [source] = response.json()["sources"]
     assert source["citation"] == "§ 63 BO für Wien"
     assert source["locus"] == "§ 63 Abs. 1"
@@ -421,7 +407,7 @@ def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient
 def test_a_door_search_names_each_edition_and_where_it_binds(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):
-    from agent.common.knowledge_context import edition_note
+    from agent.common.edition_notes import edition_note
 
     notes: list[str | None] = []
 
@@ -444,7 +430,7 @@ def test_a_door_search_names_each_edition_and_where_it_binds(
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}, "knowledge_editions": editions}, _headers())
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}}, _headers())
 
-    assert notes == ["Edition May 2023; verbindlich in: North, South", None]
+    assert notes == ["Edition May 2023: binding in North, South", None]
 
 
 def test_a_tool_run_through_the_door_may_not_write(

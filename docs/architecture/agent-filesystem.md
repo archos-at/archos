@@ -363,20 +363,18 @@ grep("Fluchtweg", path="/project/", output_mode="content")
 ## Matches for "Fluchtweg" in /project: 3 occurrences in 1 file (12 files searched; case, ä/ae, ß/ss and hyphenation folded)
 /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md: 3× p.3, 7, 11
 
---- Result 1 ---
-Source: Brandschutzkonzept Hubergasse 14
-Path: /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md
+## Brandschutzkonzept Hubergasse 14
 Shelf: project
-Ordner: Gutachten/Brandschutz
-Page: 3
-Citation: Brandschutzkonzept_Hubergasse14.pdf, p.3
-Content Type: text
+Path: /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md
 
+### [1] `Brandschutzkonzept_Hubergasse14.pdf, p.3`
+<document_content>
 2. Bauliche Maßnahmen
 2.1 Rettungsweg
 Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. …
+</document_content>
 
---- Result 2 --- (p.7)   --- Result 3 --- (p.11)
+### [2] `…, p.7`   ### [3] `…, p.11`
 
 ## Lines around the matches
 <document_content>
@@ -425,23 +423,20 @@ own.
 ```text
 read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md", pages="3")
 
-/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md, page 3 of 14. Each block is one citable passage; cite its Citation line.
+/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md, page 3 of 14. Each block is one citable passage; cite the key in backticks in its heading.
 
---- Result 1 ---
-Source: Brandschutzkonzept Hubergasse 14
-Collection: proj_files_eval
+## Brandschutzkonzept Hubergasse 14
 Shelf: project
-Ordner: Gutachten/Brandschutz
-Page: 3
-Punkt: 2.1 Rettungsweg
-Citation: Brandschutzkonzept_Hubergasse14.pdf, p.3
-Content Type: text
+Path: /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md
 
+### [1] Punkt 2.1 Rettungsweg · `Brandschutzkonzept_Hubergasse14.pdf, p.3`
+<document_content>
 2. Bauliche Maßnahmen
 2.1 Rettungsweg
 Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. Das Stiegenhaus bleibt der einzige
 vertikale Rettungsweg; die Aufstockung erhält keine zweite Stiege.
 Die Rettungsweglänge von der Wohnungseingangstür bis zum Stiegenhaus beträgt im 3. Obergeschoß höchstens 12 m.
+</document_content>
 
 Read page 3. Next: pages="4-6". The Gliederung: read_file without pages.
 ```
@@ -453,21 +448,20 @@ read_file("/project/Einreichung/Pläne/Einreichplan EG.pdf.md", pages="1")
 
 …/Einreichplan EG.pdf.md, page 1 of 4. A drawing: the text below is a vision model's reading of the sheet, not its printed text. Read off, not measured; look(document="Einreichplan EG.pdf", page=1) shows it.
 
---- Result 1 ---
-Source: Einreichplan EG
-Page: 1
-Citation: Einreichplan EG.pdf, p.1
-Content Type: drawing
+## Einreichplan EG
 
+### [1] drawing · `Einreichplan EG.pdf, p.1`
+<document_content>
 [DRAWING from page 1]
 Floor plan 1 of 1, Erdgeschoß (Scale 1:100)
 Spaces: Stiegenhaus, Fahrradraum (14 Stellplätze), Müllraum …
 Annotations: 2,45, 1,20 x 2,10, T30-RS …
+</document_content>
 ```
 
 The law: `read_file("/law/oib/oib-rl_2_ausgabe_mai_2023.pdf.md", clause="3.5.2")`
-returns one block with `Punkt: 3.5.2` and `Citation: oib-rl_2_ausgabe_mai_2023.pdf,
-p.12` (page *illustrative*). `ls("/law/oib/")` stops at the document level; a Punkt is
+returns one passage headed ``### [1] Punkt 3.5.2 · `oib-rl_2_ausgabe_mai_2023.pdf, p.12` ``
+(page *illustrative*). `ls("/law/oib/")` stops at the document level; a Punkt is
 never a node. Which edition binds depends on the Land, and the listing says so.
 
 A missing or restricted path: `No file "/project/Personal/Vertrag.pdf.md". Did you

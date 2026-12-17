@@ -135,18 +135,19 @@ _READ_PASSAGE_DESCRIPTION = (
     "A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\n"
     "Inputs: `document`, the exact name or display title as the inventory or a hit printed it "
     "(e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its "
-    "subject in quotes; without an edition the one binding in the project is read; when two documents "
-    "share a name, its folder path as a `Citation:` line prints it ('Bestand/Plan.pdf') or its `Document-ID:`. "
+    "subject in quotes; without an edition the one binding at the project's site is read; when two documents share "
+    "a name, its folder path as a hit's citation prints it ('Bestand/Plan.pdf') or its `Document-ID:`. "
     "`clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project "
-    "document what a hit's `Punkt:` line printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. "
-    "`page`, one page number. "
+    "document what a hit's heading printed before the citation ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is "
+    "ignored. `page`, one page number. "
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
-    "Returns: the passages, each with Source, Citation (copy verbatim), Dokumentart, Punkt and page. The "
-    "Gliederung is an index, not evidence: only passages carry a Citation; a Punkt it lists, or one an outline "
-    "in a `knowledge_search` result lists, opens here by its number (`clause=`). An unknown document name is refused, "
-    "with up to three labelled guesses from this turn's readable inventory when anything is close.\n"
+    "Returns: the passages under their document's heading, each with its Punkt and its citation in backticks "
+    "(copy verbatim). The Gliederung is an index, not evidence: only passages carry a citation; a Punkt it lists, "
+    "or one an outline in a `knowledge_search` result lists, opens here by its number (`clause=`). An unknown "
+    "document name is refused, with up to three labelled guesses from this turn's readable inventory when anything "
+    "is close.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
 )
 
@@ -353,7 +354,6 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             notice=_target_notices(targets),
             trailer=_range_trailer(document, kept, first, last, next_cursor),
             reading_of=label,
-            shared_header=True,
         )
         logger.info("read_passage: %s returned %d chunk(s), cursor=%s", label, len(kept), bool(next_cursor))
         return formatted

@@ -56,6 +56,21 @@
                       "unverified"
                     ]
                   },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "project",
+                      "office",
+                      "stated"
+                    ]
+                  },
+                  "places": {
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "entitled": {
                     "type": "boolean"
                   },
@@ -86,6 +101,8 @@
                   "territoryId",
                   "country",
                   "certainty",
+                  "basis",
+                  "places",
                   "entitled",
                   "coverage",
                   "municipalLaw"
