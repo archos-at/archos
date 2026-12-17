@@ -821,8 +821,9 @@ project only through `conversation-message-change` `act: draft-file` (the catalo
 
 An outside agent has the same code mode as `script-run` (`script-run.ts`), offered on
 the office door whenever `CODE_RUNNER_URL` is set. The module runs in
-the same runner and calls the operations it names in `operations` through
-`callOperationTool`, so each call is the call `call-operation` makes: the person's
+the same runner, has `tools` in scope without an import, and calls each
+`tools.<operation>` its source names (`operationsCalledIn`; `operations` is only for a name
+built at run time) through `callOperationTool`, so each call is the call `call-operation` makes: the person's
 rights, the exposure config, the read gate. A call resolves to the result's
 `structuredContent`: the operation's JSON object, `{ result }` for a list or any other
 value, or `{ result }` with its records for a text answer. The 40,000-character
@@ -1824,7 +1825,7 @@ version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
 A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
-`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
+`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the law and provision in `boundBy`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
 hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the

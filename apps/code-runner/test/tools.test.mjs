@@ -31,6 +31,25 @@ test("a run calls a tool per storey and computes on the data", async () => {
   assert.deepEqual(calls.map((call) => call.name), ["ifc_query", "ifc_query"]);
 });
 
+test("a script that imports nothing still has tools", async () => {
+  const { body, calls } = await runner.runWithTools(
+    { tools: ["ifc_query"], source: "export default async () => (await tools.ifc_query({ storey: 1 })).found;" },
+    async () => ({ ok: true, value: { found: 7 } }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, 7);
+  assert.equal(calls.length, 1);
+});
+
+test("a script with its own tools keeps them", async () => {
+  const { body } = await runner.runWithTools(
+    { tools: ["ifc_query"], source: 'const tools = ["Hammer"]; export default async () => tools[0];' },
+    async () => ({ ok: true, value: null }),
+  );
+  assert.equal(body.status, "ok", body.stderr);
+  assert.equal(body.value, "Hammer");
+});
+
 test("a tool's refusal is a thrown error the script can catch", async () => {
   const { body } = await runner.runWithTools(
     {
