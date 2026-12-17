@@ -9,6 +9,8 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_facts import note_proposed
+from agent.common.tool_facts import noted_facts
 from agent.tools.execute import code_tools
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
@@ -40,6 +42,11 @@ def _tool(name: str, answer: Any) -> StructuredTool:
     return StructuredTool.from_function(coroutine=call, name=name, description=name, args_schema=_Query)
 
 
+def _renames(_args: dict[str, Any]) -> str:
+    note_proposed("Rename the folder.", "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f")
+    return "x"
+
+
 class TestCodeTools:
     async def test_a_call_returns_the_tool_text_and_the_data_it_names(self, monkeypatch: pytest.MonkeyPatch) -> None:
         path = "/large_tool_results/ifc_query-schedule-0a1b2c3d.json"
@@ -54,7 +61,12 @@ class TestCodeTools:
         monkeypatch.setattr(code_tools, "read_scratch", read_scratch)
         monkeypatch.setattr(code_tools, "get_draft_store", no_store)
         text = f'3 rooms.\nFull result (3 rooms, 0.1 KB) at {path}: read_file reads it, and execute(data=["{path}"])'
-        tools = CodeTools({"ifc_query": _tool("ifc_query", text)}, CONVERSATION)
+
+        def schedule(_args: dict[str, Any]) -> str:
+            noted_facts().data_path = path
+            return text
+
+        tools = CodeTools({"ifc_query": _tool("ifc_query", schedule)}, CONVERSATION)
 
         answer = await tools.call("ifc_query", {"operation": "schedule"})
 
@@ -114,7 +126,8 @@ class TestCodeTools:
 
         def propose(args: dict[str, Any]) -> str:
             proposal = first if args["storey"] == "EG" else second
-            return f"Proposed — the person decides. Nothing was changed. Proposal {proposal}: Confirm {args['storey']}."
+            note_proposed(f"Confirm {args['storey']}.", proposal)
+            return "x"
 
         tools = CodeTools({"call_operation": _tool("call_operation", propose)}, CONVERSATION)
         for storey in ("EG", "OG", "EG"):
@@ -138,7 +151,8 @@ class TestCodeTools:
             if kwargs["storey"] == "held":
                 await release.wait()
                 return "read"
-            return f"Proposal {proposal}: Confirm EG."
+            note_proposed("Confirm EG.", proposal)
+            return "x"
 
         tool = StructuredTool.from_function(coroutine=call, name="call_operation", description="x", args_schema=_Query)
         tools = CodeTools({"call_operation": tool}, CONVERSATION)
@@ -198,9 +212,7 @@ class TestExecuteHandsTheToolsToTheRunner:
             "export default () => 3",
             tools={
                 "ifc_query": _tool("ifc_query", "ok"),
-                "call_operation": _tool(
-                    "call_operation", "Proposal 6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f: Rename the folder."
-                ),
+                "call_operation": _tool("call_operation", _renames),
             },
         )
 
@@ -359,11 +371,10 @@ class TestARunThatBreaksOff:
             raise runner_client.RunnerUnavailable("the code runner could not be reached", "unreachable")
 
         monkeypatch.setattr(run, "run_code", run_code)
-        proposal = "Proposal 6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f: Rename the folder."
         report = await run.execute(
             "http://code-runner:8080",
             "export default () => 1",
-            tools={"call_operation": _tool("call_operation", proposal)},
+            tools={"call_operation": _tool("call_operation", _renames)},
         )
 
         assert report.startswith("The run broke off: the code runner could not be reached.")

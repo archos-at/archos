@@ -9,10 +9,12 @@ use leaf::{Flow, Leaf};
 use reader::Page;
 use serde::{Serialize, Serializer};
 use std::ops::Range;
+pub use table::Home;
+use table::Stretch;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 5;
+pub const CUT_VERSION: u16 = 6;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
@@ -89,7 +91,7 @@ pub enum Place {
     Clause { pages: Pages, heading: Heading },
     Section { pages: Pages, order: u32, part: u32, heading: Option<Heading> },
     CaptionedTable { pages: Pages, caption: Caption, part: u32 },
-    Table { page: u32, index: u32, part: Option<u32> },
+    Table { page: u32, index: u32, part: Option<u32>, home: Option<Home> },
     Drawing { page: u32, region: Region },
 }
 
@@ -98,6 +100,16 @@ impl Place {
         match self {
             Self::Page { page } | Self::OutsideClauses { page } | Self::Table { page, .. } | Self::Drawing { page, .. } => Pages { first: *page, last: *page },
             Self::Clause { pages, .. } | Self::Section { pages, .. } | Self::CaptionedTable { pages, .. } => *pages,
+        }
+    }
+
+    fn belongs_with(&self, other: &Self) -> bool {
+        let Self::Table { home: Some(home), .. } = self else { return false };
+        match other {
+            Self::Clause { heading, .. } => home.section.is_none() && *heading == home.heading,
+            Self::Section { order, .. } => home.section == Some(*order),
+            Self::Table { home: Some(above), .. } => above == home,
+            _ => false,
         }
     }
 
@@ -148,9 +160,15 @@ impl Place {
                 fields.clause_path = Some(caption.line());
                 fields.table_part = Some(*part);
             }
-            Self::Table { index, part, .. } => {
+            Self::Table { page, index, part, home } => {
                 fields.table_index = Some(*index);
                 fields.table_part = *part;
+                if let Some(home) = home {
+                    fields.chunking = Some("table");
+                    fields.page_end = Some(page.to_string());
+                    fields.section_order = home.section;
+                    fields.head(&home.heading);
+                }
             }
             Self::Drawing { region, .. } => {
                 fields.drawing_type = Some(&region.kind);
@@ -284,8 +302,11 @@ impl Draft {
 pub fn cut_named(pages: &[Page], source: Source, label: Label<'_>) -> Vec<Passage> {
     let leaves = leaf::leaves(pages);
     let written: Vec<&Leaf<'_>> = leaves.iter().filter(|leaf| leaf.is_written()).collect();
-    let mut drafts = structured(&written, source, label.file_name);
-    drafts.extend(leaves.iter().flat_map(table::loose));
+    let Cut { mut drafts, stretches } = structured(&written, source, label.file_name);
+    for found in leaves.iter().flat_map(|leaf| table::loose(leaf, &stretches)) {
+        let after_its_clause = drafts.iter().rposition(|draft| found.place.belongs_with(&draft.place)).map_or(drafts.len(), |last| last + 1);
+        drafts.insert(after_its_clause, found);
+    }
     parted(drafts, label)
 }
 
@@ -314,14 +335,20 @@ fn parted(drafts: Vec<Draft>, label: Label<'_>) -> Vec<Passage> {
     passages
 }
 
-fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Vec<Draft> {
+#[derive(Debug)]
+struct Cut {
+    drafts: Vec<Draft>,
+    stretches: Vec<Stretch>,
+}
+
+fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Cut {
     let by_clause = || clause::cut(leaves, file_name);
     let by_section = || if clause::is_guideline(file_name) { None } else { section::cut(leaves) };
     let found = match source {
         Source::Law => by_clause().or_else(by_section),
         Source::Office => by_section().or_else(by_clause),
     };
-    found.unwrap_or_else(|| leaves.iter().filter_map(|leaf| whole_page(leaf)).collect())
+    found.unwrap_or_else(|| Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf)).collect(), stretches: Vec::new() })
 }
 
 fn whole_page(leaf: &Leaf<'_>) -> Option<Draft> {

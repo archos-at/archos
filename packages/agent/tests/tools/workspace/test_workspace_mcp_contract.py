@@ -210,7 +210,8 @@ def test_a_read_has_no_decision_to_propose(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
     tool, arguments = next((t, a) for n, t, a in CASES if n == "call_read")
 
-    assert proposal_from(client.call_tool_result(tool, arguments, _envelope()).structured) is None
+    result = client.call_tool_result(tool, arguments, _envelope())
+    assert proposal_from(result.records, result.structured) is None
 
 
 @pytest.mark.parametrize("case", ["refused_no_envelope", "refused_forged_envelope", "refused_wrong_token"])

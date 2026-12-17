@@ -8,9 +8,9 @@ import agent.knowledge.project_memory as pm
 import agent.project_context as pc
 from agent.knowledge import restricted_use
 from agent.memory import presenting
+from agent.tools.workspace import client
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
-from agent.tools.workspace.presenters import presenter_for
 
 _HEADER, _SIGNATURE = "eyJzaWduZWQiOiJ0dXJuIn0", "c0ffee"
 _RESTRICTED = "proj_abc_r0123456789ab"
@@ -46,6 +46,7 @@ def door(monkeypatch):
     monkeypatch.setattr(presenting, "drew_on_other_projects", lambda: False)
     fake = _Door()
     monkeypatch.setattr(workspace, "call_tool_result", fake)
+    monkeypatch.setattr(client, "call_tool_result", fake)
     return fake
 
 
@@ -112,11 +113,7 @@ class TestProjectNote:
         )
         assert [note.id for note in notes] == ["item-1"]
 
-    async def test_names_no_project_to_the_model_and_refuses_another_one(self, door, monkeypatch):
-        shaped = presenter_for("memory-note-create").schema(
-            {"type": "object", "properties": {"body": {"properties": {"scope": {}, "projectId": {}, "kind": {}}}}}
-        )
-        assert list(shaped["properties"]["body"]["properties"]) == ["scope", "kind"]
+    async def test_refuses_another_project_and_none(self, door, monkeypatch):
         assert await _note("project", {**_NOTE, "projectId": "p2"}) == presenting.OTHER_PROJECT_RESULT
         monkeypatch.setattr(pc, "get_project_id_from_context", lambda: None)
         assert await _note("project", _NOTE) == presenting.NO_PROJECT_RESULT

@@ -1,8 +1,9 @@
-use super::leaf::{Leaf, chars};
-use super::{Caption, Draft, MAX_PASSAGE_PAGES, Pages, Place};
+use super::leaf::{Leaf, LooseTable, chars};
+use super::{Caption, Draft, Heading, MAX_PASSAGE_PAGES, Pages, Place};
 use std::ops::Range;
 
 const MAX_PART_CHARS: usize = 1600;
+const CONJUNCTIONS: [&str; 5] = ["und", "oder", "bzw.", "sowie", "bis"];
 
 #[derive(Debug)]
 pub(super) struct Fragment {
@@ -14,6 +15,19 @@ pub(super) struct Fragment {
 }
 
 #[derive(Debug)]
+pub(super) struct Stretch {
+    pub(super) from: (u32, usize),
+    pub(super) lead: String,
+    pub(super) home: Option<Home>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    pub heading: Heading,
+    pub section: Option<u32>,
+}
+
+#[derive(Debug)]
 struct Joined {
     caption: Caption,
     rows: Vec<Vec<String>>,
@@ -22,8 +36,37 @@ struct Joined {
 }
 
 pub(super) fn filled_rows(rows: &[Vec<Option<String>>], pipe: &str) -> Vec<Vec<String>> {
-    let clean = |cell: &Option<String>| cell.as_deref().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace('|', pipe);
+    let clean = |cell: &Option<String>| one_line(cell.as_deref().unwrap_or("")).replace('|', pipe);
     rows.iter().map(|row| row.iter().map(clean).collect::<Vec<_>>()).filter(|row| row.iter().any(|cell| !cell.is_empty())).collect()
+}
+
+fn one_line(cell: &str) -> String {
+    let mut text = String::new();
+    for line in cell.lines().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|line| !line.is_empty()) {
+        match line_break(&text, &line) {
+            Break::InAWord => text.truncate(text.len() - 1),
+            Break::AtAHyphen => {}
+            Break::BetweenWords => text.extend((!text.is_empty()).then_some(' ')),
+        }
+        text.push_str(&line);
+    }
+    text
+}
+
+enum Break {
+    InAWord,
+    AtAHyphen,
+    BetweenWords,
+}
+
+fn line_break(above: &str, below: &str) -> Break {
+    let hyphenated = above.strip_suffix('-').is_some_and(|word| word.ends_with(char::is_alphabetic));
+    let suspended = below.split(' ').next().is_some_and(|word| CONJUNCTIONS.contains(&word));
+    match below.chars().next() {
+        Some(first) if hyphenated && !suspended && first.is_lowercase() => Break::InAWord,
+        Some(first) if hyphenated && first.is_uppercase() => Break::AtAHyphen,
+        _ => Break::BetweenWords,
+    }
 }
 
 fn header_rows(rows: &[Vec<String>]) -> usize {
@@ -143,20 +186,27 @@ pub(super) fn captioned(leaves: &[&Leaf<'_>], title: Option<&str>) -> Vec<Draft>
     drafts
 }
 
-pub(super) fn loose(leaf: &Leaf<'_>) -> Vec<Draft> {
+fn stands_in<'s>(found: &LooseTable<'_>, stretches: &'s [Stretch]) -> Option<&'s Stretch> {
+    let above = stretches.iter().filter(|stretch| stretch.from < (found.page, found.blocks_above));
+    above.max_by_key(|stretch| stretch.from).filter(|stretch| stretch.home.is_some())
+}
+
+pub(super) fn loose(leaf: &Leaf<'_>, stretches: &[Stretch]) -> Vec<Draft> {
     let mut drafts = Vec::new();
     for found in &leaf.loose {
         let rows = filled_rows(&found.table.rows, "\\|");
-        let marker = format!("[TABLE from page {}]", found.page);
+        let stretch = stands_in(found, stretches);
+        let home = stretch.and_then(|stretch| stretch.home.clone());
+        let marker = stretch.map_or_else(|| format!("[TABLE from page {}]", found.page), |stretch| stretch.lead.clone());
         if rows.len() < 2 {
-            let place = Place::Table { page: found.page, index: found.index, part: None };
+            let place = Place::Table { page: found.page, index: found.index, part: None, home };
             drafts.push(Draft::new(format!("{marker}\n\n{}", found.table.markdown()), place));
             continue;
         }
         let parts = parts(&rows, 1, MAX_PART_CHARS);
         let count = parts.len();
         for (part, markdown) in parts.into_iter().enumerate() {
-            let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)) };
+            let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)), home: home.clone() };
             drafts.push(Draft::new(format!("{marker}{}\n\n{markdown}", part_suffix(part, count)), place));
         }
     }

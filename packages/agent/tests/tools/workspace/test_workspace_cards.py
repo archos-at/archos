@@ -42,6 +42,9 @@ def proposed(proposal_id: str = PROPOSAL_ID, operation: str = "folder-rename") -
     }
 
 
+TOO_MANY = {"problem": {"status": 429, "code": "rate_limited"}}
+
+
 class Server:
     def __init__(self) -> None:
         self.answers: list[str] = []
@@ -161,7 +164,7 @@ async def test_a_rate_limited_door_tells_the_model_to_call_again_next_round(serv
 
 
 async def test_a_rate_limited_operation_tells_the_model_to_call_again_next_round(server, registry) -> None:
-    server.append(structured_answer(None, "Too many requests. (HTTP 429, rate_limited)", is_error=True))
+    server.append(structured_answer(TOO_MANY, "x", is_error=True))
 
     assert await workspace.run_call("folder-rename", CALL_INPUT) == workspace.RATE_LIMITED
     assert registry.snapshot() == []
@@ -186,12 +189,15 @@ async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is
 
 
 def test_proposal_from_reads_only_the_documented_shape() -> None:
-    assert cards.proposal_from(proposed()) == cards.OperationProposal(
+    stated = {"id": PROPOSAL_ID, "operation": "folder-rename", "summary": "Rename (folder-rename)"}
+    shown = cards.OperationProposal(
         proposal_id=PROPOSAL_ID, operation="folder-rename", summary="Rename (folder-rename)"
     )
-    assert cards.proposal_from(None) is None
-    assert cards.proposal_from("propose") is None
-    assert cards.proposal_from({**proposed(), "summary": "  "}) is None
+    assert cards.proposal_from({"proposal": stated}, None) == shown
+    assert cards.proposal_from({}, proposed()) == shown
+    assert cards.proposal_from({}, None) is None
+    assert cards.proposal_from({"proposal": "propose"}, None) is None
+    assert cards.proposal_from({"proposal": {**stated, "summary": "  "}}, None) is None
 
 
 async def test_a_read_lands_in_the_retrieval_ledger_and_a_proposal_or_refusal_does_not(server, registry) -> None:
@@ -385,7 +391,7 @@ async def test_a_refused_call_is_an_error_row(server, registry, emitted) -> None
 
 
 async def test_a_rate_limited_call_is_an_error_row(server, registry, emitted) -> None:
-    server.append(structured_answer(None, "Too many requests. (HTTP 429, rate_limited)", is_error=True))
+    server.append(structured_answer(TOO_MANY, "x", is_error=True))
 
     await workspace.run_call("folder-rename", CALL_INPUT)
 

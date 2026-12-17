@@ -7,15 +7,15 @@ import logging
 import re
 import urllib.parse
 from collections.abc import Iterable
-from collections.abc import Iterator
 from collections.abc import Sequence
-from contextlib import contextmanager
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_decision import TurnDecision
 from agent.knowledge.restricted_collections import is_restricted_collection
 
@@ -193,57 +193,9 @@ def nothing_drawable(
     )
 
 
-COLLECTIONS_READ_KEY = "grid_collections_read"
-
-_call_reads: contextvars.ContextVar[set[str] | None] = contextvars.ContextVar("grid_collections_read", default=None)
-
-
 def note_collections_read(collections: Iterable[str | None]) -> None:
-    reads = _call_reads.get()
-    if reads is None:
-        return
-    reads.update(name for name in collections if isinstance(name, str) and name)
-
-
-@contextmanager
-def collecting_collections_read() -> Iterator[set[str]]:
-    reads: set[str] = set()
-    token = _call_reads.set(reads)
-    try:
-        yield reads
-    finally:
-        _call_reads.reset(token)
-
-
-async def report_collections_read(request: Any, execute: Any) -> Any:
-    reads: set[str] = set()
-    token = _call_reads.set(reads)
-    try:
-        result = await execute(request)
-    finally:
-        _call_reads.reset(token)
-    return _stamped(result, reads)
-
-
-def _stamped(result: Any, reads: set[str]) -> Any:
-    if not reads:
-        return result
-    if isinstance(result, list):
-        return [_stamped(item, reads) for item in result]
-    metadata = getattr(result, "response_metadata", None)
-    if not isinstance(metadata, dict):
-        return result
-    try:
-        return result.model_copy(update={"response_metadata": {**metadata, COLLECTIONS_READ_KEY: sorted(reads)}})
-    except Exception:  # noqa: BLE001 - the text backstop still sees a result we could not stamp
-        logger.warning("Could not stamp the collections a tool call read", exc_info=True)
-        return result
-
-
-def collections_read(message: Any) -> set[str]:
-    metadata = getattr(message, "response_metadata", None)
-    value = metadata.get(COLLECTIONS_READ_KEY) if isinstance(metadata, dict) else None
-    return set(_names(value))
+    read = noted_facts().collections
+    read.extend(name for name in dict.fromkeys(collections) if isinstance(name, str) and name and name not in read)
 
 
 _RESTRICTED_IN_TEXT = re.compile(r"(?<![\w-])(?i:proj_[\w-]+?_r[0-9a-f]{12})(?![\w-])")
@@ -261,7 +213,7 @@ def _text_of(message: Any) -> str:
 
 
 def _carried(message: Any) -> set[str]:
-    reported = {name for name in collections_read(message) if is_restricted_collection(name)}
+    reported = {name for name in facts_of(message).collections if is_restricted_collection(name)}
     text = _text_of(message)
     named = {match.group(0) for pattern in (_RESTRICTED_IN_TEXT, _PERSONAL_IN_TEXT) for match in pattern.finditer(text)}
     return reported | {name for name in named if is_restricted_collection(name)}

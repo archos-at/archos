@@ -117,8 +117,10 @@ def render_grounding_block(block: GroundingBlock) -> str:
 
 def adopt_grounding_block(block: GroundingBlock, text: str) -> None:
     record_grounding_block(block, text)
+    from agent.common.tool_facts import note_citations
     from agent.knowledge.restricted_use import note_collections_read
 
+    note_citations(block.hits)
     note_collections_read(hit.collection for hit in block.hits)
     lanes = _nameable_lanes(block)
     if lanes:

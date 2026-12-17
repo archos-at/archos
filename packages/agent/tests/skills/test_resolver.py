@@ -5,7 +5,6 @@ from unittest import mock
 import pytest
 
 from agent.common import cache as shared_cache
-from agent.skills import door
 from agent.skills.resolver import SkillResolver
 
 
@@ -138,23 +137,6 @@ def test_the_fetch_reads_the_catalog_through_the_door_with_the_project(monkeypat
     rows = SkillResolver()._fetch_org_skills("org-42", project_id="p-7", user_id="user-3")
     assert [row["name"] for row in rows] == ["from-door"]
     assert seen == [("skill-get", {"view": "search", "query": {"limit": 100, "projectId": "p-7"}})]
-
-
-def test_a_catalog_cut_at_the_door_is_asked_again_for_fewer(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent.tools.workspace import register
-    from agent.tools.workspace.client import ToolResult
-
-    limits: list[object] = []
-
-    def read(name: str, arguments: dict[str, object]) -> ToolResult:
-        limits.append(arguments["query"]["limit"])  # type: ignore[index]
-        if len(limits) == 1:
-            return ToolResult(text="[Truncated: showing 40000 of 90000 characters.", structured=None)
-        return ToolResult(text="{}", structured={"skills": [_row("fits")]})
-
-    monkeypatch.setattr(register, "read_operation_blocking", read)
-    assert [row["name"] for row in door.read_catalog()] == ["fits"]
-    assert limits == [100, 50]
 
 
 def test_cache_tty_default_is_60(resolver: SkillResolver, monkeypatch: pytest.MonkeyPatch) -> None:

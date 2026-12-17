@@ -1128,6 +1128,10 @@
     "de": "Eine einmalige Aufgabe trägt auf ihrer Karte jetzt dieselbe Farbe wie ihr Block im Stundenplan."
   },
   {
+    "en": "A page or a measurement from a folder with restricted access now counts as a use of that folder in the conversation, as a found passage already did. If the folder may not be used there, ARCHOS no longer reads the result.",
+    "de": "Eine Seite oder eine Messung aus einem Ordner mit eingeschränktem Zugriff zählt in der Konversation nun als Nutzung dieses Ordners, ebenso wie bereits eine gefundene Passage. Darf der Ordner dort nicht verwendet werden, liest ARCHOS das Ergebnis nicht mehr aus."
+  },
+  {
     "en": "A page whose reading failed, or whose scale was set while it was read, is read again, and a PDF whose reading found no drawing is never read for rooms.",
     "de": "Eine Seite, deren Einlesen fehlgeschlagen ist oder bei deren Einlesen der Maßstab festgelegt wurde, wird erneut eingelesen. Ein PDF, bei dessen Einlesen keine Zeichnung gefunden wurde, wird nie nach Räumen durchsucht."
   },
@@ -1806,6 +1810,14 @@
   {
     "en": "ARCHOS no longer shows a failed search at the start of an answer when it phrased the search like any other operation. The search now runs the first time.",
     "de": "ARCHOS zeigt am Anfang einer Antwort keine fehlgeschlagene Suche mehr an, wenn es die Suche wie jeden anderen Vorgang formuliert. Die Suche wird jetzt beim ersten Versuch ausgeführt."
+  },
+  {
+    "en": "ARCHOS now checks its answer against every row it read in a project, also when the list holds comments it wrote itself. Before, one such comment in a long list left the whole list out of the check.",
+    "de": "ARCHOS prüft seine Antwort jetzt anhand jeder Zeile, die es in einem Projekt gelesen hat – auch wenn die Liste selbst verfasste Kommentare enthält. Bisher blieb eine ganze Liste von der Prüfung ausgeschlossen, sobald sie einen solchen Kommentar enthielt."
+  },
+  {
+    "en": "ARCHOS now finds and cites a table under the clause or section it stands in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1. Words broken at a line end inside a table cell read as one word again.",
+    "de": "ARCHOS findet und zitiert jetzt eine Tabelle unter der Bestimmung oder dem Abschnitt, in dem sie steht, etwa die größten Brandabschnitte in OIB-Richtlinie 2, Punkt 3.1.1. Wörter, die innerhalb einer Tabellenzelle am Zeilenende getrennt werden, werden wieder als ein Wort erkannt."
   },
   {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",

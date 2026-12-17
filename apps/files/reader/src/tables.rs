@@ -1,4 +1,5 @@
 use crate::Table;
+use crate::cell;
 use crate::geometry::{Groups, Rect};
 use crate::pdf::{Edge, Glyph};
 use crate::text;
@@ -11,6 +12,7 @@ const MIN_EDGE: f32 = 3.0;
 const MAX_EDGES: usize = 40_000;
 const MIN_FILLED_SHARE: f32 = 0.4;
 const MAX_CELL_LINES: usize = 30;
+const MAX_SHIFT_SHARE: f32 = 0.5;
 
 type Key = (u32, u32);
 type Crossing = (Vec<u32>, Vec<u32>);
@@ -65,8 +67,7 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
             flow.extend(held.into_iter().flatten());
             continue;
         }
-        let read: Vec<Vec<String>> =
-            held.iter().map(|glyphs| text::lines_of(text::fragments(glyphs.clone())).into_iter().map(|line| line.text).collect()).collect();
+        let read: Vec<Vec<String>> = held.iter().map(|glyphs| cell::written(text::lines_of(text::fragments(glyphs.clone())))).collect();
         if read.iter().any(|lines| lines.len() > MAX_CELL_LINES) {
             flow.extend(held.into_iter().flatten());
             continue;
@@ -74,39 +75,14 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
         let mut rows: Vec<Vec<Option<Vec<String>>>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
         for (cell, lines) in grid.cells.iter().zip(read) {
             let row = grid.rows.iter().position(|top| *top == cell.y0);
-            let column = grid.columns.iter().position(|left| *left == cell.x0);
+            let column = grid.columns.iter().position(|edges| edges.contains(&cell.x0));
             if let Some(slot) = row.zip(column).and_then(|(row, column)| rows.get_mut(row).and_then(|cells| cells.get_mut(column))) {
                 *slot = Some(lines);
             }
         }
-        tables.push(Table { bounds: grid.bounds, rows: rows.into_iter().flat_map(unstacked).collect() });
+        tables.push(Table { bounds: grid.bounds, rows: rows.into_iter().flat_map(cell::rows).collect() });
     }
     (tables, flow)
-}
-
-fn unstacked(row: Vec<Option<Vec<String>>>) -> Vec<Vec<Option<String>>> {
-    let deepest = row.iter().flatten().map(Vec::len).max().unwrap_or(0);
-    let stacked = deepest > 1 && row.iter().flatten().all(|lines| lines.len() == deepest || lines.len() <= 1);
-    if !stacked {
-        return vec![row.into_iter().map(|cell| cell.map(|lines| lines.join("\n"))).collect()];
-    }
-    (0..deepest)
-        .map(|level| {
-            row.iter()
-                .map(|cell| {
-                    cell.as_ref().map(|lines| {
-                        if lines.len() == deepest {
-                            lines.get(level).cloned().unwrap_or_default()
-                        } else if level == 0 {
-                            lines.concat()
-                        } else {
-                            String::new()
-                        }
-                    })
-                })
-                .collect()
-        })
-        .collect()
 }
 
 fn merged(edges: &[Edge]) -> Vec<Edge> {
@@ -201,7 +177,7 @@ fn cells(points: &HashMap<Key, Crossing>) -> Vec<Rect> {
 struct Grid {
     bounds: Rect,
     cells: Vec<Rect>,
-    columns: Vec<f32>,
+    columns: Vec<Vec<f32>>,
     rows: Vec<f32>,
 }
 
@@ -232,9 +208,39 @@ fn grids(cells: Vec<Rect>) -> Vec<Grid> {
                 line.sort_by(f32::total_cmp);
                 line.dedup();
             }
-            Grid { bounds: cells.iter().fold(Rect::EMPTY, |all, one| all.union(*one)), cells, columns, rows }
+            Grid { bounds: cells.iter().fold(Rect::EMPTY, |all, one| all.union(*one)), columns: columns_of(&columns, &cells), cells, rows }
         })
         .collect()
+}
+
+fn columns_of(edges: &[f32], cells: &[Rect]) -> Vec<Vec<f32>> {
+    let mut columns: Vec<Vec<f32>> = edges.iter().map(|edge| vec![*edge]).collect();
+    loop {
+        let nearest = columns
+            .iter()
+            .zip(columns.iter().skip(1))
+            .enumerate()
+            .filter(|(_, (left, right))| is_one_column(left, right, cells))
+            .min_by(|(_, one), (_, other)| shift(one.0, one.1).total_cmp(&shift(other.0, other.1)))
+            .map(|(at, _)| at);
+        let Some(at) = nearest else { return columns };
+        let right = columns.remove(at + 1);
+        if let Some(left) = columns.get_mut(at) {
+            left.extend(right);
+        }
+    }
+}
+
+fn shift(left: &[f32], right: &[f32]) -> f32 {
+    right.iter().copied().fold(f32::MIN, f32::max) - left.iter().copied().fold(f32::MAX, f32::min)
+}
+
+fn is_one_column(left: &[f32], right: &[f32], cells: &[Rect]) -> bool {
+    let opening = |edges: &[f32]| cells.iter().filter(|cell| edges.contains(&cell.x0)).copied().collect::<Vec<Rect>>();
+    let (before, after) = (opening(left), opening(right));
+    let side_by_side = before.iter().any(|one| after.iter().any(|other| one.y1.min(other.y1) > one.y0.max(other.y0)));
+    let narrowest = before.iter().chain(&after).map(|cell| cell.x1 - cell.x0).fold(f32::MAX, f32::min);
+    !side_by_side && shift(left, right) < MAX_SHIFT_SHARE * narrowest
 }
 
 #[cfg(test)]
@@ -272,6 +278,15 @@ mod tests {
             assert_eq!(rows, vec![vec![row(&["w", "x"]), row(&["y", "z"])], vec![row(&["a", "b"]), row(&["c", "d"])]]);
             assert!(flow.is_empty());
         }
+    }
+
+    #[test]
+    fn a_column_whose_rule_is_offset_in_the_header_stays_one_column() {
+        let offset = [ruled(&[0.0, 100.0, 230.0, 300.0], 0.0, 50.0), ruled(&[0.0, 100.0, 200.0, 300.0], 50.0, 100.0)].concat();
+        let across = ruled(&[0.0, 50.0, 100.0], 0.0, 300.0);
+        let glyphs = [("h", 50.0, 25.0), ("i", 160.0, 25.0), ("j", 260.0, 25.0), ("a", 50.0, 75.0), ("b", 150.0, 75.0), ("c", 250.0, 75.0)];
+        let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &offset);
+        assert_eq!(tables.into_iter().map(|table| table.rows).collect::<Vec<_>>(), [[row(&["h", "i", "j"]), row(&["a", "b", "c"])]]);
     }
 
     #[test]

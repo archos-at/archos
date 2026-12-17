@@ -22,6 +22,9 @@ from langchain_core.messages import ToolMessage
 from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
 from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import with_facts
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge import restricted_use as ru
@@ -126,11 +129,9 @@ def use(monkeypatch):
 
 
 async def _round(run, name: str) -> tuple[ToolMessage, list[Any]]:
-
-    async def execute(_request):
-        return ToolMessage(content=await run(), tool_call_id="call-1", name=name)
-
-    message = await ru.report_collections_read(None, execute)
+    with collecting_facts() as facts:
+        content = await run()
+    message = ToolMessage(content=content, tool_call_id="call-1", name=name, artifact=with_facts(None, facts))
     return message, await ru.admit_tool_results([message])
 
 
@@ -228,7 +229,7 @@ async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scop
 
     message, admitted = await _round(lambda: _read(document=SALARIES, page=1), "read_passage")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert "182.000" in admitted[0].content
 
@@ -261,7 +262,7 @@ async def test_exact_search_reports_every_collection_its_match_table_names(monke
 
     message, _ = await _round(run, "knowledge_search")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
 
 
 def _no_passages(*_args, **_kwargs) -> str:
@@ -349,7 +350,7 @@ async def test_view_image_of_a_drawable_restricted_folder_is_reported_and_admitt
     message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "look")
 
     assert image_tool.asked == [(R, "Gehalt.png")]
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert admitted[0].content[1]["type"] == "image_url"
 
@@ -360,7 +361,7 @@ async def test_view_image_reaches_an_open_collection_in_scope_without_admitting_
     message, admitted = await _round(lambda: image_tool(file_name="plan.png", collection=PROJ), "look")
 
     assert image_tool.asked == [(PROJ, "plan.png")]
-    assert ru.collections_read(message) == {PROJ}
+    assert facts_of(message).collections == [PROJ]
     assert use.asked == [] and admitted[0] is message
 
 

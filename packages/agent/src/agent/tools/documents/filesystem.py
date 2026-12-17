@@ -22,11 +22,11 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 from pydantic import Field
 
-from agent.common.citation_collector import artifact_for
-from agent.common.citation_collector import collect_citations
 from agent.common.estate_paths import is_draft_path
 from agent.common.estate_paths import is_skill_path
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
+from agent.common.tool_facts import citations_artifact
+from agent.common.tool_facts import collecting_facts
 from agent.skills import SKILLS_ROOT
 
 from .draft_store import DRAFT_ROOT
@@ -163,14 +163,14 @@ EstateCall = Callable[[], Awaitable[Any]]
 
 
 async def estate_message(name: str, runtime: ToolRuntime, call: EstateCall) -> ToolMessage:
-    with collect_citations() as collected:
+    with collecting_facts() as facts:
         output = await call()
     return ToolMessage(
         content=output.text,
         name=name,
         tool_call_id=runtime.tool_call_id,
         status="error" if output.status == "error" else "success",
-        artifact=artifact_for(collected),
+        artifact=citations_artifact(facts.hits),
     )
 
 

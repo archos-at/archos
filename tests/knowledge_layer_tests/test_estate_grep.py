@@ -17,7 +17,7 @@ from knowledge_layer_testing.estate_grep import _chunks
 from knowledge_layer_testing.estate_grep import _setup  # noqa: F401 - autouse fixture
 
 from agent.common import turn_status
-from agent.common.citation_collector import collect_citations
+from agent.common.tool_facts import collecting_facts
 
 
 def _occurrences_in_pages(word: str) -> int:
@@ -55,7 +55,7 @@ class TestCounts:
 
 class TestContent:
     async def test_content_is_citable_pages_with_their_path(self) -> None:
-        with collect_citations() as collected:
+        with collecting_facts() as facts:
             result = await _backend(Retriever({COLLECTION: _chunks()})).grep(
                 "Fluchtweg", output_mode="content", context=1
             )
@@ -63,7 +63,7 @@ class TestContent:
         assert all(hit.path and hit.path.endswith(f"{REPORT}.md") for hit in result.hits)
         assert 'path "/project/' in result.text
         assert "\nLines around the matches:\n" in result.text and "#page=" in result.text
-        assert [hit.citation_key for hit in collected] == [hit.citation_key for hit in result.hits]
+        assert [hit.citation_key for hit in facts.hits] == [hit.citation_key for hit in result.hits]
         assert len({hit.page for hit in result.hits}) == len(result.hits), "one block per page"
 
     async def test_the_lines_around_the_matches_are_quoted(self) -> None:

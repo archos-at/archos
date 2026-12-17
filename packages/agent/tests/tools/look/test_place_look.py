@@ -18,6 +18,7 @@ from PIL import Image
 from agent.common import image_view_budget
 from agent.common.focus_file import set_turn_intent
 from agent.common.focus_region import FocusRegion
+from agent.common.tool_facts import facts_of
 from agent.tools.look import place_look as place
 from agent.tools.look import register
 from agent.tools.look.place_look import framed_jpeg
@@ -189,14 +190,14 @@ class TestTheOpening:
         from agent.knowledge import restricted_use
 
         shelf = "proj_holzbau_r0123456789ab"
-        carried: list[set[str]] = []
+        carried: list[list[str]] = []
 
         async def shown(document, frame, **_):
             restricted_use.note_collections_read([shelf])
             return "the place"
 
         async def refused(messages):
-            carried.extend(restricted_use.collections_read(message) for message in messages)
+            carried.extend(facts_of(message).collections for message in messages)
             return [message.model_copy(update={"content": restricted_use.WITHHELD_NOTICE}) for message in messages]
 
         class Turn:
@@ -208,5 +209,5 @@ class TestTheOpening:
 
         call, result = await place.place_look(Turn(), ("call_operation",))
 
-        assert carried == [{shelf}]
+        assert carried == [[shelf]]
         assert isinstance(call, AIMessage) and result.content == restricted_use.WITHHELD_NOTICE

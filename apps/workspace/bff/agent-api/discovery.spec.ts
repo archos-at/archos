@@ -843,17 +843,18 @@ describe('the Python agent’s read tools', () => {
       ])
     })
 
-    it('hands every client each look as a record beside the image', async () => {
+    it('hands every client each look, and the page it can cite, as records beside the image', async () => {
       const look = { document: { id: 'doc_1', name: 'EG.pdf', shelf: 'stored' }, item: { origin: 'look', page: 1 }, read: '', shown: true }
+      const source = { key: 'EG.pdf, p.1', title: 'EG.pdf', shelf: 'project' }
       vi.mocked(callBackendOperation).mockResolvedValue({
         status: 200,
         ok: true,
-        body: { result: [{ type: 'text', text: 'page' }], looks: [look], look_budget: { looks: 1, pages: 1, sheets: 0, regions: 0 } },
+        body: { result: [{ type: 'text', text: 'page' }], sources: [source], looks: [look], look_budget: { looks: 1, pages: 1, sheets: 0, regions: 0 } },
       })
 
       const answer = await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
 
-      expect(recordsIn(answer)).toEqual({ looks: [look] })
+      expect(recordsIn(answer)).toEqual({ sources: [source], looks: [look] })
     })
 
     it('sends no look budget with a read that shows no page', async () => {

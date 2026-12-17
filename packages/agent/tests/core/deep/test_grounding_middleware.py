@@ -9,7 +9,8 @@ from langchain_core.tools import tool
 
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
-from agent.core.deep.middleware.grounding import MEASURED_KEY
+from agent.common.tool_facts import noted_facts
+from agent.core.deep.middleware.grounding import is_measured
 from agent.knowledge.restricted_use import WITHHELD_NOTICE
 
 RESULT = (
@@ -54,6 +55,7 @@ def ifc_measure(operation: str = "measure") -> str:
         "decidable": True,
     }
     model = {"model": {"filename": "Institut.ifc", "schemaVersion": "IFC4", "elements": 12043}}
+    noted_facts().measured = True
     return _render("measure", measured, source=model, handle="0f1e2d3c4b5a", detail="clearHeight")
 
 
@@ -134,6 +136,6 @@ async def test_a_measurement_is_marked_on_its_result_and_never_filed_as_a_source
     )
 
     (result,) = _tool_messages(turn)
-    assert result.response_metadata.get(MEASURED_KEY) is True
+    assert is_measured(result)
     assert turn.registry.all_sources() == []
     assert turn.answer_result["answer_measurement_grounded"] is True

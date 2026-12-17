@@ -13,7 +13,6 @@ export {
   codeModeRefusal,
   codeRunOf,
   executeOperation,
-  nativeToolRefusal,
   readOperationBody,
   runBackendOperation,
   runOperation,

@@ -36,7 +36,7 @@ def test_insert_refuses_personal_data_before_any_request(monkeypatch):
     def _no_request(*args, **kwargs):
         raise AssertionError("a personal-data finding must never reach the BFF")
 
-    monkeypatch.setattr(notes, "call_tool_result", _no_request)
+    monkeypatch.setattr(notes, "ask_as_program", _no_request)
     assert (
         notes.insert_memory_item(
             envelope=("header", "signature"),

@@ -11,7 +11,7 @@ from agent.common.grounding_block import get_grounding_block
 
 
 def turn_passages(results: Sequence[tuple[str, Any, Any]]) -> dict[int, list[SourceEntry]]:
-    from agent.common.citation_collector import hits_from_artifact
+    from agent.common.tool_facts import hits_from_artifact
 
     numbered: dict[int, list[SourceEntry]] = {}
     for tool_name, content, artifact in results:

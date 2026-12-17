@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { calleeName, nodesOf, parseSource, ts } from '@/test-utils/source-ast'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
 import { AGENT_OPERATIONS, DOOR_OPERATIONS, MERGED_OPERATIONS, RENAMED_OPERATIONS, findOperation, renamedTo, variantOfRoute } from './catalog'
-import { exposureOf, isOnDoor, isRouteOnPlatform, nativeToolOf, rowOfferedTo } from './exposure'
+import { exposureOf, isOnDoor, isRouteOnPlatform, rowOfferedTo } from './exposure'
 import { PROXY_ROUTES } from '@/lib/proxy/v1-allowlist'
 import type { Exposure, WithheldCategory } from './exposure.config'
 import { validateOperationInput } from './dispatch'
@@ -373,7 +373,6 @@ describe('every UI action is a door value, or the person’s alone for every age
   const onTheDoor = (name: string, entry: Exposure): boolean =>
     rowOfferedTo('person', entry) ||
     rowOfferedTo('turn', entry) ||
-    (isOnDoor(name, 'office') && nativeToolOf(name) !== undefined) ||
     isRouteOnPlatform(name)
   const personsAlone = (entry: Exposure): boolean =>
     stated(entry.withheld?.reason) || (entry.office === false && entry.platform !== true && stated(entry.reason))

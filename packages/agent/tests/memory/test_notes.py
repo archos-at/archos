@@ -4,6 +4,7 @@ import pytest
 
 import agent.knowledge.project_memory as pm
 from agent.memory import notes
+from agent.tools.workspace import client
 from agent.tools.workspace.client import ToolResult
 
 _ENVELOPE = ("eyJzaWduZWQiOiJ0dXJuIn0", "c0ffee")
@@ -26,7 +27,7 @@ class _Door:
 @pytest.fixture
 def door(monkeypatch):
     fake = _Door()
-    monkeypatch.setattr(notes, "call_tool_result", fake)
+    monkeypatch.setattr(client, "call_tool_result", fake)
     return fake
 
 
@@ -50,6 +51,7 @@ class TestProjectNote:
 
         (call,) = door.calls
         assert (call["tool"], call["envelope"], call["answer_message_id"]) == ("call-operation", _ENVELOPE, _ANSWER)
+        assert call["program"] is True
         assert call["arguments"] == {
             "name": "memory-change",
             "input": {

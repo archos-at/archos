@@ -154,9 +154,7 @@ class TestPresent:
 
 
 class TestRegistration:
-    def test_the_presenter_is_bound_to_the_operation_and_hides_params(self) -> None:
+    def test_the_presenter_is_bound_to_the_operation(self) -> None:
         presenter = presenter_for(OP)
 
         assert presenter.prepare is filing_door.prepare
-        shaped = presenter.schema({"properties": {"params": {}, "body": {}}, "required": ["params", "body"]})
-        assert shaped == {"properties": {"body": {}}, "required": ["body"]}

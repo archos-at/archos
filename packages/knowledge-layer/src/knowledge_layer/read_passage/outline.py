@@ -86,8 +86,7 @@ def _clause_sort_key(chunk: Any) -> tuple:
         _clause_number(raw),
         _document_order(chunk),
         raw,
-        _table_part(chunk),
-        str(getattr(chunk, "chunk_id", "")),
+        *_order_on_the_page(chunk),
     )
 
 
@@ -97,10 +96,10 @@ def _document_order(chunk: Any) -> tuple[int, int]:
     return section_position(getattr(chunk, "metadata", None))[:2]
 
 
-def _table_part(chunk: Any) -> int:
-    from agent.knowledge.base import section_position
+def _order_on_the_page(chunk: Any) -> tuple[int, int, int, str]:
+    from agent.knowledge.base import document_position
 
-    return section_position(getattr(chunk, "metadata", None))[2]
+    return document_position(getattr(chunk, "metadata", None), getattr(chunk, "chunk_id", ""))[3:]
 
 
 def _clause_depth(chunk: Any) -> int | None:

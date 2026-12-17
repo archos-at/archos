@@ -19,6 +19,7 @@ import {
   isRedirectBody,
 } from './dispatch'
 import { refusalResult } from './door-problem'
+import { EVIDENCE_KEY, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
 import { withLinks } from './links'
 import type { AgentOperation } from './operation'
@@ -139,7 +140,9 @@ export function fromOperationResult(
   if (isBinaryBody(result.body)) return binaryResult(op.name, result.body)
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
   const keep = presented || (forView && VIEW_DATA_OPERATIONS.has(op.name))
-  return withAiGeneratedMeta(op, result.body, success(withLinks(op, input, result.body, origin), narrowingHint(op), keep))
+  const answer = success(withLinks(op, input, result.body, origin), narrowingHint(op), keep)
+  const evidence = evidenceOf(result.body)
+  return withAiGeneratedMeta(op, result.body, evidence === undefined ? answer : withRecords(answer, { [EVIDENCE_KEY]: evidence }))
 }
 
 export const SOURCES_KEY = 'sources'
@@ -152,7 +155,11 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
 
 export const RECORDS_META_KEY = 'workspace/records'
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding'] as const
+export function withRecords(answer: CallToolResult, records: Records): CallToolResult {
+  return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
+}
+
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', EVIDENCE_KEY] as const
 
 const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
 

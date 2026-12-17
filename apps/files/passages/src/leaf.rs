@@ -62,6 +62,7 @@ pub(super) fn body_style(lines: &[Line<'_>]) -> Style {
 pub(super) struct LooseTable<'a> {
     pub(super) page: u32,
     pub(super) index: u32,
+    pub(super) blocks_above: usize,
     pub(super) table: &'a Table,
 }
 
@@ -96,23 +97,26 @@ pub(super) fn leaves(pages: &[Page]) -> Vec<Leaf<'_>> {
 
 fn leaf<'a>(page: &'a Page, continued: Option<&Fragment>) -> Leaf<'a> {
     let mut blocks: Vec<Vec<&'a reader::Line>> = Vec::new();
+    let mut tables: Vec<(usize, &'a Table)> = Vec::new();
     for block in &page.blocks {
-        if let Block::Text(text) = block {
-            let kept: Vec<&reader::Line> = text.lines.iter().filter(|line| !line.text.trim().is_empty() && !matches(&WATERMARK, line.text.trim())).collect();
-            if !kept.is_empty() {
-                blocks.push(kept);
+        match block {
+            Block::Text(text) => {
+                let kept: Vec<&reader::Line> =
+                    text.lines.iter().filter(|line| !line.text.trim().is_empty() && !matches(&WATERMARK, line.text.trim())).collect();
+                blocks.extend((!kept.is_empty()).then_some(kept));
             }
+            Block::Table(table) => tables.push((blocks.len(), table)),
         }
     }
     let text = blocks.iter().map(|block| block.iter().map(|line| line.text.trim()).collect::<Vec<_>>().join("\n")).collect::<Vec<_>>().join("\n\n");
     let placed: Vec<&reader::Line> = blocks.iter().flatten().copied().collect();
     let mut captioned: Vec<Fragment> = Vec::new();
     let mut loose = Vec::new();
-    for (index, found) in page.blocks.iter().filter_map(|block| if let Block::Table(table) = block { Some(table) } else { None }).enumerate() {
+    for (index, (blocks_above, found)) in tables.into_iter().enumerate() {
         match fragment(found, page.number, &placed, continued.filter(|_| captioned.is_empty())) {
             Some(fragment) => captioned.push(fragment),
             None if found.rows.len() >= 2 && found.rows.first().is_some_and(|row| !row.is_empty()) => {
-                loose.push(LooseTable { page: page.number, index: u32::try_from(index).unwrap_or(u32::MAX), table: found });
+                loose.push(LooseTable { page: page.number, index: u32::try_from(index).unwrap_or(u32::MAX), blocks_above, table: found });
             }
             None => {}
         }

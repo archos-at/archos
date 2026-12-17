@@ -9,6 +9,8 @@ from agent.citations.registry import SourceRegistry
 from agent.citations.session import reset_session_registry
 from agent.citations.session import set_session_registry
 from agent.citations.verification import verify_citations
+from agent.common.door_sources import hits_from_door_sources
+from agent.common.tool_facts import collecting_facts
 from agent_host.jobs.callbacks import AgentEventCallback
 from agent_host.jobs.step_events import ArtifactType
 
@@ -287,3 +289,15 @@ class TestAnExcludedDocumentIsNeverAnnounced:
 
         keys = [item.get("citation_key") for item in emitted if item["type"] == ArtifactType.CITATION_SOURCE]
         assert keys == ["neu.pdf, p.2"]
+
+    def test_a_door_answer_names_its_sources_by_record_and_never_by_its_text(self):
+        hits = hits_from_door_sources({"sources": [{"citation": "EG.pdf, p.1", "fileName": "EG.pdf", "page": 1}]})
+        callback = AgentEventCallback()
+        emitted, patcher = _capture(callback)
+        with patcher, collecting_facts() as facts:
+            facts.from_door = True
+            facts.hits.extend(hits)
+            callback._emit_structured_citation_sources("web_search", f"x {REAL_URL}", agent_id=None, workflow=None)
+
+        (source,) = [item for item in emitted if item["type"] == ArtifactType.CITATION_SOURCE]
+        assert source["citation_key"] == "EG.pdf, p.1"

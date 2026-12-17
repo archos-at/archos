@@ -4,12 +4,12 @@
     "call_read": {
       "status": 200,
       "contentType": "application/json",
-      "body": "{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"id\\\":\\\"proj_1\\\",\\\"name\\\":\\\"Haus Muster\\\"}]}\"}],\"structuredContent\":{\"projects\":[{\"id\":\"proj_1\",\"name\":\"Haus Muster\"}]}},\"jsonrpc\":\"2.0\",\"id\":1}"
+      "body": "{\"result\":{\"_meta\":{\"workspace/records\":{\"evidence\":\"{\\\"projects\\\":[{\\\"id\\\":\\\"proj_1\\\",\\\"name\\\":\\\"Haus Muster\\\"}]}\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"id\\\":\\\"proj_1\\\",\\\"name\\\":\\\"Haus Muster\\\"}]}\"}],\"structuredContent\":{\"projects\":[{\"id\":\"proj_1\",\"name\":\"Haus Muster\"}]}},\"jsonrpc\":\"2.0\",\"id\":1}"
     },
     "call_write": {
       "status": 200,
       "contentType": "application/json",
-      "body": "{\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"Proposed — the person decides. Nothing was changed.\"}],\"structuredContent\":{\"decision\":\"propose\",\"proposalId\":\"prop_1\",\"summary\":\"Add user_2 to proj_1 as viewer\",\"operation\":\"project-member-add\"}},\"jsonrpc\":\"2.0\",\"id\":1}"
+      "body": "{\"result\":{\"_meta\":{\"workspace/records\":{\"proposal\":{\"id\":\"prop_1\",\"operation\":\"project-member-add\",\"summary\":\"Add user_2 to proj_1 as viewer\"}}},\"content\":[{\"type\":\"text\",\"text\":\"Proposed — the person decides. Nothing was changed.\"}],\"structuredContent\":{\"decision\":\"propose\",\"proposalId\":\"prop_1\",\"summary\":\"Add user_2 to proj_1 as viewer\",\"operation\":\"project-member-add\"}},\"jsonrpc\":\"2.0\",\"id\":1}"
     },
     "describe": {
       "status": 200,

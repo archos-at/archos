@@ -12,6 +12,8 @@ from langchain_core.messages import ToolMessage
 
 from agent.common.focus_region import FocusRegion
 from agent.common.focus_region import Outline
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import with_facts
 
 logger = logging.getLogger(__name__)
 
@@ -143,16 +145,13 @@ UNSHOWN = "The place could not be shown before the question. Look at it with `do
 async def _admitted_place(document: str, frame: FocusRegion, call: dict[str, Any], model_id: str | None) -> list[Any]:
     from agent.common.model_vision import chat_model_scope
     from agent.knowledge.restricted_use import admit_tool_results
-    from agent.knowledge.restricted_use import report_collections_read
 
     from .register import run_place_look
 
-    async def shown(_: Any) -> list[ToolMessage]:
-        return [ToolMessage(content=await run_place_look(document, frame), tool_call_id=call["id"], name=DOOR_CALL)]
-
-    with chat_model_scope(model_id):
-        read = await report_collections_read(None, shown)
-    return await admit_tool_results(read)
+    with chat_model_scope(model_id), collecting_facts() as facts:
+        content = await run_place_look(document, frame)
+    shown = ToolMessage(content, tool_call_id=call["id"], name=DOOR_CALL, artifact=with_facts(None, facts))
+    return await admit_tool_results([shown])
 
 
 async def place_look(turn: Any, tool_names: Sequence[str], model_id: str | None = None) -> list[BaseMessage]:

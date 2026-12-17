@@ -25,15 +25,6 @@ PRESENT = {
 }
 
 
-def without_project_id(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = dict(schema.get("properties") or {})
-    body = properties.get("body")
-    if not isinstance(body, dict):
-        return schema
-    fields = {key: value for key, value in (body.get("properties") or {}).items() if key != "projectId"}
-    return {**schema, "properties": {**properties, "body": {**body, "properties": fields}}}
-
-
 def _input(arguments: dict[str, Any]) -> dict[str, Any]:
     given = arguments.get("input")
     return given if isinstance(given, dict) else {}

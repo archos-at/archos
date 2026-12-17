@@ -8,7 +8,6 @@ from typing import Any
 from typing import Literal
 
 from agent.common.bff_http import SignedEnvelope
-from agent.common.merged_routes import merged_call
 from agent.knowledge.personal_memory import VALID_PERSONAL_KINDS
 from agent.knowledge.project_memory import VALID_CONFIDENCES
 from agent.knowledge.project_memory import VALID_KINDS
@@ -19,9 +18,8 @@ from agent.knowledge.project_memory import memory_topic
 from agent.knowledge.project_memory import record_note_write
 from agent.knowledge.project_memory import record_turn_memory_write
 from agent.knowledge.project_memory import turn_answer_message
-from agent.tools.workspace.client import CALL_OPERATION
 from agent.tools.workspace.client import ToolResult
-from agent.tools.workspace.client import call_tool_result
+from agent.tools.workspace.client import ask_as_program
 
 logger = logging.getLogger(__name__)
 
@@ -87,13 +85,7 @@ def project_note_body(
 
 
 def _call(envelope: SignedEnvelope, name: str, operation_input: dict[str, Any]) -> dict[str, Any]:
-    operation, sent = merged_call(name, operation_input)
-    result = call_tool_result(
-        CALL_OPERATION,
-        {"name": operation, "input": sent},
-        envelope,
-        answer_message_id=turn_answer_message(),
-    )
+    result = ask_as_program(name, operation_input, envelope, answer_message_id=turn_answer_message())
     refused = refusal_of(result)
     if refused is not None:
         raise refused

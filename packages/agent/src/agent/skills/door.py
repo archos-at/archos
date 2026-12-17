@@ -1,25 +1,17 @@
 from __future__ import annotations
 
 import base64
-import logging
 from typing import Any
-
-logger = logging.getLogger(__name__)
 
 SKILL_GET = "skill-get"
 
-CATALOG_LIMITS = (100, 50, 25, 10)
-
-_TRUNCATED = "[Truncated:"
+CATALOG_LIMIT = 100
 
 
 class SkillDoorUnavailable(Exception):
     def __init__(self, reason: str, status: int | None = None) -> None:
         super().__init__(reason)
         self.status = status
-
-
-class SkillDoorTooLarge(SkillDoorUnavailable): ...
 
 
 def _read(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -32,8 +24,6 @@ def _read(arguments: dict[str, Any]) -> dict[str, Any]:
         raise SkillDoorUnavailable(str(exc), exc.status) from exc
     if result is None:
         raise SkillDoorUnavailable("this run carries no signed request context")
-    if _TRUNCATED in result.text and result.structured is None:
-        raise SkillDoorTooLarge("the answer was cut at the door's size limit")
     if result.is_error or result.structured is None:
         status = result.problem.get("status") if result.problem else None
         raise SkillDoorUnavailable(result.text[:200], status if isinstance(status, int) else None)
@@ -45,17 +35,10 @@ def _reach(project_id: str | None) -> dict[str, str]:
 
 
 def read_catalog(project_id: str | None = None) -> list[Any]:
-    for limit in CATALOG_LIMITS:
-        try:
-            answer = _read({"view": "search", "query": {"limit": limit, **_reach(project_id)}})
-        except SkillDoorTooLarge:
-            logger.warning("The skill catalog of %d did not fit one door answer; asking for fewer", limit)
-            continue
-        hits = answer.get("skills")
-        if not isinstance(hits, list):
-            raise SkillDoorUnavailable("the skill search came back malformed")
-        return hits
-    raise SkillDoorUnavailable("the skill catalog did not fit one door answer")
+    hits = _read({"view": "search", "query": {"limit": CATALOG_LIMIT, **_reach(project_id)}}).get("skills")
+    if not isinstance(hits, list):
+        raise SkillDoorUnavailable("the skill search came back malformed")
+    return hits
 
 
 def read_file(name: str, path: str, project_id: str | None = None) -> tuple[bytes, str]:

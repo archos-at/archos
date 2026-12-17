@@ -14,6 +14,7 @@ from pydantic import Field
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_outcome import SettledStatus
 from agent.common.quoted_lines import quote
+from agent.common.tool_facts import note_evidence
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
@@ -329,7 +330,7 @@ async def run_drawing_measure(arguments: DrawingMeasureInput) -> str:
         result = await _answered(arguments)
         outcome.failed = result.status == "error"
         outcome.settle(row, default=result.status, **_placed(result))
-        return result.text
+        return result.text if outcome.failed else note_evidence(result.text)
     except BaseException:
         row.finish("error")
         raise

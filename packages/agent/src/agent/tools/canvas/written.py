@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agent.common.tool_facts import note_proposed
 from agent.tools.workspace.client import ToolResult
 from agent.turn.annotation_reply import note_thread_post
 
@@ -103,7 +104,7 @@ def render_set(marks: list[dict[str, Any]], found: Seen | None, held: dict[str, 
     parts: list[str] = []
     if proposed:
         where = ", ".join(f"no. {mark.get('number')} on p. {mark.get('page')}" for mark in proposed)
-        parts.append(f"Proposed: {len(proposed)} annotation(s){_on(found)} ({where}). {_PROPOSED}")
+        parts.append(note_proposed(f"Proposed: {len(proposed)} annotation(s){_on(found)} ({where}). {_PROPOSED}"))
     if opened:
         where = ", ".join(f"no. {mark.get('number')} on p. {mark.get('page')}" for mark in opened)
         parts.append(

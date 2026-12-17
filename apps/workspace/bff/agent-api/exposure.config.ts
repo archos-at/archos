@@ -40,8 +40,6 @@ export interface Withholding {
   readonly reason: string
 }
 
-export type NativeTool = `native:${string}`
-
 export type AgentWrites = 'propose' | 'direct'
 
 export type TurnNeed = 'only' | 'never'
@@ -53,7 +51,6 @@ export interface Needs {
 export interface Exposure {
   readonly office?: false
   readonly needs?: Needs
-  readonly shortcut?: NativeTool
   readonly agentWrites?: AgentWrites
   readonly platform?: true
   readonly app?: true

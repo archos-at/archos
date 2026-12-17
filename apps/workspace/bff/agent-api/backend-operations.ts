@@ -222,7 +222,7 @@ const ENTRIES = [
       'headed by its id, and in a script-run `looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
     reads: 'documents',
-    answersWithRecords: true,
+    answersWithSources: true, answersWithRecords: true,
     countsLooks: true,
   },
   {

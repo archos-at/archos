@@ -8,6 +8,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
+from agent.common.tool_facts import note_evidence
 from agent.common.turn_status import record_lane_hit
 from agent.drawings import site_ops
 from agent.drawings import site_reading
@@ -109,7 +110,7 @@ def answer(site: Site, arguments: DxfMeasureInput) -> SiteAnswer:
 
 
 def _rendered(loaded: LoadedSite, result: SiteAnswer) -> str:
-    return f"File: {loaded.file_name}\n{result.text()}"
+    return note_evidence(f"File: {loaded.file_name}\n{result.text()}")
 
 
 async def run_dxf_measure(arguments: DxfMeasureInput) -> str:

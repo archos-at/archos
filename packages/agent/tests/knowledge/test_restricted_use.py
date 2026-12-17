@@ -9,6 +9,9 @@ from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import with_facts
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge import restricted_use as ru
@@ -207,9 +210,8 @@ class TestAToolRoundIsAdmittedBeforeTheModelReadsIt:
 
 
 def _reported(text: str, collections: set[str], call_id: str = "call-1") -> ToolMessage:
-    return _result(text, call_id).model_copy(
-        update={"response_metadata": {ru.COLLECTIONS_READ_KEY: sorted(collections)}}
-    )
+    facts = ToolFacts(collections=sorted(collections))
+    return _result(text, call_id).model_copy(update={"artifact": with_facts(None, facts)})
 
 
 class TestToolsReportWhatTheyRead:
@@ -234,48 +236,30 @@ class TestToolsReportWhatTheyRead:
             out = await admit_tool_results([message])
         assert out[0].content == WITHHELD_NOTICE
 
-    async def test_the_wrapper_stamps_what_the_call_noted_onto_its_result(self):
-        async def execute(_request):
+    async def test_what_a_call_noted_is_its_fact_once_and_in_order(self):
+        with collecting_facts() as facts:
             ru.note_collections_read([VERTRAEGE, None, ""])
-            ru.note_collections_read(["proj_p1"])
-            return _result("Honorar")
-
-        message = await ru.report_collections_read(None, execute)
-        assert ru.collections_read(message) == {VERTRAEGE, "proj_p1"}
-        assert message.content == "Honorar"
-
-    async def test_a_call_that_noted_nothing_is_returned_as_it_was(self):
-        original = _result("Plan EG")
-
-        async def execute(_request):
-            return original
-
-        assert await ru.report_collections_read(None, execute) is original
+            ru.note_collections_read(["proj_p1", VERTRAEGE])
+        assert facts.collections == [VERTRAEGE, "proj_p1"]
 
     async def test_two_calls_never_share_what_they_read(self):
         import asyncio
 
-        async def call(collection: str) -> ToolMessage:
-            async def execute(_request):
+        async def call(collection: str) -> list[str]:
+            with collecting_facts() as facts:
                 await asyncio.sleep(0)
                 ru.note_collections_read([collection])
                 await asyncio.sleep(0)
-                return _result(collection)
+            return facts.collections
 
-            return await ru.report_collections_read(None, execute)
-
-        first, second = await asyncio.gather(call(VERTRAEGE), call(PERSONAL))
-        assert ru.collections_read(first) == {VERTRAEGE}
-        assert ru.collections_read(second) == {PERSONAL}
+        assert await asyncio.gather(call(VERTRAEGE), call(PERSONAL)) == [[VERTRAEGE], [PERSONAL]]
 
     async def test_a_note_in_a_worker_thread_reaches_the_call(self):
         import asyncio
 
-        async def execute(_request):
+        with collecting_facts() as facts:
             await asyncio.to_thread(ru.note_collections_read, [VERTRAEGE])
-            return _result("Honorar")
-
-        assert ru.collections_read(await ru.report_collections_read(None, execute)) == {VERTRAEGE}
+        assert facts.collections == [VERTRAEGE]
 
     def test_a_note_outside_any_call_is_dropped(self):
         ru.note_collections_read([VERTRAEGE])

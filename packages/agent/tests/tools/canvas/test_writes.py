@@ -18,7 +18,6 @@ from agent_testing.canvas import answering
 from agent.common import bff_http
 from agent.common.focus_file import set_turn_intent
 from agent.tools.canvas import client as canvas_client
-from agent.tools.canvas.writes import create_schema
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
 from agent.turn.annotation_reply import ThreadReply
@@ -304,29 +303,6 @@ class TestADeleteAndAReply:
             "excerpt": "Passt.",
         }
         assert record.answered
-
-
-class TestWhatTheModelSees:
-    def test_a_mark_needs_no_document_and_sits_on_elements_instead_of_a_view(self) -> None:
-        schema = {
-            "type": "object",
-            "properties": {
-                "params": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
-                "body": {
-                    "type": "object",
-                    "properties": {"page": {}, "body": {}, "viewpoint": {}},
-                    "required": ["page", "body"],
-                },
-            },
-            "required": ["params", "body"],
-        }
-
-        shaped = create_schema(schema)
-
-        assert shaped["required"] == ["body"] and "required" not in shaped["properties"]["params"]
-        body = shaped["properties"]["body"]
-        assert "viewpoint" not in body["properties"] and "elements" in body["properties"]
-        assert body["required"] == ["body"] and "Dokument or Fassung" in body["properties"]["body"]["description"]
 
 
 def test_the_bff_envelope_is_read_into_the_reason() -> None:

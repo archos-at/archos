@@ -26,6 +26,7 @@ from agent.tools.bim.measure_register import OPERATIONS
 from agent.tools.bim.measure_register import UNAVAILABLE_TEXT
 from agent.tools.bim.measure_register import _build_call
 from agent.tools.bim.measure_register import _measured_count
+from agent.tools.bim.measure_register import _measurement_sources
 from agent.tools.bim.measure_register import _provenance_line
 from agent.tools.bim.measure_register import _rejected_text
 from agent.tools.bim.measure_register import _render
@@ -33,7 +34,6 @@ from agent.tools.bim.measure_register import _render_answer
 from agent.tools.bim.measure_register import _render_unresolved
 from agent.tools.bim.measure_register import _unrunnable_text
 from agent.tools.bim.measurement_evidence import MEASUREMENT_EVIDENCE_PREFIX
-from agent.tools.bim.measurement_evidence import result_carries_measurement
 
 ENVELOPE = SignedEnvelope(header="envelope-header", signature="envelope-sig")
 MODEL_SOURCE = {"resolved": True, "model": {"modelId": "m1"}, "source": {"fileId": FILE_ID}}
@@ -654,7 +654,7 @@ class TestOnlyAQuantityCountsAsAMeasurement:
 
     def test_a_topology_lookup_does_not_grant_grounding_through_the_trailer(self):
         rendered = _render("relations", dict(self.RELATIONS))
-        assert result_carries_measurement(rendered) is False
+        assert _measurement_sources("relations", dict(self.RELATIONS), source=None, detail="") == []
         assert f"{MEASUREMENT_EVIDENCE_PREFIX} 0" in rendered
 
     @pytest.mark.parametrize(
@@ -729,14 +729,14 @@ class TestTheTrailerOnlyAppearsWhereAMeasurementCould:
 
     @pytest.mark.parametrize("operation", sorted(PAYLOADS))
     def test_suppressing_the_trailer_still_grants_no_grounding(self, operation):
-        assert result_carries_measurement(_render(operation, self.PAYLOADS[operation])) is False
+        assert _measurement_sources(operation, self.PAYLOADS[operation], source=None, detail="") == []
 
     def test_a_measuring_operation_still_states_its_count(self):
         rendered = _render(
             "measure",
             {"value": 2.48, "unit": "m", "tolerance": 0.005, "provenance": "computed", "decidable": True},
         )
-        assert result_carries_measurement(rendered) is True
+        assert f"{MEASUREMENT_EVIDENCE_PREFIX} 1 value" in rendered
 
     def test_relations_keeps_its_trailer_on_purpose(self):
         assert "relations" not in NON_MEASURING_OPERATIONS
@@ -950,7 +950,7 @@ class TestAnEngineRefusalKeepsItsReason:
         assert outcome == "model_unreadable"
         assert reason in answer
         assert "not an outage" in answer
-        assert not result_carries_measurement(answer)
+        assert MEASUREMENT_EVIDENCE_PREFIX not in answer
         assert self.SPILLED not in answer
 
     def test_a_reason_that_runs_on_does_not_reach_the_agent_whole(self, monkeypatch):
@@ -2161,5 +2161,5 @@ class TestTheToolBody:
             measure="clearHeight",
         )
         assert answer.startswith("Model: haus.ifc · handle abc\ngemessen (±0.005 m): 2.700 m")
-        assert result_carries_measurement(answer)
+        assert f"{MEASUREMENT_EVIDENCE_PREFIX} 1 value" in answer
         assert outcome == "resolved"

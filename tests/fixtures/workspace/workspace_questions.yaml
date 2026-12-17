@@ -16,7 +16,7 @@
 #   uses:       tools the turn must have done the work with: a native tool's name as the model binds
 #               it (`annotation_create`, `presence`) or a door operation; a nested list means any one of them.
 #               Which tool is the agent's for a job is `apps/workspace/bff/agent-api/exposure.config.ts`
-#               (`agent: 'tool'` pins an operation as a named tool; `native:<tool>` hides it).
+#               (`agent: true` is an operation the door offers the agent).
 #   no_write:   true: nothing proposed (an ambiguous target is asked about, not guessed)
 #   no_workspace: true: the door was not used at all
 #   no_repeat:  operations a follow-up must not call again (the earlier turn already read them)

@@ -15,6 +15,7 @@ Refusal = Callable[[str, Any], str | None]
 class Grounded:
     text: str
     sources: tuple[str, ...] = ()
+    artifact: Any = None
 
 
 Grounder = Callable[[str, str, Any, Any], Awaitable[Grounded]]
@@ -48,4 +49,4 @@ def refusal_of(name: str, args: Any) -> str | None:
 
 async def ground(name: str, text: str, artifact: Any = None, args: Any = None) -> Grounded:
     grounder = _grounder.get()
-    return await grounder(name, text, artifact, args) if grounder is not None else Grounded(text)
+    return await grounder(name, text, artifact, args) if grounder is not None else Grounded(text, artifact=artifact)

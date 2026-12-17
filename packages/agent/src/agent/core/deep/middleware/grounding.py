@@ -33,13 +33,15 @@ from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
 from agent.common.nested_calls import Grounded
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import with_facts
+from agent.common.tool_facts import without_citations
 from agent.core.deep.stack import BuildContext
-from agent.core.grounding import tool_result_is_measurement
 from agent.knowledge.restricted_use import admit_tool_results
 
 logger = logging.getLogger(__name__)
-
-MEASURED_KEY = "measurement_grounded"
 
 
 @dataclass
@@ -72,8 +74,19 @@ def with_full_results(messages: Sequence[Any]) -> list[Any]:
 
 
 def is_measured(message: Any) -> bool:
-    metadata = getattr(message, "response_metadata", None)
-    return isinstance(metadata, dict) and bool(metadata.get(MEASURED_KEY))
+    return facts_of(message).measured
+
+
+def _stated(message: Any, facts: ToolFacts) -> Any:
+    if not isinstance(message, ToolMessage):
+        return message
+    return message.model_copy(update={"artifact": with_facts(message.artifact, facts)})
+
+
+def _kept(message: Any) -> Any:
+    if not isinstance(message, ToolMessage):
+        return message
+    return message.model_copy(update={"artifact": without_citations(message.artifact)})
 
 
 class GroundingMiddleware(AgentMiddleware):
@@ -91,7 +104,7 @@ class GroundingMiddleware(AgentMiddleware):
             names = frozenset({request.tool.name}) if request.tool is not None else frozenset()
         nested = _Nested(self, self._source_tool_names, str(request.tool_call.get("id") or ""))
         try:
-            with nested_calls.grounding(nested.ground):
+            with nested_calls.grounding(nested.ground), collecting_facts() as facts:
                 result = await handler(request)
         finally:
             nested.keep(str(request.tool_call.get("id") or ""))
@@ -99,11 +112,11 @@ class GroundingMiddleware(AgentMiddleware):
         handle = handle_of(asked, request.tool_call.get("args"))
         handles = {asked: handle} if handle != asked else {}
         if isinstance(result, ToolMessage):
-            return (await self._grounded([result], names, handles))[0]
+            return (await self._grounded([_stated(result, facts)], names, handles))[0]
         if isinstance(result, Command) and isinstance(result.update, dict):
             messages = result.update.get("messages")
             if isinstance(messages, list) and messages:
-                grounded = await self._grounded(messages, names, handles)
+                grounded = await self._grounded([_stated(m, facts) for m in messages], names, handles)
                 return Command(goto=result.goto, graph=result.graph, update={**result.update, "messages": grounded})
         return result
 
@@ -114,7 +127,7 @@ class GroundingMiddleware(AgentMiddleware):
         held = _held.get()
         if held is not None:
             held.full.update({m.tool_call_id: m for m in captured if isinstance(m, ToolMessage)})
-        return captured
+        return [_kept(message) for message in captured]
 
     async def ground_nested(
         self, message: ToolMessage, names: frozenset[str], handles: Mapping[str, str] | None = None
@@ -123,7 +136,8 @@ class GroundingMiddleware(AgentMiddleware):
         registry = get_session_registry()
         labelled = _captured_sources(admitted, names, registry, handles or {})
         shown = _labelled(admitted, labelled)
-        return Grounded(shown.content, tuple(_cite_as(source, passage_id) for source, passage_id in labelled))
+        cited = tuple(_cite_as(source, passage_id) for source, passage_id in labelled)
+        return Grounded(shown.content, cited, admitted.artifact)
 
 
 @dataclass
@@ -139,7 +153,7 @@ class _Nested:
         names = self.names if self.names is not None else frozenset({name})
         handle = handle_of(name, args)
         grounded = await self.middleware.ground_nested(message, names, {name: handle} if handle != name else None)
-        self.results.append(message.model_copy(update={"content": grounded.text}))
+        self.results.append(message.model_copy(update={"content": grounded.text, "artifact": grounded.artifact}))
         return grounded
 
     def keep(self, parent_id: str) -> None:
@@ -177,13 +191,11 @@ def _captured(message: Any, names: frozenset[str], registry: SourceRegistry | No
     bound_as = message.name or ""
     tool_name = handles.get(bound_as, bound_as)
     content = content_to_text(message.content) if isinstance(message.content, list) else str(message.content)
-    if registry is not None:
-        message = _labelled(
-            message, _capture_sources(tool_name, content, names, registry, message.artifact, bound_as=bound_as)
-        )
-    if not tool_result_is_measurement(tool_name, content):
+    if registry is None:
         return message
-    return message.model_copy(update={"response_metadata": {**message.response_metadata, MEASURED_KEY: True}})
+    return _labelled(
+        message, _capture_sources(tool_name, content, names, registry, message.artifact, bound_as=bound_as)
+    )
 
 
 def _labelled(message: Any, labelled: Labelled) -> Any:

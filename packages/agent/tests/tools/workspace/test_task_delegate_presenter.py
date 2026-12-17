@@ -231,5 +231,5 @@ class TestWhatTheReaderSees:
 
     async def test_a_rate_limited_door_is_told_to_call_again(self, monkeypatch, sent, answers) -> None:
         in_project(monkeypatch)
-        answers.append(door_answer(None, text="Too many requests (HTTP 429, RATE_LIMITED)", is_error=True))
+        answers.append(door_answer({"problem": {"status": 429}}, text="x", is_error=True))
         assert await delegate() == workspace.RATE_LIMITED

@@ -25,14 +25,13 @@ import { mailThreadChange } from './catalog/mail-operations'
 const IN_PRODUCT_ACTOR = 'piloti' as const
 
 const FIXTURE = join(process.cwd(), 'tests/fixtures/exposure.json')
-const NATIVE = /^native:(?:[a-z][a-z0-9_]*|[a-z][a-z0-9]*(?:-[a-z0-9]+)+)$/
 
 
 const entries = EXPOSURE as Readonly<Record<string, Exposure>>
 const entry = (name: string): Exposure => exposureOf(name) as Exposure
 const variantKeys = MERGED_OPERATIONS.flatMap((op) => Object.keys(op.variants).map((value) => variantKey(op.name, value)))
 const plainlyOffered = (exposure: Exposure): boolean =>
-  exposure.needs === undefined && exposure.shortcut === undefined && exposure.office !== false && exposure.platform !== true
+  exposure.needs === undefined && exposure.office !== false && exposure.platform !== true
 
 describe('the exposure config', () => {
   it('has an entry for every operation, the read tools and the app-only tools, and for nothing else (no silent default)', () => {
@@ -51,10 +50,9 @@ describe('the exposure config', () => {
       if (!exposure.withheld) continue
       expect(WITHHELD_CATEGORIES, name).toContain(exposure.withheld.category)
       expect(exposure.withheld.reason.length, name).toBeGreaterThan(30)
-      expect({ office: exposure.office, needs: exposure.needs, shortcut: exposure.shortcut, platform: exposure.platform }, name).toEqual({
+      expect({ office: exposure.office, needs: exposure.needs, platform: exposure.platform }, name).toEqual({
         office: undefined,
         needs: undefined,
-        shortcut: undefined,
         platform: undefined,
       })
     }
@@ -73,7 +71,7 @@ describe('the exposure config', () => {
       const exposure = entry(op.name)
       if (exposure.withheld) continue
       expect(exposure.platform === true, op.name).toBe(op.domain === 'platform')
-      if (op.domain === 'platform') expect([exposure.office, exposure.needs, exposure.shortcut], op.name).toEqual([undefined, undefined, undefined])
+      if (op.domain === 'platform') expect([exposure.office, exposure.needs], op.name).toEqual([undefined, undefined])
     }
     for (const op of BACKEND_OPERATIONS) expect(entry(op.name).platform, op.name).toBeUndefined()
   })
@@ -155,15 +153,8 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a native tool by its bound name or an operation by its own', () => {
-    for (const [name, exposure] of Object.entries(entries)) {
-      if (exposure.shortcut) expect(exposure.shortcut, name).toMatch(NATIVE)
-    }
-  })
-
   it('offers every backend read to our agent like any client (one-client step 4): found by search, run by call-operation, no named tool', () => {
     for (const op of BACKEND_OPERATIONS) {
-      expect(entry(op.name).shortcut, op.name).toBeUndefined()
       expect(rowOfferedTo('turn', entry(op.name)), op.name).toBe(true)
       expect(Boolean(op.answersWithSources || op.answersWithRecords), op.name).toBe(true)
     }
@@ -237,7 +228,7 @@ function render(): string {
         domain,
         sensitivity,
         external: rowOfferedTo('person', exposure),
-        agent: sensitivity ? false : (exposure.shortcut ?? rowOfferedTo('turn', exposure)),
+        agent: !sensitivity && rowOfferedTo('turn', exposure),
         ...(exposure.needs?.turn ? { turn: exposure.needs.turn } : {}),
         agentWrites: exposure.agentWrites ?? null,
         platform: exposure.platform === true,
@@ -265,8 +256,7 @@ function render(): string {
     comment:
       'Who sees each capability: apps/workspace/bff/agent-api/exposure.config.ts, written by exposure.config.spec.ts ' +
       '(`task generate`). `external` is whether a person’s token is offered it, `agent` whether a turn is (a turn holds no ' +
-      'sensitivity grant): true, false or "native:<tool>" (our agent’s client uses that tool; the door ' +
-      'hides the operation from a turn). `turn` is the row’s need, where it has one: "only" a turn, or "never" a turn. ' +
+      'sensitivity grant). `turn` is the row’s need, where it has one: "only" a turn, or "never" a turn. ' +
       'Sensitivity and the person’s yes are properties of the operation, read against the call for every client. ' +
       '`agentWrites` is how a turn’s write runs: "direct", or null for a proposal. ' +
       '`appTools` are the MCP Apps views’ app-only tools (ADR-0142), each running the operation it names. A `variant` row is ' +
