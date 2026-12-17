@@ -2664,6 +2664,10 @@
     "de": "Bei der Suche nach einer ganzen OIB-Richtlinie, zum Beispiel „OIB 2“, werden jetzt alle Teile (2, 2.1, 2.2, 2.3) mit ihrem Geltungsbereich und ihrer Gliederung aufgelistet. Bisher lieferte die Suche nur Überschriften und Passagen anderer Richtlinien."
   },
   {
+    "en": "Asking for a whole OIB-Richtlinie, for example „OIB 2“, now shows every edition of each part, newest first. Before, only one edition per part was listed, so the edition that applies in your Bundesland could be missing.",
+    "de": "Wenn Sie eine ganze OIB-Richtlinie wie „OIB 2“ aufrufen, werden jetzt alle Ausgaben jedes Teils angezeigt, beginnend mit der neuesten. Bislang zeigt die Liste pro Teil nur eine Ausgabe, sodass die in Ihrem Bundesland geltende Ausgabe fehlen kann."
+  },
+  {
     "en": "Asking for several counts on one plan at once no longer leaves symbols unchecked: the plan is read and sorted once, and every count uses it.",
     "de": "Mehrere Zählungen auf einem Plan gleichzeitig lassen keine Symbole mehr ungeprüft: Der Plan wird einmal gelesen und sortiert, und jede Zählung nutzt das."
   },
