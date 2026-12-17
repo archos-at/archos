@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from agent.citations.extraction import extract_sources_from_tool_result
+from agent.common.grounding_block import begin_grounding_capture
 
 pytestmark = pytest.mark.asyncio
 
@@ -14,17 +13,13 @@ _QUESTION = "Welche Unterlagen sind dem Bauansuchen anzuschließen?"
 async def test_the_block_carries_every_field_the_grounding_grammar_needs(lookup, catalog):
     output = await lookup.run(question=_QUESTION, instrument="§ 63 Abs 1 BO Wien")
 
-    assert "--- Result 1 ---" in output
-    assert "Source: Bauordnung für Wien" in output
+    assert "### [1]" in output
+    assert "## Bauordnung für Wien\n" in output
     assert "Source URL:" not in output and lookup.WIEN_URL not in output
     assert "Shelf: base" in output
     assert "Dokumentart: law — Gesetz / Bauordnung" in output
-    assert "Punkt: § 63 Abs 1" in output
-    assert "Citation: Bauordnung für Wien, § 63 Abs 1" in output
-    assert "Content Type: text" in output
-    assert "Relevance Score: 1.00" in output
+    assert "### [1] § 63 Abs 1 · `Bauordnung für Wien, § 63 Abs 1`" in output
     assert "Dem Ansuchen um Baubewilligung sind anzuschließen" in output
-    assert "## Trace-Lanes" in output
 
 
 async def test_the_knowledge_parser_reads_it_as_evidence(lookup, catalog):
@@ -50,13 +45,21 @@ async def test_only_the_named_subsection_is_returned(lookup, catalog):
     assert "Die Baupläne müssen von einem hierzu Befugten" not in body
 
 
+def _lanes_filed(output: str, token) -> list:
+    from agent.common.grounding_block import end_grounding_capture
+    from agent.common.grounding_block import get_grounding_block
+
+    try:
+        return list(get_grounding_block(output).lanes)
+    finally:
+        end_grounding_capture(token)
+
+
 async def test_the_lane_is_the_legal_source_lane_not_unknown(lookup, catalog):
-    output = await lookup.run(question=_QUESTION, instrument="§ 63 BO Wien")
+    token = begin_grounding_capture()
+    (lane,) = _lanes_filed(await lookup.run(question=_QUESTION, instrument="§ 63 BO Wien"), token)
 
-    lanes = json.loads(output.split("## Trace-Lanes\n", 1)[1].strip())
-
-    assert [lane["key"] for lane in lanes["lanes"]] == ["building_law_ris"]
-    assert lanes["lanes"][0]["kind"] == "building_law"
+    assert (lane.key, lane.kind) == ("building_law_ris", "building_law")
 
 
 async def test_a_named_section_arrives_whole(lookup, catalog):
@@ -98,4 +101,4 @@ async def test_a_section_too_long_to_hand_over_stays_its_subsection(lookup, cata
 
     output = await lookup.run(question=_QUESTION, instrument="§ 63 Abs 2 BO Wien")
 
-    assert output.count("--- Result ") == 1
+    assert output.count("\n### [") == 1

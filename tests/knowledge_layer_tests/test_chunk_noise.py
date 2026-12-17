@@ -16,6 +16,7 @@ from knowledge_layer.search import noise_filter_enabled
 from knowledge_layer.search import pool_without_noise
 from knowledge_layer.search import without_noise
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import Chunk
@@ -248,7 +249,7 @@ async def _search(drop_ocr_noise: bool | None, **kwargs) -> str:
 
 
 def _cited_pages(out: str) -> list[str]:
-    return [line.rsplit("p.", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return [passage.citation_key.rsplit("p.", 1)[1] for passage in printed_passages(out)]
 
 
 class TestThroughTheTool:

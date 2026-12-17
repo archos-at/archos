@@ -72,7 +72,7 @@ def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
     text = entry.chunk_text or entry.read or ""
     digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
     if entry.citation_key:
-        document = entry.document_id or (entry.collection or "").strip().lower()
+        document = entry.document_id or _home_of(entry)
         return (
             "key",
             document,
@@ -85,6 +85,10 @@ def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
     if entry.url:
         return ("url", normalize_url(entry.url), digest)
     return None
+
+
+def _home_of(entry: SourceEntry) -> str:
+    return (entry.collection or entry.shelf or "").strip().lower()
 
 
 def _version(entry: SourceEntry) -> str | None:
@@ -131,8 +135,7 @@ class SourceRegistry:
     @staticmethod
     def _identity(entry: SourceEntry) -> NameIdentity:
         _filename, page = parse_citation_key(entry.citation_key or "")
-        collection = (entry.collection or "").strip().lower() or None
-        return (collection, bare_file_name(entry).lower(), page)
+        return (_home_of(entry) or None, bare_file_name(entry).lower(), page)
 
     def _held(self, entry: SourceEntry) -> SourceEntry | None:
         identity = self._identity(entry)

@@ -83,8 +83,8 @@ def _unknown_document_message(document: str, known: int, suggestions: Sequence[s
         base = (
             f"No document in scope is named {document!r}. This tool never guesses a name: it opens "
             "the document you name or nothing.\n"
-            f"{known} document(s) are readable this turn. Take the name from a hit's `Source:` or "
-            "`Citation:` line, or from the knowledge-base inventory, and call again — or call "
+            f"{known} document(s) are readable this turn. Take the name from the `##` line above a "
+            "hit, from its citation, or from the knowledge-base inventory, and call again — or call "
             "`knowledge_search` with the topic when you do not yet know which document holds it. "
             "Do not invent a citation. " + _NOT_READABLE_IS_NOT_ABSENT
         )
@@ -113,7 +113,7 @@ def _no_passage_message(
 ) -> str:
     asked = _locus_label(document, clause, page, pages)
     hint = (
-        "The Punkt must be the number alone as the hit's `Punkt:` line prints it ('3.5.2'), and "
+        "The Punkt must be the number alone as the hit's heading prints it ('3.5.2'), and "
         "a parent heading is not a chunk of its own — read the child Punkt instead. "
         if clause
         else ""

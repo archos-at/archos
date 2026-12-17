@@ -17,6 +17,7 @@ from agent.citations.references import REFERENCE_HEADING_LINE_RE
 from agent.citations.registry import Passage
 from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import format_registry_reference
+from agent.common.grounding_block import PASSAGE_HEADING_RE
 from agent.common.passage_fence import unfenced
 from agent.common.url_safety import strip_signed_query
 
@@ -28,12 +29,7 @@ PASSAGE_CITATION_RE = re.compile(rf"[^\S\n]*\[({_ID}(?:[^\S\n]*[,;][^\S\n]*{_ID}
 _ID_RE = re.compile(_ID, re.IGNORECASE)
 _STRAY_NUMBER_RE = re.compile(r"[^\S\n]*" + INLINE_CITATION_RE.pattern)
 MIN_LANGUAGE_CONFIDENCE = 0.5
-RESULT_MARKER_RE = re.compile(r"^--- Result \d+ ---[^\S\n]*$", re.MULTILINE)
 _WEB_RECORD_RE = re.compile(r'^<Document href="([^"\n]*)">$', re.MULTILINE)
-
-
-def id_marker(passage_id: str) -> str:
-    return f"--- [{passage_id}] ---"
 
 
 def cites_passage_ids(text: str) -> bool:
@@ -45,7 +41,7 @@ def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | Non
     ids = [passage_id for _entry, passage_id in labelled]
     if not any(ids):
         return content
-    markers = list(unfenced(RESULT_MARKER_RE, content))
+    markers = list(unfenced(PASSAGE_HEADING_RE, content))
     if len(markers) == len(ids):
         return _relabelled_markers(content, markers, ids)
     by_url = {_url_key(entry.url): passage_id for entry, passage_id in labelled if entry.url and passage_id}
@@ -61,7 +57,7 @@ def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | Non
 def _relabelled_markers(content: str, markers: list[re.Match[str]], ids: list[str | None]) -> str:
     labelled = [(marker, passage_id) for marker, passage_id in zip(markers, ids, strict=True) if passage_id]
     for marker, passage_id in reversed(labelled):
-        content = content[: marker.start()] + id_marker(passage_id) + content[marker.end() :]
+        content = content[: marker.start(1)] + passage_id + content[marker.end(1) :]
     return content
 
 

@@ -126,7 +126,7 @@ class TestThroughTheTool:
             end_grounding_capture(token)
 
         assert "Folder: Einreichung/Pläne — " in out
-        assert out.index("Citation: Grundriss_EG.pdf, p.1") < out.index("Folder: Einreichung/Pläne")
+        assert out.index("`Grundriss_EG.pdf, p.1`") < out.index("Folder: Einreichung/Pläne")
         assert block is not None
         assert [hit.file_name for hit in block.hits] == ["Grundriss_EG.pdf"]
 
@@ -162,7 +162,7 @@ class TestThroughTheTool:
 
         out = await _search(query="Grundriss EG")
 
-        assert "Citation: Grundriss_EG.pdf, p.1" in out
+        assert "`Grundriss_EG.pdf, p.1`" in out
         assert "Folder:" not in out
 
     async def test_an_empty_search_still_points_at_the_folder(self, channel, monkeypatch):

@@ -86,7 +86,7 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         out = await _read(document="Statik_Index_B.pdf", clause="2.1")
 
         assert "Die Bewehrung der Decke beträgt 10 mm." in out
-        assert "Citation: Statik_Index_B.pdf, p.1" in out
+        assert "`Statik_Index_B.pdf, p.1`" in out
         assert all("$nin" not in repr(call["filters"]) for call in store.calls)
 
     async def test_the_first_line_names_the_current_revision_at_the_end_of_the_chain(self, store):
@@ -101,7 +101,7 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         out = await _read(document="Statik_Index_B.pdf", clause="2.1")
 
         assert out.count(NOTICE) == 1
-        assert out.index(NOTICE) < out.index("Citation:")
+        assert out.index(NOTICE) < out.index("### [1]")
 
     async def test_the_outline_of_an_older_revision_says_so_too(self, store):
         out = await _read(document="Statik_Index_B.pdf")

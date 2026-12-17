@@ -524,13 +524,15 @@ class TestCitedSourceRegistryResolution:
     def test_tool_results_alone_are_enough_to_mark_a_document_cited(self):
         callback = AgentEventCallback()
         tool_output = (
-            "Found 1 relevant document(s):\n\n"
-            "--- Result 1 ---\n"
-            "Source: oib-rl_2_ausgabe_mai_2023.pdf\n"
-            "Page: 12\n"
-            "Citation: oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
-            "Collection: base_corpus\n\n"
-            "Brandabschnitte sind zu begrenzen."
+            "Found 1 passage, best first:\n"
+            "\n"
+            "## oib-rl_2_ausgabe_mai_2023.pdf\n"
+            "\n"
+            "### [1] `oib-rl_2_ausgabe_mai_2023.pdf, p.12`\n"
+            "<document_content>\n"
+            "Brandabschnitte sind zu begrenzen.\n"
+            "</document_content>\n"
+            "\n"
         )
         emitted, patcher = _capture_artifacts(callback)
         with patcher:

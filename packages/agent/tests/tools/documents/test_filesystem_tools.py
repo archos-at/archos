@@ -116,7 +116,7 @@ class TestTheEstate:
     async def test_a_read_is_a_grounding_block_with_its_records_on_the_artifact(self) -> None:
         message = await _call(_tools(None), "read_file", file_path=PATH, pages="2")
         assert message.status == "success"
-        assert "Citation: Brandschutzkonzept.pdf, p.2" in message.content
+        assert "`Brandschutzkonzept.pdf, p.2`" in message.content
         hits = hits_from_artifact(message.artifact)
         assert hits is not None and [hit.citation_key for hit in hits] == ["Brandschutzkonzept.pdf, p.2"]
 
@@ -199,7 +199,7 @@ class TestTheSkillsRoute:
     async def test_the_estate_and_the_drafts_still_read(self, drafts: DraftBackend) -> None:
         tools = self._tools(drafts)
         estate = await _call(tools, "read_file", file_path=PATH, pages="1")
-        assert "Citation: Brandschutzkonzept.pdf, p.1" in estate.content
+        assert "`Brandschutzkonzept.pdf, p.1`" in estate.content
         await _call(tools, "write_file", file_path="/drafts/a.md", content="# A")
         assert "# A" in (await _call(tools, "read_file", file_path="/drafts/a.md")).content
 

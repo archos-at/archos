@@ -36,8 +36,8 @@ def test_a_name_held_on_one_shelf_is_not_qualified():
             _chunk(file_name="Konzept.pdf", collection="proj_alpha", shelf="project", page=7),
         ]
     )
-    assert "Citation: Plan.pdf, p.3" in text
-    assert "Citation: Konzept.pdf, p.7" in text
+    assert "`Plan.pdf, p.3`" in text
+    assert "`Konzept.pdf, p.7`" in text
     assert "(Projektwissen)" not in text
 
 
@@ -48,8 +48,8 @@ def test_a_name_held_on_two_shelves_is_qualified_on_both():
             _chunk(file_name="Plan.pdf", collection="archiv_org1", shelf="office_shelf"),
         ]
     )
-    assert "Citation: Plan.pdf (Projektwissen), p.3" in text
-    assert "Citation: Plan.pdf (Bürobibliothek), p.3" in text
+    assert "`Plan.pdf (Projektwissen), p.3`" in text
+    assert "`Plan.pdf (Bürobibliothek), p.3`" in text
 
 
 def test_only_the_ambiguous_name_is_qualified():
@@ -60,8 +60,8 @@ def test_only_the_ambiguous_name_is_qualified():
             _chunk(file_name="Konzept.pdf", collection="proj_alpha", shelf="project", page=7),
         ]
     )
-    assert "Citation: Konzept.pdf, p.7" in text
-    assert "Citation: Konzept.pdf (Projektwissen)" not in text
+    assert "`Konzept.pdf, p.7`" in text
+    assert "`Konzept.pdf (Projektwissen)" not in text
 
 
 def test_a_private_session_file_is_not_cited_as_project_knowledge():
@@ -71,8 +71,8 @@ def test_a_private_session_file_is_not_cited_as_project_knowledge():
     ]
     assert _ambiguous_file_names(chunks) == {"plan.pdf"}
     text = _format(chunks)
-    assert "Citation: Plan.pdf (Private Sitzung), p.3" in text
-    assert "Citation: Plan.pdf (Projektwissen), p.3" in text
+    assert "`Plan.pdf (Private Sitzung), p.3`" in text
+    assert "`Plan.pdf (Projektwissen), p.3`" in text
 
 
 def test_two_collections_on_the_same_shelf_are_not_a_collision():
@@ -91,7 +91,7 @@ def test_an_unstated_shelf_is_never_guessed_from_the_collection_id():
     ]
     assert _ambiguous_file_names(chunks) == set()
     text = _format(chunks)
-    assert "Citation: Plan.pdf, p.3" in text
+    assert "`Plan.pdf, p.3`" in text
     assert "(Projektwissen)" not in text
     assert "(Bürobibliothek)" not in text
     assert "Shelf:" not in text
@@ -104,7 +104,7 @@ def test_the_display_title_is_unaffected():
             _chunk(file_name="Plan.pdf", collection="archiv_org1", shelf="office_shelf"),
         ]
     )
-    assert "Source: Plan.pdf\n" in text
+    assert "## Plan.pdf\n" in text
 
 
 def test_the_shelf_travels_from_chunk_metadata_into_the_citation_payload():
@@ -136,8 +136,8 @@ def test_a_qualified_key_resolves_to_the_entry_on_that_shelf():
 
     session_hit = registry.entry_for_citation_key("Plan.pdf (Private Sitzung), p.3")
     project_hit = registry.entry_for_citation_key("Plan.pdf (Projektwissen), p.3")
-    assert session_hit is not None and session_hit.collection == "s_9f2a4c"
-    assert project_hit is not None and project_hit.collection == "proj_alpha"
+    assert session_hit is not None and session_hit.shelf == "session"
+    assert project_hit is not None and project_hit.shelf == "project"
 
 
 def test_a_legacy_entry_without_a_shelf_still_resolves_by_collection_name():

@@ -74,8 +74,15 @@ CORPUS = HIT.model_copy(update={"citation_key": f"{CORPUS_KEY}, p.7", "file_name
 SERVER_READ = {"name": CORPUS_KEY, "title": "OIB-Richtlinie 2", "detail": "Pkt. 3.5 p.7", "shelf": "base"}
 
 TEXT = (
-    "Found 1 relevant document(s):\n\n--- Result 1 ---\nSource: OIB-Richtlinie 2\nCitation: OIB-RL 2 3.5\n\n"
-    "Fluchtwege …"
+    "Found 1 passage, best first:\n"
+    "\n"
+    "## OIB-Richtlinie 2\n"
+    "\n"
+    "### [1] `OIB-RL 2 3.5`\n"
+    "<document_content>\n"
+    "Fluchtwege …\n"
+    "</document_content>\n"
+    "\n"
 )
 
 SPAN = {"name": "retrieve.knowledge_search", "input": {"query": "Fluchtweg"}, "output": {"picks": 1}}

@@ -35,9 +35,9 @@ async def test_a_paragraph_link_without_its_document_number_reads_that_paragraph
     output, _ = await _ask(portal, question="Wortlaut § 1 OIB-Richtlinien und Sonderregelungen", instrument=f"{ELI}/P1")
 
     assert "Matched but not read" not in output
-    assert "Punkt: § 1" in output
+    assert "### [1] § 1" in output
     assert SECTION_1 in xa.body_of(output)
-    assert "Citation: Salzburger Bautechnikverordnung, § 1" in output
+    assert "`Salzburger Bautechnikverordnung, § 1`" in output
     assert f"{ELI}/P1" not in portal.documents_requested, "RIS answers 404 at a paragraph link with no document number"
     assert WHOLE_LAW in portal.documents_requested
 
@@ -51,7 +51,7 @@ async def test_a_link_to_the_contents_reads_the_instrument_and_cites_no_section_
         instrument=CONTENTS,
     )
 
-    assert "Punkt: § 1" in output
+    assert "### [1] § 1" in output
     assert SECTION_1 in xa.body_of(output)
     assert "§ 0" not in output
     assert CONTENTS not in portal.documents_requested
@@ -65,18 +65,18 @@ async def test_a_contents_page_is_reported_as_a_listing_never_as_a_passage():
     )
 
     assert CONTENTS in portal.documents_requested
-    assert "--- Result " not in output
+    assert "\n### [" not in output
     assert session.records == []
     assert "Coverage: insufficient — no § text was read, only the table of contents" in output
     assert "INDEX, not evidence" in output
     assert "§ 1 — OIB-Richtlinien und Sonderregelungen" in output
-    assert "Citation:" not in output and "Punkt:" not in output
+    assert "`Salzburger Bautechnikverordnung" not in output
 
 
 async def test_a_paragraph_link_no_search_can_place_is_named_with_its_next_move():
     output, _ = await _ask(_recorded(searches=False), question="Wortlaut § 1", instrument=f"{ELI}/P1")
 
-    assert "--- Result " not in output
+    assert "\n### [" not in output
     assert "RIS serves no document at this link without its document number" in output
     assert "instrument='§ 1 <law>'" in output
 

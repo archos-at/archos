@@ -283,8 +283,8 @@ class TestTheFilterIsTheAnswer:
     async def test_a_passage_read_says_it_read_a_locus_not_that_it_found_documents(self, store):
         out = await _read(document=OIB, page=13)
 
-        assert out.startswith(f"Read 1 passage(s) of {OIB}, S. 13, in reading order:")
-        assert "relevant document(s)" not in out
+        assert out.startswith(f"1 passage of {OIB}, S. 13, in reading order:")
+        assert "Found" not in out.splitlines()[0]
 
     async def test_a_page_read_keeps_a_chunk_without_page_end_to_its_own_page(self, store):
         out = await _read(document=OIB, page=13)
@@ -374,12 +374,10 @@ class TestFormatParity:
         )
         assert out == expected
 
-    async def test_the_block_carries_the_citation_the_clause_and_the_trace_lanes(self, store):
+    async def test_the_passage_heading_carries_the_clause_and_the_citation_key(self, store):
         out = await _read(document=OIB, clause="3.5.2")
 
-        assert f"Citation: {OIB}, p.12" in out
-        assert "Punkt: 3.5.2" in out
-        assert "## Trace-Lanes" in out
+        assert f"### [1] Punkt 3.5.2 · `{OIB}, p.12`" in out
 
 
 class TestLaneToolStamp:

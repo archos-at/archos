@@ -101,19 +101,13 @@ KB_SOURCE = {
 KB_PASSAGE = "Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen."
 
 KB_RESULT = (
-    "Found 1 relevant document(s):\n\n"
-    "--- Result 1 ---\n"
-    "Source: OIB-330.pdf\n"
-    "Collection: base_corpus\n"
-    "Page: 12\n"
-    "Citation: OIB-330.pdf, p.12\n"
-    "Content Type: text\n"
-    "Relevance Score: 0.88\n"
+    "Found 1 passage in 1 document, best first:\n\n"
+    "## OIB-330.pdf\n"
     "\n"
+    "### [1] `OIB-330.pdf, p.12`\n"
+    "<document_content>\n"
     f"{KB_PASSAGE}\n"
-    "\n"
-    "## Trace-Lanes\n"
-    '{"lanes":[]}\n'
+    "</document_content>\n"
 )
 
 

@@ -7,6 +7,7 @@ from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
@@ -114,7 +115,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return [passage.citation_key for passage in printed_passages(out)]
 
 
 def _project_filters(store: _Store) -> list:

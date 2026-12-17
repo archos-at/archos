@@ -17,12 +17,11 @@ WORK = "Wiener Bautechnikverordnung 2023"
 
 def _read(*loci: str):
     hits = "\n".join(
-        f"--- Result {n} ---\nSource: {WORK}\nCollection: ris/LrKons/Wien\nShelf: base\n"
-        f"Dokumentart: law — Gesetz / Bauordnung\nPunkt: {locus}\nCitation: {WORK}, {locus}\n"
-        f"Content Type: text\nRelevance Score: 1.00\n\n<document_content>\n{locus}.\n</document_content>\n"
+        f"## {WORK}\nDokumentart: law — Gesetz / Bauordnung\nShelf: base\n\n"
+        f"### [{n}] {locus} · `{WORK}, {locus}`\n<document_content>\n{locus}.\n</document_content>\n"
         for n, locus in enumerate(loci, 1)
     )
-    text = f"Found {len(loci)} relevant passage(s) in 1 document(s):\n\n{hits}"
+    text = f"Found {len(loci)} passages in 1 document, best first:\n\n{hits}"
     return extract_sources_from_tool_result("law_lookup", text, source_id=source_id_for_call("law_lookup"))
 
 

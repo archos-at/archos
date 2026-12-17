@@ -54,7 +54,7 @@ NOT_A_DRAFT_SHEET = (
 DESCRIPTION = (
     "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
     "in its lightened surroundings, so what it cuts is seen whole. "
-    "`document`: the file name from the inventory or a hit's `Citation:` line, a document id, or a draft's path "
+    "`document`: the file name from the inventory or a hit's citation, a document id, or a draft's path "
     "(`/drafts/…`), `@v3` added for a version; empty means the document "
     "open on the canvas, then this chat's document. `page` starts at 1. "
     "`run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, "

@@ -39,7 +39,7 @@ async def test_a_named_land_law_is_read_and_never_a_federal_act_the_question_wor
     assert _ASTV not in result.requested, "'Fluchtweg' is a topic of the federal Arbeitsstättenverordnung"
     assert "Arbeitsstättenverordnung" not in result.output
     assert "NÖ Bautechnikverordnung 2014" in result.output
-    assert "Punkt: § 4" in result.output
+    assert "### [1] § 4" in result.output
     assert "nutzbare Breite von mindestens 1,20 m" in result.output
 
 

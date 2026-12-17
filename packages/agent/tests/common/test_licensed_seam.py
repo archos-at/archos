@@ -287,7 +287,7 @@ async def test_with_the_flag_off_the_passage_is_listed_and_no_text_is_sent():
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.WITHHELD_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent
+    assert "### [1] Punkt 4.3 · `oenorm_b_1600.pdf, p.12`" in sent
 
 
 async def test_a_reference_from_an_earlier_turn_is_not_expanded():
@@ -423,7 +423,7 @@ async def test_an_unattested_licensed_passage_reaches_no_model_even_with_the_fla
     sent = _all_text(wire.bodies[0])
     assert longest_licensed_run(sent) < licensed_text.SHINGLE_CHARS
     assert licensed_text.UNATTESTED_NOTE in sent
-    assert "Page: 12" in sent and "Punkt: 4.3" in sent, "the reference to the place stays"
+    assert "### [1] Punkt 4.3 · `oenorm_b_1600.pdf, p.12`" in sent, "the reference to the place stays"
     assert longest_licensed_run(recorder.text) < licensed_text.SHINGLE_CHARS
 
 

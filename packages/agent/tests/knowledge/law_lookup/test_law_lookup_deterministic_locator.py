@@ -21,7 +21,7 @@ async def test_a_named_provision_makes_no_picker_call():
     output, _portal, _planner, picker = await _ask(question=_QUESTION, instrument="Building Code")
 
     assert picker.calls == [], "the provision was named; nothing should have asked a model which to read"
-    assert "Punkt: § 63" in output
+    assert "### [1] § 63" in output
     assert "A permit application carries" in output
 
 
@@ -45,8 +45,8 @@ async def test_the_provision_comes_back_with_its_parts():
 async def test_only_the_named_provision_comes_back():
     output, *_ = await _ask(question="How high may the building be? § 75", instrument="Building Code")
 
-    assert output.count("--- Result ") == 1
-    assert "Punkt: § 75" in output
+    assert output.count("\n### [") == 1
+    assert "### [1] § 75" in output
     assert "building class" in output
 
 
@@ -56,7 +56,7 @@ async def test_a_pasted_source_url_is_an_address_and_needs_no_search():
     assert planner.calls == []
     assert portal.searches == []
     assert portal.documents_requested == [xa.CODE_URL]
-    assert "Punkt: § 63" in output
+    assert "### [1] § 63" in output
 
 
 async def test_a_list_of_provisions_comes_back_whole_in_one_call():
@@ -65,19 +65,19 @@ async def test_a_list_of_provisions_comes_back_whole_in_one_call():
     )
 
     assert picker.calls == []
-    assert "Punkt: § 63" in output and "Punkt: § 64" in output
+    assert "### [1] § 63" in output and "### [2] § 64" in output
     assert "A hearing is held" in output
 
 
 async def test_a_part_the_provision_lacks_comes_back_once():
     output, *_ = await _ask(question="What does § 63 para 9 require?", instrument="§ 63 para 9 Building Code")
 
-    assert output.count("--- Result ") == 1
-    assert "Punkt: § 63" in output
+    assert output.count("\n### [") == 1
+    assert "### [1] § 63" in output
 
 
 async def test_a_list_past_the_budget_says_what_it_did_not_read():
     output, *_ = await _ask(question="What do §§ 63 to 75 regulate?", instrument="§§ 63 to 75 Building Code")
 
     assert "not read: § 69 to § 75" in output
-    assert "Punkt: § 63" in output
+    assert "### [1] § 63" in output
