@@ -23,10 +23,9 @@ def test_every_lookup_runs_an_operation_the_door_offers_the_agent():
         assert row["agent"] is True, f"{tool}: the door does not offer {operation} to the agent"
 
 
-def test_every_native_lookup_is_the_tool_the_catalog_names(operations):
-    for tool, operation in lookups.NATIVE_LOOKUPS.items():
-        agent = operations[operation]["agent"]
-        assert agent == f"native:{tool}" or agent is True, operation
+def test_every_native_lookup_is_an_operation_the_door_offers_too(operations):
+    for operation in lookups.NATIVE_LOOKUPS.values():
+        assert operations[operation]["agent"] is True, operation
 
 
 async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):

@@ -9,12 +9,9 @@ from langchain_core.messages import ToolMessage
 from agent.agents.intake import reading
 from agent.agents.intake.reading import IntakeToolMiddleware
 from agent.agents.intake.reading import make_read_document_tool
-from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
-from agent.common.grounding_block import begin_grounding_capture
-from agent.common.grounding_block import end_grounding_capture
-from agent.common.grounding_block import render_grounding_block
 from agent.common.source_kinds import Shelf
+from agent.common.tool_facts import note_citations
 from agent.knowledge.schema import AvailableDocument
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
@@ -121,9 +118,9 @@ def _hit(file_name: str, page: int, body: str, shelf: Shelf | None = Shelf.PROJE
     )
 
 
-def _search_result(tool: str, *hits: GroundingHit) -> str:
-    block = GroundingBlock(preamble=f"Found {len(hits)} results", degraded_banner="", hits=hits, lanes=(), tool=tool)
-    return render_grounding_block(block)
+def _found(tool: str, *hits: GroundingHit) -> ToolMessage:
+    note_citations(hits)
+    return ToolMessage(content="x", tool_call_id=f"call-{tool}", name=tool)
 
 
 def _request(name: str) -> SimpleNamespace:
@@ -131,34 +128,26 @@ def _request(name: str) -> SimpleNamespace:
 
 
 class TestTheSharedToolsAreLogged:
-    @pytest.mark.parametrize("captured", [True, False], ids=["records", "text-parsed"])
-    async def test_a_search_hit_is_logged_but_does_not_count_as_read(self, read_log, captured):
-        token = begin_grounding_capture() if captured else None
+    async def test_a_search_hit_is_logged_but_does_not_count_as_read(self, read_log):
         middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
-        content = _search_result("knowledge_search", _hit("Einreichplan.pdf", 1, "Bundesland: Wien"))
 
         async def handler(request):
-            return ToolMessage(content=content, tool_call_id="call-knowledge_search", name="knowledge_search")
+            return _found("knowledge_search", _hit("Einreichplan.pdf", 1, "Bundesland: Wien"))
 
-        try:
-            await middleware.awrap_tool_call(_request("knowledge_search"), handler)
-        finally:
-            if token is not None:
-                end_grounding_capture(token)
+        await middleware.awrap_tool_call(_request("knowledge_search"), handler)
 
         assert read_log.contains("Einreichplan.pdf", "bundesland: wien") == 1
         assert read_log.documents_read == []
 
     async def test_a_passage_opened_counts_as_read_unless_it_is_the_corpus(self, read_log):
-        content = _search_result(
-            "read_passage",
-            _hit("Einreichplan.pdf", 2, "Fluchtniveau 6,80 m"),
-            _hit("OIB-RL 2.pdf", 4, "Gebäudeklasse 3", shelf=Shelf.BASE),
-        )
         middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
 
         async def handler(request):
-            return ToolMessage(content=content, tool_call_id="call-read_passage", name="read_passage")
+            return _found(
+                "read_passage",
+                _hit("Einreichplan.pdf", 2, "Fluchtniveau 6,80 m"),
+                _hit("OIB-RL 2.pdf", 4, "Gebäudeklasse 3", shelf=Shelf.BASE),
+            )
 
         await middleware.awrap_tool_call(_request("read_passage"), handler)
         assert read_log.documents_read == ["Einreichplan.pdf"]

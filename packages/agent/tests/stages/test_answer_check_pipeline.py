@@ -17,6 +17,8 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import with_facts
 from agent.core import answer_pipeline
 from agent.core.answer_pipeline import answer_index
 from agent.core.deep.harness import deep_pending_check
@@ -55,7 +57,12 @@ def _workspace_read(call_id: str = "w1") -> list:
                 }
             ],
         ),
-        ToolMessage(content=APPROVALS, tool_call_id=call_id, name="call_operation"),
+        ToolMessage(
+            content="x",
+            tool_call_id=call_id,
+            name="call_operation",
+            artifact=with_facts(None, ToolFacts(from_door=True, evidence=APPROVALS)),
+        ),
     ]
 
 

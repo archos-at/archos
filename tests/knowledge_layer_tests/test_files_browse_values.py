@@ -14,7 +14,7 @@ class _Estate:
         pass
 
     async def ls(self, path: str, *, depth: int = 1) -> SimpleNamespace:
-        return SimpleNamespace(text=f"ls {path} {depth}")
+        return SimpleNamespace(text=f"ls {path} {depth}", status="success")
 
     async def grep(self, pattern: str, **_given: object) -> SimpleNamespace:
         return SimpleNamespace(text=f"grep {pattern}")

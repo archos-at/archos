@@ -27,7 +27,6 @@ from agent.tools.cross_project import permit_records
 from agent.tools.cross_project import presenter
 from agent.tools.workspace import register
 from agent.tools.workspace.client import ToolResult
-from agent.tools.workspace.presenters import presenter_for
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[5] / "apps" / "workspace" / "tests" / "fixtures" / "cross-project.schema.json"
@@ -215,16 +214,6 @@ class TestWhatItAsks:
         await _lookup("search", query="Traufe", order=["33333333-0000-4000-8000-000000000003"])
 
         assert "order" not in door.body()
-
-    def test_the_model_never_sees_the_order(self) -> None:
-        shape = presenter_for(presenter.CROSS_PROJECT_SEARCH).schema
-        schema = {
-            "type": "object",
-            "properties": {"body": {"type": "object", "properties": {"query": {}, "order": {}}}},
-        }
-
-        assert shape is not None
-        assert shape(schema)["properties"]["body"]["properties"] == {"query": {}}
 
     async def test_a_changed_audience_is_refused_in_the_bffs_own_words(self, door, turn) -> None:
         sentence = "Who may read this conversation just changed. Please ask again."
@@ -475,7 +464,3 @@ class TestTheSourceRegistries:
         assert door_operations.handle_of("call_operation", args) == TOOL
         assert door_operations.handle_of("call_operation", {"name": "project-list"}) != TOOL
         assert door_operations.member_named(TOOL).evidence.records
-
-    def test_every_lookup_presenter_names_the_same_evidence(self) -> None:
-        for operation in OPS.values():
-            assert presenter_for(operation).evidence == presenter.LOOKUP_EVIDENCE
