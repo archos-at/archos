@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from dataclasses import replace
 
-from agent.common.knowledge_context import EditionBindings
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import editions_in_reach
 from agent.knowledge.law_lookup.address import Address
 
@@ -12,6 +15,7 @@ _ASKS_EDITION = re.compile(
     re.IGNORECASE,
 )
 _YEAR_SUFFIX = re.compile(r"-\d{4}$")
+_HEAD = "Read from the base knowledge's binding relations, the data project-get `view: base` shows."
 
 
 def _fold(text: str) -> str:
@@ -29,12 +33,61 @@ def _family_in(question: str, families: set[str]) -> str:
     return max(named, key=len, default="")
 
 
-def _reading(edition: EditionBindings) -> str:
-    where = ", ".join(edition.binding_in) or "keinem Land"
-    return f"{edition.label} ({edition.edition_id}): verbindlich in {where}"
+@dataclass(frozen=True)
+class BindingLaw:
+    title: str
+    work_id: str
+    address: str | None
+    territory: str
+    source_url: str | None
+    statement: str
 
 
-def edition_in_force_answer(question: str, address: Address, *, reads_past_day: bool) -> str | None:
+@dataclass(frozen=True)
+class EditionAnswer:
+    text: str
+    laws: tuple[BindingLaw, ...]
+
+
+def _bound_by(binding: EditionBinding) -> str:
+    since = f" since {binding.since}" if binding.since else ""
+    if not binding.address or binding.title in binding.address:
+        return f"binding{since} by {binding.address or binding.title}"
+    return f"binding{since} by {binding.address} ({binding.title})"
+
+
+def _bindings_in(edition: EditionBindings, territory: str) -> list[EditionBinding]:
+    return [binding for binding in edition.bindings if not territory or binding.territory == territory]
+
+
+def _readings(edition: EditionBindings, territory: str) -> list[str]:
+    bindings = _bindings_in(edition, territory)
+    if not bindings:
+        return [f"- {edition.name}: binds in no Land"]
+    return [f"- {edition.name}: {binding.territory}, {_bound_by(binding)}" for binding in bindings]
+
+
+def _laws(editions: list[EditionBindings], territory: str) -> tuple[BindingLaw, ...]:
+    stated: dict[EditionBinding, list[str]] = {}
+    for edition in editions:
+        for binding in _bindings_in(edition, territory):
+            stated.setdefault(replace(binding, since=None), []).append(
+                f"{edition.name}{f' since {binding.since}' if binding.since else ''}"
+            )
+    return tuple(
+        BindingLaw(
+            title=binding.title,
+            work_id=binding.work_id,
+            address=binding.address,
+            territory=binding.territory,
+            source_url=binding.source_url,
+            statement=f"Makes binding in {binding.territory}: {'; '.join(names)}.",
+        )
+        for binding, names in stated.items()
+    )
+
+
+def edition_in_force_answer(question: str, address: Address, *, reads_past_day: bool) -> EditionAnswer | None:
     if address.has_section or reads_past_day or not _ASKS_EDITION.search(question or ""):
         return None
     editions = editions_in_reach()
@@ -46,15 +99,16 @@ def edition_in_force_answer(question: str, address: Address, *, reads_past_day: 
     )
     territory = address.territory
     binding = [edition for edition in own if territory and territory in edition.binding_in]
-    head = "Read from the base knowledge's binding relations, the data project-get `view: base` shows."
-    if territory and len(binding) == 1:
-        edition = binding[0]
-        named = f"{edition.label} ({edition.edition_id})"
-        return f"{head}\nIn {territory} the edition in force is {named}. No search was made."
-    if territory and binding:
-        listed = "\n".join(_reading(edition) for edition in binding)
-        return f"{head}\nMore than one edition binds in {territory}:\n{listed}"
-    where = (
-        f"No edition binds in {territory}.\n" if territory else "No Land was named; each edition binds where listed.\n"
-    )
-    return f"{head}\n{where}" + "\n".join(_reading(edition) for edition in own)
+    if len(binding) == 1:
+        by = " and ".join(_bound_by(law) for law in _bindings_in(binding[0], territory))
+        answer = f"In {territory} the edition in force is {binding[0].name}, {by}. No search was made."
+    elif binding:
+        listed = [line for edition in binding for line in _readings(edition, territory)]
+        answer = "\n".join([f"More than one edition binds in {territory}:", *listed])
+    else:
+        where = (
+            f"No edition binds in {territory}." if territory else "No Land was named; each edition binds where listed."
+        )
+        answer = "\n".join([where, *(line for edition in own for line in _readings(edition, ""))])
+    laws = _laws(binding, territory) if binding else _laws(own, "")
+    return EditionAnswer(text=f"{_HEAD}\n{answer}", laws=laws)

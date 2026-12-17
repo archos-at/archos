@@ -135,9 +135,15 @@ const inForceWords = (notes: UseNotes | undefined): string =>
   notes?.freshness === 'newer_known' || notes?.freshness === 'superseded' ? 'in force by the records' : 'in force'
 
 export function routeAddressOf(graph: KnowledgeGraph, step: RouteStep): string | null {
-  const work = graph.works.get(step.workId)
+  return provisionAddressOf(graph.works.get(step.workId), step.provision)
+}
+
+export function provisionAddressOf(
+  work: { designation: string | null; title: string } | undefined,
+  stated: string | null | undefined
+): string | null {
   const names = [nameOf(work?.designation), nameOf(work?.title)].filter((name) => name.length > 0)
-  const provision = nameOf(step.provision)
+  const provision = nameOf(stated)
   if (!provision) return names[0] ?? null
   return names.length === 0 || names.some((name) => provision.includes(name)) ? provision : `${names[0]}, ${provision}`
 }

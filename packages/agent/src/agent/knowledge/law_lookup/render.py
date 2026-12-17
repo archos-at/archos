@@ -17,7 +17,10 @@ from agent.common.wire_v2 import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.edition_in_force import BindingLaw
+from agent.knowledge.law_lookup.edition_in_force import EditionAnswer
 from agent.knowledge.law_lookup.passages import DOC_CLASS
+from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.source import LawSource
 
@@ -38,6 +41,44 @@ def format_passages(
             lanes=_trace_lanes(passages),
             tool=tool,
         )
+    )
+
+
+def format_edition_answer(answer: EditionAnswer, law: LawSource, tool: str, notes: Sequence[str]) -> str:
+    text = "\n".join([*notes, answer.text])
+    if not answer.laws:
+        return text
+    hits = tuple(_binding_hit(binding, law) for binding in answer.laws)
+    return render_grounding_block(
+        GroundingBlock(preamble=text, degraded_banner="", hits=hits, lanes=citation_lanes(hits), tool=tool)
+    )
+
+
+BINDING_RECORD_NOTE = "Binding record of the base knowledge, not the wording of the law."
+
+
+def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
+    named = binding.address and binding.title in binding.address
+    citation = binding.address if named else ", ".join(part for part in (binding.title, binding.address) if part)
+    url = law.public_host(binding.source_url) if binding.source_url else ""
+    return GroundingHit(
+        citation_key=citation,
+        file_name=citation,
+        page=None,
+        shelf=Shelf.BASE,
+        collection="/".join((law.namespace, law.lookup.unplaced_collection, binding.territory)),
+        doc_class=DOC_CLASS,
+        display_title=binding.title,
+        folder_path=None,
+        clause=binding.address,
+        score=SCORE_ADDRESSED,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=BINDING_RECORD_NOTE,
+        body=binding.statement,
+        public_url=url if law.addressable(url) else None,
+        work_id=binding.work_id,
     )
 
 

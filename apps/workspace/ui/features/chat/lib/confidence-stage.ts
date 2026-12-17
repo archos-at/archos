@@ -1,8 +1,6 @@
-import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
+import { CONFIDENCE_PENDING_MS, type ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { StoredConfidenceStage } from '@/lib/conversations/message-stages'
 import type { ChatMessage } from '../types'
-
-export const CONFIDENCE_PENDING_MS = 2 * 60_000
 
 const UNAVAILABLE: ConfidenceCheck = { status: 'unavailable', findings: [] }
 

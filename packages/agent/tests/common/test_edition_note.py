@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import NOT_NAMED_AT_SITE
-from agent.common.knowledge_context import EditionBindings
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import UseRoute
@@ -76,9 +77,12 @@ def test_an_open_coverage_names_the_binding_edition_but_flags_no_other():
 
 EDITIONS = (
     EditionBindings(
-        edition_id=NEW, label="Edition May 2023", binding_in=("North", "South"), corpus_files=("code-4-2023.pdf",)
+        edition_id=NEW,
+        label="Edition May 2023",
+        bindings=tuple(EditionBinding(territory=name, work_id="work:bto", title="BTO") for name in ("North", "South")),
+        corpus_files=("code-4-2023.pdf",),
     ),
-    EditionBindings(edition_id=OLD, label="Edition April 2019", binding_in=(), corpus_files=("code-4-2019.pdf",)),
+    EditionBindings(edition_id=OLD, label="Edition April 2019", corpus_files=("code-4-2019.pdf",)),
 )
 
 
@@ -118,7 +122,27 @@ def test_the_editions_are_read_from_the_wire():
                 {
                     "editionId": NEW,
                     "label": " Edition May 2023 ",
-                    "bindingIn": ["North"],
+                    "designation": "Code 4",
+                    "title": "Escape",
+                    "bindings": [
+                        {
+                            "territory": "North",
+                            "workId": "work:bto",
+                            "title": "BTO",
+                            "address": "§ 1 BTO",
+                            "since": "2020-09-01",
+                            "sourceUrl": "https://law.example/bto",
+                        },
+                        {"territory": "South", "workId": "", "title": "BTO"},
+                        {
+                            "territory": "West",
+                            "workId": "work:w",
+                            "title": "W",
+                            "address": None,
+                            "since": "soon",
+                            "sourceUrl": "http://x",
+                        },
+                    ],
                     "corpusFiles": ["code-4-2023.pdf"],
                 },
                 {"editionId": "", "label": "nameless"},
@@ -128,6 +152,14 @@ def test_the_editions_are_read_from_the_wire():
 
     assert context.editions == (
         EditionBindings(
-            edition_id=NEW, label="Edition May 2023", binding_in=("North",), corpus_files=("code-4-2023.pdf",)
+            edition_id=NEW,
+            label="Edition May 2023",
+            bindings=(
+                EditionBinding("North", "work:bto", "BTO", "§ 1 BTO", "2020-09-01", "https://law.example/bto"),
+                EditionBinding("West", "work:w", "W"),
+            ),
+            corpus_files=("code-4-2023.pdf",),
+            designation="Code 4",
+            title="Escape",
         ),
     )

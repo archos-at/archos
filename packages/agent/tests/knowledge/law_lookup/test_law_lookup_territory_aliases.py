@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from agent.common.knowledge_context import EditionBindings
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import door_editions
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.edition_in_force import edition_in_force_answer
@@ -10,9 +11,16 @@ from agent.knowledge.law_lookup.source import law_source
 
 _LAW = law_source("at-ris")
 
+
+def _bound(*lands: str) -> tuple[EditionBinding, ...]:
+    return tuple(
+        EditionBinding(territory=land, work_id="work:bautechnik", title="Bautechnikverordnung") for land in lands
+    )
+
+
 _EDITIONS = (
-    EditionBindings("edition:oib-rl-2-2019", "Ausgabe April 2019", ("Burgenland", "Steiermark", "Vorarlberg")),
-    EditionBindings("edition:oib-rl-2-2023", "Ausgabe Mai 2023", ("Kärnten", "Tirol", "Wien")),
+    EditionBindings("edition:oib-rl-2-2019", "Ausgabe April 2019", _bound("Burgenland", "Steiermark", "Vorarlberg")),
+    EditionBindings("edition:oib-rl-2-2023", "Ausgabe Mai 2023", _bound("Kärnten", "Tirol", "Wien")),
 )
 
 
@@ -50,4 +58,4 @@ def test_which_edition_of_oib_2_applies_in_vienna_is_answered_from_the_bindings(
         answer = edition_in_force_answer(question, address, reads_past_day=False)
 
     assert address.territory == "Wien"
-    assert "In Wien the edition in force is Ausgabe Mai 2023 (edition:oib-rl-2-2023)." in answer
+    assert "In Wien the edition in force is Ausgabe Mai 2023, binding by Bautechnikverordnung." in answer.text

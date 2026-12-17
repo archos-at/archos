@@ -1,3 +1,5 @@
+export const CONFIDENCE_PENDING_MS = 2 * 60_000
+
 export const CHECK_STATUSES = ['judged', 'unavailable'] as const
 export type ConfidenceCheckStatus = (typeof CHECK_STATUSES)[number]
 

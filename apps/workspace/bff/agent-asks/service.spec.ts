@@ -269,7 +269,7 @@ describe('askAgent', () => {
             createdAt: new Date(),
             metadata: {
               citations: { v: 1, sources: [{ file_name: 'Konzept.pdf', document_id: 'c:Konzept.pdf', page: 2, is_cited: true }] },
-              provenance: { answerConfidence: 'medium' },
+              stages: { confidence: { answerConfidence: 'medium', confidenceCheck: { status: 'judged', level: 'medium', findings: [] } } },
             },
           } as Message)
         : null,

@@ -958,7 +958,13 @@ overview question ("worum geht es in der OIB 2?"), which names no Punkt and no
 page; refusing it sent the model to a search that returns cover pages and then to
 a Punkt number it had guessed. The Gliederung is an index, not evidence — only
 the passages carry a Citation, and a listed Punkt is read by calling again with
-`clause=`. A document with no Punkte at all — most project uploads — returns its
+`clause=`. A document of a work with editions also answers to the title a person writes
+(`read_passage/designation.py`): its designation, with or without its subject (`OIB-Richtlinie 2
+„Brandschutz“`, the subject checked against the recorded title where the editions in reach hold one)
+and with or without the edition. A named edition opens that edition or nothing; without one, the
+edition binding at the project's site is read (`binding_edition.binds_here`, so the door's
+`passage-read` is sent the knowledge context), and where none binds every edition held is listed and none
+is read. A document with no Punkte at all — most project uploads — returns its
 opening passages instead: the first chunks in document order, because `page_label` is not always a page number.
 
 The same lookup one granularity up is a whole Richtlinie, and it is reached
@@ -1318,8 +1324,10 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    Every hit from an edition a Land makes binding also says which edition it is
    and where that edition binds on the context's day (`Rechtlicher Hinweis:
    Ausgabe Mai 2023; verbindlich in: Kärnten, Niederösterreich, …`), for every
-   client: the context's `editions` (`{editionId, label, bindingIn,
-   corpusFiles}`, `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
+   client: the context's `editions` (`{editionId, designation, title, label,
+   bindings, corpusFiles}`; a binding is `{territory, workId, title, address,
+   since, sourceUrl}`, the law that makes the edition binding there, null where
+   the record holds nothing; `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
    `makes_binding` relations valid that day, read for the site's country, or
    for the office's entitled countries when no site is stated (`site_unknown`).
    The MCP door's `knowledge-search` has no turn, so the BFF sends the same

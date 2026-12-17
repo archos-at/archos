@@ -2,16 +2,41 @@ from __future__ import annotations
 
 import pytest
 from agent_testing import law_lookup_portal as xa
+from agent_testing.law_lookup_portal import CODE_URL
 
-from agent.common.knowledge_context import EditionBindings
+from agent.common.door_sources import door_sources
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
+from agent.common.grounding_block import capturing_grounding_blocks
+from agent.common.grounding_block import get_grounding_block
 from agent.common.knowledge_context import door_editions
 
 pytestmark = pytest.mark.asyncio
 
+_ORDINANCE = "Southmark Building Technology Ordinance"
+
+
+def _bound(territory: str, *, title: str = _ORDINANCE, address: str | None = None, since: str | None = None, **more):
+    return EditionBinding(territory=territory, work_id="work:bto", title=title, address=address, since=since, **more)
+
+
 _EDITIONS = (
-    EditionBindings("edition:code-4-2019", "Edition April 2019", ("Northmark",)),
-    EditionBindings("edition:code-4-2023", "Edition May 2023", ("Southmark",)),
-    EditionBindings("edition:code-6-2025", "Edition September 2025", ("Southmark", "Northmark")),
+    EditionBindings(
+        "edition:code-4-2019", "Edition April 2019", (_bound("Northmark", title="Northmark Act"),), designation="Code 4"
+    ),
+    EditionBindings(
+        "edition:code-4-2023",
+        "Edition May 2023",
+        (_bound("Southmark", address="§ 1 Abs. 1 BTO 2020, Gazette 73/2020", since="2020-09-01", source_url=CODE_URL),),
+        designation="Code 4",
+        title="Escape",
+    ),
+    EditionBindings(
+        "edition:code-6-2025",
+        "Edition September 2025",
+        (_bound("Southmark", source_url="https://elsewhere.example/table"), _bound("Northmark", title="Northmark Act")),
+        designation="Code 6",
+    ),
 )
 
 
@@ -25,7 +50,10 @@ async def _ask(question: str, **args):
 async def test_which_edition_binds_is_read_from_the_binding_data_without_a_search():
     output, portal = await _ask("Which edition of Code 4 binds in Southmark?")
 
-    assert "In Southmark the edition in force is Edition May 2023 (edition:code-4-2023)." in output
+    assert (
+        "In Southmark the edition in force is Code 4, Edition May 2023, binding since 2020-09-01 by "
+        f"§ 1 Abs. 1 BTO 2020, Gazette 73/2020 ({_ORDINANCE}). No search was made."
+    ) in output
     assert portal.searches == []
     assert portal.documents_requested == []
 
@@ -51,3 +79,58 @@ async def test_an_edition_question_with_a_provision_is_a_search():
 
     assert "the edition in force is" not in output
     assert portal.searches
+
+
+async def _ask_with_sources(question: str):
+    with capturing_grounding_blocks():
+        output, _ = await _ask(question)
+        block = get_grounding_block(output)
+    return output, door_sources(block.hits) if block else []
+
+
+async def test_the_law_that_makes_the_edition_binding_comes_as_a_source_to_cite():
+    output, (source,) = await _ask_with_sources("Which edition of Code 4 binds in Southmark?")
+
+    citation = f"{_ORDINANCE}, § 1 Abs. 1 BTO 2020, Gazette 73/2020"
+    assert f"Citation: {citation}" in output
+    assert source["citation"] == citation
+    assert source["title"] == _ORDINANCE
+    assert source["locus"] == "§ 1 Abs. 1 BTO 2020, Gazette 73/2020"
+    assert source["workId"] == "work:bto"
+    assert source["docClass"] == "law"
+    assert source["url"] == CODE_URL
+    assert "Code 4, Edition May 2023" in source["text"]
+    assert "not the wording of the law" in source["statusNote"]
+
+
+async def test_a_field_the_records_do_not_hold_is_left_out():
+    output, (source,) = await _ask_with_sources("Which edition of Code 6 binds in Southmark?")
+
+    assert f"the edition in force is Code 6, Edition September 2025, binding by {_ORDINANCE}. No search" in output
+    assert "since" not in output
+    assert "None" not in output
+    assert source["citation"] == _ORDINANCE
+    assert not {"locus", "url", "versionDate"} & set(source)
+
+
+async def test_without_a_territory_every_binding_is_named_and_every_law_is_a_source():
+    output, sources = await _ask_with_sources("Which edition of Code 4 is in force?")
+
+    assert "- Code 4, Edition April 2019: Northmark, binding by Northmark Act" in output
+    assert "- Code 4, Edition May 2023: Southmark, binding since 2020-09-01 by § 1 Abs. 1 BTO 2020" in output
+    assert [source["title"] for source in sources] == ["Northmark Act", _ORDINANCE]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Which edition of Code 4 binds in Southmark?",
+        "Which edition of Code 4 is in force?",
+        "Which edition of Code 6 binds in Northmark?",
+    ],
+)
+async def test_no_internal_id_is_printed(question):
+    output, _ = await _ask(question)
+
+    assert "edition:" not in output
+    assert "work:" not in output

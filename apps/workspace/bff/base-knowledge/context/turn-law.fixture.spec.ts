@@ -134,10 +134,14 @@ describe('the knowledge context’s contract with the Python tier', () => {
     const contexts = JSON.parse(generated) as Record<string, { knowledgeContext: ReturnType<typeof contextAt> }>
     const editions = contexts['AT-9'].knowledgeContext.editions ?? []
     expect(editions.length).toBeGreaterThan(0)
-    const bound = editions.filter((edition) => edition.bindingIn.length > 0)
+    const bound = editions.filter((edition) => edition.bindings.length > 0)
     expect(bound.length).toBeGreaterThan(0)
-    expect(bound.some((edition) => edition.bindingIn.includes('Wien') && edition.bindingIn.length > 1)).toBe(true)
+    expect(bound.some((edition) => edition.bindings.some((binding) => binding.territory === 'Wien') && edition.bindings.length > 1)).toBe(true)
     for (const edition of editions) expect(edition.label, edition.editionId).toBeTruthy()
+    for (const binding of bound.flatMap((edition) => edition.bindings)) {
+      expect(binding.title, binding.workId).toBeTruthy()
+      expect(binding.since, binding.workId).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    }
     expect(contexts[OPEN].knowledgeContext.editions).toBeUndefined()
   })
 

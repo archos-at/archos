@@ -21,12 +21,12 @@ from agent.common.backend_tools import is_backend_read_tool
 from agent.common.backend_tools import reading_only
 from agent.common.door_sources import SOURCES_KEY
 from agent.common.door_sources import door_sources
+from agent.common.edition_bindings import MAX_EDITIONS
+from agent.common.edition_bindings import parse_editions
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import strip_trace_lanes
-from agent.common.knowledge_context import MAX_EDITIONS
 from agent.common.knowledge_context import door_editions
-from agent.common.knowledge_context import parse_editions
 from agent.common.turn_decision import DECISION_HEADER
 from agent.common.turn_decision import SIGNATURE_HEADER
 from agent.common.turn_decision import TurnDecision

@@ -640,14 +640,72 @@
               "editionId": {
                 "type": "string"
               },
+              "designation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
               "label": {
                 "type": "string"
               },
-              "bindingIn": {
+              "bindings": {
                 "maxItems": 32,
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "territory": {
+                      "type": "string"
+                    },
+                    "workId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sourceUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "territory",
+                    "workId",
+                    "title",
+                    "address",
+                    "since",
+                    "sourceUrl"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "corpusFiles": {
@@ -660,8 +718,10 @@
             },
             "required": [
               "editionId",
+              "designation",
+              "title",
               "label",
-              "bindingIn",
+              "bindings",
               "corpusFiles"
             ],
             "additionalProperties": false

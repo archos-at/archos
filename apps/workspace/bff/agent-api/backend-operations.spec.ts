@@ -272,7 +272,7 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read' })
+    expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read', knowledge_context: KNOWLEDGE_CONTEXT })
   })
 
   it('keeps the door’s idempotencyKey from the tool, which takes no such argument and would refuse the call', async () => {
@@ -285,7 +285,7 @@ describe('callBackendOperation', () => {
   })
 
   it('hands a search and a read the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
-    const editions = [{ editionId: 'edition:code-4-2023', label: 'Edition May 2023', bindingIn: ['North'], corpusFiles: ['code-4-2023.pdf'] }]
+    const editions = [{ editionId: 'edition:code-4-2023', designation: 'Code 4', title: 'Escape', label: 'Edition May 2023', bindings: [], corpusFiles: ['code-4-2023.pdf'] }]
     knowledgeContextForTurn.mockResolvedValue({ editions })
 
     await callBackendOperation('knowledge-search', { query: 'Fluchtweg', shelf: 'base' }, session, { kind: 'external' })
@@ -521,6 +521,13 @@ describe('callBackendOperation', () => {
 
     await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('hands a read the project’s law, so a guideline named without its edition opens the one binding there', async () => {
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB-Richtlinie 2' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
     const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
   })

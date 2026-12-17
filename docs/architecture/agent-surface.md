@@ -1800,8 +1800,15 @@ A question of which edition of a guideline binds in a state is answered by `law-
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
+hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
+base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.
 The state in the question is read from the source record's `territory`: its `choices` and its `aliases` (English names and
 abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
+`agent-ask` files `answer.sources` and `answer.confidence` (`agent-asks/answer-evidence.ts`): the level and the judge's
+reasons come from the stored confidence stage (`metadata.stages.confidence`), which lands seconds after the answer, so
+`answer.confidencePending` is true until then, for at most two minutes. A law passage's `url` is its public address; a page of
+a file links to that page in the conversation.
 Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
 that answers with records (`answersWithRecords`) files

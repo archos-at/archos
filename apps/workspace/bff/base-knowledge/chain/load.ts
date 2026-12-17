@@ -46,6 +46,7 @@ interface RelationRow extends Record<string, unknown> {
   to_type: RelationEndType
   anchors: RelationAnchor[]
   provision: string | null
+  source_url: string | null
   valid_from: string | null
   valid_to: string | null
 }
@@ -85,6 +86,8 @@ const isTextStatus = (value: string | null): value is TextStatus => (TEXT_STATUS
 
 const dateText = (value: unknown): string | null => (value === null || value === undefined ? null : String(value).slice(0, 10))
 
+const firstCitationUrl = sql`kr.provenance -> 'citations' -> 0 ->> 'url'`
+
 const readable = (organizationId: string) => recordReadable('r', organizationId)
 
 async function territoriesOn(organizationId: string, leafId: string): Promise<TerritoryRow[]> {
@@ -111,8 +114,9 @@ async function territoriesOn(organizationId: string, leafId: string): Promise<Te
 async function relationsTouching(organizationId: string, frontier: readonly string[]): Promise<RelationRow[]> {
   return getDb().execute<RelationRow>(sql`
     SELECT r.id, r.organization_id, x.relation_type, x.mode, x.from_id, x.from_type, x.to_id, x.to_type, x.anchors,
-      x.provision, x.valid_from, x.valid_to
+      x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to
     FROM knowledge_records r JOIN knowledge_relation_revisions x ON x.revision_id = r.head_revision_id
+    JOIN knowledge_revisions kr ON kr.revision_id = r.head_revision_id
     WHERE r.type = 'relation' AND ${readable(organizationId)}
       AND (x.from_id = ANY(${sqlTextArray(frontier)})
         OR (x.relation_type IN ('supersedes', 'interprets') AND x.to_id = ANY(${sqlTextArray(frontier)})))
@@ -200,6 +204,7 @@ function toRelation(row: RelationRow): GraphRelation {
     toType: row.to_type,
     anchors: row.anchors,
     provision: row.provision,
+    sourceUrl: row.source_url,
     validFrom: dateText(row.valid_from),
     validTo: dateText(row.valid_to),
   }
@@ -293,6 +298,11 @@ export async function loadGraph(organizationId: string, leafId: string): Promise
 
 interface BindingRow extends Record<string, unknown> {
   edition_id: string
+  provision: string | null
+  source_url: string | null
+  work_id: string | null
+  designation: string | null
+  title: string | null
   valid_from: string | null
   valid_to: string | null
   territory_ids: string[] | null
@@ -301,6 +311,8 @@ interface BindingRow extends Record<string, unknown> {
 interface BoundEditionRow extends Record<string, unknown> {
   id: string
   work_id: string
+  designation: string | null
+  title: string
   label: string
   corpus_files: string[] | null
 }
@@ -312,10 +324,12 @@ interface TerritoryNameRow extends Record<string, unknown> {
 
 async function bindingRows(organizationId: string): Promise<BindingRow[]> {
   return getDb().execute<BindingRow>(sql`
-    SELECT x.to_id AS edition_id, x.valid_from, x.valid_to, w.territory_ids
+    SELECT x.to_id AS edition_id, x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to,
+      w.work_id, w.designation, w.title, w.territory_ids
     FROM knowledge_records r JOIN knowledge_relation_revisions x ON x.revision_id = r.head_revision_id
+    JOIN knowledge_revisions kr ON kr.revision_id = r.head_revision_id
     LEFT JOIN LATERAL (
-      SELECT wv.territory_ids
+      SELECT wr.id AS work_id, wv.identifiers ->> 'designation' AS designation, wv.title, wv.territory_ids
       FROM knowledge_records wr JOIN knowledge_work_revisions wv ON wv.revision_id = wr.head_revision_id
       WHERE wr.type = 'work' AND wr.id = CASE WHEN x.from_type = 'work' THEN x.from_id ELSE (
         SELECT fe.work_id FROM knowledge_records fr JOIN knowledge_edition_revisions fe ON fe.revision_id = fr.head_revision_id
@@ -330,11 +344,13 @@ async function bindingRows(organizationId: string): Promise<BindingRow[]> {
 
 async function siblingEditions(organizationId: string, bound: readonly string[]): Promise<BoundEditionRow[]> {
   return getDb().execute<BoundEditionRow>(sql`
-    SELECT r.id, e.label, e.work_id,
+    SELECT r.id, e.label, e.work_id, w.identifiers ->> 'designation' AS designation, w.title,
       (SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
          FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
          WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL) AS corpus_files
     FROM knowledge_records r JOIN knowledge_edition_revisions e ON e.revision_id = r.head_revision_id
+    JOIN knowledge_records wr ON wr.id = e.work_id
+    JOIN knowledge_work_revisions w ON w.revision_id = wr.head_revision_id
     WHERE r.type = 'edition' AND ${recordReadable('r', organizationId)}
       AND e.work_id IN (
         SELECT be.work_id FROM knowledge_records br JOIN knowledge_edition_revisions be ON be.revision_id = br.head_revision_id
@@ -357,9 +373,9 @@ export async function loadEditionBindings(organizationId: string, countries: rea
   return withTenant({ organizationId }, async () => {
     const bindings: EditionBinding[] = (await bindingRows(organizationId)).flatMap((row) => {
       const territoryIds = (row.territory_ids ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
-      return territoryIds.length > 0
-        ? [{ editionId: row.edition_id, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to) }]
-        : []
+      if (!row.work_id || !row.title || territoryIds.length === 0) return []
+      const law = { workId: row.work_id, designation: row.designation, title: row.title, provision: row.provision, sourceUrl: row.source_url }
+      return [{ editionId: row.edition_id, law, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to) }]
     })
     if (bindings.length === 0) return { editions: [], bindings: [], territoryNames: new Map() }
     const bound = [...new Set(bindings.map((binding) => binding.editionId))]
@@ -368,7 +384,14 @@ export async function loadEditionBindings(organizationId: string, countries: rea
       territoryNames(organizationId, [...new Set(bindings.flatMap((binding) => binding.territoryIds))]),
     ])
     return {
-      editions: editions.map((row) => ({ id: row.id, workId: row.work_id, label: row.label, corpusFiles: row.corpus_files ?? [] })),
+      editions: editions.map((row) => ({
+        id: row.id,
+        workId: row.work_id,
+        designation: row.designation,
+        title: row.title,
+        label: row.label,
+        corpusFiles: row.corpus_files ?? [],
+      })),
       bindings,
       territoryNames: new Map(names.map((row) => [row.id, row.name])),
     }

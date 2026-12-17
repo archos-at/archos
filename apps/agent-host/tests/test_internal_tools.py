@@ -434,7 +434,9 @@ def test_a_door_search_names_each_edition_and_where_it_binds(
         {
             "editionId": "edition:code-4-2023",
             "label": "Edition May 2023",
-            "bindingIn": ["North", "South"],
+            "bindings": [
+                {"territory": name, "workId": "work:bto", "title": "Building Ordinance"} for name in ("North", "South")
+            ],
             "corpusFiles": ["code-4-2023.pdf"],
         }
     ]

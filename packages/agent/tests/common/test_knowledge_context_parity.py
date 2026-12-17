@@ -119,10 +119,13 @@ def test_every_property_of_a_use_is_read_or_named_as_ignored() -> None:
 
 
 def test_every_property_of_an_edition_is_read() -> None:
-    from agent.common.knowledge_context import EditionBindings
+    from agent.common.edition_bindings import EditionBinding
+    from agent.common.edition_bindings import EditionBindings
 
     edition = CONTEXT["properties"]["editions"]["items"]
     assert sorted(edition["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(EditionBindings))
+    binding = edition["properties"]["bindings"]["items"]
+    assert sorted(binding["properties"]) == sorted(_camel(field.name) for field in dataclasses.fields(EditionBinding))
 
 
 def test_every_property_of_a_route_is_read() -> None:

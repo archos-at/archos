@@ -103,11 +103,24 @@ export const contextSourceSchema = z
 export const MAX_CONTEXT_EDITIONS = 200
 export const MAX_BINDING_TERRITORIES = 32
 
+export const editionBindingSchema = z
+  .object({
+    territory: z.string(),
+    workId: z.string(),
+    title: z.string(),
+    address: z.string().nullable(),
+    since: z.iso.date().nullable(),
+    sourceUrl: z.string().max(2000).nullable(),
+  })
+  .strict()
+
 export const contextEditionSchema = z
   .object({
     editionId: z.string(),
+    designation: z.string().nullable(),
+    title: z.string(),
     label: z.string(),
-    bindingIn: z.array(z.string()).max(MAX_BINDING_TERRITORIES),
+    bindings: z.array(editionBindingSchema).max(MAX_BINDING_TERRITORIES),
     corpusFiles: z.array(z.string()).max(16),
   })
   .strict()
@@ -145,4 +158,5 @@ export type ProcedureContext = z.infer<typeof procedureContextSchema>
 export type KnowledgeContext = z.infer<typeof knowledgeContextSchema>
 export type ContextSource = z.infer<typeof contextSourceSchema>
 export type ContextEdition = z.infer<typeof contextEditionSchema>
+export type ContextEditionBinding = z.infer<typeof editionBindingSchema>
 export type UseLabel = (typeof USE_LABELS)[number]
