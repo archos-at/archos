@@ -13,6 +13,7 @@ export interface ToolCallRecord {
   variant?: string | null
   problemCode?: string
   looks?: Readonly<Record<string, string | number>>
+  notShown?: string
   domain: string | null
   door: 'mcp' | 'piloti' | 'a2a' | 'platform'
   decision: 'run' | 'propose' | 'refused' | 'confirm' | 'declined' | 'person_required'
@@ -99,7 +100,8 @@ const payload = (value: Record<string, unknown>): string => JSON.stringify(value
 export const valueOf = (operation: string | null, variant?: string | null): string =>
   operation === null ? 'unknown' : variant ? `${operation}#${variant}` : operation
 
-export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode'>): Metadata {
+export function outcomeOf(call: Pick<ToolCallRecord, 'status' | 'problemCode' | 'notShown'>): Metadata {
+  if (call.notShown) return { outcome: 'not_shown' }
   return call.status < 400 ? { outcome: 'answered' } : { outcome: 'refused', problem_code: call.problemCode ?? `HTTP_${call.status}` }
 }
 
@@ -121,7 +123,7 @@ export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): Langfu
     ...(traceIdOf(call.traceparent) ? { client_trace_id: traceIdOf(call.traceparent) } : {}),
   }
   const identity = identityOn()
-  const level = call.status >= 500 ? 'ERROR' : call.status >= 400 ? 'WARNING' : 'DEFAULT'
+  const level = call.status >= 500 ? 'ERROR' : call.status >= 400 || call.notShown ? 'WARNING' : 'DEFAULT'
   return {
     traceId: trace.traceId,
     spanId: trace.spanId,
@@ -148,6 +150,7 @@ export function toolCallSpan(call: ToolCallRecord, trace: DoorCallTrace): Langfu
       ...(call.output ? { 'langfuse.observation.output': payload(call.output) } : {}),
       'langfuse.observation.level': level,
       ...(call.status >= 400 ? { 'langfuse.observation.status_message': `HTTP ${call.status}` } : {}),
+      ...(call.notShown ? { 'langfuse.observation.status_message': call.notShown } : {}),
       ...prefixed('langfuse.observation.metadata.', metadata),
     },
     ...(call.status >= 500 ? { failed: `HTTP ${call.status}` } : {}),

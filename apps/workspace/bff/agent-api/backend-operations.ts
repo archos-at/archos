@@ -19,7 +19,7 @@ import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
-import { withProjectId } from './backend-project-id'
+import { type Reads, withProjectId } from './backend-project-id'
 import { backendRefusal, refusal } from './backend-refusal'
 import { LOOK_BUDGET_KEY, type LookPeriod, type LooksSpent } from './look-budget'
 import { type ForwardedTurn, forwardedHeaders } from './backend-turn'
@@ -44,10 +44,7 @@ export interface BackendOperation {
   readonly tool: string
   readonly inputSchema: JsonSchemaObject
   readonly annotations: BackendAnnotations
-  readonly needsProject: boolean
-  readonly projectOptional?: true
-  readonly projectOptionalForBase?: true
-  readonly projectOptionalWithoutShelf?: true
+  readonly reads: Reads
   readonly shelfWord?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
@@ -72,10 +69,7 @@ interface Entry {
   readonly domain: BackendOperation['domain']
   readonly summary: string
   readonly description: string
-  readonly needsProject: boolean
-  readonly projectOptional?: true
-  readonly projectOptionalForBase?: true
-  readonly projectOptionalWithoutShelf?: true
+  readonly reads: Reads
   readonly shelfWord?: true
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
@@ -122,9 +116,7 @@ const ENTRIES = [
       'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +
       'citation or a file name; an empty result says how to retry.',
-    needsProject: true,
-    projectOptionalForBase: true,
-    projectOptionalWithoutShelf: true,
+    reads: 'documents',
     shelfWord: true,
     carriesEditions: true, readsKnowledgeContext: true,
     answersWithSources: true,
@@ -162,8 +154,7 @@ const ENTRIES = [
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
       'call knowledge-search. Pass the citation in a hit’s heading as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
-    needsProject: true,
-    projectOptionalForBase: true,
+    reads: 'documents',
     shelfWord: true,
     carriesEditions: true,
     answersWithSources: true,
@@ -204,8 +195,7 @@ const ENTRIES = [
       'In a script-run `sources` holds the same passages as records (citation, title, locus, page, version read). It matches ' +
       'words, not meaning: a question worded differently from the documents is knowledge-search’s, and a document named ' +
       'without its path is passage-read’s. Copy paths exactly as a listing printed them.',
-    needsProject: true,
-    projectOptional: true,
+    reads: 'documents',
     shelfWord: true,
     answersWithSources: true,
     answersWithRecords: true,
@@ -231,8 +221,7 @@ const ENTRIES = [
       'at most 4 of them whole pages and 3 contact sheets; every answer says how many are left. A look at a document is ' +
       'headed by its id, and in a script-run `looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
-    needsProject: true,
-    projectOptional: true,
+    reads: 'documents',
     answersWithRecords: true,
     countsLooks: true,
   },
@@ -270,7 +259,7 @@ const ENTRIES = [
       'evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` ' +
       '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and ' +
       '`element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.',
-    needsProject: true,
+    reads: 'project',
     answersWithRecords: true,
   },
   {
@@ -301,7 +290,7 @@ const ENTRIES = [
       'report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with ' +
       'its interval and provenance. In a script-run `read` holds the document, the page and the measured shape (points, ' +
       'value, unit, basis, scale); `counts` the places a count found, as regions of the page.',
-    needsProject: true,
+    reads: 'project',
     answersWithRecords: true,
   },
   {
@@ -326,7 +315,7 @@ const ENTRIES = [
       'note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. ' +
       'Quote every number as returned, never recomputed, rounded or converted. In a script-run `reads` names the file and ' +
       'what was measured; `read.status` is `error` for an undecidable answer.',
-    needsProject: true,
+    reads: 'project',
     answersWithRecords: true,
   },
   {
@@ -353,7 +342,7 @@ const ENTRIES = [
       'the provision’s text; in a script-run `sources` holds the same passages as records (citation, title, locus, ' +
       'url, and versionDate when the source states the version’s day). A miss says what was searched, which state was assumed and from where, what matched but was ' +
       'not read, and one concrete retry: make that retry once, not a variation of the same call.',
-    needsProject: false,
+    reads: 'law',
     openWorld: true,
     readsKnowledgeContext: true,
     answersWithSources: true,
@@ -430,12 +419,9 @@ function build(entry: Entry): BackendOperation {
     summary: entry.summary,
     description: entry.description,
     tool: entry.tool,
-    inputSchema: entry.needsProject ? withProjectId(inputSchema, entry) : inputSchema,
+    inputSchema: withProjectId(inputSchema, entry.reads),
     annotations: { title: entry.summary, ...tool.annotations, openWorldHint: entry.openWorld ?? false },
-    needsProject: entry.needsProject,
-    ...(entry.projectOptional ? { projectOptional: true as const } : {}),
-    ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
-    ...(entry.projectOptionalWithoutShelf ? { projectOptionalWithoutShelf: true as const } : {}),
+    reads: entry.reads,
     ...(entry.shelfWord ? { shelfWord: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
@@ -536,16 +522,9 @@ export async function callBackendOperation(
       `${op.name} needs ${missing.join(' and ')}. describe-operation with { name: "${op.name}" } shows its input.`
     )
   }
-  const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
-  const everyShelf = op.projectOptionalWithoutShelf === true && args.shelf === undefined
-  if (op.needsProject && !projectId && !turn && !op.projectOptional && !baseOnly && !everyShelf) {
-    return refusal(
-      400,
-      'project_required',
-      op.projectOptionalForBase
-        ? `${shelfRefusalText(op.name, args.shelf, true)} "base" reads the shared building-law corpus without a project.`
-        : `${op.name} reads one project: pass projectId (from project-list)`
-    )
+  if (!projectId && args.shelf === 'project') return refusal(400, 'project_required', shelfRefusalText(op.name, args.shelf, true))
+  if (!projectId && !turn && op.reads === 'project') {
+    return refusal(400, 'project_required', `${op.name} measures in one project: pass projectId (from project-list)`)
   }
 
   const secret = process.env.INTERNAL_API_TOKEN

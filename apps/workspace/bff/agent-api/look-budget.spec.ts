@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { CHAT_TURN_DEADLINE_SECONDS } from '../agent-asks/ask-wire'
-import { LOOK_WINDOW_MS, lookBudgetKey, lookBudgetMetadata, looksKeptMsOf, lookPeriodOf, spentOf } from './look-budget'
+import { LOOK_WINDOW_MS, lookBudgetKey, lookBudgetMetadata, looksKeptMsOf, lookPeriodOf, notShownOf, spentOf } from './look-budget'
 import type { AgentPrincipal } from './principal'
 
 const session = { userId: 'user_1', organizationId: 'org_1' } as AgentPrincipal['session']
@@ -64,5 +64,10 @@ describe('the look budget a door span records', () => {
 
   it('is absent from an answer that counted no look', () => {
     expect(lookBudgetMetadata({ result: 'x' })).toBeUndefined()
+  })
+
+  it('reads a sentence in place of a picture as a look that showed nothing', () => {
+    expect(notShownOf({ result: 'There is no file at `/drafts/Deck.pptx`.' })).toBe('There is no file at `/drafts/Deck.pptx`.')
+    expect(notShownOf({ result: [{ type: 'text', text: 'Page 1' }] })).toBeUndefined()
   })
 })

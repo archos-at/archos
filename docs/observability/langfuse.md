@@ -255,7 +255,8 @@ Metadata on all: `operation`, `variant` (the value a merged operation ran as, `l
 `value` (the same as one key: `document-get#list`, or the operation itself when it has no variants, `unknown` for no
 operation; from the deploy after 2026-12-16), `outcome` (`answered` below HTTP 400, else `refused` with `problem_code`:
 the door's RFC 9457 problem code, `UNKNOWN_OPERATION`, `FORBIDDEN`, `CODE_MODE_ONLY`, the backend's own code such as
-`forbidden`, or `HTTP_<status>` when the call named none; from the same deploy), `domain`, `door`
+`forbidden`, or `HTTP_<status>` when the call named none; from the same deploy; `not_shown`, level `WARNING`, for a `document-look` that answered a sentence
+in place of a picture, the sentence as its status message, on `mcp.document-look` and on `tool.look`), `domain`, `door`
 (`mcp`, `piloti`, `a2a` or `platform`; a trace before December 2026 also has `mode`, dropped with tools mode, ADR-0224), `decision` (`run`, `propose`,
 `refused`, `confirm` when an outside agent's destructive call was put to the person in their own chat, `declined` when they did not
 confirm it, `person_required` when it was not run because it needs the person's yes and the client cannot ask for it), `decision_source` (`elicitation`, only on the round that runs a call the person confirmed; `app`, a press on the agent's card inside the person's own assistant, an MCP App's app-only tool, from a client that declared MCP Apps; `app-unverified`, the same tool from a 2025-era client that declared nothing, ADR-0142), `status` (the route's HTTP status), `duration_ms`, `client_id`, and on the MCP doors the
