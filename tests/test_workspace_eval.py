@@ -58,7 +58,7 @@ def test_a_write_is_proposed_and_changes_nothing() -> None:
                 "name": "call-operation",
                 "arguments": {
                     "name": "folder-change",
-                    "input": {"act": "create", "shelf": OFFICE["current"], "body": {"name": "Brandschutz"}},
+                    "input": {"act": "create", "shelf": OFFICE["current"], "name": "Brandschutz"},
                 },
             },
         },
@@ -75,7 +75,7 @@ def test_a_write_missing_a_required_field_is_refused_with_the_schema_hint() -> N
     door = FixtureWorkspace()
     result = door.call({"name": "folder-change", "input": {"act": "create", "shelf": OFFICE["current"]}}, "c")
     assert result["isError"]
-    assert "body" in result["content"][0]["text"]
+    assert "name" in result["content"][0]["text"]
     assert "describe-operation" in result["content"][0]["text"]
     no_act = door.call({"name": "folder-change", "input": {"shelf": OFFICE["current"]}}, "c")
     assert no_act["isError"] and "act: one of create" in no_act["content"][0]["text"]
@@ -88,7 +88,7 @@ def test_a_variant_is_described_and_read_through_its_route() -> None:
     outline = door.describe({"name": "folder-change"})["structuredContent"]
     assert outline["discriminator"] == "act" and "restore" in outline["variants"]
     branch = door.describe({"name": "folder-change", "variant": "update"})["structuredContent"]
-    assert "folderId" in branch["inputSchema"]["properties"]["params"]["properties"]
+    assert "folderId" in branch["inputSchema"]["properties"]
     assert door.describe({"name": "folder-change", "variant": "nope"})["isError"]
     folders = door.call({"name": "folder-list", "input": {"shelf": OFFICE["current"]}}, "c")
     assert "Einreichung" in [folder["name"] for folder in folders["structuredContent"]["folders"]]
@@ -96,9 +96,7 @@ def test_a_variant_is_described_and_read_through_its_route() -> None:
 
 def test_a_read_answers_from_the_office_by_project() -> None:
     door = FixtureWorkspace()
-    result = door.call(
-        {"name": "people-list", "input": {"of": "project-members", "params": {"id": OFFICE["current"]}}}, "c"
-    )
+    result = door.call({"name": "people-list", "input": {"of": "project-members", "id": OFFICE["current"]}}, "c")
     names = [member["name"] for member in result["structuredContent"]["members"]]
     assert "Thomas Wagner" in names
     unknown = door.call({"name": "no-such-operation", "input": {}}, "c")

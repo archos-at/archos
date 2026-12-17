@@ -34,7 +34,7 @@ export const knowledgeGet = mergeOperations({
   description:
     'Facts about the knowledge answers rest on, without searching it: search passages with knowledge-search, read a ' +
     'law with law-lookup. `view`: `corpus` the documents of the building-law corpus released in the office’s ' +
-    'countries, and whether each is indexed; `corpus-document` one of them as a PDF up to 5 MiB (`params.fileName` ' +
+    'countries, and whether each is indexed; `corpus-document` one of them as a PDF up to 5 MiB (`fileName` ' +
     'exactly as `corpus` lists it), to quote a source a citation points at; `coverage` how far the base knowledge ' +
     'goes in each country the office is entitled to (none, open, core, full); `norm-register` the laws and authority ' +
     'guidance known by number, narrowed by `federalState` or `topic`, whose `documentNumber` is law-lookup’s ' +
@@ -64,12 +64,12 @@ export const baseKnowledgeGet = mergeOperations({
   description:
     'The base knowledge is office shelf documents read as norms; only confirmed entries reach answers, and any ' +
     'member may read them. `view`: `list` the entries, those needing a person first, narrowed by `folderId` (with ' +
-    'its subfolders), `attention`, `kind` or `q`; `one` (the default) one entry (`params.entryId` from `list`) with ' +
+    'its subfolders), `attention`, `kind` or `q`; `one` (the default) one entry (`entryId` from `list`) with ' +
     'its `values`, `status` (proposed until confirmed), `textUse`, `freshness` and `binding`; `folders` the ' +
     'base-knowledge root folder (`rootId`) and every folder below it, which are office shelf folders; ' +
-    '`project-norms` the files of a project (`params.id`, a project id) that read as norms the office shelf lacks, ' +
+    '`project-norms` the files of a project (`id`, a project id) that read as norms the office shelf lacks, ' +
     'and the references norms moved out left behind; `folder-norms` the files of an office shelf folder ' +
-    '(`params.folderId` from folder-list `shelf: office_shelf`) that read as norms and wait for a decision. Keep ' +
+    '(`folderId` from folder-list `shelf: office_shelf`) that read as norms and wait for a decision. Keep ' +
     'entries up with base-knowledge-change; bring norms in with norm-sort.',
   discriminator: 'view',
   defaultValue: 'one',
@@ -89,7 +89,7 @@ export const baseKnowledgeChange = mergeOperations({
   description:
     'Upkeep of the office’s base knowledge; every act needs org:office_shelf:manage. `act`: `propose` records an ' +
     'office shelf document (`documentId` from document-list) as a standard, commentary, directive, guideline or law ' +
-    'from its masthead values, used by no answer until a person confirms it. On one entry (`params.entryId` from ' +
+    'from its masthead values, used by no answer until a person confirms it. On one entry (`entryId` from ' +
     'base-knowledge-get `view: list`): `update` changes a confirmed entry’s descriptive values, keeping the earlier ' +
     'ones in its history; `check` records that somebody checked the copy is still the edition in force, and the ' +
     'result; `unlist` takes it off the base knowledge and keeps the file on the office shelf; `remove` deletes it ' +
@@ -115,7 +115,7 @@ export const baseKnowledgeDecide = mergeOperations({
   summary: 'The person’s own statements on base knowledge: confirm a proposed entry, its licence, or report wrong law to the platform',
   description:
     'Statements only the person makes, each on their own yes; ask before every call. Each `act` says in its own ' +
-    'description what it states. An entry’s `params.entryId` comes from base-knowledge-get `view: list`. `report` ' +
+    'description what it states. An entry’s `entryId` comes from base-knowledge-get `view: list`. `report` ' +
     'opens a draft change request for a platform reviewer when the base knowledge of a country the office is ' +
     'entitled to holds wrong law: the work or edition, the answer that showed it, and what is wrong in one sentence. ' +
     'It changes nothing an answer reads.',
@@ -135,7 +135,7 @@ export const normSort = mergeOperations({
     'Turns files that read as norms into base knowledge; every act needs org:office_shelf:manage. `act`: ' +
     '`recognize` reads the names of up to 50 office shelf documents (`documentIds` from document-list) and proposes ' +
     'each norm as an entry, a new edition of a confirmed work, or a duplicate, its text withheld until settled; ' +
-    '`place-project` moves the norms of a project (`params.id`, a project id; files from base-knowledge-get ' +
+    '`place-project` moves the norms of a project (`id`, a project id; files from base-knowledge-get ' +
     '`view: project-norms`) to the office shelf, each as an entry or edition leaving a reference, suggests them to ' +
     'the managers, or keeps them in the project. Settling recognised proposals and deciding an office shelf ' +
     'folder’s norms are the person’s decisions, values of their own.',

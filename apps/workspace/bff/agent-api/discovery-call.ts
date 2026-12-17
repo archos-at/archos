@@ -3,7 +3,6 @@ import 'server-only'
 import { withConversationOrigin } from './operation-origin'
 import { ownShelfReadable } from './own-shelf'
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import { z } from 'zod'
 import { ApiError } from '@/lib/api/errors'
 import { offersAppViews } from './app-host'
 import { type BackendOperation, callBackendOperation } from './backend-operations'
@@ -19,19 +18,22 @@ import {
   isRedirectBody,
   validateOperationInput,
 } from './dispatch'
+import { FAILED_HERE, NOTHING_CHANGED, TRY_AGAIN, withFirstWords } from './first-words'
+import { inputRefusal, notRun, routingRefusal } from './input-refusal'
+import { versionConflict } from './version-conflict'
+import { changedOnFailure, nextStepAfter } from './after-refusal'
+import { correctedCall, shownTo, unknownOperation } from './unknown-operation'
+import { backendInputRefusal } from './backend-input'
 import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './door-problem'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
-import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery-input-schema'
-import { failure, fromBackendResult, fromOperationResult, withRecords } from './discovery-results'
+import { fromBackendResult, fromOperationResult, withRecords } from './discovery-results'
 import { isRecord } from './json-record'
-import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
-import { doorNameOf, findMergedOperation, variantOfRoute } from './catalog'
+import { doorNameOf, findMergedOperation } from './catalog'
 import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT, takeProposal } from './proposal-budget'
 import { shelfWordOfSearch } from './shelf-word'
-import { whereInputIs } from './variants'
 import type { ActingTurn } from './acting-session'
 import {
   callDecision,
@@ -39,10 +41,8 @@ import {
   findVisibleBackendOperation,
   findCallableOperation,
   findVisibleOperation,
-  retiredNameRefusal,
   licensedTextFor,
   visibleRoute,
-  withheldFeature,
 } from './policy'
 import { keepLooksSpent, lookBudgetMetadata, notShownOf, looksSpent } from './look-budget'
 import type { AgentPrincipal } from './principal'
@@ -66,6 +66,11 @@ export async function runBackendOperation(
   given: Record<string, unknown>,
 ): Promise<CallToolResult> {
   const startedAt = Date.now()
+  const misfit = backendInputRefusal(ctx.principal, op, given)
+  if (misfit) {
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt, problemCode: 'VALIDATION_ERROR' })
+    return problemFailure(misfit, 400, 'VALIDATION_ERROR')
+  }
   const shelved = op.shelfWord ? shelfWordOfSearch(op.name, given) : { args: given }
   if ('refusal' in shelved) {
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status: 400, startedAt })
@@ -81,7 +86,7 @@ export async function runBackendOperation(
     const refused = await readGateFor(ctx.principal).beforeRead(backendReadShape(op), { body: { projectId } })
     if (refused) {
       record(403, observes ? observedLawLookup(input, null) : undefined, { problemCode: 'FORBIDDEN' })
-      return failure(refused)
+      return problemFailure(refused, 403, 'FORBIDDEN', READ_GATE_DETAIL)
     }
     const { door, sessionSource } = actingDoorOf(ctx)
     const { principal } = ctx
@@ -97,11 +102,13 @@ export async function runBackendOperation(
     })
     if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status, observes ? observedLawLookup(input, result) : undefined, saidOf(op, result))
+    const refusedInput = result.status === 422 ? backendInputRefusal(ctx.principal, op, given, true) : null
+    if (refusedInput) return problemFailure(refusedInput, 422, problemOf(422, result.body).code)
     return fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined })
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500, undefined, { problemCode: 'INTERNAL_ERROR' })
-    return problemFailure(`${op.name} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR')
+    return problemFailure(`${op.name} did not answer. ${NOTHING_CHANGED} ${TRY_AGAIN}`, 500, 'INTERNAL_ERROR')
   }
 }
 
@@ -117,18 +124,6 @@ function saidOf(op: BackendOperation, result: OperationResult): DoorSaid {
   const looks = lookBudgetMetadata(result.body)
   const notShown = notShownOf(result.body)
   return { ...(looks ? { looks } : {}), ...(notShown ? { notShown } : {}) }
-}
-
-export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
-  const retired = retiredNameRefusal(ctx.principal, name)
-  if (retired) return problemFailure(retired, 404, 'UNKNOWN_OPERATION')
-  const feature = withheldFeature(ctx.principal, name)
-  if (feature) return refusalResult({ status: 403, ok: false, body: featureDisabledProblem(feature) })
-  const near = rank(ctx, name.slice(0, MAX_SEARCH_QUERY_LENGTH), undefined)
-    .slice(0, 5)
-    .map((hit) => hit.name)
-  const hint = near.length > 0 ? ` Closest: ${near.join(', ')}.` : ''
-  return problemFailure(`Unknown operation "${name}".${hint} Use search-operations to find the right name.`, 404, 'UNKNOWN_OPERATION')
 }
 
 export function featureValueResult(refusal: string, feature: KnownFeatureFlag): CallToolResult {
@@ -151,13 +146,12 @@ export async function readOperationBody(
   given: OperationInput & Readonly<Record<string, unknown>>,
 ): Promise<{ body: unknown } | { refusal: string }> {
   const found = findVisibleOperation(ctx.principal, name)
-  const routed = found ? visibleRoute(ctx.principal, found, given) : undefined
-  if (routed && 'refusal' in routed) return { refusal: routed.refusal }
-  const op = routed?.op
-  const input = routed?.input ?? {}
-  if (!op || !annotationsOf(op).readOnlyHint || callDecision(ctx.principal, op) !== 'run') {
-    return { refusal: `${name} is not a read this connection may run.` }
-  }
+  const notARead = { refusal: `${name} is not a read this connection may run.` }
+  if (!found) return notARead
+  const routed = visibleRoute(ctx.principal, found, given)
+  if ('refusal' in routed) return { refusal: routingRefusal(found, { ...given }, routed, shownTo(ctx.principal, found)) }
+  const { op, input } = routed
+  if (!annotationsOf(op).readOnlyHint || callDecision(ctx.principal, op) !== 'run') return notARead
   const startedAt = Date.now()
   const record = (status: number) =>
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'run', status, startedAt })
@@ -173,7 +167,7 @@ export async function readOperationBody(
       ...(turn ? { turn } : {}),
     })
     record(result.status)
-    if (!result.ok) return { refusal: `${name} was refused (HTTP ${result.status}).` }
+    if (!result.ok) return { refusal: withFirstWords(result.status, problemOf(result.status, result.body).detail) }
     const late = await readGateFor(ctx.principal).afterRead(op, input)
     if (late) {
       record(403)
@@ -187,11 +181,11 @@ export async function readOperationBody(
     }
     if (error instanceof ApiError) {
       record(error.status)
-      return { refusal: `${error.message} (HTTP ${error.status}, ${error.code})` }
+      return { refusal: withFirstWords(error.status, error.message) }
     }
     console.error('[mcp] operation read failed', op.name, error)
     record(500)
-    return { refusal: `${name} failed on the server.` }
+    return { refusal: `${FAILED_HERE} ${name} did not answer. ${NOTHING_CHANGED}` }
   }
 }
 
@@ -201,14 +195,16 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
   if (!found) {
     const backend = findVisibleBackendOperation(ctx.principal, name)
     if (backend) return runBackendOperation(ctx, backend, backendInputOf(name, isRecord(given) ? { ...given } : {}))
-    const refusal = unknownOperation(ctx, name)
+    const refusal = unknownOperation(ctx, name, { ...given })
     recordOperationCalled(ctx, { operation: null, domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
   const routed = visibleRoute(ctx.principal, found, given)
   if ('refusal' in routed) {
     const status = routed.feature ? 403 : routed.code === 'UNKNOWN_OPERATION' ? 404 : 400
-    const refusal = routed.feature ? featureValueResult(routed.refusal, routed.feature) : problemFailure(routed.refusal, status, routed.code)
+    const refusal = routed.feature
+      ? featureValueResult(routed.refusal, routed.feature)
+      : problemFailure(routingRefusal(found, { ...given }, routed, shownTo(ctx.principal, found)), status, routed.code)
     recordOperationCalled(ctx, { operation: found.name, domain: found.domain, decision: 'refused', status, startedAt, ...problemCodeOf(refusal) })
     return refusal
   }
@@ -232,6 +228,10 @@ export async function runOperation(ctx: McpCallContext, name: string, given: Ope
       (status) => recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'propose', status, startedAt }),
       found.name,
     )
+  }
+  if (!outcome.result.ok) {
+    const conflict = await versionConflict(ctx, op, input, outcome.result, readOperationBody)
+    return conflict ?? refusalResult(outcome.result, nextStepAfter(op, input, outcome.result.status))
   }
   const whole = ctx.principal.credential === 'turn' || ctx.codeRun === true
   return fromOperationResult(op, outcome.result, input, undefined, offersAppViews(ctx), whole)
@@ -289,6 +289,24 @@ export interface OperationRefusal {
   code?: string
 }
 
+function failedHere(op: AgentOperation): string {
+  return `${doorNameOf(op.name)} did not answer. ${changedOnFailure(op)}`
+}
+
+function inputNotAnObject(ctx: McpCallContext, name: string, input: unknown): string {
+  const read = typeof input === 'string' ? parsedInput(input) : null
+  return notRun(`${name} takes an object as input, not ${Array.isArray(input) ? 'a list' : `a ${typeof input}`}`, read && correctedCall(ctx, name, read))
+}
+
+function parsedInput(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isRecord(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
 export async function executeOperation(
   ctx: McpCallContext,
   op: AgentOperation,
@@ -341,65 +359,27 @@ function failureOf(op: AgentOperation, error: unknown, record: RecordStatus): Op
   }
   if (error instanceof ApiError) {
     record(error.status, error.code)
-    return { refusal: problemFailure(`${error.message} (HTTP ${error.status}, ${error.code})`, error.status, error.code), status: error.status, code: error.code }
+    return { refusal: problemFailure(error.message, error.status, error.code), status: error.status, code: error.code }
   }
   console.error('[mcp] operation failed', op.name, error)
   record(500, 'INTERNAL_ERROR')
-  return { refusal: problemFailure(`${doorNameOf(op.name)} failed on the server. Try again; if it persists, report it.`, 500, 'INTERNAL_ERROR'), status: 500 }
+  return { refusal: problemFailure(failedHere(op), 500, 'INTERNAL_ERROR'), status: 500 }
 }
 
-const INLINE_SCHEMA_CHARS = 2_000
-
-function inputRefusal(op: AgentOperation, error: OperationInputError): string {
-  const of = variantOfRoute(op.name)
-  const merged = of && findMergedOperation(of.operation)
-  if (!of || !merged) {
-    return schemaHint(error.message, op.name, inputSchemaOf(op), `Use describe-operation for ${op.name} to see its input schema.`)
-  }
-  const message = error.message.replace(`${op.name}:`, `${merged.name} (${merged.discriminator} ${of.variant}):`)
-  return schemaHint(message, `${merged.name} with variant ${of.variant}`, variantSchemaOf(merged, of.variant), whereInputIs(merged, of.variant))
+function rawCallOf(args: unknown): { name: string; input: unknown } | null {
+  if (!isRecord(args) || typeof args.name !== 'string' || args.name === '') return null
+  return { name: args.name, input: args.input ?? {} }
 }
-
-function schemaHint(message: string, of: string, schema: unknown, where: string): string {
-  const text = JSON.stringify(schema)
-  return text.length <= INLINE_SCHEMA_CHARS ? `${message}. The input schema of ${of}: ${text}` : `${message}. ${where}`
-}
-
-const callInput = z.object({
-  name: z.string().min(1),
-  input: z
-    .looseObject({
-      params: z.record(z.string(), z.string()).optional(),
-      query: z.record(z.string(), z.unknown()).optional(),
-      body: z.unknown().optional(),
-      ifMatch: z.string().min(1).max(IF_MATCH_MAX_LENGTH).optional(),
-      idempotencyKey: z.string().min(1).max(255).optional(),
-    })
-    .optional(),
-})
-
-const backendCallInput = z.object({ name: z.string().min(1), input: z.record(z.string(), z.unknown()).optional() })
 
 export function catalogCallOf(principal: AgentPrincipal, args: unknown): { operation: string; input: OperationInput } | null {
-  const parsed = callInput.safeParse(args)
-  if (!parsed.success || !findCallableOperation(principal, parsed.data.name)) return null
-  return { operation: parsed.data.name, input: parsed.data.input ?? {} }
+  const call = rawCallOf(args)
+  if (!call || !isRecord(call.input) || !findCallableOperation(principal, call.name)) return null
+  return { operation: call.name, input: call.input as OperationInput }
 }
 
 export function callOperationTool(ctx: McpCallContext, args: unknown): Promise<CallToolResult> {
-  const backendName = isRecord(args) && typeof args.name === 'string' ? args.name : null
-  const backend = backendName ? findVisibleBackendOperation(ctx.principal, backendName) : undefined
-  if (backend) {
-    const flat = backendCallInput.safeParse(args)
-    if (!flat.success) return Promise.resolve(failure(`call-operation needs { name, input } with ${backend.name}'s arguments.`))
-    return runBackendOperation(ctx, backend, backendInputOf(backendName ?? backend.name, flat.data.input ?? {}))
-  }
-  if (backendName && !findCallableOperation(ctx.principal, backendName)) {
-    return runOperation(ctx, backendName, {})
-  }
-  const parsed = callInput.safeParse(args)
-  if (!parsed.success) {
-    return Promise.resolve(failure('call-operation needs { name, input: { params?, query?, body? } }.'))
-  }
-  return runOperation(ctx, parsed.data.name, parsed.data.input ?? {})
+  const call = rawCallOf(args)
+  if (!call) return Promise.resolve(problemFailure('call-operation needs { name, input }, with an operation name from search-operations.', 400, 'VALIDATION_ERROR'))
+  if (isRecord(call.input)) return runOperation(ctx, call.name, call.input as OperationInput)
+  return Promise.resolve(problemFailure(inputNotAnObject(ctx, call.name, call.input), 400, 'VALIDATION_ERROR'))
 }

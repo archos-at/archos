@@ -34,8 +34,8 @@ export const projectList = mergeOperations({
   description:
     'Finds projects and their ids; most other operations take a project id from here. `list` picks which: `projects` (the ' +
     'default) is every project the person may open, one short row each (`id`, `name`, `status`, `projectName`, ' +
-    '`siteAddress`, dates); `query.nameContains` finds one by either name, `query.view: "full"` adds the profile (large). ' +
-    '`same-address` answers up to three projects at the address `query.label` (`lat`, `lon` sharpen it): call it before ' +
+    '`siteAddress`, dates); `nameContains` finds one by either name, `view: "full"` adds the profile (large). ' +
+    '`same-address` answers up to three projects at the address `label` (`lat`, `lon` sharpen it): call it before ' +
     'project-create to avoid a duplicate.',
   discriminator: 'list',
   defaultValue: 'projects',
@@ -51,7 +51,7 @@ export const projectGet = mergeOperations({
   domain: 'projects',
   summary: 'Read one project: overview, profile, record, intake, base knowledge, document findings or roles',
   description:
-    'One project by id (`params.id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
+    'One project by id (`id`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
     'is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest ' +
     'activity), a good first read; `profile` the structured profile (facts, goals, unknowns the person marked, assumptions) ' +
     'with its `profileVersion`, read before project-update `set: profile-patch` or project-profile-replace; `record` the period ' +
@@ -59,7 +59,7 @@ export const projectGet = mergeOperations({
     'setup from the documents: what the reading found in them, the suggestions waiting for a decision, reading progress ' +
     'and what is still open (decide them with project-intake-change); `intake-definition` the questionnaire with the keys ' +
     'decisions and profile patches use; `base` the base knowledge answers about the site rest on (gate, chains, editions with their roles, ' +
-    'procedures, packs, the newest confirmation, `law`; `query.asOf` reads another day), which only the person ' +
+    'procedures, packs, the newest confirmation, `law`; `asOf` reads another day), which only the person ' +
     'confirms; `findings` what the documents say about each other (a contradiction with the ' +
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
     'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
@@ -87,7 +87,7 @@ export const projectUpdate = mergeOperations({
     'Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a ' +
     'person on its record (grants no access)',
   description:
-    'One change to one project per call (`params.id` from project-list); `set` says which, so each change is judged and ' +
+    'One change to one project per call (`id` from project-list); `set` says which, so each change is judged and ' +
     'confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and ' +
     '`endedOn`; before closing consider project-check `check: cleanup`); `start-month` sets `startedOn` (YYYY-MM, null ' +
     'clears; the end comes from closing); `site` takes an `addressId` from knowledge-get `view: site`, or a typed address; ' +
@@ -119,9 +119,9 @@ export const projectCheck = mergeOperations({
   domain: 'projects',
   summary: 'Check a project without changing it: a building’s class, contradictions in the intake answers, what to clear out',
   description:
-    'An evaluation of one project (`params.id` from project-list) that writes nothing; `check` picks it. `classification` ' +
+    'An evaluation of one project (`id` from project-list) that writes nothing; `check` picks it. `classification` ' +
     'evaluates one building’s class under its site’s rules (the class the site’s building code defines), planned and, for a Bestand, ' +
-    'today, with the open inputs and the document settling each; `body.planned`/`existing` values try a variant, and where ' +
+    'today, with the open inputs and the document settling each; `planned`/`existing` values try a variant, and where ' +
     'the knowledge context withholds law it answers `undetermined` with its `gate`. `consistency` asks the model whether ' +
     'the intake’s free-text answers contradict the structured ones passed in the body; best effort, an `error` means ' +
     'proceed. `cleanup` proposes which documents a finished project no longer needs: a paid model ' +
@@ -139,7 +139,7 @@ export const projectIntakeChange = mergeOperations({
   domain: 'projects',
   summary: 'Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish',
   description:
-    'The intake, where the agent reads a project’s documents (`params.id` from project-list) and the person ' +
+    'The intake, where the agent reads a project’s documents (`id` from project-list) and the person ' +
     'decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: "new"` what is unread, ' +
     '`"all"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on ' +
     'suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; ' +

@@ -3,6 +3,8 @@ import 'server-only'
 import { z } from 'zod'
 import { type JsonSchemaNode, toJsonSchema } from '@/lib/api/zod-json-schema'
 import { IDEMPOTENCY_KEY_SCHEMA } from './door-idempotency'
+import { flatSchema } from './flat-schema'
+import { IF_MATCH_MAX_LENGTH } from './input-faults'
 import {
   type AgentOperation,
   type MergedOperation,
@@ -17,8 +19,6 @@ import {
   shelvesOf,
 } from './operation'
 import { SHELF_WORD, shelfChoices } from './shelf-word'
-
-export const IF_MATCH_MAX_LENGTH = 256
 
 const IF_MATCH_SCHEMA = {
   type: 'string',
@@ -47,14 +47,6 @@ function cachedSchema(key: string, build: () => JsonSchemaNode): JsonSchemaNode 
 
 export function inputSchemaOf(op: AgentOperation): JsonSchemaNode {
   return cachedSchema(op.name, () => schemaOf(op))
-}
-
-const SLOTS = ['params', 'query', 'body'] as const
-
-type Slot = (typeof SLOTS)[number]
-
-function slotOf(op: MergedOperation, value: string, slot: Slot): JsonSchemaNode | undefined {
-  return (variantSchemaOf(op, value).properties as Record<string, JsonSchemaNode>)[slot]
 }
 
 const shelfMeaning = (personal: boolean): string => shelfChoices(personal)
@@ -104,25 +96,23 @@ function discriminatorSchema(op: MergedOperation, values: readonly string[]): Js
   return { type: 'string', enum: [...values], description: `${lines.join('; ')}.${defaulted}`.trim() }
 }
 
-const slotGuide = (op: MergedOperation, slot: Slot): string =>
-  `The ${slot} of the chosen ${op.discriminator}; describe-operation with variant shows it.`
+const fieldsGuide = (op: MergedOperation): string =>
+  `The other fields depend on the ${op.discriminator} and stand beside it; describe-operation with variant shows them.`
 
 export function outlineSchemaOf(op: MergedOperation, values: readonly string[]): JsonSchemaNode {
   const routes = values.map((value) => {
     const variant = op.variants[value] as VariantRoutes
     return isShelfRoutes(variant) ? variant.project : variant
   })
-  const slots = SLOTS.filter((slot) => values.some((value) => slotOf(op, value, slot)))
   const shelf = shelfSchema(op, values)
   const properties: Record<string, JsonSchemaNode> = {
     [op.discriminator]: discriminatorSchema(op, values),
     ...(shelf ? { shelf: shelf.node } : {}),
-    ...Object.fromEntries(slots.map((slot) => [slot, { description: slotGuide(op, slot) }])),
   }
   if (routes.some((route) => route.ifMatchHeader)) properties.ifMatch = IF_MATCH_SCHEMA
   if (!annotationsOf(op).readOnlyHint) properties.idempotencyKey = IDEMPOTENCY_KEY_SCHEMA
   const required = [...(defaultShown(op, values) ? [] : [op.discriminator]), ...(shelf?.required ? ['shelf'] : [])]
-  return { type: 'object', properties, ...(required.length > 0 ? { required } : {}), additionalProperties: false }
+  return { type: 'object', description: fieldsGuide(op), properties, ...(required.length > 0 ? { required } : {}) }
 }
 
 function withoutShelfId(schema: JsonSchemaNode): JsonSchemaNode {
@@ -175,6 +165,16 @@ export function variantSchemaOf(op: MergedOperation, value: string): JsonSchemaN
     const examples = (route.examples ?? []).map((example) => variantExample(op, value, example, onShelf))
     return { ...base, properties, required, ...(examples.length > 0 ? { examples: examples as unknown as JsonSchemaNode } : {}) }
   })
+}
+
+export function flatInputSchemaOf(op: AgentOperation): JsonSchemaNode {
+  return cachedSchema(`flat ${op.name}`, () => flatSchema(inputSchemaOf(op), op.flatNames))
+}
+
+export function flatVariantSchemaOf(op: MergedOperation, value: string): JsonSchemaNode {
+  const routes = op.variants[value] as VariantRoutes
+  const { flatNames } = isShelfRoutes(routes) ? routes.project : routes
+  return cachedSchema(`flat ${op.name}#${value}`, () => flatSchema(variantSchemaOf(op, value), flatNames))
 }
 
 export function agentInputSchemaOf(op: AgentOperation): JsonSchemaNode {

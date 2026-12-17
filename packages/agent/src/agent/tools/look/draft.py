@@ -118,7 +118,7 @@ async def draft_view(
 
 async def _rendition(conversation_id: str, path: str) -> bytes | str:
     try:
-        asked = {"params": {"id": conversation_id}, "query": {"path": path}}
+        asked = {"id": conversation_id, "path": path}
         result = await read_operation_result(*merged_call(RENDITION, asked))
     except WorkspaceError:
         return NOT_NOW.format(path=path)
@@ -170,7 +170,7 @@ def _is_uuid(value: str) -> bool:
 
 async def _run_file_pages(run_file: str) -> tuple[bytes, str] | str:
     try:
-        result = await read_operation_result(*merged_call(RUN_FILE_RENDITION, {"params": {"id": run_file}}))
+        result = await read_operation_result(*merged_call(RUN_FILE_RENDITION, {"id": run_file}))
     except WorkspaceError:
         return NOT_NOW.format(path=run_file)
     if result is None:

@@ -4,9 +4,11 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
-import { featureValueResult, refusalStatusOf, unknownOperation } from './discovery-call'
-import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
+import { featureValueResult, refusalStatusOf } from './discovery-call'
+import { unknownOperation } from './unknown-operation'
+import { flatInputSchemaOf, flatVariantSchemaOf, outlineSchemaOf, routeDescription } from './discovery-input-schema'
 import type { BackendOperation } from './backend-operations'
+import { flatWords } from './input-words'
 import { failure, RECORD_KEYS, SOURCES_KEY, success } from './discovery-results'
 import {
   type AgentOperation,
@@ -105,7 +107,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         name: op.name,
         domain: op.domain,
         summary: op.summary,
-        description: descriptionOf(op, values),
+        description: flatWords(descriptionOf(op, values)),
         annotations: annotationsOf(op),
         ...(when ? { destructiveWhen: when } : {}),
         sensitivity: null,
@@ -125,7 +127,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
   }
   const routes = op.variants[variant] as VariantRoutes
   const route = isShelfRoutes(routes) ? routes.project : routes
-  const view = schemaView(op.name, variantSchemaOf(op, variant), field)
+  const view = schemaView(op.name, flatVariantSchemaOf(op, variant), field)
   if ('refusal' in view) return view
   return {
     described: {
@@ -133,7 +135,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       variant,
       domain: op.domain,
       summary: routes.summary,
-      description: routeDescription(routes),
+      description: flatWords(routeDescription(routes)),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
       answer: answerOf(routesOf(routes)),
@@ -164,14 +166,14 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
   const op = findCallableOperation(ctx.principal, name)
   if (!op) return null
   if ('variants' in op) return describedMerged(ctx, op, field, variant)
-  const view = schemaView(op.name, inputSchemaOf(op), field)
+  const view = schemaView(op.name, flatInputSchemaOf(op), field)
   if ('refusal' in view) return view
   return {
     described: {
       name: op.name,
       domain: op.domain,
       summary: op.summary,
-      description: op.description,
+      description: flatWords(op.description),
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
       answer: answerOf([op]),

@@ -51,6 +51,7 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { proposeOperation } from './operation-proposals'
 import { KEY_TARGETS, placesOf } from './operation-targets'
 import type { AgentPrincipal } from './principal'
+import { NOT_ALLOWED } from './first-words'
 import { AUDIENCE_READS, LINK_BEARING_OPERATIONS, readGateFor, sharedConversationReadRefusal } from './read-gate'
 
 const visibleRoutes = (principal: AgentPrincipal) => AGENT_OPERATIONS.filter((op) => canSee(principal, op))
@@ -120,7 +121,7 @@ describe('in a shared conversation', () => {
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
     expect(result.isError).toBe(true)
-    expect(text(result)).toBe(sharedConversationReadRefusal())
+    expect(text(result)).toBe(`${NOT_ALLOWED} ${sharedConversationReadRefusal()}`)
   })
 
   it.each(BACKEND_OPERATIONS.map((op) => [op.name, op] as const))('%s never reaches callBackendOperation', async (_name, op) => {
@@ -162,7 +163,7 @@ describe('in a shared conversation', () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_active', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], false))
     const result = await runOperation(ctx(inProduct()), ...doorCall('project-get', { params: { id: 'proj_active' } }))
-    expect(text(result)).toBe(READ_REFUSALS.outsideReach)
+    expect(text(result)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.outsideReach}`)
     expect(callOperation).not.toHaveBeenCalled()
     expect(recordWorkspaceHandOut).not.toHaveBeenCalled()
   })
@@ -173,13 +174,13 @@ describe('in a shared conversation', () => {
       { projectId: 'proj_closed', conversationId: null, document: { folderId: null, passedScreening: false } },
     ])
     expect(text(await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_1' } })))).toBe(
-      READ_REFUSALS.notEveryReader,
+      `${NOT_ALLOWED} ${READ_REFUSALS.notEveryReader}`,
     )
     vi.mocked(placesOf).mockResolvedValueOnce([
       { projectId: 'proj_1', conversationId: 'conv_other', document: { folderId: null, passedScreening: true } },
     ])
     expect(text(await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_2' } })))).toBe(
-      READ_REFUSALS.notEveryReader,
+      `${NOT_ALLOWED} ${READ_REFUSALS.notEveryReader}`,
     )
     expect(callOperation).not.toHaveBeenCalled()
   })
@@ -240,7 +241,7 @@ describe('a read that judges its own reach', () => {
 
   it('leaves every other read that spans projects refused in a project conversation', async () => {
     vi.mocked(conversationAudienceOf).mockResolvedValue(audienceOf(true))
-    expect(text(await runOperation(ctx(inProduct()), ...doorCall('project-list', {})))).toBe(READ_REFUSALS.spansProjects)
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('project-list', {})))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.spansProjects}`)
     expect(callOperation).not.toHaveBeenCalled()
   })
 })
@@ -254,7 +255,7 @@ describe('in a conversation that is the requester’s alone', () => {
     for (const route of ['personal-shelf-folder-list', 'personal-shelf-folder-bin-list']) {
       expect((await runOperation(ctx(inProduct()), ...doorCall(route))).isError, route).toBeUndefined()
       vi.mocked(admitPersonalShelfRead).mockResolvedValueOnce(false)
-      expect(text(await runOperation(ctx(inProduct()), ...doorCall(route))), route).toBe(READ_REFUSALS.personalShelf)
+      expect(text(await runOperation(ctx(inProduct()), ...doorCall(route))), route).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.personalShelf}`)
     }
     expect(admitPersonalShelfRead).toHaveBeenCalledTimes(4)
     expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name)).toEqual(['personal-shelf-folder-list', 'personal-shelf-folder-bin-list'])
@@ -322,7 +323,7 @@ describe('in a conversation that is the requester’s alone', () => {
 
     vi.mocked(placesOf).mockResolvedValue(filedIn('proj_b'))
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
-    expect(text(await runOperation(ctx(inProduct()), ...doorCall('design-system-import', input)))).toBe(READ_REFUSALS.outsideReach)
+    expect(text(await runOperation(ctx(inProduct()), ...doorCall('design-system-import', input)))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.outsideReach}`)
     expect(placesOf).toHaveBeenCalledWith('org_1', 'user_1', [{ type: 'document', id: letterhead }])
     expect(callOperation).not.toHaveBeenCalled()
 
@@ -336,14 +337,14 @@ describe('in a conversation that is the requester’s alone', () => {
     vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
     vi.mocked(audienceReachAmong).mockResolvedValue(reachOf([], true))
     const result = await runOperation(ctx(inProduct()), ...doorCall('document-get', { params: { id: 'doc_1' } }))
-    expect(text(result)).toBe(READ_REFUSALS.outsideReach)
+    expect(text(result)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.outsideReach}`)
     expect(callOperation).not.toHaveBeenCalled()
   })
 
   it('runs nothing once the lock finds the audience changed', async () => {
     vi.mocked(recordWorkspaceHandOut).mockResolvedValue(false)
     const result = await runOperation(ctx(inProduct()), ...doorCall('inbox-summary-get', {}))
-    expect(text(result)).toBe(READ_REFUSALS.audienceChanged)
+    expect(text(result)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.audienceChanged}`)
     expect(callOperation).not.toHaveBeenCalled()
   })
 
@@ -488,13 +489,13 @@ describe('outside a conversation', () => {
     ])('refuses a read of %s', async (_label, place) => {
       vi.mocked(placesOf).mockResolvedValue([place])
       const result = await runOperation(ctx(headless()), ...doorCall('project-get', { params: { id: 'proj_b' } }))
-      expect(text(result)).toBe(READ_REFUSALS.ownProjectOnly)
+      expect(text(result)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
       expect(callOperation).not.toHaveBeenCalled()
     })
 
     it('refuses a read of the person’s own shelf’s folders or bin', async () => {
       for (const route of ['personal-shelf-folder-list', 'personal-shelf-folder-bin-list']) {
-        expect(text(await runOperation(ctx(headless()), ...doorCall(route))), route).toBe(READ_REFUSALS.ownProjectOnly)
+        expect(text(await runOperation(ctx(headless()), ...doorCall(route))), route).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
       }
       expect(callOperation).not.toHaveBeenCalled()
     })
@@ -505,15 +506,15 @@ describe('outside a conversation', () => {
       expect((await runBackendOperation(ctx(headless()), op, { projectId: 'proj_1', document: 'OIB 2' })).isError).toBeUndefined()
       vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_b', conversationId: null }])
       const other = await runBackendOperation(ctx(headless()), op, { projectId: 'proj_b', document: 'OIB 2' })
-      expect(text(other)).toBe(READ_REFUSALS.ownProjectOnly)
+      expect(text(other)).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`)
       expect(callBackendOperation).toHaveBeenCalledTimes(1)
     })
 
     it('refuses a read that spans projects, and every read when the turn names no project', async () => {
-      expect(text(await runOperation(ctx(headless()), ...doorCall('project-list', {})))).toBe(READ_REFUSALS.spansProjects)
+      expect(text(await runOperation(ctx(headless()), ...doorCall('project-list', {})))).toBe(`${NOT_ALLOWED} ${READ_REFUSALS.spansProjects}`)
       vi.mocked(placesOf).mockResolvedValue([{ projectId: 'proj_1', conversationId: null }])
       expect(text(await runOperation(ctx(headless(null)), ...doorCall('project-get', { params: { id: 'proj_1' } })))).toBe(
-        READ_REFUSALS.ownProjectOnly,
+        `${NOT_ALLOWED} ${READ_REFUSALS.ownProjectOnly}`,
       )
       expect(callOperation).not.toHaveBeenCalled()
     })

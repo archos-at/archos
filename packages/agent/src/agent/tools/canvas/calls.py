@@ -197,7 +197,7 @@ async def fetch_listing(document_id: str) -> dict[str, Any]:
     from agent.tools.workspace.client import WorkspaceError
     from agent.tools.workspace.register import read_operation_result
 
-    named = {"params": {"id": document_id}}
+    named = {"id": document_id}
     try:
         listed = await read_operation_result(*merged_call(ANNOTATION_LIST, named))
         if listed is None:

@@ -26,7 +26,7 @@ import type { AgentOperation } from './operation'
 
 export const MAX_RESULT_CHARS = 40_000
 
-const GENERIC_NARROWING_HINT = 'Narrow the call to page through it: pass a smaller limit or filters in input.query, or fetch one item by id.'
+const GENERIC_NARROWING_HINT = 'Narrow the call to page through it: pass a smaller limit or filters, or fetch one item by id.'
 
 export function narrowingHint(op: { readonly query?: z.ZodObject; readonly inputSchema?: JsonSchemaObject }): string {
   const names = op.inputSchema
@@ -38,8 +38,7 @@ export function narrowingHint(op: { readonly query?: z.ZodObject; readonly input
       'Use a narrower operation (search-operations with this domain lists them), or one that fetches a single item by id.'
     )
   }
-  const where = op.inputSchema ? 'in input' : 'in input.query'
-  return `Narrow the call with the parameters this operation takes (${names.join(', ')}) ${where}, or fetch one item by id with a narrower operation.`
+  return `Narrow the call with the parameters this operation takes (${names.join(', ')}), or fetch one item by id with a narrower operation.`
 }
 
 function renderText(value: unknown, hint = GENERIC_NARROWING_HINT): { text: string; truncated: boolean } {

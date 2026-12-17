@@ -52,8 +52,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     "result feeds the next call, the same call over many items, or filtering and computing over large results; " +
     'independent look-ups stay separate calls. The default export receives `input`; what it returns comes back as ' +
     '`value`. It calls only the operations named in `operations`: `import { tools } from "agent-tools"`, then ' +
-    '`await tools.project_list({ query: {} })` (the name with _ for -; the argument is what call-operation takes as `input`, ' +
-    'for an agent read tool its own arguments). It resolves to the answer uncut: the ' +
+    '`await tools.document_get({ view: "row", id })` (the name with _ for -; the argument is what call-operation takes as ' +
+    '`input`). It resolves to the answer uncut: the ' +
     'operation’s JSON object, or `{ result }` for a list, a text or any other value (`(await tools.project_list({})).result`), ' +
     'with its records beside a text (`sources` of a search). ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
@@ -67,7 +67,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
     `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes. structuredContent.files names each ` +
     '(`path`, `size`, `mimeType`, and `resource` or `link`). A linked file is kept unfiled for the person: ' +
-    'document-upload `as: file` with `body.fields.stagedFileId` and `name` files it without sending it again. ' +
+    'document-upload `as: file` with `fields.stagedFileId` and `name` files it without sending it again. ' +
     'At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
     type: 'object',
@@ -351,7 +351,7 @@ async function handOver(principal: AgentPrincipal, files: readonly RunnerFile[])
       uri: url,
       name,
       mimeType: shown.mimeType,
-      description: `Download link, valid until ${expiresAt}. To keep it in a project: document-upload \`as: file\` with body.fields.stagedFileId ${stagedFileId}.`,
+      description: `Download link, valid until ${expiresAt}. To keep it in a project: document-upload \`as: file\` with fields.stagedFileId ${stagedFileId}.`,
     })
   }
   return { handed, blocks }
@@ -383,7 +383,7 @@ function fileLine(file: HandedFile): string {
 
 const NOT_RETURNED_NOTE =
   'To get a file not returned: file it from the script with document-upload `as: file` ' +
-  '(`body.files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
+  '(`files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
 function valueText(value: unknown): string {
   const text = JSON.stringify(value) ?? 'null'

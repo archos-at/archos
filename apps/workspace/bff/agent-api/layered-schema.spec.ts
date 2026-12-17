@@ -60,13 +60,13 @@ describe('describe-operation over the real catalog', () => {
   it('opens a layered field of the largest input', () => {
     const outline = run({ name: 'project-profile-replace' })
     expect(outline.structuredContent.layered).toBe(true)
-    const shown = (outline.structuredContent.inputSchema as { properties: Record<string, { fields?: string[] }> }).properties
-    const outlined = Object.entries(shown).find(([, node]) => node.fields)
+    const shown = (outline.structuredContent.inputSchema as { properties: Record<string, { describe?: string }> }).properties
+    const outlined = Object.entries(shown).find(([, node]) => node.describe)
     expect(outlined).toBeDefined()
-    const [name, node] = outlined as [string, { fields: string[] }]
+    const [name] = outlined as [string, { describe: string }]
     const opened = run({ name: 'project-profile-replace', field: name })
     expect(opened.isError).toBeFalsy()
     expect(opened.structuredContent.field).toBe(name)
-    expect(JSON.stringify(opened.structuredContent.inputSchema)).toContain(node.fields[0] as string)
+    expect(JSON.stringify(opened.structuredContent.inputSchema)).toContain('confidence')
   })
 })

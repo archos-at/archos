@@ -251,9 +251,9 @@ describe('a client that declares elicitation, on a destructive write', () => {
     const { state } = await askFor()
     const second = await modernCall(outside, DELETE_P1, { extra: { inputResponses, requestState: state } })
     expect(second.result?.content?.[0].text).toBe(
-      'The person did not confirm project-delete, so nothing was changed. Do not call it again unless they ask you to.',
+      'Not allowed: the person did not confirm project-delete, so nothing was changed. Do not call it again unless they ask you to.',
     )
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'project-delete', changed: false })
+    expect(second.result?.structuredContent).toMatchObject({ decision: 'declined', operation: 'project-delete', changed: false })
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
   })
@@ -365,7 +365,7 @@ describe('what the answer can never do', () => {
     const first = await modernCall(outside, hidden)
     expect(first.result?.resultType).toBe('complete')
     expect(first.result?.isError).toBe(true)
-    expect(first.result?.content?.[0].text).toContain('Unknown operation')
+    expect(first.result?.content?.[0].text).toContain('Not found: no operation')
   })
 
   it('hands a malformed call to today’s path, whose validator refuses it, instead of asking about it', async () => {
@@ -424,7 +424,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   }
   const LINK = 'https://app.example.test/app/projects/p-1/files/held/m%207'
   const REFUSAL =
-    'held-item-file runs only on the person\'s own yes, and this client cannot ask them for it (MCP form elicitation), ' +
+    'Not allowed: held-item-file runs only on the person\'s own yes, and this client cannot ask them for it (MCP form elicitation), ' +
     `so nothing was changed. Give the person this link, where they decide it in ${PRODUCT_NAME} themselves: ${LINK} ` +
     'Do not call it again unless they ask you to.'
 
@@ -501,7 +501,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   it('changes nothing when the person says no', async () => {
     const { state } = await askFor(outside, FILE_ITEM)
     const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'held-item-file', changed: false })
+    expect(second.result?.structuredContent).toMatchObject({ decision: 'declined', operation: 'held-item-file', changed: false })
     expect(callOperation).not.toHaveBeenCalled()
   })
 

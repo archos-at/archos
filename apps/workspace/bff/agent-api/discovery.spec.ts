@@ -210,7 +210,7 @@ describe('describe-operation', () => {
     expect(CODE_MODE_LINE).toContain('search-operations with `code: true` lists it')
   })
 
-  it('returns the input schema composed from params, query and body', () => {
+  it('returns one flat input schema from params, query and body', () => {
     const result = describeOperation(ctx(person), { name: 'project-member-add' })
     expect(structured(result)).toMatchObject({
       name: 'project-member-add',
@@ -218,15 +218,9 @@ describe('describe-operation', () => {
       annotations: { readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         type: 'object',
-        required: ['params', 'body'],
-        properties: {
-          params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
-          body: {
-            type: 'object',
-            properties: { userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
-            additionalProperties: false,
-          },
-        },
+        required: ['id', 'userId', 'role'],
+        properties: { id: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
+        additionalProperties: false,
       },
     })
   })
@@ -312,11 +306,11 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     const spent = await callOperationTool(ctx(inRun), delegate)
 
     expect(spent.isError).toBe(true)
-    expect(text(spent)).toBe(RUN_PROPOSALS_SPENT)
+    expect(text(spent)).toBe(`Not run: ${RUN_PROPOSALS_SPENT}`)
     expect(proposeOperation).toHaveBeenCalledTimes(1)
 
     const script = { ...ctx(turn), proposals: { left: 0 } }
-    expect(text(await callOperationTool(script, delegate))).toBe(RUN_PROPOSALS_SPENT)
+    expect(text(await callOperationTool(script, delegate))).toBe(`Not run: ${RUN_PROPOSALS_SPENT}`)
     expect(proposeOperation).toHaveBeenCalledTimes(1)
   })
 
@@ -360,11 +354,10 @@ describe('call-operation', () => {
     })
     const result = await callOperationTool(ctx(person), { name: 'project-list' })
     expect(result.isError).toBe(true)
-    expect(text(result)).toContain('You need project:members:write')
-    expect(text(result)).toContain('HTTP 403')
+    expect(text(result)).toBe('Not allowed: You need project:members:write')
   })
 
-  it('teaches when the input does not fit the schema, with the schema itself: one round, not two', async () => {
+  it('says in one line what does not fit, and prints no schema', async () => {
     vi.mocked(callOperation).mockImplementation(async (op, input) => {
       validateOperationInput(op, input)
       return { status: 200, ok: true, body: {} }
@@ -374,8 +367,7 @@ describe('call-operation', () => {
       input: { params: { id: 'p1' }, body: { userId: 'u2', role: 'owner' } },
     })
     expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/body\.role/)
-    expect(text(result)).toContain('The input schema of project-member-add: {')
+    expect(text(result)).toBe('Not run: project-member-add takes one of viewer, editor for "role", not "owner".')
   })
 
   it('proposes instead of running a write for the in-product agent', async () => {
@@ -439,7 +431,7 @@ describe('call-operation', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       await expect(readOperationBody(ctx(inProduct), 'project-list', {})).resolves.toEqual({
-        refusal: expect.stringContaining('failed'),
+        refusal: 'Failed on our side: project-list did not answer. Nothing was changed.',
       })
     })
   })
@@ -532,10 +524,10 @@ describe('call-operation', () => {
 
   it('names the query parameters an operation really has when it truncates', async () => {
     const withQuery = { ...FAKE_OPERATIONS[0], query: z.object({ limit: z.string().optional(), cursor: z.string().optional() }) }
-    expect(narrowingHint(withQuery)).toMatch(/\(limit, cursor\) in input\.query/)
+    expect(narrowingHint(withQuery)).toMatch(/\(limit, cursor\)/)
     expect(narrowingHint(withQuery)).not.toMatch(/no limit or filter/)
     expect(narrowingHint({ inputSchema: { type: 'object', properties: { projectId: {}, query: {}, top_k: {} } } })).toMatch(
-      /\(query, top_k\) in input,/
+      /\(query, top_k\),/
     )
   })
 
@@ -1007,7 +999,7 @@ describe('an operation with variants', () => {
     expect(all.destructiveWhen).toBe('act: remove')
     const one = structured(describeOperation(ctx(person), { name: 'label-change', variant: 'remove' }))
     expect(one).toMatchObject({ variant: 'remove', annotations: { destructiveHint: true } })
-    expect(one.inputSchema).toMatchObject({ properties: { act: { const: 'remove' }, params: { properties: { id: {} } } } })
+    expect(one.inputSchema).toMatchObject({ properties: { act: { const: 'remove' }, id: {} } })
     expect(describeOperation(ctx(person), { name: 'label-change', variant: 'lock' }).isError).toBe(true)
   })
 

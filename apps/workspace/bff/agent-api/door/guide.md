@@ -31,6 +31,10 @@ The catalog lists actions. What a document or the law says is read with:
 
 Quote what these return, with its place. The office relies on a citation being real: a normative value without a retrieved source is a guess, and should read as one.
 
+## How a call looks
+
+Every field stands at the top of `input`, as `describe-operation` shows it: `{ "act": "create", "shelf": "…", "name": "Statik" }`. A call that does not fit is not run. The refusal says why, and where it ends with `Send:`, that line is the corrected call: send it as it stands.
+
 ## How ids flow
 
 `project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Lists are pages: pass `limit`, and the previous page's `cursor`, where a list takes them. A result that is data has it as `structuredContent`: the operation's JSON object, or `{ result }` for a list. A result to read is text alone. A script receives the data, or `{ result }` with the passages and records behind the text. A project, document, task run or conversation in a result carries `url`, the page in {productName} where the person opens it: give them that link.

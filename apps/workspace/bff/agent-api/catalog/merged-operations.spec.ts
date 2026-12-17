@@ -77,11 +77,10 @@ describe('project operations', () => {
 
     it('refuse a write without its discriminator, naming every value and the next call', () => {
       const refused = routeCall(projectUpdate, { params: { id: PROJECT }, body: { name: 'Neu' } })
-      expect(refused).toEqual({ refusal: expect.stringContaining('project-update needs set: one of name, status, start-month') })
-      expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "project-update", variant }') })
+      expect(refused).toMatchObject({ refusal: expect.stringContaining('project-update needs set: one of name, status, start-month') })
+      expect(refused).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "project-update", variant }') })
       const finish: Parameters<typeof routeCall>[1] = { params: { id: PROJECT }, ...{ act: 'finish' } }
-      expect(routeCall(projectIntakeChange, finish)).toEqual({
-        refusal: expect.stringContaining('got "finish" for act'),
+      expect(routeCall(projectIntakeChange, finish)).toMatchObject({ refusal: expect.stringContaining('got "finish" for act'),
         unknownValue: true,
       })
     })
@@ -166,9 +165,7 @@ describe('review operations', () => {
         'annotation-batch-create',
       )
       expect(routed(issueImport, { from: 'answer', params: { id: 'c1' } }).name).toBe('answer-annotation-create')
-      expect(routeCall(issueImport, { params: { id: DOCUMENT } })).toEqual({
-        refusal: expect.stringContaining('needs from: one of list, bcf, answer'),
-      })
+      expect(routeCall(issueImport, { params: { id: DOCUMENT } })).toMatchObject({ refusal: expect.stringContaining('needs from: one of list, bcf, answer') })
     })
 
     it('reads a document’s issues by default, and a project’s open points by view', () => {
@@ -183,9 +180,7 @@ describe('review operations', () => {
     })
 
     it('refuses a review-change without an act, naming every act', () => {
-      expect(routeCall(reviewChange, { params: { id: DOCUMENT } })).toEqual({
-        refusal: expect.stringContaining('needs act: one of start, change, respond, meeting-start'),
-      })
+      expect(routeCall(reviewChange, { params: { id: DOCUMENT } })).toMatchObject({ refusal: expect.stringContaining('needs act: one of start, change, respond, meeting-start') })
     })
   })
 
@@ -278,10 +273,8 @@ describe('conversation operations', () => {
     })
 
     it('refuses a conversation-change or feedback-change without an act, naming the acts', () => {
-      expect(routeCall(conversationChange, { params: { id: CONVERSATION } })).toEqual({
-        refusal: expect.stringContaining('needs act: one of create, open-for-document, update'),
-      })
-      expect(routeCall(feedbackChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of report, reply') })
+      expect(routeCall(conversationChange, { params: { id: CONVERSATION } })).toMatchObject({ refusal: expect.stringContaining('needs act: one of create, open-for-document, update') })
+      expect(routeCall(feedbackChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of report, reply') })
     })
   })
 
@@ -354,7 +347,7 @@ describe('collaboration operations', () => {
         variant: 'project-members',
       })
       expect(routed(peopleList, { of: 'organization' }).name).toBe('organization-member-list')
-      expect(routeCall(peopleList, {})).toEqual({ refusal: expect.stringContaining('needs of: one of project-members, folder-access') })
+      expect(routeCall(peopleList, {})).toMatchObject({ refusal: expect.stringContaining('needs of: one of project-members, folder-access') })
     })
 
     it('reads the inbox by default', () => {
@@ -365,7 +358,7 @@ describe('collaboration operations', () => {
     it('reads and writes memory by scope and act', () => {
       expect(routed(memoryGet, { scope: 'project', params: { id: PROJECT } }).name).toBe('project-memory-list')
       expect(routed(memoryGet, { scope: 'personal' }).name).toBe('personal-memory-list')
-      expect(routeCall(memoryGet, {})).toEqual({ refusal: expect.stringContaining('needs scope: one of project, personal, organization') })
+      expect(routeCall(memoryGet, {})).toMatchObject({ refusal: expect.stringContaining('needs scope: one of project, personal, organization') })
       expect(routed(memoryChange, { act: 'create', body: { scope: 'personal', content: 'Prefers Word' } }).name).toBe('memory-note-create')
       expect(routed(personalMemoryChange, { act: 'forget', body: { content: 'Prefers Word' } }).name).toBe('personal-memory-forget')
     })
@@ -441,10 +434,8 @@ describe('task operations', () => {
     })
 
     it('refuses a task-change or skill-change without an act, naming the acts', () => {
-      expect(routeCall(taskChange, { params: { id: PROJECT } })).toEqual({
-        refusal: expect.stringContaining('needs act: one of delegate, create, update, delete, run'),
-      })
-      expect(routeCall(skillChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of create, update, delete') })
+      expect(routeCall(taskChange, { params: { id: PROJECT } })).toMatchObject({ refusal: expect.stringContaining('needs act: one of delegate, create, update, delete, run') })
+      expect(routeCall(skillChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of create, update, delete') })
     })
   })
 
@@ -515,15 +506,15 @@ describe('office operations', () => {
     })
 
     it('refuses a read without a view and a write without an act, naming the values', () => {
-      expect(routeCall(mailGet, { params: { id: PROJECT } })).toEqual({ refusal: expect.stringContaining('needs view: one of address, held, held-one') })
-      expect(routeCall(knowledgeGet, {})).toEqual({ refusal: expect.stringContaining('needs view: one of corpus, corpus-document, coverage') })
-      expect(routeCall(inboundMailChange, { params: { id: PROJECT } })).toEqual({ refusal: expect.stringContaining('needs act: one of file, dismiss, restore') })
-      expect(routeCall(baseKnowledgeChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of propose, update, check') })
-      expect(routeCall(baseKnowledgeDecide, {})).toEqual({ refusal: expect.stringContaining('needs act: one of confirm, licence, report') })
-      expect(routeCall(normSort, {})).toEqual({ refusal: expect.stringContaining('needs act: one of recognize, settle, place-project') })
-      expect(routeCall(organizationChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of conventions-decide, hold-place') })
-      expect(routeCall(designSystemChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of create, update, file-put') })
-      expect(routeCall(preferenceChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of saved-search-create') })
+      expect(routeCall(mailGet, { params: { id: PROJECT } })).toMatchObject({ refusal: expect.stringContaining('needs view: one of address, held, held-one') })
+      expect(routeCall(knowledgeGet, {})).toMatchObject({ refusal: expect.stringContaining('needs view: one of corpus, corpus-document, coverage') })
+      expect(routeCall(inboundMailChange, { params: { id: PROJECT } })).toMatchObject({ refusal: expect.stringContaining('needs act: one of file, dismiss, restore') })
+      expect(routeCall(baseKnowledgeChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of propose, update, check') })
+      expect(routeCall(baseKnowledgeDecide, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of confirm, licence, report') })
+      expect(routeCall(normSort, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of recognize, settle, place-project') })
+      expect(routeCall(organizationChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of conventions-decide, hold-place') })
+      expect(routeCall(designSystemChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of create, update, file-put') })
+      expect(routeCall(preferenceChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of saved-search-create') })
     })
   })
 
@@ -639,13 +630,9 @@ describe('document operations', () => {
     })
 
     it('refuse a document-update, document-read or document-find without its discriminator, naming each value', () => {
-      expect(routeCall(documentUpdate, { params: { id: DOCUMENT } })).toEqual({
-        refusal: expect.stringContaining('document-update needs act: one of rename, move, tags, archive'),
-      })
-      expect(routeCall(documentRead, { params: { id: DOCUMENT } })).toEqual({ refusal: expect.stringContaining('needs how: one of text') })
-      expect(routeCall(documentFind, { body: { names: ['Plan.pdf'] } })).toEqual({
-        refusal: expect.stringContaining('needs mode: one of name, name-match'),
-      })
+      expect(routeCall(documentUpdate, { params: { id: DOCUMENT } })).toMatchObject({ refusal: expect.stringContaining('document-update needs act: one of rename, move, tags, archive') })
+      expect(routeCall(documentRead, { params: { id: DOCUMENT } })).toMatchObject({ refusal: expect.stringContaining('needs how: one of text') })
+      expect(routeCall(documentFind, { body: { names: ['Plan.pdf'] } })).toMatchObject({ refusal: expect.stringContaining('needs mode: one of name, name-match') })
     })
   })
 
@@ -750,11 +737,9 @@ describe('sensitive operations', () => {
     })
 
     it('refuses a call without an act, naming the acts', () => {
-      expect(routeCall(accessChange, { params: { id: PROJECT } })).toEqual({
-        refusal: expect.stringContaining('access-change needs act: one of member-add, member-remove, grant'),
-      })
-      expect(routeCall(controlChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of hold-release, quarantine-allow') })
-      expect(routeCall(organizationSecretChange, {})).toEqual({ refusal: expect.stringContaining('needs act: one of list, create, verify') })
+      expect(routeCall(accessChange, { params: { id: PROJECT } })).toMatchObject({ refusal: expect.stringContaining('access-change needs act: one of member-add, member-remove, grant') })
+      expect(routeCall(controlChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of hold-release, quarantine-allow') })
+      expect(routeCall(organizationSecretChange, {})).toMatchObject({ refusal: expect.stringContaining('needs act: one of list, create, verify') })
     })
   })
 
@@ -784,8 +769,7 @@ describe('sensitive operations', () => {
       expect(routedFor(inProduct, accessChange, { act: 'member-add', params: { id: PROJECT }, body: {} })).toBe('refused')
       expect(routedFor(outside, controlChange, { act: 'hold-release', params: { id: 'h1' } })).toBe('refused')
       const zdr: Given = { act: 'zdr', body: {} }
-      expect(visibleRoute(outside, controlChange, zdr)).toEqual({
-        refusal: expect.stringContaining('got "zdr" for act'),
+      expect(visibleRoute(outside, controlChange, zdr)).toMatchObject({ refusal: 'control-change is not offered here',
         code: 'UNKNOWN_OPERATION',
       })
     })

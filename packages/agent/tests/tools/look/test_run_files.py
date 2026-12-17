@@ -112,7 +112,7 @@ class TestRunFile:
 
         result = await run_look(run_file=RUN_FILE)
 
-        assert asked == [("document-get", {"params": {"id": RUN_FILE}, "view": "run-file"})]
+        assert asked == [("document-get", {"id": RUN_FILE, "view": "run-file"})]
         assert result == draft.NO_ENVELOPE.format(path=RUN_FILE)
 
     async def test_a_picture_a_run_returned_is_shown_as_it_is(self, monkeypatch) -> None:

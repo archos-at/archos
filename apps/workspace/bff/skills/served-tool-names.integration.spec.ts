@@ -49,6 +49,12 @@ export function toolNamesNotServable(text: string): string[] {
   return problems
 }
 
+const NESTED_INPUT = /\bparams(?:\.\w+|: ?\{|,)|`(?:query|body)\.\w+|\b(?:query|body): ?\{/g
+
+export function nestedInputsShown(text: string): string[] {
+  return [...text.matchAll(NESTED_INPUT)].map(([shown]) => `${shown}: show the field at the top of \`input\`, as describe-operation does`)
+}
+
 const OWN = `${PRODUCT_NAME}'s own chat`
 
 describe('the tool names a skill may use', () => {
@@ -69,6 +75,14 @@ describe('the tool names a skill may use', () => {
   })
 })
 
+describe('the input a skill may show', () => {
+  it('lets a flat call stand and fails a call in its three parts', () => {
+    expect(nestedInputsShown('`bim-model-query` `{ modelId: <m>, op: "types" }`')).toEqual([])
+    expect(nestedInputsShown('`{ params: { id: <doc> }, body: { older: <B> } }`')).toHaveLength(2)
+    expect(nestedInputsShown('inputs are `{ params, query, body }`; takes `params.modelId`, `body.op`')).toHaveLength(3)
+  })
+})
+
 describe.skipIf(!url)('the platform skills as the door serves them, against live Postgres', () => {
   beforeAll(() => {
     vi.stubEnv('APP_DATABASE_URL', url)
@@ -78,7 +92,7 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
     vi.unstubAllEnvs()
   })
 
-  it('name no tool that is neither a door operation nor a client-side tool said to be the product’s own', async () => {
+  it('name no tool that is neither a door operation nor a client-side tool said to be the product’s own, and show every input flat', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { getDb, closeDb } = await import('@/lib/db')
     const { platformSkillFiles, platformSkills } = await import('@/lib/db/schema/platform-skills')
@@ -92,9 +106,9 @@ describe.skipIf(!url)('the platform skills as the door serves them, against live
           .where(and(eq(platformSkillFiles.isText, true), eq(platformSkills.published, true))),
       )
       expect(rows.length).toBeGreaterThan(0)
-      const found = rows.flatMap((row) =>
-        toolNamesNotServable(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`),
-      )
+      const said = (row: (typeof rows)[number], problemsOf: (text: string) => string[]) =>
+        problemsOf(Buffer.from(row.content).toString('utf8')).map((problem) => `${row.skill}/${row.path}: ${problem}`)
+      const found = rows.flatMap((row) => [...said(row, toolNamesNotServable), ...(row.path.endsWith('.md') ? said(row, nestedInputsShown) : [])])
       expect(found).toEqual([])
     } finally {
       await closeDb()

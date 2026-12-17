@@ -22,6 +22,7 @@ GATE = Path(__file__).with_name("gate.ts")
 WORKSPACE = REPO_ROOT / "apps" / "workspace"
 INSTALL = "bun install --frozen-lockfile (in apps/workspace)"
 JOB_ID = "intake-eval-job"
+_VALUE_WORDS = frozenset({"act", "view"})
 
 
 class GateError(RuntimeError): ...
@@ -177,7 +178,7 @@ class FakeIntakeRoute:
         if arguments["name"] == sent["name"]:
             raise KeyError(f"{sent['name']} is a route; the door takes the merged operation and its value")
         op = MOVED_OPERATIONS[arguments["name"]]
-        self.door.append((arguments["name"], arguments["input"]))
+        self.door.append((arguments["name"], {k: v for k, v in sent["input"].items() if k not in _VALUE_WORDS}))
         payload = {**arguments["input"].get("query", {}), **arguments["input"].get("body", {})}
         self.seen.append({"op": op, **payload})
         answer = self._answer(op, payload)

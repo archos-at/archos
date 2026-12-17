@@ -13,7 +13,7 @@ describe('refusalResult', () => {
   it('gives the model the route’s words and a client the problem', () => {
     const result = refusalResult({ status: 403, ok: false, body: { error: 'Runs only on the person’s own yes.', code: 'PERSON_DECISION_REQUIRED' } })
     expect(result.isError).toBe(true)
-    expect(result.content).toEqual([{ type: 'text', text: 'Runs only on the person’s own yes. (HTTP 403, PERSON_DECISION_REQUIRED)' }])
+    expect(result.content).toEqual([{ type: 'text', text: 'Not allowed: Runs only on the person’s own yes.' }])
     expect(result.structuredContent).toMatchObject({ problem: { status: 403, code: 'PERSON_DECISION_REQUIRED' } })
   })
 })
@@ -24,7 +24,7 @@ describe('a validation error from the backend', () => {
 
   it('names the field and what to send, not the raw issue list', () => {
     const result = refusalResult({ status: 422, ok: false, body: missing })
-    expect(result.content).toEqual([{ type: 'text', text: 'The input was refused. `modelId`: send it. (HTTP 422)' }])
+    expect(result.content).toEqual([{ type: 'text', text: 'Not run: The input was refused. `modelId`: send it.' }])
     expect(JSON.stringify(result)).not.toContain('Field required')
   })
 

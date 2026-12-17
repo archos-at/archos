@@ -107,8 +107,9 @@ class TestTheDecision:
             "name": "issue-comment-change",
             "input": {
                 "act": "add",
-                "params": {"id": DOCUMENT, "annotationId": ANNOTATION},
-                "body": {"body": "Die Breite reicht nicht."},
+                "id": DOCUMENT,
+                "annotationId": ANNOTATION,
+                "body": "Die Breite reicht nicht.",
                 "idempotencyKey": f"{ANSWER}:thread-reply",
             },
         }
@@ -117,7 +118,7 @@ class TestTheDecision:
         request = fallback_reply_request(_settled(), _finished("Absatz. " * 600), answer_message_id=ANSWER)
 
         assert request is not None
-        assert len(request["input"]["body"]["body"]) <= MAX_REPLY_CHARS
+        assert len(request["input"]["body"]) <= MAX_REPLY_CHARS
 
     def test_a_thread_without_its_document_posts_nothing(self) -> None:
         record = _settled(ThreadReply(annotation_id=ANNOTATION))
@@ -207,7 +208,7 @@ class TestThePost:
         [(name, arguments, envelope, answer)] = posted
         assert (name, envelope, answer) == ("call-operation", ENVELOPE, ANSWER)
         assert (arguments["name"], arguments["input"]["act"]) == ("issue-comment-change", "add")
-        assert arguments["input"]["params"]["annotationId"] == ANNOTATION
+        assert arguments["input"]["annotationId"] == ANNOTATION
 
     async def test_without_an_envelope_nothing_is_sent(self, posted) -> None:
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=None)
