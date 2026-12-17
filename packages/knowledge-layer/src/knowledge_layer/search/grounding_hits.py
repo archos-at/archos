@@ -3,6 +3,7 @@ import logging
 import math
 
 from agent.common.estate_paths import estate_path
+from knowledge_layer.search.binding_edition import marked
 from knowledge_layer.search.document_groups import document_key
 from knowledge_layer.search.hit_metadata import hit_display_title
 from knowledge_layer.search.hit_metadata import hit_doc_class
@@ -152,7 +153,9 @@ def grounding_hit(
         content_type=chunk.content_type.value,
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
-        status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
+        status_note=marked(
+            edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE), edition_id, chunk.file_name
+        ),
         body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),

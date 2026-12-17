@@ -3,6 +3,8 @@ from __future__ import annotations
 from agent.lazy_exports import lazy_exports
 
 _LAZY: dict[str, str] = {
+    "BINDING_MARK": ".binding_edition",
+    "binds_here": ".binding_edition",
     "PASSAGE_MAX_CHARS": ".grounding_hits",
     "trace_lanes_for_chunks": ".trace_lanes",
     "MIN_DEBRIS_SHARE": ".chunk_noise",
@@ -92,6 +94,7 @@ __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
 
 __all__ = [
     "AGENT_FILTER_OVERFETCH",
+    "BINDING_MARK",
     "CoverageGap",
     "CrossEncoderReranker",
     "DECIDER_JEV",
@@ -126,6 +129,7 @@ __all__ = [
     "apply_agent_filters",
     "apply_diversity_cap",
     "base_collection_filters",
+    "binds_here",
     "bm25_text",
     "citation_key_for_span",
     "claim_requery_slot",

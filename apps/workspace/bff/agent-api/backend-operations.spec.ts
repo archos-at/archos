@@ -359,7 +359,11 @@ describe('callBackendOperation', () => {
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ arguments: { query: 'x' }, door_operation: 'knowledge-search' })
+    expect(JSON.parse(init.body as string)).toEqual({
+      arguments: { query: 'x' },
+      door_operation: 'knowledge-search',
+      knowledge_context: KNOWLEDGE_CONTEXT,
+    })
     const text = (ranked.body as { result: string }).result
     expect(text).toContain('passage 2')
     expect(text).not.toContain('passage 3')
@@ -511,14 +515,14 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string).arguments).toEqual({ run_file: runFile, contact_sheet: true })
   })
 
-  it('reads the knowledge context only for an operation that needs it', async () => {
+  it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {
     await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).not.toHaveBeenCalled()
 
     await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
     const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).not.toHaveProperty('knowledge_context')
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
   })
 
   it('answers an unknown name without calling anything', async () => {

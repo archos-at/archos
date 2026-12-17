@@ -6,6 +6,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from knowledge_layer.search import BINDING_MARK
+from knowledge_layer.search import binds_here
+
 from .fetch import _fetch_query
 from .models import PassageTarget
 from .outline import _OUTLINE_INSTRUCTION
@@ -28,6 +31,7 @@ class FamilyMember:
     chunks: tuple[Any, ...]
     entries: tuple[OutlineEntry, ...]
     structural: bool = False
+    binding: bool = False
 
 
 @dataclass(frozen=True)
@@ -48,9 +52,16 @@ class FamilyOverview:
         numbers = ", ".join(parts)
         count = f"{len(parts)} part" if len(parts) == 1 else f"{len(parts)} parts"
         editions = f", {len(self.members)} editions in all" if len(self.members) > len(parts) else ""
+        binding = [member.title for member in self.members if member.binding]
+        applies = (
+            f"\nFor this project the binding edition is listed first in each part and marked "
+            f'"{BINDING_MARK}": {"; ".join(binding)}.'
+            if binding
+            else ""
+        )
         span = "Result 1 is" if len(self.chunks) == 1 else f"Results 1 to {len(self.chunks)} are"
         return (
-            f"{self.label}: {count} in the corpus ({numbers}){editions}.\n"
+            f"{self.label}: {count} in the corpus ({numbers}){editions}.{applies}\n"
             f"{span} the Geltungsbereich of these parts, their Gliederungen are below; "
             "the results for the query follow.\n"
             "These parts are therefore open at the level a read of one document opens it at; "
@@ -115,6 +126,14 @@ async def _read_member(target: PassageTarget, number: str) -> FamilyMember | Non
         chunks=tuple(_scope_chunks(outline.chunks)[:_MAX_FAMILY_SCOPE_CHUNKS]),
         entries=tuple(entry for entry in outline.entries if entry.depth == 1),
         structural=outline.structural,
+        binding=binds_here(None, target.file_name),
+    )
+
+
+def binding_first(members: Sequence[FamilyMember]) -> tuple[FamilyMember, ...]:
+    parts = list(dict.fromkeys(member.number for member in members))
+    return tuple(
+        sorted(members, key=lambda member: (parts.index(member.number), not member.binding)),
     )
 
 
@@ -141,7 +160,7 @@ async def family_overview(entries: Sequence[Any], family_key: str) -> FamilyOver
     )
     for failure in (item for item in read if isinstance(item, BaseException)):
         logger.warning("Family member skipped", exc_info=failure)
-    members = tuple(item for item in read if isinstance(item, FamilyMember))
+    members = binding_first([item for item in read if isinstance(item, FamilyMember)])
     if not members:
         raise FamilyUnreadable(f"no part of {family.label} could be read")
     chunks = tuple(chunk for member in members for chunk in member.chunks)
