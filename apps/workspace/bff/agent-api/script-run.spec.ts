@@ -148,7 +148,26 @@ describe('script-run, code mode for an outside agent', () => {
 
     expect(callOperationTool).not.toHaveBeenCalled()
     expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
-    expect(replies[1]).toMatchObject({ ok: false, error: 'project_list was not named in operations.' })
+    expect(replies[1]).toMatchObject({ ok: false, error: 'project_list is called under a name built at run time: name it in operations.' })
+  })
+
+  it('finds the operations a script calls in its source', async () => {
+    callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: {} })
+    script = callsThen([{ name: 'project_list', args: {} }], () => ({ status: 'ok', value: null, files: [] }))
+    const source = 'export default async () => { await tools.project_list({}); await tools.project_list({}); await tools.document_get({}) }'
+    await runScript(outside, { source })
+
+    expect(received[0]).toMatchObject({ tools: ['project_list', 'document_get'] })
+    expect(callOperationTool).toHaveBeenCalledWith({ ...budgeted, codeRun: true }, { name: 'project-list', input: {} })
+  })
+
+  it('answers a name that is no operation with the way to the right one', async () => {
+    script = callsThen([{ name: 'project_lst', args: {} }], (replies) => ({ status: 'ok', value: replies, files: [] }))
+    const result = await runScript(outside, { source: 'export default () => tools.project_lst({})' })
+    const replies = (result.structuredContent as { value: Array<{ ok: boolean; error: string }> }).value
+
+    expect(callOperationTool).not.toHaveBeenCalled()
+    expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('search-operations') })
   })
 
   it('refuses an unknown operation name before the run starts', async () => {
