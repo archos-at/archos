@@ -4056,6 +4056,10 @@
     "de": "Steht eine zitierte Textstelle nicht auf der angegebenen Seite, prüft die Dokumentansicht jetzt auch die Seiten davor und danach, denn Titelblatt und Inhaltsverzeichnis verschieben die Seitenzählung oft um zwei Seiten."
   },
   {
+    "en": "If an agent you connected before this update reports that searching for operations fails, reconnect it once: start a new conversation, or remove and add the ARCHOS connector again.",
+    "de": "Wenn ein Agent, den Sie vor diesem Update verbunden haben, meldet, dass die Suche nach Vorgängen fehlschlägt, verbinden Sie ihn einmal neu: Starten Sie eine neue Unterhaltung oder entfernen Sie den ARCHOS-Connector und fügen Sie ihn erneut hinzu."
+  },
+  {
     "en": "If an answer really breaks off, Piloti now says so after about a minute instead of up to forty minutes, and a running research is no longer reported as interrupted.",
     "de": "Bricht eine Antwort tatsächlich ab, meldet Piloti das jetzt nach etwa einer Minute statt nach bis zu vierzig Minuten, und eine laufende Recherche wird nicht mehr als unterbrochen gemeldet."
   },
