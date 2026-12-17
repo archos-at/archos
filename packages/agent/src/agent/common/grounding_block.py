@@ -103,6 +103,7 @@ class GroundingBlock(BaseModel):
     tool: str
     trailer: str = ""
     coverage_gap: str | None = None
+    shared_header: bool = False
 
 
 COVERAGE_GAP_LABEL = "Coverage: insufficient —"
@@ -132,8 +133,11 @@ def render_grounding_block(block: GroundingBlock) -> str:
     if block.coverage_gap:
         lines.append(f"{COVERAGE_GAP_LABEL} {_line(block.coverage_gap).rstrip('.')}. {COVERAGE_GAP_NOTE}")
     lines.extend([DATA_NOTE, ""] if block.hits else [""])
+    shared = _shared_document_lines(block.hits) if block.shared_header else []
+    if shared:
+        lines.extend([SHARED_HEADER_MARKER, *shared, ""])
     for index, hit in enumerate(block.hits, 1):
-        lines.extend(_hit_lines(index, hit))
+        lines.extend(_hit_lines(index, hit, shared=frozenset(shared)))
     lines.append("## Trace-Lanes")
     lines.append(_lanes_line(block.lanes))
     lines.append("")
@@ -202,14 +206,54 @@ def _lanes_line(lanes: tuple[TraceLane, ...]) -> str:
     )
 
 
-def _hit_lines(index: int, hit: GroundingHit) -> list[str]:
+SHARED_HEADER_MARKER = "## Dokument"
+
+
+def _shared_document_lines(hits: tuple[GroundingHit, ...]) -> list[str]:
+    if not hits:
+        return []
+    first = [line for group, line in _header_fields(hits[0]) if group == _DOCUMENT]
+    common = set(first)
+    for hit in hits[1:]:
+        common &= {line for group, line in _header_fields(hit) if group == _DOCUMENT}
+    return [line for line in first if line in common]
+
+
+def _hit_lines(index: int, hit: GroundingHit, shared: frozenset[str] = frozenset()) -> list[str]:
     body = (hit.body + TRUNCATION_MARKER) if hit.body_truncated else hit.body
     anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id) if hit.licence else None
     body = licensed_body(body, hit.licence, anchor=anchor)
-    return [f"--- Result {index} ---", *_header_lines(hit), "", fence(body), ""]
+    return [f"--- Result {index} ---", *_header_lines(hit, shared=shared), "", fence(body), ""]
 
 
-def _header_lines(hit: GroundingHit) -> Iterator[str]:
+_DOCUMENT = "document"
+
+_PASSAGE = "passage"
+
+
+def _header_lines(hit: GroundingHit, shared: frozenset[str] = frozenset()) -> Iterator[str]:
+    for group, line in _header_fields(hit):
+        if shared and (_is_score(line) or (group == _DOCUMENT and line in shared)):
+            continue
+        yield line
+
+
+def _is_score(line: str) -> bool:
+    return line.startswith("Relevance Score:")
+
+
+def _header_fields(hit: GroundingHit) -> list[tuple[str, str]]:
+    return [(_group_of(line), line) for line in _header_text(hit)]
+
+
+_PASSAGE_PREFIXES = ("Page:", "Region:", "Punkt:", "Licence:", "Citation:", "Content Type:", "Relevance Score:")
+
+
+def _group_of(line: str) -> str:
+    return _PASSAGE if line.startswith(_PASSAGE_PREFIXES) else _DOCUMENT
+
+
+def _header_text(hit: GroundingHit) -> Iterator[str]:
     yield f"Source: {_capped(_line(hit.display_title))}"
     if hit.project is not None:
         yield f"Projekt: {_project_line(hit.project)}"

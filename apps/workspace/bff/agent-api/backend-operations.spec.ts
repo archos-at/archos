@@ -284,7 +284,7 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string).arguments).toEqual({ question: 'Gebäudehöhe Bauklasse II', jurisdiction: 'Wien' })
   })
 
-  it('hands a search the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
+  it('hands a search and a read the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
     const editions = [{ editionId: 'edition:code-4-2023', label: 'Edition May 2023', bindingIn: ['North'], corpusFiles: ['code-4-2023.pdf'] }]
     knowledgeContextForTurn.mockResolvedValue({ editions })
 
@@ -292,10 +292,9 @@ describe('callBackendOperation', () => {
     await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { kind: 'external', projectId: PROJECT })
 
     const [search, read] = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))
-    expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
     expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
     expect(search.knowledge_editions).toEqual(editions)
-    expect(read).not.toHaveProperty('knowledge_editions')
+    expect(read.knowledge_editions).toEqual(editions)
   })
 
   it('forwards the door call’s traceparent, so the tool’s span sits in the door call’s Langfuse trace', async () => {
@@ -513,12 +512,12 @@ describe('callBackendOperation', () => {
   })
 
   it('reads the knowledge context only for an operation that needs it', async () => {
-    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { projectId: PROJECT, kind: 'external' })
+    await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).not.toHaveBeenCalled()
 
     await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
-    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
     expect(JSON.parse(init.body as string)).not.toHaveProperty('knowledge_context')
   })
 

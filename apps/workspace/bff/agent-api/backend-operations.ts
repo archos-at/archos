@@ -167,6 +167,7 @@ const ENTRIES = [
     needsProject: true,
     projectOptionalForBase: true,
     shelfWord: true,
+    carriesEditions: true,
     answersWithSources: true,
     answersWithRecords: true,
   },
