@@ -185,6 +185,34 @@ class TestTheFamilyIsTheAnswer:
         assert _citations(out)[:4] == [f"{released[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
         assert "OIB-Richtlinie 2: 4 parts in the corpus (2, 2.1, 2.2, 2.3)" in out
 
+    async def test_every_edition_of_a_part_is_listed_newest_first(self, corpus):
+        editions = {
+            "2": "oib-rl-2-2019-text-aaaaaaaaaaaa.pdf",
+            "2.1": "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
+            "2.1 (2023)": "oib-rl-2-1-2023-text-cccccccccccc.pdf",
+            "2 (2023)": "oib-rl-2-2023-text-dddddddddddd.pdf",
+        }
+        titles = {
+            "oib-rl-2-2019-text-aaaaaaaaaaaa.pdf": ("oib_guideline", "OIB-Richtlinie 2, Ausgabe April 2019"),
+            "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf": ("oib_guideline", "OIB-Richtlinie 2.1, Ausgabe April 2019"),
+            "oib-rl-2-1-2023-text-cccccccccccc.pdf": ("oib_guideline", "OIB-Richtlinie 2.1, Ausgabe Mai 2023"),
+            "oib-rl-2-2023-text-dddddddddddd.pdf": ("oib_guideline", "OIB-Richtlinie 2, Ausgabe Mai 2023"),
+        }
+        corpus(editions, stored=titles)
+
+        out = await _search("OIB 2")
+
+        assert _citations(out)[:4] == [
+            f"{name}, p.2"
+            for name in (
+                "oib-rl-2-2023-text-dddddddddddd.pdf",
+                "oib-rl-2-2019-text-aaaaaaaaaaaa.pdf",
+                "oib-rl-2-1-2023-text-cccccccccccc.pdf",
+                "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
+            )
+        ]
+        assert "2 parts in the corpus (2, 2.1), 4 editions in all" in out
+
     async def test_a_member_hit_is_its_scope_passage(self, corpus):
         corpus(MEMBERS)
 
