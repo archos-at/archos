@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import KnowledgeSearch
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
@@ -13,6 +14,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 BASE = "base_corpus"
 BINDING, NEWER, NEWER_NOTES = "edition:rl2-2019", "edition:rl2-2023", "edition:rl2-notes-2023"
@@ -72,7 +75,7 @@ def _in_styria(monkeypatch):
 async def _cited(query: str, store: _Store | None = None) -> list[str]:
     config = KnowledgeRetrievalConfig(collection_name=BASE, top_k=3, max_chunks_per_document=0)
     out = await KnowledgeSearch(config, store or _Store()).search(query, match="meaning", stemmed=False, **ARGUMENTS)
-    return [passage.citation_key for passage in printed_passages(out)]
+    return cited_keys(out)
 
 
 async def test_the_binding_edition_leads_and_the_others_follow():
