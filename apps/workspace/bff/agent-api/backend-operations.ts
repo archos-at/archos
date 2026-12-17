@@ -577,7 +577,7 @@ export async function callBackendOperation(
     throw error
   }
 
-  const { projectId: _ignored, ...given } = args
+  const { projectId: _project, idempotencyKey: _doorKey, ...given } = args
   const doorOnly = new Set(op.doorArguments ?? [])
   const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
   const editions = op.carriesEditions ? await editionsFor(session, projectId ?? null) : []
