@@ -44,14 +44,30 @@ vi.mock('./catalog', async () => {
     personDecides: true,
     load: async () => ({}),
   }
+  const named: import('./operation').AgentOperation = {
+    name: 'drawer-delete',
+    domain: 'documents',
+    summary: 'Delete a drawer',
+    description: 'Deletes a drawer for good. Requires its exact name.',
+    method: 'DELETE',
+    path: '/api/drawers/[id]',
+    params: z.object({ id: z.string().min(1) }),
+    body: z.object({ confirmName: z.string().min(1) }).strict(),
+    checkBeforeAsking: async (_session, input) => {
+      const { BadRequestError } = await import('@/lib/api/errors')
+      const { confirmName } = input.body as { confirmName: string }
+      if (confirmName !== 'Plans') throw new BadRequestError(`The drawer is called "Plans", not "${confirmName}".`)
+    },
+    load: async () => ({}),
+  }
   const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
-  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, ...LABEL_ROUTES], [LABEL_CHANGE])
+  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, named, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
   return {
     ...faked,
-    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'] },
+    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'], 'drawer-delete': faked.EXPOSURE['organization-get#holds'] },
   }
 })
 vi.mock('./dispatch', async (importOriginal) => ({
@@ -240,6 +256,28 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'project-delete', changed: false })
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
+  })
+})
+
+describe('what can be checked is checked before the person is asked', () => {
+  const drawer = (confirmName: string) => ({
+    name: 'drawer-delete',
+    arguments: { name: 'drawer-delete', input: { params: { id: 'd-1' }, body: { confirmName } } },
+  })
+
+  it('refuses a wrong confirmation name as an error, and asks nobody', async () => {
+    const first = await modernCall(outside, drawer('Plan'))
+    expect(first.result?.resultType).toBe('complete')
+    expect(first.result?.isError).toBe(true)
+    expect(first.result?.content?.[0].text).toContain('The drawer is called "Plans", not "Plan".')
+    expect(callOperation).not.toHaveBeenCalled()
+    expect(vi.mocked(recordOperationCalled).mock.calls.map(([, call]) => call)).toEqual([
+      expect.objectContaining({ operation: 'drawer-delete', decision: 'refused', status: 400 }),
+    ])
+  })
+
+  it('asks the person when the name is right', async () => {
+    expect((await modernCall(outside, drawer('Plans'))).result?.resultType).toBe('input_required')
   })
 })
 

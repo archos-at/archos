@@ -351,8 +351,8 @@ Why there is no table of its own and no copy of anything:
 - **Which check found it** is not a column here: the comparison slice keeps
   that relation itself.
 
-Every client sets and changes a finding through the same operations:
-`annotation-create` and `annotation-update` take `finding` and `findingGroupId`
+The app sets and changes a finding through the same routes as any annotation:
+POST and PATCH take `finding` and `findingGroupId`
 (to join the group of a mark on another document; `finding: null` makes it an
 ordinary annotation again, 422 `finding-not-here` for a state its place cannot
 carry), `annotation-list` and `annotation-get` answer `finding`,
@@ -361,7 +361,9 @@ short `link` label (the agent's only): the BFF turns the label into the group
 (`findingLinkGroupId`, `mark-values.ts`: uuid5 of the organization, the
 conversation and the label), so one label in one conversation links its marks
 across the documents of separate calls. The agent's findings are proposals like
-every mark it finds (accept, dismiss). The states, the wire fields and the
+every mark it finds (accept, dismiss). What an agent may change on a mark is
+`agentUpdateAnnotationRequestSchema` (status, assignee, date, kind, wording),
+always with a `note`; a finding's state, its group and a carry stay the person's. The states, the wire fields and the
 review's filter predicate live in `finding.ts`.
 
 **How it reads without colour.** Each state has its own stroke on the page and

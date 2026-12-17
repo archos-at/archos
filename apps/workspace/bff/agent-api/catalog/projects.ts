@@ -101,6 +101,10 @@ export const projectsOperations = [
     path: '/api/projects/[id]',
     params: projectParams,
     body: deleteProjectSchema,
+    checkBeforeAsking: async (session, { params, body }) => {
+      const { projectToDelete } = await import('@/lib/projects/project-to-delete')
+      return projectToDelete(session, params?.id ?? '', deleteProjectSchema.parse(body).confirmName)
+    },
     load: () => import('@/app/api/projects/[id]/route'),
   },
 

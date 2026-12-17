@@ -332,7 +332,7 @@ export const documentsOperations = [
     summary: 'Archive a document',
     description:
       'Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file ' +
-      'and every version stay. Send an empty body. Undo with `act: unarchive`. Needs write access on the document’s project.',
+      'and every version stay. Undo with `act: unarchive`. Needs write access on the document’s project.',
     method: 'POST',
     path: '/api/documents/[id]/archive',
     params: documentParams,
