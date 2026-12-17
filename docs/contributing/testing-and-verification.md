@@ -1387,6 +1387,61 @@ The suite starts each run from the working tree: edit nothing under `packages/ag
 while it runs, or run it from an exported copy of the commit
 (`git archive <sha> | tar -x -C /tmp/copy`).
 
+## The door benchmark
+
+`scripts/turn_census/door_benchmark/` says how many office tasks an agent solves
+through `/api/mcp`. Run it before and after a change to what the door answers,
+accepts or refuses. The agent is Claude Haiku 5.5: a small model shows a bad
+answer or error that a strong one works around. Our own agent is one client of
+the door among others; its turns are the [workspace set](#the-workspace-set).
+
+**The number** is the share of runs solved with no wrong claim. Calls and tokens
+break a tie. The report also counts what went into looking things up
+(`search-operations`, `describe-operation`, the resources), the calls the door
+refused, and the cost.
+
+- **The office** is the [local stack](local-stack.md) with what the door needs
+  beside it: the file service, a vector and an object store, the code runner and the
+  public-source fetcher (`office.sh`). `law` carries the released Austrian law in as a
+  deploy does. `seed` fills three projects from `office.yaml` through the app's
+  routes, then works the jobs the app queued (`jobs.ts`), because no worker runs locally: without them
+  `workspace-search` finds no document. The office keeps the default settings of a new one, so the agent proposes
+  an Anmerkung and may not delete it: `issue_and_back` fails until the door lets an agent take its own
+  proposal back.
+- **The tasks** (`tasks.yaml`) are 16: find and state with the place (4), count past one page (3),
+  follow a thing across operations (3), write and take back (2), nothing there (2), ask or
+  refuse (2). A key is computed at the start of a run (`facts.py`): from `office.yaml`, from the
+  released law and its PDF, from the inbox route. After each write the harness checks the state, then sets it back,
+  so every run meets the same office; a run ends with an error if it does not.
+- **The score** (`score.py`) is a rule where there is one answer. The judge (`judge.py`: `key_met`,
+  `wrong_claim`) sees question, key, state and answer, never the calls. It quotes the sentence it decides on,
+  and two equal verdicts count. A task's `key` is what an answer must say; `also` is what is true beside it. Read
+  every flagged quote before you believe a result: a true sentence that is called wrong means a fact is
+  missing in `also`. Add it, then `bench rescore <label>` scores the stored answers again without running a task.
+- **The client** (`door.py`) shows the model what Claude Code does: `structuredContent` in
+  place of the text, except on an error, and no result over 25,000 tokens. `--channel text`
+  shows the text. It cannot ask the person (no elicitation). The door sends `structuredContent` only to a
+  program and an MCP Apps card, so a run on a door since one printer reads the text in both channels.
+
+```bash
+(cd apps/files && cargo build --locked -p service)   # FILES_BINARY names another place
+task runner:install runner:build
+task be:eval:door -- up      # then, the first time only: -- law, then -- seed
+task be:eval:door -- bench run before
+task be:eval:door -- bench run after
+task be:eval:door -- bench compare before after
+task be:eval:door -- down
+```
+
+A change to `apps/workspace` needs `down` and `up` before it is measured: the UI runs as a
+production build. Records and transcripts go to `DOOR_HOME/results/<label>/`.
+
+Three records of one build lay 15 points apart (73, 81 and 88% of 48 runs). Call a change of the total real
+from 16 points on with one record on each side, from 9 points with three on each side. A fix of one task
+moves the total by 6 points at most: judge it by that task, 0/3 against 3/3, and repeat it.
+Compare task by task. A task that fell from three of three to one or none runs again with
+`--task <id> --times 5`; if it stays down, change the fix.
+
 ## The licensed-seam eval
 
 `task be:eval:licensed` (`scripts/licensed_eval.py`) asks how well answers use
@@ -1543,6 +1598,7 @@ and `light` modes that replayed it, are gone with the v2 cut.
 | Does Qdrant retrieval still clear gates G1b, G2 and G6, beside the numbers the Chroma path recorded? | `task be:eval:qdrant-parity` (`-- --variants all` adds the ranking sweep) | `data/oib`, a Qdrant 1.19 server, the embeddings key | about 15 minutes on 4 CPUs; the corpus embedding (~$0.12) is cached after the first run. [The gate report](../audit/qdrant-gates-2026-10.md) |
 | Does the Erfassungs-Agent set a project up right from its documents? | `task be:eval:intake` | key and bun | about a cent and two minutes per run of the boot model |
 | Does a note about a person stay off the shelves other people read? | `task be:eval:memory-shelves` | key | about 420 short calls for the full set at three runs; `--report` re-renders without a model |
+| Does a change to the MCP door make an agent solve more office tasks? | `task be:eval:door` ([the door benchmark](#the-door-benchmark)) | key, Docker, the file service built | about 12 minutes and $0.35 for 16 tasks at three runs |
 | What shape did the turn take (rounds, locator, checkpoint)? | `task be:eval:loop` | a running backend at `LOOP_EVAL_URL` with the corpus | real model calls per question; `--compare` needs no backend |
 | Does the layout shift while an answer streams? | `/dev/stream-replay?fixture=varianten` (or `oib2`), `&speed=N`, `&ending=recorded` for the recording's own terminal (the retired whole-answer rewrite on `oib2`) | the UI dev server | free: the fixtures are recorded frames in `apps/workspace/app/dev/_fixtures/stream-frames.ts`, replayed as v2 events through `foldTurnEvent`. `window.__replay` holds `shifts` (each source flagged `edge` when it entered or left the viewport), `anchorTops` and `done` for a headless capture. The answer alone: no Herleitung, no thread scroller. `bun run shift-check --stream --scope='[data-replay-answer]' --budget=0.003 '/dev/stream-replay?fixture=varianten' '/dev/stream-replay?fixture=oib2'` fails a route at 1280 or 390 whose shifts, the caret's left out, score above the budget (0.002 left on a phone in 2026-11: GFM pads a half-written row with empty cells, which a stacked row moves down as the earlier cells fill) |
 | What does a whole turn cost the page as it arrives over the socket (step frames included), and what does the reader see move until 2.5 s after the settle? | `/dev/stream-socket`, `node scripts/measure-stream-socket.mjs` (`--reader scroll`, `--animations`, and `--scenario`, `--error`, `--drop`, `--reload`, `--switch`, `--toggle`, `--stop` for the [other lifecycles](#every-lifecycle-of-a-turn)) | the UI dev server with the WorkOS placeholders | free: a scripted v2 server behind a stubbed `WebSocket`. [The socket-level streaming harness](#the-socket-level-streaming-harness) |

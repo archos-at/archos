@@ -71,7 +71,9 @@ script may call (at most 32, each `[a-z][a-z0-9_]*`). While it runs, the runner 
 connection. The last message is `{"type": "result", "status", "body"}`, with the status and body a
 POST would have got, and the runner closes. A caller that closes early stops the run.
 
-The script imports `agent-tools` (`src/tools/client.js`): `await tools.<name>(args)` resolves to
+A run started with tools has `tools` in scope: `withTools` (`src/runner.js`) adds the import of
+`agent-tools` (`src/tools/client.js`) to a script that uses `tools` and neither imports nor declares it.
+`await tools.<name>(args)` resolves to
 the caller's `value` and throws its `error`. The host module `codemode:tools` (`src/tools/host.js`)
 runs in the run's Durable Object, refuses a name the run was not started with and a 51st call, and
 sends the call through the `TOOL_RELAY` binding to a Unix socket the front opens per slot

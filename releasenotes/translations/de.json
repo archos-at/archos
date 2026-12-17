@@ -2696,6 +2696,10 @@
     "de": "Wenn Sie fragen, welche Dokumente ein Thema behandeln, kann Piloti jetzt jedes Dokument einmal mit der passendsten Textstelle und der Anzahl der darin gefundenen passenden Textstellen auflisten. Eine lange Datei verdrängt nicht mehr alle anderen Dokumente aus der Antwort."
   },
   {
+    "en": "Asked which edition of a guideline applied on a day, ARCHOS now also names the law that makes it binding, for example the building ordinance and its section. Before, it named the edition and the date only.",
+    "de": "Wenn Sie abfragen, welche Ausgabe einer Richtlinie an einem bestimmten Tag galt, nennt ARCHOS jetzt auch das Gesetz, das sie verbindlich macht, zum Beispiel die Landesbauordnung und den betreffenden Paragraphen. Bisher nennt ARCHOS nur Ausgabe und Datum."
+  },
+  {
     "en": "Asked which edition of an OIB guideline applies in a federal state, ARCHOS now gives the same answer everywhere: in the legal lookup, in the edition-by-date question and in the project's legal basis. It comes from the editions the law makes binding per state, not from a search.",
     "de": "Wenn Sie fragen, welche Ausgabe einer OIB-Richtlinie in einem Bundesland gilt, gibt ARCHOS jetzt überall dieselbe Antwort: in der Gesetzessuche, bei der Frage nach der Ausgabe zu einem bestimmten Datum und bei der Rechtsgrundlage des Projekts. Grundlage sind die Ausgaben, die das Gesetz je Bundesland verbindlich macht, nicht eine Suche."
   },
@@ -8994,6 +8998,10 @@
   {
     "en": "Your own AI assistant can now set an answer of {productName} as an Anmerkung on the plan it was about, for everyone who may open the plan. It gets a draft first, the answer's point, its sources and the place the answer named or the question framed, set as a Hinweis unless you call it a Frage or a Mangel, and you can change it before it is set.",
     "de": "Ihr eigener KI-Assistent kann eine Antwort von {productName} jetzt als Anmerkung im betreffenden Plan hinterlegen, die für alle sichtbar ist, die den Plan öffnen. Zunächst erhalten Sie einen Entwurf mit der Kernaussage der Antwort, ihren Quellen und dem Ort, den die Antwort nennt oder auf den sich die Frage bezieht. Die Anmerkung wird als Hinweis angelegt, sofern Sie sie nicht als Frage oder Mangel kennzeichnen, und kann vor dem Anlegen geändert werden."
+  },
+  {
+    "en": "Your own AI assistant now reads many documents in one step more reliably. Its scripts reach ARCHOS's operations without an import and without a list of them, which half of the failed scripts had missed.",
+    "de": "Ihr eigener KI-Assistent liest jetzt viele Dokumente in einem Schritt zuverlässiger. Seine Skripte greifen ohne Import und ohne Liste der ARCHOS-Operationen darauf zu – beides hatte bei der Hälfte der fehlgeschlagenen Skripte gefehlt."
   },
   {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
