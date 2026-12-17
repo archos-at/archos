@@ -124,6 +124,12 @@ const askCall = (input: Record<string, unknown> = { body: { question: 'Wie hoch 
   arguments: { name: 'agent-ask', input: { act: 'ask', ...input } },
 })
 
+interface ToolText {
+  content: { text: string }[]
+  isError?: boolean
+  _meta?: Record<string, unknown>
+}
+
 describe('progress while the agent answers', () => {
   it('streams progress against the wait budget, then the answer, when the call carries a progress token', async () => {
     const { type, messages } = await modern('tools/call', askCall(), { name: 'call-operation', meta: { progressToken: 'p1' } })
@@ -134,9 +140,11 @@ describe('progress while the agent answers', () => {
     const values = progress.map((params) => params?.progress as number)
     expect(values).toEqual([...values].sort((a, b) => a - b))
     expect(new Set(values).size).toBe(values.length)
-    const result = last(messages).result as { structuredContent: AskView; isError?: boolean }
+    const result = last(messages).result as unknown as ToolText
     expect(result.isError).toBeUndefined()
-    expect(result.structuredContent).toMatchObject({ id: ASK_ID, state: 'completed' })
+    expect(result).not.toHaveProperty('structuredContent')
+    expect(result.content[0].text).toContain(`id: ${ASK_ID}`)
+    expect(result.content[0].text).toContain('state: completed')
     expect(calls('agent-ask-create')[0][1]).toMatchObject({ body: { waitSeconds: 0 } })
     for (const [, input] of calls('agent-ask-get')) {
       expect(input).toMatchObject({ params: { id: ASK_ID } })
@@ -234,9 +242,9 @@ describe('the tasks extension (SEP-2663)', () => {
   it('answers an ask that ended at once as the call it was, not as a task', async () => {
     askRoutes([], 'rejected')
     const { messages } = await modern('tools/call', askCall(), { name: 'call-operation', capabilities: TASKS })
-    const result = last(messages).result as { resultType: string; structuredContent: AskView }
+    const result = last(messages).result as unknown as ToolText & { resultType: string }
     expect(result.resultType).toBe('complete')
-    expect(result.structuredContent.state).toBe('rejected')
+    expect(result.content[0].text).toContain('state: rejected')
   })
 
   it('reads a working ask as a working task, and a finished one with the tool result inline', async () => {
@@ -245,9 +253,9 @@ describe('the tasks extension (SEP-2663)', () => {
     expect(last(working.messages).result).toMatchObject({ resultType: 'complete', taskId: ASK_ID, status: 'working', pollIntervalMs: 10_000 })
     expect(last(working.messages).result).not.toHaveProperty('result')
     const done = await modern('tasks/get', { taskId: ASK_ID }, { name: ASK_ID, capabilities: TASKS })
-    const task = last(done.messages).result as { status: string; result: { content: unknown[]; structuredContent: AskView } }
+    const task = last(done.messages).result as { status: string; result: ToolText }
     expect(task.status).toBe('completed')
-    expect(task.result.structuredContent.answer?.text).toBe('Höchstens 1,20 m.')
+    expect(task.result.content[0].text).toContain('Höchstens 1,20 m.')
     expect(calls('agent-ask-get')[0][1]).toEqual({ params: { id: ASK_ID }, query: { waitSeconds: 0 } })
   })
 
@@ -298,9 +306,9 @@ describe('listening to a task (notifications/tasks)', () => {
       method: 'notifications/subscriptions/acknowledged',
       params: { notifications: { taskIds: [ASK_ID] }, _meta: { 'io.modelcontextprotocol/subscriptionId': 1 } },
     })
-    const pushed = messages.filter((m) => m.method === 'notifications/tasks').map((m) => m.params as { status: string; result?: { structuredContent: AskView } })
+    const pushed = messages.filter((m) => m.method === 'notifications/tasks').map((m) => m.params as { status: string; result?: ToolText })
     expect(pushed.map((task) => task.status)).toEqual(['working', 'completed'])
-    expect(pushed[1].result?.structuredContent.answer?.text).toBe('Höchstens 1,20 m.')
+    expect(pushed[1].result?.content[0].text).toContain('Höchstens 1,20 m.')
     expect(last(messages).result).toMatchObject({ resultType: 'complete', _meta: { 'io.modelcontextprotocol/subscriptionId': 1 } })
     expect(calls('agent-ask-get').map(([, input]) => input.query)).toEqual([{ waitSeconds: 0 }, { waitSeconds: 15 }])
   })
@@ -380,8 +388,8 @@ describe('the 2025-era path', () => {
 describe('the AI mark on an answer', () => {
   it('marks the answer streamed after progress', async () => {
     const { messages } = await modern('tools/call', askCall(), { name: 'call-operation', meta: { progressToken: 'p1' } })
-    const result = last(messages).result as { _meta?: Record<string, unknown>; structuredContent: AskView }
-    expect(result.structuredContent.state).toBe('completed')
+    const result = last(messages).result as unknown as ToolText
+    expect(result.content[0].text).toContain('state: completed')
     expect(result._meta).toMatchObject(AI_GENERATED_META)
   })
 
@@ -395,8 +403,8 @@ describe('the AI mark on an answer', () => {
   it('does not mark an ask that has no answer yet, nor a plain read', async () => {
     askRoutes([], 'working')
     const pending = await modern('tools/call', askCall(), { name: 'call-operation' })
-    const result = last(pending.messages).result as { _meta?: Record<string, unknown>; structuredContent: AskView }
-    expect(result.structuredContent.state).toBe('working')
+    const result = last(pending.messages).result as unknown as ToolText
+    expect(result.content[0].text).toMatch(/^Started: .*[\s\S]*^Follow it: call-operation/m)
     expect(result._meta?.aiGenerated).toBeUndefined()
 
     const read = await modern('tools/call', { name: 'call-operation', arguments: { name: 'project-list', input: {} } }, { name: 'call-operation' })

@@ -65,7 +65,10 @@ def test_a_write_is_proposed_and_changes_nothing() -> None:
         "conv-1",
     )
     result = answer["result"]
-    assert result["content"][0]["text"] == PROPOSED_TEXT
+    filed = result["structuredContent"]
+    assert result["content"][0]["text"] == PROPOSED_TEXT.format(
+        summary=filed["summary"], proposal_id=filed["proposalId"]
+    )
     assert result["structuredContent"]["decision"] == "propose"
     assert result["structuredContent"]["operation"] == "folder-change"
     assert "Brandschutz" in result["structuredContent"]["summary"]
@@ -124,7 +127,7 @@ def test_the_agents_own_client_reads_the_doors_answer(tmp_path: Path, monkeypatc
             },
             envelope,
         )
-        assert proposed.text == PROPOSED_TEXT
+        assert proposed.text.startswith("Waits for the person: ")
         assert proposed.structured and proposed.structured["decision"] == "propose"
     finally:
         bff.stop()

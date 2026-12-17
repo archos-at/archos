@@ -1422,7 +1422,8 @@ refused, and the cost.
   missing in `also`. Add it, then `bench rescore <label>` scores the stored answers again without running a task.
 - **The client** (`door.py`) shows the model what Claude Code does: `structuredContent` in
   place of the text, except on an error, and no result over 25,000 tokens. `--channel text`
-  shows the text. It cannot ask the person (no elicitation).
+  shows the text. It cannot ask the person (no elicitation). The door sends `structuredContent` only to a
+  program and an MCP Apps card, so a run on a door since one printer reads the text in both channels.
 
 ```bash
 (cd apps/files && cargo build --locked -p service)   # FILES_BINARY names another place

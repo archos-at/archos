@@ -71,6 +71,11 @@ question of who the agent is.
   `structuredContent` in place of the text, so it read every passage twice, as
   escaped JSON. A `script-run` call gets the same records in its value. The
   collections read and the retrieval spans go to a signed turn only.
+  **Amendment, 2026-12-17:** this holds for every operation, not only the read
+  tools. One printer writes the text, and `structuredContent` goes only to a call
+  that says a program reads it, to an MCP Apps card, and to a signed turn until
+  its last presenters read records instead
+  ([what every answer looks like](../architecture/agent-surface.md#what-every-answer-looks-like)).
 - Our agent's code mode reaches exactly what `script-run` reaches for the same
   credential.
 - Our agent's own copies of door reads (knowledge search, law lookup, look,
