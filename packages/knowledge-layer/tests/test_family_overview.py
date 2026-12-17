@@ -100,13 +100,22 @@ class _Store:
 @pytest.fixture
 def corpus(monkeypatch):
 
-    def install(members: dict[str, str], ranked: list[Chunk] | None = None) -> _Store:
+    def install(
+        members: dict[str, str], ranked: list[Chunk] | None = None, stored: dict[str, tuple[str, str]] | None = None
+    ) -> _Store:
         store = _Store(
             {file_name: _outline_of(number, file_name) for number, file_name in members.items()}, ranked or _ranked()
         )
 
         async def _documents(collection: str):
-            return [SimpleNamespace(file_name=name, display_title=None) for name in members.values()]
+            return [
+                SimpleNamespace(
+                    file_name=name,
+                    display_title=(stored or {}).get(name, (None, None))[1],
+                    doc_class=(stored or {}).get(name, (None, None))[0],
+                )
+                for name in members.values()
+            ]
 
         monkeypatch.setattr(register_module, "_get_retriever", lambda config: store)
         monkeypatch.setattr(register_module, "_initialize_ingestor", lambda config, llm: None)
@@ -155,6 +164,26 @@ class TestTheFamilyIsTheAnswer:
 
         assert _citations(out)[:4] == [f"{MEMBERS[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
         assert _citations(out)[4:] == [f"{MEMBERS['2']}, p.12", f"{MEMBERS['2.3']}, p.5"]
+
+    async def test_a_corpus_named_by_hash_is_read_by_its_stored_title(self, corpus):
+        released = {
+            "2": "oib-rl-2-2023-text-80c174ce27a0.pdf",
+            "2.1": "oib-rl-2-1-2023-text-5d18b01a22e0.pdf",
+            "2.2": "oib-rl-2-2-2023-text-0a1b2c3d4e5f.pdf",
+            "2.3": "oib-rl-2-3-2023-text-7e88e3f95ee1.pdf",
+        }
+        corpus(
+            released,
+            stored={
+                name: ("oib_guideline", f"OIB-Richtlinie {number}, Ausgabe Mai 2023")
+                for number, name in released.items()
+            },
+        )
+
+        out = await _search("OIB 2")
+
+        assert _citations(out)[:4] == [f"{released[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
+        assert "OIB-Richtlinie 2: 4 parts in the corpus (2, 2.1, 2.2, 2.3)" in out
 
     async def test_a_member_hit_is_its_scope_passage(self, corpus):
         corpus(MEMBERS)

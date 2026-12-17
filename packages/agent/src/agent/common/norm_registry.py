@@ -524,10 +524,13 @@ def _member_sort_key(member: str) -> tuple[int, ...]:
     return tuple(int(part) for part in member.split("."))
 
 
-def oib_families(file_names: Iterable[str]) -> list[NormFamily]:
+def oib_families(documents: Iterable[object]) -> list[NormFamily]:
     by_family: dict[str, dict[str, str]] = {}
-    for file_name in file_names:
-        member = oib_family_member(file_name)
+    for document in documents:
+        file_name = document if isinstance(document, str) else str(getattr(document, "file_name", "") or "")
+        head = str(getattr(document, "display_title", "") or "").partition(",")[0].strip()
+        titled = head.rsplit(" ", 1)[-1] if head == NormFamily(head.rsplit(" ", 1)[-1], (), ()).label else None
+        member = titled if titled and titled.replace(".", "").isdigit() else oib_family_member(file_name)
         if member is None:
             continue
         by_family.setdefault(member.split(".")[0], {}).setdefault(member, Path(file_name).name)

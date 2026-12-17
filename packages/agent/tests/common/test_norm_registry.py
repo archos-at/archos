@@ -241,6 +241,24 @@ class TestOibDocClass:
     def test_real_filenames(self, filename, expected):
         assert nr.oib_doc_class(filename) == expected
 
+    def test_a_family_is_read_from_the_stored_title_and_class_not_the_file_name(self):
+        from types import SimpleNamespace
+
+        def row(name, title, doc_class="oib_guideline"):
+            return SimpleNamespace(file_name=name, display_title=title, doc_class=doc_class)
+
+        rows = [
+            row("oib-rl-2-2023-text-80c174ce27a0.pdf", "OIB-Richtlinie 2, Ausgabe Mai 2023"),
+            row("oib-rl-2-2-2023-text-0a1b2c3d4e5f.pdf", "OIB-Richtlinie 2.2, Ausgabe Mai 2023"),
+            row(
+                "oib-rl-2-erlaeuterungen-2023-text-e46d560b1ab3.pdf",
+                "OIB-Richtlinie 2 - Erläuterungen",
+                "oib_explanatory_note",
+            ),
+            row("oib-rl-5-2023-text-111111111111.pdf", "OIB-Richtlinie 5, Ausgabe Mai 2023"),
+        ]
+        assert {f.key: f.members for f in nr.oib_families(rows)} == {"2": ("2", "2.2"), "5": ("5",)}
+
     def test_non_oib_returns_none(self):
         assert nr.oib_doc_class("bauordnung_wien.pdf") is None
         assert nr.oib_doc_class("random.txt") is None
