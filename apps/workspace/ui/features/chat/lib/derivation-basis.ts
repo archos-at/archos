@@ -8,7 +8,7 @@ import {
   oibDocumentKey,
   type CitedDocument,
 } from './citations'
-import { documentEdition, documentShortName, nameForPerson } from './document-names'
+import { bindAbbreviations, documentEdition, documentShortName, nameForPerson } from './document-names'
 import { isReadingOperation } from './reading-operations'
 import { retrievalRounds } from './retrieval-rounds'
 import {
@@ -319,7 +319,7 @@ const openPoint = (
   const quoted = quoteQuery(t, query)
   if (target)
     return t('thinking.node.basis.openNoHitIn', {
-      target: card ? cardName(card) : breadcrumb(target),
+      target: card ? cardName(card) : searchedIn(action),
       query: quoted,
     })
   const shelfKey = row.action.shelf ? SHELF_KEYS[row.action.shelf.toLowerCase()] : undefined
@@ -338,13 +338,63 @@ const missingName = (t: Translator, action: StoredAction): string | null => {
   return place ? placeLabel(t, place) : null
 }
 
+type SearchPlace = 'kb' | 'web' | 'law'
+
+const SEARCHED: Partial<Record<StoredAction['verb'], SearchPlace>> = {
+  search: 'kb',
+  lookup: 'kb',
+  law: 'law',
+  web: 'web',
+}
+
+const foundIn = ({ origin }: CitedDocument): SearchPlace | undefined =>
+  origin === 'kb' || origin === 'web' ? origin : origin ? 'law' : undefined
+
+const searchedIn = (action: StoredAction): string =>
+  SEARCHED[action.verb] === 'kb' ? breadcrumb(action.target ?? '') : bindAbbreviations(action.target ?? '')
+
+const sameShelf = (action: StoredAction, doc: CitedDocument): boolean => {
+  const wanted = action.shelf ? SHELF_KEYS[action.shelf.toLowerCase()] : undefined
+  return !wanted || !doc.shelf || wanted === doc.shelf
+}
+
+const answerRestsOn = (action: StoredAction, cited: readonly CitedDocument[]): boolean => {
+  const origin = SEARCHED[action.verb]
+  return Boolean(origin) && cited.some((doc) => foundIn(doc) === origin && sameShelf(action, doc))
+}
+
+const queryWords = (query: string | undefined): string[] =>
+  (query ?? '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 4)
+
+const askedAgain = (action: StoredAction, rows: readonly WorkRow[]): boolean => {
+  const asked = new Set(
+    rows
+      .filter((other) => other.action.verb === action.verb && other.action.status === 'ok')
+      .flatMap((other) => queryWords(other.action.query))
+  )
+  const words = queryWords(action.query)
+  return words.length > 0 && words.every((word) => asked.has(word))
+}
+
+const settledBy = (row: WorkRow, rows: readonly WorkRow[], cited: readonly CitedDocument[]): boolean => {
+  const { action } = row
+  if (isInterrupted(row) || action.incomplete || action.missing) return false
+  if (action.status !== 'empty' && action.status !== 'error') return false
+  return askedAgain(action, rows) && answerRestsOn(action, cited)
+}
+
 export function openPoints(
   t: Translator,
   rounds: readonly WorkRound[],
   cards: readonly CitedDocument[] = [],
   recovered: ReadonlySet<string> = new Set()
 ): string[] {
-  const rows = rounds.flatMap(allRows).filter((row) => !recovered.has(row.id))
+  const all = rounds.flatMap(allRows)
+  const cited = cards.filter(isCited)
+  const rows = all.filter((row) => !recovered.has(row.id) && !settledBy(row, all, cited))
   const ordered = [
     ...rows.filter((row) => row.action.status === 'error'),
     ...rows.filter((row) => row.action.status === 'empty' || isInterrupted(row)),
