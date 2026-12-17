@@ -1,4 +1,4 @@
-use super::leaf::{Flow, Leaf, Line, chars, joined, matches};
+use super::leaf::{Flow, Leaf, Line, Style, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
 use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
@@ -16,6 +16,7 @@ const SUBJECT_REACH: usize = 4;
 const MAX_RANGE_MEMBERS: u32 = 60;
 const MARGIN_LINES: usize = 3;
 const MIN_FURNITURE_PAGES: usize = 4;
+const BULLETS: [char; 6] = ['•', '·', '▪', '■', '-', '–'];
 static GUIDELINE_NAME: Lazy<Regex> =
     lazy_regex!(r"(?i)^(?:aenderungen_|erlaeuterungen_|(?:(?:erlaeuterungen|aenderungen)-zu-)?oib-(?:rl|richtlinie)_|oib-rl-[0-9])");
 static PUBLISHER: Lazy<Regex> = lazy_regex!(r"^Österreichisches Institut für Bautechnik\b");
@@ -35,7 +36,9 @@ static EXPLAINED: Lazy<Regex> = lazy_regex!(
     r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?P<more>(?:\s*(?:,|bis|und|sowie|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})*)\s*(?::\s*(?P<title>.*))?$"
 );
 static NAMED_ID: Lazy<Regex> = lazy_regex!(r"(?P<link>,|bis|und|sowie|-|–)?\s*(?P<id>[0-9]+(?:\.[0-9]+){0,3})");
+static DIGITS: Lazy<Regex> = lazy_regex!(r"[0-9]+");
 static PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page|s\.)?\s*[0-9]+(?:\s*(?:von|of|/)\s*[0-9]+)?$");
+static PAGE_OF_PAGES: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page)\s+[0-9]+\s*(?:von|of|/)\s*[0-9]+$");
 static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
 #[derive(Debug, Clone)]
@@ -51,7 +54,7 @@ struct Opening<'a> {
 struct Segment<'a> {
     id: &'a str,
     ids: Vec<String>,
-    title: &'a str,
+    title: String,
     number: Vec<u32>,
     lines: Vec<Line<'a>>,
 }
@@ -68,13 +71,14 @@ pub(super) fn is_guideline(file_name: &str) -> bool {
 
 pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     let (contents, body): (Vec<&Leaf<'_>>, Vec<&Leaf<'_>>) = leaves.iter().partition(|leaf| is_contents(leaf));
-    let furniture = |line: &&Line<'_>| matches(&PUBLISHER, line.text) || matches(&FOOTER, line.text);
+    let furniture = |line: &&Line<'_>| [&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| matches(pattern, line.text));
     let repeated = repeated_margins(&body);
-    let lines: Vec<Line<'_>> = body
+    let mut lines: Vec<Line<'_>> = body
         .iter()
         .flat_map(|leaf| leaf.lines.iter().enumerate().filter(|(at, line)| !repeated.contains(&(leaf.number, *at)) && !furniture(line)).map(|(_, line)| line))
         .copied()
         .collect();
+    mark_broken_words(&mut lines);
     let listed = listed(&contents);
     let (preamble, mut segments, mut postamble) = segments(&lines, &listed);
     cut_back_matter(&mut segments, &mut postamble, &back_matter(&contents));
@@ -93,7 +97,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     for run in std::iter::once(&preamble).chain(&strays).chain([&postamble]) {
         for group in run.chunk_by(|a, b| a.page == b.page) {
             let page = group.first().map_or(0, |line| line.page);
-            drafts.push(Draft::new(joined(group.iter().map(|line| line.text)), Place::OutsideClauses { page }));
+            drafts.push(Draft::new(Flow::of(group).text, Place::OutsideClauses { page }));
         }
     }
     for (nth, segment) in segments.iter().enumerate() {
@@ -103,7 +107,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
         let path = ancestors.iter().map(String::as_str).chain([own.as_str()]).collect::<Vec<_>>().join(PATH_SEPARATOR);
         let pages = Pages { first: segment.lines.first().map_or(0, |line| line.page), last: segment.lines.last().map_or(0, |line| line.page) };
         let depth = u32::try_from(segment.number.len()).unwrap_or(u32::MAX);
-        let heading = Heading { id: segment.id.to_owned(), ids: segment.ids.clone(), title: segment.title.to_owned(), path, depth };
+        let heading = Heading { id: segment.id.to_owned(), ids: segment.ids.clone(), title: segment.title.clone(), path, depth };
         let flow = Flow::of(&segment.lines);
         drafts.push(Draft::flowing(&lead, &flow, 0..flow.text.len(), Place::Clause { pages, heading }));
     }
@@ -113,7 +117,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
 
 fn margin_key(text: &str) -> String {
     let key = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if matches(&PAGE_NUMBER, &key) { key.chars().map(|one| if one.is_ascii_digit() { '#' } else { one }).collect() } else { key }
+    if matches(&PAGE_NUMBER, &key) { DIGITS.replace_all(&key, "#").into_owned() } else { key }
 }
 
 fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
@@ -200,8 +204,18 @@ fn title_key(title: &str) -> String {
     lead.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase().chars().take(TITLE_KEY_CHARS).collect()
 }
 
-fn contents_entries<'a>(leaf: &'a Leaf<'a>) -> impl Iterator<Item = &'a str> {
-    leaf.lines.iter().map(|line| line.text).filter(|text| matches(&CONTENTS_ENTRY, text))
+fn contents_entries<'a>(leaf: &'a Leaf<'a>) -> Vec<&'a str> {
+    let mut entries = Vec::new();
+    let mut wrapped = None;
+    for text in leaf.lines.iter().map(|line| line.text) {
+        let opens = numbered(text).is_some_and(|(_, _, title)| title.starts_with(char::is_uppercase));
+        if matches(&CONTENTS_ENTRY, text) {
+            entries.push(wrapped.take().filter(|_| !opens).unwrap_or(text));
+        } else if opens {
+            wrapped = Some(text);
+        }
+    }
+    entries
 }
 
 fn listed<'a>(contents: &[&'a Leaf<'a>]) -> HashMap<&'a str, String> {
@@ -290,17 +304,32 @@ fn explanations<'a>(body: &[Line<'a>]) -> Vec<Opening<'a>> {
         .collect()
 }
 
+fn heading_lines<'b, 'a>(body: &'b [Line<'a>], opening: &Opening<'_>, style: Style) -> &'b [Line<'a>] {
+    let (before, from) = body.split_at_checked(opening.at).unwrap_or_default();
+    let (run, rest) = from.split_at_checked(wrapped_span(from, |text| opens_a_clause(text).is_some())).unwrap_or_default();
+    let (Some(first), next) = (run.first(), rest.first()) else { return run };
+    let opens_a_child = |(number, _): (Vec<u32>, bool)| number.len() > opening.number.len() && number.starts_with(&opening.number);
+    let leads = next.is_some_and(|next| match opens_a_clause(next.text) {
+        Some(found) => opens_a_child(found),
+        None => next.page == first.page && !next.same_block(first) && before.last().is_none_or(|line| !line.same_block(first)),
+    });
+    let lists = run.windows(2).any(|pair| matches!(pair, [line, next] if line.text.ends_with([':', ';']) || next.text.starts_with(BULLETS)));
+    if first.stands_out_from(style) || (leads && !lists) { run } else { run.get(..1).unwrap_or_default() }
+}
+
 fn segments<'a>(lines: &[Line<'a>], listed: &HashMap<&str, String>) -> (Vec<Line<'a>>, Vec<Segment<'a>>, Vec<Line<'a>>) {
     let body_end = lines.iter().position(|line| matches(&END_OF_BODY, line.text)).unwrap_or(lines.len());
     let (body, after) = lines.split_at(body_end);
     let explaining = explanations(body);
     let found = if explaining.len() >= MIN_CLAUSES { explaining } else { openings(body, listed) };
+    let style = body_style(body);
     let mut openings = found.into_iter().peekable();
     let mut preamble = Vec::new();
     let mut segments: Vec<Segment<'a>> = Vec::new();
     for (at, line) in body.iter().enumerate() {
         if let Some(opening) = openings.next_if(|opening| opening.at == at) {
-            segments.push(Segment { id: opening.id, ids: opening.ids, title: opening.title.trim(), number: opening.number, lines: Vec::new() });
+            let title = wrapped_title(opening.title, heading_lines(body, &opening, style));
+            segments.push(Segment { id: opening.id, ids: opening.ids, title, number: opening.number, lines: Vec::new() });
         }
         match segments.last_mut() {
             Some(segment) => segment.lines.push(*line),

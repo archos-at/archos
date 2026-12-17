@@ -599,3 +599,200 @@ fn running_headers_and_footers_are_no_passage_text_and_do_not_move_page_end() ->
     assert_eq!(span(third)?, (3, 3));
     Ok(())
 }
+
+fn named(passage: &Passage, field: &str) -> Option<String> {
+    place(passage).ok()?.get(field)?.as_str().map(str::to_owned)
+}
+
+fn title_over<'a>(passages: &'a [Passage], wanted: &str) -> Result<(Option<String>, Option<String>, &'a str), String> {
+    let holding = found(passages, wanted)?;
+    Ok((named(holding, "clause_title"), named(holding, "clause_path"), &holding.text))
+}
+
+const GUIDELINE: Label<'static> = Label { file_name: "oib-rl_2.1_ausgabe_mai_2023.pdf", doc_class: None };
+
+#[test]
+fn a_heading_set_over_two_lines_is_one_title_and_its_text_stays_below() -> Fallible {
+    let pages = vec![
+        page(
+            1,
+            vec![
+                text(
+                    60.0,
+                    &[("1 Vorbemerkungen", true), ("Die Richtlinie gilt für Betriebsbauten und für Lager, die mit einem Betriebsbau zusammenhängen.", false)],
+                ),
+                text(120.0, &[("2 Zulässige Netto-Grundfläche in oberirdischen Geschoßen innerhalb", true), ("von Hauptbrandabschnitten", true)]),
+                text(180.0, &[("2.1 Die Fläche ist mit der Tabelle 1 begrenzt.", false)]),
+                text(
+                    220.0,
+                    &[
+                        ("3 Allgemeine Anforderungen", true),
+                        ("Die Anforderungen gelten für alle Geschoße, auch für jene, die nur zeitweise genutzt werden.", false),
+                    ],
+                ),
+            ],
+        ),
+        page(
+            2,
+            vec![
+                text(
+                    60.0,
+                    &[
+                        ("4 Anforderungen an Lagergebäude und Gebäude mit Lagerbereichen in Pro-", true),
+                        ("duktionsräumen", true),
+                        ("Dieser Punkt enthält ergänzende Anforderungen", false),
+                    ],
+                ),
+                text(140.0, &[("4.1 Lagergebäude sind freistehend.", false)]),
+                text(
+                    180.0,
+                    &[
+                        ("5 Erfordernis eines Brandschutzkonzeptes", true),
+                        ("Ein Konzept ist erforderlich, wenn das Gebäude höher ist als die Tabelle 1 es vorsieht.", false),
+                    ],
+                ),
+            ],
+        ),
+    ];
+    let passages = cut_named(&pages, Source::Law, GUIDELINE);
+    let second = "Zulässige Netto-Grundfläche in oberirdischen Geschoßen innerhalb von Hauptbrandabschnitten";
+    let (_, path, _) = title_over(&passages, "2.1 Die Fläche")?;
+    assert_eq!(path, Some(format!("2 {second} › 2.1 Die Fläche ist mit der Tabelle 1 begrenzt.")));
+    let fourth = "Anforderungen an Lagergebäude und Gebäude mit Lagerbereichen in Produktionsräumen";
+    let (title, path, whole) = title_over(&passages, "Dieser Punkt enthält")?;
+    assert_eq!((title.as_deref(), path), (Some(fourth), Some(format!("4 {fourth}"))));
+    assert!(whole.ends_with("Lagerbereichen in Produktionsräumen\nDieser Punkt enthält ergänzende Anforderungen"), "{whole}");
+    Ok(())
+}
+
+#[test]
+fn a_heading_in_the_look_of_the_text_is_whole_when_it_stands_alone_in_its_block() -> Fallible {
+    let pages = vec![page(
+        1,
+        vec![
+            text(40.0, &[("1 Begriffe", false), ("Es gelten die Begriffsbestimmungen.", false)]),
+            text(80.0, &[("2 Anforderungen an Gebäude mit anderer als wohn-, büro- oder", false), ("schulähnlicher Nutzung", false)]),
+            text(120.0, &[("Für diese Gebäude gilt das Folgende.", false), ("Es gilt zusätzlich.", false)]),
+            text(160.0, &[("3 Die Anlage ist so zu errichten, dass der Betrieb", false), ("niemanden gefährdet.", false)]),
+            text(200.0, &[("4 Wärmebereitstellung", false), ("• Raumheizung", false), ("• Warmwasser", false)]),
+            text(260.0, &[("5 Es werden folgende Höhen unterschieden:", false), ("Höhen bis 12 m", false)]),
+            text(300.0, &[("Die Höhe ist zu messen.", false)]),
+            text(340.0, &[("6 Änderungen an bestehenden Gebäuden oder Gebäude-", false), ("teilen", false), ("6.1 Der Bestand ist zu erheben.", false)]),
+        ],
+    )];
+    let passages = cut_named(&pages, Source::Law, GUIDELINE);
+    let title = |wanted: &str| -> Result<Option<String>, String> { Ok(title_over(&passages, wanted)?.0) };
+    assert_eq!(title("Für diese Gebäude")?.as_deref(), Some("Anforderungen an Gebäude mit anderer als wohn-, büro- oder schulähnlicher Nutzung"));
+    assert_eq!(title("niemanden gefährdet")?.as_deref(), Some("Die Anlage ist so zu errichten, dass der Betrieb"));
+    assert_eq!(title("• Warmwasser")?.as_deref(), Some("Wärmebereitstellung"));
+    assert_eq!(title("Höhen bis 12 m")?.as_deref(), Some("Es werden folgende Höhen unterschieden:"));
+    let (_, path, _) = title_over(&passages, "Der Bestand ist zu erheben")?;
+    assert_eq!(path.as_deref(), Some("6 Änderungen an bestehenden Gebäuden oder Gebäudeteilen › 6.1 Der Bestand ist zu erheben."));
+    Ok(())
+}
+
+#[test]
+fn a_report_heading_set_over_two_lines_is_one_section() -> Fallible {
+    let mut pages = report();
+    pages.push(page(
+        3,
+        vec![text(
+            60.0,
+            &[
+                ("3 Brandschutztechnische Anforderungen an die Trag-", true),
+                ("konstruktion des Gebäudes", true),
+                ("Die Stützen sind feuerbeständig.", false),
+                ("Die Träger sind verkleidet.", false),
+            ],
+        )],
+    ));
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let last = passages.last().ok_or("last section")?;
+    assert_eq!(
+        last.text,
+        "3 Brandschutztechnische Anforderungen an die Tragkonstruktion des Gebäudes\n\nDie Stützen sind feuerbeständig.\nDie Träger sind verkleidet."
+    );
+    assert_eq!(named(last, "clause_title").as_deref(), Some("Brandschutztechnische Anforderungen an die Tragkonstruktion des Gebäudes"));
+    Ok(())
+}
+
+#[test]
+fn a_last_clause_set_over_two_lines_in_the_contents_keeps_its_text() -> Fallible {
+    let dots = ".".repeat(40);
+    let entry = |title: &str, at: u32| format!("{title} {dots} {at}");
+    let contents = [
+        "Inhaltsverzeichnis".to_owned(),
+        entry("1 Begriffe", 2),
+        entry("2 Abstände", 2),
+        entry("3 Fluchtwege", 2),
+        entry("4 Löschwasser", 2),
+        "5 Zusätzliche Anforderungen an Garagen für gasbetriebene".to_owned(),
+        entry("Kraftfahrzeuge", 2),
+        entry("Anhang", 3),
+    ];
+    let contents: Vec<(&str, bool)> = contents.iter().map(|line| (line.as_str(), false)).collect();
+    let body = text(
+        60.0,
+        &[
+            ("1 Begriffe", true),
+            ("Es gelten die Begriffsbestimmungen.", false),
+            ("2 Abstände", true),
+            ("Die Abstände sind einzuhalten.", false),
+            ("3 Fluchtwege", true),
+            ("Die Fluchtwege sind freizuhalten.", false),
+            ("4 Löschwasser", true),
+            ("Das Löschwasser ist vorzuhalten.", false),
+            ("5 Zusätzliche Anforderungen an Garagen für gasbetriebene", true),
+            ("Kraftfahrzeuge", true),
+            ("Die Garagen sind zu lüften.", false),
+        ],
+    );
+    let pages =
+        vec![page(1, vec![text(60.0, &contents)]), page(2, vec![body]), page(3, vec![text(60.0, &[("Anhang", true), ("Die Skizzen sind Beispiele.", false)])])];
+    let passages = cut_named(&pages, Source::Law, GUIDELINE);
+    assert_eq!(title_over(&passages, "zu lüften")?.0.as_deref(), Some("Zusätzliche Anforderungen an Garagen für gasbetriebene Kraftfahrzeuge"));
+    assert_eq!(clause_of(found(&passages, "Die Skizzen")?), None);
+    Ok(())
+}
+
+#[test]
+fn a_word_broken_at_the_line_end_is_joined_and_a_suspended_hyphen_is_kept() -> Fallible {
+    let passages = law(&[
+        "1 Begriffe",
+        "Es sind Rauch- und Wärmeabzüge, Haupt- und Nebengänge und Gebäude zu unterscheiden.",
+        "2 Abzüge",
+        "Erforderlich sind Rauch-",
+        "und Wärmeabzüge in jedem Ge-",
+        "bäude sowie eine wirksame Durch-",
+        "lüftung.",
+        "3 Abstände",
+        "Die Abstände sind einzuhalten.",
+        "4 Fluchtwege",
+        "Die Fluchtwege sind freizuhalten und zu kennzeichnen.",
+        "5 Löschwasser",
+        "Das Löschwasser ist vorzuhalten.",
+    ]);
+    assert!(found(&passages, "2 Abzüge")?.text.ends_with("Erforderlich sind Rauch-\nund Wärmeabzüge in jedem Gebäude sowie eine wirksame Durchlüftung."));
+    Ok(())
+}
+
+#[test]
+fn a_page_count_is_no_passage_text_however_many_digits_or_pages_it_has() -> Fallible {
+    let cut = |count: u32, foot: &dyn Fn(u32) -> String| {
+        let pages: Vec<Page> = (1..=count)
+            .map(|number| {
+                let heads: Vec<u32> = if count < 5 { (1..=3).map(|at| (number - 1) * 3 + at).collect() } else { vec![number] };
+                let mut lines: Vec<String> =
+                    heads.iter().flat_map(|head| [format!("{head} Anforderung"), format!("Der Inhalt von Punkt {head} steht hier.")]).collect();
+                lines.push(foot(number));
+                let borrowed: Vec<(&str, bool)> = lines.iter().map(|line| (line.as_str(), false)).collect();
+                page(number, vec![text(20.0, &borrowed)])
+            })
+            .collect();
+        cut_named(&pages, Source::Law, GUIDELINE)
+    };
+    assert!(found(&cut(14, &|number| format!("{number} von 14")), "Punkt 8 steht")?.text.ends_with("Der Inhalt von Punkt 8 steht hier."));
+    assert!(found(&cut(14, &|number| format!("{number} von 14")), "Punkt 12 steht")?.text.ends_with("Der Inhalt von Punkt 12 steht hier."));
+    assert!(found(&cut(2, &|number| format!("Seite {number} von 2")), "Punkt 6 steht")?.text.ends_with("Der Inhalt von Punkt 6 steht hier."));
+    Ok(())
+}
