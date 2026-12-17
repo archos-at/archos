@@ -7,6 +7,7 @@ from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.focus_file import set_turn_intent
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
@@ -101,7 +102,7 @@ def search(monkeypatch):
         )
         async with knowledge_retrieval(config, MagicMock()) as info:
             out = await info.single_fn(info.input_schema(query="Fluchtwege", **kwargs))
-        return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+        return [passage.citation_key for passage in printed_passages(out)]
 
     set_turn_intent(file_name=OPEN, shelf="project")
     yield run

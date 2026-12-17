@@ -13,6 +13,7 @@ from knowledge_layer.search import apply_agent_filters
 from knowledge_layer.search import empty_search_message
 from knowledge_layer.search import format_results
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
@@ -243,7 +244,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return [passage.citation_key for passage in printed_passages(out)]
 
 
 class TestRankedSearchNarrowsBeforeRanking:
