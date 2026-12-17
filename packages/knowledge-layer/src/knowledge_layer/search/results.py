@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 
 from knowledge_layer.search.grounding_hits import grounding_hits
 from knowledge_layer.search.trace_lanes import trace_lanes_for_hits
@@ -12,7 +13,21 @@ def counted(number: int, thing: str) -> str:
 
 def found_passages(hits) -> str:
     documents = len({(hit.collection, hit.document_id or hit.file_name) for hit in hits})
-    return f"Found {counted(len(hits), 'passage')} in {counted(documents, 'document')}"
+    return f"{counted(len(hits), 'passage')} in {counted(documents, 'document')}"
+
+
+_SHELF_WORDS = {
+    "project": "this project",
+    "office_shelf": "office library",
+    "session": "files of this chat",
+    "base": "shared law",
+    "personal": "personal shelf",
+}
+
+
+def searched_places(shelves: Iterable[object]) -> str:
+    places = dict.fromkeys(words for shelf in shelves if (words := _SHELF_WORDS.get(str(shelf or ""))))
+    return f" Searched: {', '.join(places)}." if places else ""
 
 
 def empty_search_message(
@@ -50,7 +65,7 @@ def empty_search_message(
             else ""
         )
         + "Do not invent a citation. This search returns passages, not whole documents: open a document by the "
-        "name in the `##` line above a hit."
+        "id in the document line above a hit."
     )
 
 
@@ -74,6 +89,7 @@ def format_results(
     opened_files: frozenset[str] = frozenset(),
     coverage_gap: str | None = None,
     reading_of: str | None = None,
+    searched: str = "",
 ) -> str:
     tail = f"\n{trailer}" if trailer else ""
 
@@ -94,11 +110,11 @@ def format_results(
 
     hits = grounding_hits(retrieval_result.chunks)
     if reading_of:
-        preamble = f"{counted(len(hits), 'passage')} of {reading_of}, in reading order:"
+        preamble = f"{counted(len(hits), 'passage')} of {reading_of}, in reading order."
     elif coverage_gap:
-        preamble = f"{found_passages(hits)}; none of the judged ones answers the question:"
+        preamble = f"{found_passages(hits)}; none of the judged ones answers the question.{searched}"
     else:
-        preamble = f"{found_passages(hits)}, best first:"
+        preamble = f"{found_passages(hits)}, best first.{searched}"
     return render_grounding_block(
         GroundingBlock(
             preamble=f"{preamble}\n{preamble_note}" if preamble_note else preamble,

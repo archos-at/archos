@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -16,13 +18,14 @@ from knowledge_layer.search import noise_filter_enabled
 from knowledge_layer.search import pool_without_noise
 from knowledge_layer.search import without_noise
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "ocr_noise"
 
@@ -249,7 +252,7 @@ async def _search(drop_ocr_noise: bool | None, **kwargs) -> str:
 
 
 def _cited_pages(out: str) -> list[str]:
-    return [passage.citation_key.rsplit("p.", 1)[1] for passage in printed_passages(out)]
+    return [key.rsplit("p.", 1)[1] for key in cited_keys(out)]
 
 
 class TestThroughTheTool:

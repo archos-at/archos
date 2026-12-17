@@ -84,7 +84,7 @@ async def test_at_most_six_passages_come_back(lookup, catalog, monkeypatch):
 
     output = await lookup.run(question="Was regelt die Bauordnung alles?", jurisdiction="Wien")
 
-    assert output.count("\n### [") == MAX_PASSAGES == 6
+    assert output.count("\n[") == MAX_PASSAGES == 6
 
 
 async def test_passages_come_from_at_most_two_documents(lookup, catalog, monkeypatch):
@@ -107,4 +107,4 @@ async def test_a_nine_hundred_kilobyte_law_does_not_reach_the_transcript(lookup,
     output = await lookup.run(question="Was verlangt § 63 BO Wien?", instrument="BO Wien")
 
     assert len(output) < 10_000
-    assert "### [1] § 63" in output
+    assert "\n[1] § 63" in output

@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -21,7 +22,6 @@ from knowledge_layer.vector_store import store as store_module
 from knowledge_layer.vector_store import writes
 from knowledge_layer_testing.vector_store import vector as _vector
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
@@ -297,7 +297,7 @@ async def test_no_search_asks_by_file_list(monkeypatch):
 
 
 def _cited_files(out: str) -> set[str]:
-    return {passage.citation_key.split(",")[0].split(" (")[0] for passage in printed_passages(out)}
+    return {passage.title for passage in passages(out)}
 
 
 def _uses_file_lists(filters: Any) -> bool:

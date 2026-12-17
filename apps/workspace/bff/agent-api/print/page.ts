@@ -24,6 +24,8 @@ const NOT_AGAIN = 'The rest of this answer is not shown: the same call would run
 
 const MAX_CALLS = 3
 
+const QUOTE_MARK = '> '
+
 function pieces(block: string, room: number): string[] {
   if (block.length <= room) return [block]
   const parts: string[] = []
@@ -35,10 +37,11 @@ function pieces(block: string, room: number): string[] {
       continue
     }
     if (held !== '') parts.push(held)
+    const mark = line.startsWith(QUOTE_MARK) ? QUOTE_MARK : ''
     held = line
     while (held.length > room) {
       parts.push(held.slice(0, room))
-      held = held.slice(room)
+      held = `${mark}${held.slice(room)}`
     }
   }
   return held === '' ? parts : [...parts, held]

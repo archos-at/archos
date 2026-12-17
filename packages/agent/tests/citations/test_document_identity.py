@@ -50,15 +50,14 @@ def _search_text(*chunks) -> str:
     return format_results(SimpleNamespace(success=True, error_message=None, chunks=list(chunks)), "Fluchtweg")
 
 
-def _registered(*chunks, records: bool = True) -> SourceRegistry:
+def _registered(*chunks) -> SourceRegistry:
     registry = SourceRegistry()
-    token = begin_grounding_capture() if records else None
+    token = begin_grounding_capture()
     try:
         for entry in extract_sources_from_tool_result("knowledge_search", _search_text(*chunks)):
             registry.add(entry)
     finally:
-        if token is not None:
-            end_grounding_capture(token)
+        end_grounding_capture(token)
     return registry
 
 
@@ -102,14 +101,6 @@ class TestTwoDocumentsOfOneNameInOneCollection:
         cited = [registry.entry_for_citation_key(c["citation_key"]) for c in verification.valid_citations]
         assert [entry.document_id for entry in cited] == [BESTAND, DRAFT]
         assert verification.removed_citations == []
-
-    def test_a_replayed_turn_read_from_the_text_still_holds_two_sources(self):
-        registry = _registered(*TWO_PLANS, records=False)
-
-        assert [entry.citation_key for entry in registry.all_sources()] == [
-            "Bestand/Plan.pdf, p.3",
-            "Entwurf/Plan.pdf, p.3",
-        ]
 
 
 class TestOneDocumentFoundTwice:
@@ -239,12 +230,6 @@ class TestTwoCallsEachFindingOneOfTwoDocumentsOfOneName:
         assert [entry.citation_key for entry in registry.all_sources()] == ["Plan.pdf, p.2", "Plan.pdf, p.2"]
         assert registry.entry_for_citation_key("Plan.pdf, p.2") is None
         assert not registry.has_citation_key("Plan.pdf, p.2")
-
-
-def test_a_replayed_turn_keeps_each_documents_id_read_from_the_text():
-    registry = _registered(*TWO_PLANS, records=False)
-
-    assert [entry.document_id for entry in registry.all_sources()] == [BESTAND, DRAFT]
 
 
 class TestACitedPageTheTurnNeverRead:

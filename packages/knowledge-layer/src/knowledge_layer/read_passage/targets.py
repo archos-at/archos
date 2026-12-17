@@ -5,6 +5,8 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
+from agent.common.quoted_lines import one_line
+
 from .designation import asked_title
 from .designation import binding_edition
 from .designation import designated
@@ -126,16 +128,16 @@ def namesakes_refusal(document: str, targets: list[PassageTarget]) -> str:
     )
     return (
         f"{document!r} names {len(held)} different documents, and this tool never reads two as one. "
-        "Pass one of them as `document=`, by its folder path or its Document-ID:\n" + listed
+        "Pass one of them as `document=`, by its folder path or its id:\n" + listed
     )
 
 
 def _namesake_line(target: PassageTarget) -> str:
     from knowledge_layer.document_address import citation_form
 
-    title = f" · {target.title}" if target.title and target.title != target.file_name else ""
-    held = f" (Document-ID: {target.document_id})" if target.document_id else ""
-    return f"- {citation_form(target.folder_path, target.file_name)}{title}{held}"
+    title = f" · {one_line(target.title)}" if target.title and target.title != target.file_name else ""
+    held = f" (id {target.document_id})" if target.document_id else ""
+    return f"- {one_line(citation_form(target.folder_path, target.file_name))}{title}{held}"
 
 
 def reading_label(document: str, targets: list[PassageTarget]) -> str:

@@ -39,7 +39,7 @@ async def test_a_named_land_law_is_read_and_never_a_federal_act_the_question_wor
     assert _ASTV not in result.requested, "'Fluchtweg' is a topic of the federal Arbeitsstättenverordnung"
     assert "Arbeitsstättenverordnung" not in result.output
     assert "NÖ Bautechnikverordnung 2014" in result.output
-    assert "### [1] § 4" in result.output
+    assert "\n[1] § 4" in result.output
     assert "nutzbare Breite von mindestens 1,20 m" in result.output
 
 
@@ -52,7 +52,7 @@ async def test_a_land_question_that_matched_only_ended_versions_retries_with_the
 
     result = await run_law_lookup(case, Upstream.load())
 
-    assert "Wiener Bautechnikverordnung 2015: not in force today (in force until 2020-01-31)" in result.output
+    assert '"Wiener Bautechnikverordnung 2015": not in force today (in force until 2020-01-31)' in result.output
     retry = "Retry once: name the law, e.g. instrument='Wiener Bautechnikverordnung 2023'."
     assert _retry_lines(result.output) == [retry], "the register's law in force with the ended versions' title"
     assert "application='Vwgh'" not in result.output

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import json
 import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
+
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
 
 from .fetch import _fetch_all
 from .models import PassageTarget
@@ -84,19 +86,18 @@ async def with_subclauses(
 
 
 def _subtree_trailer(document: str, clause: str, unread: list[str], incomplete: bool, pages: list[int]) -> str:
-    named = json.dumps(document, ensure_ascii=False)
     lines = []
     if unread:
         listed = ", ".join(unread[:_MAX_UNREAD_LISTED])
         more = f" and {len(unread) - _MAX_UNREAD_LISTED} more" if len(unread) > _MAX_UNREAD_LISTED else ""
         lines.append(
-            f"Pkt. {clause} goes on past the answer budget: Pkt. {listed}{more} are not shown. "
-            f"Open each with read_passage(document={named}, clause=...)."
+            f"Clause {clause} goes on past the answer budget; not shown: {listed}{more}.\n"
+            f"Next: {door_call(PASSAGE_READ, document=document, clause=unread[0])}"
         )
     if incomplete:
         after = max(pages)
         lines.append(
-            f"Pkt. {clause} may have more sub-Punkte than shown. Read on with "
-            f'read_passage(document={named}, pages="{after}-{after + _PAGES_HINTED}").'
+            f"Clause {clause} may have more below it than shown.\n"
+            f"Read on: {door_call(PASSAGE_READ, document=document, pages=f'{after}-{after + _PAGES_HINTED}')}"
         )
     return "\n".join(lines)

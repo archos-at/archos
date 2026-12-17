@@ -106,9 +106,9 @@ class LookupHarness:
 
     @staticmethod
     def body_of(output: str, index: int = 1) -> str:
-        from agent.citations.grounding_text import printed_passages
+        from agent_testing.passages import passages
 
-        return printed_passages(output)[index - 1].body
+        return passages(output)[index - 1].body or ""
 
 
 @pytest.fixture

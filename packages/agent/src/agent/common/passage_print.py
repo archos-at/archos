@@ -1,0 +1,230 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from collections.abc import Sequence
+from dataclasses import dataclass
+from dataclasses import field
+from typing import TYPE_CHECKING
+
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
+from agent.common.edition_notes import no_edition_marked
+from agent.common.edition_notes import without_site
+from agent.common.figure_lettering import without_lettering
+from agent.common.licensed_recall import anchor_of
+from agent.common.licensed_text import REFERENCE_RE
+from agent.common.licensed_text import licence_line
+from agent.common.licensed_text import licensed_body
+from agent.common.passage_excerpts import excerpts_of
+from agent.common.passage_excerpts import fitted
+from agent.common.provenance import provenance_label
+from agent.common.quoted_lines import ALSO
+from agent.common.quoted_lines import AT
+from agent.common.quoted_lines import QUOTE_NOTE
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import one_line
+from agent.common.quoted_lines import quote
+from agent.common.source_kinds import MAIL_SOURCE_FORMAT
+from agent.common.source_kinds import Shelf
+
+if TYPE_CHECKING:
+    from agent.common.grounding_block import GroundingHit
+    from agent.common.source_records import SourceRegion
+
+TRUNCATION_MARKER = "... [truncated]"
+
+LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
+GOES_ON_NOTE = "(the passage goes on: passage-read gives the whole page)"
+LAW_GOES_ON_NOTE = "(the passage goes on)"
+NO_TEXT_NOTE = "(no text)"
+
+AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
+
+UNKNOWN_PLACE_NOTE = "Place: not known, so no edition is marked as the one binding here."
+UNMARKED_EDITION_NOTE = "not marked where it binds"
+
+MAX_RENDERED_REGIONS = 3
+MAX_INLINE_NOTE_CHARS = 240
+
+_UNSORTED_CLASS = "other"
+_SHELF_WORDS = {Shelf.PROJECT: "project file", Shelf.OFFICE_SHELF: "office library"}
+
+_PLAIN_CONTENT_TYPES = frozenset({"text", "pdf"})
+_SLUG_RE = re.compile(r"[a-z0-9]+(?:[_-][a-z0-9]+)*")
+_PLACE_RE = re.compile(
+    r"(?:§§? ?|Art\.? ?|Punkt |Tabelle |Anhang )?\d{1,4}(?:\.\d{1,3})*[a-z]?"
+    r"(?: (?:Abs\.?|para\.?|Z\.?|lit\.?) ?\w{1,3})*"
+)
+
+
+@dataclass
+class _Document:
+    line: str
+    notes: tuple[str, ...]
+    texts: list[tuple[int, GroundingHit]] = field(default_factory=list)
+    places: list[tuple[int, GroundingHit]] = field(default_factory=list)
+
+
+def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
+    with_text = excerpts_of(len(hits))
+    yield from _head(hits, with_text)
+    quotes = dict(enumerate(_quotes(hits[:with_text]), 1))
+    stated: dict[str, int] = {}
+    for document in _documents(hits, with_text):
+        yield ""
+        yield document.line
+        first = (document.texts or document.places)[0][0]
+        for note in document.notes:
+            at = stated.setdefault(note, first)
+            yield note if at == first else f"{note.split(':', 1)[0]}: as at [{at}]"
+        for number, hit in document.texts:
+            yield f"[{number}] {', '.join(_place(hit))}"
+            yield quotes[number]
+        if document.places:
+            listed = ", ".join(f"[{number}] {' '.join(_place(hit, listed=True))}" for number, hit in document.places)
+            yield f"{ALSO if document.texts else AT}{listed}"
+    yield from _call_for_text(hits[with_text:])
+
+
+def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
+    sites = dict.fromkeys(site for hit in hits if (site := _edition(hit)[1]))
+    yield from (f"Place: {site}." for site in sites)
+    if not sites and no_edition_marked() and any(_states_binding(hit) for hit in hits):
+        yield UNKNOWN_PLACE_NOTE
+    if with_text < len(hits):
+        yield f"Text for {with_text}, the rest by place (excerpts sets how many). {QUOTE_NOTE}"
+    else:
+        yield QUOTE_NOTE
+
+
+def _states_binding(hit: GroundingHit) -> bool:
+    return hit.shelf == Shelf.BASE and _edition(hit)[0].startswith("binding in ")
+
+
+def _call_for_text(by_place: Sequence[GroundingHit]) -> Iterator[str]:
+    hit = next((hit for hit in by_place if hit.document_id and hit.page is not None), None)
+    if hit is not None:
+        yield ""
+        yield f"Text of another place: {door_call(PASSAGE_READ, document=hit.document_id, page=hit.page)}"
+
+
+def _documents(hits: Sequence[GroundingHit], with_text: int) -> list[_Document]:
+    documents: dict[tuple[object, ...], _Document] = {}
+    for number, hit in enumerate(hits, 1):
+        line, notes = _document_line(hit), tuple(_long_notes(hit))
+        document = documents.setdefault((hit.collection, line, notes), _Document(line, notes))
+        (document.texts if number <= with_text else document.places).append((number, hit))
+    return list(documents.values())
+
+
+def _quotes(hits: Sequence[GroundingHit]) -> list[str]:
+    texts = [_text(hit) for hit in hits]
+    shown = fitted([text for text, _note in texts])
+    return [f"{text}{note}" for text, (_whole, note) in zip(shown, texts, strict=True)]
+
+
+def _text(hit: GroundingHit) -> tuple[str, str]:
+    if hit.licence is not None and hit.licence.licensed:
+        body = hit.body + TRUNCATION_MARKER if hit.body_truncated else hit.body
+        anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id)
+        shown = licensed_body(body, hit.licence, anchor=anchor)
+        return (quote(shown) if REFERENCE_RE.search(shown) else shown), ""
+    body = hit.body[hit.repeated_head :].strip("\n") or hit.body.strip("\n")
+    body, lettered = without_lettering(body) if hit.content_type in _PLAIN_CONTENT_TYPES else (body, False)
+    goes_on = LAW_GOES_ON_NOTE if hit.shelf == Shelf.BASE and not hit.document_id else GOES_ON_NOTE
+    notes = [*([LETTERING_NOTE] if lettered else []), *([goes_on] if hit.body_truncated else [])]
+    return (quote(body) if body.strip() else NO_TEXT_NOTE), "".join(f"\n{note}" for note in notes)
+
+
+def _place(hit: GroundingHit, *, listed: bool = False) -> list[str]:
+    parts: list[str] = []
+    if hit.clause:
+        clause = one_line(hit.clause)
+        parts.append(clause if _PLACE_RE.fullmatch(clause) else named(clause))
+    if hit.page is not None:
+        spans = hit.page_end is not None and hit.page_end > hit.page
+        parts.append(f"pp.{hit.page}–{hit.page_end}" if spans else f"p.{hit.page}")
+    if hit.shelf == Shelf.BASE and hit.revision is not None and hit.revision.date:
+        parts.append(f"version of {one_line(hit.revision.date)}")
+    if hit.content_type not in _PLAIN_CONTENT_TYPES:
+        parts.append(_word(hit.content_type))
+    regions = hit.regions[:MAX_RENDERED_REGIONS]
+    if listed:
+        parts.extend(dict.fromkeys(named(region.label) for region in regions if region.label))
+    else:
+        parts.extend(_region(region) for region in regions)
+    return parts or ["whole text"]
+
+
+def _region(region: SourceRegion) -> str:
+    x0, y0, x1, y1 = region.box
+    numbers = ", ".join(f"{value:.3f}".rstrip("0").rstrip(".") for value in (x0, y0, x1 - x0, y1 - y0))
+    return f"region [{numbers}]" + (f" {named(region.label)}" if region.label else "")
+
+
+def _word(value: str) -> str:
+    return value if _SLUG_RE.fullmatch(value) else named(value)
+
+
+def _edition(hit: GroundingHit) -> tuple[str, str | None]:
+    note, site = without_site(one_line(hit.status_note or ""))
+    label, colon, rest = note.partition(": ")
+    return (rest if colon and one_line(hit.display_title).endswith(label) else note), site
+
+
+def _inline(edition: str) -> bool:
+    return len(edition) <= MAX_INLINE_NOTE_CHARS and ": " not in edition
+
+
+def _document_line(hit: GroundingHit) -> str:
+    name = f"document {hit.document_id} " if hit.document_id else "document "
+    return ", ".join([f"{name}{named(hit.display_title)}", *_facts(hit)])
+
+
+def _facts(hit: GroundingHit) -> Iterator[str]:
+    from agent.knowledge.restricted_collections import is_restricted_collection
+
+    edition, _site = _edition(hit)
+    if edition and _inline(edition):
+        yield edition
+    if hit.shelf == Shelf.BASE:
+        if not edition and hit.document_id:
+            yield UNMARKED_EDITION_NOTE
+        if hit.document_id is None and hit.file_name not in (hit.display_title, hit.citation_key):
+            yield f"file {named(hit.file_name, None)}"
+        return
+    yield from _filed(hit)
+    if hit.doc_class and hit.doc_class != _UNSORTED_CLASS:
+        yield _word(hit.doc_class)
+    if hit.source_format:
+        yield "mail" if hit.source_format == MAIL_SOURCE_FORMAT else _word(hit.source_format)
+    if hit.version is not None and hit.version.number is not None:
+        yield f"version {hit.version.number}"
+    if hit.project is not None:
+        state = f", {one_line(hit.project.federal_state_note)}" if hit.project.federal_state_note else ""
+        yield f"project {hit.project.id} {named(hit.project.name)} ({_word(hit.project.status)}{state})"
+    if is_restricted_collection(hit.collection):
+        yield f"collection {hit.collection}"
+
+
+def _filed(hit: GroundingHit) -> Iterator[str]:
+    if hit.path:
+        yield f"path {named(hit.path, None)}"
+        return
+    if hit.shelf in _SHELF_WORDS:
+        yield _SHELF_WORDS[hit.shelf]
+    if hit.file_name != hit.display_title:
+        yield f"file {named(hit.file_name, None)}"
+    if hit.folder_path:
+        yield f"folder {named(hit.folder_path, None)}"
+
+
+def _long_notes(hit: GroundingHit) -> Iterator[str]:
+    edition, _site = _edition(hit)
+    if edition and not _inline(edition):
+        yield edition
+    if licence := licence_line(hit.licence):
+        yield f"Licence: {licence}"
+    if hit.provenance is not None:
+        yield f"Written by the agent: {named(provenance_label(hit.provenance))}, {AGENT_DOCUMENT_NOTE}"

@@ -9,7 +9,6 @@ from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
@@ -97,6 +96,13 @@ class _Store:
         )
 
 
+@pytest.fixture(autouse=True)
+def _capturing():
+    token = begin_grounding_capture()
+    yield
+    end_grounding_capture(token)
+
+
 @pytest.fixture
 def corpus(monkeypatch):
 
@@ -149,7 +155,9 @@ async def _search(query: str = FAMILY_QUERY, **kwargs) -> str:
 
 
 def _citations(out: str) -> list[str]:
-    return [passage.citation_key for passage in printed_passages(out)]
+    block = get_grounding_block(out)
+    assert block is not None
+    return [hit.citation_key for hit in block.hits]
 
 
 class TestTheFamilyIsTheAnswer:
@@ -179,7 +187,7 @@ class TestTheFamilyIsTheAnswer:
         out = await _search("OIB 2")
 
         assert _citations(out)[:4] == [f"{released[number]}, p.2" for number in ("2", "2.1", "2.2", "2.3")]
-        assert "OIB-Richtlinie 2: 4 parts in the corpus (2, 2.1, 2.2, 2.3)" in out
+        assert "OIB-Richtlinie 2: 4 parts (2, 2.1, 2.2, 2.3)" in out
 
     async def test_every_edition_of_a_part_is_listed_newest_first(self, corpus):
         editions = {
@@ -207,7 +215,7 @@ class TestTheFamilyIsTheAnswer:
                 "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
             )
         ]
-        assert "2 parts in the corpus (2, 2.1), 4 editions in all" in out
+        assert "2 parts (2, 2.1), 4 editions in all" in out
 
     async def test_a_member_hit_is_its_scope_passage(self, corpus):
         corpus(MEMBERS)
@@ -215,32 +223,32 @@ class TestTheFamilyIsTheAnswer:
         out = await _search()
 
         assert "Teil 2.2 gilt für …" in out
-        assert "] Punkt 0 · " in out
+        assert "\n[1] 0, p.2\n" in out
 
     async def test_the_preamble_names_the_family_and_counts_its_parts(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
 
-        assert "OIB-Richtlinie 2: 4 parts in the corpus (2, 2.1, 2.2, 2.3)." in out
-        assert "Results 1 to 4 are the Geltungsbereich of these parts" in out
+        assert "OIB-Richtlinie 2: 4 parts (2, 2.1, 2.2, 2.3)." in out
+        assert "[1] to [4] are what they apply to" in out
 
     async def test_the_preamble_says_the_parts_are_open(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
 
-        assert "These parts are therefore open at the level a read of one document opens it at" in out
-        assert "deeper goes only a single Punkt from a Gliederung" in out
+        assert "the contents of each part stand at the end" in out
+        assert 'One clause: call-operation {"name":"passage-read"' in out
 
     async def test_a_part_the_corpus_lacks_is_never_claimed(self, corpus):
         corpus({"2": MEMBERS["2"], "2.1": MEMBERS["2.1"]})
 
         out = await _search()
 
-        assert "OIB-Richtlinie 2: 2 parts in the corpus (2, 2.1)." in out
+        assert "OIB-Richtlinie 2: 2 parts (2, 2.1)." in out
         assert _citations(out)[:2] == [f"{MEMBERS['2']}, p.2", f"{MEMBERS['2.1']}, p.2"]
-        assert "## Gliederung OIB-Richtlinie 2.3" not in out
+        assert 'Contents of "OIB-Richtlinie 2.3' not in out
 
     async def test_a_member_the_store_cannot_read_drops_out(self, corpus):
         store = corpus(MEMBERS)
@@ -248,7 +256,7 @@ class TestTheFamilyIsTheAnswer:
 
         out = await _search()
 
-        assert "OIB-Richtlinie 2: 3 parts in the corpus (2, 2.1, 2.3)." in out
+        assert "OIB-Richtlinie 2: 3 parts (2, 2.1, 2.3)." in out
         assert MEMBERS["2.2"] not in out
 
 
@@ -299,7 +307,7 @@ class TestWhereMembershipComesFrom:
         finally:
             set_norm_families(None)
 
-        assert "OIB-Richtlinie 2: 4 parts in the corpus (2, 2.1, 2.2, 2.3)." in out
+        assert "OIB-Richtlinie 2: 4 parts (2, 2.1, 2.2, 2.3)." in out
         assert len([call for call in store.calls if _outline_file(call["filters"])]) == 4
 
 
@@ -309,46 +317,40 @@ class TestTheOneTrailer:
 
         out = await _search()
 
-        assert out.count("## Gliederung ") == 4
-        assert "## Gliederung OIB-Richtlinie 2.3, Ausgabe Mai 2023" in out
+        assert out.count("\nContents of ") == 4
+        assert '\nContents of "OIB-Richtlinie 2.3, Ausgabe Mai 2023":\n' in out
 
     async def test_the_instruction_is_stated_once(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
 
-        assert out.count(rp._OUTLINE_INSTRUCTION) == 1
+        assert out.count(rp._OUTLINE_NOTE) == 1
 
     async def test_the_index_lists_chapters_and_not_sub_clauses(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
-        index = out.split("## Gliederung ", 1)[1]
+        index = out.split("\nContents of ", 1)[1]
 
-        assert "- Punkt 2: Anforderungen (p. 4)" in index
-        assert "Punkt 2.1: Abstände" not in index
+        assert "\n> 2 Anforderungen, p.4\n" in index
+        assert "2.1 Abstände" not in index
 
     async def test_the_trailer_follows_the_passages(self, corpus):
         corpus(MEMBERS)
 
         out = await _search()
 
-        assert out.rindex("\n### [") < out.index("## Gliederung ")
+        assert out.rindex("\n[6] ") < out.index("\nContents of ")
 
 
 class TestTheBlockIsStillOneRecordSet:
-    @pytest.fixture
-    def capturing(self):
-        token = begin_grounding_capture()
-        yield
-        end_grounding_capture(token)
-
-    async def test_the_whole_block_is_found_by_its_own_bytes(self, corpus, capturing):
+    async def test_the_whole_block_is_found_by_its_own_bytes(self, corpus):
         corpus(MEMBERS)
 
         assert get_grounding_block(await _search()) is not None
 
-    async def test_the_lane_fan_out_carries_every_member(self, corpus, capturing):
+    async def test_the_lane_fan_out_carries_every_member(self, corpus):
         corpus(MEMBERS)
 
         (lane,) = get_grounding_block(await _search()).lanes
@@ -356,7 +358,7 @@ class TestTheBlockIsStillOneRecordSet:
         assert [source.name for source in lane.sources][:4] == list(MEMBERS.values())
         assert [source.detail for source in lane.sources][:4] == ["Pkt. 0 p.2"] * 4
 
-    async def test_a_clause_addressed_hit_is_listed_by_its_clause(self, corpus, capturing):
+    async def test_a_clause_addressed_hit_is_listed_by_its_clause(self, corpus):
         corpus(MEMBERS)
 
         details = [source.detail for source in get_grounding_block(await _search()).lanes[0].sources]
@@ -370,8 +372,8 @@ class TestTheOrdinarySearchIsUntouched:
 
         out = await _search(TOPIC_QUERY)
 
-        assert "im Bestand" not in out
-        assert "## Gliederung" not in out
+        assert "what they apply to" not in out
+        assert "Contents of" not in out
         assert _citations(out) == [f"{MEMBERS['2']}, p.12", f"{MEMBERS['2.3']}, p.5"]
         assert [call for call in store.calls if _outline_file(call["filters"])] == []
 
@@ -380,7 +382,7 @@ class TestTheOrdinarySearchIsUntouched:
 
         out = await _search(FAMILY_QUERY, file_name=MEMBERS["2"])
 
-        assert "im Bestand" not in out
+        assert "what they apply to" not in out
         assert [call for call in store.calls if _outline_file(call["filters"])] == []
 
     async def test_a_folder_scoped_search_is_too(self, corpus):
@@ -397,14 +399,14 @@ class TestTheOrdinarySearchIsUntouched:
         out = await _search()
 
         assert out.startswith("Knowledge retrieval failed:")
-        assert "im Bestand" not in out
+        assert "what they apply to" not in out
 
     async def test_a_corpus_without_the_family_answers_as_it_always_did(self, corpus):
         store = corpus({"3": "oib-rl_3_ausgabe_mai_2023.pdf"})
 
         out = await _search()
 
-        assert "im Bestand" not in out
+        assert "what they apply to" not in out
         assert [call for call in store.calls if _outline_file(call["filters"])] == []
 
 
@@ -423,8 +425,8 @@ class TestAnOverviewThatFailsSaysSo:
         out = await _search()
 
         assert _citations(out) == [f"{MEMBERS['2']}, p.12", f"{MEMBERS['2.3']}, p.5"]
-        assert "im Bestand" not in out
-        assert "## Gliederung" not in out
+        assert "what they apply to" not in out
+        assert "Contents of" not in out
 
     async def test_the_notice_says_the_overview_was_lost(self, corpus, monkeypatch):
         corpus(MEMBERS)
@@ -440,7 +442,7 @@ class TestAnOverviewThatFailsSaysSo:
 
         out = await _search(TOPIC_QUERY)
 
-        assert "Hinweis:" not in out
+        assert "overview" not in out
 
     async def test_a_listed_family_with_no_readable_part_is_a_lost_overview(self, corpus):
         store = corpus(MEMBERS)
@@ -541,7 +543,7 @@ class TestAnOverviewQuestionIsNotJudged:
             out = await info.single_fn(info.input_schema(query=FAMILY_QUERY))
 
         assert calls == []
-        assert "Umformulierungen" not in out
+        assert "rewordings" not in out
         assert span["requery_skipped"] == "family"
         assert span["requery_fired"] is False
 
@@ -609,8 +611,8 @@ class TestEveryHeadingOfEveryEditionIsListed:
 
         out = await _search("OIB 2")
 
-        assert out.count("- Punkt 12: Titel 12") == 8
-        assert "more Punkte not listed" not in out
+        assert out.count("\n> 12 Titel 12, p.4\n") == 8
+        assert "more clauses not listed" not in out
         assert "— Vorschau" not in out
 
 

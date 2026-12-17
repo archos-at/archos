@@ -30,17 +30,17 @@ class TestTheLines:
     def test_a_folder_line_names_the_path_the_abstract_and_the_way_in(self):
         text = render_folder_hits([HIT], "Grundriss EG")
 
-        assert "Folder: Einreichung/Pläne — Einreichpläne Index C, Grundrisse und Schnitte." in text
-        assert 'list Einreichung/Pläne or search inside it ("Grundriss EG")' in text
+        assert '\nfolder "Einreichung/Pläne"\n> Einreichpläne Index C, Grundrisse und Schnitte.\n' in text
+        assert '"query":"Grundriss EG","folder":"Einreichung/Pläne"' in text
         assert "not a source" in text
 
     def test_a_stale_card_says_so_and_a_long_abstract_is_cut(self):
         hit = FolderHit(PROJECT, "A", "x" * 400, "stale", 0.5)
 
-        line = render_folder_hits([hit]).splitlines()[1]
+        [_head, name, abstract, *_rest] = render_folder_hits([hit]).splitlines()
 
-        assert line.endswith("… (card may be out of date)")
-        assert len(line) < 330
+        assert name == 'folder "A" (card may be out of date)'
+        assert abstract.startswith("> xxx") and abstract.endswith("…") and len(abstract) < 330
 
     def test_no_hits_no_lines(self):
         assert render_folder_hits([]) == ""
@@ -125,8 +125,8 @@ class TestThroughTheTool:
         finally:
             end_grounding_capture(token)
 
-        assert "Folder: Einreichung/Pläne — " in out
-        assert out.index("`Grundriss_EG.pdf, p.1`") < out.index("Folder: Einreichung/Pläne")
+        assert '\nfolder "Einreichung/Pläne"\n' in out
+        assert out.index("\n[1] p.1\n") < out.index('\nfolder "Einreichung/Pläne"\n')
         assert block is not None
         assert [hit.file_name for hit in block.hits] == ["Grundriss_EG.pdf"]
 
@@ -141,7 +141,7 @@ class TestThroughTheTool:
         out = await _search(query="Grundriss EG", file_name="Grundriss_EG.pdf")
 
         assert channel == []
-        assert "Folder:" not in out
+        assert '\nfolder "' not in out
 
     async def test_off_without_the_organizations_flag(self, channel, monkeypatch):
         from agent.knowledge.folder_cards import gate
@@ -152,7 +152,7 @@ class TestThroughTheTool:
         out = await _search(query="Grundriss EG")
 
         assert channel == []
-        assert "Folder:" not in out
+        assert '\nfolder "' not in out
 
     async def test_a_store_that_fails_costs_the_lines_not_the_search(self, channel, monkeypatch):
         def broken(*_args):
@@ -162,12 +162,12 @@ class TestThroughTheTool:
 
         out = await _search(query="Grundriss EG")
 
-        assert "`Grundriss_EG.pdf, p.1`" in out
-        assert "Folder:" not in out
+        assert 'document "Grundriss_EG.pdf"' in out
+        assert '\nfolder "' not in out
 
     async def test_an_empty_search_still_points_at_the_folder(self, channel, monkeypatch):
         monkeypatch.setattr(register_module, "_get_retriever", lambda config: _Retriever([]))
 
         out = await _search(query="Grundriss EG")
 
-        assert "Folder: Einreichung/Pläne" in out
+        assert '\nfolder "Einreichung/Pläne"\n' in out

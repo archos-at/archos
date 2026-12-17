@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common.quoted_lines import one_line
 from agent.common.source_kinds import canonical_shelf_value
 from knowledge_layer.chunk_positions import OwnText
 from knowledge_layer.chunk_positions import own_matches
@@ -58,7 +59,7 @@ class FileMatches:
 
     @property
     def shown(self) -> str:
-        return self.label or self.file_name
+        return one_line(self.label or self.file_name)
 
     def note_strings(self, found: Sequence[str], page: int | None) -> None:
         for text in found:
@@ -92,7 +93,7 @@ def label_namesakes(groups: Sequence[FileMatches]) -> None:
         group.label = (
             citation_form(folder, group.file_name)
             if folder is not None
-            else f"{group.file_name} (Document-ID: {group.document_id})"
+            else f"{group.file_name} (id {group.document_id})"
         )
 
 

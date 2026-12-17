@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.vector_store import ChunkRecord
@@ -258,7 +259,7 @@ async def test_the_family_overview_reads_every_member_without_embedding(corpus, 
 
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
-    pages = [int(number) for number in re.findall(r"^### \[\d+\] .*, p\.(\d+)`$", out, re.MULTILINE)]
+    pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
     assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
 
 
@@ -348,7 +349,7 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _documents)
 
     first = await _read(document=file_name, pages="1", conclusion="x")
-    cursor = re.search(r'cursor="([^"]+)"', first).group(1)
+    cursor = re.search(r'"cursor":"([^"]+)"', first).group(1)
     rest = await _read(document=file_name, cursor=cursor, conclusion="x")
 
     assert _sections_read(first) == ["vier", "Tabelle"]

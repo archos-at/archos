@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+from oib_retrieval.binding_rule import questions as labelled
+from oib_retrieval.binding_rule import release
+from oib_retrieval.binding_rule import runner
+
+ON = date(2026, 12, 17)
+SITES = ("AT-6", "AT-9")
+ROLE_OF_KIND = {"rule": "binding", "notes": "interpretation", "reason": "interpretation", "definition": "information"}
+
+
+@pytest.fixture(scope="module")
+def fixture() -> dict:
+    return labelled.load()
+
+
+@pytest.fixture(scope="module")
+def asked(fixture) -> list[labelled.Question]:
+    return labelled.questions(fixture)
+
+
+def test_every_question_is_asked_at_both_sites_except_a_named_other_edition(fixture):
+    ids = [raw["id"] for raw in fixture["questions"]]
+    assert len(ids) == len(set(ids))
+    for raw in fixture["questions"]:
+        assert raw["kind"] in labelled.KINDS
+        if raw["kind"] != "other_edition":
+            assert sorted(raw["answers"]) == list(SITES), raw["id"]
+
+
+@pytest.mark.parametrize("kind", sorted(ROLE_OF_KIND))
+def test_each_answer_is_an_edition_in_the_role_its_kind_asks_for(asked, kind):
+    roles = {site: release.edition_roles(site, ON) for site in SITES}
+    for question in (question for question in asked if question.kind == kind):
+        editions = {answer.split("#", 1)[0] for answer in question.answers}
+        assert {roles[question.site].get(edition) for edition in editions} == {ROLE_OF_KIND[kind]}, question.id
+
+
+def test_a_named_other_edition_does_not_bind_where_it_is_asked(asked):
+    for question in (question for question in asked if question.kind == "other_edition"):
+        for answer in question.answers:
+            assert answer.split("#", 1)[0] not in release.binding_editions(question.site, ON)
+
+
+def test_a_project_answer_is_a_passage_of_the_invented_documents(fixture, asked):
+    held = {passage.key for passage in labelled.project_passages(fixture)}
+    for question in (question for question in asked if question.kind == "project"):
+        assert question.answers <= held, question.id
+
+
+def test_the_site_context_binds_what_the_release_binds():
+    context = release.site_context("AT-6", ON)
+    bound = {use.edition_id for use in context.uses if use.role == "binding"}
+    assert bound == {f"edition:{key}" for key in release.binding_editions("AT-6", ON)}
+    assert "edition:oib-rl-2-2019" in bound
+    assert "edition:oib-rl-2-2023" not in bound
+
+
+def test_every_released_text_has_an_edition_and_a_document_class():
+    texts = release.law_texts()
+    assert texts
+    assert all(text.edition and text.doc_class for text in texts)
+
+
+def test_the_summary_counts_ranks_the_way_the_table_reads():
+    rows = [
+        {"kind": "rule", "rank": 1, "pool_rank": 4},
+        {"kind": "rule", "rank": 5, "pool_rank": 9},
+        {"kind": "rule", "rank": None, "pool_rank": None},
+    ]
+    numbers = runner.summary(rows)
+    assert numbers["hit@3"] == pytest.approx(1 / 3)
+    assert numbers["hit@6"] == pytest.approx(2 / 3)
+    assert numbers["mrr"] == pytest.approx((1 + 1 / 5) / 3)
+    assert numbers["in_pool"] == pytest.approx(2 / 3)
+    assert "| rule | 3 |" in runner.render(rows)
+
+
+def test_the_first_rank_is_one_based_and_none_when_absent():
+    assert labelled.first_rank(["a", "b"], frozenset({"b"})) == 2
+    assert labelled.first_rank(["a"], frozenset({"c"})) is None

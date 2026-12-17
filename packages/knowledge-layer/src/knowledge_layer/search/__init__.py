@@ -3,7 +3,9 @@ from __future__ import annotations
 from agent.lazy_exports import lazy_exports
 
 _LAZY: dict[str, str] = {
+    "binding_editions_first": ".binding_edition",
     "binds_here": ".binding_edition",
+    "site_editions": ".binding_edition",
     "PASSAGE_MAX_CHARS": ".grounding_hits",
     "trace_lanes_for_chunks": ".trace_lanes",
     "MIN_DEBRIS_SHARE": ".chunk_noise",
@@ -127,6 +129,7 @@ __all__ = [
     "apply_agent_filters",
     "apply_diversity_cap",
     "base_collection_filters",
+    "binding_editions_first",
     "binds_here",
     "bm25_text",
     "citation_key_for_span",
@@ -171,6 +174,7 @@ __all__ = [
     "scores_decisively_strong",
     "selective_terms",
     "should_skip_judge",
+    "site_editions",
     "text_quality",
     "trace_lanes_for_chunks",
     "trace_lanes_for_hits",

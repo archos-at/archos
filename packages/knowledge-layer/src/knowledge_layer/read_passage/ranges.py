@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import one_line
 from knowledge_layer.chunk_positions import body
 from knowledge_layer.chunk_positions import repeated_head
 from knowledge_layer.chunk_positions import split_prefix
@@ -152,9 +155,8 @@ def _range_trailer(document: str, kept: Sequence[Any], first: int, last: int | N
     if cursor is not None:
         asked = "" if last is None else f" of the requested {_page_range_text(first, last)}"
         return (
-            f"Read pages {_page_range_text(first, max(first, upto))}{asked}; the rest follows. Continue: "
-            f"read_passage(document={json.dumps(document, ensure_ascii=False)}, cursor={json.dumps(cursor)}), "
-            "or ask for several ranges in one round."
+            f"Read pages {_page_range_text(first, max(first, upto))}{asked}; the rest follows.\n"
+            f"More: {door_call(PASSAGE_READ, document=document, cursor=cursor)}"
         )
     wanted = range(first, (last if last is not None else upto) + 1)
     covered = {page for start, end in spans for page in range(start, end + 1)}
@@ -179,13 +181,13 @@ def _passage_filters(target: PassageTarget, clause: str | None, page: int | None
 
 
 def _locus_label(document: str, clause: str | None, page: int | None, pages: tuple[int, int] | None = None) -> str:
-    parts = [document]
+    parts = [named(document)]
     if clause:
-        parts.append(f"Pkt. {clause}")
+        parts.append(f"clause {one_line(clause)}")
     if page is not None:
-        parts.append(f"S. {page}")
+        parts.append(f"p.{page}")
     if pages is not None:
-        parts.append(f"S. {_page_range_text(*pages)}")
+        parts.append(f"{'p.' if pages[0] == pages[1] else 'pp.'}{_page_range_text(*pages)}")
     return ", ".join(parts)
 
 

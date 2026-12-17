@@ -308,11 +308,11 @@ class TestExactSearch:
             )
         )
         text = await _exact(query="BA-03")
-        assert "`Schnitt_A-A.pdf, p.4`" in text
-        assert '## Matches for "BA-03"' in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "] p.4\n" in text
+        assert '\nMatches for "BA-03"' in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 2×, p. 4" in text
         assert "- Leitfaden_Buero.pdf (Bürobibliothek): 1×, p. 9" in text
-        table = text[text.index("## Matches") :]
+        table = text[text.index("\nMatches for") :]
         assert table.index("Schnitt_A-A.pdf") < table.index("oib-rl_2.pdf")
         assert {call["collection"] for call in store.calls} == {"proj_1", "archiv_1", "base_corpus"}
 

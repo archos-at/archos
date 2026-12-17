@@ -115,4 +115,4 @@ async def test_the_path_an_eviction_names_reads_back_in_parts_from_the_chats_own
     evicted, read = [message for message in turn.messages if isinstance(message, ToolMessage)]
     assert f"at this path: {named}" in evicted.content
     assert read.status != "error", read.content
-    assert "## OIB-Richtlinie 4\n" in read.content
+    assert 'document "OIB-Richtlinie 4"' in read.content
