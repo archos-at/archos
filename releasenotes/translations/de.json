@@ -904,6 +904,10 @@
     "de": "Eine Folgefrage baut jetzt auf der vorherigen Frage und Antwort auf – auch nach einer Antwort, bei der lange Passagen gelesen wurden, sowohl im Chat als auch, wenn ein anderer Agent Piloti fragt."
   },
   {
+    "en": "A guideline now opens by the title people write, such as OIB-Richtlinie 2 „Brandschutz“, with or without the edition. Without an edition ARCHOS reads the one binding in your project, or lists the editions if none is.",
+    "de": "Richtlinien lassen sich jetzt über den eingegebenen Titel öffnen, z. B. OIB-Richtlinie 2 „Brandschutz“, mit oder ohne Ausgabe. Ohne Ausgabe verwendet ARCHOS die in Ihrem Projekt verbindliche Ausgabe oder listet die verfügbaren Ausgaben auf, wenn keine verbindlich ist."
+  },
+  {
     "en": "A guideline the platform holds as a released edition is now cited by its name and edition, such as „OIB-Richtlinie 6, Ausgabe März 2015“, with the body that issues it as publisher, instead of by its file name with the federal legal database as its source. This holds wherever the records of the site state its coverage.",
     "de": "Eine Richtlinie, die auf der Plattform als veröffentlichte Ausgabe hinterlegt ist, wird nun mit ihrem Namen und ihrer Ausgabe zitiert, etwa als „OIB-Richtlinie 6, Ausgabe März 2015“, wobei die herausgebende Stelle als Herausgeber angegeben wird, statt mit ihrem Dateinamen und der Bundesrechtsdatenbank als Quelle. Dies gilt überall dort, wo die Datensätze der Website ihren Geltungsbereich ausweisen."
   },
@@ -2024,6 +2028,10 @@
     "de": "Ein mit Ihrem Konto verbundener Agent kann jetzt die Ordner Ihrer eigenen Ablage („Meine Ablage“) verwalten: auflisten, erstellen, umbenennen, verschieben und in den Papierkorb legen sowie den Papierkorb anzeigen, Ordner wiederherstellen oder den Papierkorb leeren. ARCHOS listet sie in einem Ihrer Chats ohne Projekt auf, den nur Sie lesen können. Kein Agent greift jemals auf die Ablage einer anderen Person zu."
   },
   {
+    "en": "An agent that asks ARCHOS a question now receives how confident the answer is and why, and a cited law links to its public page. Before, the confidence was always missing.",
+    "de": "Ein Agent, der ARCHOS eine Frage stellt, erhält jetzt eine Einschätzung, wie sicher die Antwort ist, und eine Begründung; zitierte Gesetze verlinken auf ihre öffentliche Seite. Bisher fehlte die Einschätzung immer."
+  },
+  {
     "en": "An agent that lists a project's members now gets the people who hold a role, with the id it needs to remove one, and long memory lists come in pages.",
     "de": "Ein Agent, der die Mitglieder eines Projekts auflistet, erhält jetzt Personen mit einer Rolle samt der zum Entfernen benötigten ID; lange Listen aus dem Langzeitgedächtnis werden seitenweise ausgegeben."
   },
@@ -2632,6 +2640,10 @@
     "de": "Bitten Sie {productName} im Chat, das Erscheinungsbild Ihres Büros einzurichten, oder öffnen Sie Einstellungen › Erscheinungsbild: Wählen Sie Ihr Logo, eine Akzentfarbe und Textfarben aus, sehen Sie sich während der Auswahl eine Seite in diesem Erscheinungsbild an und erhalten Sie Beispieldateien für PDF, Word, Excel und PowerPoint. Wenn {productName} eine Änderung vorschlägt, zeigt der Chat das Erscheinungsbild selbst und die Änderungen, die Sie mit einem Klick übernehmen."
   },
   {
+    "en": "Asked about building law without a project, ARCHOS no longer calls an edition binding for \"this project\". It now names the Land the law was read for and says that no project site is stated.",
+    "de": "Wird Baurecht ohne Projekt abgefragt, bezeichnet ARCHOS eine Ausgabe nicht mehr als verbindlich für „dieses Projekt“. Stattdessen nennt es das Bundesland, für das das Baurecht abgefragt wurde, und weist darauf hin, dass kein Projektstandort angegeben ist."
+  },
+  {
     "en": "Asked for an Excalidraw diagram or a sketch, Piloti now draws it, and you can open the drawing as a sketch to rework it, instead of being told it cannot. Asked about itself, such as whether it works inside your own assistant, Piloti now answers instead of searching your files.",
     "de": "Wenn Sie Piloti um ein Excalidraw-Diagramm oder eine Skizze bitten, erstellt es diese jetzt. Sie können die Zeichnung als Skizze öffnen und weiterbearbeiten, statt die Meldung zu erhalten, dass dies nicht möglich ist. Fragen Sie Piloti nach sich selbst, etwa ob es in Ihrem eigenen Assistenten funktioniert, antwortet es jetzt, statt Ihre Dateien zu durchsuchen."
   },
@@ -2658,6 +2670,10 @@
   {
     "en": "Asked which edition of an OIB guideline applies in a federal state, ARCHOS now gives the same answer everywhere: in the legal lookup, in the edition-by-date question and in the project's legal basis. It comes from the editions the law makes binding per state, not from a search.",
     "de": "Wenn Sie fragen, welche Ausgabe einer OIB-Richtlinie in einem Bundesland gilt, gibt ARCHOS jetzt überall dieselbe Antwort: in der Gesetzessuche, bei der Frage nach der Ausgabe zu einem bestimmten Datum und bei der Rechtsgrundlage des Projekts. Grundlage sind die Ausgaben, die das Gesetz je Bundesland verbindlich macht, nicht eine Suche."
+  },
+  {
+    "en": "Asked which edition of an OIB guideline is in force in a Land, ARCHOS now also names the law that makes it binding, its paragraph and the date since, and gives that law as a source you can cite.",
+    "de": "Wenn Sie fragen, welche Ausgabe einer OIB-Richtlinie in einem Bundesland gilt, nennt ARCHOS jetzt auch das Gesetz, das sie verbindlich macht, den zugehörigen Paragraphen und das Datum, ab dem es gilt, und gibt das Gesetz als zitierfähige Quelle an."
   },
   {
     "en": "Asking Piloti about a file from Dateien no longer blinks: the file stays on screen while the chat loads beside it.",
