@@ -6,3 +6,8 @@ improvements:
     ARCHOS now checks its answer against every row it read in a project, also when the list holds
     comments it wrote itself. Before, one such comment in a long list left the whole list out of
     the check.
+fixes:
+  - >
+    A page or a measurement from a folder with restricted access now counts as a use of that
+    folder in the conversation, as a found passage already did. If the folder may not be used
+    there, ARCHOS no longer reads the result.

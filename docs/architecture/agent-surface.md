@@ -1839,8 +1839,8 @@ what the read did, whoever calls: `reads` (the files or model
 read), `measurements` (each value with provenance, tolerance, method and elements),
 `read` (its outcome, the document, page and measured shape), `counts` (the places a
 count found) and `data` (the engine's whole answer as JSON). A signed turn also gets
-`collections` (the collections read, so a restricted folder's read is accounted to the
-turn) and `spans` (how the search ran, for its trace). The backend
+`collections` (the collections read: our agent's client admits a restricted folder's read
+by them, before the model sees the answer, and withholds it otherwise) and `spans` (how the search ran, for its trace). The backend
 endpoint records them while the engine runs (`agent/tools/door_records.py`); our
 agent's client replays them into the turn: the activity row, the sources step, the
 measurement sources, the count rings and the data `execute` reads. A look (`document-look`, `countsLooks`) is counted by the door for the call's

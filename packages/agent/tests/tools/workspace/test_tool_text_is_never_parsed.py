@@ -26,6 +26,7 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
 from agent.common.source_kinds import Shelf
 from agent.common.turn_status import step_scope
+from agent.knowledge.restricted_use import WITHHELD_NOTICE
 from agent.tools.bim.measurement_sources import MeasuredElement
 from agent.tools.bim.measurement_sources import MeasurementSource
 from agent.tools.documents import draft_store
@@ -319,3 +320,25 @@ async def test_a_withheld_answer_leaves_a_script_neither_its_data_nor_its_propos
 
     assert answer == {"ok": True, "value": {"text": "withheld", "data": None}}
     assert tools.proposed() == []
+
+
+async def test_a_restricted_passage_is_withheld_by_its_record_when_the_text_names_no_collection(door) -> None:
+    records = {"sources": door_sources([FOUND]), "collections": ["proj_haus_r0123456789ab"]}
+    door["knowledge-search"] = _answer("x", records)
+    asked = {"name": "knowledge-search", "input": {"query": "Fluchtweg"}}
+
+    turn = await run_deep_turn(
+        [tool_call("call_operation", asked), AIMessage("Dazu fand ich nichts.")], [CALL_OPERATION]
+    )
+    nested: list[Any] = []
+
+    async def scripted(code: str) -> str:
+        nested.append(await CodeTools({"call_operation": CALL_OPERATION}, "conv-1").call("call_operation", asked))
+        return "done"
+
+    execute = StructuredTool.from_function(coroutine=scripted, name="execute", description="Runs code.")
+    script = await run_deep_turn([tool_call("execute", {"code": "1"}), AIMessage("Dazu fand ich nichts.")], [execute])
+
+    assert WITHHELD_NOTICE in [message.content for message in turn.messages]
+    assert turn.registry.all_sources() == [] and script.registry.all_sources() == []
+    assert nested == [{"ok": True, "value": {"text": WITHHELD_NOTICE, "data": None}}]

@@ -40,6 +40,7 @@ class ToolFacts:
     data_path: str | None = None
     elements: list[str] = field(default_factory=list)
     measured: bool = False
+    collections: list[str] = field(default_factory=list)
 
 
 _collected: ContextVar[ToolFacts | None] = ContextVar("tool_facts", default=None)

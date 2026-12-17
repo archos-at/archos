@@ -12,7 +12,6 @@ from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 from agent.common.stored_file import DOCUMENT_FILE_PATH
 from agent.common.tool_facts import collecting_facts
-from agent.knowledge import restricted_use
 from agent.tools.drawings import register
 from agent.tools.drawings import source
 from agent.tools.drawings.register import DxfMeasureInput
@@ -67,24 +66,16 @@ async def test_the_lookup_echoes_the_turns_envelope_and_names_the_collection(sto
 
 
 async def test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         await _run(operation="overview")
-    finally:
-        restricted_use._call_reads.reset(token)
-    assert reads == {COLLECTION}
+    assert facts.collections == [COLLECTION]
 
 
 async def test_a_refused_file_reports_nothing_and_reads_no_bytes(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         text = await _run(operation="overview", document="foreign.dxf")
-    finally:
-        restricted_use._call_reads.reset(token)
     assert text == "'foreign.dxf' is not a file this conversation may read."
-    assert reads == set()
+    assert facts.collections == []
     assert store.reads == 0
 
 

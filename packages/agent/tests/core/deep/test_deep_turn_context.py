@@ -13,8 +13,9 @@ from langchain_core.tools import tool
 from agent.common import LLMProvider
 from agent.common import turn_status
 from agent.common.model_vision import current_chat_model
-from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
-from agent.knowledge.restricted_use import _call_reads
+from agent.core.deep.middleware.grounding import GroundingMiddleware
+from agent.knowledge.restricted_use import WITHHELD_NOTICE
+from agent.knowledge.restricted_use import note_collections_read
 
 SEEN: list[str | None] = []
 
@@ -50,9 +51,7 @@ def execute(code: str) -> str:
 @tool(description="Search the OIB knowledge corpus.")
 def knowledge_search(query: str) -> str:
     turn_status.record_lane_hit("oib-rl_2_ausgabe_mai_2023.pdf", title="OIB-Richtlinie 2, Ausgabe Mai 2023")
-    reads = _call_reads.get()
-    if reads is not None:
-        reads.add("proj_p1_r0123456789ab")
+    note_collections_read(["proj_p1_r0123456789ab"])
     return _RESULT
 
 
@@ -84,20 +83,20 @@ class TestTheTurnModel:
 
 
 class TestWhatACallReads:
-    async def test_what_a_call_read_reaches_the_turn(self):
+    async def test_what_a_call_read_decides_whether_the_turn_may_see_it(self):
         model = ScriptedChatModel(
             script=[batch(call("knowledge_search", "c1", query="OIB 2")), AIMessage(content="Die OIB 2 [1].")]
         )
         capture = turn_status.begin_lane_capture()
         try:
-            run = await DeepRounds(model, [knowledge_search]).turn()
+            run = await DeepRounds(model, [knowledge_search], inner=[GroundingMiddleware()]).turn()
             hits = turn_status.get_lane_captures()
         finally:
             turn_status.end_lane_capture(capture)
 
         assert [hit["name"] for hit in hits] == ["oib-rl_2_ausgabe_mai_2023.pdf"]
         (message,) = [m for m in run.messages if getattr(m, "tool_call_id", None) == "c1"]
-        assert message.response_metadata[COLLECTIONS_READ_KEY] == ["proj_p1_r0123456789ab"]
+        assert message.content.startswith(WITHHELD_NOTICE) and message.artifact is None
 
 
 class TestTheTurnsSkills:

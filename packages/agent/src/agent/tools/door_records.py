@@ -21,7 +21,6 @@ from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.turn_status import record_lane_hit
-from agent.knowledge.restricted_use import collecting_collections_read
 from agent.knowledge.restricted_use import note_collections_read
 from agent.observability.retrieval_trace import RETRIEVAL_SPAN_PREFIX
 from agent.observability.retrieval_trace import emit_step_span
@@ -75,7 +74,6 @@ class _Recorded:
     rows: list[dict[str, Any]]
     data: list[ToolData]
     counted: list[dict[str, Any]]
-    collections: set[str]
     looked: list[dict[str, Any]]
     spans: list[dict[str, Any]]
     literal: list[str]
@@ -88,7 +86,7 @@ class _Recorded:
             DATA_KEY: asdict(self.data[-1]) if self.data else None,
             COUNTS_KEY: list(self.counted),
             READ_KEY: _read_of(self.rows[-1]) if self.rows else None,
-            COLLECTIONS_KEY: sorted(self.collections),
+            COLLECTIONS_KEY: sorted(self.facts.collections),
             LOOKS_KEY: list(self.looked),
             SPANS_KEY: list(self.spans),
             LITERAL_KEY: list(self.literal),
@@ -110,7 +108,6 @@ def recording_door_records() -> Iterator[_Recorded]:
             capturing_settled_rows() as rows,
             handing_tool_data_to_the_door() as data,
             counting_for_the_door() as counted,
-            collecting_collections_read() as collections,
             looking_for_the_door() as looked,
             recording_step_spans() as spans,
             recording_literal_searches() as literal,
@@ -120,7 +117,6 @@ def recording_door_records() -> Iterator[_Recorded]:
                 rows=rows,
                 data=data,
                 counted=counted,
-                collections=collections,
                 looked=looked,
                 spans=spans,
                 literal=literal,

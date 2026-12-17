@@ -38,7 +38,6 @@ from agent.core.answer_pipeline import this_turn
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.stack import BuildContext
 from agent.core.models.conversation import ConversationState
-from agent.knowledge.restricted_use import report_collections_read
 from agent.skills.runtime import bound_skills
 
 from ..head import turn_skills
@@ -165,7 +164,7 @@ class ToolGuardMiddleware(AgentMiddleware[RoundState, ChatTurnContext]):
             tool_call_scope(request.tool_call.get("id")),
             nested_calls.refusing(lambda name, args: refusal({"name": name, "args": args})),
         ):
-            result = await report_collections_read(request, handler)
+            result = await handler(request)
         return self._with_budget(request, result)
 
     def _with_budget(self, request: ToolCallRequest, result: ToolMessage | Command) -> ToolMessage | Command:

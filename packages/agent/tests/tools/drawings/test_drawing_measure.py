@@ -17,7 +17,6 @@ from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.passage_fence import CLOSE_TAG
 from agent.common.passage_fence import OPEN_TAG
 from agent.common.tool_facts import collecting_facts
-from agent.knowledge import restricted_use
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
 from agent.tools.drawings.measure_register import DrawingMeasureInput
@@ -158,26 +157,18 @@ async def test_a_measuring_operation_without_its_points_says_what_to_pass(store:
 
 
 async def test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         await _run(operation="sheet")
-    finally:
-        restricted_use._call_reads.reset(token)
 
-    assert reads == {COLLECTION}
+    assert facts.collections == [COLLECTION]
 
 
 async def test_a_refused_file_reports_nothing_and_reads_no_bytes(store: StandIn) -> None:
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         text = await _run(operation="sheet", document="foreign.pdf")
-    finally:
-        restricted_use._call_reads.reset(token)
 
     assert text == "'foreign.pdf' is not a file this conversation may read."
-    assert reads == set() and store.reads == 0
+    assert facts.collections == [] and store.reads == 0
 
 
 async def test_a_second_question_reads_no_bytes_but_still_asks_the_bff(store: StandIn) -> None:

@@ -16,6 +16,7 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
 from agent.tools.documents.draft_store import DERIVED_FROM_KEY
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import FILED_DOCUMENT_KEY
@@ -252,7 +253,6 @@ async def test_a_resolved_document_is_read_by_its_id(store, monkeypatch) -> None
 
 
 async def test_a_named_document_reports_its_collection(store, monkeypatch) -> None:
-    from agent.knowledge import restricted_use
     from agent.tools.look.resolve import Resolved
 
     async def resolve(name: str) -> Resolved:
@@ -268,14 +268,10 @@ async def test_a_named_document_reports_its_collection(store, monkeypatch) -> No
     monkeypatch.setattr(run, "read_stored_file", lambda stored, budget: b"%PDF-1.7")
     seen: list[dict] = []
     _runner(monkeypatch, _ok({}), seen)
-    reads: set[str] = set()
-    token = restricted_use._call_reads.set(reads)
-    try:
+    with collecting_facts() as facts:
         await run.execute(RUNNER, "export default () => 1", documents=["Raumbuch.pdf"])
-    finally:
-        restricted_use._call_reads.reset(token)
 
-    assert reads == {"proj_abc_restricted"}
+    assert facts.collections == ["proj_abc_restricted"]
     assert [f["path"] for f in seen[0]["files"]] == [f"{run.INPUT_DIR}Raumbuch.pdf"]
 
 

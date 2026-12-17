@@ -16,7 +16,8 @@ from agent.citations.verification import verify_citations
 from agent.common import door_operations
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
-from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import with_facts
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import admit_tool_results
 from agent.knowledge.restricted_use import bind_cross_project_turn
@@ -278,7 +279,9 @@ class TestTheSearchAnswer:
     async def test_a_restricted_passage_reaches_the_answer_once_admitted(self, door, turn) -> None:
         door.answers(SEARCH_BODY)
         result = await _lookup("search", query="Traufe")
-        message = ToolMessage(content=result, tool_call_id="c1", response_metadata={COLLECTIONS_READ_KEY: [FEES]})
+        message = ToolMessage(
+            content=result, tool_call_id="c1", artifact=with_facts(None, ToolFacts(collections=[FEES]))
+        )
 
         [admitted] = await admit_tool_results([message])
 
