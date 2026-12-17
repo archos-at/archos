@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { getCached, setCached } from '@/lib/cache'
 import { getWorkOS } from '@/lib/workos/client'
+import { workosResourceName } from '@/lib/workos/resource-name'
 import { timedWorkOSCall } from '@/lib/workos/instrumentation'
 import { authzCacheTtlMs } from './resource-check'
 import { FOLDER_PERMISSIONS } from './permissions'
@@ -137,7 +138,7 @@ export async function ensureFolderResource(
       resourceTypeSlug: FOLDER_RESOURCE_TYPE,
       externalId: folderId,
       organizationId,
-      name,
+      name: workosResourceName(name),
       parentResourceTypeSlug: 'project',
       parentResourceExternalId: projectId,
     })
