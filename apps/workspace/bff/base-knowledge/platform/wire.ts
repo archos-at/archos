@@ -229,7 +229,7 @@ const authorityRecord = z.object({
 const rulesetRecord = z.object({
   type: z.literal('ruleset'),
   key: keySchema,
-  values: rulesetValuesSchema.describe('A ruleset (ADR-0166); workIds are record ids such as work:at-wien-bo.'),
+  values: rulesetValuesSchema.describe('A ruleset (ADR-0166); workIds are record ids such as work:bo-wien.'),
   ...common,
 })
 

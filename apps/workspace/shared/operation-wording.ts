@@ -45,6 +45,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'base-knowledge-confirm': { step: 'corpus', phrase: 'knowledgeConfirm', card: 'operation_proposal' },
   'base-knowledge-edition-add': { step: 'corpus', phrase: 'knowledgeEdition', card: 'operation_proposal' },
   'base-knowledge-edition-as-of': { step: 'corpus', phrase: 'editionAsOf', card: null },
+  'base-knowledge-work-list': { step: 'corpus', phrase: 'worksListed', card: null },
   'base-knowledge-folder-create': { step: 'corpus', phrase: 'knowledgeFolder', card: 'operation_proposal' },
   'base-knowledge-folder-list': { step: 'corpus', phrase: 'knowledgeRead', card: null },
   'base-knowledge-get': { step: 'corpus', phrase: 'knowledgeRead', card: null },

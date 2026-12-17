@@ -1423,6 +1423,7 @@ export const chat = {
         lawLookup: { doing: 'Looks up the law', done: 'Law looked up', name: 'Look up the law' },
         normsRead: { doing: 'Reads the norms', done: 'Norms read', name: 'Read the norms' },
         citationStyle: { doing: 'Reads the citation style', done: 'Citation style read', name: 'Read the citation style' },
+        worksListed: { doing: 'Lists the works the office reads', done: 'Works listed', name: 'List the works' },
         editionAsOf: { doing: 'Finds the edition that applied', done: 'Applicable edition found', name: 'Find the applicable edition' },
         knowledgeUpload: { doing: 'Uploads a standard or directive to the base knowledge', done: 'Uploaded to the base knowledge', name: 'Upload to the base knowledge' },
         knowledgeEdition: { doing: 'Uploads a newer edition', done: 'Newer edition uploaded', name: 'Upload a newer edition' },
