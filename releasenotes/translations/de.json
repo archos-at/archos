@@ -1788,6 +1788,10 @@
     "de": "ARCHOS kann sich jetzt in einer Antwort doppelt so viele Seiten ansehen: zwölf, davon vier ganze Seiten (bisher sechs, davon zwei ganze Seiten). So kann es ein ganzes Blatt und anschließend mehrere Details auf zwei oder drei Plänen lesen."
   },
   {
+    "en": "ARCHOS no longer shows a failed search at the start of an answer when it phrased the search like any other operation. The search now runs the first time.",
+    "de": "ARCHOS zeigt am Anfang einer Antwort keine fehlgeschlagene Suche mehr an, wenn es die Suche wie jeden anderen Vorgang formuliert. Die Suche wird jetzt beim ersten Versuch ausgeführt."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
