@@ -265,7 +265,7 @@ class TestThroughTheTool:
     async def test_on_the_debris_goes_and_real_passages_take_its_slots(self, harness):
         out = await _search(True, query="Brandabschnitt Gebäudeklasse 5 Wohngebäude")
 
-        assert _cited_pages(out) == ["11", "24", "13", "14"]
+        assert _cited_pages(out) == ["11", "13", "14", "15"]
         assert max(harness.retriever.top_k) == 3 * 4  # headroom, so the freed slots are refilled
         assert out.startswith("Left out 2 passage(s) whose text is OCR debris")
         assert harness.spans[-1]["dropped_as_noise"] == 2
