@@ -116,11 +116,16 @@ class RankedSearch:
 
     def _start_side_reads(self) -> None:
         from agent.common.norm_registry import family_query_number
+        from agent.knowledge.inventory import get_norm_families
 
         from .folder_channel import folder_routes
 
         args = self.args
-        self.family_key = None if (args.file_name or args.folder or args.grouping) else family_query_number(self.query)
+        self.family_key = (
+            None
+            if (args.file_name or args.folder or args.grouping)
+            else family_query_number(self.query, get_norm_families())
+        )
         if self.family_key:
             self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key))
         if not args.file_name:

@@ -772,6 +772,48 @@ class TestFamilyQueryNumber:
 
         assert family_query_number(query) == "2"
 
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "OIB RL 2",
+            "OIB-Richtlinie 2",
+            "OIB 2.2",
+            "OIB-Richtlinie Nr. 2",
+            "Richtlinei 2",
+            "OIB 2 Ueberblik",
+            "OIB 2 Zusammenfasung",
+            "what is OIB guideline 2",
+            "Was regelt die OIB-RL 2?",
+        ],
+    )
+    def test_a_phrasing_or_typo_still_names_the_family(self, query):
+        from agent.common.norm_registry import family_query_number
+
+        assert family_query_number(query) == "2"
+
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "OIB 2 Brandschutz Garagen",
+            "Richtlinie 2 Brandschutz",
+            "Fluchtweglänge GK 4 in der OIB 2",
+            "OIB-RL 2 Schallschutz",
+        ],
+    )
+    def test_a_topic_beside_the_number_stays_an_ordinary_search(self, query):
+        from agent.common.norm_registry import family_query_number
+
+        assert family_query_number(query) is None
+
+    def test_a_number_the_turns_corpus_lacks_is_no_family(self):
+        from agent.common.norm_registry import family_query_number
+        from agent.common.norm_registry import oib_families
+
+        families = oib_families(["oib-rl_2_ausgabe_mai_2023.pdf"])
+
+        assert family_query_number("OIB 2", families) == "2"
+        assert family_query_number("OIB 7", families) is None
+
     def test_the_detected_number_is_the_key_oib_families_groups_by(self):
         from agent.common.norm_registry import family_query_number
         from agent.common.norm_registry import oib_families
