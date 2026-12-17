@@ -379,11 +379,20 @@ const askedAgain = (action: StoredAction, rows: readonly WorkRow[]): boolean => 
   return words.length > 0 && words.every((word) => asked.has(word))
 }
 
+const bindingNames = (action: StoredAction, cited: readonly CitedDocument[]): boolean => {
+  const target = action.target?.trim()
+  if (SEARCHED[action.verb] !== 'law' || !target) return false
+  return cited.some((doc) => {
+    const provision = doc.line?.role === 'binding' ? doc.line.route?.provision?.trim() : undefined
+    return provision ? target.includes(provision) : false
+  })
+}
+
 const settledBy = (row: WorkRow, rows: readonly WorkRow[], cited: readonly CitedDocument[]): boolean => {
   const { action } = row
   if (isInterrupted(row) || action.incomplete || action.missing) return false
   if (action.status !== 'empty' && action.status !== 'error') return false
-  return askedAgain(action, rows) && answerRestsOn(action, cited)
+  return (askedAgain(action, rows) && answerRestsOn(action, cited)) || bindingNames(action, cited)
 }
 
 export function openPoints(

@@ -138,6 +138,30 @@ describe('openPoints list only what the answer could not settle', () => {
     expect(open[0]).not.toContain('›')
   })
 
+  test('an empty RIS lookup for the act a cited source’s binding record names is settled by that record', () => {
+    const bound: CitedDocument = {
+      ...oib,
+      line: {
+        ...oib.line,
+        role: 'binding',
+        route: { work_id: 'work:wbtv', designation: 'WBTV', provision: 'WBTV 2023, LGBl. 14/2024' },
+      } as CitedDocument['line'],
+    }
+    const scene = foldScene([
+      retrievalOf(0, 0),
+      ...call('call:l2', 300, 50, {
+        round: 0,
+        verb: 'law',
+        query: 'Wie ist OIB-Richtlinie 2 Brandschutz Ausgabe Mai 2023 in Wien verbindlich?',
+        target: 'WBTV 2023, LGBl. 14/2024',
+        status: 'empty',
+        counts: { hits: 0 },
+      }),
+    ])
+    expect(openPoints(t, workRounds(scene), [bound])).toEqual([])
+    expect(openPoints(t, workRounds(scene), [oib])).toHaveLength(1)
+  })
+
   test('a failed lookup is settled by a later one that worked and the answer cites, and stays open without it', () => {
     expect(openPoints(t, workRounds(foldScene(retriedCallScene())), [wbtv])).toEqual([])
     expect(openPoints(t, workRounds(foldScene(failedCallScene())), [wbtv])).toHaveLength(1)
