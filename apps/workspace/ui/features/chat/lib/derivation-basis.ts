@@ -359,8 +359,8 @@ const sameShelf = (action: StoredAction, doc: CitedDocument): boolean => {
 }
 
 const answerRestsOn = (action: StoredAction, cited: readonly CitedDocument[]): boolean => {
-  const origin = SEARCHED[action.verb]
-  return Boolean(origin) && cited.some((doc) => foundIn(doc) === origin && sameShelf(action, doc))
+  const place = SEARCHED[action.verb]
+  return Boolean(place) && cited.some((doc) => foundIn(doc) === place && sameShelf(action, doc))
 }
 
 const queryWords = (query: string | undefined): string[] =>
