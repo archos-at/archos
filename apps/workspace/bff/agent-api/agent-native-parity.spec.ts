@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
-import { EXPOSURE } from './exposure.config'
 
 // Nothing for the agent alone (headless-first.md): every bound tool names its operation, or why no person needs it.
 type Category = 'agent-mechanics' | 'external-service' | 'owed'
@@ -53,34 +52,10 @@ const AGENT_ONLY: Readonly<Record<string, { category: Category; reason: string }
 
 const OWED_AT_MOST = 0
 
-function nativeTools(): Set<string> {
-  const tools = new Set<string>()
-  for (const exposure of Object.values(EXPOSURE)) {
-    const agent = (exposure as { shortcut?: unknown }).shortcut
-    if (typeof agent === 'string' && agent.startsWith('native:')) {
-      tools.add(agent.slice('native:'.length).replace(/^canvas__/, ''))
-    }
-  }
-  return tools
-}
-
 describe('nothing for the agent alone', () => {
   it('every tool the agent binds is an operation a person reaches, or says why no person needs it', () => {
-    const native = nativeTools()
-    const unexplained = Object.keys(TOOL_STEP_KINDS).filter(
-      (tool) => !native.has(tool) && !(tool in AGENT_ONLY)
-    )
-    expect(
-      unexplained,
-      'read its operation through call_operation, bind it (shortcut: native:<tool>) or list it in AGENT_ONLY'
-    ).toEqual([])
-  })
-
-  it('a tool bound to an operation is not also excused', () => {
-    const native = nativeTools()
-    expect(
-      Object.keys(AGENT_ONLY).filter((tool) => native.has(tool))
-    ).toEqual([])
+    const unexplained = Object.keys(TOOL_STEP_KINDS).filter((tool) => !(tool in AGENT_ONLY))
+    expect(unexplained, 'read its operation through call_operation, or list it in AGENT_ONLY').toEqual([])
   })
 
   it('what is owed to the person only shrinks', () => {

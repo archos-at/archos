@@ -17,11 +17,11 @@ from agent.common.tool_calls import call_corpus
 from agent.common.tool_calls import is_search_call
 from agent.common.tool_declaration import declared_member
 from agent.common.tool_declaration import declared_tool
+from agent.common.tool_facts import collecting_facts
 from agent.common.turn_status import begin_lane_capture
 from agent.common.turn_status import end_lane_capture
 from agent.common.turn_status import get_lane_captures
 from agent.common.turn_status import record_lane_hit
-from agent.knowledge.restricted_use import collecting_collections_read
 from agent.knowledge.restricted_use import note_collections_read
 from agent.tools import door_records
 from agent.tools.bim.measurement_sources import MeasuredElement
@@ -130,7 +130,7 @@ async def test_the_door_answer_carries_what_the_native_tool_noted_for_the_turn(d
     card_token = set_card_registry(registry)
     lanes = begin_lane_capture()
     try:
-        with capturing_settled_rows() as rows, collecting_collections_read() as collections:
+        with capturing_settled_rows() as rows, collecting_facts() as facts:
             text = await _call("drawing-measure", operation="distance", page=1)
         hits = get_lane_captures()
     finally:
@@ -143,7 +143,7 @@ async def test_the_door_answer_carries_what_the_native_tool_noted_for_the_turn(d
     assert (row["verb"], row["query"], row["status"]) == ("measure", "drawing distance p.1", "ok")
     assert (row["target"], row["document_id"], row["pages"], row["measure"]) == ("EG.pdf", "doc_1", "1", SHAPE)
     assert [held["count"]["total"] for held in registry.held(HELD)] == [2]
-    assert collections == {"proj_1"}
+    assert facts.collections == ["proj_1"]
 
 
 async def test_an_undecidable_answer_settles_its_row_as_the_native_tool_did(door) -> None:

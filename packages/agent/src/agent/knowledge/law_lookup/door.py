@@ -8,9 +8,6 @@ from agent.common.door_sources import hits_from_door_sources
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import adopt_grounding_block
 from agent.common.tool_calls import CONCLUSION_ARG
-from agent.common.tool_calls import CONCLUSION_DESCRIPTION
-from agent.common.tool_calls import LEGAL_DATABASE
-from agent.common.tool_declaration import Source
 from agent.knowledge.law_lookup.render import citation_lanes
 
 if TYPE_CHECKING:
@@ -20,14 +17,7 @@ LAW_LOOKUP_OPERATION = "law-lookup"
 
 LAW_LOOKUP_TOOL = "law_lookup"
 
-EVIDENCE = Source(source=LEGAL_DATABASE)
-
 HITS_KEY = "hits"
-
-
-def with_conclusion(schema: dict[str, Any]) -> dict[str, Any]:
-    conclusion = {"type": "string", "default": "", "description": CONCLUSION_DESCRIPTION}
-    return {**schema, "properties": {**(schema.get("properties") or {}), CONCLUSION_ARG: conclusion}}
 
 
 async def without_conclusion(arguments: dict[str, Any]) -> dict[str, Any]:

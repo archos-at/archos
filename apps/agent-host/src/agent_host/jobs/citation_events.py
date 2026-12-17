@@ -10,6 +10,8 @@ from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_session_registry
 from agent.citations.verification import cited_document_entries
 from agent.citations.wire import source_entry_to_wire
+from agent.common.tool_facts import noted_facts
+from agent.common.tool_facts import with_facts
 
 from .step_events import ArtifactType
 
@@ -170,8 +172,9 @@ class CitationEvents:
         agent_id: str | None,
         workflow: str | None,
     ) -> None:
+        facts = noted_facts()
         try:
-            entries = extract_sources_from_tool_result(tool_name, output)
+            entries = extract_sources_from_tool_result(tool_name, output, artifact=with_facts(None, facts))
         except Exception:
             logger.warning("Failed to extract sources from tool %s", tool_name, exc_info=True)
             entries = []
@@ -180,7 +183,7 @@ class CitationEvents:
             entry for entry in entries if entry.url or entry.citation_key or (entry.source_type == "knowledge_layer")
         ]
 
-        if not useful and self._is_search_tool(tool_name):
+        if not useful and not facts.from_door and self._is_search_tool(tool_name):
             useful.extend(
                 SourceEntry(url=url, source_type="generic", tool_name=tool_name) for url in self._extract_urls(output)
             )

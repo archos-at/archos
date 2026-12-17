@@ -20,10 +20,11 @@ from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.document_names import name_key
-from agent.common.message_utils import content_to_text
+from agent.common.grounding_block import GroundingHit
 from agent.common.source_kinds import SHELF_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.tool_errors import render_error_detail
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_collections import is_restricted_collection
 
 from .read_log import IntakeReadLog
@@ -274,39 +275,15 @@ def citation_parts(citation: str) -> tuple[str, int | None]:
     return _strip_qualifier(match.group("name").strip()), int(match.group("page"))
 
 
-def passages_in(tool_name: str, text: str) -> list[tuple[str, int | None, str, str | None]]:
-    from agent.citations.extraction import extract_sources_from_tool_result
-    from agent.common.grounding_block import get_grounding_block
-
-    block = get_grounding_block(text)
-    if block is not None:
-        return [
-            (hit.file_name, hit.page, hit.body, str(hit.shelf) if hit.shelf is not None else None) for hit in block.hits
-        ]
-    passages = []
-    for entry in extract_sources_from_tool_result(tool_name, text):
-        if not entry.citation_key or not entry.chunk_text:
-            continue
-        file_name, page = citation_parts(entry.citation_key)
-        passages.append((file_name, page, entry.chunk_text, entry.shelf))
-    return passages
-
-
-def log_tool_result(tool_name: str, content: Any) -> int:
+def log_passages(tool_name: str, hits: Iterable[GroundingHit]) -> None:
     log = current_read_log()
     if log is None:
-        return 0
-    try:
-        passages = passages_in(tool_name, content_to_text(content))
-    except Exception:  # noqa: BLE001 — an unlogged result costs a quote check, never the run
-        logger.debug("Intake: could not log the result of %s", tool_name, exc_info=True)
-        return 0
+        return
     opened = PASSAGE_TOOL in tool_name
-    for file_name, page, body, shelf in passages:
-        log.log(file_name, page, body)
-        if opened and shelf != Shelf.BASE.value:
-            log.mark_opened(file_name)
-    return len(passages)
+    for hit in hits:
+        log.log(hit.file_name, hit.page, hit.body)
+        if opened and hit.shelf != Shelf.BASE:
+            log.mark_opened(hit.file_name)
 
 
 def _budget_text(max_steps: int) -> str:
@@ -353,7 +330,8 @@ class IntakeToolMiddleware(AgentMiddleware):
                 return ToolMessage(content=_budget_text(self.max_steps), tool_call_id=call["id"], name=name)
             self.steps += 1
         try:
-            result = await handler(request)
+            with collecting_facts() as facts:
+                result = await handler(request)
         except Exception as exc:  # noqa: BLE001 — a failed tool is a message, not the end of the run
             logger.warning("Intake tool %s failed", name, exc_info=True)
             return ToolMessage(
@@ -364,7 +342,7 @@ class IntakeToolMiddleware(AgentMiddleware):
                 status="error",
             )
         if (SEARCH_TOOL in name or PASSAGE_TOOL in name) and isinstance(result, ToolMessage):
-            log_tool_result(name, result.content)
+            log_passages(name, facts.hits)
         if isinstance(result, ToolMessage) and isinstance(result.content, str) and name != self.finish_tool:
             result = result.model_copy(update={"content": result.content + self._clock_text()})
         await self._after_call()

@@ -7,11 +7,14 @@ from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Collection
 from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import chain
 from typing import Any
 
 from langchain_core.messages import ToolMessage
 
 from agent.common import content_to_text
+from agent.common.tool_facts import facts_of
 from agent.observability.langfuse_scores import card_validity_score
 from agent.observability.langfuse_scores import emit_scores
 from agent.observability.langfuse_scores import formula_provenance_score
@@ -91,7 +94,7 @@ async def register_answer_cards(
         logger.info("answer envelope carried %d card(s) with no card registry bound; dropped", len(raw))
         return content, {}
     handed = _handed_markers(messages)
-    returned = _returned_text(messages)
+    returned = _returned(messages)
     checked = await asyncio.gather(
         *(_checked_envelope_card(payload, index, content, card_repair) for index, payload in enumerate(raw))
     )
@@ -114,12 +117,20 @@ async def register_answer_cards(
     return placed, positions
 
 
-def _returned_text(messages: Sequence[Any]) -> str:
-    return "\n".join(
-        content_to_text(message.content)
-        for message in messages
-        if isinstance(message, ToolMessage) and message.status != "error"
-    )
+@dataclass(frozen=True)
+class _Returned:
+    elements: frozenset[str]
+    own_text: str
+
+    def holds(self, global_id: str) -> bool:
+        return global_id in self.elements or global_id in self.own_text
+
+
+def _returned(messages: Sequence[Any]) -> _Returned:
+    answers = [m for m in messages if isinstance(m, ToolMessage) and m.status != "error"]
+    facts = [facts_of(message) for message in answers]
+    own = [content_to_text(m.content) for m, stated in zip(answers, facts, strict=True) if not stated.from_door]
+    return _Returned(frozenset(chain.from_iterable(stated.elements for stated in facts)), "\n".join(own))
 
 
 def _model_ids(card: dict[str, Any]) -> list[str]:
@@ -129,12 +140,12 @@ def _model_ids(card: dict[str, Any]) -> list[str]:
     return ids
 
 
-def _sourced(card: dict[str, Any] | None, index: int, returned: str) -> dict[str, Any] | None:
+def _sourced(card: dict[str, Any] | None, index: int, returned: _Returned) -> dict[str, Any] | None:
     from agent.cards.catalog import MODEL_BACKED_CARD_TYPES
 
     if card is None or card["type"] not in MODEL_BACKED_CARD_TYPES:
         return card
-    unsourced = [global_id for global_id in _model_ids(card) if global_id not in returned]
+    unsourced = [global_id for global_id in _model_ids(card) if not returned.holds(global_id)]
     if not unsourced:
         return card
     logger.info(

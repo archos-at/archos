@@ -96,7 +96,7 @@ def _failure(result: ToolResult) -> str:
         return _unknown_folder(details)
     if reason == "same-name":
         return _SAME_NAME
-    return _CALL_FAILED.format(error=result.text.removeprefix("Error: "))
+    return _CALL_FAILED.format(error=result.reason)
 
 
 async def _usage_of(conversation_id: str, path: str) -> DraftUsage:
@@ -143,17 +143,6 @@ async def prepare(arguments: dict[str, Any]) -> dict[str, Any]:
     for key, limit in (("folder", MAX_FOLDER_CHARS), ("changeNote", MAX_CHANGE_NOTE_CHARS)):
         _clean_field(body, key, limit)
     return {**arguments, "input": {**given, "params": {"id": conversation_id}, "body": body}}
-
-
-def without_params(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = {key: value for key, value in (schema.get("properties") or {}).items() if key != "params"}
-    required = [key for key in schema.get("required") or [] if key != "params"]
-    shaped = {**schema, "properties": properties}
-    if required:
-        shaped["required"] = required
-    else:
-        shaped.pop("required", None)
-    return shaped
 
 
 def _card_size(usage: DraftUsage) -> int | None:

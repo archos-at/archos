@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from typing import Any
 
-from agent.common.citation_collector import note_citations
 from agent.common.estate_paths import action_place
 from knowledge_layer import stored_pages
 
@@ -305,5 +304,4 @@ def _render(hits: tuple[Any, ...], *, preamble: str, notices: Sequence[str], tra
             trailer=trailer,
         )
     )
-    note_citations(hits)
     return ToolOutput(text=text, hits=hits, status="ok")

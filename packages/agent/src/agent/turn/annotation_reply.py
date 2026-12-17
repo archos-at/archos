@@ -18,9 +18,8 @@ from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.tools.canvas.marks import MAX_BODY
 from agent.tools.canvas.policy import shared_write_refusal
 from agent.tools.canvas.target import is_uuid
-from agent.tools.workspace.client import CALL_OPERATION
 from agent.tools.workspace.client import WorkspaceError
-from agent.tools.workspace.client import call_tool_result
+from agent.tools.workspace.client import ask_as_program
 from agent.turn.payload import thread_reply_requested
 
 logger = logging.getLogger(__name__)
@@ -152,7 +151,7 @@ async def post_fallback_reply(
         return False
     try:
         result = await asyncio.to_thread(
-            call_tool_result, CALL_OPERATION, request, envelope, answer_message_id=answer_message_id
+            ask_as_program, request["name"], request["input"], envelope, answer_message_id=answer_message_id
         )
     except WorkspaceError as exc:
         logger.warning("Answering the thread of %s failed (%s): %s", annotation_id, exc.status, exc)

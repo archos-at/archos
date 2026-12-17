@@ -161,7 +161,7 @@ field at its default, and each is reset at the turn boundary in
   was derived from (`ifc_spatial.envelope.Answer`). The agent's tools node records
   `answer_measurement_grounded` when this turn produced at least one
   `declared`/`computed` `ifc_measure` answer (a sticky OR across the tool loop;
-  `core/grounding.py` decides what counts — a refusal, an outage, an
+  the `measured` fact of the tool call in `common/tool_facts.py` says what counts — a refusal, an outage, an
   `inferred` guess and a `decidable: false` finding all do not), and the
   measured values reach the answer check beside the passages, which is told
   that a measurement never backs a statement about what a regulation requires.
@@ -170,7 +170,8 @@ field at its default, and each is reset at the turn boundary in
   **What counts as a measurement.** `ifc_measure`'s renderer states it: a result
   from an operation that could measure something ends with a line reporting how
   many QUANTITIES in it carry a `declared`/`computed` provenance
-  (`tools/bim/measurement_evidence.py`), and the gate reads that count. It used
+  (`tools/bim/measurement_evidence.py`), and the same measurements travel as records,
+  which is what the gate reads. It used
   to search the result for „gemessen" / „deklariert" instead, which three
   renderers write into prose explaining why NOTHING could be measured
   („gemessen: raumhoehe an 0 von 3 Bauteilen") — so a refusal granted

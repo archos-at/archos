@@ -11,6 +11,7 @@ from typing import Any
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
+from agent.common.merged_routes import merged_call
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +40,9 @@ RECORDS_META_KEY = "workspace/records"
 ModelContent = list[dict[str, Any]] | str
 
 
-def tools_call_body(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def tools_call_body(name: str, arguments: dict[str, Any], *, program: bool = False) -> dict[str, Any]:
     params: dict[str, Any] = {"name": name, "arguments": arguments}
-    if run_proposals_left.get() is not None:
+    if program or run_proposals_left.get() is not None:
         params["_meta"] = {CODE_RUN_META_KEY: True}
     return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
 
@@ -61,6 +62,10 @@ class ToolResult:
     attached: tuple[Attached, ...] = ()
     images: tuple[Attached, ...] = ()
     records: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def reason(self) -> str:
+        return self.text.removeprefix(ERROR_PREFIX)
 
     def model_content(self, text: str) -> ModelContent:
         if not self.images:
@@ -188,10 +193,23 @@ def call_tool(
     return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
 
 
-def call_tool_result(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
+def ask_as_program(
+    operation: str, given: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
 ) -> ToolResult:
-    body = tools_call_body(name, arguments)
+    name, sent = merged_call(operation, given)
+    arguments = {"name": name, "input": sent}
+    return call_tool_result(CALL_OPERATION, arguments, envelope, answer_message_id=answer_message_id, program=True)
+
+
+def call_tool_result(
+    name: str,
+    arguments: dict[str, Any],
+    envelope: SignedEnvelope,
+    *,
+    answer_message_id: str | None = None,
+    program: bool = False,
+) -> ToolResult:
+    body = tools_call_body(name, arguments, program=program)
     try:
         response = bff_http.send(
             "POST",

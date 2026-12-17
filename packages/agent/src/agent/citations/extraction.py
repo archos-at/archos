@@ -25,7 +25,7 @@ def extract_sources_from_tool_result(
     source_id: str | None = None,
     artifact: Any = None,
 ) -> list[SourceEntry]:
-    from agent.common.citation_collector import hits_from_artifact
+    from agent.common.tool_facts import hits_from_artifact
 
     carried = hits_from_artifact(artifact)
     if carried is not None:

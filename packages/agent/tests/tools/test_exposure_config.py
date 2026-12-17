@@ -13,13 +13,8 @@ def exposure() -> dict[str, dict]:
     return json.loads(EXPOSURE.read_text(encoding="utf-8"))["operations"]
 
 
-def test_no_operation_is_held_back_for_a_native_tool_of_the_chat_agent(exposure: dict[str, dict]) -> None:
-    natives = {
-        name: entry["agent"]
-        for name, entry in exposure.items()
-        if isinstance(entry["agent"], str) and entry["agent"].startswith("native:")
-    }
-    assert natives == {}, f"{CHAT_AGENT} reads these through the door like every agent: {natives}"
+def test_the_chat_agent_reads_the_documents_through_the_door_like_every_agent(exposure: dict[str, dict]) -> None:
+    assert {type(entry["agent"]) for entry in exposure.values()} == {bool}, CHAT_AGENT
     assert exposure["files-browse"]["agent"] is True
     assert exposure["passage-read"]["agent"] is True
 

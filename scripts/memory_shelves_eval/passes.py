@@ -39,8 +39,8 @@ def _recording_call(_tool: str, arguments: dict[str, Any], *_: Any, **__: Any) -
 @contextlib.contextmanager
 def faked_turn() -> Iterator[None]:
     from agent import project_context
-    from agent.memory import notes
     from agent.memory import reflection
+    from agent.tools.workspace import client
     from agent.tools.workspace import register
 
     real_reply = reflection.structured_reply
@@ -53,7 +53,7 @@ def faked_turn() -> Iterator[None]:
         return text
 
     patches = [
-        (notes, "call_tool_result", _recording_call),
+        (client, "call_tool_result", _recording_call),
         (register, "call_tool_result", _recording_call),
         (reflection, "structured_reply", recording_reply),
         (project_context, "get_request_envelope_from_context", lambda: ("eval", "eval")),

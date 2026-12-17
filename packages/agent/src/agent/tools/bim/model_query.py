@@ -34,77 +34,6 @@ _MAX_REASON_CHARS = 600
 _SELECTION: ContextVar[dict[str, Any] | None] = ContextVar("bim_model_query_selection", default=None)
 
 
-MODEL_ID = (
-    "The model: a part of its file name, or its id; leave `params` out when the project holds one model of its own. "
-    "A model on the office shelf is read only when named."
-)
-
-BASE_MODEL_ID = "The older revision: a part of its file name, or its id."
-
-DESCRIPTION = (
-    "Reads what one BIM model's export declares, as exact numbers and rows: counts, property values, published "
-    "quantities, schedules and the rule catalogue; what only the geometry tells (a clear height, an unpublished "
-    "area, which room a window opens into) is ifc_measure's. Changes nothing. Rooms are IfcSpace elements "
-    'contained in a storey, so "which storey" is answered by containment, not geometry.\n'
-    "By `body.op`: `overview` names, storeys and totals (start here; storey names match exactly). `health` what "
-    "the export lacks (elements without a storey, rooms without an area). `types` counts per IFC type. "
-    "`properties` the property names and values the model uses; read it before filtering on a property you have "
-    "not seen, since a guessed name returns zero rows. `elements` matching elements; `element` one, by GlobalId. "
-    "`schedule` every room with storey, area and volume, with totals. `takeoff` one quantity per element type, "
-    "optionally by material. `aggregate` count, sum, avg, min or max, optionally grouped; sum and avg skip "
-    'elements without the quantity and say "of X of Y elements", so report both. `profile` project facts the '
-    "model implies, as proposals. `compliance` the rule catalogue over published values: met, not met, or "
-    "undecidable when the value is not published; it reads no geometry, so it orients and never certifies. "
-    "`compliance-diff` and `compare` take the older revision in `body.baseModelId`. Each field says which ops "
-    "read it; an unknown key is rejected.\n"
-    "A missing value is a fact about the export, not the building. Quote numbers as returned. A `Link:` or BCF "
-    "export path in a result goes into the answer verbatim when you give it."
-)
-
-
-def model_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = dict(schema.get("properties") or {})
-    params = {key: value for key, value in (properties.get("params") or {}).items() if key != "required"}
-    if "modelId" in (params.get("properties") or {}):
-        model_id = {**params["properties"]["modelId"], "description": MODEL_ID}
-        params = {**params, "properties": {**params["properties"], "modelId": model_id}}
-    required = [key for key in schema.get("required") or [] if key != "params"]
-    shaped = {**schema, "properties": {**properties, "params": params, "body": one_object(properties["body"])}}
-    if required:
-        shaped["required"] = required
-    else:
-        shaped.pop("required", None)
-    return shaped
-
-
-def one_object(body: dict[str, Any]) -> dict[str, Any]:
-    variants = body.get("oneOf") or body.get("anyOf")
-    if not variants:
-        return body
-    ops = [variant["properties"]["op"]["const"] for variant in variants]
-    fields: dict[str, Any] = {}
-    readers: dict[str, list[str]] = {}
-    for op, variant in zip(ops, variants, strict=True):
-        for key, part in variant["properties"].items():
-            fields.setdefault(key, part)
-            readers.setdefault(key, []).append(op)
-    shaped = {key: _read_by(key, part, readers[key]) for key, part in fields.items() if key != "op"}
-    op = {"enum": ops, "description": "What to answer."}
-    return {
-        "type": "object",
-        "properties": {"op": op, **shaped},
-        "required": ["op"],
-        "additionalProperties": False,
-    }
-
-
-def _read_by(key: str, part: dict[str, Any], ops: list[str]) -> dict[str, Any]:
-    if key == "baseModelId":
-        part = {name: value for name, value in part.items() if name != "format"} | {"description": BASE_MODEL_ID}
-    said = str(part.get("description") or "").strip()
-    return {**part, "description": f"{said} For {', '.join(ops)}.".strip()}
-
-
 def _refuse(text: str) -> NoReturn:
     from agent.tools.workspace.presenters import PresenterRefusal
 
@@ -173,7 +102,7 @@ async def prepare(arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 def _reason(result: ToolResult) -> str:
-    return result.text.removeprefix("Error: ")[:_MAX_REASON_CHARS]
+    return result.reason[:_MAX_REASON_CHARS]
 
 
 def _error_text(result: ToolResult, op: str) -> str:

@@ -29,6 +29,7 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import noted_facts
 from agent.memory.presenting import bind_memory_judge
 from agent.memory.presenting import build_memory_judge
 from agent.observability.langfuse_trace_attributes import add_trace_tag
@@ -45,7 +46,10 @@ from .client import CALL_OPERATION
 from .client import ModelContent
 from .client import ToolResult
 from .client import WorkspaceError
+from .client import ask_as_program
 from .client import call_tool_result
+from .door_facts import note_door_answer
+from .door_facts import rate_limited
 from .presenters import PresenterRefusal
 from .presenters import has_presenter
 from .presenters import presenter_for
@@ -73,8 +77,6 @@ _DOOR_STEP_FIELDS = {"describe": ("name", "field"), "report_missing": ("descript
 
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
-
-_ROUTE_RATE_LIMITED = re.compile(r"\(HTTP 429\b")
 
 _NO_ENVELOPE = (
     "Error: this run carries no signed request context, so you cannot read or do anything in the "
@@ -201,6 +203,7 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
 
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
     outcome = outcome if outcome is not None else ActionOutcome()
+    noted_facts().from_door = True
     envelope = _envelope()
     if envelope is None:
         outcome.failed = True
@@ -237,9 +240,10 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
     text = result.text
     outcome.failed = result.is_error
     observed: dict[str, Any] = {"chars": len(text)}
-    if result.is_error and _ROUTE_RATE_LIMITED.search(text):
+    if rate_limited(result):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
         return RATE_LIMITED
+    note_door_answer(result)
     if presenter is not None:
         text = await presenter.present(result, arguments, observed)
         if isinstance(observed.get("hits"), int):
@@ -270,12 +274,7 @@ def read_operation_blocking(name: str, input: dict[str, Any]) -> ToolResult | No
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"refused": "no_envelope"})
         return None
     try:
-        result = call_tool_result(
-            SERVER_TOOLS["call"],
-            {"name": name, "input": input},
-            envelope,
-            answer_message_id=_answer_message_id(),
-        )
+        result = ask_as_program(name, input, envelope, answer_message_id=_answer_message_id())
     except WorkspaceError as exc:
         _observe("call", {"tool": SERVER_TOOLS["call"], "operation": name}, {"error": str(exc), "status": exc.status})
         raise

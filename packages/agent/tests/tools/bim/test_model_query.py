@@ -7,7 +7,6 @@ import pytest
 from agent.tools.bim import model_query
 from agent.tools.bim.failures import NO_PROJECT_TEXT
 from agent.tools.bim.failures import QUERY_UNAVAILABLE_TEXT
-from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
 from agent.tools.workspace.client import ToolResult
 from agent.tools.workspace.client import WorkspaceError
@@ -349,40 +348,6 @@ class TestWhatTheModelIsToldOfAnAnswer:
         assert observed["ifc_model"]
 
 
-class TestWhatTheModelSees:
-    def test_params_may_be_left_out_so_the_projects_one_model_needs_no_id(self) -> None:
-        schema = {
-            "type": "object",
-            "properties": {
-                "params": {"type": "object", "properties": {"modelId": {"type": "string"}}, "required": ["modelId"]},
-                "body": {"type": "object"},
-            },
-            "required": ["params", "body"],
-        }
-
-        shaped = model_query.model_schema(schema)
-
-        assert shaped["required"] == ["body"]
-        assert "required" not in shaped["properties"]["params"]
-        assert shaped["properties"]["params"]["properties"] == {
-            "modelId": {"type": "string", "description": model_query.MODEL_ID}
-        }
-        assert "part of its file name" in model_query.MODEL_ID and "bim-model-list" not in model_query.MODEL_ID
-
-    def test_its_text_names_ifc_measure_in_the_first_sentence_as_the_geometry_tool(self) -> None:
-        first = model_query.DESCRIPTION[: model_query.DESCRIPTION.index(". ")]
-
-        assert "ifc_measure" in first and "declares" in first
-        assert "ifc-measure" not in model_query.DESCRIPTION and "UNDECIDABLE" not in model_query.DESCRIPTION
-
-    def test_the_operation_has_its_own_presenter_with_that_schema(self) -> None:
-        presenter = presenters.presenter_for("bim-model-query")
-
-        assert presenter.prepare is model_query.prepare
-        assert presenter.present is model_query.present
-        assert presenter.schema is model_query.model_schema
-
-
 class TestThroughTheDoor:
     @pytest.fixture
     def sent(self, listing, monkeypatch) -> list[dict[str, Any]]:
@@ -416,41 +381,3 @@ class TestThroughTheDoor:
 
         assert sent == []
         assert "kein IFC-Modell hinterlegt" in text
-
-
-def test_the_ops_reach_the_model_as_one_object_with_an_op_enum() -> None:
-    from agent.tools.bim.model_query import one_object
-
-    body = {
-        "oneOf": [
-            {"type": "object", "properties": {"op": {"const": "overview"}}, "required": ["op"]},
-            {
-                "type": "object",
-                "properties": {"op": {"const": "element"}, "globalId": {"type": "string"}},
-                "required": ["op", "globalId"],
-            },
-        ]
-    }
-
-    shaped = one_object(body)
-
-    assert shaped["properties"]["op"]["enum"] == ["overview", "element"]
-    assert shaped["properties"]["globalId"] == {"type": "string", "description": "For element."}
-    assert shaped["required"] == ["op"]
-
-
-def test_each_field_names_the_ops_that_read_it_and_the_base_model_takes_a_name() -> None:
-    from agent.tools.bim.model_query import BASE_MODEL_ID
-    from agent.tools.bim.model_query import one_object
-
-    base = {"type": "string", "format": "uuid", "description": "The older revision, by id from bim-model-list."}
-    body = {
-        "oneOf": [
-            {"properties": {"op": {"const": "compare"}, "baseModelId": base}},
-            {"properties": {"op": {"const": "compliance-diff"}, "baseModelId": base}},
-        ]
-    }
-
-    field = one_object(body)["properties"]["baseModelId"]
-
-    assert field == {"type": "string", "description": f"{BASE_MODEL_ID} For compare, compliance-diff."}

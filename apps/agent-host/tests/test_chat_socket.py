@@ -60,6 +60,7 @@ from agent.observability import answer_finished
 from agent.observability import posthog_client
 from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
 from agent.observability.langfuse_trace_attributes import snapshot_contributions
+from agent.tools.workspace import client
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import settle_thread_reply
@@ -2999,7 +3000,7 @@ def thread_posts(monkeypatch) -> list[tuple[dict, Any]]:
         made.append(({**request, "answerMessageId": kwargs.get("answer_message_id")}, envelope))
         return SimpleNamespace(is_error=False, text="ok")
 
-    monkeypatch.setattr(annotation_reply, "call_tool_result", post)
+    monkeypatch.setattr(client, "call_tool_result", post)
     return made
 
 

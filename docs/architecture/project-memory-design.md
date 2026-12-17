@@ -785,8 +785,7 @@ always ran (`bff/memory-notes/service.ts`), each with its own permission check.
 `memory/presenting.py`, which refuses, restricts and words the answer, and
 remembers the scope asked for, so an organization note kept in the project says
 so. `personal-memory-forget` runs through `call_operation`. The three single-scope
-operations stay in the catalog for outside agents; for the agent they are
-`native:memory-note-create`. Reflection writes through `memory-note-create`
+operations stay in the catalog for outside agents. Reflection writes through `memory-note-create`
 too (`memory/notes.py`). `knowledge/project_memory.py` keeps the
 turn's memory log; `stages/memory_reflection.py` declares when the stage runs. The
 short form is [`memory/AGENTS.md`](../../packages/agent/src/agent/memory/AGENTS.md).

@@ -12,10 +12,10 @@ from langgraph.store.memory import InMemoryStore
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import data_sources
 from agent.common import tool_calls
-from agent.common.citation_collector import hits_from_artifact
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.tool_calls import fetch_signature
+from agent.common.tool_facts import hits_from_artifact
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.documents.filesystem import NO_DRAFTS

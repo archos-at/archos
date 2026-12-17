@@ -16,7 +16,8 @@ from agent.citations.verification import verify_citations
 from agent.common import door_operations
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
-from agent.knowledge.restricted_use import COLLECTIONS_READ_KEY
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import with_facts
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import admit_tool_results
 from agent.knowledge.restricted_use import bind_cross_project_turn
@@ -27,7 +28,6 @@ from agent.tools.cross_project import permit_records
 from agent.tools.cross_project import presenter
 from agent.tools.workspace import register
 from agent.tools.workspace.client import ToolResult
-from agent.tools.workspace.presenters import presenter_for
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[5] / "apps" / "workspace" / "tests" / "fixtures" / "cross-project.schema.json"
@@ -216,16 +216,6 @@ class TestWhatItAsks:
 
         assert "order" not in door.body()
 
-    def test_the_model_never_sees_the_order(self) -> None:
-        shape = presenter_for(presenter.CROSS_PROJECT_SEARCH).schema
-        schema = {
-            "type": "object",
-            "properties": {"body": {"type": "object", "properties": {"query": {}, "order": {}}}},
-        }
-
-        assert shape is not None
-        assert shape(schema)["properties"]["body"]["properties"] == {"query": {}}
-
     async def test_a_changed_audience_is_refused_in_the_bffs_own_words(self, door, turn) -> None:
         sentence = "Who may read this conversation just changed. Please ask again."
         door.refuses(sentence, 409, presenter.AUDIENCE_CHANGED)
@@ -289,7 +279,9 @@ class TestTheSearchAnswer:
     async def test_a_restricted_passage_reaches_the_answer_once_admitted(self, door, turn) -> None:
         door.answers(SEARCH_BODY)
         result = await _lookup("search", query="Traufe")
-        message = ToolMessage(content=result, tool_call_id="c1", response_metadata={COLLECTIONS_READ_KEY: [FEES]})
+        message = ToolMessage(
+            content=result, tool_call_id="c1", artifact=with_facts(None, ToolFacts(collections=[FEES]))
+        )
 
         [admitted] = await admit_tool_results([message])
 
@@ -475,7 +467,3 @@ class TestTheSourceRegistries:
         assert door_operations.handle_of("call_operation", args) == TOOL
         assert door_operations.handle_of("call_operation", {"name": "project-list"}) != TOOL
         assert door_operations.member_named(TOOL).evidence.records
-
-    def test_every_lookup_presenter_names_the_same_evidence(self) -> None:
-        for operation in OPS.values():
-            assert presenter_for(operation).evidence == presenter.LOOKUP_EVIDENCE

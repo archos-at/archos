@@ -26,6 +26,8 @@ from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.source_kinds import Shelf
 from agent.common.source_records import SourceRevision
 from agent.common.source_records import SourceVersion
+from agent.common.tool_facts import note_citations
+from agent.common.tool_facts import note_evidence
 from agent.common.turn_file_kinds import turn_states
 from agent.project_context import RequestContext
 from agent.project_context import get_organization_id_from_context
@@ -178,6 +180,23 @@ def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
     assert source["workId"] == "work_1"
     assert source["text"] == "Die Bauwerber haben ..."
     assert hits_from_door_sources(response.json()) == (hit.model_copy(update={"content_type": "text"}),)
+
+
+def test_an_answer_states_its_evidence_and_the_page_of_a_look_as_records(
+    client: TestClient, fake_function: _FakeFunction
+):
+    page = _law_hit("EG.pdf")
+
+    async def look(_value: Any) -> Any:
+        note_citations([page])
+        note_evidence("Sheet: 841 x 594 mm (A1).")
+        return [{"type": "text", "text": "a page"}]
+
+    fake_function.ainvoke = look  # type: ignore[method-assign]
+    answer = _post(client, "knowledge_search", {"arguments": {"query": "EG"}}, _headers()).json()
+
+    assert answer["evidence"] == "Sheet: 841 x 594 mm (A1)."
+    assert [hit.citation_key for hit in hits_from_door_sources(answer)] == [page.citation_key]
 
 
 def test_a_passage_read_carries_its_document_page_clause_and_version_as_sources(

@@ -150,6 +150,18 @@ async def test_a_call_from_a_code_run_says_so_in_its_meta_and_no_other_call_does
     assert "_meta" not in outside
 
 
+def test_a_program_asks_for_the_routes_data_as_a_code_run_does(monkeypatch, sent) -> None:
+    envelope = turn_of("anna")
+    signed = bff_http.SignedEnvelope(envelope["x-request-context"], envelope["x-request-context-sig"])
+
+    client.ask_as_program("annotation-list", {"params": {"id": "d1"}}, signed, answer_message_id="m_1")
+
+    (request,) = sent
+    params = json.loads(request.data)["params"]
+    assert params["_meta"] == {client.CODE_RUN_META_KEY: True}
+    assert params["name"] == client.CALL_OPERATION and params["arguments"]["input"]["params"] == {"id": "d1"}
+
+
 async def test_each_call_names_the_answer_its_turn_writes(monkeypatch, sent) -> None:
     from agent.turn.response import turn_answer_message_id
 
