@@ -1396,7 +1396,9 @@ answer or error that a strong one works around. Our own agent is one client of
 the door among others; its turns are the [workspace set](#the-workspace-set).
 
 **The number** is the share of runs solved with no wrong claim. Calls and tokens
-break a tie. The report also counts what went into looking things up
+break a tie. Speed is the rounds: the door answers in well under a second, so the time goes into each
+step of the model. The report counts the rounds, the calls in one, and the share of rounds that make one call
+or only look something up. It also counts what went into looking things up
 (`search-operations`, `describe-operation`, the resources), the calls the door
 refused, and the cost.
 
