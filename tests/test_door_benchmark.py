@@ -18,6 +18,7 @@ from facts import law_records  # noqa: E402
 from facts import planned_facts  # noqa: E402
 from report import compare  # noqa: E402
 from report import report  # noqa: E402
+from report import summary  # noqa: E402
 from score import State  # noqa: E402
 from score import Verdict  # noqa: E402
 from score import judged  # noqa: E402
@@ -41,11 +42,22 @@ FACTS = {
 TASKS = yaml.safe_load((CENSUS / "door_benchmark" / "tasks.yaml").read_text(encoding="utf-8"))
 
 
+LOOKUP = {"tool": "mcp__office__search-operations", "characters": 40, "error": False, "lookup": True}
+READ = {"tool": "mcp__office__call-operation", "characters": 400, "error": False, "lookup": False}
+
+
 def run(task: str, *, right: bool, wrong: bool = False) -> dict:
     return {
         "task": task,
         "verdict": Verdict(right, wrong, []).stored(),
-        "calls": [{"tool": "mcp__office__search-operations", "characters": 40, "error": False, "lookup": True}],
+        "calls": [LOOKUP, READ, READ, READ],
+        "messages": [
+            {"role": "user", "content": "?"},
+            {"role": "assistant", "tool_calls": [{}]},
+            {"role": "tool", "content": ""},
+            {"role": "assistant", "tool_calls": [{}, {}, {}]},
+            {"role": "assistant", "content": "40 m"},
+        ],
         "spent": {"prompt": 900, "cached": 0, "completion": 100, "dollars": 0.01},
     }
 
@@ -151,3 +163,9 @@ def test_a_comparison_names_the_task_to_repeat() -> None:
     assert "100% → 50%; 1 of 2 tasks differ" in shown
     assert "| two | 3/3 | 0/3 | repeat five times |" in shown
     assert "b: 3 of 6 solved (50% ± 40%)" in report(after)
+
+
+def test_a_report_counts_the_rounds_and_the_calls_side_by_side() -> None:
+    counted = summary([run("one", right=True)])
+    assert (counted["rounds"], counted["calls_per_round"]) == (2, 2)
+    assert (counted["rounds_with_one_call"], counted["rounds_only_lookups"]) == (0.5, 0.5)
