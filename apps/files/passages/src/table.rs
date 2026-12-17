@@ -3,6 +3,7 @@ use super::{Caption, Draft, Heading, MAX_PASSAGE_PAGES, Pages, Place};
 use std::ops::Range;
 
 const MAX_PART_CHARS: usize = 1600;
+const CONJUNCTIONS: [&str; 5] = ["und", "oder", "bzw.", "sowie", "bis"];
 
 #[derive(Debug)]
 pub(super) struct Fragment {
@@ -35,8 +36,37 @@ struct Joined {
 }
 
 pub(super) fn filled_rows(rows: &[Vec<Option<String>>], pipe: &str) -> Vec<Vec<String>> {
-    let clean = |cell: &Option<String>| cell.as_deref().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace('|', pipe);
+    let clean = |cell: &Option<String>| one_line(cell.as_deref().unwrap_or("")).replace('|', pipe);
     rows.iter().map(|row| row.iter().map(clean).collect::<Vec<_>>()).filter(|row| row.iter().any(|cell| !cell.is_empty())).collect()
+}
+
+fn one_line(cell: &str) -> String {
+    let mut text = String::new();
+    for line in cell.lines().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|line| !line.is_empty()) {
+        match line_break(&text, &line) {
+            Break::InAWord => text.truncate(text.len() - 1),
+            Break::AtAHyphen => {}
+            Break::BetweenWords => text.extend((!text.is_empty()).then_some(' ')),
+        }
+        text.push_str(&line);
+    }
+    text
+}
+
+enum Break {
+    InAWord,
+    AtAHyphen,
+    BetweenWords,
+}
+
+fn line_break(above: &str, below: &str) -> Break {
+    let hyphenated = above.strip_suffix('-').is_some_and(|word| word.ends_with(char::is_alphabetic));
+    let suspended = below.split(' ').next().is_some_and(|word| CONJUNCTIONS.contains(&word));
+    match below.chars().next() {
+        Some(first) if hyphenated && !suspended && first.is_lowercase() => Break::InAWord,
+        Some(first) if hyphenated && first.is_uppercase() => Break::AtAHyphen,
+        _ => Break::BetweenWords,
+    }
 }
 
 fn header_rows(rows: &[Vec<String>]) -> usize {
