@@ -2044,6 +2044,10 @@
     "de": "Ein Agent kann jetzt die Datei eines nicht-textbasierten Entwurfs, etwa eines PDFs oder einer Zeichnung, wie im Versionsbereich durch eine neue Datei desselben Typs ersetzen. Der ARCHOS-Agent in Ihrem Chat fragt Sie vorher über eine Karte."
   },
   {
+    "en": "An agent connected to ARCHOS now gets search results, pages and law in a shorter form that is easier to read: each document once with where its edition binds, then each passage with its place. Every line of a document's own words starts with \">\", so nothing written in a file can pass for ARCHOS.",
+    "de": "Ein mit ARCHOS verbundener Agent erhält Suchergebnisse, Seiten und Rechtsvorschriften jetzt in kürzerer, besser lesbarer Form: jedes Dokument einmal mit Angabe, wo seine Fassung gilt, danach jede Passage mit ihrer Fundstelle. Jede Zeile aus dem Originaltext eines Dokuments beginnt mit „>“, damit nichts, was in einer Datei steht, für ARCHOS gehalten werden kann."
+  },
+  {
     "en": "An agent connected to Piloti, such as Claude or Cursor, now learns when a project it has open changes: a new name, status, profile or document. It hears only about projects the signed-in person may open.",
     "de": "Ein mit Piloti verbundener Agent wie Claude oder Cursor wird jetzt informiert, wenn sich ein geöffnetes Projekt ändert – etwa Name, Status, Profil oder Dokument. Er erhält nur Informationen zu Projekten, die die angemeldete Person öffnen darf."
   },
@@ -4530,6 +4534,10 @@
   {
     "en": "Legal sources from the RIS now open inside Piloti instead of a new browser tab, with the cited passage highlighted and the reference ready to copy as a citation. The link to the official RIS publication stays in the window header.",
     "de": "Rechtsquellen aus dem RIS öffnen jetzt in Piloti statt in einem neuen Browser-Tab, mit markierter Stelle und einer Fundstelle, die sich als Zitat kopieren lässt. Der Link zur maßgeblichen Veröffentlichung im RIS steht weiterhin im Kopf des Fensters."
+  },
+  {
+    "en": "Lettering from inside a figure no longer fills a search hit an agent reads. The passage says when some was left out.",
+    "de": "Schrift in Abbildungen wird nicht mehr in den von einem Agenten gelesenen Suchtreffer übernommen. Der Textauszug weist darauf hin, wenn Inhalte ausgelassen wurden."
   },
   {
     "en": "Letting Piloti file the documents it writes into a project is now a permission of its own. Members without it can still upload, rename and delete their own files.",
