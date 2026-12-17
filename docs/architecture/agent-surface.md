@@ -1354,6 +1354,8 @@ operation: `agent-catalog-ceiling.spec.ts` holds the office door under
 `AGENT_OPERATION_CEILING`, and every name starts with a noun from `AGENT_NOUNS`.
 The target list: [`agent-catalog-consolidation.md`](../design/agent-catalog-consolidation.md).
 
+`knowledge-search` with `shelf` omitted reads every shelf the call reaches: with a `projectId` the project, the office shelf and the shared corpus, without one the office shelf and the shared corpus (the signed scope the door builds, the same for every caller; `personal` only when named). `passage-read` and the other shelf reads still need a project or `shelf: base`. `backend-operations.spec.ts`.
+
 The entity is the glossary's word: a `task` is a task definition (standing or
 one-off) and a `task-run` one attempt at it; `job` names only a claim-queue item
 and is never an operation's entity. The same holds on the wire (ADR-0131):
