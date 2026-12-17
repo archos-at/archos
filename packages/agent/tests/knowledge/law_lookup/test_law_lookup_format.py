@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import json
-
 import pytest
 from agent_testing import law_lookup_portal as xa
 
 from agent.citations.extraction import extract_sources_from_tool_result
+from agent.common.grounding_block import begin_grounding_capture
 from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
 
 pytestmark = pytest.mark.asyncio
@@ -26,19 +25,15 @@ async def _ask(text: str | None = None, instrument: str = "§ 63 para 1 Building
 async def test_the_block_carries_every_field_the_grounding_grammar_needs():
     output = await _ask()
 
-    assert "--- Result 1 ---" in output
-    assert "Source: Building Code" in output
+    assert "### [1]" in output
+    assert "## Building Code\n" in output
     assert "Source URL:" not in output and xa.CODE_URL not in output
-    assert "Collection: xa/National" in output
+    assert "Collection:" not in output
     assert "Shelf: base" in output
     assert "Dokumentart: law — " in output
-    assert "Punkt: § 63 para 1" in output
     assert "Consolidated text, not the authentic promulgation." in output
-    assert "Citation: Building Code, § 63 para 1" in output
-    assert "Content Type: text" in output
-    assert "Relevance Score: 1.00" in output
+    assert "### [1] § 63 para 1 · `Building Code, § 63 para 1`" in output
     assert "A permit application carries" in output
-    assert "## Trace-Lanes" in output
 
 
 async def test_the_knowledge_parser_reads_it_as_evidence():
@@ -57,7 +52,6 @@ async def test_the_knowledge_parser_reads_it_as_evidence():
 
 async def test_a_replayed_turn_reads_the_same_sources_off_the_text():
     from agent.citations.text_parsers import parser_for
-    from agent.common.grounding_block import begin_grounding_capture
     from agent.common.grounding_block import end_grounding_capture
 
     token = begin_grounding_capture()
@@ -83,22 +77,29 @@ async def test_only_the_named_part_is_returned():
     assert _SECOND_PART not in body
 
 
+def _lanes_filed(output: str, token) -> list:
+    from agent.common.grounding_block import end_grounding_capture
+    from agent.common.grounding_block import get_grounding_block
+
+    try:
+        return list(get_grounding_block(output).lanes)
+    finally:
+        end_grounding_capture(token)
+
+
 async def test_the_lane_is_the_legal_source_lane_not_unknown():
-    output = await _ask(instrument="§ 63 Building Code")
+    token = begin_grounding_capture()
+    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code"), token)
 
-    lanes = json.loads(output.split("## Trace-Lanes\n", 1)[1].strip())
-
-    assert len(lanes["lanes"]) == 1
-    assert lanes["lanes"][0]["kind"] == "building_law"
+    assert lane.kind == "building_law"
 
 
 @pytest.mark.xfail(strict=True, reason="PORTED.md observation 2: a law hit's lane is keyed to RIS for any source")
 async def test_a_law_hit_s_lane_is_not_named_for_another_country_s_source():
-    output = await _ask(instrument="§ 63 Building Code")
+    token = begin_grounding_capture()
+    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code"), token)
 
-    lanes = json.loads(output.split("## Trace-Lanes\n", 1)[1].strip())
-
-    assert lanes["lanes"][0]["key"] != "building_law_ris"
+    assert lane.key != "building_law_ris"
 
 
 async def test_a_named_provision_arrives_whole():
@@ -130,4 +131,4 @@ async def test_a_provision_too_long_to_hand_over_stays_its_part():
 
     output = await _ask(f"Permit application\n§ 63. {parts}", instrument="§ 63 para 2 Building Code")
 
-    assert output.count("--- Result ") == 1
+    assert output.count("\n### [") == 1

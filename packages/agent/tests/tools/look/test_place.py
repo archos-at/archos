@@ -69,7 +69,6 @@ class TestLiveAndReplayedRegisterTheSamePlace:
 
         assert is_look_place(replayed)
         assert replayed.citation_key == "Schnitt A-A.pdf, p.2"
-        assert replayed.collection == "proj_1"
         assert "Gangbreite 1,10 m" in replayed.read
         assert replayed.regions[0].box == pytest.approx((0.1, 0.2, 0.4, 0.6))
 
@@ -86,7 +85,7 @@ class TestLiveAndReplayedRegisterTheSamePlace:
         finally:
             end(token)
 
-        for field in ("citation_key", "collection", "shelf", "read", "chunk_text", "regions", "doc_class"):
+        for field in ("citation_key", "shelf", "read", "chunk_text", "regions", "doc_class"):
             assert getattr(live, field) == getattr(replayed, field), field
 
     def test_an_overview_has_no_region(self, capture):
@@ -197,7 +196,7 @@ class TestWhatTheToolReturns:
 
         blocks, _, _ = await _blocks_for(self._View(), "Wie breit?", True, None, None)
 
-        assert "--- Result" not in blocks[0]["text"] and "Gelesen: Gangbreite 1,10 m" in blocks[0]["text"]
+        assert "### [" not in blocks[0]["text"] and "Gelesen: Gangbreite 1,10 m" in blocks[0]["text"]
 
 
 class TestTheCardReading:

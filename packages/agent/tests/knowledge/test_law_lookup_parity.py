@@ -88,7 +88,7 @@ IMPROVED = {
 AHEAD = {
     "short-title-off-catalog": (
         ["https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018197/LWI40018197.html"],
-        "Citation: Bauordnung für Wien, § 63 Abs 1 (Fassung 2026-07-15)",
+        "`Bauordnung für Wien, § 63 Abs 1 (Fassung 2026-07-15)`",
     ),
 }
 
@@ -150,7 +150,7 @@ async def test_every_hit_states_the_record_the_ris_tool_stated(case):
 
     if case.id in AHEAD:
         assert not old.records
-        assert [record[0] for record in new.records][0] == AHEAD[case.id][1].removeprefix("Citation: ")
+        assert [record[0] for record in new.records][0] == AHEAD[case.id][1].strip("`")
         return
     assert new.output == _expected(case.id, "law_lookup", old.requested, old.output)[1]
     assert new.records == old.records

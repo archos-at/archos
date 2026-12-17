@@ -334,7 +334,7 @@ class EstateBackend(BackendProtocol):
         hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
         preamble = (
             f"{file.path}, lines {start + 1}-{end} of {len(lines)}. The block is one citable passage; "
-            "cite its Citation line."
+            "cite the key in backticks in its heading."
         )
         trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
         notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
@@ -381,7 +381,9 @@ class EstateBackend(BackendProtocol):
                 status="empty",
             )
         hits = tuple(_chunk_hit(file, chunk) for chunk in chunks[:12])
-        preamble = f"{file.path}, Punkt {clause}. Each block is one citable passage; cite its Citation line."
+        preamble = (
+            f"{file.path}, Punkt {clause}. Each block is one citable passage; cite the key in backticks in its heading."
+        )
         notices = [line for line in (note, _older_revision_notice(file)) if line]
         return _render(hits, preamble=preamble, notices=notices, trailer="", tool=READ_FILE_TOOL)
 

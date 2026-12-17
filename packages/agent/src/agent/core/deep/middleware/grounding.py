@@ -32,7 +32,6 @@ from agent.common.data_sources import source_id_for_call
 from agent.common.door_operations import handle_of
 from agent.common.grounding_block import get_grounding_block
 from agent.common.grounding_block import record_grounding_block
-from agent.common.grounding_block import strip_trace_lanes
 from agent.common.nested_calls import Grounded
 from agent.core.deep.stack import BuildContext
 from agent.core.grounding import tool_result_is_measurement
@@ -115,7 +114,7 @@ class GroundingMiddleware(AgentMiddleware):
         held = _held.get()
         if held is not None:
             held.full.update({m.tool_call_id: m for m in captured if isinstance(m, ToolMessage)})
-        return [_without_trace_lanes(message) for message in captured]
+        return captured
 
     async def ground_nested(
         self, message: ToolMessage, names: frozenset[str], handles: Mapping[str, str] | None = None
@@ -123,7 +122,7 @@ class GroundingMiddleware(AgentMiddleware):
         (admitted,) = await admit_tool_results([message])
         registry = get_session_registry()
         labelled = _captured_sources(admitted, names, registry, handles or {})
-        shown = _labelled(_without_trace_lanes(admitted), labelled)
+        shown = _labelled(admitted, labelled)
         return Grounded(shown.content, tuple(_cite_as(source, passage_id) for source, passage_id in labelled))
 
 
@@ -202,15 +201,6 @@ def _labelled(message: Any, labelled: Labelled) -> Any:
     block = blocks[texts[0]]
     blocks[texts[0]] = {**block, "text": label_passages(str(block.get("text") or ""), labelled)}
     return message.model_copy(update={"content": blocks})
-
-
-def _without_trace_lanes(message: Any) -> Any:
-    if not isinstance(message, ToolMessage) or not isinstance(message.content, str):
-        return message
-    stripped = strip_trace_lanes(message.content)
-    if stripped == message.content:
-        return message
-    return message.model_copy(update={"content": stripped})
 
 
 def _capture_sources(

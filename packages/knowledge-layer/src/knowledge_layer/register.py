@@ -40,8 +40,8 @@ CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 PASSAGE_READER = "read_passage"
 
 RETURNS_PARAGRAPH = (
-    "Returns: numbered passages with Source, Citation (file name and page; cite it as given), Dokumentart, "
-    "Ordner, page and text. A query "
+    "Returns: the passages under their documents, best first. A document states its Dokumentart, its place and "
+    "which edition binds; a passage states its Punkt and, in backticks, its citation (cite it as given). A query "
     "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with its "
     "Geltungsbereich and Gliederung, as far as a read opens it; a Punkt in it opens by number with {reader} "
     "`clause`."

@@ -211,13 +211,6 @@ def _old_path(monkeypatch, retriever: LlamaIndexRetriever) -> None:
     monkeypatch.setattr(retriever, "fetch", _declines)
 
 
-_SCORE_LINE = re.compile(r"^Relevance Score: .*$", re.MULTILINE)
-
-
-def _without_scores(text: str) -> str:
-    return _SCORE_LINE.sub("Relevance Score: <score>", text)
-
-
 READS = [
     {"document": OIB},
     {"document": OIB, "punkt": "3.5.2"},
@@ -243,8 +236,7 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
     assert embed_spy.queries
 
     for kwargs, before, after in zip(READS, old, new, strict=True):
-        assert _without_scores(after) == _without_scores(before), kwargs
-    assert "Relevance Score: 1.00" in new[1]
+        assert after == before, kwargs
     assert "Teil 1 von 3" in new[2] and new[2].index("Teil 1 von 3") < new[2].index("Teil 3 von 3")
 
 
@@ -266,7 +258,7 @@ async def test_the_family_overview_reads_every_member_without_embedding(corpus, 
 
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
-    pages = [int(number) for number in re.findall(r"^Page: (\d+)$", out, re.MULTILINE)]
+    pages = [int(number) for number in re.findall(r"^### \[\d+\] .*, p\.(\d+)`$", out, re.MULTILINE)]
     assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
 
 

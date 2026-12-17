@@ -464,7 +464,7 @@ where it emits in v2:
 | Skill events (`SELECTION_STEP_NAME`, `skill:<name>`) | `skills/events.py` | `SkillStep` through `emit_step` |
 | Clarification trace row | `core/clarify.py:676` | `ClarificationStep` |
 | Decision records (`status:decision:*`) | `common/decisions.py:478`, `packages/knowledge-layer/src/knowledge_layer/search/decisions.py:167` | technical `StatusStep` |
-| The Trace-Lanes fan-out, which the UI regex-read out of the agent runtime TOOL_END payload (`## Trace-Lanes` + JSON) | `packages/knowledge-layer/src/knowledge_layer/search/trace_lanes.py` `trace_lanes_for_hits`, `read_passage/tool.py`, `ris_adapter/lookup/render.py`, rendered by `common/grounding_block.render_grounding_block` | `render_grounding_block` emits one `SourcesStep` from `block.lanes`, which becomes typed `TraceLane` models rather than a JSON string. That is one producer site for every evidence tool. The `## Trace-Lanes` line in the tool text is left for now; see F2 |
+| The Trace-Lanes fan-out, which the UI regex-read out of the agent runtime TOOL_END payload (`## Trace-Lanes` + JSON) | `packages/knowledge-layer/src/knowledge_layer/search/trace_lanes.py` `trace_lanes_for_hits`, `read_passage/tool.py`, `ris_adapter/lookup/render.py`, rendered by `common/grounding_block.render_grounding_block` | `render_grounding_block` emits one `SourcesStep` from `block.lanes`, which becomes typed `TraceLane` models rather than a JSON string. That is one producer site for every evidence tool. The tool text no longer names them (F2) |
 | Tool calls (agent runtime TOOL steps that the executed-steps chips read) | the runtime's LangChain profiler, through the step adaptor | One `AsyncCallbackHandler` (`action_rows.ToolStepCallback`: `on_tool_start/end/error` → `ToolStep`, basename only), added once to the conversation graph's run config. the runtime's profiler still bills and traces through its own handler |
 | Live prose: `_ProseTokenHandler` → `AnswerStreamSink.push/put/retract` (deltas, `Masthead`, `Snapshot`, `Cards`) | `turn/answer_stream.py`, with `common/answer_markdown_stream.py` and `core/live_answer.LiveAnswer` | The handler writes bodies: `TEXT_MESSAGE_START`, coalesced `_CONTENT` (flushed when 50 ms have passed since the last flush, before any other body, and at `on_llm_end`), `_END` when the `answer` string closes, `STATE_SNAPSHOT` from `LiveAnswer.settle` (still in `to_thread`, where the writer works), `masthead`, one `card`/`card_refused` per card (the tools' cards first, then the envelope's, as today), and `answer_retracted`. `LiveAnswer` and the verifier are unchanged |
 | The terminal `ChatResponseChunk` with its extras on `model_extra`, lifted by name in `websocket_reconnect.py` (`_TRANSPARENCY_EXTRA_FIELDS`, `_SKILLS_EXTRA_FIELDS`, `_PERSISTED_EXTRA_FIELDS`) | `turn/response.py` `build_response`, `conversation_register._answer_chunks` | `build_result(state, cards, message_id) -> TurnResult`, a typed model, and `_run` yields `RunFinishedBody`. The lift tables, the `setattr` loops and `common/nat_converters.py` are deleted. A refusal is `RunFinishedBody(outcome="refused")` |
@@ -1077,11 +1077,8 @@ outside the slices.
 ## Follow-ups
 
 - **F1:** `cards` before `answer` in the envelope (§f). Model-facing; needs the answer suite.
-- **F2:** Drop the `## Trace-Lanes` line from tool text, together with
-  `strip_trace_lanes` and the deep-research delimiter regex
-  (`custom_middleware._RESULT_END_RE`). It is residue of the old wire, and deep
-  research's model still reads it, so removing it is model-facing and needs the
-  answer suite.
+- **F2:** Done 2026-12-17: the collections searched left the tool text, and go out
+  only as the `sources` step.
 - **F3:** Persist the Herleitung on the server, and delete the browser's answer write.
 - **F4:** Spectator replay of the current turn (ADR-0039 §4), now possible because every frame names its turn.
 - **F5:** Once S0 has answered the `aud` question: either replace our WS JWT

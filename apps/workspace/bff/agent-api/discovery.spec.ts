@@ -704,7 +704,7 @@ describe('the Python agent’s read tools', () => {
       url: 'https://www.ris.bka.gv.at/x',
       text: 'Die Bauwerber haben …',
     }
-    const ANSWER = 'Found 1 relevant passage(s) in 1 document(s):\n--- Result 1 ---\nCitation: § 63 BO für Wien'
+    const ANSWER = 'Found 1 passage in 1 document, best first:\n\n## BO für Wien\n\n### [1] § 63 · `§ 63 BO für Wien`'
 
     it('answers one text to read and files its sources out of the model’s sight, alike for a person’s token and a turn', async () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'law_lookup', result: ANSWER, sources: [SOURCE] } })
