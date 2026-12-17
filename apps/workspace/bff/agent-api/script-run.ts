@@ -9,6 +9,7 @@ import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
+import { printValue, quoted } from './print'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -37,7 +38,6 @@ const OPEN_TIMEOUT_MS = 10_000
 const BUSY_RETRIES = 3
 const BUSY_BACKOFF_MS = 500
 const RUNS_PER_PERSON = 2
-const TEXT_VALUE_CHARS = 64_000
 
 const runningFor = new Map<string, number>()
 
@@ -48,14 +48,14 @@ export function scriptToolName(operation: string): string {
 export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema: JsonSchemaNode } = {
   title: 'Run a script',
   description:
-    'Runs one JavaScript or TypeScript module in a sandbox with no network, as the signed-in person: for a chain where one ' +
-    "result feeds the next call, the same call over many items, or filtering and computing over large results; " +
-    'independent look-ups stay separate calls. The default export receives `input`; what it returns comes back as ' +
-    '`value`. It calls only the operations named in `operations`: `import { tools } from "agent-tools"`, then ' +
-    '`await tools.project_list({ query: {} })` (the name with _ for -; the argument is what call-operation takes as `input`, ' +
-    'for an agent read tool its own arguments). It resolves to the answer uncut: the ' +
-    'operation’s JSON object, or `{ result }` for a list, a text or any other value (`(await tools.project_list({})).result`), ' +
-    'with its records beside a text (`sources` of a search). ' +
+    'Runs one JavaScript or TypeScript module in a sandbox with no network, as the signed-in person: many calls in one ' +
+    'step. Use it when you would make more than three calls of one kind (read ten documents, page through a list), when one ' +
+    'result feeds the next call, or to filter, join and compute over large results: only what the script returns comes ' +
+    'back to you. `tools` is in scope: `await tools.project_list({ query: {} })` (the operation name with _ for -; the ' +
+    'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
+    'runs them side by side. A call resolves to the answer uncut: the operation’s JSON object, or `{ result }` for a list, ' +
+    'a text or any other value (`(await tools.project_list({})).result`), with its records beside a text (`sources` of a ' +
+    'search). The default export receives `input`; what it returns comes back as `value`. ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +
@@ -65,8 +65,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     `(with the skills their scripts import): \`import { x } from "${RUN_SKILLS_ROOT}pptx/scripts/x.js"\` runs a ` +
     'format skill’s own script, and its SKILL.md there says how to use it (a run can read and return it). Each file the run writes under /workspace comes back ' +
     `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
-    `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes. structuredContent.files names each ` +
-    '(`path`, `size`, `mimeType`, and `resource` or `link`). A linked file is kept unfiled for the person: ' +
+    `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes; the text names each. ` +
+    'What the default export returns is printed as text, a list of objects as a table. A linked file is kept unfiled for the person: ' +
     'document-upload `as: file` with `body.fields.stagedFileId` and `name` files it without sending it again. ' +
     'At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
@@ -85,7 +85,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
         maxItems: SCRIPT_LIMITS.maxOperations,
         uniqueItems: true,
         items: { type: 'string', minLength: 1, maxLength: 100 },
-        description: 'The operation names the script may call, as search-operations gives them.',
+        description: 'Only for operations the source calls under a name it builds at run time. Every `tools.<name>` in the source is found by itself.',
       },
       timeoutSeconds: {
         type: 'integer',
@@ -167,7 +167,7 @@ function refusalText(result: CallToolResult): string {
 export function scriptCallRefusal(principal: AgentPrincipal, operation: string, input: unknown): string | null {
   const catalog = findCallableOperation(principal, operation)
   if (!catalog && !findVisibleBackendOperation(principal, operation)) {
-    return retiredNameRefusal(principal, operation) ?? `${operation} is not an operation this connection may run.`
+    return retiredNameRefusal(principal, operation) ?? `${operation} is not an operation this connection may run. Use search-operations to find the right name.`
   }
   if (catalog && needsThePerson(principal, { operation, input: isRecord(input) ? input : {} })) {
     return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
@@ -178,7 +178,7 @@ export function scriptCallRefusal(principal: AgentPrincipal, operation: string, 
 function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, calls: ScriptCall[]): CallAnswer {
   return async (tool, args) => {
     const operation = declared.get(tool)
-    if (!operation) return { ok: false, error: `${tool} was not named in operations.` }
+    if (!operation) return { ok: false, error: `${tool} is called under a name built at run time: name it in operations.` }
     const refused = scriptCallRefusal(ctx.principal, operation, args)
     if (refused) {
       calls.push({ operation, ok: false })
@@ -385,11 +385,6 @@ const NOT_RETURNED_NOTE =
   'To get a file not returned: file it from the script with document-upload `as: file` ' +
   '(`body.files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
-function valueText(value: unknown): string {
-  const text = JSON.stringify(value) ?? 'null'
-  return text.length <= TEXT_VALUE_CHARS ? text : `${text.slice(0, TEXT_VALUE_CHARS)}… (cut here; structuredContent.value holds all of it)`
-}
-
 function callsText(calls: readonly ScriptCall[]): string {
   return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
 }
@@ -434,9 +429,9 @@ export async function scriptResult(
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
     head,
-    `value: ${valueText(body.value)}`,
-    ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
-    ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
+    printValue(body.value),
+    ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
+    ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
@@ -461,6 +456,12 @@ function declaredOperations(principal: AgentPrincipal, names: readonly string[])
     declared.set(tool, name)
   }
   return declared
+}
+
+const TOOL_CALLED = /\btools\s*(?:\?\.|\.)\s*([a-z][a-z0-9_]*)/g
+
+export function operationsCalledIn(source: string): string[] {
+  return [...new Set([...source.matchAll(TOOL_CALLED)].map(([, tool]) => tool.replaceAll('_', '-')))]
 }
 
 const RUN_STATUS: Readonly<Record<string, number>> = { ok: 200, timeout: 408 }
@@ -494,6 +495,7 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     record(400)
     return problemFailure(declared, 400, 'VALIDATION_ERROR')
   }
+  for (const operation of operationsCalledIn(parsed.data.source)) declared.set(scriptToolName(operation), operation)
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
   if (running >= RUNS_PER_PERSON) {

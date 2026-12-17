@@ -1,10 +1,19 @@
 import type { EditionRef } from '@/lib/base-knowledge/wire/time'
 import { inInterval } from '../chain/territory-chain'
-import type { EditionBindings } from '../context/resolve'
+import type { BindingLaw, EditionBinding, EditionBindings } from '../context/resolve'
 
 export type BoundEditionAnswer =
-  | { status: 'determined'; edition: EditionRef }
+  | { status: 'determined'; edition: EditionRef; boundBy: BindingLaw[] }
   | { status: 'undetermined'; reason: 'ambiguous_editions'; editionIds: string[] }
+
+function distinctLaws(bindings: readonly EditionBinding[]): BindingLaw[] {
+  return [...new Map(bindings.map(({ law }) => [`${law.workId} ${law.provision ?? ''}`, law])).values()]
+}
+
+export function lawsBinding(held: EditionBindings, editionId: string, chain: readonly string[]): BindingLaw[] {
+  const sites = new Set(chain)
+  return distinctLaws(held.bindings.filter((binding) => binding.editionId === editionId && binding.territoryIds.some((id) => sites.has(id))))
+}
 
 export function editionBoundOn(
   held: EditionBindings,
@@ -19,14 +28,16 @@ export function editionBoundOn(
       edition?.workId === workId &&
       inInterval(day, binding.validFrom, binding.validTo) &&
       binding.territoryIds.some((id) => sites.has(id))
-    return edition && binds
-      ? [{ id: edition.id, label: edition.label, inForceFrom: binding.validFrom, inForceTo: binding.validTo }]
-      : []
+    return edition && binds ? [{ edition, binding }] : []
   })
-  const distinct = [...new Map(found.map((edition) => [edition.id, edition])).values()]
-  const [only] = distinct
-  if (!only) return null
-  if (distinct.length > 1)
-    return { status: 'undetermined', reason: 'ambiguous_editions', editionIds: distinct.map((edition) => edition.id).sort() }
-  return { status: 'determined', edition: only }
+  const [first] = found
+  if (!first) return null
+  const editionIds = [...new Set(found.map(({ edition }) => edition.id))].sort()
+  if (editionIds.length > 1) return { status: 'undetermined', reason: 'ambiguous_editions', editionIds }
+  const last = found[found.length - 1] ?? first
+  return {
+    status: 'determined',
+    edition: { id: last.edition.id, label: last.edition.label, inForceFrom: last.binding.validFrom, inForceTo: last.binding.validTo },
+    boundBy: distinctLaws(found.map(({ binding }) => binding)),
+  }
 }

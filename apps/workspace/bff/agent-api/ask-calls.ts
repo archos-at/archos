@@ -16,6 +16,7 @@ import { type OperationInput, type OperationResult, OperationInputError, validat
 import type { AgentOperation } from './operation'
 import { callDecision, findVisibleRouteOperation } from './policy'
 import type { AgentPrincipal } from './principal'
+import { forReader } from './reader'
 import type { CallVia, McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -196,9 +197,9 @@ export async function readTask(
 const textOf = (result: CallToolResult): string =>
   result.content.map((block) => (block.type === 'text' ? block.text : '')).join(' ').trim() || 'The ask could not be read.'
 
-export function detailedTaskOf(ops: Pick<AskOperations, 'create'>, read: { view: AskView; result: OperationResult }) {
+export function detailedTaskOf(ctx: McpCallContext, ops: Pick<AskOperations, 'create'>, read: { view: AskView; result: OperationResult }) {
   const task = taskOf(read.view)
-  return task.status === 'completed' ? { ...task, result: fromOperationResult(ops.create, read.result) } : { ...task }
+  return task.status === 'completed' ? { ...task, result: forReader(ctx, fromOperationResult(ops.create, read.result)) } : { ...task }
 }
 
 export type AskOperations = Record<'create' | 'get' | 'cancel', AgentOperation>
@@ -212,7 +213,7 @@ export function registerAskTasks(server: McpServer, ctx: McpCallContext): void {
   if (!ops) return
   server.server.setRequestHandler('tasks/get', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)
-    return detailedTaskOf(ops, await readTask(via(ctx, 'tasks/get'), ops.get, taskId))
+    return detailedTaskOf(ctx, ops, await readTask(via(ctx, 'tasks/get'), ops.get, taskId))
   })
   server.server.setRequestHandler('tasks/cancel', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)

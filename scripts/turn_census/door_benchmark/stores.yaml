@@ -1,0 +1,36 @@
+name: door-benchmark-stores
+
+services:
+  vector-store:
+    image: qdrant/qdrant:v1.19.2
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__LOG_LEVEL: WARN
+    volumes:
+      - vectors:/qdrant/storage
+    ports:
+      - "127.0.0.1:${DOOR_QDRANT_PORT}:6333"
+      - "127.0.0.1:${DOOR_QDRANT_GRPC_PORT}:6334"
+    healthcheck:
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/6333; printf "GET /readyz HTTP/1.0\r\n\r\n" >&3; read -r s <&3; [[ "$$s" == *200* ]]']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  object-store:
+    image: chrislusf/seaweedfs:4.54
+    entrypoint: ["/usr/bin/weed"]
+    command: ["-logtostderr=true", "server", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-dir=/data", "-volume.max=64", "-master.volumeSizeLimitMB=1024", "-s3", "-s3.port=8333"]
+    volumes:
+      - objects:/data
+    ports:
+      - "127.0.0.1:${DOOR_S3_PORT}:8333"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  vectors:
+  objects:

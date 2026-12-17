@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+upgrade:
+  - >
+    If an agent you connected before this update reports that searching for
+    operations fails, reconnect it once: start a new conversation, or remove and
+    add the ARCHOS connector again.

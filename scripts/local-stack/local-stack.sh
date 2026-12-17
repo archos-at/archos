@@ -9,6 +9,7 @@
 #   local-stack.sh zdr on|off       switch the office's zero data retention (through the API)
 #   local-stack.sh model <id>       pick one model for every agent group of the office (through the API)
 #   local-stack.sh psql [args]      psql on the app database, as the superuser
+#   local-stack.sh ui-env <cmd>     run a command in the UI's directory with the UI's settings
 #   local-stack.sh copy-ui <dir>    a copy of the UI to run a second stack from (see LOCAL_STACK_UI_DIR)
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
 #   local-stack.sh smoke-ask        the chat path: anna asks in a project as the office MCP does, and it must answer
@@ -211,7 +212,8 @@ backend_auth_env() {
 }
 
 backend_up() {
-  local role=$1 port=$2 llm_env auth_env
+  local role=$1 port=$2 llm_env auth_env more_env
+  read -r -a more_env <<<"$LOCAL_STACK_BACKEND_ENV"
   read -r -a llm_env <<<"$(backend_llm_env)"
   read -r -a auth_env <<<"$(backend_auth_env)"
   claim_port "$role" "$port"
@@ -224,7 +226,7 @@ backend_up() {
     REDIS_URL="$REDIS_URL_LOCAL" "${llm_env[@]}" \
     JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" \
     CHECKPOINT_DB="$data/checkpoints.db" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
-    SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" \
+    SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" "${more_env[@]}" \
     "$REPO_ROOT/.venv/bin/nat" serve --config_file "$LOCAL_STACK_BACKEND_CONFIG" --host 127.0.0.1 --port "$port"
 }
 
@@ -249,6 +251,8 @@ UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
   WORKOS_API_HOSTNAME=127.0.0.1 WORKOS_API_HTTPS=false WORKOS_API_PORT="$LOCAL_STACK_WORKOS_PORT"
   LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs"
   OPENROUTER_API_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}")
+read -r -a _more_ui_env <<<"$LOCAL_STACK_UI_ENV"
+UI_ENV+=("${_more_ui_env[@]}")
 
 ui_up() {
   claim_port next "$LOCAL_STACK_NEXT_PORT"
@@ -477,10 +481,11 @@ case "$command" in
   zdr) cmd_zdr "$@" ;;
   model) cmd_model "$@" ;;
   psql) exec "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app "$@" ;;
+  ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   smoke) cmd_smoke ;;
   smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

@@ -73,7 +73,7 @@ describe('links on door answers', () => {
     const input = { params: { id: 'p1', runId: 'r1' } }
     const linked = fromOperationResult(op('task-run-get'), result, input, ORIGIN)
     expect(linked.structuredContent).toMatchObject({ url: `${ORIGIN}/app/projects/p1/chat?session=s_1&run=r1` })
-    expect(linked.content[0]).toMatchObject({ text: expect.stringContaining('"url":') })
+    expect(linked.content[0]).toMatchObject({ text: expect.stringContaining('\n\nOpen it: https://') })
     const bare = fromOperationResult(op('task-run-get'), result, input, null)
     expect(bare.structuredContent).not.toHaveProperty('url')
   })

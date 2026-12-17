@@ -88,7 +88,7 @@ backend's context kind (rows 8, 22, 34 to 37).
 | 13 | `discovery-call.ts:72-79` backend call | agent-kind actor forwards its signed turn; the door label picks `kind`; `audienceOf` picks the answer text | `turn` forwards; `credential` picks the kind; the answer argument goes (row 27) |
 | 14 | `discovery-call.ts:95-98` `pinnedToolRefusal` | the `agent` audience is refused a pinned operation by name | done (step 5): no operation is a named tool of our agent, and the door refuses nobody |
 | 15 | `discovery-call.ts:100-102` native refusal | agent-kind actor told to use its native tool | no row is native since ADR-0226; the refusal goes with the `shortcut` column |
-| 16 | `discovery-call.ts:200-201`, `discovery-results.ts:59-64`, `:133-139` `presented` | the `agent` audience keeps `structuredContent` past the 40,000-character text cap | one rule for every client ([Answers](#answers)), measured first (risk 4) |
+| 16 | `discovery-call.ts:200-201`, `discovery-results.ts:59-64`, `:133-139` `presented` | the `agent` audience keeps `structuredContent` past the 40,000-character text cap | done: one printer for every client ([Answers](#answers)) |
 | 17 | `discovery-call.ts:204-208` `isOthersWorkRefusal` | agent-kind actor turns a `not-agent-own` 403 into a proposal | `confirm: 'card'` |
 | 18 | `discovery-call.ts:250-252` | the `agent` audience's write passes the write gate; others the read gate | any write on a call with a `turn` passes the write gate |
 | 19 | `discovery-search.ts:31-32` | the `agent` audience does not find pinned operations | done (step 5), with row 14 |
@@ -203,21 +203,22 @@ Count: 3 + 3 + 1 + 2 + 1 = 10.
 Since step 4 a backend read answers every client with one text: `withDoorText`,
 tool names renamed to operation names and `knowledge-search` hits fitted (the first
 six with their passage, the rest by heading, `excerpts` for more), whoever calls
-(row 27). Our agent still keeps a catalog operation's `structuredContent` past the
-text cap (`presented`, row 16).
+(row 27).
 
-The shape of a result is one for every client. An operation that answers JSON has the
-object, or `{ result }`, as `structuredContent` and the same JSON as text. An operation
-that answers text has only the text: its records are in `_meta` under
-`workspace/records` ([agent-surface.md](../architecture/agent-surface.md#records-of-an-answer)).
-A `script-run` call receives both in its value.
+The shape of a result is one for every client: one printed text
+([what every answer looks like](../architecture/agent-surface.md#what-every-answer-looks-like)).
+The object behind it goes only to a call that says a program reads it, to an MCP Apps
+card, and to a signed turn while its presenters still build cards from it. The records
+of a backend read are in `_meta` under `workspace/records`
+([agent-surface.md](../architecture/agent-surface.md#records-of-an-answer)). A
+`script-run` call receives both in its value.
 
 Each source in the records is a passage's `citation`, `title`, `locus`, `page`,
 `versionDate`, `url`, `documentId`, `workId`, `editionId`, the version read (`versionId`
 and `versionNumber`, or `contentHash`), `collection`, `shelf` and its quotable `text`
 (`packages/agent/src/agent/common/door_sources.py`, built by the backend endpoint from
-the engine's own grounding block). Past the 40,000-character cap the text is cut and the
-records stay.
+the engine's own grounding block). A text longer than one page goes on
+with the call the answer names; the records are whole on every page.
 
 ## Code mode
 

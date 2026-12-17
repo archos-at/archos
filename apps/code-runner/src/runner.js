@@ -41,6 +41,13 @@ export function renameSpecifiers(source) {
   return renamed;
 }
 
+const OWN_TOOLS = /\b(?:const|let|var|function|class)\s+(?:tools\b|\{[^}]*\btools\b[^}]*\}\s*=)/;
+
+export function withTools(source, tools) {
+  if (tools.length === 0 || quoted(source, TOOLS_MODULE) || OWN_TOOLS.test(source) || !/\btools\b/.test(source)) return source;
+  return `import { tools } from "${TOOLS_MODULE}"; ${source}`;
+}
+
 export function importable(file) {
   if (!SCRIPT_FILE.test(file.path)) return file.bytes;
   const text = decoder.decode(file.bytes);
@@ -160,7 +167,8 @@ export class Runner extends DurableObject {
   async fetch(request) {
     let run;
     try {
-      run = parseRunRequest(await request.json());
+      const asked = parseRunRequest(await request.json());
+      run = { ...asked, source: withTools(asked.source, asked.tools) };
     } catch (error) {
       if (error instanceof BadRequest || error instanceof SyntaxError) return json(400, { error: error.message });
       throw error;

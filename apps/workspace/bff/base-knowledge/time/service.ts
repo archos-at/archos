@@ -6,7 +6,8 @@ import { procedureSchema, type AsOfQuery, type Procedure } from '@/lib/base-know
 import { readRulesetsInForce } from '../store/rulesets'
 import { loadEditionBindings } from '../chain/load'
 import { countryOf } from '../chain/territory-chain'
-import { editionBoundOn } from './bound-edition'
+import type { BindingLaw } from '../context/resolve'
+import { editionBoundOn, lawsBinding } from './bound-edition'
 import { editionAsOf, editionForProcedure, type AsOfAnswer } from './as-of'
 import { procedureFromProfile, profileHasProcedure } from './profile-procedure'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
@@ -16,7 +17,7 @@ export type AsOfResponse = {
   territoryChain: string[]
   asOf: string | null
   procedure: Procedure | null
-  answer: AsOfAnswer | { status: 'undetermined'; reason: 'records_unreadable'; recordIds: string[] }
+  answer: (AsOfAnswer & { boundBy?: BindingLaw[] }) | { status: 'undetermined'; reason: 'records_unreadable'; recordIds: string[] }
 }
 
 async function procedureOf(
@@ -62,10 +63,10 @@ export async function editionAsOfForSession(
       ...base,
       answer: { status: 'undetermined', reason: 'records_unreadable', recordIds: read.unreadable },
     }
+  const country = countryOf(query.territoryId)
+  const held = country ? await loadEditionBindings(organizationId, [country]) : null
   if (procedure === null) {
     const day = query.asOf as string
-    const country = countryOf(query.territoryId)
-    const held = country ? await loadEditionBindings(organizationId, [country]) : null
     const bound = held ? editionBoundOn(held, query.workId, chain, day) : null
     if (bound) return { ...base, answer: bound.status === 'determined' ? { ...bound, referenceDate: null, transitions: [] } : bound }
     return { ...base, answer: editionAsOf(read.work, day) }
@@ -87,5 +88,6 @@ export async function editionAsOfForSession(
     procedure,
     now,
   })
-  return { ...base, answer }
+  if (answer.status !== 'determined' || !held) return { ...base, answer }
+  return { ...base, answer: { ...answer, boundBy: lawsBinding(held, answer.edition.id, chain) } }
 }
