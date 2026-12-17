@@ -4356,6 +4356,10 @@
     "de": "Im Review werden offene Anmerkungen aus einer früheren Revision nun an ihrer ursprünglichen Position als nicht ausgefüllte Pins angezeigt, damit Sie sehen, wo sie landen, bevor Sie sie übertragen; ein Punkt kennzeichnet jeden Thread mit ungelesenen Antworten."
   },
   {
+    "en": "In the search results, drawing passages such as cover images now come after text and table passages that score about as well. A question about a drawing still finds it first, and no passage is left out.",
+    "de": "In den Suchergebnissen erscheinen Zeichnungspassagen wie Titelbilder jetzt nach Text- und Tabellenpassagen, die ähnlich gut bewertet werden. Bei einer Frage zu einer Zeichnung wird diese weiterhin zuerst gefunden, und keine Passage wird ausgelassen."
+  },
+  {
     "en": "In the search results, passages that hold only a heading or a path such as „OIB-RICHTLINIEN › …“ now come after the passages with text. They are still returned when nothing better is found.",
     "de": "In den Suchergebnissen erscheinen Passagen, die nur aus einer Überschrift oder einem Pfad wie „OIB-RICHTLINIEN › …“ bestehen, jetzt nach den Passagen mit Text. Sie werden weiterhin angezeigt, wenn nichts Besseres gefunden wird."
   },
