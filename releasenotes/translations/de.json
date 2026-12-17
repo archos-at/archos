@@ -5792,6 +5792,10 @@
     "de": "Die Suche über die Command Palette (Ctrl+K) ist übersichtlicher: Die Ergebnisse bleiben beim Navigieren an Ort und Stelle, und bei jedem Dokument sehen Sie in einer Zeile, wo es abgelegt ist und welche Revision es hat."
   },
   {
+    "en": "Searching the documents from outside a project, for example \"OIB 2\", now works without naming a shelf: it reads the office shelf and the OIB guidelines, as the description of the search says, instead of asking for a shelf first.",
+    "de": "Die Suche nach Dokumenten außerhalb eines Projekts, zum Beispiel nach „OIB 2“, funktioniert jetzt ohne Angabe einer Ablage: Wie in der Suchbeschreibung angegeben, durchsucht sie die Büroablage und die OIB-Richtlinien, statt zuerst nach einer Ablage zu fragen."
+  },
+  {
     "en": "Searching your files keeps the view you chose, list or cards. In the list, you can sort by relevance, and each row shows the matching passage and its page.",
     "de": "Die Suche in Ihren Dateien behält die gewählte Ansicht bei, Liste oder Karten. In der Liste lässt sich nach Relevanz sortieren, und jede Zeile zeigt die passende Textstelle samt Seite."
   },
