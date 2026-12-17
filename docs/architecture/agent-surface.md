@@ -821,8 +821,9 @@ project only through `conversation-message-change` `act: draft-file` (the catalo
 
 An outside agent has the same code mode as `script-run` (`script-run.ts`), offered on
 the office door whenever `CODE_RUNNER_URL` is set. The module runs in
-the same runner and calls the operations it names in `operations` through
-`callOperationTool`, so each call is the call `call-operation` makes: the person's
+the same runner, has `tools` in scope without an import, and calls each
+`tools.<operation>` its source names (`operationsCalledIn`; `operations` is only for a name
+built at run time) through `callOperationTool`, so each call is the call `call-operation` makes: the person's
 rights, the exposure config, the read gate. A call resolves to the result's
 `structuredContent`: the operation's JSON object, `{ result }` for a list or any other
 value, or `{ result }` with its records for a text answer. The 40,000-character
