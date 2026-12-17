@@ -78,4 +78,15 @@ describe('a wrong call is refused and comes back corrected', () => {
     expect(run.isError).toBeFalsy()
     expect(ran).toHaveLength(1)
   })
+
+  it.each(['__proto__', 'constructor'])('refuses a field called %s and leaves every other object as it was', async (key) => {
+    const { name, input } = WRONG_CALLS[0].send as { name: string; input: object }
+    const fields = JSON.stringify(input).slice(1, -1)
+    for (const text of [`{${fields},"${key}":{"polluted":"yes"}}`, `{${fields},"body":{"${key}":{"prototype":{"polluted":"yes"}}}}`]) {
+      const refused = await callOperationTool(ctx, { name, input: JSON.parse(text) })
+      expect(refused.isError).toBe(true)
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+    }
+    expect(ran).toEqual([])
+  })
 })

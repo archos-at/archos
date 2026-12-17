@@ -47,7 +47,10 @@ const SLOT_NAMES: ReadonlySet<string> = new Set(['params', 'query', 'body'])
 const isIdName = (name: string): boolean => /(^id$|Ids?$|_ids?$)/.test(name)
 
 function holderAt(flat: Flat, path: Path): unknown {
-  return path.reduce<unknown>((held, step) => (typeof held === 'object' && held !== null ? (held as Flat)[String(step)] : undefined), flat)
+  return path.reduce<unknown>(
+    (held, step) => (typeof held === 'object' && held !== null && Object.hasOwn(held, step) ? (held as Flat)[String(step)] : undefined),
+    flat,
+  )
 }
 
 function schemasOfPath(fields: Fields, flat: Flat, path: Path): readonly Schema[] {
@@ -131,13 +134,20 @@ function containerOf(key: string, fields: Fields, holder: Flat): Path | undefine
   return found.length === 1 ? found[0] : undefined
 }
 
-function setAt(flat: Flat, path: Path, value: unknown): void {
-  let held = flat as Record<string | number, unknown>
-  path.slice(0, -1).forEach((step, index) => {
-    if (typeof held[step] !== 'object' || held[step] === null) held[step] = typeof path[index + 1] === 'number' ? [] : {}
-    held = held[step] as Record<string | number, unknown>
-  })
-  held[path.at(-1) as string | number] = value
+function withValueAt(held: unknown, [step, ...rest]: Path, value: unknown): unknown {
+  if (step === undefined) return value
+  if (Array.isArray(held) || typeof step === 'number') {
+    const list: unknown[] = Array.isArray(held) ? [...held] : []
+    const index = Number(step)
+    list[index] = withValueAt(list[index], rest, value)
+    return list
+  }
+  const fields = isObject(held) ? held : {}
+  return { ...fields, [step]: withValueAt(Object.hasOwn(fields, step) ? fields[step] : undefined, rest, value) }
+}
+
+function setAt(flat: Flat, [name, ...rest]: Path, value: unknown): void {
+  if (typeof name === 'string') flat[name] = withValueAt(Object.hasOwn(flat, name) ? flat[name] : undefined, rest, value)
 }
 
 function dropAt(flat: Flat, path: Path): void {
