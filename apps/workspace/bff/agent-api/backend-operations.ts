@@ -14,7 +14,7 @@ import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
-import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, withRankedOrderNote, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
+import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
@@ -118,8 +118,8 @@ const ENTRIES = [
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
-      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the header counts them), each with source, citation key, document type, folder and page. ' +
-      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their header only; \`excerpts\` sets how many carry it. ` +
+      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under a heading per document (title, whether it binds this project, type, path, id), each with clause, page and citation key. ' +
+      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their heading only; \`excerpts\` sets how many carry it. ` +
       'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
       'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +
@@ -138,7 +138,7 @@ const ENTRIES = [
         maximum: MAX_EXCERPTS,
         description:
           `Ranked search only: how many of the ranked hits carry their passage text, from the top (default ${DEFAULT_EXCERPTS}). ` +
-          'The others show their header: source, page, clause and Citation. Raise it to read more passages in one answer.',
+          'The others show their heading: document, clause, page and citation. Raise it to read more passages in one answer.',
       },
     },
   },
@@ -162,7 +162,7 @@ const ENTRIES = [
       'source, citation key (quote it verbatim), document type, clause and page; in a script-run `sources` holds the same ' +
       'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
-      'call knowledge-search. Pass a hit’s `Citation:` line as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
+      'call knowledge-search. Pass the citation in a hit’s heading as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     needsProject: true,
     projectOptionalForBase: true,
@@ -220,7 +220,7 @@ const ENTRIES = [
     description:
       'See a stored document’s page, a region of it, or a draft of this conversation, as an image: a drawing, a section, a ' +
       'photo or a chart; where something lies on a drawing is read off the image, not off the text. `document` is a file ' +
-      'name from the file listing or a hit’s Citation line (not the display title), a document id, or a draft’s path ' +
+      'name from the file listing or a hit’s citation (not the display title), a document id, or a draft’s path ' +
       '(`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s ' +
       'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
@@ -467,7 +467,7 @@ export function doorText(
   const literal = args.match === 'exact' || args.match === 'regex'
   if (op.name !== 'knowledge-search') return named
   if (literal) return named
-  return fittedHits(withRankedOrderNote(named, args.group_by === 'document'), HIT_TEXT_BUDGET, excerptsOf(args.excerpts))
+  return fittedHits(named, HIT_TEXT_BUDGET, excerptsOf(args.excerpts))
 }
 
 function withDoorText(op: BackendOperation, args: Record<string, unknown>, body: unknown): unknown {

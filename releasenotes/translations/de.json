@@ -2084,6 +2084,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, zeigt Dokumente jetzt mit acht Tools statt mit mehr als fünfzig an, liest und findet sie, lädt sie hoch und ändert sie: document-update benennt ein Dokument um, verschiebt es, versieht es mit Tags, archiviert, löscht und stellt es wieder her; document-read liest eine Textdatei, eine Zeichnung oder ein Gebäudemodell. Er findet Dokumente häufiger, wenn Sie auf Deutsch fragen, und die bisher verwendeten Tools funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now reads each document's details once, with its passages below by Punkt and page. Before, up to eleven lines of details stood above every single passage.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, liest jetzt die Details jedes Dokuments nur einmal; darunter stehen die Passagen nach Punkt und Seite. Bisher standen vor jeder einzelnen Passage bis zu elf Zeilen mit Details."
+  },
+  {
     "en": "An agent you connect to ARCHOS now reads, in the guide it opens first, the few steps of seven everyday pieces of work: reviewing a drawing set, answering a building-law question with its sources, filing, finding and reading documents, a review round with its meeting and minutes, handing work to a task, drafting and filing a document, and asking about the building model.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, liest jetzt im Leitfaden, den er zuerst öffnet, die wenigen Schritte für sieben alltägliche Aufgaben: einen Plansatz prüfen, eine Frage zum Baurecht mit Quellen beantworten, Dokumente ablegen, finden und lesen, eine Prüfrunde mit Besprechung und Protokoll durchführen, Arbeit einer Aufgabe zuweisen, ein Dokument entwerfen und ablegen sowie Fragen zum Gebäudemodell stellen."
   },

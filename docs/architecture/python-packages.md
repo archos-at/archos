@@ -158,23 +158,22 @@ a pin only with its reason in mind, and change this table with it.
 ### Returning evidence
 
 A producer builds `GroundingHit` records and calls `render_grounding_block`
-(`agent/common/grounding_block.py`, ADR-0061). It never writes `Source:`,
-`Citation:` or `Relevance Score:` lines itself, and never puts a body outside the
-renderer's `<document_content>` fence (`agent/common/passage_fence.py`): that
-fence keeps an instruction inside a document or a filed mail from reading as one.
-A trailer that prints a document's own lines goes through `fence()` too, and code
-that splits rendered text on `--- Result N ---` or `## Trace-Lanes` finds them
-with `passage_fence.unfenced`, or a body spelling them forges a hit. The renderer
-files the records under the bytes it returns, and
-`extract_sources_from_tool_result` reads them back; text it did not render falls
-to the regex parser, which recovers less.
+(`agent/common/grounding_block.py`, ADR-0061). It never writes a `## document` or
+`### [N]` heading itself, and never puts a body outside the renderer's
+`<document_content>` fence (`agent/common/passage_fence.py`): that fence keeps an
+instruction inside a document or a filed mail from reading as one. A trailer that
+prints a document's own lines goes through `fence()` too, and code that looks for a
+heading in rendered text uses `passage_fence.unfenced`, or a body spelling one forges
+a hit. The renderer files the records under the bytes it returns, and
+`extract_sources_from_tool_result` reads them back; text it did not render falls to
+the text reader, which recovers what the text states.
 
-**A read in document order.** `GroundingBlock.shared_header` prints the facts every
-hit shares (source, path, shelf, document type, binding Länder, document id) once
-under `## Dokument`; a passage keeps its page, Punkt, `Citation:` and content type,
-and prints no score. The text parser reads the section back into each passage, so a
-replayed turn keeps every citation. `read_passage` sets it for a `pages=` read and
-counts the printed frame against its character budget.
+**A document is stated once.** Passages of one document that follow each other stand
+under one `## title` with the document's facts (binding note, licence, project, document
+type, shelf, path, document id); each passage keeps its own line, `### [N] Punkt · page ·
+citation`. The text prints no score and no collection: both ride on the record. The one
+exception is a collection with limited readers, whose `Collection:` line is how
+`agent/knowledge/restricted_use.py` withholds a passage it only has as text.
 
 **The family overview.** A query that names a Richtlinie and nothing else returns
 the whole family: `norm_registry.family_query_number` detects it,

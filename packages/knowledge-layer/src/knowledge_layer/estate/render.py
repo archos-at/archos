@@ -99,7 +99,9 @@ def _read_preamble(file: EstateFile, text: stored_pages.PageText, served: Sequen
     numbers = [page.number for page in served]
     what = f"page {numbers[0]}" if len(numbers) == 1 else f"pages {pages_label(numbers)}"
     count = f" of {text.page_count}" if text.page_count else ""
-    lines = [f"{file.path}, {what}{count}. Each block is one citable passage; cite its Citation line."]
+    lines = [
+        f"{file.path}, {what}{count}. Each block is one citable passage; cite the key in backticks in its heading."
+    ]
     if rebuilt := _rebuilt_line(text):
         lines.append(rebuilt)
     scans = [page.number for page in served if page.source == stored_pages.SOURCE_OCR]

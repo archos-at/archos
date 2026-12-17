@@ -102,7 +102,7 @@ def test_knowledge_search_description_is_a_contract_for_the_evidence_tool() -> N
     assert "surface_documents" not in desc, "intake has no surface_documents; the chat wording adds it"
     assert "[S…]" not in desc, "only the chat's grounding middleware heads passages with [S…] ids"
     assert "file_name=" in desc and "never invent" in desc
-    assert "Citation" in desc
+    assert "cite it as given" in desc
     assert "WHEN TO CALL" not in desc and "WHEN NOT TO CALL" not in desc
     assert "ALWAYS" not in desc
 

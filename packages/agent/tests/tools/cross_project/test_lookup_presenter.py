@@ -253,7 +253,7 @@ class TestTheSearchAnswer:
         result = await _lookup("search", query="Traufe")
 
         assert "Projekt: Wohnbau Graz — abgeschlossen (project_id 22222222-0000-4000-8000-000000000002)" in result
-        assert "Citation: Detail Traufe.pdf (Wohnbau Graz), p.3" in result
+        assert "`Detail Traufe.pdf (Wohnbau Graz), p.3`" in result
         assert "offset=8" in result
         entry = next(
             e for e in extract_sources_from_tool_result(TOOL, result) if e.citation_key.startswith("Detail Traufe")
@@ -318,7 +318,7 @@ class TestTheSearchAnswer:
             "Detail Traufe.pdf (Wohnbau Graz), p.3",
         ]
         assert "Decision (confirmed by a person, 2021): Stiegenhaus in Stahlbeton." in result
-        assert "Source: Nachforderung – Stadtgemeinde Baden, 12.03.2020" in result
+        assert "## Nachforderung – Stadtgemeinde Baden, 12.03.2020\n" in result
         assert "1 Bescheid(e)" in result
 
     @pytest.mark.parametrize(

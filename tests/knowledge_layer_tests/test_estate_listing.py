@@ -107,7 +107,7 @@ class TestTheFolderCard:
         backend = _backend([*ROWS, real])
         backend._page_reader = pages
         result = await backend.read_file("/project/Einreichung/README.md")
-        assert "Citation: README.md" in result.text
+        assert "`README.md" in result.text
         listing = await backend.ls("/project/Einreichung/")
         assert "the folder card" not in listing.text
 

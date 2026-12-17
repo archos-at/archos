@@ -86,7 +86,7 @@ YAML `_type`, and an async `@register_function` that yields a `FunctionInfo`.
 - **Evidence goes through the grounding block.** A tool whose results an answer
   may cite builds `GroundingHit` records and calls `render_grounding_block`
   (`packages/agent/src/agent/common/grounding_block.py`, ADR-0061). It never writes
-  `Source:` or `Citation:` lines itself.
+  document or passage headings itself.
 - A new kind of evidence is a `SourceKind`, added in
   `packages/agent/src/agent/common/source_kinds.py` only; the `vocabularies` hook
   generates the UI's copy (the rule in

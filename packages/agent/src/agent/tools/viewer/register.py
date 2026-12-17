@@ -49,7 +49,7 @@ DESCRIPTION = (
     "page, at most a sentence or two), `highlight_region` (`page` and `region=[x, y, w, h]`, shares of the page as "
     "shown, as `look` takes them), `compare_revisions` (`against`: an older Fassung of the same document), "
     "`focus_ifc_element` (an `.ifc` model and `element`, the element's IFC GlobalId). `document`: the file name "
-    "from the inventory or a hit's `Citation:` line, or a document id; empty: the document open on the canvas, "
+    "from the inventory or a hit's citation, or a document id; empty: the document open on the canvas, "
     "else this chat's document. It is a proposal: once your answer has arrived, their page offers it with a way "
     "back and they decide, so describe the place, not their screen. Only a document "
     "of the office or the project opens; a chat attachment, and a document they may not see, are refused."

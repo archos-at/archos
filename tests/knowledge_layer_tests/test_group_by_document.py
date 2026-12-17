@@ -11,6 +11,7 @@ from knowledge_layer.search import document_key
 from knowledge_layer.search import group_by_document
 from knowledge_layer.search import render_document_groups
 
+from agent.citations.grounding_text import printed_passages
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import get_grounding_block
@@ -161,7 +162,7 @@ async def _search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return [passage.citation_key for passage in printed_passages(out)]
 
 
 class TestThroughTheTool:

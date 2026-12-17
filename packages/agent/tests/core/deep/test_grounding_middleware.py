@@ -9,24 +9,19 @@ from langchain_core.tools import tool
 
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
-from agent.common.grounding_block import TRACE_LANES_MARKER
 from agent.core.deep.middleware.grounding import MEASURED_KEY
 from agent.knowledge.restricted_use import WITHHELD_NOTICE
 
 RESULT = (
-    "Found 1 relevant document(s):\n\n"
-    "--- Result 1 ---\n"
-    "Source: OIB-330.pdf\n"
-    "Collection: base_corpus\n"
-    "Page: 12\n"
-    "Citation: OIB-330.pdf, p.12\n"
-    "Content Type: text\n"
-    "Relevance Score: 0.88\n"
+    "Found 1 passage, best first:\n"
     "\n"
+    "## OIB-330.pdf\n"
+    "\n"
+    "### [1] `OIB-330.pdf, p.12`\n"
+    "<document_content>\n"
     "Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen.\n"
+    "</document_content>\n"
     "\n"
-    "## Trace-Lanes\n"
-    '{"lanes":[]}\n'
 )
 
 
@@ -42,7 +37,7 @@ def broken_search(query: str) -> str:
 
 @tool(description="Search a restricted project folder.")
 def restricted_search(query: str) -> str:
-    return RESULT.replace("base_corpus", "proj_haus_r0123456789ab")
+    return RESULT.replace("## OIB-330.pdf\n", "## OIB-330.pdf\nCollection: proj_haus_r0123456789ab\n")
 
 
 @tool(description="Measure the project's IFC/BIM model and report the provenance.")
@@ -84,14 +79,13 @@ def _tool_messages(turn) -> list[ToolMessage]:
 
 
 @pytest.mark.asyncio
-async def test_a_search_result_files_its_passage_and_reaches_the_model_without_trace_lanes():
+async def test_a_search_result_files_its_passage_and_reaches_the_model():
     turn = await run_deep_turn(
         [tool_call("knowledge_search", {"query": "Treppe"}), AIMessage("Mindestens 2,10 m.")], [knowledge_search]
     )
 
     assert [entry.citation_key for entry in turn.registry.all_sources()] == ["OIB-330.pdf, p.12"]
     (result,) = _tool_messages(turn)
-    assert TRACE_LANES_MARKER not in result.content
     assert "2,10 m" in result.content
 
 

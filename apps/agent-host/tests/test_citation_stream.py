@@ -16,14 +16,13 @@ OIB_KEY = "oib-rl_2_ausgabe_mai_2023.pdf, p.12"
 REAL_URL = "https://example.com/oib-2-zusammenfassung"
 
 KB_TOOL_OUTPUT = (
-    "Found 1 relevant document:\n\n"
-    "--- Result 1 ---\n"
-    "Source: OIB-Richtlinie 2\n"
-    "Page: 12\n"
-    f"Citation: {OIB_KEY}\n"
-    "Collection: base_corpus\n"
-    "Relevance Score: 0.91\n\n"
+    "Found 1 passage in 1 document, best first:\n\n"
+    "## OIB-Richtlinie 2\n"
+    "Shelf: base\n\n"
+    f"### [1] `{OIB_KEY}`\n"
+    "<document_content>\n"
     "Brandabschnitte sind auf 1.200 m2 zu begrenzen.\n"
+    "</document_content>\n"
 )
 
 FINAL_REPORT = (
@@ -268,8 +267,20 @@ class TestAnExcludedDocumentIsNeverAnnounced:
         callback.set_source_exclusion(lambda entry: (entry.citation_key or "").startswith("alt.pdf"))
         emitted, patcher = _capture(callback)
         output = (
-            "--- Result 1 ---\nSource: alt.pdf\nPage: 5\nCitation: alt.pdf, p.5\nContent Type: pdf\n\nText.\n"
-            "--- Result 2 ---\nSource: neu.pdf\nPage: 2\nCitation: neu.pdf, p.2\nContent Type: pdf\n\nText."
+            "## alt.pdf\n"
+            "\n"
+            "### [1] `alt.pdf, p.5`\n"
+            "<document_content>\n"
+            "Text.\n"
+            "</document_content>\n"
+            "\n"
+            "## neu.pdf\n"
+            "\n"
+            "### [2] `neu.pdf, p.2`\n"
+            "<document_content>\n"
+            "Text.\n"
+            "</document_content>\n"
+            "\n"
         )
         with patcher:
             callback._emit_structured_citation_sources("knowledge_search", output, agent_id=None, workflow=None)

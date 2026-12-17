@@ -460,10 +460,10 @@ class TestTheCoverageGate:
         result = SimpleNamespace(success=True, error_message=None, chunks=[_chunk("nah", "a")])
         rendered = format_results(result, "q", coverage_gap="kein Beleg")
         assert rendered.startswith(
-            "Found 1 document(s); none of the judged ones answers the question:\n"
+            "Found 1 passage in 1 document; none of the judged ones answers the question:\n"
             "Coverage: insufficient — kein Beleg. No passage here states what was asked"
         )
-        assert format_results(result, "q").startswith(f"Found 1 relevant document(s):\n{DATA_NOTE}\n\n--- Result 1 ---")
+        assert format_results(result, "q").startswith(f"Found 1 passage in 1 document, best first:\n{DATA_NOTE}\n\n## ")
 
 
 class TestTheSearchRetrieverHandle:

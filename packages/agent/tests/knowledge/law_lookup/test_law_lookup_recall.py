@@ -73,8 +73,8 @@ async def test_hits_of_one_law_spend_one_read_and_the_next_law_gets_the_other():
     output = await _ask(portal, planner=xa.planner(), picker=xa.picker("§ 63", "§ 60"), question="What applies?")
 
     assert sorted(portal.documents_requested) == sorted([xa.CODE_URL, xa.REGIONAL_CODE_URL])
-    assert "Source: Building Code" in output
-    assert "Source: Southmark Building Code" in output
+    assert "## Building Code\n" in output
+    assert "## Southmark Building Code\n" in output
 
 
 async def test_a_miss_says_why_each_matched_law_was_not_read():

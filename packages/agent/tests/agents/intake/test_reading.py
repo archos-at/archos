@@ -141,14 +141,13 @@ class TestTheSharedToolsAreLogged:
             return ToolMessage(content=content, tool_call_id="call-knowledge_search", name="knowledge_search")
 
         try:
-            result = await middleware.awrap_tool_call(_request("knowledge_search"), handler)
+            await middleware.awrap_tool_call(_request("knowledge_search"), handler)
         finally:
             if token is not None:
                 end_grounding_capture(token)
 
         assert read_log.contains("Einreichplan.pdf", "bundesland: wien") == 1
         assert read_log.documents_read == []
-        assert "## Trace-Lanes" not in result.content, "the fan-out JSON is not the model's to re-read"
 
     async def test_a_passage_opened_counts_as_read_unless_it_is_the_corpus(self, read_log):
         content = _search_result(

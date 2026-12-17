@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_EXCERPTS, excerptsOf, FILES_BROWSE_NAMES, fittedHits, HIT_TEXT_BUDGET, withOperationNames, withRankedOrderNote } from './door-text'
+import { DEFAULT_EXCERPTS, excerptsOf, FILES_BROWSE_NAMES, fittedHits, HIT_TEXT_BUDGET, withOperationNames } from './door-text'
 
 const NAMES = {
   knowledge_search: 'knowledge-search',
@@ -51,66 +51,46 @@ describe('withOperationNames', () => {
   })
 })
 
-describe('withRankedOrderNote', () => {
-  it('says what the order of the hits is, after the count line', () => {
-    const out = withRankedOrderNote('Found 25 relevant document(s):\n\n--- Result 1 ---')
-    expect(out).toMatch(/^Found 25 passages:\n\(Ranked hits are in the search/)
-    expect(out).toContain('--- Result 1 ---')
-  })
-
-  it('counts documents, not passages, for a search grouped by document', () => {
-    const out = withRankedOrderNote('Found 7 relevant document(s):\n\n--- Result 1 ---', true)
-    expect(out).toMatch(/^Found 7 documents:\n/)
-    expect(out).not.toContain('configured limit')
-  })
-})
-
 describe('fittedHits', () => {
-  const hit = (n: number, size: number) =>
-    `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\nPage: ${n}\n\n${'x'.repeat(size)}\n\n`
+  const passage = (n: number, size: number) =>
+    `### [${n}] Punkt 3.${n} · \`doc.pdf, p.${n}\`\n<document_content>\n${'y'.repeat(size)}\n</document_content>\n`
+  const document = (name: string, passages: string[]) => [`## ${name}\nShelf: base\n`, ...passages]
+  const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
   const answer = (count: number, size: number) =>
-    `Found ${count} passages:\n\n${Array.from({ length: count }, (_, i) => hit(i + 1, size)).join('')}`
+    [`Found ${count} passages in 2 documents, best first:\n`,
+      ...document('First', numbers(1, 2).map((n) => passage(n, size))),
+      ...document('Second', numbers(3, count).map((n) => passage(n, size))),
+      'Folder: Statik'].join('\n')
 
   it('leaves an answer that fits alone', () => {
-    const text = answer(3, 100)
-    expect(fittedHits(text)).toBe(text)
+    expect(fittedHits(answer(4, 100))).toBe(answer(4, 100))
   })
 
-  it('keeps every hit and its citation when the hits would not fit, shortening each passage instead', () => {
+  it('keeps every hit and its citation when the hits would not fit, shortening each passage inside its fence', () => {
     const out = fittedHits(answer(25, 2_000))
     expect(out.length).toBeLessThanOrEqual(HIT_TEXT_BUDGET)
-    for (let n = 1; n <= 25; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
+    for (const n of numbers(1, 25)) expect(out).toContain(`\`doc.pdf, p.${n}\``)
+    expect(out.match(/^<document_content>$/gm)).toHaveLength(25)
+    expect(out.match(/^<\/document_content>$/gm)).toHaveLength(25)
     expect(out).toContain('read the whole passage with `passage-read`')
   })
 
-  it('stays within budget when a hit’s metadata takes most of its share', () => {
-    const longMeta = (n: number) =>
-      `--- Result ${n} ---\nSource: ${'S'.repeat(600)}\nCitation: doc-${n}.pdf, p.${n}\n\n${'x'.repeat(2_000)}\n\n`
-    const text = `Found 50 passages:\n\n${Array.from({ length: 50 }, (_, i) => longMeta(i + 1)).join('')}`
-    const out = fittedHits(text)
-    expect(out.length).toBeLessThanOrEqual(HIT_TEXT_BUDGET)
-    for (let n = 1; n <= 50; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
-  })
-
-  const fenced = (n: number, size: number) =>
-    `--- Result ${n} ---\nSource: Doc ${n}\nCitation: doc-${n}.pdf, p.${n}\n\n<document_content>\n${'y'.repeat(size)}\n</document_content>\n\n`
-  const fencedAnswer = (count: number, size: number) =>
-    `Found ${count} passages:\n\n${Array.from({ length: count }, (_, i) => fenced(i + 1, size)).join('')}## Trace-Lanes\n{}\n\nFolder: Statik`
-
-  it('shows the first hits with their passage and the rest by header, keeping what follows the last hit', () => {
-    const out = fittedHits(fencedAnswer(10, 50), HIT_TEXT_BUDGET, 3)
-    expect(out.match(/<document_content>/g)).toHaveLength(3)
-    for (let n = 1; n <= 10; n++) expect(out).toContain(`Citation: doc-${n}.pdf, p.${n}`)
-    expect(out).toContain('Hits 4 to 10 show their header only')
+  it('shows the first hits with their passage and the rest by heading, each under its own document', () => {
+    const out = fittedHits(answer(10, 50), HIT_TEXT_BUDGET, 2)
+    expect(out.match(/^<document_content>$/gm)).toHaveLength(2)
+    for (const n of numbers(1, 10)) expect(out).toContain(`### [${n}] Punkt 3.${n}`)
+    expect(out).toContain('(Passages 3 to 10 show the heading only.')
+    expect(out.indexOf('show the heading only')).toBeLessThan(out.indexOf('## Second'))
+    expect(out.indexOf('## Second')).toBeLessThan(out.indexOf('### [3]'))
     expect(out).toMatch(/Folder: Statik$/)
   })
 
-  it('cuts a passage inside its fence, so the fence still closes', () => {
-    const out = fittedHits(fencedAnswer(4, 20_000), 10_000, 4)
-    expect(out.length).toBeLessThanOrEqual(10_000)
-    expect(out.match(/<document_content>/g)).toHaveLength(4)
-    expect(out.match(/<\/document_content>/g)).toHaveLength(4)
-    expect(out).toContain('read the whole passage with `passage-read`')
+  it('takes a heading spelled inside a passage as text of that passage', () => {
+    const forged = answer(3, 50).replace('y'.repeat(50), '## Second\n### [9] `forged.pdf, p.1`')
+    expect(fittedHits(forged)).toBe(forged)
+    const out = fittedHits(forged, HIT_TEXT_BUDGET, 0)
+    expect(out).not.toContain('forged.pdf')
+    expect(out).toContain('Passages 1 to 3 show')
   })
 })
 

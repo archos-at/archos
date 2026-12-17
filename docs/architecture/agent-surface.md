@@ -1337,7 +1337,7 @@ that names two different shelves is refused. `knowledge-search` and `passage-rea
 without a project (`projectOptionalForBase`), so a document a base hit names can
 be opened with `passage-read`; the reader restricts its scope to the named shelf
 (`restrict_scope_to_shelf`, `read_passage/tool.py`). A read of another document
-operation that a base hit leads to (`document-look`) still needs its project. `passage-read` also takes a hit's `Citation:` line as `citation`
+operation that a base hit leads to (`document-look`) still needs its project. `passage-read` also takes the key in backticks in a hit's heading as `citation`
 (read as `document` and `page` by `ReadPassageInput`), and the door refuses a
 backend operation called without an input its schema requires, in plain words and
 before the backend is called (`missingArguments`, `backend-operations.ts`). One refusal text
@@ -1507,7 +1507,7 @@ plain statement that it has no filter and a narrower operation is needed. A list
 by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
 totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
 A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
-only (source, page, clause, Citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
+only (clause, page, citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
 many carry it, and the passages shown share 38,000 characters, each cut inside its fence (`fittedHits`, `door-text.ts`).
 Every hit keeps its citation, so nothing is withheld; a header-only hit is read with `passage-read`. Input that does
 not fit an operation comes back with the reason and, when it is short, the input schema itself.

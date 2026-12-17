@@ -23,7 +23,6 @@ from agent.common.door_sources import SOURCES_KEY
 from agent.common.door_sources import door_sources
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
-from agent.common.grounding_block import strip_trace_lanes
 from agent.common.knowledge_context import MAX_EDITIONS
 from agent.common.knowledge_context import door_editions
 from agent.common.knowledge_context import parse_editions
@@ -269,7 +268,7 @@ def _sources(result: Any) -> list[dict[str, Any]]:
 
 def _wire(result: Any) -> Any:
     if isinstance(result, str):
-        return strip_trace_lanes(result)
+        return result
     return to_jsonable_python(result, fallback=str)
 
 

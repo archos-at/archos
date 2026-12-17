@@ -308,7 +308,7 @@ class TestExactSearch:
             )
         )
         text = await _exact(query="BA-03")
-        assert "Citation: Schnitt_A-A.pdf, p.4" in text
+        assert "`Schnitt_A-A.pdf, p.4`" in text
         assert '## Matches for "BA-03"' in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 2×, p. 4" in text
         assert "- Leitfaden_Buero.pdf (Bürobibliothek): 1×, p. 9" in text

@@ -6,6 +6,9 @@ import pytest
 from knowledge_layer.search import _trace_lanes_for_chunks
 from knowledge_layer.search import format_results
 
+from agent.common.grounding_block import begin_grounding_capture
+from agent.common.grounding_block import end_grounding_capture
+from agent.common.grounding_block import get_grounding_block
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 from agent.common.source_kinds import AGENT_AUTHORED_LANE_LABEL
 from agent.common.wire_v2 import TraceLane
@@ -137,16 +140,20 @@ def test_a_search_result_is_one_sources_step_built_from_its_records(emitted):
     assert (step.kind, step.round, step.tool, step.lanes) == ("sources", 2, "read_passage", lanes)
 
 
-def test_format_results_appends_trace_lanes_block():
+def test_format_results_files_the_lanes_on_the_record():
     result = SimpleNamespace(
         success=True,
         chunks=[_chunk(file_name="OIB-RL_4.pdf", page=3, collection="base_corpus")],
         error_message=None,
     )
-    text = format_results(result, "test query")
-    assert "## Trace-Lanes" in text
-    assert "building_law_oib" in text
-    assert "OIB-RL_4.pdf" in text
+    token = begin_grounding_capture()
+    try:
+        block = get_grounding_block(format_results(result, "test query"))
+    finally:
+        end_grounding_capture(token)
+    assert block is not None
+    (lane,) = block.lanes
+    assert (lane.key, [source.name for source in lane.sources]) == ("building_law_oib", ["OIB-RL_4.pdf"])
 
 
 def test_format_results_empty_chunks_skips_trace_block():

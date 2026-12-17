@@ -271,7 +271,7 @@ class TestRangedRead:
         assert "Weit hinten" not in text
         assert "Read pages 4–5." in text
         assert "cursor=" not in text
-        assert "Citation" in text and f"{REPORT}, p.4" in text
+        assert f"`{REPORT}, p.4`" in text
         (call,) = retriever.calls
         assert call["collection"] == COLLECTION
         assert call["filters"] == {

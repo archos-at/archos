@@ -22,7 +22,7 @@ TOOL_NAMES = ("knowledge_search", "search_operations", "read_file")
 
 @tool(description="Search the knowledge base.")
 def knowledge_search(query: str) -> str:
-    return f"--- Result 1 ---\nSource: OIB-RL 2\nCitation: K-{query}\n\n" + ("Passage " * 400)
+    return f"## OIB-RL 2\n\n### [1] `K-{query}`\n<document_content>\n{'Passage ' * 400}\n</document_content>\n"
 
 
 def answer_round(turn: int) -> list[AIMessage]:

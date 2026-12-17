@@ -84,14 +84,14 @@ async def test_a_document_that_was_read_but_answers_nothing_returns_its_index(lo
     assert lookup.client.fetch_calls == [lookup.WIEN_URL], "the law was read; it just answers nothing"
     assert "INDEX, not evidence" in output
     assert "§ 63 — Bauansuchen" in output
-    assert "Citation:" not in output, "an index is not evidence and must carry no citation key"
+    assert "\n### [" not in output, "an index is not evidence and must carry no citation key"
 
 
 async def test_a_named_paragraph_the_law_does_not_have_is_a_miss_not_a_guess(lookup, catalog):
     output = await lookup.run(question="Was verlangt § 999?", instrument="BO Wien")
 
     assert "No RIS passage answered" in output
-    assert "Citation:" not in output
+    assert "\n### [" not in output
 
 
 async def test_a_failed_live_search_is_a_miss_with_a_retry_not_an_exception(lookup, monkeypatch):

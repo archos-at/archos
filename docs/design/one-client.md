@@ -202,7 +202,7 @@ Count: 3 + 3 + 1 + 2 + 1 = 10.
 
 Since step 4 a backend read answers every client with one text: `withDoorText`,
 tool names renamed to operation names and `knowledge-search` hits fitted (the first
-six with their passage, the rest by header, `excerpts` for more), whoever calls
+six with their passage, the rest by heading, `excerpts` for more), whoever calls
 (row 27). Our agent still keeps a catalog operation's `structuredContent` past the
 text cap (`presented`, row 16).
 
