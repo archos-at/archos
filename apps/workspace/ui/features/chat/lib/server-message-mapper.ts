@@ -11,7 +11,7 @@ import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
-import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
+import { gradeMayStillLand, sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
 import { isChatEffort } from '@/lib/reasoning-settings/catalog'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { sanitizePromptOptions } from '@/lib/conversations/message-prompt'
@@ -64,7 +64,7 @@ function markedAt(mark: unknown): string | undefined {
 
 export const mapServerMessageToChatMessage = (message: ServerMessageInput): ChatMessage | null => {
   const mapped = mapStoredMessage(message)
-  return mapped ? settleStoredConfidence(mapped) : null
+  return mapped ? settleStoredConfidence(mapped, gradeMayStillLand(mapped.timestamp)) : null
 }
 
 const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {

@@ -1,3 +1,8 @@
+const CONFIDENCE_PENDING_MS = 2 * 60_000
+
+export const gradeMayStillLand = (answeredAt: Date, now: number = Date.now()): boolean =>
+  now - answeredAt.getTime() < CONFIDENCE_PENDING_MS
+
 export const CHECK_STATUSES = ['judged', 'unavailable'] as const
 export type ConfidenceCheckStatus = (typeof CHECK_STATUSES)[number]
 

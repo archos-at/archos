@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-BINDING_MARK = "gilt für dieses Projekt"
-
 
 def _binding_uses() -> tuple:
     from agent.common.knowledge_context import gate_policy
@@ -19,9 +17,3 @@ def binds_here(edition_id: str | None, file_name: str | None) -> bool:
         (edition_id and use.edition_id == edition_id) or (name and name in (f.lower() for f in use.corpus_files))
         for use in _binding_uses()
     )
-
-
-def marked(note: str | None, edition_id: str | None, file_name: str | None) -> str | None:
-    if not binds_here(edition_id, file_name):
-        return note
-    return f"{BINDING_MARK}; {note}" if note else BINDING_MARK

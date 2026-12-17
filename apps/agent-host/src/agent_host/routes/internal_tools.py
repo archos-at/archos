@@ -21,11 +21,11 @@ from agent.common.backend_tools import is_backend_read_tool
 from agent.common.backend_tools import reading_only
 from agent.common.door_sources import SOURCES_KEY
 from agent.common.door_sources import door_sources
+from agent.common.edition_bindings import MAX_EDITIONS
+from agent.common.edition_bindings import parse_editions
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
-from agent.common.knowledge_context import MAX_EDITIONS
 from agent.common.knowledge_context import door_editions
-from agent.common.knowledge_context import parse_editions
 from agent.common.turn_decision import DECISION_HEADER
 from agent.common.turn_decision import SIGNATURE_HEADER
 from agent.common.turn_decision import TurnDecision
@@ -119,11 +119,13 @@ def _turn_headers(request: Request, context: RequestContext) -> Iterator[None]:
     attributes = RequestAttributes()
     attributes._request.headers = Headers(headers={name: value for name, value in headers.items() if value})
     state = ContextState.get()
-    token = state.metadata.set(attributes)
+    metadata = state.metadata.set(attributes)
+    conversation = state.conversation_id.set(context.conversation_id)
     try:
         yield
     finally:
-        state.metadata.reset(token)
+        state.conversation_id.reset(conversation)
+        state.metadata.reset(metadata)
 
 
 def _forwarded_decision(request: Request, context: RequestContext) -> TurnDecision | None:
@@ -305,6 +307,8 @@ def add_internal_tool_routes(router: APIRouter) -> None:
                 step.recorded(input=call.arguments, output=_law_lookup_outcome(answer))
             if name == "read_passage" and _record_read_passage(step, call, answer):
                 return answer
+            if name == "look" and _record_look(step, call, answer):
+                return answer
             step.outcome("answered")
             return answer
 
@@ -325,6 +329,15 @@ def _record_read_passage(step: step_trace.StepRecorder, call: ToolCall, answer: 
     if "miss" not in outcome:
         return False
     step.outcome("no_passage", level="WARNING", message=outcome["miss"])
+    return True
+
+
+def _record_look(step: step_trace.StepRecorder, call: ToolCall, answer: dict[str, Any]) -> bool:
+    said = answer.get("result")
+    if not isinstance(said, str):
+        return False
+    step.recorded(input=call.arguments, output={"miss": said[:300]})
+    step.outcome("not_shown", level="WARNING", message=said[:300])
     return True
 
 

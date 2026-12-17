@@ -254,7 +254,7 @@ function requestInit(op: AgentOperation, input: OperationInput): Pick<RequestIni
   if (op.bodyEncoding === 'multipart') {
     return { headers, body: formDataOf((input.body ?? {}) as UploadBody) }
   }
-  if (input.body === undefined) return { headers }
+  if (input.body === undefined && !op.body) return { headers }
   if (op.bodyEncoding === 'raw') {
     const bytes = decodeBase64((input.body as { contentBase64: string }).contentBase64)
     if (!bytes) throw new OperationInputError('body.contentBase64 is not valid base64 or is over the size cap')
@@ -263,7 +263,7 @@ function requestInit(op: AgentOperation, input: OperationInput): Pick<RequestIni
     return { headers, body: bytes }
   }
   headers['content-type'] = 'application/json'
-  return { headers, body: JSON.stringify(input.body) }
+  return { headers, body: JSON.stringify(input.body ?? {}) }
 }
 
 export async function callOperation(

@@ -18,8 +18,9 @@ export const consultOperations = [
       'Asks ' + PRODUCT_NAME + ', the office’s own agent, as the signed-in person: it answers from the office’s documents, ' +
       'the project’s files and building law, and may file a document. ' +
       `Waits up to ${ASK_WAIT_SECONDS} s (less with waitSeconds). "completed" carries answer.text, answer.sources ` +
-      '(documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with ' +
-      'neither is not grounded in a document. "submitted" or "working": call agent-ask-get at once; it waits. ' +
+      '(documentId, name, page, a url opening the cited page) and answer.confidence (level, reason), which is checked after the answer ' +
+      'is written: while answer.confidencePending is true, agent-ask-get reads it some seconds later. An answer without sources ' +
+      'is not grounded in a document. "submitted" or "working": call agent-ask-get at once; it waits. ' +
       '"rejected" or "failed" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask ' +
       'about one project: without it ' + PRODUCT_NAME + ' answers for the office as a whole, reads no project’s files, ' +
       'and files a new chat on the person’s personal side (personal=false: on none). ' +

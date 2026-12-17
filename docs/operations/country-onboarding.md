@@ -75,6 +75,15 @@ its scope. Austria's are `configs/knowledge-packs/at-scopes.json`: the editions
 again with their scope, proposed as a change request of their own after the
 pack.
 
+An ordinance that adopts a guideline often names more than the guideline: a
+list of terms, a list of cited standards, a guide to applying it. Read the whole
+adopting clause and give each document it names its own `makes_binding`
+relation, with the edition the clause states; a guide is a `commentary` and
+binds through that relation all the same (ADR-0168). Never carry one state's
+list to another. Austria's are
+`configs/knowledge-packs/at-companion-documents.json`, a change request of its
+own after the works and editions it names are released.
+
 ## Setup, classification and site placement
 
 What a project's setup asks, its building classification, the documents a site

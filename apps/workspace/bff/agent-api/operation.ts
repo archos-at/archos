@@ -1,6 +1,7 @@
 import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import type { OperationInput } from './dispatch'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
@@ -50,6 +51,7 @@ export interface AgentOperation {
   readonly destructive?: boolean
   readonly personDecides?: true
   readonly personDecidesWhen?: (input: OperationInput) => boolean
+  readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
   readonly idempotent?: boolean
   readonly ifMatchHeader?: true
   readonly examples?: readonly OperationExample[]

@@ -9,7 +9,9 @@ import pytest
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.source import law_source
 
-FIXTURE = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "base-knowledge" / "turn_law_austria.json"
+ROOT = Path(__file__).resolve().parents[5]
+FIXTURE = ROOT / "tests" / "fixtures" / "base-knowledge" / "turn_law_austria.json"
+COMPANIONS = ROOT / "configs" / "knowledge-packs" / "at-companion-documents.json"
 ROUTE_ADDRESS = re.compile(r"route address „([^“]+)“")
 SECTION = re.compile(r"§\s*(\d+[a-z]?)")
 
@@ -20,7 +22,11 @@ def _route_addresses() -> list[str]:
     return sorted({address for text in texts for address in ROUTE_ADDRESS.findall(text)})
 
 
-ADDRESSES = _route_addresses()
+def _proposed_addresses() -> list[str]:
+    return sorted({record["provision"] for record in json.loads(COMPANIONS.read_text(encoding="utf-8"))["records"]})
+
+
+ADDRESSES = _route_addresses() + _proposed_addresses()
 
 
 @pytest.mark.parametrize("address", ADDRESSES)

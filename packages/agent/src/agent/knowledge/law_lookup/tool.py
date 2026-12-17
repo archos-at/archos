@@ -28,6 +28,7 @@ from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
 from agent.knowledge.law_lookup.picker import make_picker
 from agent.knowledge.law_lookup.planner import make_planner
+from agent.knowledge.law_lookup.render import format_edition_answer
 from agent.knowledge.law_lookup.render import format_listing
 from agent.knowledge.law_lookup.render import format_passages
 from agent.knowledge.law_lookup.render import listing_notes
@@ -197,8 +198,8 @@ class _Lookup:
         now = today()
         current = bool(as_of) and reads_today(as_of, now)
         if edition := edition_in_force_answer(question, address, reads_past_day=bool(as_of) and not current):
-            outcome.hits = 0
-            return "\n".join(line for line in (note, edition) if line)
+            outcome.hits = len(edition.laws)
+            return format_edition_answer(edition, law, tool, [note] if note else [])
         trace = LookupTrace(
             collection=application, as_of="" if current else as_of, as_of_today=as_of if current else ""
         )

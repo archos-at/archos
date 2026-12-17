@@ -5444,7 +5444,7 @@
       "post": {
         "operationId": "document-archive",
         "summary": "Archive a document",
-        "description": "Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file and every version stay. Send an empty body. Undo with `act: unarchive`. Needs write access on the document’s project.",
+        "description": "Takes a document out of the working set: it leaves the default listings and stops answering questions, but the file and every version stay. Undo with `act: unarchive`. Needs write access on the document’s project.",
         "tags": [
           "documents"
         ],
@@ -15092,7 +15092,7 @@
       "post": {
         "operationId": "annotation-batch-create",
         "summary": "Place many annotations at once",
-        "description": "Up to 200 points or regions on one document at once, all or none (the places a count found). A shared `findingGroupId` makes them one finding.",
+        "description": "Up to 200 points or regions on one document at once, all or none (the places a count found); on a text file each needs its `passage`. A shared `findingGroupId` makes them one finding.",
         "tags": [
           "review"
         ],
@@ -15187,6 +15187,34 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
+                        },
+                        "passage": {
+                          "description": "The words of a text file (Markdown, CSV, plain text) the mark is about; then it is a point on page 1.",
+                          "type": "object",
+                          "properties": {
+                            "exact": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "The words the mark is about, as they read in the text file."
+                            },
+                            "prefix": {
+                              "default": "",
+                              "description": "Up to 64 characters just before them, to tell apart words that occur twice.",
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "suffix": {
+                              "default": "",
+                              "description": "Up to 64 characters just after them.",
+                              "type": "string",
+                              "maxLength": 64
+                            }
+                          },
+                          "required": [
+                            "exact"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -15204,11 +15232,11 @@
                     "format": "uuid"
                   },
                   "proposed": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+                    "description": "Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
                     "type": "boolean"
                   },
                   "link": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+                    "description": "One short label that joins the same finding on several documents of this conversation.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -15458,11 +15486,11 @@
                     "description": "What the finding is about, e.g. a room number or schedule row; a later check with the same subject here is not raised again once set aside."
                   },
                   "proposed": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
+                    "description": "Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only when they asked for exactly this annotation; an office may allow only proposals.",
                     "type": "boolean"
                   },
                   "link": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. One short label that joins the same finding on several documents of this conversation.",
+                    "description": "One short label that joins the same finding on several documents of this conversation.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80
@@ -16123,7 +16151,7 @@
       "patch": {
         "operationId": "annotation-update",
         "summary": "Change, resolve or reassign an annotation",
-        "description": "Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. `expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes back the move a new revision made on arrival.",
+        "description": "Rewords, assigns, dates, resolves or dismisses an annotation. `note` is required: one sentence on what you changed, posted as your reply in its thread. `expectedStatus` guards a colleague’s change.",
         "tags": [
           "review"
         ],
@@ -16156,124 +16184,25 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "hint",
-                      "question",
-                      "defect"
-                    ]
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "sharedWith": {
-                    "maxItems": 50,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 128
-                    }
-                  },
-                  "body": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
-                  },
-                  "mentions": {
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "targetId": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 128
-                        },
-                        "display": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      },
-                      "required": [
-                        "targetId",
-                        "display"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "basis": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 300
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "done": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "how": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "enum": [
-                                  "changed",
-                                  "no_change"
-                                ]
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "in": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 120
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "how"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "status": {
                     "type": "string",
                     "enum": [
                       "open",
                       "resolved",
                       "dismissed"
+                    ]
+                  },
+                  "assignee": {
+                    "description": "The assignee by name or email, resolved among the people who may answer here; null clears it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "assigneeUserId": {
@@ -16299,25 +16228,18 @@
                       }
                     ]
                   },
-                  "finding": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "deviation",
-                          "undecidable",
-                          "met",
-                          "not_read"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "hint",
+                      "question",
+                      "defect"
                     ]
                   },
-                  "findingGroupId": {
+                  "body": {
                     "type": "string",
-                    "format": "uuid"
+                    "minLength": 1,
+                    "maxLength": 2000
                   },
                   "expectedStatus": {
                     "type": "string",
@@ -16328,35 +16250,16 @@
                       "dismissed"
                     ]
                   },
-                  "delegateToAgent": {
-                    "type": "boolean"
-                  },
-                  "carryToCurrent": {
-                    "const": true
-                  },
-                  "undoCarry": {
-                    "const": true
-                  },
-                  "assignee": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. The assignee by name or email, resolved among the people who may answer here; null clears it.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "note": {
-                    "description": "Sent only by the workspace’s own agent; refused from anyone else. Required from it: one sentence on what it changed, posted as its reply in the thread.",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 2000
+                    "maxLength": 2000,
+                    "description": "One sentence on what you changed and why: it is posted as your reply in the thread."
                   }
                 },
+                "required": [
+                  "note"
+                ],
                 "additionalProperties": false
               }
             }
@@ -16635,7 +16538,7 @@
       "post": {
         "operationId": "annotation-recheck",
         "summary": "Recheck an older revision’s open marks here",
-        "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark or carry it where `canCarry`.",
+        "description": "What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the person’s yes, resolve the older mark; the person carries one over where `canCarry`.",
         "tags": [
           "review"
         ],
@@ -19564,7 +19467,7 @@
       "post": {
         "operationId": "document-version-fork",
         "summary": "Start a new draft from the published version",
-        "description": "Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. Next: `act: edit`; discard a fork you abandon.",
+        "description": "Forks a draft of the published version with its `contentHash`, for text edits. A 409 names the open draft. Next: `act: edit`; discard a fork you abandon.",
         "tags": [
           "review"
         ],
@@ -22951,7 +22854,7 @@
       "post": {
         "operationId": "agent-ask-create",
         "summary": "Ask ARCHOS a question and get its answer",
-        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason); an answer with neither is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-change `act: create`. focus asks about one document (documentId), or one place on one of its pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.",
+        "description": "Asks ARCHOS, the office’s own agent, as the signed-in person: it answers from the office’s documents, the project’s files and building law, and may file a document. Waits up to 40 s (less with waitSeconds). \"completed\" carries answer.text, answer.sources (documentId, name, page, a url opening the cited page) and answer.confidence (level, reason), which is checked after the answer is written: while answer.confidencePending is true, agent-ask-get reads it some seconds later. An answer without sources is not grounded in a document. \"submitted\" or \"working\": call agent-ask-get at once; it waits. \"rejected\" or \"failed\" say why (spent budget, busy conversation). Pass projectId (from project-list) to ask about one project: without it ARCHOS answers for the office as a whole, reads no project’s files, and files a new chat on the person’s personal side (personal=false: on none). conversationId follows up an earlier ask, only one this operation started: omit it to start one, never pass an id from conversation-change `act: create`. focus asks about one document (documentId), or one place on one of its pages (region: page and an outline), which the answer looks at first. Uses the organization’s model budget.",
         "tags": [
           "conversations"
         ],

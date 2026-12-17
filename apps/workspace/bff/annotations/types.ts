@@ -118,15 +118,12 @@ export const content = {
 export const MAX_FINDING_LINK = 80
 export const MAX_ASSIGNEE_QUERY = 200
 
-const AGENT_ONLY = 'Sent only by the workspace’s own agent; refused from anyone else. '
-
 export const agentMarkFields = {
   proposed: z
     .boolean()
     .optional()
     .describe(
-      AGENT_ONLY +
-        'Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only ' +
+      'Unset or true: a proposal, which counts once a person takes it over. false: set open in the asker’s name, only ' +
         'when they asked for exactly this annotation; an office may allow only proposals.'
     ),
   link: z
@@ -135,8 +132,12 @@ export const agentMarkFields = {
     .min(1)
     .max(MAX_FINDING_LINK)
     .optional()
-    .describe(AGENT_ONLY + 'One short label that joins the same finding on several documents of this conversation.'),
+    .describe('One short label that joins the same finding on several documents of this conversation.'),
 }
+
+export const markedPassageSchema = passageSchema
+  .optional()
+  .describe('The words of a text file (Markdown, CSV, plain text) the mark is about; then it is a point on page 1.')
 
 export const AGENT_MARK_FIELDS = ['proposed', 'link'] as const
 
@@ -149,9 +150,7 @@ export const createAnnotationRequestSchema = z
     mentions: markMentionsSchema.optional(),
     photoIds: photoIdsSchema.optional(),
     viewpoint: viewpointInputSchema.optional(),
-    passage: passageSchema
-      .optional()
-      .describe('The words of a text file (Markdown, CSV, plain text) the mark is about; then it is a point on page 1.'),
+    passage: markedPassageSchema,
     versionId: z.guid().optional(),
   })
   .strict()
@@ -160,6 +159,8 @@ export const createAnnotationRequestSchema = z
   .refine(({ link, finding }) => !link || Boolean(finding), 'a link goes with a finding')
   .refine(({ link, findingGroupId }) => !(link && findingGroupId), 'a link or a group, not both')
 export type CreateAnnotationRequest = z.input<typeof createAnnotationRequestSchema>
+
+const changeNote = text(MAX_ANNOTATION_BODY).describe('One sentence on what you changed and why: it is posted as your reply in the thread.')
 
 export const updateAnnotationRequestSchema = z
   .object({
@@ -191,10 +192,8 @@ export const updateAnnotationRequestSchema = z
       .max(MAX_ASSIGNEE_QUERY)
       .nullable()
       .optional()
-      .describe(AGENT_ONLY + 'The assignee by name or email, resolved among the people who may answer here; null clears it.'),
-    note: text(MAX_ANNOTATION_BODY)
-      .optional()
-      .describe(AGENT_ONLY + 'Required from it: one sentence on what it changed, posted as its reply in the thread.'),
+      .describe('The assignee by name or email, resolved among the people who may answer here; null clears it.'),
+    note: changeNote.optional(),
   })
   .strict()
   .refine(({ expectedStatus: _, ...changes }) => Object.keys(changes).length > 0, 'nothing to change')
@@ -204,6 +203,16 @@ export const updateAnnotationRequestSchema = z
     'carrying a mark, or taking its carry back, changes nothing else'
   )
 export type UpdateAnnotationRequest = z.input<typeof updateAnnotationRequestSchema>
+
+const { status, assignee, assigneeUserId, dueOn, kind, body, expectedStatus } = updateAnnotationRequestSchema.shape
+
+export const agentUpdateAnnotationRequestSchema = z
+  .object({ status, assignee, assigneeUserId, dueOn, kind, body, expectedStatus, note: changeNote })
+  .strict()
+  .refine(
+    ({ expectedStatus: _expected, note: _note, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Name at least one change: status, assignee, dueOn, kind or body.'
+  )
 
 export const AGENT_UPDATE_FIELDS = ['assignee', 'note'] as const
 

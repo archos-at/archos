@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../types'
-import { CONFIDENCE_PENDING_MS, settleStoredConfidence } from './confidence-stage'
+import { settleStoredConfidence } from './confidence-stage'
 import { mapServerMessageToChatMessage } from './server-message-mapper'
 
 const AT = new Date('2026-12-01T09:00:00Z')
@@ -43,8 +43,6 @@ describe('a stored answer whose check was pending', () => {
 
   it('leaves an answer that was never graded alone', () => {
     const { confidencePending: _pending, ...ungraded } = answer
-    expect(settleStoredConfidence(ungraded, AT.getTime() + CONFIDENCE_PENDING_MS * 10)).toBe(
-      ungraded
-    )
+    expect(settleStoredConfidence(ungraded, false)).toBe(ungraded)
   })
 })

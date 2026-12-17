@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from knowledge_layer.search import BINDING_MARK
 from knowledge_layer.search import binds_here
 
 from .fetch import _fetch_query
@@ -54,8 +53,7 @@ class FamilyOverview:
         editions = f", {len(self.members)} editions in all" if len(self.members) > len(parts) else ""
         binding = [member.title for member in self.members if member.binding]
         applies = (
-            f"\nFor this project the binding edition is listed first in each part and marked "
-            f'"{BINDING_MARK}": {"; ".join(binding)}.'
+            f"\nThe edition that binds {_binding_place()} is listed first in each part: {'; '.join(binding)}."
             if binding
             else ""
         )
@@ -67,6 +65,13 @@ class FamilyOverview:
             "These parts are therefore open at the level a read of one document opens it at; "
             "deeper goes only a single Punkt from a Gliederung, as described below."
         )
+
+
+def _binding_place() -> str:
+    from agent.common.edition_notes import site_phrase
+    from agent.common.knowledge_context import turn_knowledge_context
+
+    return site_phrase(turn_knowledge_context())
 
 
 class FamilyUnreadable(RuntimeError): ...

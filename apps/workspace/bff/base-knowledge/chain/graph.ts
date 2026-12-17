@@ -62,6 +62,7 @@ export interface GraphRelation {
   toType: RelationEndType
   anchors: readonly RelationAnchorPair[]
   provision: string | null
+  sourceUrl: string | null
   validFrom: string | null
   validTo: string | null
 }

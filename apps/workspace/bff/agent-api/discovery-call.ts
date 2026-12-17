@@ -45,7 +45,7 @@ import {
   visibleRoute,
   withheldFeature,
 } from './policy'
-import { keepLooksSpent, lookBudgetMetadata, looksSpent } from './look-budget'
+import { keepLooksSpent, lookBudgetMetadata, notShownOf, looksSpent } from './look-budget'
 import type { AgentPrincipal } from './principal'
 import { backendReadShape, readGateFor, sharedConversationReadRefusal } from './read-gate'
 import { type ObservedCall, observedLawLookup } from './law-lookup-trace'
@@ -109,12 +109,15 @@ export async function runBackendOperation(
 interface DoorSaid {
   problemCode?: string
   looks?: Record<string, string | number>
+  notShown?: string
 }
 
 function saidOf(op: BackendOperation, result: OperationResult): DoorSaid {
   if (!result.ok) return { problemCode: problemOf(result.status, result.body).code }
-  const looks = op.countsLooks ? lookBudgetMetadata(result.body) : undefined
-  return looks ? { looks } : {}
+  if (!op.countsLooks) return {}
+  const looks = lookBudgetMetadata(result.body)
+  const notShown = notShownOf(result.body)
+  return { ...(looks ? { looks } : {}), ...(notShown ? { notShown } : {}) }
 }
 
 export function nativeToolRefusal(name: string, tool: string): string {
