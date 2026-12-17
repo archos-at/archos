@@ -1808,6 +1808,10 @@
     "de": "ARCHOS zeigt am Anfang einer Antwort keine fehlgeschlagene Suche mehr an, wenn es die Suche wie jeden anderen Vorgang formuliert. Die Suche wird jetzt beim ersten Versuch ausgeführt."
   },
   {
+    "en": "ARCHOS now finds and cites a table under the clause or section it stands in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1. Words broken at a line end inside a table cell read as one word again.",
+    "de": "ARCHOS findet und zitiert jetzt eine Tabelle unter der Bestimmung oder dem Abschnitt, in dem sie steht, etwa die größten Brandabschnitte in OIB-Richtlinie 2, Punkt 3.1.1. Wörter, die innerhalb einer Tabellenzelle am Zeilenende getrennt werden, werden wieder als ein Wort erkannt."
+  },
+  {
     "en": "ARCHOS now makes real Word, Excel, PowerPoint and PDF files in a calm house style, shows each as a card to open or download, and files it into the project as a draft when you ask. Several chats can answer at the same time, and any two files, such as two room lists, can be compared row by row. In the E-Mail-Eingang, later replies to a filed conversation are filed without a click, and reading uploads no longer uses up your monthly limit.",
     "de": "ARCHOS erstellt jetzt echte Word-, Excel-, PowerPoint- und PDF-Dateien in einem ruhigen Hausstil, zeigt jede als Karte zum Öffnen oder Herunterladen und legt sie auf Wunsch als Entwurf im Projekt ab. Mehrere Chats können gleichzeitig antworten, und zwei beliebige Dateien, etwa zwei Raumlisten, lassen sich Zeile für Zeile vergleichen. Im E-Mail-Eingang werden spätere Antworten auf einen abgelegten Verlauf ohne Klick abgelegt, und das Einlesen von Uploads verbraucht Ihr Monatslimit nicht mehr."
   },
