@@ -128,8 +128,7 @@ const ENTRIES = [
     projectOptionalForBase: true,
     projectOptionalWithoutShelf: true,
     shelfWord: true,
-    carriesEditions: true,
-    readsKnowledgeContext: true,
+    carriesEditions: true, readsKnowledgeContext: true,
     answersWithSources: true,
     answersWithRecords: true,
     doorArguments: {
@@ -168,6 +167,7 @@ const ENTRIES = [
     needsProject: true,
     projectOptionalForBase: true,
     shelfWord: true,
+    carriesEditions: true,
     answersWithSources: true,
     answersWithRecords: true,
   },
@@ -586,7 +586,7 @@ export async function callBackendOperation(
   const { projectId: _project, idempotencyKey: _doorKey, ...given } = args
   const doorOnly = new Set(op.doorArguments ?? [])
   const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
-  const editions = signed.knowledgeContext ? (signed.knowledgeContext.editions ?? []) : op.carriesEditions ? await editionsFor(session, projectId ?? null) : []
+  const editions = op.carriesEditions ? (signed.knowledgeContext?.editions ?? (await editionsFor(session, projectId ?? null))) : []
 
   try {
     const response = await fetch(`${base}/v1/internal/tools/${encodeURIComponent(op.tool)}`, {

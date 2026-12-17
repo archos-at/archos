@@ -7,6 +7,7 @@ import re
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import MAX_REGIONS_PER_SOURCE
 from agent.common.grounding_block import PROJECT_STATUS_LABELS
+from agent.common.grounding_block import SHARED_HEADER_MARKER
 from agent.common.grounding_block import SourceRegion
 from agent.common.passage_fence import fenced_spans
 from agent.common.passage_fence import unfence
@@ -81,11 +82,18 @@ def _split_kl_result_blocks(content: str) -> list[str]:
     return blocks
 
 
-def _kl_block_body(block: str) -> str:
+def _kl_block_rest(block: str) -> str | None:
     relevance_match = _KL_RELEVANCE_LINE_RE.search(block)
-    if relevance_match is None:
+    if relevance_match is not None:
+        return block[relevance_match.end() :].strip()
+    spans = fenced_spans(block)
+    return block[spans[0][0] :].strip() if spans else None
+
+
+def _kl_block_body(block: str) -> str:
+    rest = _kl_block_rest(block)
+    if rest is None:
         return ""
-    rest = block[relevance_match.end() :].strip()
     spans = fenced_spans(rest)
     body = unfence(rest[: spans[0][1]] if spans and spans[0][0] == 0 else rest)
     return _KL_TRUNCATED_SUFFIX_RE.sub("", body.strip()).strip()
@@ -93,7 +101,18 @@ def _kl_block_body(block: str) -> str:
 
 def _kl_block_header(block: str) -> str:
     relevance_match = _KL_RELEVANCE_LINE_RE.search(block)
-    return block[: relevance_match.start()] if relevance_match else block
+    if relevance_match is not None:
+        return block[: relevance_match.start()]
+    spans = fenced_spans(block)
+    return block[: spans[0][0]] if spans else block
+
+
+_KL_SHARED_HEADER_RE = re.compile(rf"^{re.escape(SHARED_HEADER_MARKER)}\n((?:[^\n]+\n)+)", re.MULTILINE)
+
+
+def _kl_shared_header(content: str) -> str:
+    match = next(unfenced(_KL_SHARED_HEADER_RE, content), None)
+    return match.group(1) if match else ""
 
 
 def _extract_kl_chunk_bodies(content: str) -> list[str]:
@@ -204,8 +223,9 @@ def parse_knowledge_layer(content: str, tool_name: str) -> list[SourceEntry]:
     entries: list[SourceEntry] = []
 
     if blocks:
+        shared = _kl_shared_header(content)
         for block in blocks:
-            header = _kl_block_header(block)
+            header = _kl_block_header(block) + "\n" + shared
             citation_key = _first(_KL_CITATION_RE, header)
             if not citation_key:
                 continue
@@ -268,8 +288,9 @@ def _regions_from_header(header: str) -> list[SourceRegion]:
 
 def parse_look(content: str, tool_name: str) -> list[SourceEntry]:
     entries: list[SourceEntry] = []
+    shared = _kl_shared_header(content)
     for block in _split_kl_result_blocks(content):
-        header = _kl_block_header(block)
+        header = _kl_block_header(block) + "\n" + shared
         citation_key = _first(_KL_CITATION_RE, header)
         if not citation_key:
             continue

@@ -169,14 +169,16 @@ def _scope_chunks(chunks: Sequence[Any]) -> list[Any]:
     return [chunk for chunk in top if _clause_of(chunk) == first]
 
 
-def _outline_lines(entries: Sequence[OutlineEntry], limit: int = _MAX_OUTLINE_LINES) -> list[str]:
+def _outline_lines(
+    entries: Sequence[OutlineEntry], limit: int = _MAX_OUTLINE_LINES, *, excerpts: bool = True
+) -> list[str]:
     shown = list(entries)[:limit]
     lines = []
     for entry in shown:
         indent = "  " if entry.depth == 2 else ""
         title = f": {entry.title}" if entry.title and entry.title != entry.clause_id else ""
         page = f" (p. {entry.page})" if entry.page else ""
-        excerpt = f" — {entry.excerpt}" if entry.excerpt else ""
+        excerpt = f" — {entry.excerpt}" if excerpts and entry.excerpt else ""
         lines.append(f"{indent}- Punkt {entry.clause_id}{title}{page}{excerpt}")
     remaining = len(entries) - len(shown)
     if remaining > 0:

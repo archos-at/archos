@@ -14,6 +14,8 @@ from .outline import _clause_of
 from .outline import _clause_sort_key
 from .ranges import _MAX_PASSAGE_CHUNKS
 from .ranges import _MAX_READ_CHARS
+from .ranges import _PASSAGE_FRAME_CHARS
+from .ranges import _SHARED_HEADER_CHARS
 from .ranges import _page_span
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
@@ -47,10 +49,10 @@ def _subtree_filters(first: int):
 
 
 def _in_budget(heads: Sequence[Any], below: Sequence[Any]) -> list[Any]:
-    size = sum(len(chunk.content) for chunk in heads)
+    size = _SHARED_HEADER_CHARS + sum(len(chunk.content) + _PASSAGE_FRAME_CHARS for chunk in heads)
     kept: list[Any] = []
     for chunk in below:
-        size += len(chunk.content)
+        size += len(chunk.content) + _PASSAGE_FRAME_CHARS
         if size > _MAX_READ_CHARS:
             break
         kept.append(chunk)

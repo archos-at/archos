@@ -65,6 +65,7 @@ def format_results(
     opened_files: frozenset[str] = frozenset(),
     coverage_gap: str | None = None,
     reading_of: str | None = None,
+    shared_header: bool = False,
 ) -> str:
     tail = f"\n{trailer}" if trailer else ""
 
@@ -99,5 +100,6 @@ def format_results(
             tool=current_lane_tool() or KNOWLEDGE_SEARCH_TOOL,
             trailer=trailer,
             coverage_gap=coverage_gap,
+            shared_header=shared_header,
         )
     )

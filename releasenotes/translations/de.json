@@ -4352,6 +4352,10 @@
     "de": "Im Review werden offene Anmerkungen aus einer früheren Revision nun an ihrer ursprünglichen Position als nicht ausgefüllte Pins angezeigt, damit Sie sehen, wo sie landen, bevor Sie sie übertragen; ein Punkt kennzeichnet jeden Thread mit ungelesenen Antworten."
   },
   {
+    "en": "In the search results, passages that hold only a heading or a path such as „OIB-RICHTLINIEN › …“ now come after the passages with text. They are still returned when nothing better is found.",
+    "de": "In den Suchergebnissen erscheinen Passagen, die nur aus einer Überschrift oder einem Pfad wie „OIB-RICHTLINIEN › …“ bestehen, jetzt nach den Passagen mit Text. Sie werden weiterhin angezeigt, wenn nichts Besseres gefunden wird."
+  },
+  {
     "en": "In the side panel of an open document, labels and values line up again, document types read as types instead of raw codes such as „floor_plan“, and the stages of a Fassung are no longer cut off in German.",
     "de": "In der Seitenleiste eines geöffneten Dokuments sind Bezeichnungen und Werte wieder korrekt ausgerichtet, Dokumenttypen werden als solche statt als Rohcodes wie „floor_plan“ angezeigt, und die Phasen einer Fassung werden auf Deutsch nicht mehr abgeschnitten."
   },
@@ -9114,6 +9118,10 @@
   {
     "en": "„Offen“ in the derivation no longer lists a search that found nothing when a search of the same kind that worked asked the same and the answer cites a source from there. A searched act reads as it is named („WBTV 2023, LGBl. 14/2024“), not as a folder path.",
     "de": "„Offen“ in der Ableitung führt eine erfolglose Suche nicht mehr auf, wenn eine gleichartige erfolgreiche Suche dieselbe Frage gestellt hat und die Antwort eine Quelle daraus zitiert. Ein recherchierter Rechtsakt wird unter seinem Namen angezeigt („WBTV 2023, LGBl. 14/2024“) und nicht als Ordnerpfad."
+  },
+  {
+    "en": "„Offen“ in the derivation no longer lists an RIS lookup for the act that a cited source's binding record already names, such as „WBTV 2023, LGBl. 14/2024“ on the OIB-Richtlinie 2.",
+    "de": "„Offen“ in der Herleitung führt keine RIS-Abfrage mehr für das Gesetz auf, das im verbindlichen Datensatz einer zitierten Quelle bereits genannt ist, etwa „WBTV 2023, LGBl. 14/2024“ bei der OIB-Richtlinie 2."
   },
   {
     "en": "„Piloti hat sich gemerkt“ now belongs to the answer it appeared under. It used to list everything noted anywhere in the conversation, so an early answer could claim notes taken much later; now each answer shows only what it produced, and an answer that produced nothing shows nothing.",

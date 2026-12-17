@@ -169,6 +169,13 @@ files the records under the bytes it returns, and
 `extract_sources_from_tool_result` reads them back; text it did not render falls
 to the regex parser, which recovers less.
 
+**A read in document order.** `GroundingBlock.shared_header` prints the facts every
+hit shares (source, path, shelf, document type, binding Länder, document id) once
+under `## Dokument`; a passage keeps its page, Punkt, `Citation:` and content type,
+and prints no score. The text parser reads the section back into each passage, so a
+replayed turn keeps every citation. `read_passage` sets it for a `pages=` read and
+counts the printed frame against its character budget.
+
 **The family overview.** A query that names a Richtlinie and nothing else returns
 the whole family: `norm_registry.family_query_number` detects it,
 `read_passage.family_overview` reads every member the corpus holds, and

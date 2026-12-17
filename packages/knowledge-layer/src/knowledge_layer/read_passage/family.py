@@ -11,7 +11,6 @@ from knowledge_layer.search import binds_here
 
 from .fetch import _fetch_query
 from .models import PassageTarget
-from .outline import _MAX_OUTLINE_LINES
 from .outline import _OUTLINE_INSTRUCTION
 from .outline import OutlineEntry
 from .outline import _outline_lines
@@ -22,6 +21,7 @@ from .targets import _documents_in
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
 _MAX_FAMILY_SCOPE_CHUNKS = 2
+_MAX_MEMBER_OUTLINE_LINES = 60
 
 
 @dataclass(frozen=True)
@@ -73,10 +73,13 @@ class FamilyUnreadable(RuntimeError): ...
 
 
 def _family_trailer(members: Sequence[FamilyMember]) -> str:
-    budget = max(1, _MAX_OUTLINE_LINES // max(1, len(members)))
     lines: list[str] = []
     for member in members:
-        lines += [f"## Gliederung {member.title}", *_outline_lines(member.entries, budget), ""]
+        lines += [
+            f"## Gliederung {member.title}",
+            *_outline_lines(member.entries, _MAX_MEMBER_OUTLINE_LINES, excerpts=False),
+            "",
+        ]
     return "\n".join([*lines, _OUTLINE_INSTRUCTION, ""])
 
 
