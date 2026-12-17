@@ -3,12 +3,11 @@ import type { OperationInputError } from './dispatch'
 import { corrected } from './call-repair'
 import { type Flat, doorInputOf, flatFieldsGiven } from './flat-call'
 import { placeOfRoute } from './place-of-route'
+import { callText, fitsOnALine } from './print/call'
 import { NOT_RUN } from './first-words'
 import { reasonsOf } from './input-reasons'
 import { type AgentOperation, type DoorOperation, isMerged, variantRoutesOf } from './operation'
 import type { CallRefusal, ShownValue } from './variants'
-
-const MOST_CALL_CHARS = 6_000
 
 export function takesSecrets(op: DoorOperation): boolean {
   return (isMerged(op) ? variantRoutesOf(op) : [op]).some((route) => route.sensitivity === 'secret')
@@ -17,8 +16,8 @@ export function takesSecrets(op: DoorOperation): boolean {
 export function sendLine(name: string, input: Flat): string | null {
   const op = findDoorOperation(name)
   if (op && takesSecrets(op)) return null
-  const call = JSON.stringify({ name, input })
-  return call.length > MOST_CALL_CHARS ? null : `Send: call-operation ${call}`
+  const call = { name, input }
+  return fitsOnALine(call) ? `Send: ${callText(call)}` : null
 }
 
 const sentence = (text: string): string => (/[.!?…)]$/.test(text) && !text.endsWith(')') ? text : `${text}.`)

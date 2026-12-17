@@ -263,15 +263,14 @@ settles two identical calls running at once. A decided proposal frees the call,
 so asking again after a „no" is a new proposal.
 
 **The result the model gets and the card it makes.** The MCP server answers a
-proposed write with text for the model, „Proposed — the person decides. Nothing
-was changed.", and `structuredContent`
-`{ decision: 'propose', proposalId, summary, operation }`. The result's `_meta`
+proposed write with one line, "Waits for the person: <summary> (proposal <id>).
+Nothing has changed yet." The result's `_meta`
 states the same as the record `proposal`
 ([records](agent-surface.md#records-of-an-answer)), for every client:
 `call_operation` (`tools/workspace/register.py`) reads it and puts the `operation_proposal` card in the registry with the
 server's `proposal_id` (`tools/workspace/cards.py`); a repeat that comes back with
-the same id shows no second card. The model reads the server's text with
-`Proposal <id>: <summary>.` after it, the id its work report names. A run with no card channel keeps the proposal
+the same id shows no second card. The model reads the server's line; the id in it is
+the one its work report names. A run with no card channel keeps the proposal
 and tells the model the card could not be shown; the proposal waits in the
 person's inbox.
 

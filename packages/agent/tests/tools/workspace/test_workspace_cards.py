@@ -178,6 +178,14 @@ async def test_a_read_returns_the_servers_text_unchanged(server, registry) -> No
     assert text.split("\n\nFull result (", 1)[0] == '{"projects": []}'
 
 
+async def test_a_text_that_names_the_proposal_is_not_told_twice(server, registry) -> None:
+    said = f"Waits for the person: Rename (folder-rename) (proposal {PROPOSAL_ID}). Nothing has changed yet."
+    server.append(structured_answer(proposed(), said))
+
+    assert await workspace.run_call("folder-rename", CALL_INPUT) == said
+    assert len(registry.snapshot()) == 1
+
+
 async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is_told(server) -> None:
     server.append(structured_answer(proposed()))
 

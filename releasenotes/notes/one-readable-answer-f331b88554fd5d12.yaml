@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    An agent you connect to ARCHOS now gets every answer as a short, readable
+    text: what it found, how many, and a table without empty columns. A long
+    list ends after a whole row and says how to get the rest.
+  - >
+    After a change, a connected agent now reads what changed, from what to what,
+    and how to take it back. Where it cannot be taken back, the answer says so.

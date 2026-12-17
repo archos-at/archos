@@ -120,9 +120,8 @@ async function toolsOf(post: typeof POST, url: string, headers: Record<string, s
 async function searched(post: typeof POST, url: string, headers: Record<string, string>): Promise<string[]> {
   const response = await post(rpc(url, 'tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } }, headers))
   expect(response.status).toBe(200)
-  return (await messageOf<{ result: { structuredContent: { operations: { name: string }[] } } }>(response)).result.structuredContent.operations.map(
-    (op) => op.name,
-  )
+  const { result } = await messageOf<{ result: { content: { text: string }[] } }>(response)
+  return [...(result.content[0]?.text ?? '').matchAll(/^([a-z-]+) \| /gm)].map(([, name]) => name as string).filter((name) => name !== 'name')
 }
 
 beforeEach(() => {
@@ -258,8 +257,8 @@ describe('what it offers', () => {
     const response = await POST(
       rpc(PLATFORM, 'tools/call', { name: 'describe-operation', arguments: { name: 'platform-model-defaults-update' } }, await bearer()),
     )
-    const body = await messageOf<{ result: { structuredContent: { annotations: Record<string, unknown> } } }>(response)
-    expect(body.result.structuredContent.annotations).toMatchObject({ destructiveHint: true })
+    const body = await messageOf<{ result: { content: { text: string }[] } }>(response)
+    expect(body.result.content[0]?.text).toContain('It destroys')
   })
 
   it('offers only the platform domain to search', async () => {

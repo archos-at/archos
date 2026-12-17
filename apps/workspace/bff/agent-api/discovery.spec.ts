@@ -46,7 +46,6 @@ import { z } from 'zod'
 import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
-  MAX_RESULT_CHARS,
   RECORDS_META_KEY,
   MAX_SEARCH_QUERY_LENGTH,
   SENSITIVE_MATCH_NOTE,
@@ -54,7 +53,6 @@ import {
   describeOperation,
   inputSchemaOf,
   metaToolsFor,
-  narrowingHint,
   readOperationBody,
   runBackendOperation,
   searchOperations,
@@ -62,12 +60,13 @@ import {
 import { outlineSchemaOf } from './discovery-input-schema'
 import { CODE_MODE_LINE, type AgentOperation } from './operation'
 import { queryParams } from './catalog/bim'
-import { FAKE_OPERATIONS, LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
+import { LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT } from './proposal-budget'
 import { withConversationOrigin } from './operation-origin'
 import type { AgentPrincipal } from './principal'
-import { recordOperationCalled } from './telemetry'
+import { forReader } from './reader'
+import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { directWriteRefusal } from './write-gate'
 
 const session = {
@@ -182,16 +181,15 @@ describe('search-operations', () => {
   })
 
   it('never finds a withheld operation, nor hints at one', () => {
-    const found = JSON.parse(text(searchOperations(ctx(person), { query: 'web search', limit: 50 }))) as {
-      operations: { name: string }[]
-      next: string
-    }
-    expect(found.operations.map((op) => op.name)).not.toContain('organization-web-search-set')
-    expect(found.next).not.toContain(SENSITIVE_MATCH_NOTE)
+    const found = text(searchOperations(ctx(person), { query: 'web search', limit: 50 }))
+    expect(found).not.toContain('organization-web-search-set')
+    expect(found).not.toContain(SENSITIVE_MATCH_NOTE)
   })
 
-  it('answers compact JSON: indentation is tokens the agent pays for', () => {
-    expect(text(searchOperations(ctx(person), { query: 'project' }))).not.toMatch(/\n\s/)
+  it('answers a table of names, what each does to the workspace, and one line on it', () => {
+    const said = text(searchOperations(ctx(person), { query: 'add a person to a project', limit: 2 }))
+    expect(said).toMatch(/^2 of \d+ operations match, best first\.\nAll rows: area projects\.\n\nname \| effect \| what it does\n/)
+    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project$/m)
   })
 })
 
@@ -264,16 +262,15 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('keeps the whole structured answer for the agent’s presenter past the cap on the text, and for no one else', async () => {
-    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { rows: 'x'.repeat(MAX_RESULT_CHARS * 2) } })
+  it('keeps the whole structured answer for the agent’s presenter, and for a program, and for no one else', async () => {
+    const body = { rows: 'x'.repeat(80_000) }
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
+    const read = async (reader: McpCallContext) => forReader(reader, await callOperationTool(reader, delegate))
 
-    const forAgent = await callOperationTool(ctx(turn), delegate)
-    const forOutsider = await callOperationTool(ctx(person), delegate)
-
-    expect(text(forAgent)).toMatch(/Truncated/)
-    expect(forAgent.structuredContent).toEqual({ rows: 'x'.repeat(MAX_RESULT_CHARS * 2) })
-    expect(text(forOutsider)).toMatch(/Truncated/)
-    expect(forOutsider.structuredContent).toBeUndefined()
+    expect((await read(ctx(turn))).structuredContent).toEqual(body)
+    expect((await read({ ...ctx(person), codeRun: true })).structuredContent).toEqual(body)
+    expect(await read(ctx(person))).not.toHaveProperty('structuredContent')
+    expect(text(await read(ctx(turn)))).toBe(text(await read(ctx(person))))
   })
 
   it('turns a direct write the route refuses as another’s work (403 not-agent-own) into a proposal the person decides, for the in-product agent only', async () => {
@@ -387,7 +384,7 @@ describe('call-operation', () => {
       summary: 'Add Anna to Haus A',
       operation: 'project-member-add',
     })
-    expect(result.content).toEqual([{ type: 'text', text: 'Proposed — the person decides. Nothing was changed.' }])
+    expect(result.content).toEqual([{ type: 'text', text: 'Waits for the person: Add Anna to Haus A (proposal prop_1). Nothing has changed yet.' }])
     expect(recordOperationCalled).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ decision: 'propose', status: 202 }),
@@ -498,37 +495,26 @@ describe('call-operation', () => {
     })
     const result = await callOperationTool(ctx(person), { name: 'project-list' })
     expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/was not read\. This operation has no limit or filter/)
+    expect(text(result)).toMatch(/was not read\. Ask for less/)
   })
 
-  it('truncates a large result and says how to page', async () => {
-    vi.mocked(callOperation).mockResolvedValue({
-      status: 200,
-      ok: true,
-      body: { rows: 'x'.repeat(MAX_RESULT_CHARS * 2) },
-    })
-    const result = await callOperationTool(ctx(person), { name: 'project-list' })
-    expect(text(result).length).toBeLessThan(MAX_RESULT_CHARS + 500)
-    expect(text(result)).toMatch(/Truncated/)
-    expect(text(result)).toMatch(/has no limit or filter/)
-    expect(text(result)).toMatch(/search-operations with this domain/)
-    expect(result.structuredContent).toBeUndefined()
+  it('pages a large answer between rows, and reads the page the call names', async () => {
+    const body = Array.from({ length: 900 }, (_, at) => ({ id: `p-${at}`, name: `${'words '.repeat(10)}${at}`, siteAddress: `Street ${at}` }))
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
+    const first = text(await callOperationTool(ctx(person), { name: 'project-list' }))
+    expect(first.length).toBeLessThanOrEqual(20_000)
+    expect(first).toMatch(/^More: call-operation \{"name":"project-list","input":\{"answerPage":2\}\}$/m)
+    const second = text(await callOperationTool(ctx(person), { name: 'project-list', input: { answerPage: 2 } }))
+    expect(second).toMatch(/^Page 2 of \d+ of this answer\.$/m)
+    expect(vi.mocked(callOperation).mock.calls.at(-1)?.[1]).toEqual({})
   })
 
-  it('keeps the whole structured answer past the cap for the in-product agent, whose own helpers read it, on any operation', async () => {
-    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: { rows: 'x'.repeat(MAX_RESULT_CHARS * 2) } })
-    const result = await callOperationTool(ctx(inProduct), { name: 'project-list' })
-    expect(text(result)).toMatch(/Truncated/)
-    expect(result.structuredContent).toEqual({ rows: 'x'.repeat(MAX_RESULT_CHARS * 2) })
-  })
-
-  it('names the query parameters an operation really has when it truncates', async () => {
-    const withQuery = { ...FAKE_OPERATIONS[0], query: z.object({ limit: z.string().optional(), cursor: z.string().optional() }) }
-    expect(narrowingHint(withQuery)).toMatch(/\(limit, cursor\)/)
-    expect(narrowingHint(withQuery)).not.toMatch(/no limit or filter/)
-    expect(narrowingHint({ inputSchema: { type: 'object', properties: { projectId: {}, query: {}, top_k: {} } } })).toMatch(
-      /\(query, top_k\),/
-    )
+  it('refuses a page that is no page, and never runs a change again to page its answer', async () => {
+    expect((await callOperationTool(ctx(person), { name: 'project-list', input: { answerPage: 0 } })).isError).toBe(true)
+    const add = { name: 'project-member-add', input: { params: { id: 'p' }, body: { userId: 'u', role: 'viewer' }, answerPage: 2 } }
+    const result = await callOperationTool(ctx(person), add)
+    expect(text(result)).toContain('so it was not run again')
+    expect(callOperation).not.toHaveBeenCalled()
   })
 
   it('wraps a non-object body so structuredContent stays an object', async () => {
@@ -537,29 +523,13 @@ describe('call-operation', () => {
     expect(structured(result)).toEqual({ result: [1, 2] })
   })
 
-  it('says the same JSON in its text as in structuredContent, so a script and a reader see one shape', async () => {
-    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: [{ id: 'p1' }] })
-    const result = await callOperationTool(ctx(person), { name: 'project-list' })
-    expect(JSON.parse(text(result))).toEqual(structured(result))
-  })
-
-  it('keeps the whole value for a call a script makes, past the text cap', async () => {
-    const rows = Array.from({ length: 2 }, () => 'x'.repeat(MAX_RESULT_CHARS))
-    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: rows })
-    const outside = await callOperationTool(ctx(person), { name: 'project-list' })
-    const inScript = await callOperationTool({ ...ctx(person), codeRun: true }, { name: 'project-list' })
-    expect(outside.structuredContent).toBeUndefined()
-    expect(text(inScript)).toMatch(/Truncated/)
-    expect(inScript.structuredContent).toEqual({ result: rows })
-  })
-
   it('states the shape of the answer when it describes an operation', () => {
     expect(structured(describeOperation(ctx(person), { name: 'project-list' })).answer).toMatch(/\{ result \} for a list/)
   })
 
   it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
     const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
-    expect(law.answer).toMatch(/no structuredContent/)
+    expect(law.answer).toMatch(/^Text to read\./)
     expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
     expect(law.description).not.toMatch(/versionDate, url/)
     expect(law.description).toMatch(/versionDate when the source states/)
@@ -714,13 +684,14 @@ describe('the Python agent’s read tools', () => {
       expect(asTurn).toEqual(asPerson)
     })
 
-    it('keeps the sources when the text is cut at the cap', async () => {
-      const long = 'x'.repeat(MAX_RESULT_CHARS + 10)
+    it('keeps the sources when the text runs over a page', async () => {
+      const long = 'a line of the law\n'.repeat(4_000)
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: long, sources: [SOURCE] } })
 
       const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
 
-      expect(text(result)).toMatch(/Truncated/)
+      expect(text(result).length).toBeLessThanOrEqual(50_000)
+      expect(text(result)).toMatch(/^More: call-operation \{"name":"law-lookup","input":\{"question":"x","answerPage":2\}\}$/m)
       expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
     })
 
@@ -776,7 +747,7 @@ describe('the Python agent’s read tools', () => {
       expect(inScript.structuredContent).toEqual({ result: 'hit', sources: [source] })
     })
 
-    it('hands an outside agent’s base search its passages as source records, even when the text is cut', async () => {
+    it('hands an outside agent’s base search its passages as source records, even when the text runs over a page', async () => {
       const source = {
         citation: 'oib-rl-2-2023-text-80c174ce27a0.pdf, p.21',
         title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
@@ -785,7 +756,7 @@ describe('the Python agent’s read tools', () => {
         documentId: 'acce46f6-e1fc-597a-b511-cca04f8500b7',
         text: 'Die Fluchtweglänge …',
       }
-      const long = `Found 25 passages:\n${'x'.repeat(MAX_RESULT_CHARS + 10)}`
+      const long = `Found 25 passages:\n${'a passage\n'.repeat(8_000)}`
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'knowledge_search', result: long, sources: [source] } })
 
       const answer = await callOperationTool(ctx(person), {

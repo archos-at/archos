@@ -150,10 +150,10 @@ def test_every_server_tool_the_agent_names_is_in_the_fixture() -> None:
 
 EXPECTED_TEXT = {
     "search": ["project-list", "project-member-add"],
-    "describe": ["project-member-add", "inputSchema"],
-    "call_write": ["Proposed", "the person decides", "Nothing was changed"],
+    "describe": ["project-member-add", "Input, JSON Schema:"],
+    "call_write": ["Waits for the person: ", "Nothing has changed yet."],
     "call_read": ["proj_1"],
-    "report_missing": ["recorded"],
+    "report_missing": ["Recorded."],
 }
 
 
@@ -200,7 +200,9 @@ def test_a_proposed_write_carries_the_shape_the_card_is_made_from(monkeypatch: p
         "summary": "Add user_2 to proj_1 as viewer",
         "operation": "project-member-add",
     }
-    assert result.text == "Proposed — the person decides. Nothing was changed."
+    assert result.text == (
+        "Waits for the person: Add user_2 to proj_1 as viewer (proposal prop_1). Nothing has changed yet."
+    )
 
 
 def test_a_read_has_no_decision_to_propose(monkeypatch: pytest.MonkeyPatch) -> None:

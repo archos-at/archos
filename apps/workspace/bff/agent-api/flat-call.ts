@@ -62,7 +62,8 @@ export function flatFieldsGiven(route: AgentOperation, place: Place, input: Oper
   }
   if (place.shelf === undefined) return { fields: flat }
   const { id, ...fields } = flat
-  return place.shelf === 'project' ? { shelf: String(id), fields } : { shelf: shelfArgumentOf(place.shelf), fields: flat }
+  if (place.shelf !== 'project') return { shelf: shelfArgumentOf(place.shelf), fields: flat }
+  return id === undefined ? { fields } : { shelf: String(id), fields }
 }
 
 export function doorInputOf({ op, variant }: Place, given: { shelf?: string; fields: Flat }): Flat {

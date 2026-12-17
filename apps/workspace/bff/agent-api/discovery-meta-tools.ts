@@ -47,7 +47,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
   const door = doorOfPrincipal(principal)
   const scope = SEARCH_SCOPE[door]
   const writes = inProduct
-    ? 'Most writes come back "Proposed": nothing changed until the person accepts the card, so say in one sentence what is ' +
+    ? 'Most writes answer "Waits for the person": nothing changed until the person accepts the card, so say in one sentence what is ' +
       `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
       'Two more operations run by name through call-operation: describe-operation with input { name } returns an operation\'s input schema that ' +
       'search did not hand over; report-missing-operation with input { description, category } counts a gap after two ' +
@@ -123,7 +123,8 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
         'Run one operation as the signed-in person, with that person\'s rights. All fields stand at the top ' +
         'of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the ' +
         '`shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the ' +
-        `corrected call to send as it stands. Do not repeat a refused call unchanged. ${writes}`,
+        'corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. ' +
+        `Do not repeat a refused call unchanged. ${writes}`,
       inputSchema: {
         type: 'object',
         properties: {

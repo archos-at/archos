@@ -9,6 +9,7 @@ import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
 import { callOperationTool } from './discovery-call'
 import { isRecord } from './json-record'
+import { printValue, quoted } from './print'
 import { problemFailure } from './door-problem'
 import { findCallableOperation, findVisibleBackendOperation, retiredNameRefusal } from './policy'
 import type { AgentPrincipal } from './principal'
@@ -37,7 +38,6 @@ const OPEN_TIMEOUT_MS = 10_000
 const BUSY_RETRIES = 3
 const BUSY_BACKOFF_MS = 500
 const RUNS_PER_PERSON = 2
-const TEXT_VALUE_CHARS = 64_000
 
 const runningFor = new Map<string, number>()
 
@@ -65,8 +65,8 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     `(with the skills their scripts import): \`import { x } from "${RUN_SKILLS_ROOT}pptx/scripts/x.js"\` runs a ` +
     'format skill’s own script, and its SKILL.md there says how to use it (a run can read and return it). Each file the run writes under /workspace comes back ' +
     `in content as an MCP resource item (base64 \`blob\`, ${INLINE_MIB} MiB of base64 in all per run); a larger one as a ` +
-    `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes. structuredContent.files names each ` +
-    '(`path`, `size`, `mimeType`, and `resource` or `link`). A linked file is kept unfiled for the person: ' +
+    `resource_link, a download link valid ${RUN_FILE_LINK_SECONDS / 60} minutes; the text names each. ` +
+    'What the default export returns is printed as text, a list of objects as a table. A linked file is kept unfiled for the person: ' +
     'document-upload `as: file` with `fields.stagedFileId` and `name` files it without sending it again. ' +
     'At most 50 calls and 180 s, and two runs at a time per person.',
   inputSchema: {
@@ -385,11 +385,6 @@ const NOT_RETURNED_NOTE =
   'To get a file not returned: file it from the script with document-upload `as: file` ' +
   '(`files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
-function valueText(value: unknown): string {
-  const text = JSON.stringify(value) ?? 'null'
-  return text.length <= TEXT_VALUE_CHARS ? text : `${text.slice(0, TEXT_VALUE_CHARS)}… (cut here; structuredContent.value holds all of it)`
-}
-
 function callsText(calls: readonly ScriptCall[]): string {
   return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
 }
@@ -434,9 +429,9 @@ export async function scriptResult(
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
     head,
-    `value: ${valueText(body.value)}`,
-    ...(body.stdout ? [`stdout: ${body.stdout}`] : []),
-    ...(body.stderr ? [`stderr: ${body.stderr}`] : []),
+    printValue(body.value),
+    ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
+    ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),

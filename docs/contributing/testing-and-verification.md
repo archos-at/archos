@@ -1396,7 +1396,9 @@ answer or error that a strong one works around. Our own agent is one client of
 the door among others; its turns are the [workspace set](#the-workspace-set).
 
 **The number** is the share of runs solved with no wrong claim. Calls and tokens
-break a tie. The report also counts what went into looking things up
+break a tie. Speed is the rounds: the door answers in well under a second, so the time goes into each
+step of the model. The report counts the rounds, the calls in one, and the share of rounds that make one call
+or only look something up. It also counts what went into looking things up
 (`search-operations`, `describe-operation`, the resources), the calls the door
 refused, and the cost.
 
@@ -1420,7 +1422,8 @@ refused, and the cost.
   missing in `also`. Add it, then `bench rescore <label>` scores the stored answers again without running a task.
 - **The client** (`door.py`) shows the model what Claude Code does: `structuredContent` in
   place of the text, except on an error, and no result over 25,000 tokens. `--channel text`
-  shows the text. It cannot ask the person (no elicitation).
+  shows the text. It cannot ask the person (no elicitation). The door sends `structuredContent` only to a
+  program and an MCP Apps card, so a run on a door since one printer reads the text in both channels.
 
 ```bash
 (cd apps/files && cargo build --locked -p service)   # FILES_BINARY names another place

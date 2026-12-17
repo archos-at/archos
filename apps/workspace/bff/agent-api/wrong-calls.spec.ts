@@ -11,7 +11,7 @@ vi.mock('./dispatch', async (importOriginal) => {
     ...actual,
     callOperation: vi.fn(async (op: Parameters<typeof actual.callOperation>[0], input: Parameters<typeof actual.callOperation>[1]) => {
       actual.validateOperationInput(op, input)
-      ran.push(op.name)
+      ran.push(`${op.method} ${op.name}`)
       return { status: 200, ok: true, body: { ran: op.name } }
     }),
   }
@@ -19,7 +19,7 @@ vi.mock('./dispatch', async (importOriginal) => {
 vi.mock('./backend-operations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./backend-operations')>()),
   callBackendOperation: vi.fn(async (name: string) => {
-    ran.push(name)
+    ran.push(`GET ${name}`)
     return { status: 200, ok: true, body: { result: 'read' } }
   }),
 }))
@@ -76,7 +76,10 @@ describe('a wrong call is refused and comes back corrected', () => {
     const run = await callOperationTool(ctx, JSON.parse(printed as string))
     expect(textOf(run)).not.toMatch(/^Not /)
     expect(run.isError).toBeFalsy()
-    expect(ran).toHaveLength(1)
+    const [call, ...before] = [...ran].reverse()
+    expect(call).toBeDefined()
+    expect(before.every((read) => read.startsWith('GET '))).toBe(true)
+    expect(before.length).toBeLessThanOrEqual(1)
   })
 
   it.each(['__proto__', 'constructor'])('refuses a field called %s and leaves every other object as it was', async (key) => {

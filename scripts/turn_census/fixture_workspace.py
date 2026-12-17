@@ -22,7 +22,7 @@ MAX_SEARCH_QUERY_LENGTH = 200
 PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
-PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
+PROPOSED_TEXT = "Waits for the person: {summary} (proposal {proposal_id}). Nothing has changed yet."
 OFFICE_SHELF = "office_shelf"
 SHELF_ROUTE = {OFFICE_SHELF: "office", "personal": "personal"}
 SHELF_REFUSAL = 'needs shelf: "office_shelf" for the office shelf, or a project id from project-list'
@@ -313,7 +313,12 @@ class FixtureWorkspace:
             if variant is None:
                 return _failure(_value_refusal(op))
             op = variant
-        return {"content": [{"type": "text", "text": op["describe"]}], "structuredContent": json.loads(op["describe"])}
+        data = json.loads(op["describe"])
+        schema = json.dumps(data["inputSchema"], ensure_ascii=False, separators=(",", ":"))
+        text = op["describeText"].replace("{summary}", data["summary"]).replace("{description}", data["description"])
+        values = "\n".join(f"{value}: {line}" for value, line in data.get("variants", {}).items())
+        text = text.replace("{values}", values).replace("{inputSchema}", schema)
+        return {"content": [{"type": "text", "text": text}], "structuredContent": data}
 
     def _read(self, op: dict[str, Any], call_input: dict[str, Any], route: str) -> dict[str, Any]:
         data = (self.office.get("reads") or {}).get(route)
@@ -349,7 +354,7 @@ class FixtureWorkspace:
             if all(existing != proposal_id for existing, _ in filed):
                 filed.append((proposal_id, summary))
         return {
-            "content": [{"type": "text", "text": PROPOSED_TEXT}],
+            "content": [{"type": "text", "text": PROPOSED_TEXT.format(summary=summary, proposal_id=proposal_id)}],
             "structuredContent": {
                 "decision": "propose",
                 "proposalId": proposal_id,

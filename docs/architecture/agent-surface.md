@@ -193,11 +193,10 @@ catalog entry, and for an outside agent it runs only on the person's yes:
 
 The refusal is a tool error the agent relays: "*operation* runs only on the
 person's own yes, and this client cannot ask them for it … Give the person this
-link", with `structuredContent` `{ decision: 'person_required', operation,
-changed: false, url }`. `url` is the deployment's pinned origin plus
+link". The link is the deployment's pinned origin plus
 `requiresPersonConfirmation.decideAt(input)`, the app page where the person
 decides it themselves (the mail's page for one mail); without a pinned origin
-it is null, as every door link is ([Links into the app](#links-into-the-app)).
+there is none, as for every door link ([Links into the app](#links-into-the-app)).
 The call is recorded as `decision: person_required`, status 403, in PostHog and
 on the Langfuse trace, apart from the `refused` of a call the caller may not
 make. A malformed call is not refused here: today's validator answers it, so
@@ -742,7 +741,7 @@ makes it so, and where it lives:
 | A guide the agent reads first, a resource on the platform door only, for a caller who sees its operations | `door/platform/onboarding-guide.md`, `door/platform-guide.ts` |
 | Each record type's JSON Schema, the batch limit, the kit's checks | `platform-knowledge-schema-get` |
 | `idempotencyKey` on **every** door write, both doors: the first answer again (a 2xx, 400, 404 or 422; a refusal of the moment is not kept), 422 for the key with other input, 503 (nothing run) when the cache cannot be read; per replica without `REDIS_URL` | `door-idempotency.ts`, around the route call in `dispatch.ts` |
-| Every refusal as an RFC 9457 problem in `structuredContent.problem`, the door's own refusals included | `door-problem.ts` |
+| Every refusal as text with its reason, HTTP status and code; a program reads the RFC 9457 problem in `structuredContent.problem` | `door-problem.ts` |
 | Per-record results and `dryRun`; problems with an RFC 6901 `pointer`, a `code` and a `hint`; the same proposal again is `unchanged` | `platform-knowledge-records-propose`, `bff/base-knowledge/platform/validate.ts` |
 | The kit on a whole request, and submit only when green | `platform-knowledge-validate` |
 | Citations from captures of the request, KC-6 on every quote for every proposer and record type (three words or fifteen characters, found in the capture, naming what the record claims); a pasted source checked only by someone other than its author | `platform-knowledge-citation-capture`, `bff/base-knowledge/platform/onboarding.ts`, `validate.ts`, the 0208 and 0209 triggers |
@@ -873,13 +872,13 @@ the same runner, has `tools` in scope without an import, and calls each
 built at run time) through `callOperationTool`, so each call is the call `call-operation` makes: the person's
 rights, the exposure config, the read gate. A call resolves to the result's
 `structuredContent`: the operation's JSON object, `{ result }` for a list or any other
-value, or `{ result }` with its records for a text answer. The 40,000-character
-text cap does not cut it (the call is marked `via: 'script'`, a property of the call,
+value, or `{ result }` with its records for a text answer. No page size
+cuts it (the call is marked `via: 'script'`, a property of the call,
 not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
 destructive write, a decision only the person makes) is refused with the advice to call
 it on its own, because a script cannot stop for the person's yes. The run returns its
-value, output and calls, and each file it wrote as an item of `content`, not of
+value as the printer prints it, its output and calls, and each file it wrote as an item of `content`, not of
 `structuredContent`: many clients hand the model only `content`, and a file left in
 `structuredContent` reached an outside agent as a name and a size. A file comes back as an
 MCP `resource` item (base64 `blob`, media type from its extension, URI
@@ -901,8 +900,8 @@ PowerPoint file as its PDF from the same conversion a draft's rendition uses (`o
 a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`. Inside a chat
 the turn's signed envelope names the conversation, and `/v1/internal/tools/{name}` binds it for the
 call (`_turn_headers`), so the look finds the chat's drafts, with a project or without.
-`structuredContent.files` names each file (`path`, `size`, `mimeType`,
-and `resource`, `link` or `notReturned`, and `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
+The text names each file (path, size, media type, and where it is, or why it was
+not returned, and its `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
 skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
 mounts them for the agent in-product: each named skill in the person's reach
 (`resolveSkills` with the person's reach, the always-on platform skills included)
@@ -1116,8 +1115,8 @@ records are never cut at the text cap.
 | `proposal` | a write put to the person | `{ id, operation, summary }` of the card |
 | `read`, `reads`, `counts`, `measurements`, `data`, `collections`, `looks`, `spans`, `literal` | the backend read tools | what the read did |
 
-A text answer has no `structuredContent`, because a client shows its model that in place
-of the text. A program that needs the route's JSON (our agent's intake, the reply to a
+A client shows its model `structuredContent` in place of the text, so a person's client
+gets none ([what every answer looks like](#what-every-answer-looks-like)). A program that needs the route's JSON (our agent's intake, the reply to a
 mark, memory at the start of a turn) asks with `_meta["workspace/code-run"]`, through
 `ask_as_program` (`tools/workspace/client.py`). Our programs send the same flat input as
 every other client.
@@ -1128,27 +1127,40 @@ Our agent is one such client. `note_door_answer` and `replay` (`tools/workspace/
 report read those. `test_tool_text_is_never_parsed.py` replaces the text of every answer
 with "x" and holds that they stay the same.
 
-### Output schemas and icons
+### What every answer looks like
 
-`search-operations`, `describe-operation` and `report-missing-operation` declare
-an `outputSchema` (`lib/agent-api/meta-output-schemas.ts`), so a client can
-validate and type what they answer. `call-operation` declares none, because no
-operation declares the shape of its answer: the routes' response types are
-TypeScript, not zod, and the catalog holds none of them. What every answer shares
-is stated once, in `describe-operation`'s `answer` (`discovery-describe.ts`):
-`structuredContent` is the operation's JSON object, or `{ result }` for a list,
-a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
-block is the same JSON, so a model that reads the text and a script that reads
-`structuredContent` see one shape. A text answer (the agent read tools) is the text
-itself and has no `structuredContent`, because clients show the model that in place of the
-text; its records are in `_meta` ([above](#records-of-an-answer)). A file is a resource
-item without `structuredContent`. The next step is an optional zod `output` on the operations
-agents chain most (`project-list` first), surfaced as `outputSchema` in
-`describe-operation`. `success()` drops `structuredContent` when the
-text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
-error; `meta-output-schemas.spec.ts` holds that these three never get near the
-cap (every operation's description is run). The schemas are not part of
-`metaToolsFor`, so the agent's own client fixture is unchanged.
+One printer (`bff/agent-api/print/`) writes the text of every answer, so every client
+reads the same: a person's assistant, a script's author and our own agent.
+
+| Part | What it says | Where |
+|---|---|---|
+| Head | One to three lines: what this is, how many, in which order, and what holds for every row. A total is printed when the route states one | `shape.ts`, `columns.ts` |
+| Body | A table for a list, `label: value` lines for a thing. A value every row shares moves to the head; empty columns and fields are left out | `table.ts`, `shape.ts` |
+| Foot | The page each row opens, fields not shown, and at most three calls that follow, each valid as it stands | `index.ts`, `call.ts` |
+
+- **Pages.** A page holds 20,000 characters, or 50,000 when the caller sets a size
+  (`limit`, `excerpts`, `max_count`) and for an answer with sources. It ends between
+  rows. `answerPage` at the top of `input` reads the next one; the route's own `cursor`
+  is named once the last page is reached. A write is never run again to page its answer.
+- **Foreign text stays text.** A name is one line of at most 300 characters with `|`
+  escaped. Longer text has `> ` in front of every line. The door's own lines start
+  with a capital letter and stand outside both.
+- **Columns.** A general rule prints every operation under the route's own field names.
+  The longest lists have chosen columns in `columns.ts`. A read without them stands in
+  `print/without-chosen-columns.json`, which may only shrink.
+- **Receipts.** A write prints what was done, each field from its old to its new value
+  (`read-before.ts` reads it once before a change of one thing), and the call that takes it
+  back (`undo.ts`), or "This cannot be undone." A started run names the call that follows it.
+- **Data for programs.** `structuredContent` goes to a call that says a program reads it
+  (`_meta["workspace/code-run"]`), to a signed turn, whose presenters still build cards from
+  it, and to the proposal card of an MCP Apps host (`reader.ts`). Every other client gets the
+  text alone, so the meta-tools declare no `outputSchema`. `describe-operation`'s `answer`
+  says what a script receives.
+
+`answer-shape.spec.ts` holds this for every operation, with a hostile name and a hostile
+description.
+
+### Icons
 
 Icons (`lib/agent-api/icons.ts`) are small inline SVG `data:` URIs, a light and a
 dark variant each, in the brand's ink: one glyph per meaning on the four
@@ -1258,7 +1270,7 @@ sequenceDiagram
 | Who gets it | An outside agent on an office door whose client can draw it: on the 2026-07-28 era, one whose request capabilities name `io.modelcontextprotocol/ui` with `text/html;profile=mcp-app` (read off each request's `_meta` before the SDK serves it); on the 2025 era, which carries no capabilities, every outside client, as before. Not the agent (it draws its own cards and never decides a proposal), not the platform door | `declaresMcpApps`, `appHostOf`, `offersAppViews`, `isAppToolFor` |
 | A model's own decision | `proposal-apply` and `proposal-dismiss` carry `personDecides`: an outside agent's call is put to the person first through elicitation, like a destructive write, on a 2026-07-28 client that declares form elicitation; elsewhere it runs as before | `confirmation.ts` |
 | Telemetry | A press is `agent_operation_called` / `agent-tool-call` with `decision_source: app` from a client that declared MCP Apps, `app-unverified` from one that declared nothing (the 2025 era); either is the host's word, not a signed answer like `elicitation`. The decision is the proposal's (`piloti.proposal.decided`, the decider the person) | `telemetry.ts` |
-| The view's data | For a caller offered the views, `structuredContent` of `proposal-get` and the buttons' operations is never dropped for length; only the text is capped. Every other caller gets the usual cap | `VIEW_DATA_OPERATIONS` in `discovery-results.ts`, `offersAppViews` in `app-host.ts` |
+| The view's data | `structuredContent` of `proposal-get`, called as its own tool, and of the buttons. `call-operation` answers the same host with text alone | `registerOperationTool` in `mcp-server.ts`, `runAppTool` in `mcp-apps.ts` |
 
 **The view** draws the catalog card for the proposal's kind (`operation`,
 `file_operation`, `memory`) through `A2uiCard` with the chat's own receipts;
@@ -1541,7 +1553,7 @@ The dispatcher speaks JSON to an agent and the route's own encoding to the route
 read, with `binaryResponse` listing its media types for OpenAPI. `dispatch.ts` reads the bytes; up
 to `MAX_INLINE_BYTES` (5 MiB) the result is an MCP `resource` content item (`blob` is the base64,
 `uri` is `workspace://operation/<name>/<file name or result>`) next to a one-line text summary. The
-base64 never enters `structuredContent` or the 40k text cap. Over the limit nothing is sent, and
+base64 never enters `structuredContent` or the printed text. Over the limit nothing is sent, and
 the text names the other ways in: `passage-read` for the text in pages, `document-download` for
 a time-limited link. A route that redirects (3xx with `Location`) is handed on as a
 `resource_link` and never followed server-side; the link is a credential and expires.
@@ -1571,11 +1583,8 @@ A JSON or text answer is streamed with a cap too, `MAX_TEXT_BYTES` (5 MiB): past
 is read and the agent is told to narrow the call. The backend operations' answers are read by the
 same reader (`readResponseBody`), and their refusals are normalised once, in
 `callBackendOperation`, to the routes' error envelope (`{ error, code, details }`), so the agent
-reads a refusal from either the same way. The tool result shows `MAX_RESULT_CHARS` (40k
-characters) of compact JSON: the one cap, which the agent's client does not cut again.
-A call a `script-run` script makes keeps its whole `structuredContent` past it. A cut answer ends
-with a hint built from the operation's own input (`narrowingHint`): the query parameters it takes, or a
-plain statement that it has no filter and a narrower operation is needed. A list route returns lean rows
+reads a refusal from either the same way. The tool result is the printed text, in pages
+([what every answer looks like](#what-every-answer-looks-like)), which the agent's client does not cut again. A list route returns lean rows
 by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
 totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
 A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
@@ -1866,8 +1875,8 @@ that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`
 `locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
 whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
-`text`, built by `door_sources.py` from the engine's own grounding block; past the
-40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
+`text`, built by `door_sources.py` from the engine's own grounding block; a text past one
+page is paged and `sources` stays whole. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
 A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the law and provision in `boundBy`), and by
@@ -1921,8 +1930,8 @@ see in front of an admin who can. An input longer than
 `MAX_PROPOSED_INPUT_CHARS` (20,000 characters of JSON) is refused (422). The
 card names each target for its reader, by name where they may read it, shows
 every input whole, and keeps „Apply“ waiting until each value shown in part has
-been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with the short text the model reads and
-`structuredContent` `{ decision: 'propose', proposalId, summary, operation }`;
+been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with one line, "Waits for the person: …",
+which names the change and the proposal's id;
 `call_operation` shows the card from the `proposal` [record](#records-of-an-answer), which states the same
 ([`proposed-changes.md`](proposed-changes.md#operation)).
 

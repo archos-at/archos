@@ -51,7 +51,7 @@ interface Listener {
 async function readable(listener: Listener, taskId: string, waitSeconds: number): Promise<{ view: AskView; task: object } | null> {
   try {
     const read = await readTask(listener.ctx, listener.ops.get, taskId, waitSeconds)
-    return { view: read.view, task: detailedTaskOf(listener.ops, read) }
+    return { view: read.view, task: detailedTaskOf(listener.ctx, listener.ops, read) }
   } catch (error) {
     if (error instanceof ProtocolError && error.code === ProtocolErrorCode.InvalidParams) return null
     throw error
