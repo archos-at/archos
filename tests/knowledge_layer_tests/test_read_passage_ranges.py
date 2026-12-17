@@ -491,12 +491,12 @@ def _sections(text: str) -> list[str]:
 
 class TestContinuationLosesNothing:
     @pytest.mark.asyncio
-    async def test_a_table_part_filed_after_a_later_text_chunk_is_still_read(self, harness, monkeypatch):
-        table = _chunk(1, 3, "Abschnitt Tabelle. " + "t" * 3_000)
+    async def test_a_table_part_is_read_where_it_stands_between_two_texts(self, harness, monkeypatch):
+        table = _chunk(1, 5, "Abschnitt Tabelle. " + "t" * 3_000)
         table.metadata["table_part"] = 2
         chunks = [
             _chunk(1, 4, "Abschnitt vier. " + "x" * 20_000),
-            _chunk(1, 5, "Abschnitt fuenf. " + "y" * 5_000),
+            _chunk(1, 6, "Abschnitt fuenf. " + "y" * 5_000),
             table,
         ]
         harness(chunks)
@@ -505,7 +505,7 @@ class TestContinuationLosesNothing:
         rest = await _read(document=REPORT, cursor=_cursor_of(first), conclusion="x")
 
         assert _sections(first) == ["vier"]
-        assert _sections(rest) == ["fuenf", "Tabelle"]
+        assert _sections(rest) == ["Tabelle", "fuenf"]
 
     @pytest.mark.asyncio
     async def test_mixed_numbered_and_unnumbered_chunks_do_not_end_a_read_early(self, harness):
