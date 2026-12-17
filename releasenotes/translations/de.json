@@ -132,6 +132,10 @@
     "de": "Eine von ARCHOS erstellte PowerPoint-Präsentation enthält die Schriftart jetzt direkt in der Datei und sieht daher auch auf Computern gleich aus, auf denen die Schriftart nicht installiert ist. Eine Quelle auf einer Folie erhält jetzt eine eigene Zeile am unteren Rand der Folie und läuft nicht mehr in die Fußzeile hinein."
   },
   {
+    "en": "A Punkt of an OIB-Richtlinie is now named by its whole heading, also where the heading runs over two lines: Punkt 4 of OIB-Richtlinie 2.1 ends with „in Produktionsräumen“ and no longer with „in Pro-“. Page numbers such as „Seite 8 von 14“ no longer stand in the quoted text.",
+    "de": "Ein Punkt einer OIB-Richtlinie wird jetzt mit seiner vollständigen Überschrift bezeichnet, auch wenn die Überschrift über zwei Zeilen geht: Punkt 4 der OIB-Richtlinie 2.1 endet mit „in Produktionsräumen“ und nicht mehr mit „in Pro-“. Seitenzahlen wie „Seite 8 von 14“ stehen nicht mehr im zitierten Text."
+  },
+  {
     "en": "A U-value, the Schrittmaßregel, an escape route's length or a room's glazing share now comes as a „Was wäre, wenn“ card, held to the Richtlinie's limit for your stair type, component or room. Change an input and the result and the verdict are recomputed on the spot; your value is marked „Ihre Annahme“ beside the source's figure, and nothing is saved.",
     "de": "Ein U-Wert, die Schrittmaßregel, die Länge eines Fluchtwegs oder der Verglasungsanteil eines Raums wird jetzt als „Was wäre, wenn“-Karte angezeigt und mit dem Grenzwert der Richtlinie für Ihren Treppentyp, Ihr Bauteil oder Ihren Raum abgeglichen. Ändern Sie eine Eingabe, werden Ergebnis und Bewertung sofort neu berechnet; Ihr Wert ist neben dem Quellenwert als „Ihre Annahme“ gekennzeichnet, und nichts wird gespeichert."
   },
