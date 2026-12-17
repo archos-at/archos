@@ -281,6 +281,16 @@ class TestOibDocClass:
             "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
         )
 
+    def test_a_title_without_a_year_orders_its_editions_by_the_file_name(self):
+        from types import SimpleNamespace
+
+        rows = [
+            SimpleNamespace(file_name="oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf", display_title="OIB-Richtlinie 2.1"),
+            SimpleNamespace(file_name="oib-rl-2-1-2023-text-cccccccccccc.pdf", display_title="OIB-Richtlinie 2.1"),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.files == ("oib-rl-2-1-2023-text-cccccccccccc.pdf", "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf")
+
     def test_non_oib_returns_none(self):
         assert nr.oib_doc_class("bauordnung_wien.pdf") is None
         assert nr.oib_doc_class("random.txt") is None

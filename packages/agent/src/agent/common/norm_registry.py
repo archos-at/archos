@@ -538,7 +538,7 @@ def oib_families(documents: Iterable[object]) -> list[NormFamily]:
             by_family.setdefault(member.split(".")[0], set()).add((member, Path(file_name).name, stored_title))
     families: list[NormFamily] = []
     for key in sorted(by_family, key=lambda k: int(k) if k.isdigit() else 0):
-        year = {e: -max(map(int, re.findall(r"(?:19|20)\d\d", e[2] or e[1])), default=0) for e in by_family[key]}
+        year = {e: -int((re.findall(r"(?:19|20)\d\d", f"{e[2]} {e[1]}") or ["0"])[0]) for e in by_family[key]}
         held = sorted(by_family[key], key=lambda e: (_member_sort_key(e[0]), year[e], e[1]))
         parts, files, titles = zip(*held, strict=True)
         families.append(NormFamily(key, tuple(dict.fromkeys(parts)), files, titles, parts))

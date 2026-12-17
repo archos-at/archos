@@ -74,6 +74,30 @@ def without_noise(chunks) -> tuple[list, int]:
     return kept, len(chunks) - len(kept)
 
 
+_BREADCRUMB_MARK = "\u203a"
+_CLAUSE_CHUNKING = "clause"
+_MAX_LEAD_LINES = 2
+
+
+def is_hollow_chunk(chunk) -> bool:
+    if _content_type(chunk) not in _JUDGED_CONTENT_TYPES:
+        return False
+    text = (getattr(chunk, "content", None) or "").strip()
+    if not text:
+        return True
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if all(_BREADCRUMB_MARK in line for line in lines):
+        return True
+    clause = (getattr(chunk, "metadata", None) or {}).get("chunking") == _CLAUSE_CHUNKING
+    return clause and "\n\n" not in text and len(lines) <= _MAX_LEAD_LINES and _BREADCRUMB_MARK in lines[-1]
+
+
+def hollow_last(chunks) -> list:
+    chunks = list(chunks)
+    full = [chunk for chunk in chunks if not is_hollow_chunk(chunk)]
+    return full + [chunk for chunk in chunks if is_hollow_chunk(chunk)]
+
+
 def noise_notice(dropped: int) -> str:
     if dropped <= 0:
         return ""
