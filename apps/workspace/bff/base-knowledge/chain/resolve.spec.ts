@@ -130,6 +130,28 @@ describe('law and routes', () => {
     })
   })
 
+  it('a commentary interprets the edition that binds: the 2019 Leitfaden where OIB-RL 2 binds in 2019, the 2023 one where 2023 binds', () => {
+    const withGuide = graphFromProposals(
+      parse([
+        ...AUSTRIA,
+        work('oib-rl-2-leitfaden', 'commentary'),
+        edition('oib-rl-2-leitfaden-2019', 'oib-rl-2-leitfaden', '2019-04-12'),
+        edition('oib-rl-2-leitfaden-2023', 'oib-rl-2-leitfaden', '2023-05-25'),
+        {
+          type: 'relation',
+          key: 'leitfaden-on-rl2',
+          relationType: 'interprets',
+          from: { type: 'work', key: 'oib-rl-2-leitfaden' },
+          to: { type: 'work', key: 'oib-rl-2' },
+        },
+      ]),
+    )
+    const leitfaden = (leaf: string) =>
+      usesOf(resolveChain(withGuide, leaf, '2026-11-10'), 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
+    expect(leitfaden('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
+    expect(leitfaden('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
+  })
+
   it('a norm no Land declares here guides in its newest edition only', () => {
     const resolved = resolveChain(graph, 'AT-6', '2026-11-10')
     expect(usesOf(resolved, 'work:oib-rl-6').map((use) => [use.editionId, use.role])).toEqual([
