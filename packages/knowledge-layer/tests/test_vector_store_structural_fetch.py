@@ -351,5 +351,5 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     cursor = re.search(r'cursor="([^"]+)"', first).group(1)
     rest = await _read(document=file_name, cursor=cursor, conclusion="x")
 
-    assert _sections_read(first) == ["vier"]
-    assert _sections_read(rest) == ["Tabelle", "fuenf", "Anhang"]
+    assert _sections_read(first) == ["vier", "Tabelle"]
+    assert _sections_read(rest) == ["fuenf", "Anhang"]
