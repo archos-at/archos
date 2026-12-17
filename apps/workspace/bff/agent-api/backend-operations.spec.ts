@@ -135,7 +135,9 @@ describe('the operations', () => {
     expect(look?.countsLooks).toBe(true)
   })
 
-  it('are all reads, and ask for the project the person works in, except the law lookup', () => {
+  it('are all reads, and only what measures in a project asks for one', () => {
+    const measures = BACKEND_OPERATIONS.filter((op) => op.reads === 'project').map((op) => op.name)
+    expect(measures).toEqual(['ifc-measure', 'drawing-measure', 'dxf-measure'])
     for (const op of BACKEND_OPERATIONS) {
       expect(op.annotations).toMatchObject({
         readOnlyHint: true,
@@ -144,15 +146,8 @@ describe('the operations', () => {
         openWorldHint: op.name === 'law-lookup',
       })
       const schema = op.inputSchema
-      if (op.name === 'law-lookup') {
-        expect(op.needsProject).toBe(false)
-        expect(schema.properties).not.toHaveProperty('projectId')
-      } else {
-        expect(op.needsProject).toBe(true)
-        expect(Object.keys(schema.properties ?? {})[0]).toBe('projectId')
-        if (op.projectOptional || op.projectOptionalForBase || op.name === 'document-look') expect(schema.required ?? []).not.toContain('projectId')
-        else expect(schema.required?.[0]).toBe('projectId')
-      }
+      expect(Object.keys(schema.properties ?? {}).includes('projectId')).toBe(op.name !== 'law-lookup')
+      expect((schema.required ?? []).includes('projectId')).toBe(measures.includes(op.name))
     }
   })
 
@@ -171,10 +166,11 @@ describe('the reads a base-corpus hit leads to take the shelf word', () => {
     expect(base.status).not.toBe(400)
   })
 
-  it('passage-read says what it needs without a project and without a shelf', async () => {
+  it.each(['knowledge-search', 'passage-read'])('%s names the shelves when it is asked for a project’s shelf without the project', async (name) => {
     backendAnswers(200, { tool: 'x', result: 'x' })
-    const none = await callBackendOperation('passage-read', { document: 'OIB 2' }, session, { kind: 'external' })
+    const none = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2', shelf: 'project' }, session, { kind: 'external' })
     expect(none).toMatchObject({ status: 400, ok: false })
+    expect(fetchMock).not.toHaveBeenCalled()
     const said = (none.body as { error: string }).error
     expect(said).toContain('"office_shelf" for the office shelf')
     expect(said).toContain('project-list')
@@ -406,6 +402,19 @@ describe('callBackendOperation', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it.each(BACKEND_OPERATIONS.filter((op) => op.reads !== 'law').map((op) => [op.name, op] as const))(
+      'never asks a conversation without a project for one: %s',
+      async (name, op) => {
+        backendAnswers(200, { tool: op.tool, result: 'x' })
+        const args = Object.fromEntries((op.inputSchema.required ?? []).filter((key) => key !== 'projectId').map((key) => [key, 'x']))
+        const result = await callBackendOperation(name, args, session, { kind: 'chat', turn: { signed, projectId: null } })
+
+        expect(result.status).toBe(200)
+        expect(requireProjectAccess).not.toHaveBeenCalled()
+        expect(sentHeaders()['x-request-context']).toBe('turn-env')
+      }
+    )
+
     it('reads the turn’s own project when the call names none, on the turn’s envelope', async () => {
       await callBackendOperation('passage-read', { document: 'OIB 2' }, session, {
         kind: 'chat',
@@ -491,19 +500,28 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
   })
 
-  it('looks at a file a script-run returned without a project, and asks for one for any other look', async () => {
-    const missing = await callBackendOperation('document-look', { document: 'EG.pdf' }, session, { kind: 'external' })
-    expect(missing).toMatchObject({ status: 400, ok: false })
-    expect(fetchMock).not.toHaveBeenCalled()
+  it.each(BACKEND_OPERATIONS.filter((op) => op.reads === 'project').map((op) => [op.name, op] as const))(
+    'asks a person’s own client which project %s measures in',
+    async (name, op) => {
+      const args = Object.fromEntries((op.inputSchema.required ?? []).filter((key) => key !== 'projectId').map((key) => [key, 'x']))
+      const asked = await callBackendOperation(name, args, session, { kind: 'external' })
+      expect(asked).toMatchObject({ status: 400, ok: false })
+      expect((asked.body as { error: string }).error).toContain('pass projectId')
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
 
-    backendAnswers(200, { tool: 'look', result: 'page' })
-    const runFile = '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b'
-    const looked = await callBackendOperation('document-look', { run_file: runFile, contact_sheet: true }, session, { kind: 'external' })
-    expect(looked.status).toBe(200)
-    expect(requireProjectAccess).not.toHaveBeenCalled()
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string).arguments).toEqual({ run_file: runFile, contact_sheet: true })
-  })
+  it.each([{ run_file: '6f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b', contact_sheet: true }, { document: 'oib-rl_2_ausgabe_mai_2023.pdf', page: 6 }])(
+    'looks without a project at what belongs to none: %o',
+    async (asked) => {
+      backendAnswers(200, { tool: 'look', result: 'page' })
+      const looked = await callBackendOperation('document-look', asked, session, { kind: 'external' })
+      expect(looked.status).toBe(200)
+      expect(requireProjectAccess).not.toHaveBeenCalled()
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(JSON.parse(init.body as string).arguments).toEqual(asked)
+    }
+  )
 
   it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {
     await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })

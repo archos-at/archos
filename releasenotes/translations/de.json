@@ -1276,6 +1276,10 @@
     "de": "Ein Projekt, dessen Anlegen auf halbem Weg scheiterte, bleibt für die Person, die es angelegt hat, nicht mehr unerreichbar."
   },
   {
+    "en": "A project whose name has more than 48 characters can be created again, and so can limited access to a folder with such a name. Before, both ended in an error.",
+    "de": "Projekte mit Namen über 48 Zeichen lassen sich wieder erstellen. Auch der eingeschränkte Zugriff auf Ordner mit solchen Namen lässt sich wieder einrichten. Zuvor führte beides zu einem Fehler."
+  },
+  {
     "en": "A project with a filing date of today or earlier now gets its building-law answers, and the law named on its project page, on the editions in force that day, not today's. The answer says it took the filing date as the reference date and did not check transitional provisions.",
     "de": "Ein Projekt mit einem Einreichdatum von heute oder früher erhält seine baurechtlichen Antworten und das auf seiner Projektseite angeführte Gesetz nun in der an diesem Tag geltenden Fassung statt in der heutigen. Die Antwort gibt an, dass sie das Einreichdatum als Stichtag herangezogen und Übergangsbestimmungen nicht geprüft hat."
   },
@@ -1780,6 +1784,10 @@
     "de": "Ein „△“ im Plan, das mehrere Änderungen enthält, zeigt jetzt an seiner Ecke deren Anzahl als „3×“ an; die offene Änderung ist eingekreist. Änderungslabels verschieben sich nicht mehr, wenn ein Bereich geöffnet wird oder Sie zwischen hellem und dunklem Modus wechseln."
   },
   {
+    "en": "ARCHOS can look at the files it makes in a chat again, in project chats and in personal chats. Before, every such look failed, so it handed over slides it had never seen.",
+    "de": "ARCHOS kann Dateien, die es in einem Chat erstellt, wieder ansehen – sowohl in Projekt- als auch in persönlichen Chats. Bisher schlug jeder solche Versuch fehl, sodass ARCHOS Präsentationsfolien übergab, die es nie gesehen hatte."
+  },
+  {
     "en": "ARCHOS can now set marks on a drawing you uploaded into a chat, such as on each place it found a problem, where before it answered that the file supports no Anmerkungen. Whoever can see the chat sees the marks, and nobody can be assigned to them until the file is in the project.",
     "de": "ARCHOS kann jetzt Markierungen auf einer Zeichnung setzen, die Sie in einen Chat hochgeladen haben, beispielsweise an jeder Stelle, an der ARCHOS ein Problem findet, statt wie bisher zu antworten, dass die Datei keine Anmerkungen unterstützt. Alle, die den Chat sehen können, sehen auch die Markierungen. Solange sich die Datei nicht im Projekt befindet, kann ihnen niemand zugewiesen werden."
   },
@@ -1806,6 +1814,10 @@
   {
     "en": "ARCHOS now opens with a new chat in the area you last worked in, a project's or your own. Every project is in the „Projektübersicht“, a window over the page you are on, opened from „Übersicht“ in the project picker.",
     "de": "ARCHOS öffnet jetzt einen neuen Chat in dem Bereich, in dem Sie zuletzt gearbeitet haben – in einem Projekt oder Ihrem eigenen Bereich. Jedes Projekt finden Sie in der „Projektübersicht“, einem Fenster über der aktuellen Seite, das Sie über „Übersicht“ in der Projektauswahl öffnen."
+  },
+  {
+    "en": "ARCHOS now treats an OIB-Leitfaden as binding where the Land's own ordinance names it, as the Steiermark's does, and names the provision that says so. Until now a Leitfaden counted as interpretation everywhere.",
+    "de": "ARCHOS behandelt einen OIB-Leitfaden jetzt als verbindlich, wenn die Verordnung des jeweiligen Landes ihn nennt, wie in der Steiermark, und nennt die Bestimmung, die dies festlegt. Bislang galt ein Leitfaden überall als Auslegungshilfe."
   },
   {
     "en": "ARCHOS now understands English names and common abbreviations of the Austrian federal states in legal questions, such as Vienna, Lower Austria, Styria, NÖ or Stmk, and reads the law of that state.",
@@ -2026,6 +2038,10 @@
   {
     "en": "An agent connected with your account can now keep the folders of your own shelf („Meine Ablage“): list, create, rename, move and bin them, and list, restore or empty its bin, and ARCHOS lists them in a chat of yours without a project that only you read. No agent ever reaches another person's shelf.",
     "de": "Ein mit Ihrem Konto verbundener Agent kann jetzt die Ordner Ihrer eigenen Ablage („Meine Ablage“) verwalten: auflisten, erstellen, umbenennen, verschieben und in den Papierkorb legen sowie den Papierkorb anzeigen, Ordner wiederherstellen oder den Papierkorb leeren. ARCHOS listet sie in einem Ihrer Chats ohne Projekt auf, den nur Sie lesen können. Kein Agent greift jemals auf die Ablage einer anderen Person zu."
+  },
+  {
+    "en": "An agent of your own can archive a document, mark many places in a text file at once and change an issue with the input it is told to send. A wrong project name now stops a deletion before you are asked.",
+    "de": "Ein eigener Agent kann ein Dokument archivieren, mehrere Stellen in einer Textdatei gleichzeitig markieren und ein Issue mit der vorgegebenen Eingabe ändern. Ein falscher Projektname verhindert jetzt eine Löschung, bevor Sie zur Bestätigung aufgefordert werden."
   },
   {
     "en": "An agent that asks ARCHOS a question now receives how confident the answer is and why, and a cited law links to its public page. Before, the confidence was always missing.",

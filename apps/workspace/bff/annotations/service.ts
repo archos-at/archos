@@ -232,7 +232,7 @@ async function placeMarks(
   const parsed = createAnnotationBatchRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   await placeMarkViews(session, doc, parsed.annotations.map(() => undefined))
-  placeMarkPassages(doc, parsed.annotations.map(() => undefined))
+  placeMarkPassages(doc, parsed.annotations.map((mark) => mark.passage))
   const held = await holdBackSetAside(
     session,
     doc,
@@ -240,6 +240,7 @@ async function placeMarks(
   )
   const marks = held.kept
   if (marks.length === 0) return { annotations: [], notRaised: held.notRaised }
+  const quoted = placeMarkPassages(doc, marks.map((mark) => mark.passage))
   const rows = await insertDocumentAnnotations({
     organizationId: session.organizationId,
     documentId: doc.id,
@@ -247,7 +248,7 @@ async function placeMarks(
     authorKind: actor.kind,
     createdBy: session.userId,
     ...(isAgentKind(actor.kind) && { acceptedBy: author.acceptedBy }),
-    marks: marks.map((mark) => toMark(mark)),
+    marks: marks.map((mark, index) => ({ ...toMark(mark), ...quoted[index] })),
   }).catch(limitReached)
   const ids = rows.map((row) => row.id)
   announce(session, doc.id, ids, 'created', actor)
