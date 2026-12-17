@@ -1090,6 +1090,14 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    rank fusion** (`k=60`). This fixes
    exact-keyword misses (e.g. a norm number or a precise term that the embedding
    model did not weight) without an embedding re-index.
+   When the turn's knowledge context names a binding edition, the base collection
+   is searched a second time inside the site's own texts: the binding editions
+   and the notes that interpret them (`binding_edition.site_editions`, the same
+   collection filters plus a `knowledge_edition_id` filter, `candidate_k` hits).
+   Both rankings go into the fusion, so a binding clause that other editions,
+   foreign notes and special parts push out of the first 60 still reaches the
+   reranker ("Fluchtweglänge GK 4" at a 2019 site: OIB-RL 2 Punkt 5.1.1 from
+   absent to rank 13 of 16).
 
 3. **Reranker** — a cross-encoder first, the LLM judge as its fallback.
    `reranker_provider` (config field, env default `RERANKER_PROVIDER`; the
@@ -1106,9 +1114,25 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    order) with 1200-char excerpts under a whole-prompt budget. `rerank_candidates`
    (default 15) is the pool either path scores; the reference config pairs
    `top_k: 16` with `rerank_candidates: 60`, and the trim is
-   `max(top_k, rerank_candidates)`. No offline eval covers this stage; the
-   before/after is the golden compliance eval and the profiler's
-   `knowledge_search` tool spans.
+   `max(top_k, rerank_candidates)`. `task be:eval:binding-rule` measures this
+   stage and the next offline over the released OIB texts; the gate is still the
+   golden run on dev and the profiler's `knowledge_search` tool spans.
+
+3c. **The binding edition before the editions beside it** — the reranker reads
+   only the text, so the binding edition's preference in retrieval
+   (`EDITION_PREFERENCE`) is gone after it: the same clause of two editions scores
+   alike, and a note quotes the rule it explains. `binding_edition.binding_editions_first`
+   therefore moves behind every other hit a passage whose edition the turn's
+   knowledge context names beside a binding edition of the same work (an older
+   or newer edition), or does not name at all (the notes of an edition that does
+   not bind there). Nothing is dropped; the moved passages fill what room is left.
+   The notes of the binding edition, definitions and project documents keep their
+   reranked place. A question that names a year keeps that year's edition in
+   place ("Ausgabe 2023"), and with no binding edition in the turn (no site, a
+   gate that may not bind) the order stands. Measured with the second search of
+   step 2 on the binding-rule set: hit@3 of a rule question from 0.58 to 0.79,
+   the binding rule among the 16 hits for 47 of 48 questions instead of 43, and
+   no notes, definition or project question lost.
 
 3a. **The retrieval loop** — optional `requery_llm` (the reference config points
    it at the same `rerank_llm`) and `requery_max_queries` (default 2). The

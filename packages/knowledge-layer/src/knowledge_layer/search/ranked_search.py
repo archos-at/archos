@@ -11,6 +11,8 @@ from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
 
+from .binding_edition import binding_editions_first
+from .binding_edition import site_editions
 from .chunk_noise import drawings_after_text
 from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
@@ -149,6 +151,7 @@ class RankedSearch:
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
+        reranked = binding_editions_first(reranked, self.query)
         merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked))})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
@@ -202,13 +205,38 @@ class RankedSearch:
             top_k=self.candidate_k,
             filters=coll_filters,
         )
-        if self.hidden_revisions.get(coll) and getattr(result, "chunks", None):
-            result = result.model_copy(
-                update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
-            )
+        result = self._without_hidden(coll, result)
         _tag_with_collection(result, entry)
-        named = await self._named_file(entry) if coll != self.base_collection else None
+        if coll == self.base_collection:
+            return [result, *await self._site_text(entry, search_query, coll_filters)]
+        named = await self._named_file(entry)
         return [result] if named is None else [result, named]
+
+    def _without_hidden(self, coll: str, result):
+        if not (self.hidden_revisions.get(coll) and getattr(result, "chunks", None)):
+            return result
+        return result.model_copy(
+            update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
+        )
+
+    async def _site_text(self, entry, search_query: str | None, filters: dict | None) -> list:
+        editions = site_editions()
+        if not editions:
+            return []
+        in_site = {"knowledge_edition_id": {"$in": editions}}
+        try:
+            result = await self.engine.retriever.retrieve(
+                query=search_query or self.retrieval_query,
+                collection_name=entry.collection,
+                top_k=self.candidate_k,
+                filters={"$and": [filters, in_site]} if filters else in_site,
+            )
+        except Exception:
+            logger.warning("Site-text retrieve skipped for %s", entry.collection, exc_info=True)
+            return []
+        result = self._without_hidden(entry.collection, result)
+        _tag_with_collection(result, entry)
+        return [result]
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:

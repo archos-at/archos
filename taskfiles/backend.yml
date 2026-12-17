@@ -99,6 +99,11 @@ tasks:
     cmds:
       - '{{.PY}} -m oib_retrieval.qdrant_parity.runner {{.CLI_ARGS}}'
 
+  be:eval:binding-rule:
+    desc: 'Does a plain building-law question return the binding rule first? Hit@3/@6 and MRR per kind of question at a 2019 and a 2023 site (NEEDS the released texts cut by the file service, a Qdrant 1.19 server, OPENROUTER_API_KEY)'
+    cmds:
+      - '{{.PY}} -m oib_retrieval.binding_rule.runner {{.CLI_ARGS}}'
+
   be:eval:licensed:
     desc: 'Licensed-seam eval — answers from norm-like licensed tables, public / seam / off / unattested, with leak checks (NEEDS OPENROUTER_API_KEY; no backend)'
     cmds:
