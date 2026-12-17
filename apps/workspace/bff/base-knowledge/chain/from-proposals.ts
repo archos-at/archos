@@ -76,6 +76,7 @@ export function graphFromProposals(records: readonly ProposedRecord[], owner: Gr
           toType: record.to.type,
           anchors: record.anchors,
           provision: record.provision,
+          sourceUrl: record.citations?.[0]?.url ?? null,
           validFrom: record.validFrom,
           validTo: record.validTo,
         })

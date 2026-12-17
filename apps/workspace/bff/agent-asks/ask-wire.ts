@@ -200,6 +200,7 @@ export interface AskConfidence {
 export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
+  confidencePending?: true
 }
 
 export interface AskView {

@@ -65,7 +65,7 @@ export function contextDigest(inputs: ContextDigestInputs): string {
 }
 
 export function contextCacheKey(organizationId: string, projectId: string | null, digest: string): string {
-  return `knowledge-context-v6:${organizationId}:${projectId ?? '-'}:${digest}`
+  return `knowledge-context-v7:${organizationId}:${projectId ?? '-'}:${digest}`
 }
 
 export async function packSequences(countries: readonly string[]): Promise<Record<string, number>> {
@@ -203,7 +203,7 @@ export interface StatedSite {
 export async function knowledgeContextForStatedSite(organizationId: string, stated: StatedSite): Promise<KnowledgeContext> {
   try {
     const inputs = await readContextInputs(organizationId, null)
-    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified' }] : []
+    const sites: SiteLeaf[] = stated.territoryId ? [{ territoryId: stated.territoryId, certainty: 'verified', basis: 'stated' }] : []
     const procedures: ProcedureContext[] = stated.filedOn
       ? [
           {

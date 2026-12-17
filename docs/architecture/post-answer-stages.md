@@ -936,7 +936,8 @@ snapshot, so the runner resolves no stage model); and it writes a durable frame
 (`stages.confidence`) like `memory_reflection`, because a level must survive a
 closed tab. The gate skips a turn with no snapshot (`not_graded`) or one that
 handed off (`no_answer`). A `failed` frame, or a stored answer still pending after
-two minutes, reads as no check in the UI, never as a level.
+two minutes, reads as no check in the UI, never as a level. `agent-ask` reads the
+same stage (`agent-asks/answer-evidence.ts`) and says `confidencePending` until it lands.
 
 ## 6. The UI
 

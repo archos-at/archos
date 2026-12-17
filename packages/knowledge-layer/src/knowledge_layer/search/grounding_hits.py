@@ -3,7 +3,6 @@ import logging
 import math
 
 from agent.common.estate_paths import estate_path
-from knowledge_layer.search.binding_edition import marked
 from knowledge_layer.search.document_groups import document_key
 from knowledge_layer.search.hit_metadata import hit_display_title
 from knowledge_layer.search.hit_metadata import hit_doc_class
@@ -124,8 +123,8 @@ def grounding_hit(
     ambiguous: set[str],
     shared_names: frozenset[tuple[str, object]] = frozenset(),
 ):
+    from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
-    from agent.common.knowledge_context import edition_note
     from agent.common.licensed_text import EDITION_KEY
     from agent.common.licensed_text import licence_from_metadata
     from agent.common.source_kinds import Shelf
@@ -153,9 +152,7 @@ def grounding_hit(
         content_type=chunk.content_type.value,
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
-        status_note=marked(
-            edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE), edition_id, chunk.file_name
-        ),
+        status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
         body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),

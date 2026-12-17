@@ -122,9 +122,14 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
   it('reads where each OIB edition binds across the country, by Land name, and nothing for an office without it', async () => {
     const { editionsOn } = await import('../context/resolve')
     const editions = editionsOn(await load.loadEditionBindings(AUSTRIAN, ['AT']), '2026-11-10')
-    const rl6 = Object.fromEntries(editions.filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.editionId, edition.bindingIn]))
+    const rl6 = Object.fromEntries(editions.filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.editionId, edition.bindings.map((binding) => binding.territory)]))
     expect(rl6['edition:oib-rl-6-2025']).toEqual(['Burgenland', 'Tirol', 'Wien'])
     expect(rl6['edition:oib-rl-6-2015']).toEqual(['Salzburg'])
+    expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2019')).toMatchObject({
+      designation: 'OIB-Richtlinie 2',
+      title: 'Brandschutz',
+      bindings: expect.arrayContaining([expect.objectContaining({ territory: 'Steiermark', address: 'StBTV 2020', since: '2020-09-01', sourceUrl: expect.stringMatching(/^https:/) })]),
+    })
     expect(editions.find((edition) => edition.editionId === 'edition:oib-rl-2-2023')?.corpusFiles).toEqual(['oib-rl_2_ausgabe_mai_2023.pdf'])
     expect(await load.loadEditionBindings(GERMAN, ['AT'])).toEqual({ editions: [], bindings: [], territoryNames: new Map() })
   })
@@ -137,7 +142,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
       resolveKnowledgeContext({
         homeCountry: 'AT',
         entitled: new Set(['AT']),
-        sites: [{ territoryId: land, certainty: 'verified' }],
+        sites: [{ territoryId: land, certainty: 'verified', basis: 'project' }],
         graph,
         truncated: false,
         date: '2026-11-10',

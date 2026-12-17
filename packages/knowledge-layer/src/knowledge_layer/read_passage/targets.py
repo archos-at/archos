@@ -2,22 +2,18 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from types import SimpleNamespace
 from typing import Any
 
+from .designation import asked_title
+from .designation import binding_edition
+from .designation import designated
+from .designation import edition_of_title
+from .designation import held_works
 from .models import PassageTarget
 from .revisions import _current_revision
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
-
-
-_EDITION_QUALIFIER = re.compile(r"^(?:Ausgabe|Fassung|Stand)\b", re.IGNORECASE)
-
-
-def _work_name(title: str) -> str | None:
-    head, comma, edition = title.partition(",")
-    return head.strip() if comma and head.strip() and _EDITION_QUALIFIER.match(edition.strip()) else None
 
 
 def _derived_names(file_name: str, stored_title: str) -> tuple[str | None, str | None]:
@@ -37,8 +33,8 @@ def _document_names(document: Any) -> list[str]:
     stored = getattr(document, "display_title", None)
     if stored:
         names.append(str(stored))
-        if work := _work_name(str(stored)):
-            names.append(work)
+        if titled := edition_of_title(str(stored)):
+            names.append(titled[0])
     derived, member = _derived_names(names[0], str(stored or ""))
     if derived:
         names.append(derived)
@@ -76,14 +72,25 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
     if not document.strip():
         return []
     listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in entries))
-    listed = [(entry, docs, candidate) for entry, docs in zip(entries, listings, strict=True) for candidate in docs]
+    listed = [
+        (entry, docs, candidate, _document_names(candidate))
+        for entry, docs in zip(entries, listings, strict=True)
+        for candidate in docs
+    ]
     targets: list[PassageTarget] = []
-    for entry, docs, candidate in addressed(
-        listed,
-        document,
-        names=lambda row: _document_names(row[2]),
-        folder=lambda row: getattr(row[2], "folder_path", None),
-        document_id=lambda row: _document_id(row[2]),
+    works = held_works(listed, lambda row: row[3])
+    named = (
+        addressed(
+            listed,
+            document,
+            names=lambda row: row[3],
+            folder=lambda row: getattr(row[2], "folder_path", None),
+            document_id=lambda row: _document_id(row[2]),
+        )
+        or designated(works, document).matches
+    )
+    for entry, docs, candidate, _names in binding_edition(
+        works, named, document, lambda row: getattr(row[2], "file_name", "")
     ):
         shelf = getattr(entry, "shelf", None)
         targets.append(
@@ -135,7 +142,12 @@ def reading_label(document: str, targets: list[PassageTarget]) -> str:
     from knowledge_layer.document_address import citation_form
     from knowledge_layer.document_address import names_document_id
 
-    if len(targets) != 1 or not names_document_id(document, targets[0].document_id):
+    if len(targets) != 1:
         return document
     target = targets[0]
+    by_file = citation_form(target.folder_path, target.file_name).casefold().endswith(f"/{document.strip().casefold()}")
+    if not by_file and target.title and edition_of_title(target.title) and not asked_title(document).edition:
+        return target.title
+    if not names_document_id(document, target.document_id):
+        return document
     return citation_form(target.folder_path, target.file_name) if target.folder_path else target.file_name

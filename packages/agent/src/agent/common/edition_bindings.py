@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from agent.common.wire_values import day_of
+from agent.common.wire_values import public_url_of
+from agent.common.wire_values import strings_of
+from agent.common.wire_values import text_of
+
+MAX_EDITIONS = 200
+MAX_BINDING_TERRITORIES = 32
+
+
+@dataclass(frozen=True)
+class EditionBinding:
+    territory: str
+    work_id: str
+    title: str
+    address: str | None = None
+    since: str | None = None
+    source_url: str | None = None
+
+
+@dataclass(frozen=True)
+class EditionBindings:
+    edition_id: str
+    label: str
+    bindings: tuple[EditionBinding, ...] = ()
+    corpus_files: tuple[str, ...] = ()
+    designation: str | None = None
+    title: str = ""
+
+    @property
+    def binding_in(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(binding.territory for binding in self.bindings))
+
+    @property
+    def name(self) -> str:
+        return ", ".join(part for part in (self.designation or self.title, self.label) if part)
+
+
+def _edition_bindings(value: object) -> tuple[EditionBinding, ...]:
+    items = value if isinstance(value, list) else []
+    return tuple(
+        EditionBinding(
+            territory=item["territory"],
+            work_id=item["workId"],
+            title=item["title"],
+            address=text_of(item.get("address")),
+            since=day_of(item.get("since")),
+            source_url=public_url_of(item.get("sourceUrl")),
+        )
+        for item in items[:MAX_BINDING_TERRITORIES]
+        if isinstance(item, dict) and all(text_of(item.get(name)) for name in ("territory", "workId", "title"))
+    )
+
+
+def parse_editions(value: object) -> tuple[EditionBindings, ...]:
+    items = value if isinstance(value, list) else []
+    return tuple(
+        EditionBindings(
+            edition_id=item["editionId"],
+            label=item["label"].strip(),
+            bindings=_edition_bindings(item.get("bindings")),
+            corpus_files=strings_of(item.get("corpusFiles")),
+            designation=text_of(item.get("designation")),
+            title=text_of(item.get("title")) or "",
+        )
+        for item in items[:MAX_EDITIONS]
+        if isinstance(item, dict) and text_of(item.get("editionId")) and text_of(item.get("label"))
+    )

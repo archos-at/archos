@@ -3,7 +3,7 @@ import { countryOf, inInterval } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
-import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
+import { nameOf, provisionAddressOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
 import {
@@ -13,7 +13,9 @@ import {
   MAX_BINDING_TERRITORIES,
   MAX_CONTEXT_EDITIONS,
   MAX_ISSUER_CHARS,
+  MAX_SITE_PLACES,
   type ContextEdition,
+  type ContextEditionBinding,
   type ContextUse,
   type Gate,
   type GateState,
@@ -27,6 +29,7 @@ import {
 export interface SiteLeaf {
   territoryId: string
   certainty: Leaf['certainty']
+  basis: Leaf['basis']
 }
 
 export interface ContextInputs {
@@ -49,12 +52,23 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export interface BoundEdition {
   id: string
   workId: string
+  designation: string | null
+  title: string
   label: string
   corpusFiles: readonly string[]
 }
 
+export interface BindingLaw {
+  workId: string
+  designation: string | null
+  title: string
+  provision: string | null
+  sourceUrl: string | null
+}
+
 export interface EditionBinding {
   editionId: string
+  law: BindingLaw
   territoryIds: readonly string[]
   validFrom: string | null
   validTo: string | null
@@ -69,20 +83,30 @@ export interface EditionBindings {
 export const NO_EDITION_BINDINGS: EditionBindings = { editions: [], bindings: [], territoryNames: new Map() }
 
 export function editionsOn(held: EditionBindings, date: string): ContextEdition[] {
-  const bindingIn = new Map<string, Set<string>>()
-  for (const binding of held.bindings) {
-    if (!inInterval(date, binding.validFrom, binding.validTo)) continue
-    const names = bindingIn.get(binding.editionId) ?? new Set<string>()
-    for (const id of binding.territoryIds) names.add(nameOf(held.territoryNames.get(id) ?? id))
-    bindingIn.set(binding.editionId, names)
+  const bindings = new Map<string, ContextEditionBinding[]>()
+  for (const { editionId, law, territoryIds, validFrom, validTo } of held.bindings) {
+    if (!inInterval(date, validFrom, validTo)) continue
+    const stated = territoryIds.map((id) => ({
+      territory: nameOf(held.territoryNames.get(id) ?? id),
+      workId: law.workId,
+      title: nameOf(law.title),
+      address: nameOf(law.provision) ? provisionAddressOf(law, law.provision) : null,
+      since: validFrom,
+      sourceUrl: law.sourceUrl,
+    }))
+    bindings.set(editionId, [...(bindings.get(editionId) ?? []), ...stated])
   }
   return [...held.editions]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, MAX_CONTEXT_EDITIONS)
     .map((edition) => ({
       editionId: edition.id,
+      designation: edition.designation ? nameOf(edition.designation) : null,
+      title: nameOf(edition.title),
       label: nameOf(edition.label),
-      bindingIn: [...(bindingIn.get(edition.id) ?? [])].sort().slice(0, MAX_BINDING_TERRITORIES),
+      bindings: [...(bindings.get(edition.id) ?? [])]
+        .sort((a, b) => (a.territory < b.territory ? -1 : a.territory > b.territory ? 1 : 0))
+        .slice(0, MAX_BINDING_TERRITORIES),
       corpusFiles: [...edition.corpusFiles].slice(0, 16),
     }))
 }
@@ -92,13 +116,18 @@ export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly str
   const workOf = (id: string, type: 'work' | 'edition') => graph.works.get(type === 'work' ? id : (graph.editions.get(id)?.workId ?? ''))
   const bindings: EditionBinding[] = graph.relations.flatMap((relation) => {
     if (relation.relationType !== 'makes_binding' || relation.toType !== 'edition' || !graph.editions.has(relation.toId)) return []
-    const territoryIds = (workOf(relation.fromId, relation.fromType)?.territoryIds ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
-    return territoryIds.length > 0 ? [{ editionId: relation.toId, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo }] : []
+    const work = workOf(relation.fromId, relation.fromType)
+    const territoryIds = (work?.territoryIds ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
+    if (!work || territoryIds.length === 0) return []
+    const law = { workId: work.id, designation: work.designation, title: work.title, provision: relation.provision, sourceUrl: relation.sourceUrl }
+    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo }]
   })
   const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
-  const editions = [...graph.editions.values()]
-    .filter((edition) => boundWorks.has(edition.workId))
-    .map((edition) => ({ id: edition.id, workId: edition.workId, label: edition.label, corpusFiles: edition.corpusFiles }))
+  const editions = [...graph.editions.values()].flatMap((edition) => {
+    const work = graph.works.get(edition.workId)
+    if (!work || !boundWorks.has(work.id)) return []
+    return [{ id: edition.id, workId: work.id, designation: work.designation, title: work.title, label: edition.label, corpusFiles: edition.corpusFiles }]
+  })
   const territoryNames = new Map(
     bindings.flatMap((binding) => binding.territoryIds).map((id) => [id, graph.territories.get(id)?.name ?? id] as const),
   )
@@ -265,7 +294,14 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   if (!first) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_site'), inputs)
   const country = countryOf(first.territoryId)
   if (!country) return withEditions(refusal('site_unknown', inputs, [], sorted(inputs.entitled), 'no_territory'), inputs)
-  const leaf: Leaf = { territoryId: first.territoryId, country, certainty: first.certainty, entitled: inputs.entitled.has(country), coverage: null, municipalLaw: null }
+  const leaf: Leaf = {
+    ...first,
+    places: [],
+    country,
+    entitled: inputs.entitled.has(country),
+    coverage: null,
+    municipalLaw: null,
+  }
   if (!leaf.entitled) return refusal('not_entitled', inputs, [leaf], [])
   const graph = inputs.graph
   if (!graph || inputs.truncated) return refusal('knowledge_unavailable', inputs, [leaf], [])
@@ -274,6 +310,7 @@ export function resolveKnowledgeContext(inputs: ContextInputs): KnowledgeContext
   const held = coverageAt(graph, chain, country)
   leaf.coverage = held.level
   leaf.municipalLaw = held.municipalLaw
+  leaf.places = chain.slice(0, MAX_SITE_PLACES).flatMap((id) => nameOf(graph.territories.get(id)?.name) || [])
   const coverage = leaf.coverage ?? 'none'
   const retrieval = retrievalOf(graph, chain, country)
   const base: KnowledgeContext = withEditions({

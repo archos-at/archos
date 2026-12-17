@@ -139,8 +139,8 @@ describe('editionAsOfForSession', () => {
       truncated: false,
     })
     vi.mocked(loadEditionBindings).mockResolvedValue({
-      editions: [{ id: 'edition:oib-2-2023', workId: 'work:oib-2', label: 'Ausgabe Mai 2023', corpusFiles: [] }],
-      bindings: [{ editionId: 'edition:oib-2-2023', territoryIds: ['AT-9'], validFrom: '2023-07-01', validTo: null }],
+      editions: [{ id: 'edition:oib-2-2023', workId: 'work:oib-2', designation: 'OIB-Richtlinie 2', title: 'Brandschutz', label: 'Ausgabe Mai 2023', corpusFiles: [] }],
+      bindings: [{ editionId: 'edition:oib-2-2023', law: { workId: 'work:bo', designation: null, title: 'Bauordnung', provision: null, sourceUrl: null }, territoryIds: ['AT-9'], validFrom: '2023-07-01', validTo: null }],
       territoryNames: new Map([['AT-9', 'Wien']]),
     })
     const response = await editionAsOfForSession(

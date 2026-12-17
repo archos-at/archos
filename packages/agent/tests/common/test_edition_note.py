@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from agent.common.knowledge_context import NOT_NAMED_AT_SITE
-from agent.common.knowledge_context import EditionBindings
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
+from agent.common.edition_notes import edition_note
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import UseRoute
 from agent.common.knowledge_context import door_editions
-from agent.common.knowledge_context import edition_note
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 
@@ -22,8 +22,17 @@ def _unbound():
     set_turn_knowledge_context(None)
 
 
-def _site(*uses: EditionUse, gate: str = "core") -> None:
-    set_turn_knowledge_context(KnowledgeContext(gate=gate, retrieval_countries=frozenset({"XA"}), uses=uses))
+def _site(*uses: EditionUse, gate: str = "core", basis: str = "project", editions=()) -> None:
+    set_turn_knowledge_context(
+        KnowledgeContext(
+            gate=gate,
+            retrieval_countries=frozenset({"XA"}),
+            uses=uses,
+            site_basis=basis,
+            site_places=("North", "Exland"),
+            editions=editions,
+        )
+    )
 
 
 def _binding(**overrides) -> EditionUse:
@@ -44,14 +53,37 @@ def test_the_binding_edition_says_so_and_through_which_act():
     _site(_binding())
 
     assert edition_note(NEW, "code-4-2023.pdf", base=True) == (
-        "Edition May 2023: binding at this project's site through TO since 2024-01-01"
+        "Edition May 2023: binding in North (this project's site) through TO since 2024-01-01"
     )
 
 
 def test_another_edition_of_the_same_guideline_is_flagged():
-    _site(_binding())
+    _site(_binding(), editions=EDITIONS)
 
-    assert edition_note(OLD, "code-4-2019.pdf", base=True) == NOT_NAMED_AT_SITE
+    assert edition_note(OLD, "code-4-2019.pdf", base=True) == (
+        "Edition April 2019: binding in no Land; not the edition that binds in North (this project's site)"
+    )
+
+
+def test_an_edition_no_law_binds_anywhere_gets_no_statement():
+    _site(_binding(), editions=EDITIONS)
+
+    assert edition_note("edition:commentary-2019", "commentary.pdf", base=True) is None
+
+
+def test_without_a_project_the_note_names_the_place_and_claims_no_project_site():
+    _site(_binding(), basis="office")
+
+    assert edition_note(NEW, None, base=True) == (
+        "Edition May 2023: binding in North (the office's default place, no project site is stated) "
+        "through TO since 2024-01-01"
+    )
+
+
+def test_a_place_asked_about_by_name_is_neither_the_project_nor_the_office():
+    _site(_binding(), basis="stated")
+
+    assert edition_note(NEW, None, base=True) == "Edition May 2023: binding in North through TO since 2024-01-01"
 
 
 def test_a_base_file_without_an_edition_id_is_matched_by_its_corpus_file():
@@ -76,22 +108,21 @@ def test_an_open_coverage_names_the_binding_edition_but_flags_no_other():
 
 EDITIONS = (
     EditionBindings(
-        edition_id=NEW, label="Edition May 2023", binding_in=("North", "South"), corpus_files=("code-4-2023.pdf",)
+        edition_id=NEW,
+        label="Edition May 2023",
+        bindings=tuple(EditionBinding(territory=name, work_id="work:bto", title="BTO") for name in ("North", "South")),
+        corpus_files=("code-4-2023.pdf",),
     ),
-    EditionBindings(edition_id=OLD, label="Edition April 2019", binding_in=(), corpus_files=("code-4-2019.pdf",)),
+    EditionBindings(edition_id=OLD, label="Edition April 2019", corpus_files=("code-4-2019.pdf",)),
 )
 
 
 def test_a_hit_names_its_edition_and_where_it_binds_on_the_day_beside_the_site_note():
-    set_turn_knowledge_context(
-        KnowledgeContext(gate="core", retrieval_countries=frozenset({"XA"}), uses=(_binding(),), editions=EDITIONS)
-    )
+    _site(_binding(), editions=EDITIONS)
 
     assert edition_note(NEW, "code-4-2023.pdf", base=True) == (
-        "Edition May 2023; verbindlich in: North, South; "
-        "Edition May 2023: binding at this project's site through TO since 2024-01-01"
+        "Edition May 2023: binding in North (this project's site) through TO since 2024-01-01; also binding in South"
     )
-    assert edition_note(None, "code-4-2019.pdf", base=True) == "Edition April 2019; verbindlich in: keinem Land"
 
 
 def test_a_site_unknown_turn_still_names_where_each_edition_binds():
@@ -99,13 +130,13 @@ def test_a_site_unknown_turn_still_names_where_each_edition_binds():
         KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"XA"}), editions=EDITIONS)
     )
 
-    assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023; verbindlich in: North, South"
+    assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023: binding in North, South"
     assert edition_note(None, "someone-elses.pdf", base=True) is None
 
 
 def test_a_door_call_without_a_turn_reads_the_editions_it_was_handed():
     with door_editions(EDITIONS):
-        assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023; verbindlich in: North, South"
+        assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023: binding in North, South"
     assert edition_note(None, "code-4-2023.pdf", base=True) is None
 
 
@@ -118,7 +149,27 @@ def test_the_editions_are_read_from_the_wire():
                 {
                     "editionId": NEW,
                     "label": " Edition May 2023 ",
-                    "bindingIn": ["North"],
+                    "designation": "Code 4",
+                    "title": "Escape",
+                    "bindings": [
+                        {
+                            "territory": "North",
+                            "workId": "work:bto",
+                            "title": "BTO",
+                            "address": "§ 1 BTO",
+                            "since": "2020-09-01",
+                            "sourceUrl": "https://law.example/bto",
+                        },
+                        {"territory": "South", "workId": "", "title": "BTO"},
+                        {
+                            "territory": "West",
+                            "workId": "work:w",
+                            "title": "W",
+                            "address": None,
+                            "since": "soon",
+                            "sourceUrl": "http://x",
+                        },
+                    ],
                     "corpusFiles": ["code-4-2023.pdf"],
                 },
                 {"editionId": "", "label": "nameless"},
@@ -128,6 +179,14 @@ def test_the_editions_are_read_from_the_wire():
 
     assert context.editions == (
         EditionBindings(
-            edition_id=NEW, label="Edition May 2023", binding_in=("North",), corpus_files=("code-4-2023.pdf",)
+            edition_id=NEW,
+            label="Edition May 2023",
+            bindings=(
+                EditionBinding("North", "work:bto", "BTO", "§ 1 BTO", "2020-09-01", "https://law.example/bto"),
+                EditionBinding("West", "work:w", "W"),
+            ),
+            corpus_files=("code-4-2023.pdf",),
+            designation="Code 4",
+            title="Escape",
         ),
     )

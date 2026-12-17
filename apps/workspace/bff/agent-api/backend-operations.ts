@@ -156,7 +156,7 @@ const ENTRIES = [
       'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. With the page count from ' +
       'files-browse, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
       '`document` exactly as files-browse or a previous hit printed it (a file name or a display title; a title with an edition ' +
-      'also answers to the work’s name alone, and a name that two works share is refused with each candidate). Call it when you know which ' +
+      'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
       'Returns passages in document order, each with its ' +
       'source, citation key (quote it verbatim), document type, clause and page; in a script-run `sources` holds the same ' +
@@ -167,7 +167,7 @@ const ENTRIES = [
     needsProject: true,
     projectOptionalForBase: true,
     shelfWord: true,
-    carriesEditions: true,
+    carriesEditions: true, readsKnowledgeContext: true,
     answersWithSources: true,
     answersWithRecords: true,
   },

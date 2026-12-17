@@ -407,7 +407,7 @@ def test_it_states_the_file_kinds_the_bff_states_for_the_call(client: TestClient
 def test_a_door_search_names_each_edition_and_where_it_binds(
     client: TestClient, fake_function: _FakeFunction, monkeypatch: pytest.MonkeyPatch
 ):
-    from agent.common.knowledge_context import edition_note
+    from agent.common.edition_notes import edition_note
 
     notes: list[str | None] = []
 
@@ -420,7 +420,9 @@ def test_a_door_search_names_each_edition_and_where_it_binds(
         {
             "editionId": "edition:code-4-2023",
             "label": "Edition May 2023",
-            "bindingIn": ["North", "South"],
+            "bindings": [
+                {"territory": name, "workId": "work:bto", "title": "Building Ordinance"} for name in ("North", "South")
+            ],
             "corpusFiles": ["code-4-2023.pdf"],
         }
     ]
@@ -428,7 +430,7 @@ def test_a_door_search_names_each_edition_and_where_it_binds(
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}, "knowledge_editions": editions}, _headers())
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}}, _headers())
 
-    assert notes == ["Edition May 2023; verbindlich in: North, South", None]
+    assert notes == ["Edition May 2023: binding in North, South", None]
 
 
 def test_a_tool_run_through_the_door_may_not_write(

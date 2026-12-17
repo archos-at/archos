@@ -40,7 +40,7 @@ export function contextAt(territoryId: string, gate: GateState, uses: ContextUse
     gate: {
       state: gate,
       reason: null,
-      leaves: [{ territoryId, country: territoryId.slice(0, 2), certainty: 'verified', entitled: true, coverage: null, municipalLaw: null }],
+      leaves: [{ territoryId, country: territoryId.slice(0, 2), certainty: 'verified', basis: 'project', places: [], entitled: true, coverage: null, municipalLaw: null }],
     },
     packs: [],
     chains: { [territoryId]: [territoryId] },
