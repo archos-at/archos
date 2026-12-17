@@ -358,7 +358,9 @@ or could not search everything, and a search that found nothing:
 „Nicht beurteilbar, weil die Suche in OIB-RL 2 nach „Brandabschnitt
 Tiefgarage“ keine Fundstelle ergab.“ A failed or empty search is not open once a search of the same kind
 that worked had asked the same words and the answer cites a source from where it searched: an RIS lookup
-asked twice, once with „Brandschutz“ and once without, is one question the answer settled. A searched act
+asked twice, once with „Brandschutz“ and once without, is one question the answer settled. Nor is an RIS lookup
+for the act that a cited source's binding record names („verbindlich seit … durch WBTV 2023, LGBl. 14/2024“):
+the record answered it. A searched act
 reads as written („WBTV 2023, LGBl. 14/2024“), never as a folder path. It is the basis of a draft, never a proof.
 
 **Two turns need no graph.** A turn that looked nothing up says „Ohne Recherche
