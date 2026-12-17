@@ -1568,6 +1568,10 @@
     "de": "Ein Suchschritt zeigt jetzt an, wo {productName} sucht, z. B. „Sucht im Basiswissen“. Die Suchformulierung steht vollständig in einer zurückhaltenderen Zeile darunter, statt mitten im Wort abgeschnitten zu werden."
   },
   {
+    "en": "A search that names only an OIB-Richtlinie now opens the whole guideline in more phrasings, such as \"OIB RL 2\", \"Richtlinie Nr. 2\" or with a typo, and only when that guideline is in the library. A question with a topic, like \"Fluchtweglänge in der OIB 2\", is still searched by topic.",
+    "de": "Eine Suche, die nur eine OIB-Richtlinie nennt, liefert jetzt die gesamte Richtlinie auch bei unterschiedlichen Formulierungen wie „OIB RL 2“, „Richtlinie Nr. 2“ oder bei einem Tippfehler – allerdings nur, wenn die Richtlinie in der Bibliothek vorhanden ist. Eine Frage zu einem Thema, etwa „Fluchtweglänge in der OIB 2“, wird weiterhin themenbezogen gesucht."
+  },
+  {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
     "de": "Ein zweiter Drop wird jetzt eingereiht, wenn ein Upload noch läuft, statt zu verschwinden; nach einem abgebrochenen Drag bleibt der Drop-Bereich nicht mehr sichtbar."
   },
@@ -5608,6 +5612,10 @@
     "de": "Das Auffrischen der Suche eines Projekts oder das Wiederherstellen eines Ordners aus dem Papierkorb holt eine Datei nicht aus der Quarantäne. Das tut nur eine Freigabe."
   },
   {
+    "en": "Released OIB documents with hashed file names are now named and found by their stored title: the family overview of an OIB-Richtlinie, „OIB 2.3“ as a document name and the held-works check no longer depend on the old file-name pattern.",
+    "de": "Veröffentlichte OIB-Dokumente mit gehashten Dateinamen werden jetzt anhand ihres gespeicherten Titels benannt und gefunden: Die Familienübersicht einer OIB-Richtlinie, „OIB 2.3“ als Dokumentname und die Bestandsprüfung hängen nicht mehr vom alten Dateinamensmuster ab."
+  },
+  {
     "en": "Reloading the page while Piloti is still answering now shows the answer once, instead of leaving the unfinished start above the complete answer.",
     "de": "Wer die Seite neu lädt, während Piloti noch antwortet, sieht die Antwort jetzt nur einmal, statt den unfertigen Anfang über der vollständigen Antwort."
   },
@@ -9094,6 +9102,10 @@
   {
     "en": "„Neuer Chat“ starts a new chat every time. A second press on the same page did nothing and left the address showing the old chat.",
     "de": "„Neuer Chat“ startet jedes Mal einen neuen Chat. Ein zweiter Klick auf derselben Seite bewirkte nichts; in der Adresszeile wurde weiterhin der alte Chat angezeigt."
+  },
+  {
+    "en": "„Offen“ in the derivation no longer lists a search that found nothing when a search of the same kind that worked asked the same and the answer cites a source from there. A searched act reads as it is named („WBTV 2023, LGBl. 14/2024“), not as a folder path.",
+    "de": "„Offen“ in der Ableitung führt eine erfolglose Suche nicht mehr auf, wenn eine gleichartige erfolgreiche Suche dieselbe Frage gestellt hat und die Antwort eine Quelle daraus zitiert. Ein recherchierter Rechtsakt wird unter seinem Namen angezeigt („WBTV 2023, LGBl. 14/2024“) und nicht als Ordnerpfad."
   },
   {
     "en": "„Piloti hat sich gemerkt“ now belongs to the answer it appeared under. It used to list everything noted anywhere in the conversation, so an early answer could claim notes taken much later; now each answer shows only what it produced, and an answer that produced nothing shows nothing.",
