@@ -21,6 +21,10 @@ _MAX_PASSAGE_CHUNKS = 12
 
 _MAX_READ_CHARS = 24_000
 
+_PASSAGE_FRAME_CHARS = 220
+
+_SHARED_HEADER_CHARS = 800
+
 _MAX_RANGE_PAGES = 30
 
 _PAGE_SPAN_WINDOW = 8
@@ -123,12 +127,13 @@ def _is_range_text(value: Any) -> bool:
 
 def _within_budget(chunks: Sequence[Any], cap: int) -> tuple[list[Any], bool]:
     kept: list[Any] = []
-    size = 0
+    size = _SHARED_HEADER_CHARS
     for chunk in chunks:
-        if kept and size + len(chunk.content) > cap:
+        printed = len(chunk.content) + _PASSAGE_FRAME_CHARS
+        if kept and size + printed > cap:
             return kept, True
         kept.append(chunk)
-        size += len(chunk.content)
+        size += printed
     return kept, False
 
 

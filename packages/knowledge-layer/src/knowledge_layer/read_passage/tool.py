@@ -343,7 +343,6 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         kept, more = _within_budget(ordered, _MAX_READ_CHARS)
         capped = len(fetched.chunks) >= _MAX_OUTLINE_CHUNKS
         next_cursor = _next_cursor(kept, last, kind) if more or capped else None
-        trailer = _range_trailer(document, kept, first, last, next_cursor)
         merged = _passage_result(kept, label)
         _count(outcome, len(kept), targets)
         formatted = await asyncio.to_thread(
@@ -351,8 +350,9 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             merged,
             label,
             notice=_target_notices(targets),
-            trailer=trailer,
+            trailer=_range_trailer(document, kept, first, last, next_cursor),
             reading_of=label,
+            shared_header=True,
         )
         logger.info("read_passage: %s returned %d chunk(s), cursor=%s", label, len(kept), bool(next_cursor))
         return formatted
