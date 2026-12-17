@@ -111,7 +111,7 @@ class Hit:
                     "authored_by": "agent",
                     "approved_by": "Maria Muster",
                     "approved_at": "2026-02-03",
-                    "producer": "piloti",
+                    "producer": "answer-writer",
                 }
             )
         return metadata

@@ -32,8 +32,8 @@ class RecordedValue(BaseModel):
     citation: str | None = Field(
         default=None,
         description=(
-            "Where the quote stands, as the reading tool printed it: `Baubeschreibung.pdf, p.3` from a search hit, "
-            "or `Baubeschreibung.pdf, S. 3`. Give this or file_name."
+            "Where the quote stands, the document's file name and the page: `Baubeschreibung.pdf, p.3`. "
+            "Give this or file_name."
         ),
     )
     file_name: str | None = Field(
