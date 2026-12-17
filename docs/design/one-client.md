@@ -209,7 +209,7 @@ text cap (`presented`, row 16).
 The shape of a result is one for every client. An operation that answers JSON has the
 object, or `{ result }`, as `structuredContent` and the same JSON as text. An operation
 that answers text has only the text: its records are in `_meta` under
-`workspace/records` ([agent-surface.md](../architecture/agent-surface.md#records-of-a-text-answer)).
+`workspace/records` ([agent-surface.md](../architecture/agent-surface.md#records-of-an-answer)).
 A `script-run` call receives both in its value.
 
 Each source in the records is a passage's `citation`, `title`, `locus`, `page`,

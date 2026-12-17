@@ -10,15 +10,13 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import SheetPage
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
-from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.common.door_operations import DOOR_OPERATIONS
 from agent.common.passage_fence import CLOSE_TAG
 from agent.common.passage_fence import OPEN_TAG
-from agent.common.workspace_records import drawing_record
-from agent.common.workspace_records import records_from_messages
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge import restricted_use
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
@@ -384,16 +382,17 @@ async def test_a_run_without_an_envelope_reads_nothing(store: StandIn, monkeypat
     assert store.reads == 0
 
 
-def test_an_answer_is_a_record_the_answer_check_reads_and_a_refusal_is_none() -> None:
-    answer = f"File: {FILE}, page 1\nclearance: 1.200 m (interval 1.182 m to 1.218 m)"
+async def test_an_answer_is_evidence_for_the_answer_check_and_a_refusal_is_none(
+    store: StandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with collecting_facts() as answered:
+        text = await _run(operation="sheet")
+    monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: (None, None))
+    with collecting_facts() as refused:
+        await _run(operation="sheet")
 
-    record = drawing_record("drawing_measure", answer)
-
-    assert record is not None and (record.operation, record.outcome) == ("drawing_measure", "read")
-    assert drawing_record("drawing_measure", "'x.pdf' is not a file this conversation may read.") is None
-    assert drawing_record("dxf_measure", "File: a.dxf\nParcels: 3").operation == "dxf_measure"
-    message = ToolMessage(content=answer, name="drawing_measure", tool_call_id="c1")
-    assert [found.operation for found in records_from_messages([message])] == ["drawing_measure"]
+    assert answered.evidence == text.strip()
+    assert refused.evidence == ""
 
 
 def test_the_description_stays_under_nine_hundred_tokens() -> None:

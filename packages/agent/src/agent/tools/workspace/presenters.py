@@ -7,9 +7,11 @@ from typing import Any
 
 from agent import project_context
 from agent.common.action_rows import ActionRow
+from agent.common.door_sources import hits_from_door_sources
 from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
-from agent.common.tool_declaration import Source
+from agent.common.tool_facts import note_citations
+from agent.common.tool_facts import note_proposed
 from agent.common.turn_status import record_lane_hit
 from agent.knowledge import files_door
 from agent.knowledge import search_door
@@ -59,7 +61,6 @@ class PresenterRefusal(Exception):
 Prepare = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 Present = Callable[[ToolResult, dict[str, Any], dict[str, Any]], Awaitable[str]]
 ShowCard = Callable[[ToolResult, dict[str, Any], str, dict[str, Any]], str]
-Schema = Callable[[dict[str, Any]], dict[str, Any]]
 Row = Callable[[dict[str, Any]], ActionRow]
 
 
@@ -67,9 +68,6 @@ Row = Callable[[dict[str, Any]], ActionRow]
 class Presenter:
     prepare: Prepare
     present: Present
-    schema: Schema | None = None
-    evidence: Source | None = None
-    description: str | None = None
     row: Row | None = None
 
 
@@ -77,12 +75,11 @@ async def _as_asked(arguments: dict[str, Any]) -> dict[str, Any]:
     return arguments
 
 
-def _show_proposal(
-    structured: dict[str, Any] | None, arguments: dict[str, Any], text: str, outcome: dict[str, Any]
-) -> str:
-    proposal = proposal_from(structured)
+def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, outcome: dict[str, Any]) -> str:
+    proposal = proposal_from(result.records, result.structured)
     if proposal is None:
         return text
+    note_proposed(proposal.summary, proposal.proposal_id)
     shown = emit_operation_proposal_card(proposal, arguments.get("input"))
     outcome.update({"proposed": proposal.operation, "card": shown})
     text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."
@@ -127,9 +124,11 @@ def _comparison_card(result: ToolResult, arguments: dict[str, Any], text: str, o
 
 def _presenting(show_card: ShowCard) -> Present:
     async def present(result: ToolResult, arguments: dict[str, Any], outcome: dict[str, Any]) -> str:
-        text = _show_proposal(result.structured, arguments, result.text, outcome)
+        text = _show_proposal(result, arguments, result.text, outcome)
         text = show_card(result, arguments, text, outcome)
         _record_read(result, arguments, outcome)
+        if not result.is_error:
+            door_records.replay_evidence(result.records)
         handed = await _hand_over_read(result, arguments, outcome)
         return f"{text}\n\n{handed}" if handed else text
 
@@ -202,30 +201,23 @@ DRAWING_MEASURE = "drawing-measure"
 
 DOCUMENT_LOOK = "document-look"
 
+
+async def _look_present(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
+    if not result.is_error:
+        note_citations(hits_from_door_sources(result.records))
+    return await door_records.present(result, arguments, observed)
+
+
 DEFAULT = Presenter(prepare=_as_asked, present=_presenting(_no_card))
 
 PRESENTERS: dict[str, Presenter] = {
-    memory_notes.MEMORY_NOTE: Presenter(
-        prepare=scoped_notes.prepare_note, present=scoped_notes.present_note, schema=scoped_notes.without_project_id
-    ),
+    memory_notes.MEMORY_NOTE: Presenter(prepare=scoped_notes.prepare_note, present=scoped_notes.present_note),
     memory_notes.FORGET_PERSONAL_NOTE: Presenter(prepare=memory.prepare_forget, present=memory.present_forget),
     REVISION_COMPARE_OPERATION: Presenter(prepare=_as_asked, present=_presenting(_comparison_card)),
     TASK_DELEGATE_OPERATION: Presenter(prepare=_delegate_prepare, present=_delegate_present),
-    filing_door.DRAFT_FILE_OPERATION: Presenter(
-        prepare=filing_door.prepare, present=filing_door.present, schema=filing_door.without_params
-    ),
-    model_query.BIM_MODEL_QUERY: Presenter(
-        prepare=model_query.prepare,
-        present=model_query.present,
-        schema=model_query.model_schema,
-        description=model_query.DESCRIPTION,
-    ),
-    canvas_writes.CREATE: Presenter(
-        prepare=canvas_writes.prepare_create,
-        present=canvas_written.present_create,
-        schema=canvas_writes.create_schema,
-        description=canvas_writes.CREATE_DESCRIPTION,
-    ),
+    filing_door.DRAFT_FILE_OPERATION: Presenter(prepare=filing_door.prepare, present=filing_door.present),
+    model_query.BIM_MODEL_QUERY: Presenter(prepare=model_query.prepare, present=model_query.present),
+    canvas_writes.CREATE: Presenter(prepare=canvas_writes.prepare_create, present=canvas_written.present_create),
     canvas_writes.CREATE_MANY: Presenter(
         prepare=canvas_writes.prepare_create_many, present=canvas_written.present_create_many
     ),
@@ -233,62 +225,29 @@ PRESENTERS: dict[str, Presenter] = {
     canvas_writes.DELETE: Presenter(prepare=canvas_writes.prepare_delete, present=canvas_written.present_delete),
     canvas_writes.REPLY: Presenter(prepare=canvas_writes.prepare_reply, present=canvas_written.present_reply),
     cross_project.CROSS_PROJECT_SEARCH: Presenter(
-        prepare=cross_project.prepare_search,
-        present=cross_project.present_lookup,
-        schema=cross_project.without_order,
-        evidence=cross_project.LOOKUP_EVIDENCE,
-        description=cross_project.SEARCH_DESCRIPTION,
+        prepare=cross_project.prepare_search, present=cross_project.present_lookup
     ),
     cross_project.CROSS_PROJECT_PROJECTS: Presenter(
-        prepare=cross_project.prepare_lookup,
-        present=cross_project.present_lookup,
-        evidence=cross_project.LOOKUP_EVIDENCE,
+        prepare=cross_project.prepare_lookup, present=cross_project.present_lookup
     ),
     cross_project.CROSS_PROJECT_BRIEF: Presenter(
-        prepare=cross_project.prepare_lookup,
-        present=cross_project.present_lookup,
-        evidence=cross_project.LOOKUP_EVIDENCE,
-        description=cross_project.BRIEF_DESCRIPTION,
+        prepare=cross_project.prepare_lookup, present=cross_project.present_lookup
     ),
-    IFC_MEASURE: Presenter(
-        prepare=_as_asked, present=door_records.present, row=ifc_row, schema=door_records.in_the_turns_project
-    ),
-    DXF_MEASURE: Presenter(
-        prepare=_as_asked, present=door_records.present, row=dxf_row, schema=door_records.in_the_turns_project
-    ),
+    IFC_MEASURE: Presenter(prepare=_as_asked, present=door_records.present, row=ifc_row),
+    DXF_MEASURE: Presenter(prepare=_as_asked, present=door_records.present, row=dxf_row),
     search_door.KNOWLEDGE_SEARCH_OPERATION: Presenter(
-        prepare=search_door.with_every_excerpt,
-        present=search_door.present,
-        row=search_row,
-        schema=door_records.in_the_turns_project,
-        evidence=search_door.EVIDENCE,
+        prepare=search_door.with_every_excerpt, present=search_door.present, row=search_row
     ),
     files_door.FILES_BROWSE_OPERATION: Presenter(
-        prepare=law_door.without_conclusion,
-        present=files_door.present_files,
-        row=files_door.files_row,
-        schema=files_door.read_schema,
-        evidence=files_door.EVIDENCE,
+        prepare=law_door.without_conclusion, present=files_door.present_files, row=files_door.files_row
     ),
     files_door.PASSAGE_READ_OPERATION: Presenter(
-        prepare=law_door.without_conclusion,
-        present=files_door.present_passage,
-        row=files_door.passage_row,
-        schema=files_door.read_schema,
-        evidence=files_door.EVIDENCE,
+        prepare=law_door.without_conclusion, present=files_door.present_passage, row=files_door.passage_row
     ),
-    DOCUMENT_LOOK: Presenter(
-        prepare=_as_asked, present=door_records.present, row=look_row, schema=door_records.in_the_turns_project
-    ),
-    DRAWING_MEASURE: Presenter(
-        prepare=_as_asked, present=door_records.present, row=drawing_row, schema=door_records.in_the_turns_project
-    ),
+    DOCUMENT_LOOK: Presenter(prepare=_as_asked, present=_look_present, row=look_row),
+    DRAWING_MEASURE: Presenter(prepare=_as_asked, present=door_records.present, row=drawing_row),
     law_door.LAW_LOOKUP_OPERATION: Presenter(
-        prepare=law_door.without_conclusion,
-        present=law_door.present,
-        schema=law_door.with_conclusion,
-        evidence=law_door.EVIDENCE,
-        row=law_door.law_row,
+        prepare=law_door.without_conclusion, present=law_door.present, row=law_door.law_row
     ),
 }
 

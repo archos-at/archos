@@ -15,6 +15,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_evidence
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -196,6 +197,8 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
                 offset=arguments.offset or 0,
                 limit=arguments.limit or DEFAULT_LINE_LIMIT,
             )
+        if arguments.how in ("list", "glob") and output.status != "error":
+            note_evidence(output.text)
         return output.text
 
     yield FunctionInfo.from_fn(_browse, input_schema=FilesBrowseInput, description=FILES_BROWSE_DESCRIPTION)

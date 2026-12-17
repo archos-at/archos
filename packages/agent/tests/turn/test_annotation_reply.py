@@ -15,9 +15,9 @@ from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_cross_project_turn
 from agent.knowledge.restricted_use import reset_restricted_use
+from agent.tools.workspace import client
 from agent.tools.workspace.client import ToolResult
 from agent.tools.workspace.client import WorkspaceError
-from agent.turn import annotation_reply
 from agent.turn.annotation_reply import MAX_REPLY_CHARS
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import bind_thread_reply
@@ -74,7 +74,7 @@ def posted(monkeypatch) -> list[tuple[str, dict[str, Any], SignedEnvelope, str |
         made.append((name, arguments, envelope, kwargs.get("answer_message_id")))
         return ToolResult(text="{}", structured={"id": "r_1", "annotationId": ANNOTATION})
 
-    monkeypatch.setattr(annotation_reply, "call_tool_result", fake)
+    monkeypatch.setattr(client, "call_tool_result", fake)
     return made
 
 
@@ -218,7 +218,7 @@ class TestThePost:
         def failing(*_: Any, **__: Any) -> ToolResult:
             raise error
 
-        monkeypatch.setattr(annotation_reply, "call_tool_result", failing)
+        monkeypatch.setattr(client, "call_tool_result", failing)
 
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 
@@ -226,7 +226,7 @@ class TestThePost:
         def refusing(*_: Any, **__: Any) -> ToolResult:
             return ToolResult(text="Error: Not possible.", is_error=True, problem={"status": 403})
 
-        monkeypatch.setattr(annotation_reply, "call_tool_result", refusing)
+        monkeypatch.setattr(client, "call_tool_result", refusing)
 
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 

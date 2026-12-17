@@ -38,9 +38,8 @@ what the agent found cannot be found again. So the agent uses the same thing a
 person uses, never a parallel one:
 
 - **One operation.** The person's screen, the agent in the product and an outside
-  agent call the same catalog operation. A native Python tool is a cheaper binding
-  of that operation for the chat agent (`shortcut: 'native:<tool>'`), never a second
-  capability with its own logic beside the route.
+  agent call the same catalog operation. There is no native Python tool beside it
+  for the chat agent (ADR-0226).
 - **One result, in one place.** What the agent makes lands where a person works:
   a comparison opens as the comparison a person sees, a finding is an Anmerkung on
   the sheet, a measurement is the tape's reading. A result that exists only in the
@@ -81,7 +80,6 @@ see.
 | Add a route that is product configuration, a proxied service, model compute or screen state | Write its operation; its exposure entry is `withheld: { category, reason }` |
 | Add or change something on the review canvas or in the chat | Its entry in `apps/workspace/bff/surface-parity/parity.config.ts`, with its mirror or a reason ([how](../architecture/agent-surface.md#surface-parity-canvas-and-chat)) |
 | Offer a withheld operation again | Replace its exposure entry, and say why in the PR |
-| Give the agent a native tool that does what an operation does | Set the operation's entry to `shortcut: 'native:<tool>'`, and run the answer suite's workspace set before and after |
 | Change a route's body, query or meaning | Update the operation's schema and description. The schema is shared, so the type checker tells you; the description only review does |
 | Move a route-local zod schema | Into `lib/<area>/<x>-wire.ts`, imported by the route and the catalog |
 | Add a Python tool for a workspace capability | Do not. A capability is a route and an operation. A Python tool is for task-shaped reasoning (retrieval, IFC, canvas) |
@@ -118,8 +116,7 @@ and a path the UI reaches through the `/api/v1` proxy without its reason in
 `exposure.config.spec.ts` fails an entry with no reason where one is due, a
 `platform` entry off the `platform` domain, an entry that offers a turn a
 sensitive operation, an ask or a proposal decision, and a stale
-`tests/fixtures/exposure.json`. `packages/agent/tests/tools/test_exposure_config.py`
-fails a `native:<tool>` the agent does not have.
+`tests/fixtures/exposure.json`.
 
 ## Not sure it deserves a tool
 

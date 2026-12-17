@@ -11,7 +11,6 @@ from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import adopt_grounding_block
 from agent.common.licensed_text import current_capture
 from agent.common.licensed_text import mark_licensed_turn
-from agent.common.tool_declaration import Source
 from agent.knowledge.law_lookup.render import lanes_for_hits
 from agent.tools import door_records
 
@@ -21,8 +20,6 @@ if TYPE_CHECKING:
 KNOWLEDGE_SEARCH_OPERATION = "knowledge-search"
 
 KNOWLEDGE_SEARCH_TOOL = "knowledge_search"
-
-EVIDENCE = Source(source="knowledge_layer")
 
 EXCERPTS_ARG = "excerpts"
 

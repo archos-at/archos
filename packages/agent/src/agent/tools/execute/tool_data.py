@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent import project_context
+from agent.common.tool_facts import noted_facts
 from agent.common.turn_status import current_step_scope
 
 from ..documents import draft_store
@@ -124,6 +125,7 @@ async def _keep_in_scratch(conversation_id: str, data: ToolData) -> str:
     if await is_erased(conversation_id):
         await delete_conversation_scratch(store, conversation_id)
         return ""
+    noted_facts().data_path = path
     return (
         f"Full result ({_count(data, len(body))}) at {path}: read_file reads it, and "
         f'execute(data=["{path}"]) reads every row of it exactly, as JSON under {INPUT_DIR}; do not copy these '

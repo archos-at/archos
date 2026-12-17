@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    ARCHOS now checks its answer against every row it read in a project, also when the list holds
+    comments it wrote itself. Before, one such comment in a long list left the whole list out of
+    the check.

@@ -37,7 +37,7 @@ const SEARCH_SCOPE: Readonly<Record<AgentDoor, { area: string; example: string; 
 }
 
 const DIRECT_DOOR_WRITES = Object.entries(EXPOSURE as Readonly<Record<string, Exposure>>)
-  .filter(([, exposure]) => rowOfferedTo('turn', exposure) && exposure.shortcut === undefined && exposure.agentWrites === 'direct')
+  .filter(([, exposure]) => rowOfferedTo('turn', exposure) && exposure.agentWrites === 'direct')
   .flatMap(([name]) => routeNamesOfRow(name))
   .sort()
   .join(', ')

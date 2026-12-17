@@ -7,13 +7,11 @@ from typing import Any
 from agent.citations.entries import SourceEntry
 from agent.citations.extraction import _entry_from_hit
 from agent.citations.report_layout import inline_citation_numbers
-from agent.common.grounding_block import PASSAGE_HEADING_RE
 from agent.common.grounding_block import get_grounding_block
-from agent.common.passage_fence import unfenced
 
 
 def turn_passages(results: Sequence[tuple[str, Any, Any]]) -> dict[int, list[SourceEntry]]:
-    from agent.common.citation_collector import hits_from_artifact
+    from agent.common.tool_facts import hits_from_artifact
 
     numbered: dict[int, list[SourceEntry]] = {}
     for tool_name, content, artifact in results:
@@ -24,11 +22,7 @@ def turn_passages(results: Sequence[tuple[str, Any, Any]]) -> dict[int, list[Sou
             hits = block.hits if block is not None else None
         if not hits:
             continue
-        printed = [
-            int(label) for heading in unfenced(PASSAGE_HEADING_RE, text) if (label := heading.group(1)).isdigit()
-        ]
-        numbers = printed if len(printed) == len(hits) else list(range(1, len(hits) + 1))
-        for number, hit in zip(numbers, hits, strict=True):
+        for number, hit in enumerate(hits, 1):
             entry = _entry_from_hit(hit, tool_name)
             held = numbered.setdefault(number, [])
             if all(other.citation_key != entry.citation_key or other.chunk_text != entry.chunk_text for other in held):

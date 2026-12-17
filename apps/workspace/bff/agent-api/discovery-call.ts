@@ -23,7 +23,7 @@ import { READ_GATE_DETAIL, problemFailure, problemOf, refusalResult } from './do
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
 import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { IF_MATCH_MAX_LENGTH, inputSchemaOf, variantSchemaOf } from './discovery-input-schema'
-import { failure, fromBackendResult, fromOperationResult } from './discovery-results'
+import { failure, fromBackendResult, fromOperationResult, withRecords } from './discovery-results'
 import { isRecord } from './json-record'
 import { MAX_SEARCH_QUERY_LENGTH, rank } from './discovery-search'
 import { type AgentOperation, annotationsOf } from './operation'
@@ -40,7 +40,6 @@ import {
   findCallableOperation,
   findVisibleOperation,
   retiredNameRefusal,
-  nativeToolOf,
   licensedTextFor,
   visibleRoute,
   withheldFeature,
@@ -117,13 +116,7 @@ function saidOf(op: BackendOperation, result: OperationResult): DoorSaid {
   return looks ? { looks } : {}
 }
 
-export function nativeToolRefusal(name: string, tool: string): string {
-  return `${name} is not offered to you: you do this with your own tool ${tool}. Call that instead.`
-}
-
 export function unknownOperation(ctx: McpCallContext, name: string): CallToolResult {
-  const native = ctx.principal.credential === 'turn' ? nativeToolOf(name) : undefined
-  if (native) return problemFailure(nativeToolRefusal(name, native), 404, 'UNKNOWN_OPERATION')
   const retired = retiredNameRefusal(ctx.principal, name)
   if (retired) return problemFailure(retired, 404, 'UNKNOWN_OPERATION')
   const feature = withheldFeature(ctx.principal, name)
@@ -276,15 +269,12 @@ async function proposeCall(
     const parsed = validateOperationInput(op, input)
     const proposal = await proposeOperation({ principal: ctx.principal, op, input: parsed })
     record(202)
-    return {
+    const { proposalId, summary } = proposal
+    const answer: CallToolResult = {
       content: [{ type: 'text', text: 'Proposed — the person decides. Nothing was changed.' }],
-      structuredContent: {
-        decision: 'propose',
-        proposalId: proposal.proposalId,
-        summary: proposal.summary,
-        operation: called,
-      },
+      structuredContent: { decision: 'propose', proposalId, summary, operation: called },
     }
+    return withRecords(answer, { proposal: { id: proposalId, operation: called, summary } })
   } catch (error) {
     return operationFailure(op, error, record)
   }

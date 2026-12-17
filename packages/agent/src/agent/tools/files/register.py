@@ -12,6 +12,7 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_proposed
 from agent.tools.files.cards import propose_file_operation
 from agent.tools.files.resolve import Refusal
 from agent.tools.files.resolve import ResolvedDocument
@@ -122,7 +123,7 @@ async def _move(document: str, target_folder: str, reason: str = "") -> str:
     if not await propose_file_operation(operation="move", title=title, item=item, new_folder=new_folder):
         return _NOT_PROPOSED
     made = " Accepting it also makes the proposed folder, if that card was not accepted first." if new_folder else ""
-    return f"Proposed: `{resolved.file_name}` → {folder or 'top level'}.{made} {_PROPOSED}"
+    return note_proposed(f"Proposed: `{resolved.file_name}` → {folder or 'top level'}.{made} {_PROPOSED}")
 
 
 MAX_DISPLAY_NAME_CHARS = 255
@@ -151,7 +152,7 @@ async def _rename(document: str, new_name: str, reason: str = "") -> str:
     }
     if not await propose_file_operation(operation="rename", title="Datei umbenennen", item=item):
         return _NOT_PROPOSED
-    return f"Proposed: `{resolved.file_name}` → „{name}“. {_PROPOSED}"
+    return note_proposed(f"Proposed: `{resolved.file_name}` → „{name}“. {_PROPOSED}")
 
 
 _FOLDER_NAME_MAX = 120
@@ -182,7 +183,7 @@ async def _create_folder(name: str, parent: str, reason: str = "") -> str:
     if not await propose_file_operation(operation="create_folder", title="Neuen Ordner anlegen", item=item):
         return _NOT_PROPOSED
     note_proposed_folder(full)
-    return f"Proposed: new folder „{full}“; files can be moved into it in this turn. {_PROPOSED}"
+    return note_proposed(f"Proposed: new folder „{full}“; files can be moved into it in this turn. {_PROPOSED}")
 
 
 async def _assign(document: str, member: str, reason: str = "") -> str:
@@ -196,7 +197,7 @@ async def _assign(document: str, member: str, reason: str = "") -> str:
     item = {**_addressed(resolved), "source": resolved.source, "member": person, **_reason_field(reason)}
     if not await propose_file_operation(operation="assign", title="Datei zuweisen", item=item):
         return _NOT_PROPOSED
-    return f"Proposed: `{resolved.file_name}` → {person}. {_PROPOSED}"
+    return note_proposed(f"Proposed: `{resolved.file_name}` → {person}. {_PROPOSED}")
 
 
 _DESCRIPTION = (

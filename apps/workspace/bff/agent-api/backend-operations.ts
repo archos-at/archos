@@ -235,7 +235,7 @@ const ENTRIES = [
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
     projectOptionalWith: 'run_file',
-    answersWithRecords: true,
+    answersWithSources: true, answersWithRecords: true,
     countsLooks: true,
   },
   {

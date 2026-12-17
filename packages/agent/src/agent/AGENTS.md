@@ -12,8 +12,7 @@ a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
 
 ## Rules
 
-- Nothing under `agent` imports `agent_host`; take the capability as a parameter
-  instead (the `agent-api-seam` import-linter contract).
+- Nothing under `agent` imports `agent_host`; take a parameter (`agent-api-seam` contract).
 - Call the BFF only through `common/bff_http.py` (`test_bff_http_ratchet.py`), and
   a model only through `common/openrouter.py` (`test_openrouter_call_sites.py`).
 - Keep per-turn state in a `ContextVar` registry bound per turn, as
@@ -23,9 +22,11 @@ a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
   as a plain dict.
 - A grounding-block field goes on `GroundingHit`, its line in
   `render_grounding_block`, its read-back in `citations/extraction.py`
-  (`test_grounding_block.py`, `test_citation_pipeline_contract.py`). A tool that
+  (`test_grounding_block.py`, `test_citation_pipeline_contract.py`). An own tool that
   answers in that grammar also registers with `citations/text_parsers.py`, or a
   replayed turn loses its citations.
+- A fact from a door answer comes from its records through `common/tool_facts.py`,
+  never from its text (`test_tool_text_is_never_parsed.py`).
 - A cited passage's role, edition or date comes from `GroundingHit.work_id` /
   `edition_id`, never from a URL, host or file name (`tests/citations/test_roles.py`).
 - A licensed passage's text is printed only by `render_grounding_block`
@@ -35,7 +36,6 @@ a test run ([gotchas](../../../../docs/contributing/gotchas.md)).
 - A new `FileStatus` value gets a branch in every workspace reader
   [listed here](../../../../docs/architecture/agent-package.md#the-seams-one-per-change);
   the BFF's readers have no test.
-- Bound every prompt block built from rows, and say so in its text
-  (`render_inventory_block`).
+- Bound every prompt block built from rows, and say so in it (`render_inventory_block`).
 - Decide the answer's language from the newest user message
   (`common/question_language.py`), not from the system prompt.

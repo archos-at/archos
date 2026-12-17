@@ -16,7 +16,6 @@ from .calls import list_marks
 from .marks import MEASURE_SHAPES
 from .marks import annotation_entry
 from .marks import annotation_number
-from .target import DEFAULT_DOCUMENT
 from .target import Unresolved
 from .target import is_uuid
 from .target import resolve_target
@@ -36,56 +35,6 @@ CLEAR = "-"
 _EDGE_SLACK = 0.02
 _PLACE = frozenset({"page", "shape", "x", "y", "w", "h", "points"})
 
-CREATE_DESCRIPTION = (
-    "Places one annotation (Anmerkung) on a document and returns its number: a lasting mark a person acts on "
-    "(defect, question, hint, or a check's result). It applies at once, seen by everyone in the document, and "
-    "unless `proposed` is false stays a proposal until a person takes it over or dismisses it: say it is "
-    "proposed, not entered. Read annotation_list first so nothing is marked twice. To point the asker at a "
-    "place, write `:place[A]{page= x= y=}` in the answer; presence points for colleagues while you answer; "
-    "many marks on one document go through call_operation `issue-import` `from: list`. On a page: `page`, "
-    "`shape` (default region), `x`, `y`, and `w`, `h` for a region, estimated with look, as shares of the "
-    "page from the top left; a measurement on a PDF drawing is a `line`, `path` or `polygon` on the ordered "
-    "`points` drawing_measure answered. In a text file give `passage`, on a building model `elements`, "
-    "instead of a place. It lands on the current Fassung; `kind` defaults to defect. A check's result sets "
-    "`finding` with its evidence in `basis`; the same finding on several documents takes one call each with "
-    "one shared `link`. `finding` and `link` sit only on a page."
-)
-DOCUMENT_PARAM = f"File name from the inventory, or document id; {DEFAULT_DOCUMENT}."
-ELEMENTS = (
-    "The GlobalIds of the building model's elements the mark sits on, as bim-model-query or ifc-measure gave them "
-    "this turn."
-)
-FIELD_GUIDES = {
-    "body": (
-        "The mark's text in the office's German, short and concrete; the file is a Dokument or Fassung, never a Plan."
-    ),
-    "proposed": (
-        "Unset or true: a proposal. false: entered open in the asker's name, only when they asked for exactly this "
-        "mark; your own findings stay proposals. An office may allow only proposals."
-    ),
-    "link": "One short label the same finding shares on several documents of this conversation.",
-    "finding": "A check's verdict here; not_read only on a region you could not read.",
-    "basis": "The evidence for the mark or its `finding`: the value and the rule it rests on.",
-}
-MARK_FIELDS = frozenset(
-    {
-        "page",
-        "shape",
-        "x",
-        "y",
-        "w",
-        "h",
-        "points",
-        "kind",
-        "body",
-        "basis",
-        "finding",
-        "subject",
-        "proposed",
-        "link",
-        "passage",
-    }
-)
 NEEDS_ANNOTATION = "Error: give `annotationId`: the id or the number from `annotation_list`."
 NEEDS_NOTE = "Error: an update needs `note`: one sentence on what you did and why; it becomes your reply in the thread."
 NEEDS_CHANGE = "Error: an update needs at least one change: `status`, `assignee`, `dueOn`, `kind` or `body`."
@@ -113,61 +62,6 @@ def _refuse(message: str) -> NoReturn:
 
 def _dict(value: object) -> dict[str, Any]:
     return dict(value) if isinstance(value, dict) else {}
-
-
-def _required(schema: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    shaped = dict(schema)
-    if required:
-        shaped["required"] = required
-    else:
-        shaped.pop("required", None)
-    return shaped
-
-
-def _with_params(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = _dict(schema.get("properties"))
-    params = _dict(properties.get("params"))
-    fields = {**_dict(params.get("properties")), "id": {"type": "string", "description": DOCUMENT_PARAM}}
-    properties["params"] = _required({**params, "properties": fields}, [])
-    required = [key for key in schema.get("required") or [] if key != "params"]
-    return _required({**schema, "properties": properties}, required)
-
-
-def _with_body(schema: dict[str, Any], shape: Any) -> dict[str, Any]:
-    properties = _dict(schema.get("properties"))
-    properties["body"] = shape(_dict(properties.get("body")))
-    return {**schema, "properties": properties}
-
-
-def _guided(fields: dict[str, Any], name: str, guide: str) -> dict[str, Any]:
-    return {**fields, name: {**_dict(fields.get(name)), "description": guide}}
-
-
-def _plain(part: Any) -> Any:
-    if isinstance(part, list):
-        return [_plain(item) for item in part]
-    if not isinstance(part, dict):
-        return part
-    shaped = {key: _plain(value) for key, value in part.items() if key != "default"}
-    branches = [branch for branch in shaped.get("anyOf") or [] if branch != {"type": "null"}]
-    if "anyOf" in shaped and len(branches) == 1:
-        shaped = {**branches[0], **{key: value for key, value in shaped.items() if key != "anyOf"}}
-    tuple_items = shaped.get("prefixItems")
-    if isinstance(tuple_items, list) and tuple_items and all(item == tuple_items[0] for item in tuple_items):
-        shaped = {**{key: value for key, value in shaped.items() if key != "prefixItems"}, "items": tuple_items[0]}
-    return shaped
-
-
-def _mark_fields(body: dict[str, Any]) -> dict[str, Any]:
-    fields = {key: _plain(value) for key, value in _dict(body.get("properties")).items() if key in MARK_FIELDS}
-    for name, guide in FIELD_GUIDES.items():
-        fields = _guided(fields, name, guide)
-    fields["elements"] = {"type": "array", "items": {"type": "string"}, "description": ELEMENTS}
-    return _required({**body, "properties": fields}, ["body"])
-
-
-def create_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return _with_body(_with_params(schema), _mark_fields)
 
 
 def _elements(value: object, label: str) -> list[str]:

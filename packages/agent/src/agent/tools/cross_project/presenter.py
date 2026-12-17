@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from agent.common.tool_declaration import Source
 from agent.knowledge.restricted_use import current_cross_project_turn
 from agent.tools.workspace.client import ToolResult
 
@@ -24,33 +23,11 @@ CROSS_PROJECT_BRIEF = "cross-project-brief"
 
 ACTIONS = {CROSS_PROJECT_SEARCH: "search", CROSS_PROJECT_PROJECTS: "find", CROSS_PROJECT_BRIEF: "brief"}
 
-LOOKUP_EVIDENCE = Source(source="knowledge_layer", records=True)
-
 AUDIENCE_CHANGED = "CROSS_PROJECT_AUDIENCE_CHANGED"
 
 NOT_FOUND = (
     "This project does not exist, or not everyone who reads this chat may open it. Use a project id from "
     "`<reference_projects>`, a hit or `project-list` `list: other-projects` through call_operation."
-)
-
-_REACH = (
-    "In a conversation it reaches only projects every reader may open; text it hands out (`handOut`) from a running "
-    "project or a folder with its own access list keeps the conversation to the people who may open it and switches "
-    "off project memory, tasks, deep research and filing. Without a conversation it reaches what the person may "
-    "chat in."
-)
-
-SEARCH_DESCRIPTION = (
-    "Searches the office's other projects, above all the closed reference projects, for passages, recorded "
-    "decisions and building-authority decisions of earlier procedures (conditions, requests for information); "
-    "never the project asked from. A hit is a precedent, not a norm; only its passage is available, headed by its "
-    "id `[S…]` to cite. At most 40 projects per call; a numeric `nextOffset` continues as `offset`. "
-    f"{_REACH}"
-)
-
-BRIEF_DESCRIPTION = (
-    "Reads one other project's confirmed key facts and summary, to judge whether a precedent from "
-    f"cross-project-search fits; not found means out of reach. {_REACH}"
 )
 
 _ORDERED_SCOPES = ("similar", "closed")
@@ -59,21 +36,6 @@ _ORDERED_SCOPES = ("similar", "closed")
 def _body(arguments: dict[str, Any]) -> dict[str, Any]:
     body = (arguments.get("input") or {}).get("body")
     return body if isinstance(body, dict) else {}
-
-
-def without_order(schema: dict[str, Any]) -> dict[str, Any]:
-    properties = dict(schema.get("properties") or {})
-    body = properties.get("body")
-    if not isinstance(body, dict):
-        return schema
-    fields = {
-        key: {name: part for name, part in value.items() if not (name == "default" and not part)}
-        if isinstance(value, dict)
-        else value
-        for key, value in (body.get("properties") or {}).items()
-        if key != "order"
-    }
-    return {**schema, "properties": {**properties, "body": {**body, "properties": fields}}}
 
 
 async def prepare_search(arguments: dict[str, Any]) -> dict[str, Any]:

@@ -723,7 +723,6 @@ the OpenAPI document.
 |---|---|
 | `needs.turn` | absent for every client; `'never'`: no turn credential (an ask, the recursion lock; a decision on a proposal, since a card cannot decide a card); `'only'`: a turn credential alone (a turn's own proposal, `proposal-create`; the intake job's reads and writes, which it sends on a turn envelope with its job id until a job credential exists) |
 | `office` | `false`: on no office door for any client (held mail's text and bytes, the fraud report, an app-only tool) |
-| `shortcut` | `'native:<tool>'`: our agent's client would do the job with that tool, so the door would hide the operation from a turn. No row sets it any more (ADR-0226): every operation, `passage-read` and `files-browse` included, is found by `search-operations` and run by `call-operation` |
 | `agentWrites` | how a turn's write runs: `'propose'` (the default) or `'direct'`, with the `reason` |
 | `platform` | platform staff on the platform door (ADR-0126): `true` for the `platform` domain, absent elsewhere |
 | `app` | an MCP Apps view in an outside agent's host (ADR-0142): `true` on an app-only tool (`catalog/app-views.ts`), with `office: false`: a card's button, listed with `_meta.ui.visibility: ["app"]` |
@@ -741,9 +740,7 @@ proposal for a turn, never `'direct'`.
 The constants in `exposure-presets.ts` name the common rows: `OFFERED` (every
 client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
 `SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
-and `HELD_MAIL`. A `native:<tool>` is the name the model binds: a function of
-`shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function by its own name (`annotation_list`). Every client writes
+and `HELD_MAIL`. Every client writes
 a memory note, at any scope, with `memory-change` `act: create`; no row of memory is a
 turn's alone, and the single-scope routes are gone from the catalog.
 
@@ -752,8 +749,7 @@ turn's alone, and the single-scope routes are gone from the catalog.
 OpenAPI document and the platform door offer, all through `isOfferedTo` in
 `exposure.ts`. It does not decide whether a proposal the agent filed may apply: the
 applier keeps its own reasons (an ask, a decision on a proposal, a sensitive
-operation, an operation off the door), so giving an operation a
-`native:<tool>` shortcut never fails a card the person is about to accept. A
+operation, an operation off the door). A
 `sensitivity` stays on the operation: whether a caller may see a sensitive one
 is decided per call from the grant the call earned when its credential was
 verified (`sensitiveGrant`, from the organization's opt-in flags and the token's
@@ -764,9 +760,7 @@ step-up scope), which no file can know; its entry states the ceiling.
 1. Edit the entry, with a `reason` unless it becomes `OFFERED`.
 2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy) and the
    workspace eval's catalog (what the agent sees).
-3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
-   no row holds an operation back for a `native:<tool>` of our agent (ADR-0226).
-4. A change to what a turn is offered changes what the agent does: run the workspace set
+3. A change to what a turn is offered changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
@@ -777,7 +771,6 @@ step-up scope), which no file can know; its entry states the ceiling.
 |---|---|
 | `external: true` | 384 |
 | `agent: true` | 364 |
-| `agent: 'native:…'` | 0 |
 | `agent: false` | 181 |
 | `turn: 'never'` / `turn: 'only'` | 8 / 4 |
 | `agentWrites: 'direct'` | 16 |
@@ -1054,14 +1047,30 @@ already loaded, so a person has nothing to pick. `view: list` is the
 management list and leaves them out too, since they cannot be switched. Any
 member may read; the routes are gated on the skills feature.
 
-### Records of a text answer
+### Records of an answer
 
-A client shows its model `structuredContent` in place of the text when a result has
-both, so an answer made to be read carries only its text. The records behind it are in
-the result's `_meta` under `workspace/records` (`RECORDS_META_KEY`,
-`discovery-results.ts`), alike for every client: the passages in the order the text
-numbers them, and what the read did. They are never cut at the text cap. Our agent's
-client turns them into citations and its activity row (`client.py`, `door_records.py`).
+The text of an answer is for the model to read. No program reads it: what a program needs
+to know is in the result's `_meta` under `workspace/records` (`RECORDS_META_KEY`,
+`discovery-results.ts`), alike for every client, or in the result's error status. The
+records are never cut at the text cap.
+
+| Record | On | What it states |
+|---|---|---|
+| `sources` | an answer with passages, a `document-look` | the passages in the order the text numbers them, or the pages looked at |
+| `evidence` | every answer that read something | what an answer may be checked against: a catalog read's JSON without the rows our agent wrote itself (`evidence-record.ts`), or the listing or measurement the read tool printed; at most 12,000 characters |
+| `proposal` | a write put to the person | `{ id, operation, summary }` of the card |
+| `read`, `reads`, `counts`, `measurements`, `data`, `collections`, `looks`, `spans`, `literal` | the backend read tools | what the read did |
+
+A text answer has no `structuredContent`, because a client shows its model that in place
+of the text. A program that needs the route's JSON (our agent's intake, the reply to a
+mark, memory at the start of a turn) asks with `_meta["workspace/code-run"]`, through
+`ask_as_program` (`tools/workspace/client.py`).
+
+Our agent is one such client. `note_door_answer` and `replay` (`tools/workspace/door_facts.py`,
+`tools/door_records.py`) put the records in the facts of the tool call
+(`common/tool_facts.py`), and the cards, the citations, the answer check and the work
+report read those. `test_tool_text_is_never_parsed.py` replaces the text of every answer
+with "x" and holds that they stay the same.
 
 ### Output schemas and icons
 
@@ -1076,7 +1085,7 @@ a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
 block is the same JSON, so a model that reads the text and a script that reads
 `structuredContent` see one shape. A text answer (the agent read tools) is the text
 itself and has no `structuredContent`, because clients show the model that in place of the
-text; its records are in `_meta` ([below](#records-of-a-text-answer)). A file is a resource
+text; its records are in `_meta` ([above](#records-of-an-answer)). A file is a resource
 item without `structuredContent`. The next step is an optional zod `output` on the operations
 agents chain most (`project-list` first), surfaced as `outputSchema` in
 `describe-operation`. `success()` drops `structuredContent` when the
@@ -1851,7 +1860,7 @@ card names each target for its reader, by name where they may read it, shows
 every input whole, and keeps „Apply“ waiting until each value shown in part has
 been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with the short text the model reads and
 `structuredContent` `{ decision: 'propose', proposalId, summary, operation }`;
-`call_operation` shows the card from that shape
+`call_operation` shows the card from the `proposal` [record](#records-of-an-answer), which states the same
 ([`proposed-changes.md`](proposed-changes.md#operation)).
 
 What the agent knows before its first call, and how it reports
@@ -1872,9 +1881,7 @@ What the agent knows before its first call, and how it reports
 - **One way to each job.** The agent holds no tool of its own for a job an
   operation does: the reads, the office's documents included (`files-browse`,
   ADR-0226), are door operations, so the model never weighs two tools for one
-  job. The exposure config's `native:<tool>` would hide an operation for such a
-  tool, and naming it would answer „do this with your own tool `<tool>`“
-  (`nativeToolRefusal`); no row sets it.
+  job.
 - **The work report** (`kind: work`): an operations turn ends with what it
   proposed (with the proposal ids), what is blocked and on whom, and what is
   next, drawn after the prose.

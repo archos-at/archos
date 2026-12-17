@@ -21,6 +21,7 @@ from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_evidence
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -340,7 +341,7 @@ async def listing(
         row.finish("error")
         raise
     outcome.settle(row, default="ok" if outcome.completed else "error", target=outcome.target)
-    return result
+    return note_evidence(result) if outcome.completed else result
 
 
 async def _list_body(

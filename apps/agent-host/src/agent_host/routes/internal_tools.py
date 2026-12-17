@@ -23,6 +23,7 @@ from agent.common.door_sources import SOURCES_KEY
 from agent.common.door_sources import door_sources
 from agent.common.edition_bindings import MAX_EDITIONS
 from agent.common.edition_bindings import parse_editions
+from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
 from agent.common.knowledge_context import door_editions
@@ -257,13 +258,14 @@ def _grounding(result: Any) -> dict[str, Any]:
     return {GROUNDING_KEY: {key: value for key, value in framing.items() if value}}
 
 
-def _sources(result: Any) -> list[dict[str, Any]]:
+def _sources(result: Any, noted: list[GroundingHit]) -> list[dict[str, Any]]:
     from agent.common.licensed_text import current_capture
 
     block = get_grounding_block(result) if isinstance(result, str) else None
+    hits = block.hits if block is not None else [] if isinstance(result, str) else noted
     capture = current_capture()
     licensed = capture is not None and capture.text_allowed
-    return door_sources(block.hits, licensed_text=licensed) if block is not None else []
+    return door_sources(hits, licensed_text=licensed)
 
 
 def _wire(result: Any) -> Any:
@@ -382,7 +384,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         except Exception as exc:
             logger.exception("Read tool %s failed for user %s", name, context.user_id)
             raise HTTPException(status_code=502, detail={"error": "tool_failed", "tool": name}) from exc
-        sources = _sources(result)
+        sources = _sources(result, recorded.facts.hits)
         records = recorded.records()
         spent = _looks_spent(call.look_budget)
         grounding = _grounding(result)

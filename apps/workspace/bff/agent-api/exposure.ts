@@ -26,7 +26,7 @@ const onOffice = (entry: Exposure): boolean => !entry.withheld && entry.platform
 export function rowOfferedTo(credential: Credential, entry: Exposure): boolean {
   if (!onOffice(entry)) return false
   const turn = entry.needs?.turn
-  if (credential === 'turn') return turn !== 'never' && entry.shortcut === undefined
+  if (credential === 'turn') return turn !== 'never'
   return turn !== 'only'
 }
 
@@ -61,11 +61,6 @@ export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
 export function isAppToolFor(credential: Credential, name: string): boolean {
   const entry = exposureOf(name)
   return credential === 'person' && entry?.app === true && !entry.withheld
-}
-
-export function nativeToolOf(name: string): string | undefined {
-  const native = exposureOf(name)?.shortcut
-  return native?.startsWith('native:') ? native.slice('native:'.length) : undefined
 }
 
 export function agentWritesOf(name: string): AgentWrites {

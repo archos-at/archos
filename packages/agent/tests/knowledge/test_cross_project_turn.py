@@ -148,7 +148,7 @@ class TestTheDoorsStayShut:
         cards.assert_not_called()
 
     def test_the_memory_client_names_the_bffs_refusal(self, monkeypatch) -> None:
-        monkeypatch.setattr(memory_notes, "call_tool_result", MagicMock(return_value=_CROSS_PROJECT))
+        monkeypatch.setattr(memory_notes, "ask_as_program", MagicMock(return_value=_CROSS_PROJECT))
 
         with pytest.raises(memory_notes.NoteRefused) as refused:
             memory_notes.insert_memory_item(

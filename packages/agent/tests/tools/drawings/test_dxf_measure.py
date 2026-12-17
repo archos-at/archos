@@ -7,13 +7,11 @@ from agent_testing.cadastre import bev_partial_dxf
 from agent_testing.file_service import FILE_ID
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import stand_in_file_service
-from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
 from agent.common.stored_file import DOCUMENT_FILE_PATH
-from agent.common.workspace_records import drawing_record
-from agent.common.workspace_records import records_from_messages
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge import restricted_use
 from agent.tools.drawings import register
 from agent.tools.drawings import source
@@ -118,16 +116,14 @@ async def test_a_distance_needs_two_things(store: StandIn) -> None:
     assert "Undecidable: 'distance' needs two things." in text
 
 
-def test_an_answer_is_a_record_the_answer_check_reads_and_a_refusal_is_none() -> None:
-    answer = f"File: {FILE}\nParcel 123/4 … area 800.0 m²"
-    messages = [
-        ToolMessage(content=answer, name="dxf_measure", tool_call_id="1"),
-        ToolMessage(content="'x.pdf' is no DXF.", name="dxf_measure", tool_call_id="2"),
-        ToolMessage(content=answer, name="dxf_measure", tool_call_id="3", status="error"),
-    ]
-    (record,) = records_from_messages(messages)
-    assert (record.operation, record.outcome, record.text) == ("dxf_measure", "read", answer)
-    assert drawing_record("look", answer) is None
+async def test_an_answer_is_evidence_for_the_answer_check_and_a_refusal_is_none(store: StandIn) -> None:
+    with collecting_facts() as answered:
+        text = await _run(operation="parcel", document=FILE, parcel="123/4")
+    with collecting_facts() as refused:
+        await _run(operation="overview", document="missing.dxf")
+
+    assert answered.evidence == text.strip()
+    assert refused.evidence == ""
 
 
 async def test_a_run_without_an_envelope_reads_nothing(store: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:

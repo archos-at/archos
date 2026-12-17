@@ -40,7 +40,7 @@ with the reason. The design text stays as written; this section is the delta.
 | The read-only async backend (rows, resolution, rendering) | `packages/knowledge-layer/src/knowledge_layer/estate/backend.py` (`EstateBackend`) |
 | Stored page text and the chunk rebuild | `packages/knowledge-layer/src/knowledge_layer/stored_pages.py` |
 | The tools, the `CompositeBackend`, the `/drafts/` route | `packages/agent/src/agent/tools/documents/filesystem.py`, `tools.py` |
-| Citations on `ToolMessage.artifact` | `packages/agent/src/agent/common/citation_collector.py`; read first by `extract_sources_from_tool_result` |
+| Citations on `ToolMessage.artifact` | `packages/agent/src/agent/common/tool_facts.py`; read first by `extract_sources_from_tool_result` |
 | `ToolStep.mount` | `common/wire_v2.py`, `action_rows.ToolStepCallback`; the UI's `executed-steps.ts` |
 | Config | was `filesystem: knowledge_search` on `shallow_research_agent`; since ADR-0226 the estate is the door's `files_browse` function (`configs/config_oib_openrouter.yml`) |
 
@@ -203,7 +203,7 @@ Departures, each with its reason:
    and the old name answers for one release as `files-browse` with its input carried over.
    `list_files` stays a function for the intake agent, and the code behind three of the values.
 2. **`passage-read` is a door read for our agent too**, as it is for every other: no operation is
-   held back for a tool our agent binds (`shortcut` is set on no row).
+   held back for a tool our agent binds.
 3. **Not measured:** the answer suite and the golden run on this change (no model access in the
    build container).
 

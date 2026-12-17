@@ -16,6 +16,7 @@ from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
 from agent.common.tool_declaration import ToolDeclaration
 from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_proposed
 from agent.common.turn_status import emit
 from agent.common.wire_v2 import MAX_VIEWER_PASSAGE_CHARS
 from agent.common.wire_v2 import ViewerActionBody
@@ -184,7 +185,7 @@ async def run_show_in_viewer(
         return ONCE
     emit(ViewerActionBody(value=value))
     _observe(action, outcome="proposed", page=value.args.page is not None)
-    return PROPOSED.format(what=_what(value))
+    return note_proposed(PROPOSED.format(what=_what(value)))
 
 
 def _observe(action: str, *, outcome: str, page: bool = False) -> None:

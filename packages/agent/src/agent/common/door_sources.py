@@ -131,6 +131,8 @@ def _hit(source: dict[str, Any]) -> GroundingHit:
 
 def hits_from_door_sources(records: dict[str, Any]) -> tuple[GroundingHit, ...]:
     sources = records.get(SOURCES_KEY)
+    if sources is None:
+        logger.error("A door answer that cites carries no %s in its records", SOURCES_KEY)
     hits: list[GroundingHit] = []
     for source in sources if isinstance(sources, list) else ():
         try:

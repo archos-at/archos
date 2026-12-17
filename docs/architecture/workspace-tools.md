@@ -138,10 +138,10 @@ model wrote, and `proposal_id` is left out of the shapes the model is taught
 always one the BFF returned.
 
 The `operation` kind has no creator in this tier. `workspace/cards.py` only
-shows it: it reads `structuredContent` `{ decision: 'propose', proposalId,
-summary, operation }` off the result and adds an `operation_proposal` card
+shows it: it reads the record `proposal` (`{ id, operation, summary }`) off the
+result's `_meta` and adds an `operation_proposal` card
 carrying that `proposal_id` (one card per id: a repeated call gets the same
-proposal back). Reads and refusals carry no `decision` and emit no card. The
+proposal back). Reads and refusals carry no `proposal` and emit no card. The
 model reads the server's short text only. A second creator in Python would be a
 second path to the same row, the drift ADR-0055 forbids.
 

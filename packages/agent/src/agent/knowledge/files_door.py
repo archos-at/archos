@@ -9,13 +9,10 @@ from agent.common.door_operations import FILES_BROWSE
 from agent.common.door_operations import FILES_BROWSE_VALUE
 from agent.common.door_operations import FILES_BROWSE_VALUES
 from agent.common.door_operations import FILES_LISTING_TOOL
-from agent.common.door_operations import KNOWLEDGE_SOURCE
 from agent.common.door_operations import files_browse_member
 from agent.common.door_operations import listing_arguments
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
-from agent.common.tool_declaration import Source
-from agent.knowledge.law_lookup import door as law_door
 from agent.knowledge.search_door import presenting_grounded
 from agent.tools import door_records
 
@@ -27,8 +24,6 @@ FILES_BROWSE_OPERATION = FILES_BROWSE
 PASSAGE_READ_OPERATION = "passage-read"
 
 PASSAGE_READ_TOOL = "read_passage"
-
-EVIDENCE = Source(source=KNOWLEDGE_SOURCE)
 
 
 def _how(given: Mapping[str, Any]) -> str:
@@ -72,10 +67,6 @@ def passage_row(given: Mapping[str, Any]) -> ActionRow:
     pages = str(given.get("pages") or given.get("page") or "").strip()
     target = str(given.get("document") or given.get("citation") or "").strip()
     return ActionRow("read", target=target, pages=f"Pkt. {clause}" if clause else (pages or None))
-
-
-def read_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    return law_door.with_conclusion(door_records.in_the_turns_project(schema))
 
 
 _present_found = presenting_grounded(_handle)

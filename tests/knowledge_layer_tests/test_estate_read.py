@@ -27,9 +27,9 @@ from knowledge_layer_testing.estate_read import _page_reader
 
 from agent.citations.grounding_text import printed_passages
 from agent.common import file_service
-from agent.common.citation_collector import collect_citations
 from agent.common.grounding_block import get_grounding_block
 from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_restricted_use
@@ -122,9 +122,9 @@ class TestTheBlocks:
         assert "@@ lines" not in result.text
 
     async def test_the_records_are_filed_and_collected(self) -> None:
-        with collect_citations() as collected:
+        with collecting_facts() as facts:
             result = await _backend().read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf", pages="1")
-        assert [hit.citation_key for hit in collected] == ["Brandschutzkonzept.pdf, p.1"]
+        assert [hit.citation_key for hit in facts.hits] == ["Brandschutzkonzept.pdf, p.1"]
         assert get_grounding_block(result.text) is not None
 
     async def test_a_bare_pdf_path_answers_with_the_text(self) -> None:
