@@ -63,6 +63,7 @@ export function recordOperationCalled(
     output?: Record<string, unknown>
     problemCode?: string
     looks?: Readonly<Record<string, string | number>>
+    notShown?: string
   },
 ): void {
   const { principal } = ctx
@@ -75,6 +76,7 @@ export function recordOperationCalled(
     variant,
     ...(call.problemCode ? { problemCode: call.problemCode } : {}),
     ...(call.looks ? { looks: call.looks } : {}),
+    ...(call.notShown ? { notShown: call.notShown } : {}),
     domain: call.domain,
     door: callDoorOf(ctx),
     decision: call.decision,

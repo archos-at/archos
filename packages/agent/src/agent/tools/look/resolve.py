@@ -29,7 +29,8 @@ from ..canvas.target import resolve_target
 NO_FILE = "I do not know which file this document is. Name it in `document` (the file name from the inventory)."
 NOT_FOUND = (
     "Not found: '{name}' is neither a base-corpus document nor a file of this conversation. Name it exactly as the "
-    "inventory or a hit's citation lists it, or ask which document is meant; do not guess."
+    "inventory or a hit's citation lists it, or ask which document is meant; do not guess. A project's file is "
+    "found only with that project: in its own conversation, or with its `projectId` from outside one."
 )
 
 
