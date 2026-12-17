@@ -24,6 +24,8 @@ const jose = require('jose')
 
 const workosId = (prefix, tag) => `${prefix}_${`01${tag}`.padEnd(26, '0')}`
 const ORG = { id: workosId('org', 'LOCALOFFICE'), name: 'Büro Testwerk' }
+const PLATFORM = { id: workosId('org', 'LOCALPLATFORM'), name: 'Platform' }
+const hasPlatform = process.env.LOCAL_STACK_PLATFORM_OFFICE === 'true'
 const USERS = {
   anna: { id: workosId('user', 'LOCALANNA'), email: 'anna@testwerk.example', firstName: 'Anna', lastName: 'Erste' },
   bert: { id: workosId('user', 'LOCALBERT'), email: 'bert@testwerk.example', firstName: 'Bert', lastName: 'Zweiter' },
@@ -65,8 +67,8 @@ const membership = (userId) => ({
   organization_name: ORG.name, status: 'active', role: { slug: 'admin' }, roles: [{ slug: 'admin' }],
   created_at: now(), updated_at: now(),
 })
-const organization = () => ({
-  object: 'organization', id: ORG.id, name: ORG.name, domains: [], metadata: {}, external_id: null,
+const organization = (org = ORG) => ({
+  object: 'organization', id: org.id, name: org.name, domains: [], metadata: {}, external_id: null,
   created_at: now(), updated_at: now(),
 })
 const permission = (slug) => ({
@@ -86,6 +88,7 @@ function answer(method, url, publicKey, flags) {
   const userId = url.searchParams.get('user_id')
   if (p.startsWith('/sso/jwks/')) return { keys: [publicKey] }
   if (p === '/user_management/organization_memberships') {
+    if (url.searchParams.get('organization_id') === PLATFORM.id) return list([])
     return list(userId ? [membership(userId)] : Object.values(USERS).map((u) => membership(u.id)))
   }
   if (p.startsWith('/user_management/organization_memberships/')) return membership(p.split('/').pop().slice(3))
@@ -107,7 +110,7 @@ function answer(method, url, publicKey, flags) {
     }])
   }
   if (/permissions/.test(p)) return list(RESOURCE_PERMISSIONS.map(permission))
-  if (p.startsWith('/organizations/external_id/')) return null
+  if (p.startsWith('/organizations/external_id/')) return hasPlatform ? organization(PLATFORM) : null
   if (p === '/organizations') return list([organization()])
   if (p.startsWith('/organizations/')) return organization()
   if (method !== 'GET') return written()

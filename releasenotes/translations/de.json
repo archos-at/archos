@@ -8996,6 +8996,10 @@
     "de": "Ihr eigener KI-Assistent kann eine Antwort von {productName} jetzt als Anmerkung im betreffenden Plan hinterlegen, die für alle sichtbar ist, die den Plan öffnen. Zunächst erhalten Sie einen Entwurf mit der Kernaussage der Antwort, ihren Quellen und dem Ort, den die Antwort nennt oder auf den sich die Frage bezieht. Die Anmerkung wird als Hinweis angelegt, sofern Sie sie nicht als Frage oder Mangel kennzeichnen, und kann vor dem Anlegen geändert werden."
   },
   {
+    "en": "Your own AI assistant now reads many documents in one step more reliably. Its scripts reach ARCHOS's operations without an import and without a list of them, which half of the failed scripts had missed.",
+    "de": "Ihr eigener KI-Assistent liest jetzt viele Dokumente in einem Schritt zuverlässiger. Seine Skripte greifen ohne Import und ohne Liste der ARCHOS-Operationen darauf zu – beides hatte bei der Hälfte der fehlgeschlagenen Skripte gefehlt."
+  },
+  {
     "en": "Your own AI assistant now sees English operation names and descriptions; tasks are named task and task-run, and a held upload is allowed, not released. Old names keep working for one release.",
     "de": "Ihr eigener KI-Assistent zeigt jetzt englische Operationsnamen und -beschreibungen; Aufgaben heißen task und task-run, und ein zurückgehaltener Upload ist zulässig, aber nicht freigegeben. Alte Namen funktionieren noch ein Release lang."
   },
