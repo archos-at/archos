@@ -874,7 +874,7 @@ mod index_rules {
             passages::Place::Clause { pages, heading: heading.clone() },
             passages::Place::Section { pages, order: 1, part: 0, heading: Some(heading) },
             passages::Place::CaptionedTable { pages, caption, part: 0 },
-            passages::Place::Table { page: 1, index: 0, part: None },
+            passages::Place::Table { page: 1, index: 0, part: None, home: None },
             passages::Place::Drawing { page: 4, region },
         ];
         for place in places {

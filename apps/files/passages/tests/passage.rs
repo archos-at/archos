@@ -169,6 +169,73 @@ fn a_table_without_caption_is_its_own_marked_passage() -> Fallible {
     Ok(())
 }
 
+fn sizes(top: f32) -> Block {
+    table(top, &[&["Nutzung", "Fläche"], &["Wohnen", "1.200 m²"], &["Büro", "1.600 m²"]])
+}
+
+fn loose_tables(passages: &[Passage]) -> Vec<&Passage> {
+    passages.iter().filter(|passage| matches!(passage.place, passages::Place::Table { .. })).collect()
+}
+
+#[test]
+fn a_table_without_caption_belongs_to_the_clause_it_stands_in() -> Fallible {
+    let mut pages = guideline();
+    pages.push(page(
+        2,
+        vec![text(60.0, &[("6 Größe", false), ("Die Werte der Tabelle sind einzuhalten.", false)]), sizes(120.0), text(300.0, &[("7 Wände", false)])],
+    ));
+    let passages = cut_named(&pages, Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None });
+    let order: Vec<_> = passages.iter().map(clause_of).collect();
+    assert_eq!(order.iter().rev().take(3).map(Option::as_deref).collect::<Vec<_>>(), [Some("7"), Some("6"), Some("6")]);
+    let [found] = loose_tables(&passages)[..] else { return Err("one table".into()) };
+    assert_eq!(found.text, "Richtlinie.pdf\n6 Größe\n\n| Nutzung | Fläche |\n|---|---|\n| Wohnen | 1.200 m² |\n| Büro | 1.600 m² |");
+    assert_eq!(
+        place(found)?,
+        json!({"page_label": "2", "page_end": "2", "content_type": "table", "chunking": "table", "clause_id": "6", "clause_path": "6 Größe",
+            "clause_title": "Größe", "clause_depth": 1, "table_index": 0, "table_part": 1})
+    );
+    Ok(())
+}
+
+#[test]
+fn a_table_above_the_first_clause_belongs_to_none() -> Fallible {
+    let mut pages = guideline();
+    if let Some(first) = pages.first_mut() {
+        first.blocks = [vec![text(20.0, &[("Richtlinie über den Brandschutz", false)]), sizes(40.0)], std::mem::take(&mut first.blocks)].concat();
+    }
+    let passages = cut_named(&pages, Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None });
+    let [found] = loose_tables(&passages)[..] else { return Err("one table".into()) };
+    assert!(found.text.starts_with("[TABLE from page 1]"), "{}", found.text);
+    assert_eq!(clause_of(found), None);
+    Ok(())
+}
+
+#[test]
+fn a_table_without_caption_belongs_to_the_section_it_stands_in() -> Fallible {
+    let mut pages = report();
+    if let Some(last) = pages.last_mut() {
+        last.blocks.push(sizes(300.0));
+    }
+    let passages = cut_named(&pages, Source::Office, Label::default());
+    let [found] = loose_tables(&passages)[..] else { return Err("one table".into()) };
+    assert!(found.text.starts_with("2 Brandschutz\n\n| Nutzung |"), "{}", found.text);
+    assert_eq!(clause_of(found).as_deref(), Some("2"));
+    Ok(())
+}
+
+#[test]
+fn a_word_broken_inside_a_cell_is_joined_and_a_suspended_hyphen_is_kept() -> Fallible {
+    let rows: &[&[&str]] = &[&["Bauteil", "Netto-\nGrundfläche"], &["Wände in Reihen-\nhäusern", "Rauch-\nund Wärmeabzug"], &["Decke", "1 -\n2"]];
+    let passages = cut_named(&[page(1, vec![table(100.0, rows)])], Source::Office, Label::default());
+    let found = passages.first().ok_or("table")?;
+    assert!(
+        found.text.ends_with("| Bauteil | Netto-Grundfläche |\n|---|---|\n| Wände in Reihenhäusern | Rauch- und Wärmeabzug |\n| Decke | 1 - 2 |"),
+        "{}",
+        found.text
+    );
+    Ok(())
+}
+
 #[test]
 fn a_long_table_repeats_its_header_in_numbered_parts() -> Fallible {
     let wide = "x".repeat(300);

@@ -1,6 +1,7 @@
 use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
 use super::split::Budget;
-use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
+use super::table::{self, Home, Stretch};
+use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
 
@@ -61,18 +62,20 @@ struct Section<'a> {
     lines: &'a [Line<'a>],
 }
 
-pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Vec<Draft>> {
+pub(super) fn cut(leaves: &[&Leaf<'_>]) -> Option<Cut> {
     let lines = body_lines(leaves);
     let sections = sections(&lines, headings(&lines));
     if !usable(&lines, &sections) {
         return None;
     }
     let mut drafts = Vec::new();
-    for (order, section) in sections.iter().enumerate() {
-        drafts.extend(section_drafts(section, u32::try_from(order).unwrap_or(u32::MAX)));
+    let mut stretches = Vec::new();
+    for (order, section) in (0..).zip(&sections) {
+        drafts.extend(section_drafts(section, order));
+        stretches.extend(section.lines.first().map(|line| section_stretch(line, section, order)));
     }
     drafts.extend(table::captioned(leaves, None));
-    Some(drafts)
+    Some(Cut { drafts, stretches })
 }
 
 fn furniture_key(line: &str) -> String {
@@ -305,6 +308,11 @@ fn usable(lines: &[Line<'_>], sections: &[Section<'_>]) -> bool {
         && total > 0
         && covered as f64 / total as f64 >= MIN_COVERAGE
         && headed.len() as f64 / lines.len() as f64 <= MAX_HEADING_LINE_SHARE
+}
+
+fn section_stretch(first: &Line<'_>, section: &Section<'_>, order: u32) -> Stretch {
+    let home = section.head.as_ref().map(|(_, heading)| Home { heading: heading.clone(), section: Some(order) });
+    Stretch { from: (first.page, first.block), lead: home.as_ref().map_or_else(String::new, |home| home.heading.path.clone()), home }
 }
 
 fn section_drafts(section: &Section<'_>, order: u32) -> Vec<Draft> {

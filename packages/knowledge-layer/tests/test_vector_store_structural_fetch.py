@@ -334,8 +334,8 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     file_name = "Statik.pdf"
     rows = [
         (_row("Abschnitt vier. " + "x" * 22_000, file_name, page_label="1"), 4),
-        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 5),
-        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 3),
+        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 6),
+        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 5),
         (_row("Abschnitt Anhang. " + "a" * 500, file_name, page_label="1", section_order=9), None),
     ]
     records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"], ordinal) for row, ordinal in rows]
@@ -351,5 +351,5 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     cursor = re.search(r'cursor="([^"]+)"', first).group(1)
     rest = await _read(document=file_name, cursor=cursor, conclusion="x")
 
-    assert _sections_read(first) == ["vier"]
-    assert _sections_read(rest) == ["fuenf", "Tabelle", "Anhang"]
+    assert _sections_read(first) == ["vier", "Tabelle"]
+    assert _sections_read(rest) == ["fuenf", "Anhang"]

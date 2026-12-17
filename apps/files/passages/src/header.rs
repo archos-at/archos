@@ -1,4 +1,4 @@
-use super::{Content, Heading, Place, split};
+use super::{Content, Heading, Home, Place, split};
 
 const HEADER_LIMIT: usize = split::LIMIT / 2;
 const ALWAYS_KEPT: [&str; 4] = ["file_name", "page_label", "content_type", "doc_class"];
@@ -46,7 +46,7 @@ fn lines(place: &Place, file_name: &str, doc_class: Option<&str>) -> Vec<(&'stat
             lines.extend(head(heading, [0, 1, 2]));
             lines.extend(position);
         }
-        Place::Clause { heading, .. } => {
+        Place::Clause { heading, .. } | Place::Table { home: Some(Home { heading, .. }), .. } => {
             lines.extend(position);
             lines.extend(head(heading, [0, 2, 1]));
         }
@@ -54,7 +54,7 @@ fn lines(place: &Place, file_name: &str, doc_class: Option<&str>) -> Vec<(&'stat
             lines.extend(position);
             lines.extend([("clause_id", caption.id.clone()), ("clause_title", caption.title.clone()), ("clause_path", caption.line())]);
         }
-        Place::Page { .. } | Place::OutsideClauses { .. } | Place::Section { heading: None, .. } | Place::Table { .. } | Place::Drawing { .. } => {
+        Place::Page { .. } | Place::OutsideClauses { .. } | Place::Section { heading: None, .. } | Place::Table { home: None, .. } | Place::Drawing { .. } => {
             lines.extend(position)
         }
     }
