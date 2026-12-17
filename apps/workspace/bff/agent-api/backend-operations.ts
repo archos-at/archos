@@ -460,7 +460,7 @@ function withDoorText(body: unknown): unknown {
     ...body,
     result: result.map((block) =>
       block && typeof block === 'object' && block.type === 'text' && typeof block.text === 'string'
-        ? { ...block, text: door(block.text) }
+        ? { ...block, text: doorText(block.text) }
         : block,
     ),
   }
