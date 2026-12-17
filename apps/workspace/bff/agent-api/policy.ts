@@ -9,6 +9,7 @@ import {
   renamedTo,
   variantOfRoute,
 } from './catalog'
+import { isRecord } from './json-record'
 import { type AgentDoor, agentWritesOf, isOnDoor, isRouteOfferedOnDoor } from './exposure'
 import {
   AGENT_DOMAINS,
@@ -181,8 +182,17 @@ const RENAMED_BACKEND_INPUTS: Readonly<Record<string, (given: Record<string, unk
   'files-list': filesListInput,
 }
 
+const INPUT_PARTS = ['params', 'query', 'body'] as const
+
+function laidFlat(given: Record<string, unknown>): Record<string, unknown> {
+  const parts = INPUT_PARTS.filter((part) => isRecord(given[part]))
+  const beside = Object.entries(given).filter(([key]) => !parts.some((part) => part === key))
+  return Object.assign({}, ...parts.map((part) => given[part]), Object.fromEntries(beside))
+}
+
 export function backendInputOf(name: string, given: Record<string, unknown>): Record<string, unknown> {
-  return Object.hasOwn(RENAMED_BACKEND_INPUTS, name) ? RENAMED_BACKEND_INPUTS[name](given) : given
+  const input = laidFlat(given)
+  return Object.hasOwn(RENAMED_BACKEND_INPUTS, name) ? RENAMED_BACKEND_INPUTS[name](input) : input
 }
 
 export function findVisibleBackendOperation(principal: AgentPrincipal, name: string): BackendOperation | undefined {

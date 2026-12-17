@@ -8,6 +8,7 @@ vi.mock('./catalog', async () => {
   return fakeCatalog(FAKE_OPERATIONS)
 })
 
+import { BACKEND_OPERATIONS } from './backend-operations'
 import { FAKE_OPERATIONS } from './test-operations'
 import {
   RENAMED_BACKEND_OPERATIONS,
@@ -196,6 +197,22 @@ describe('backend operations', () => {
     expect(findVisibleBackendOperation(person(), 'files-list')?.name).toBe('files-browse')
     for (const current of Object.values(RENAMED_BACKEND_OPERATIONS)) {
       expect(visibleBackendOperations(person()).map((o) => o.name)).toContain(current)
+    }
+  })
+
+  it('take their arguments in the parts every other operation has, or beside them', () => {
+    const flat = { query: 'OIB 2', shelf: 'base', excerpts: 8 }
+    expect(backendInputOf('knowledge-search', { body: flat })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', { query: flat })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', { body: { query: 'OIB 2', excerpts: 1 }, shelf: 'base', excerpts: 8 })).toEqual(flat)
+    expect(backendInputOf('knowledge-search', flat)).toEqual(flat)
+    expect(backendInputOf('files-list', { body: { folder: 'Pläne' } })).toEqual(backendInputOf('files-list', { folder: 'Pläne' }))
+  })
+
+  it('name no argument of their own that is an object called params, query or body', () => {
+    for (const op of BACKEND_OPERATIONS) {
+      const properties = (op.inputSchema.properties ?? {}) as Record<string, { type?: unknown }>
+      for (const part of ['params', 'query', 'body']) expect(properties[part]?.type ?? 'string', `${op.name}.${part}`).toBe('string')
     }
   })
 
