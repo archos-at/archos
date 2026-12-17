@@ -1,4 +1,4 @@
-use super::leaf::{Flow, Leaf, Line, chars, matches};
+use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
 use super::split::Budget;
 use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
 use lazy_regex::{Lazy, Regex, lazy_regex};
@@ -92,7 +92,10 @@ fn body_lines<'a>(leaves: &[&'a Leaf<'a>]) -> Vec<Line<'a>> {
     }
     let threshold = (FURNITURE_PAGE_SHARE * leaves.len() as f64).max(FURNITURE_MIN_PAGES as f64);
     let furniture: HashSet<&str> = seen.iter().filter(|(key, count)| **count as f64 >= threshold && !key.is_empty()).map(|(key, _)| key.as_str()).collect();
-    leaves.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture.contains(furniture_key(line.text).as_str())).copied().collect()
+    let mut lines: Vec<Line<'a>> =
+        leaves.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture.contains(furniture_key(line.text).as_str())).copied().collect();
+    mark_broken_words(&mut lines);
+    lines
 }
 
 fn body_size(lines: &[Line<'_>]) -> Option<u32> {
@@ -176,16 +179,13 @@ fn numeric(number: &str) -> Vec<u32> {
     number.split('.').map(|part| part.parse().unwrap_or(u32::MAX)).collect()
 }
 
-fn same_style(a: &Line<'_>, b: &Line<'_>) -> bool {
-    a.size == b.size && a.bold == b.bold
-}
-
 fn wrap_ok(joined: &str, span: usize) -> bool {
     span <= MAX_WRAPPED_LINES && chars(joined) <= 2 * MAX_HEADING_CHARS && joined.split_whitespace().count() <= 2 * MAX_HEADING_WORDS
 }
 
 fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
     let body = body_size(lines);
+    let style = body_style(lines);
     let mut found: Vec<Found> = Vec::new();
     let mut numbering: Vec<u32> = Vec::new();
     let mut overlong: Option<&Line<'_>> = None;
@@ -201,7 +201,7 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
             overlong = None;
             continue;
         };
-        if overlong.is_some_and(|before| number.is_empty() && same_style(before, line)) {
+        if overlong.is_some_and(|before| number.is_empty() && before.same_style(line)) {
             overlong = Some(line);
             continue;
         }
@@ -211,9 +211,9 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
             numbering = own;
         }
         let before = at.checked_sub(1).and_then(|before| lines.get(before));
-        let wraps = number.is_empty() && before.is_some_and(|before| same_style(before, line));
+        let wraps = number.is_empty() && before.is_some_and(|before| before.same_style(line));
         if let Some(last) = found.last_mut().filter(|last| wraps && at == last.at + last.span && last.number.is_empty()) {
-            let joined = format!("{} {title}", last.title);
+            let joined = wrapped_title(&last.title, &[lines.get(at - 1), Some(line)].into_iter().flatten().copied().collect::<Vec<_>>());
             if wrap_ok(&joined, last.span + 1) {
                 last.title = joined;
                 last.span += 1;
@@ -226,8 +226,11 @@ fn found_headings(lines: &[Line<'_>]) -> Vec<Found> {
         let following = lines.get(at + 1).map_or("", |next| next.text);
         if !number.is_empty() && title.is_empty() && !following.is_empty() && shape_ok(following) {
             found.push(Found { at, number, title: following.to_owned(), span: 2 });
-        } else {
+        } else if number.is_empty() {
             found.push(Found { at, number, title, span: 1 });
+        } else {
+            let span = if line.stands_out_from(style) { wrapped_span(lines.get(at..).unwrap_or_default(), |text| numbered(text).is_some()) } else { 1 };
+            found.push(Found { at, number, title: wrapped_title(&title, lines.get(at..at + span).unwrap_or_default()), span });
         }
     }
     found

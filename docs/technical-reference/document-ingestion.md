@@ -377,7 +377,13 @@ A law text is cut by its numbered clauses, an office document by its headings
 (sections), a page without either whole; a captioned table is its own passage
 under its caption, a drawing region one passage each. An explanatory note with
 five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
-named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A clause's passage holds only its own text: from
+named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A „Seite 2 von 2“ is
+no text on any page. A heading set over several lines is one title, in the clause
+and in the path of everything below it: it takes the next lines of its own block
+in its own size and weight, up to 6, when it stands out from the body text, when
+its own sub-clause follows, or when it has the block to itself; a run that ends
+like a sentence is text. A word broken at a line end is joined, and a hyphen the
+document also writes before a space („Rauch- und Wärmeabzug“) stays. A clause's passage holds only its own text: from
 a line that opens another clause (a „Zu Punkt“ heading of another Punkt, or a
 numbered heading that sorts between this clause and the next one found) to the
 next clause, the text is a passage without a clause. A passage spans at most

@@ -12,7 +12,7 @@ use std::ops::Range;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 4;
+pub const CUT_VERSION: u16 = 5;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
