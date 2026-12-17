@@ -234,6 +234,29 @@ function interpreted(
   return { works, editionId: found[0] ? (targetEdition(graph, found[0], editionFor)?.id ?? null) : null }
 }
 
+function editionCurrentOn(graph: KnowledgeGraph, workId: string, day: string): GraphEdition | null {
+  const issued = editionsOf(graph, workId).filter((edition) => editionDate(edition) !== '' && editionDate(edition) <= day)
+  return issued.reduce<GraphEdition | null>((newest, edition) => (!newest || editionDate(edition) > editionDate(newest) ? edition : newest), null)
+}
+
+function commentaryOfBoundEdition(
+  graph: KnowledgeGraph,
+  commentaryEditions: readonly GraphEdition[],
+  interpretedWorks: readonly GraphWork[],
+  context: { date: string; boundEditions: ReadonlySet<string> },
+): { commentary: GraphEdition; interprets: string } | null {
+  for (const interpretedWork of interpretedWorks) {
+    const bound = editionsOf(graph, interpretedWork.id).find((edition) => context.boundEditions.has(edition.id))
+    if (!bound) continue
+    const written = commentaryEditions.filter(
+      (commentary) => editionCurrentOn(graph, interpretedWork.id, editionDate(commentary))?.id === bound.id,
+    )
+    const commentary = newestEdition(written, context.date)
+    if (commentary) return { commentary, interprets: bound.id }
+  }
+  return null
+}
+
 function unroutedUses(
   graph: KnowledgeGraph,
   work: GraphWork,
@@ -255,6 +278,8 @@ function unroutedUses(
       (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.has(interpretedWork.id),
     )
     if (!inScope(work, context.chain, interpretsHere)) return []
+    const ofBound = commentaryOfBoundEdition(graph, editions, target.works, context)
+    if (ofBound) return [editionUse(work.id, ofBound.commentary.id, 'interpretation', [], [], ofBound.interprets)]
     const newest = newestEdition(editions, context.date)
     return newest ? [editionUse(work.id, newest.id, 'interpretation', [], [], target.editionId)] : []
   }
