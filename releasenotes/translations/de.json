@@ -8584,6 +8584,10 @@
     "de": "Wenn {productName} eine Antwort neu generierte und die neue Antwort mit ihrem Titel begann, konnte der Text darunter bis zum Neuladen der Seite kaum sichtbar sein. Jetzt wird die Antwort immer vollständig angezeigt."
   },
   {
+    "en": "Where a Bundesland binds an older edition of an OIB-Richtlinie, the Leitfaden and the Erläuterungen of that same edition now count as its interpretation. In Steiermark, Burgenland and Vorarlberg ARCHOS had marked the 2019 Leitfaden as not applicable and pointed to the 2023 one.",
+    "de": "Wenn ein Bundesland eine ältere Ausgabe einer OIB-Richtlinie verbindlich macht, gelten nun der Leitfaden und die Erläuterungen derselben Ausgabe als deren Auslegung. In der Steiermark, im Burgenland und in Vorarlberg hatte ARCHOS den Leitfaden 2019 als nicht anwendbar markiert und auf den Leitfaden 2023 verwiesen."
+  },
+  {
     "en": "Where a room's scale is in doubt, „Wie gemessen“ offers „Maßstab prüfen“, which opens the plan's own scale with Messen in hand.",
     "de": "Ist der Maßstab eines Raums unklar, bietet „Wie gemessen“ die Option „Maßstab prüfen“, die den Maßstab des Plans mit aktiviertem Messen öffnet."
   },
