@@ -353,10 +353,13 @@ made („noch nie an der Quelle geprüft“) or when the last one was („zuletz
 from an official source nobody curated says that too. The place is what a reader would write down, a point,
 a paragraph, a table, an annex, and the pages to open; a source card shows the same, and its hover lists
 each citation's page and the heading around it. „Belegt durch“ the cited project and office
-documents with theirs, and „Offen“ every call that failed, unless ARCHOS made it good by asking
-again, or found nothing:
+documents with theirs, and „Offen“ what the answer could not settle: a call that failed, broke off
+or could not search everything, and a search that found nothing:
 „Nicht beurteilbar, weil die Suche in OIB-RL 2 nach „Brandabschnitt
-Tiefgarage“ keine Fundstelle ergab.“ It is the basis of a draft, never a proof.
+Tiefgarage“ keine Fundstelle ergab.“ A failed or empty search is not open once a search of the same kind
+that worked had asked the same words and the answer cites a source from where it searched: an RIS lookup
+asked twice, once with „Brandschutz“ and once without, is one question the answer settled. A searched act
+reads as written („WBTV 2023, LGBl. 14/2024“), never as a folder path. It is the basis of a draft, never a proof.
 
 **Two turns need no graph.** A turn that looked nothing up says „Ohne Recherche
 beantwortet“ in one line, with a contradicted source beside it when there is
