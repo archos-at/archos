@@ -3,6 +3,7 @@ import type { JsonSchemaObject } from './backend-operations'
 export interface ProjectNeed {
   readonly projectOptional?: true
   readonly projectOptionalForBase?: true
+  readonly projectOptionalWithoutShelf?: true
   readonly projectOptionalWith?: string
 }
 
@@ -19,6 +20,13 @@ const OPTIONAL_PROJECT_ID_SCHEMA = {
     'Optional only with `shelf: "base"`, the shared building-law corpus, which belongs to no project.',
 } as const
 
+const SEARCH_PROJECT_ID_SCHEMA = {
+  type: 'string',
+  description:
+    'The project this call reads from, from project-list. The person must be able to chat in it. ' +
+    'Optional with `shelf: "base"` (the shared building-law corpus) and with `shelf` omitted, which reads the office shelf and the shared corpus without it.',
+} as const
+
 const PROJECT_FILES_ID_SCHEMA = {
   type: 'string',
   description:
@@ -29,6 +37,7 @@ const PROJECT_FILES_ID_SCHEMA = {
 function projectIdOf(entry: ProjectNeed): { readonly schema: object; readonly optional: boolean } {
   if (entry.projectOptional) return { schema: PROJECT_FILES_ID_SCHEMA, optional: true }
   const optional = entry.projectOptionalForBase === true || entry.projectOptionalWith !== undefined
+  if (entry.projectOptionalWithoutShelf) return { schema: SEARCH_PROJECT_ID_SCHEMA, optional }
   return { schema: optional ? OPTIONAL_PROJECT_ID_SCHEMA : PROJECT_ID_SCHEMA, optional }
 }
 

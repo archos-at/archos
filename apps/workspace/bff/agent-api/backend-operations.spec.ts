@@ -165,11 +165,15 @@ describe('the operations', () => {
 })
 
 describe('the reads a base-corpus hit leads to take the shelf word', () => {
-  it.each(['knowledge-search', 'passage-read'])('%s reads the shared corpus with shelf base and no project, and says what it needs without one', async (name) => {
+  it.each(['knowledge-search', 'passage-read'])('%s reads the shared corpus with shelf base and no project', async (name) => {
     backendAnswers(200, { tool: 'x', result: 'x' })
     const base = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2', shelf: 'base' }, session, { kind: 'external' })
     expect(base.status).not.toBe(400)
-    const none = await callBackendOperation(name, { query: 'OIB 2', document: 'OIB 2' }, session, { kind: 'external' })
+  })
+
+  it('passage-read says what it needs without a project and without a shelf', async () => {
+    backendAnswers(200, { tool: 'x', result: 'x' })
+    const none = await callBackendOperation('passage-read', { document: 'OIB 2' }, session, { kind: 'external' })
     expect(none).toMatchObject({ status: 400, ok: false })
     const said = (none.body as { error: string }).error
     expect(said).toContain('"office_shelf" for the office shelf')
@@ -204,12 +208,21 @@ describe('a backend operation named without what it requires', () => {
 })
 
 describe('callBackendOperation', () => {
-  it('searches the shared corpus without a project, and refuses any other search without one', async () => {
+  it('searches without a project when shelf is base or omitted, and names the shelves when it is a project shelf without one', async () => {
     backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
     const base = await callBackendOperation('knowledge-search', { query: 'OIB 2', shelf: 'base' }, session, { kind: 'external' })
     expect(base.status).not.toBe(400)
-    const other = await callBackendOperation('knowledge-search', { query: 'OIB 2' }, session, { kind: 'external' })
+    backendAnswers(200, { tool: 'knowledge_search', result: 'x' })
+    const every = await callBackendOperation('knowledge-search', { query: 'OIB 2' }, session, { kind: 'external' })
+    expect(every).toMatchObject({ status: 200, ok: true })
+    const other = await callBackendOperation('knowledge-search', { query: 'OIB 2', shelf: 'project' }, session, { kind: 'external' })
     expect(other).toMatchObject({ status: 400, ok: false })
+  })
+
+  it('says in its description what the omitted shelf reads, and the door does it', () => {
+    const op = BACKEND_OPERATIONS.find((entry) => entry.name === 'knowledge-search')
+    expect(op?.description).toContain('omitted, every shelf the call can reach is read')
+    expect(op?.inputSchema.required ?? []).not.toContain('projectId')
   })
 
   it('signs the person’s turn context for the project and posts it with the internal token', async () => {
