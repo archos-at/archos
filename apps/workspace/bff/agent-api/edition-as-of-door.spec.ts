@@ -3,18 +3,20 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { findOperation } from './catalog'
-import { knowledgeGet } from './catalog/knowledge-operations'
+import { baseKnowledgeTimeOperations } from './catalog/base-knowledge-time'
+import { MERGED_ROUTES } from './catalog/merged-routes'
 import { OperationInputError, validateOperationInput } from './dispatch'
-import { variantSchemaOf } from './discovery-input-schema'
+import { inputSchemaOf } from './discovery-input-schema'
 
 type Node = { description?: string; properties?: Record<string, Node> }
 
-const query = (variantSchemaOf(knowledgeGet, 'edition-as-of') as Node).properties?.query as Node
+const [editionAsOf, workList] = baseKnowledgeTimeOperations
+
+const query = (inputSchemaOf(editionAsOf) as Node).properties?.query as Node
 
 const refusalOf = (given: Record<string, string>): string => {
   try {
-    validateOperationInput(findOperation('base-knowledge-edition-as-of')!, {
+    validateOperationInput(editionAsOf, {
       query: { workId: 'work:oib-rl-2', territoryId: 'AT-6', ...given },
     })
   } catch (error) {
@@ -48,7 +50,7 @@ describe('knowledge-get view edition-as-of at the door', () => {
   })
 
   it('offers the list of works beside it', () => {
-    expect(knowledgeGet.variants.works).toBeDefined()
-    expect(findOperation('base-knowledge-work-list')?.path).toBe('/api/base-knowledge/works')
+    expect(MERGED_ROUTES['knowledge-get'].works).toBe(workList.name)
+    expect(workList.path).toBe('/api/base-knowledge/works')
   })
 })

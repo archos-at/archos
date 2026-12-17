@@ -1433,6 +1433,7 @@ export const chat: typeof en.chat = {
         lawLookup: { doing: 'Schlägt im Gesetz nach', done: 'Im Gesetz nachgeschlagen', name: 'Im Gesetz nachschlagen' },
         normsRead: { doing: 'Liest die Normen', done: 'Normen gelesen', name: 'Normen lesen' },
         citationStyle: { doing: 'Liest die Zitierweise', done: 'Zitierweise gelesen', name: 'Zitierweise lesen' },
+        worksListed: { doing: 'Listet die Werke, die das Büro liest', done: 'Werke aufgelistet', name: 'Werke auflisten' },
         editionAsOf: { doing: 'Ermittelt die anzuwendende Ausgabe', done: 'Anzuwendende Ausgabe ermittelt', name: 'Anzuwendende Ausgabe ermitteln' },
         knowledgeUpload: { doing: 'Lädt eine Norm oder Richtlinie ins Basiswissen', done: 'Ins Basiswissen hochgeladen', name: 'Ins Basiswissen hochladen' },
         knowledgeEdition: { doing: 'Lädt eine neuere Ausgabe hoch', done: 'Neuere Ausgabe hochgeladen', name: 'Neuere Ausgabe hochladen' },
