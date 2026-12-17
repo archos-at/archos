@@ -4,6 +4,7 @@ import math
 from collections import Counter
 from collections.abc import Callable
 from collections.abc import Iterable
+from itertools import islice
 from typing import Any
 
 Run = dict[str, Any]
@@ -38,6 +39,30 @@ def lookup_calls(run: Run) -> int:
     return sum(call["lookup"] for call in run["calls"])
 
 
+def rounds(run: Run) -> list[list[dict[str, Any]]]:
+    remaining = iter(run["calls"])
+    asked = [len(message["tool_calls"]) for message in run["messages"] if message.get("tool_calls")]
+    return [list(islice(remaining, count)) for count in asked]
+
+
+def round_count(run: Run) -> int:
+    return len(rounds(run))
+
+
+def only_looks_up(calls: list[dict[str, Any]]) -> bool:
+    return all(call["lookup"] for call in calls)
+
+
+def rounds_summary(runs: list[Run]) -> dict[str, float]:
+    taken = [calls for run in runs for calls in rounds(run)]
+    return {
+        "rounds": round(len(taken) / len(runs), 1),
+        "calls_per_round": round(mean(map(len, taken)), 2),
+        "rounds_with_one_call": round(mean(len(calls) == 1 for calls in taken), 3),
+        "rounds_only_lookups": round(mean(map(only_looks_up, taken)), 3),
+    }
+
+
 def summary(runs: list[Run]) -> dict[str, Any]:
     share = solved(runs) / len(runs)
     right = [run for run in runs if run["verdict"]["solved"]]
@@ -49,6 +74,7 @@ def summary(runs: list[Run]) -> dict[str, Any]:
         "share": round(share, 3),
         "margin": round(margin(share, len(runs)), 3),
         "wrong_claims": sum(run["verdict"]["wrong_claim"] for run in runs),
+        **rounds_summary(runs),
         "calls": round(mean(len(run["calls"]) for run in runs), 1),
         "calls_per_solved": round(mean(len(run["calls"]) for run in right), 1),
         "tokens": round(mean(tokens(run) for run in runs)),
@@ -76,12 +102,20 @@ def averaged(runs: list[Run], measure: Callable[[Run], float]) -> str:
 def task_row(task: str, runs: list[Run]) -> list[Any]:
     right = [run for run in runs if run["verdict"]["solved"]]
     claims = sum(run["verdict"]["wrong_claim"] for run in runs)
-    measures = [averaged(right, measure) for measure in (call_count, lookup_calls, tokens)]
+    measures = [averaged(right, measure) for measure in (round_count, call_count, lookup_calls, tokens)]
     return [task, f"{len(right)}/{len(runs)}", claims, *measures]
 
 
 def per_task(runs: list[Run]) -> str:
-    header = ["Task", "Solved", "Wrong claim", "Calls per solved", "of them lookups", "Tokens per solved"]
+    header = [
+        "Task",
+        "Solved",
+        "Wrong claim",
+        "Rounds per solved",
+        "Calls per solved",
+        "of them lookups",
+        "Tokens per solved",
+    ]
     return table(header, [task_row(task, group) for task, group in by_task(runs).items()])
 
 
