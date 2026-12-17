@@ -46,8 +46,6 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
   const inProduct = principal.credential === 'turn'
   const door = doorOfPrincipal(principal)
   const scope = SEARCH_SCOPE[door]
-  const flatTools =
-    inProduct || door !== 'office' ? '' : '; the agent read tools such as knowledge-search take their own arguments flat in `input` instead'
   const writes = inProduct
     ? 'Most writes come back "Proposed": nothing changed until the person accepts the card, so say in one sentence what is ' +
       `proposed, not that it is done. These apply at once and say what changed: ${DIRECT_DOOR_WRITES}. ` +
@@ -123,7 +121,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
       title: 'Call an operation',
       description:
         'Run one operation as the signed-in person, with that person\'s rights. `input` is { params, query, body } as ' +
-        `describe-operation shows it (params: path ids; query: the query string; body: the JSON body)${flatTools}; ` +
+        `describe-operation shows it (params: path ids; query: the query string; body: the JSON body); ` +
         'an operation with variants also takes its `act`, `view` or `kind`, and `shelf` where a variant needs one, at the top of `input`. ' +
         'Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat ' +
         `the same call. ${writes}`,

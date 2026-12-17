@@ -19,14 +19,11 @@ import {
   isRedirectBody,
 } from './dispatch'
 import { refusalResult } from './door-problem'
+import { isRecord } from './json-record'
 import { withLinks } from './links'
 import type { AgentOperation } from './operation'
 
 export const MAX_RESULT_CHARS = 40_000
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 const GENERIC_NARROWING_HINT = 'Narrow the call to page through it: pass a smaller limit or filters in input.query, or fetch one item by id.'
 
