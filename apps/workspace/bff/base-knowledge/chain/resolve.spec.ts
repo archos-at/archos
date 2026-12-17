@@ -146,10 +146,10 @@ describe('law and routes', () => {
         },
       ]),
     )
-    const leitfaden = (leaf: string) =>
+    const guideUses = (leaf: string) =>
       usesOf(resolveChain(withGuide, leaf, '2026-11-10'), 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
-    expect(leitfaden('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
-    expect(leitfaden('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
+    expect(guideUses('AT-6')).toEqual([['edition:oib-rl-2-leitfaden-2019', 'interpretation', 'edition:oib-rl-2-2019']])
+    expect(guideUses('AT-9')).toEqual([['edition:oib-rl-2-leitfaden-2023', 'interpretation', 'edition:oib-rl-2-2023']])
   })
 
   it('a norm no Land declares here guides in its newest edition only', () => {
