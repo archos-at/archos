@@ -1870,7 +1870,7 @@ version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
 A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
-`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
+`view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the law and provision in `boundBy`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
 hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
