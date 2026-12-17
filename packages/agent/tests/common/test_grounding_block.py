@@ -165,7 +165,12 @@ class TestTheRenderingDidNotMove:
         ],
     )
     def test_the_renderer_reproduces_the_producer_byte_for_byte(self, fixture_name, preamble, hits):
-        fixture = (FIXTURE_DIR / fixture_name).read_text(encoding="utf-8").replace("{productName}", PRODUCT_NAME)
+        fixture = (
+            (FIXTURE_DIR / fixture_name)
+            .read_text(encoding="utf-8")
+            .removesuffix("\n")
+            .replace("{productName}", PRODUCT_NAME)
+        )
         block = GroundingBlock(
             preamble=preamble,
             degraded_banner="",

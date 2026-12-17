@@ -28,10 +28,6 @@ def quote(text: str) -> str:
     return "\n".join(f"{QUOTE_MARK} {line}".rstrip() for line in text.splitlines()) or QUOTE_MARK
 
 
-def is_quoted(line: str) -> bool:
-    return line.startswith(QUOTE_MARK)
-
-
 def one_line(value: str) -> str:
     spaced = " ".join(value.split())
     return "".join(char for char in spaced if unicodedata.category(char) not in _HIDDEN_CATEGORIES)
@@ -47,12 +43,15 @@ def named(value: str, limit: int | None = MAX_NAME_CHARS) -> str:
 def passage_labels(text: str) -> Iterator[re.Match[str]]:
     offset = 0
     for line in text.split("\n"):
-        if not is_quoted(line):
-            if _PLACE_LINE_RE.match(line):
-                yield from _first_label(text, offset)
-            elif line.startswith((ALSO, AT)):
-                yield from (match for match in _LABEL_RE.finditer(text, offset, offset + len(line)) if match.group(1))
+        yield from _labels_of_line(text, line, offset)
         offset += len(line) + 1
+
+
+def _labels_of_line(text: str, line: str, offset: int) -> Iterator[re.Match[str]]:
+    if _PLACE_LINE_RE.match(line):
+        yield from _first_label(text, offset)
+    elif line.startswith((ALSO, AT)):
+        yield from (match for match in _LABEL_RE.finditer(text, offset, offset + len(line)) if match.group(1))
 
 
 def _first_label(text: str, offset: int) -> Iterator[re.Match[str]]:
