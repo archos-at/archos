@@ -2056,6 +2056,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, findet Review-Aufgaben jetzt in 16 Tools statt in mehr als siebzig: Versionen und Planrevisionen, Issues, zugehörige Dateien und Antworten, die Prüfrunde, Besprechung und Protokoll, BIM-Prüfungen sowie Räume auf einer PDF-Zeichnung. Wenn Sie auf Deutsch fragen, findet er diese Aufgaben häufiger. Die bisher verwendeten Tools funktionieren weiterhin."
   },
   {
+    "en": "An agent you connect to ARCHOS now gets building law, document searches and measurements as one text to read. Before, the same passages arrived a second time as raw data, which filled the agent's memory and buried the answer.",
+    "de": "Ein mit ARCHOS verbundener Agent erhält Bauordnungsrecht, Dokumentensuchen und Messungen jetzt als einen einzigen lesbaren Text. Bisher kamen dieselben Passagen ein zweites Mal als Rohdaten an, füllten den Speicher des Agenten und ließen die Antwort untergehen."
+  },
+  {
     "en": "An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools: file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or undoes it. The 22 tools it used before still work.",
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, übernimmt jetzt das Verschieben, Kopieren, Löschen und Sortieren vieler Dateien auf einmal über drei Tools: file-run-start startet den Vorgang, file-run-get verfolgt ihn und file-run-change löst Namenskonflikte, wendet eine Sortierung an oder macht sie rückgängig. Die 22 bisher verwendeten Tools funktionieren weiterhin."
   },
