@@ -591,3 +591,17 @@ def test_a_member_title_is_the_stored_one_before_any_file_name_guess():
         "OIB-Richtlinie 2.3, Ausgabe 2023"
     )
     assert _member_title("oib-rl_2.3_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 2.3, Ausgabe Mai 2023"
+
+
+class TestAHollowPassageNeverLeadsTheRankedHits:
+    async def test_a_breadcrumb_only_passage_follows_the_real_ones_and_is_still_returned(self, corpus):
+        hollow = _clause_chunk(
+            MEMBERS["2.3"], "OIB-RICHTLINIEN › MAI 2023", 1, "", 1, content="OIB-RICHTLINIEN › MAI 2023"
+        )
+        corpus(MEMBERS, ranked=[hollow, *_ranked()])
+
+        out = await _search(TOPIC_QUERY)
+
+        cited = _citations(out)
+        assert f"{MEMBERS['2.3']}, p.1" in cited
+        assert cited.index(f"{MEMBERS['2.3']}, p.1") == len(cited) - 1
