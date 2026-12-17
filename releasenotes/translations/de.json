@@ -284,6 +284,10 @@
     "de": "Ein Zitat aus einer Richtlinie oder ihren Erläuterungen nennt jetzt den Punkt, aus dessen Text zitiert wird, sowie die Seiten, auf denen der Text steht; zuvor konnte ein umfangreicher Punkt unter einem früheren Punkt oder nur mit seiner ersten Seite zitiert werden."
   },
   {
+    "en": "A cited OIB guideline or another document of the shared building-law corpus opens in the viewer at the cited page again, instead of only offering the publisher's website.",
+    "de": "Eine zitierte OIB-Richtlinie oder ein anderes Dokument aus dem gemeinsamen Baurechtskorpus wird im Viewer wieder auf der zitierten Seite geöffnet, statt lediglich auf die Website des Herausgebers zu verweisen."
+  },
+  {
     "en": "A click inside a room while measuring rooms no longer breaks the open document.",
     "de": "Ein Klick innerhalb eines Raums während der Raummessung bringt das geöffnete Dokument nicht mehr zum Absturz."
   },
