@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    In a personal chat, ARCHOS can look at the files it makes again. Before, it
+    could not check the slides of a deck there, because it was asked for a
+    project the chat does not have.

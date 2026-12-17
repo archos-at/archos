@@ -48,7 +48,6 @@ export interface BackendOperation {
   readonly projectOptional?: true
   readonly projectOptionalForBase?: true
   readonly projectOptionalWithoutShelf?: true
-  readonly projectOptionalWith?: string
   readonly shelfWord?: true
   readonly feature?: KnownFeatureFlag
   readonly statedKinds?: readonly string[]
@@ -77,7 +76,6 @@ interface Entry {
   readonly projectOptional?: true
   readonly projectOptionalForBase?: true
   readonly projectOptionalWithoutShelf?: true
-  readonly projectOptionalWith?: string
   readonly shelfWord?: true
   readonly openWorld?: boolean
   readonly feature?: KnownFeatureFlag
@@ -225,7 +223,7 @@ const ENTRIES = [
       'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
       'surroundings. `run_file` instead of `document`: the `stagedFileId` of a file a script-run returned (PDF, Word, Excel, ' +
-      'PowerPoint, PNG or JPEG), while its link lives (an hour); it needs no `projectId`. `contact_sheet: true` tiles up ' +
+      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the conversation’s own files, the office shelf and the shared building-law corpus. `contact_sheet: true` tiles up ' +
       'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
@@ -234,7 +232,7 @@ const ENTRIES = [
       'headed by its id, and in a script-run `looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
-    projectOptionalWith: 'run_file',
+    projectOptional: true,
     answersWithRecords: true,
     countsLooks: true,
   },
@@ -438,7 +436,6 @@ function build(entry: Entry): BackendOperation {
     ...(entry.projectOptional ? { projectOptional: true as const } : {}),
     ...(entry.projectOptionalForBase ? { projectOptionalForBase: true as const } : {}),
     ...(entry.projectOptionalWithoutShelf ? { projectOptionalWithoutShelf: true as const } : {}),
-    ...(entry.projectOptionalWith ? { projectOptionalWith: entry.projectOptionalWith } : {}),
     ...(entry.shelfWord ? { shelfWord: true as const } : {}),
     ...(entry.feature ? { feature: entry.feature } : {}),
     ...(entry.statedKinds ? { statedKinds: entry.statedKinds } : {}),
@@ -541,8 +538,7 @@ export async function callBackendOperation(
   }
   const baseOnly = op.projectOptionalForBase === true && args.shelf === 'base'
   const everyShelf = op.projectOptionalWithoutShelf === true && args.shelf === undefined
-  const ownFile = op.projectOptionalWith !== undefined && typeof args[op.projectOptionalWith] === 'string' && args[op.projectOptionalWith] !== ''
-  if (op.needsProject && !projectId && !op.projectOptional && !baseOnly && !everyShelf && !ownFile) {
+  if (op.needsProject && !projectId && !turn && !op.projectOptional && !baseOnly && !everyShelf) {
     return refusal(
       400,
       'project_required',

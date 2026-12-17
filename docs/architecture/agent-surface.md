@@ -851,7 +851,7 @@ checks the deck it just made, whole page or contact sheet, as our agent checks a
 look reads it through `document-get` `view: run-file` (`run-file-rendition.ts`): only the
 person it was staged for, only while its link lives (`isLiveUploadLink`), a Word, Excel or
 PowerPoint file as its PDF from the same conversion a draft's rendition uses (`officePdf`,
-`draft-rendition.ts`); a `run_file` look needs no `projectId`. A run has no conversation, so
+`draft-rendition.ts`). A run has no conversation, so
 a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`.
 `structuredContent.files` names each file (`path`, `size`, `mimeType`,
 and `resource`, `link` or `notReturned`, and `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
@@ -1336,8 +1336,11 @@ that names two different shelves is refused. `knowledge-search` and `passage-rea
 (`shelfWordOfSearch`), and `shelf: base` reads the shared building-law corpus
 without a project (`projectOptionalForBase`), so a document a base hit names can
 be opened with `passage-read`; the reader restricts its scope to the named shelf
-(`restrict_scope_to_shelf`, `read_passage/tool.py`). A read of another document
-operation that a base hit leads to (`document-look`) still needs its project. `passage-read` also takes the key in backticks in a hit's heading as `citation`
+(`restrict_scope_to_shelf`, `read_passage/tool.py`). `document-look`
+and `files-browse` need no project either (`projectOptional`): they reach what the signed context
+reaches. Inside a conversation no backend read asks for a project, because the agent
+cannot name one there: a conversation without a project reads its own files, the office
+shelf and the corpus. `passage-read` also takes the key in backticks in a hit's heading as `citation`
 (read as `document` and `page` by `ReadPassageInput`), and the door refuses a
 backend operation called without an input its schema requires, in plain words and
 before the backend is called (`missingArguments`, `backend-operations.ts`). One refusal text

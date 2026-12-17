@@ -4,7 +4,6 @@ export interface ProjectNeed {
   readonly projectOptional?: true
   readonly projectOptionalForBase?: true
   readonly projectOptionalWithoutShelf?: true
-  readonly projectOptionalWith?: string
 }
 
 const PROJECT_ID_SCHEMA = {
@@ -27,16 +26,16 @@ const SEARCH_PROJECT_ID_SCHEMA = {
     'Optional with `shelf: "base"` (the shared building-law corpus) and with `shelf` omitted, which reads the office shelf and the shared corpus without it.',
 } as const
 
-const PROJECT_FILES_ID_SCHEMA = {
+const OWN_PROJECT_ID_SCHEMA = {
   type: 'string',
   description:
-    'The project whose documents `/project/` holds, from project-list. The person must be able to chat in it. ' +
-    'Without it there is no `/project/`, and the office shelf and the shared building-law corpus are read.',
+    'The project whose documents this call reaches, from project-list. The person must be able to chat in it. ' +
+    'Without it only the conversation’s own files, the office shelf and the shared building-law corpus are reached.',
 } as const
 
 function projectIdOf(entry: ProjectNeed): { readonly schema: object; readonly optional: boolean } {
-  if (entry.projectOptional) return { schema: PROJECT_FILES_ID_SCHEMA, optional: true }
-  const optional = entry.projectOptionalForBase === true || entry.projectOptionalWith !== undefined
+  if (entry.projectOptional) return { schema: OWN_PROJECT_ID_SCHEMA, optional: true }
+  const optional = entry.projectOptionalForBase === true
   if (entry.projectOptionalWithoutShelf) return { schema: SEARCH_PROJECT_ID_SCHEMA, optional }
   return { schema: optional ? OPTIONAL_PROJECT_ID_SCHEMA : PROJECT_ID_SCHEMA, optional }
 }
