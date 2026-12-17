@@ -262,6 +262,15 @@ describe('callBackendOperation', () => {
     expect(JSON.parse(init.body as string)).toEqual({ arguments: { document: 'OIB 2' }, door_operation: 'passage-read' })
   })
 
+  it('keeps the door’s idempotencyKey from the tool, which takes no such argument and would refuse the call', async () => {
+    await callBackendOperation('law-lookup', { question: 'Gebäudehöhe Bauklasse II', jurisdiction: 'Wien', idempotencyKey: 'turn-1:call-1' }, session, {
+      kind: 'external',
+    })
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).arguments).toEqual({ question: 'Gebäudehöhe Bauklasse II', jurisdiction: 'Wien' })
+  })
+
   it('hands a search the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
     const editions = [{ editionId: 'edition:code-4-2023', label: 'Edition May 2023', bindingIn: ['North'], corpusFiles: ['code-4-2023.pdf'] }]
     knowledgeContextForTurn.mockResolvedValue({ editions })
