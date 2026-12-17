@@ -86,12 +86,9 @@ def shelves_in_scope(scope: Iterable[ScopedCollection]) -> list[str]:
 def _base_families(docs: Iterable) -> list:
     from agent.common.norm_registry import oib_families
 
-    names = [
-        getattr(doc, "file_name", "")
-        for doc in docs
-        if getattr(doc, "shelf", None) == Shelf.BASE and getattr(doc, "file_name", "")
-    ]
-    return oib_families(names)
+    return oib_families(
+        doc for doc in docs if getattr(doc, "shelf", None) == Shelf.BASE and getattr(doc, "file_name", "")
+    )
 
 
 async def _stamped_rows(collections: Iterable[ScopedCollection], fetch_one: FetchOne) -> list:

@@ -87,17 +87,13 @@ async def _corpus_families(base: Any) -> list[Any]:
         families = list(get_norm_families())
         if families:
             return families
-        rows = [
-            str(getattr(row, "file_name", "") or "")
-            for row in get_turn_documents()
-            if str(getattr(row, "shelf", "") or "") == str(Shelf.BASE)
-        ]
+        rows = [row for row in get_turn_documents() if str(getattr(row, "shelf", "") or "") == str(Shelf.BASE)]
         if rows:
             return oib_families(rows)
     except Exception:  # noqa: BLE001 — no turn bound is a valid standalone run
         logger.debug("No turn inventory for the family lookup", exc_info=True)
     documents = await _documents_in(base.collection)
-    return oib_families(str(getattr(document, "file_name", "") or "") for document in documents)
+    return oib_families(documents)
 
 
 async def _read_member(target: PassageTarget, number: str) -> FamilyMember | None:
