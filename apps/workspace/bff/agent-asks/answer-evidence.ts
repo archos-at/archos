@@ -4,7 +4,7 @@ import { citedLoci, isHttpUrl } from '@/features/chat/lib/citations/model'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
-import { CONFIDENCE_PENDING_MS } from '@/features/chat/lib/confidence-stage'
+import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
@@ -64,8 +64,8 @@ function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEviden
   const provenance = sanitizeProvenance(metadata.provenance)
   const stage = sanitizeStages(metadata.stages)?.confidence
   if (!stage) {
-    const waited = now.getTime() - new Date(message.createdAt).getTime()
-    return provenance?.confidencePending && waited < CONFIDENCE_PENDING_MS ? { confidencePending: true } : {}
+    const mayStillLand = gradeMayStillLand(new Date(message.createdAt), now.getTime())
+    return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
   }
   if (!stage.answerConfidence) return {}
   const reason = stage.confidenceCheck.findings.map((finding) => finding.reason || finding.statement).join(' ')
