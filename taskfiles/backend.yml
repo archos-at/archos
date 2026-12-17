@@ -160,6 +160,11 @@ tasks:
     cmds:
       - '{{.PY}} scripts/turn_census/suite.py {{.CLI_ARGS}}'
 
+  be:eval:door:
+    desc: 'Door benchmark — office tasks a small model solves through /api/mcp on a seeded local office: up, law, seed, bench run <label>, bench compare <a> <b>, down (NEEDS OPENROUTER_API_KEY, Docker and the built file service)'
+    cmds:
+      - scripts/turn_census/door_benchmark/office.sh {{.CLI_ARGS}}
+
   be:eval:loop:
     desc: 'Agentic-loop shape eval — rounds, locator use, checkpoint source, truncation (NEEDS a running backend with the corpus; set LOOP_EVAL_URL to its chat role)'
     cmds:
