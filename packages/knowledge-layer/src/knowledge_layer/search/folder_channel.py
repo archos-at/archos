@@ -40,7 +40,7 @@ async def folder_routes(
     if not scopes or not await asyncio.to_thread(_enabled):
         return ""
     try:
-        return await asyncio.to_thread(_routes, retriever, scopes, query_text, folder, hint.replace('"', "'"))
+        return await asyncio.to_thread(_routes, retriever, scopes, query_text, folder, hint)
     except Exception:  # noqa: BLE001 - the passages are the answer; a folder is a hint
         logger.debug("Folder channel skipped", exc_info=True)
         return ""

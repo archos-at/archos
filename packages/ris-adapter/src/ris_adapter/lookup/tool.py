@@ -60,8 +60,8 @@ submission), read only from RIS version documents of that day; a miss rather tha
 _RETURNS = """
 
 Returns:
-    str: The paragraphs read, under the law they stand in, each headed by its § and, in backticks, its \
-citation to copy verbatim. A miss says what was searched, which Bundesland was \
+    str: The paragraphs read, under the law they stand in, each headed by its §, the wording \
+in lines that start with `> `. A miss says what was searched, which Bundesland was \
 assumed and where that came from, what matched but was not read, and one concrete retry."""
 
 RIS_LOOKUP_DESCRIPTION = _ARGS + AS_OF_ARG + _RETURNS

@@ -3,11 +3,12 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
@@ -15,6 +16,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 PROJECT = "proj_1"
 OFFICE_SHELF = "archiv_1"
@@ -115,7 +118,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [passage.citation_key for passage in printed_passages(out)]
+    return cited_keys(out)
 
 
 def _project_filters(store: _Store) -> list:
@@ -144,8 +147,8 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        assert "Older Fassungen left out: Statik_Index_B.pdf" in out
-        assert "readable when it is named" in out.split("Older Fassungen left out", 1)[1].splitlines()[0]
+        assert 'Older versions left out: "Statik_Index_B.pdf"' in out
+        assert "readable when it is named" in out.split("Older versions left out", 1)[1].splitlines()[0]
 
     async def test_naming_the_file_reads_it_and_hides_nothing(self, search):
         store = search(POOLS, REPLACED)
@@ -154,7 +157,7 @@ class TestTheExclusion:
 
         assert not any("$nin" in repr(call["filters"]) for call in store.calls)
         assert "Statik_Index_B.pdf, p.1" in _cited(out)
-        assert "Older Fassungen left out" not in out
+        assert "Older versions left out" not in out
 
     async def test_naming_an_older_revision_says_which_one_is_current(self, search):
         store = search(POOLS, {PROJECT: {"Statik_Index_A.pdf": "Statik_Index_B.pdf", **REPLACED[PROJECT]}})
@@ -163,8 +166,8 @@ class TestTheExclusion:
 
         assert store.asked == [PROJECT]
         assert (
-            "Older Fassung: Statik_Index_A.pdf is replaced by Statik_Index_C.pdf (confirmed); "
-            "Statik_Index_C.pdf is current." in out
+            'Older version: "Statik_Index_A.pdf" is replaced by "Statik_Index_C.pdf" (confirmed), which is current.'
+            in out
         )
 
     async def test_naming_the_current_revision_says_nothing_about_older_ones(self, search):
@@ -172,7 +175,7 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke", file_name="Statik_Index_C.pdf")
 
-        assert "Older Fassung" not in out
+        assert "Older version" not in out
 
     async def test_the_base_corpus_is_never_asked_about_and_never_filtered(self, search):
         store = search(POOLS, REPLACED)
@@ -197,7 +200,7 @@ class TestTheExclusion:
         by_collection = {call["collection"]: call["filters"] for call in store.calls}
         assert by_collection[OFFICE_SHELF] == {"superseded": {"$ne": True}}
         assert by_collection[PROJECT] == {"superseded": {"$ne": True}}
-        assert "Altbau.pdf" in out.split("Older Fassungen left out", 1)[1].splitlines()[0]
+        assert "Altbau.pdf" in out.split("Older versions left out", 1)[1].splitlines()[0]
 
     async def test_a_folder_narrowing_and_the_exclusion_hold_together(self, search):
         store = search(POOLS, REPLACED)
@@ -214,7 +217,7 @@ class TestTheExclusion:
         out = await _ranked_search(query="Bewehrung der Decke")
 
         assert _project_filters(store) == [{"superseded": {"$ne": True}}]
-        assert "Older Fassungen left out" not in out
+        assert "Older versions left out" not in out
         assert "Statik_Index_B.pdf, p.1" in _cited(out)
 
     async def test_a_store_that_cannot_be_read_hides_nothing(self, search):
@@ -231,7 +234,7 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        line = next(line for line in out.splitlines() if "Older Fassungen left out" in line)
+        line = next(line for line in out.splitlines() if "Older versions left out" in line)
         assert "alt_00.pdf" in line and "alt_04.pdf" in line
         assert "alt_05.pdf" not in line
         assert "and 4 more" in line
@@ -242,4 +245,4 @@ class TestTheExclusion:
         out = await _ranked_search(query="Bewehrung der Decke")
 
         assert _cited(out) == []
-        assert "Older Fassungen left out: Statik_Index_B.pdf" in out
+        assert 'Older versions left out: "Statik_Index_B.pdf"' in out

@@ -18,12 +18,15 @@ from agent.citations.source_identity import document_key
 from agent.citations.source_identity import source_lane
 from agent.citations.verification import verify_citations
 from agent.citations.wire import source_entry_to_wire
+from agent.common.door_sources import door_sources
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
+from agent.common.grounding_block import get_grounding_block
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import UseRoute
 from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.common.passage_excerpts import printing_excerpts
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import SCORE_RANKED_TOP
@@ -38,6 +41,13 @@ def format_passages(passages, ingested_name, address):
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "citation_pipeline"
+
+
+@pytest.fixture(autouse=True)
+def fixture_records_of_the_turn():
+    token = begin_grounding_capture()
+    yield
+    end_grounding_capture(token)
 
 
 @pytest.fixture(autouse=True)
@@ -101,7 +111,7 @@ class Hit:
                     "authored_by": "agent",
                     "approved_by": "Maria Muster",
                     "approved_at": "2026-02-03",
-                    "producer": "piloti",
+                    "producer": "answer-writer",
                 }
             )
         return metadata
@@ -233,8 +243,8 @@ class TestProducerParserContract:
 
     def test_producer_emits_the_optional_lines_only_when_the_hit_has_them(self):
         tool_output = format_hits([self.PROJEKT, self.OIB])
-        assert tool_output.count("Dokumentart:") == 1
-        assert format_hits([Hit(file_name="lose.pdf", page=1)]).count("Collection:") == 0
+        assert tool_output.count(', path "/project/') == 1
+        assert '\ndocument "lose.pdf"\n' in format_hits([Hit(file_name="lose.pdf", page=1)])
 
 
 GOLDEN_HITS = [
@@ -401,26 +411,7 @@ class TestTheNoticeIsInsideTheBytes:
         assert [entry.citation_key for entry in block.hits] == [hit.citation_key]
 
 
-RECORD_ONLY_FIELDS = (
-    "regions",
-    "public_url",
-    "revision_index",
-    "revision_date",
-    "work_id",
-    "edition_id",
-    "collection",
-    "score",
-)
-
-
-def _stated_in_the_text(entry: SourceEntry) -> dict[str, object]:
-    fields = dataclasses.asdict(entry)
-    for name in RECORD_ONLY_FIELDS:
-        fields.pop(name)
-    return fields
-
-
-class TestTheTwoReadersAgree:
+class TestTheRecordsCarryTheSources:
     RICH_HITS = [
         Hit(
             file_name="oib-rl_2_ausgabe_mai_2023.pdf",
@@ -451,34 +442,39 @@ class TestTheTwoReadersAgree:
         ),
     ]
 
-    def read_both_ways(self, hits: list[Hit]) -> tuple[list[SourceEntry], list[SourceEntry]]:
-        from agent.common.grounding_block import begin_grounding_capture
-        from agent.common.grounding_block import end_grounding_capture
-
-        token = begin_grounding_capture()
-        try:
-            tool_output = format_hits(hits)
-            structured = extract_sources_from_tool_result("knowledge_search", tool_output)
-        finally:
-            end_grounding_capture(token)
-        return structured, extract_sources_from_tool_result("knowledge_search", tool_output)
-
-    def test_the_golden_hits_read_identically_field_by_field(self):
-        structured, parsed = self.read_both_ways(GOLDEN_HITS)
-        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
-
-    def test_a_region_rides_on_the_record_and_never_on_the_text(self):
-        structured, parsed = self.read_both_ways(GOLDEN_HITS)
-        plan = next(entry for entry in structured if entry.citation_key == "einreichplan_og.pdf, p.4")
+    def test_a_region_rides_on_the_record(self):
+        plan = next(entry for entry in roundtrip(*GOLDEN_HITS) if entry.citation_key == "einreichplan_og.pdf, p.4")
         assert [region.label for region in plan.regions] == ["Grundriss 1. OG"]
-        assert all(entry.regions == [] for entry in parsed)
 
-    def test_a_fully_stated_hit_reads_identically_field_by_field(self):
-        structured, parsed = self.read_both_ways(self.RICH_HITS)
-        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
+    def test_the_printed_text_alone_gives_no_source(self):
+        token = begin_grounding_capture()
+        tool_output = format_hits(GOLDEN_HITS)
+        end_grounding_capture(token)
+        fresh = begin_grounding_capture()
+        try:
+            assert extract_sources_from_tool_result("knowledge_search", tool_output) == []
+        finally:
+            end_grounding_capture(fresh)
+
+    @pytest.mark.parametrize("excerpts", [None, 0, 1])
+    def test_the_door_hands_over_the_recorded_sources_however_many_texts_it_prints(self, excerpts):
+        recorded = json.loads((FIXTURE_DIR / "door_sources.json").read_text(encoding="utf-8"))
+        with printing_excerpts(excerpts):
+            printed = self.door_records()
+        assert printed == recorded
+
+    def door_records(self) -> dict[str, object]:
+        address = Address(kind="§", number="63", subsection="1", territory="W", territory_source="the question")
+        texts = {
+            "golden": format_hits(GOLDEN_HITS),
+            "rich": format_hits(self.RICH_HITS),
+            "ris": format_passages(self.RIS_PASSAGES, None, address),
+        }
+        blocks = {name: get_grounding_block(text) for name, text in texts.items()}
+        return {name: door_sources(block.hits) for name, block in blocks.items() if block is not None}
 
     def test_the_structured_read_carries_the_fields_it_claims_to(self):
-        structured, _ = self.read_both_ways(self.RICH_HITS)
+        structured = roundtrip(*self.RICH_HITS)
         oib, agent_hit, lose, langer = structured
         assert (oib.clause, oib.shelf, oib.doc_class, oib.score) == ("3.5.2", "base", "oib_guideline", 0.87)
         assert (agent_hit.authored_by, agent_hit.shelf) == ("agent", "project")
@@ -486,12 +482,13 @@ class TestTheTwoReadersAgree:
         assert langer.chunk_text == "A" * _CHUNK_TRUNCATE_CHARS
 
     def test_the_score_and_the_collection_ride_on_the_record_and_never_on_the_text(self):
-        structured, parsed = self.read_both_ways([Hit(file_name="a.pdf", page=1, collection="proj_abc", score=0.8712)])
-        assert (structured[0].score, structured[0].collection) == (0.8712, "proj_abc")
-        assert (parsed[0].score, parsed[0].collection) == (None, None)
+        hit = Hit(file_name="a.pdf", page=1, collection="proj_abc", score=0.8712)
+        (entry,) = roundtrip(hit)
+        assert (entry.score, entry.collection) == (0.8712, "proj_abc")
+        assert "0.87" not in format_hits([hit]) and "proj_abc" not in format_hits([hit])
 
     def test_the_records_are_read_in_block_order(self):
-        structured, _ = self.read_both_ways(self.RICH_HITS)
+        structured = roundtrip(*self.RICH_HITS)
         assert [entry.citation_key for entry in structured] == [
             "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
             "konzept_draft.md, p.2",
@@ -521,35 +518,19 @@ class TestTheTwoReadersAgree:
         ),
     ]
 
-    def read_ris_both_ways(self) -> tuple[list[SourceEntry], list[SourceEntry]]:
-        from agent.common.grounding_block import begin_grounding_capture
-        from agent.common.grounding_block import end_grounding_capture
-
-        address = Address(kind="§", number="63", subsection="1", territory="W", territory_source="the question")
-        token = begin_grounding_capture()
-        try:
-            tool_output = format_passages(self.RIS_PASSAGES, None, address)
-            structured = extract_sources_from_tool_result("ris_lookup", tool_output)
-        finally:
-            end_grounding_capture(token)
-        return structured, extract_sources_from_tool_result("ris_lookup", tool_output)
-
-    def test_a_ris_block_reads_identically_field_by_field(self):
-        structured, parsed = self.read_ris_both_ways()
-        assert [_stated_in_the_text(entry) for entry in structured] == [_stated_in_the_text(entry) for entry in parsed]
-
-    def test_the_public_address_travels_on_the_record_and_is_printed_nowhere(self):
-        structured, parsed = self.read_ris_both_ways()
-        assert [entry.public_url for entry in structured] == [passage.url for passage in self.RIS_PASSAGES]
-        assert all(entry.url is None for entry in structured)
-        assert all(entry.public_url is None for entry in parsed)
+    def read_ris(self) -> tuple[str, list[SourceEntry]]:
         address = Address(kind="§", number="63", subsection="1", territory="W", territory_source="the question")
         text = format_passages(self.RIS_PASSAGES, None, address)
+        return text, extract_sources_from_tool_result("ris_lookup", text)
+
+    def test_the_public_address_travels_on_the_record_and_is_printed_nowhere(self):
+        text, entries = self.read_ris()
+        assert [entry.public_url for entry in entries] == [passage.url for passage in self.RIS_PASSAGES]
+        assert all(entry.url is None for entry in entries)
         assert all(passage.url not in text for passage in self.RIS_PASSAGES)
 
     def test_the_structured_read_carries_what_ris_stated(self):
-        structured, _ = self.read_ris_both_ways()
-        wien, garagen = structured
+        wien, garagen = self.read_ris()[1]
         assert (wien.clause, wien.doc_class, wien.shelf, wien.score) == ("§ 63 Abs 1", "law", "base", 1.0)
         assert (garagen.clause, garagen.doc_class, garagen.shelf) == ("§ 50", "law", "base")
         assert wien.citation_key == "Bauordnung für Wien, § 63 Abs 1"
@@ -637,23 +618,17 @@ class TestPassageBodyCannotForgeHeaderFields:
 class TestAUserDocumentsIdReachesTheWire:
     DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_the_producers_id_is_the_chips_stored_document(self, reader):
+    def test_the_producers_id_is_the_chips_stored_document(self):
         chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
         chunk.metadata["document_id"] = self.DOCUMENT_ID
-        token = begin_grounding_capture() if reader == "records" else None
-        try:
-            text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
-            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
-        finally:
-            if token is not None:
-                end_grounding_capture(token)
+        text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
+        (entry,) = extract_sources_from_tool_result("knowledge_search", text)
 
         wire = source_entry_to_wire(entry)
         assert (wire["stored_document_id"], wire["document_id"]) == (self.DOCUMENT_ID, f"doc:id:{self.DOCUMENT_ID}")
 
     def test_the_base_corpus_renders_no_document_id_line(self):
-        assert "Document-ID:" not in format_hits([TestProducerParserContract.OIB])
+        assert '\ndocument "OIB-Richtlinie 2' in format_hits([TestProducerParserContract.OIB])
 
 
 class TestAReadVersionReachesTheWire:
@@ -688,20 +663,14 @@ class TestAReadVersionReachesTheWire:
             GroundingBlock(preamble="", degraded_banner="", hits=(hit,), lanes=(), tool="read_file")
         )
 
-    def _entry(self, reader: str, version) -> SourceEntry:
-        token = begin_grounding_capture() if reader == "records" else None
-        try:
-            (entry,) = extract_sources_from_tool_result("read_file", self._read(version))
-        finally:
-            if token is not None:
-                end_grounding_capture(token)
+    def _entry(self, version) -> SourceEntry:
+        (entry,) = extract_sources_from_tool_result("read_file", self._read(version))
         return entry
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_the_wire_names_the_version_the_passage_was_read_from(self, reader):
+    def test_the_wire_names_the_version_the_passage_was_read_from(self):
         from agent.common.source_records import SourceVersion
 
-        entry = self._entry(reader, SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
+        entry = self._entry(SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
 
         assert source_entry_to_wire(entry)["version"] == {
             "id": self.VERSION_ID,
@@ -709,15 +678,14 @@ class TestAReadVersionReachesTheWire:
             "content_hash": "sha256:ab12",
         }
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_a_read_with_no_version_carries_no_version_key(self, reader):
-        assert "version" not in source_entry_to_wire(self._entry(reader, None))
+    def test_a_read_with_no_version_carries_no_version_key(self):
+        assert "version" not in source_entry_to_wire(self._entry(None))
 
     def test_the_turns_cached_registry_keeps_the_version(self):
         from agent.citations.session import _entry_from_cached
         from agent.common.source_records import SourceVersion
 
-        entry = self._entry("records", SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
+        entry = self._entry(SourceVersion(id=self.VERSION_ID, number=2, content_hash="sha256:ab12"))
         restored = _entry_from_cached(json.loads(json.dumps(dataclasses.asdict(entry), default=list)))
 
         assert (restored.version_id, restored.version_number, restored.content_hash) == (
@@ -730,8 +698,8 @@ class TestAReadVersionReachesTheWire:
         from agent.common.source_records import SourceVersion
 
         registry = SourceRegistry()
-        registry.add(self._entry("records", SourceVersion(id=self.VERSION_ID, number=2)))
-        registry.add(self._entry("records", SourceVersion(id="dddddddd-0000-4000-8000-00000000000d", number=3)))
+        registry.add(self._entry(SourceVersion(id=self.VERSION_ID, number=2)))
+        registry.add(self._entry(SourceVersion(id="dddddddd-0000-4000-8000-00000000000d", number=3)))
 
         kept = [entry for entry in registry._all if entry.citation_key == "Plan.pdf, p.2"]
         assert sorted(entry.version_number for entry in kept) == [2, 3]
@@ -741,32 +709,24 @@ class TestAnIndexedVersionReachesTheWire:
     DOCUMENT_ID = "bbbbbbbb-0000-4000-8000-00000000000b"
     CONTENT_HASH = "sha256:" + "ab" * 32
 
-    def _searched(self, reader: str, **metadata) -> SourceEntry:
+    def _searched(self, **metadata) -> SourceEntry:
         chunk = Hit(file_name="einreichplan_og.pdf", page=4, collection="proj_abc").chunk()
         chunk.metadata.update({"document_id": self.DOCUMENT_ID, "shelf": "project", **metadata})
-        token = begin_grounding_capture() if reader == "records" else None
-        try:
-            text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
-            (entry,) = extract_sources_from_tool_result("knowledge_search", text)
-        finally:
-            if token is not None:
-                end_grounding_capture(token)
+        text = format_results(SimpleNamespace(success=True, error_message=None, chunks=[chunk]), "Fluchtwege")
+        (entry,) = extract_sources_from_tool_result("knowledge_search", text)
         return entry
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_a_search_hit_names_the_version_the_indexer_read(self, reader):
-        entry = self._searched(reader, content_hash=self.CONTENT_HASH)
+    def test_a_search_hit_names_the_version_the_indexer_read(self):
+        entry = self._searched(content_hash=self.CONTENT_HASH)
 
         assert source_entry_to_wire(entry)["version"] == {"content_hash": self.CONTENT_HASH}
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_a_passage_indexed_before_versions_were_named_wires_no_version(self, reader):
-        assert "version" not in source_entry_to_wire(self._searched(reader))
+    def test_a_passage_indexed_before_versions_were_named_wires_no_version(self):
+        assert "version" not in source_entry_to_wire(self._searched())
 
-    @pytest.mark.parametrize("reader", ["records", "text"])
-    def test_a_shared_corpus_hit_wires_no_version(self, reader):
-        entry = self._searched(reader, content_hash=self.CONTENT_HASH, shelf="base")
+    def test_a_shared_corpus_hit_wires_no_version(self):
+        entry = self._searched(content_hash=self.CONTENT_HASH, shelf="base")
         assert "version" not in source_entry_to_wire(entry)
 
     def test_a_malformed_hash_is_not_a_version(self):
-        assert "version" not in source_entry_to_wire(self._searched("records", content_hash="ab12"))
+        assert "version" not in source_entry_to_wire(self._searched(content_hash="ab12"))

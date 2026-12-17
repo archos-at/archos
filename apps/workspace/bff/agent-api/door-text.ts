@@ -70,7 +70,16 @@ function ticked(name: string | ValueName): string {
   return typeof name === 'string' ? `\`${name}\`` : `\`${name.operation}\` (\`${picked(name)}\`)`
 }
 
+const QUOTED_LINE = /^>/
+
 export function withOperationNames(text: string, names: ToolNames): string {
+  return text
+    .split('\n')
+    .map((line) => (QUOTED_LINE.test(line) ? line : renamedLine(line, names)))
+    .join('\n')
+}
+
+function renamedLine(text: string, names: ToolNames): string {
   const known = (tool: string): string | ValueName | undefined => (Object.hasOwn(names, tool) ? names[tool] : undefined)
   return text
     .replace(CALLED, (match, tool: string, args: string) => {
@@ -87,91 +96,12 @@ export function withOperationNames(text: string, names: ToolNames): string {
     })
 }
 
-export const HIT_TEXT_BUDGET = 38_000
-
 export const DEFAULT_EXCERPTS = 6
 
 export const MAX_EXCERPTS = 50
-
-const PASSAGE_HEADING = /^### \[\d+\] (?:.+ · )?`.+`$/
-const DOCUMENT_HEADING = /^## /
-const OPEN_LINE = '<document_content>'
-const CLOSE_LINE = '</document_content>'
-const CUT_NOTE = '… [cut to fit the answer; read the whole passage with `passage-read` by the citation in its heading]'
-
-interface Hit {
-  readonly heading: string
-  readonly body: string
-  readonly after: string
-}
-
-function hitsOf(text: string): { head: string; hits: Hit[] } {
-  const lines = text.split('\n')
-  const starts: { at: number; open: number; close: number }[] = []
-  let documentAt: number | null = null
-  let open = -1
-  lines.forEach((line, at) => {
-    if (open !== -1) {
-      const hit = starts.at(-1)
-      if (line === CLOSE_LINE) {
-        if (hit && hit.close === -1) {
-          hit.open = open
-          hit.close = at
-        }
-        open = -1
-      }
-    } else if (line === OPEN_LINE) open = at
-    else if (DOCUMENT_HEADING.test(line)) documentAt = at
-    else if (PASSAGE_HEADING.test(line)) {
-      starts.push({ at: documentAt ?? at, open: -1, close: -1 })
-      documentAt = null
-    }
-  })
-  const between = (from: number, to: number) => lines.slice(from, to).join('\n')
-  const hits = starts
-    .filter((start) => start.close !== -1)
-    .map((start, nth, all) => ({
-      heading: between(start.at, start.open),
-      body: between(start.open + 1, start.close),
-      after: between(start.close + 1, all[nth + 1]?.at ?? lines.length),
-    }))
-  return { head: between(0, starts[0]?.at ?? lines.length), hits }
-}
-
-const shown = (hit: Hit, body: string): string => [hit.heading, OPEN_LINE, body, CLOSE_LINE, hit.after].join('\n')
-
-const headingOnly = (hit: Hit): string => `${hit.heading}\n${hit.after}`
-
-function cut(hit: Hit, share: number): string {
-  const whole = shown(hit, hit.body)
-  if (whole.length <= share) return whole
-  const room = Math.max(share - (whole.length - hit.body.length) - CUT_NOTE.length - 1, 0)
-  return shown(hit, `${hit.body.slice(0, room).trimEnd()}\n${CUT_NOTE}`)
-}
 
 export function excerptsOf(value: unknown): number {
   const asked = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
   if (typeof asked !== 'number' || !Number.isInteger(asked)) return DEFAULT_EXCERPTS
   return Math.min(Math.max(asked, 0), MAX_EXCERPTS)
-}
-
-function listedNote(from: number, to: number): string {
-  const which = from === to ? `Passage ${from} shows` : `Passages ${from} to ${to} show`
-  return (
-    `(${which} the heading only. Pass \`excerpts\` (up to ${MAX_EXCERPTS}) for more texts in one answer, ` +
-    'or read one with `passage-read` by the citation in its heading.)\n'
-  )
-}
-
-export function fittedHits(text: string, budget: number = HIT_TEXT_BUDGET, excerpts: number = MAX_EXCERPTS): string {
-  const { head, hits } = hitsOf(text)
-  if (hits.length === 0) return text
-  const listed = hits.slice(excerpts).map(headingOnly)
-  const note = listed.length > 0 ? [listedNote(excerpts + 1, hits.length)] : []
-  const kept = hits.slice(0, excerpts)
-  const joined = (bodies: readonly string[]) => [head, ...bodies, ...note, ...listed].join('\n')
-  const whole = joined(kept.map((hit) => shown(hit, hit.body)))
-  if (whole.length <= budget || kept.length === 0) return whole
-  const share = Math.floor((budget - joined([]).length) / kept.length) - 1
-  return share > 0 ? joined(kept.map((hit) => cut(hit, share))) : whole
 }

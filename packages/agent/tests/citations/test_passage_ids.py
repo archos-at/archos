@@ -177,8 +177,8 @@ def test_a_rendered_result_is_labelled_by_id_in_place_of_its_per_call_number():
 
     labelled = label_passages(text, list(zip(entries, ["S4", "S5"], strict=True)))
 
-    assert "### [1]" not in labelled
-    assert labelled.index("### [S4] Punkt 5.1 · ") < labelled.index(STAIRS) < labelled.index("### [S5] Punkt 5.2 · ")
+    assert "\n[1] " not in labelled
+    assert labelled.index("\n[S4] 5.1, p.12\n") < labelled.index(STAIRS) < labelled.index("\n[S5] 5.2, p.12\n")
 
 
 def test_a_web_result_is_labelled_before_its_record_and_anything_else_gets_a_footer():

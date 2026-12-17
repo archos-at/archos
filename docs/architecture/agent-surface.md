@@ -1539,10 +1539,13 @@ reads a refusal from either the same way. The tool result is the printed text, i
 ([what every answer looks like](#what-every-answer-looks-like)), which the agent's client does not cut again. A list route returns lean rows
 by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
 totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
-A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their passage and the rest their header
-only (clause, page, citation); the door's own argument `excerpts` (0 to 50, never sent to the tool) sets how
-many carry it, and the passages shown share 38,000 characters, each cut inside its fence (`fittedHits`, `door-text.ts`).
-Every hit keeps its citation, so nothing is withheld; a header-only hit is read with `passage-read`. Input that does
+A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their text and lists the rest by place
+(clause and page) under their document; the door's own argument `excerpts` (0 to 50) sets how many carry it. The
+door sends the number beside the tool's arguments (`askedExcerpts`, `backend-operations.ts`) and the backend prints
+([the form](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061)); the door only puts its operation names
+in place of the tools', never in a line that starts with `> `. Nothing is withheld: every hit keeps its number, place
+and record, and a hit listed by place is read with `passage-read`. Either service may deploy first: an older backend
+ignores the number, an older door prints every text. Input that does
 not fit an operation comes back with the reason and, when it is short, the input schema itself.
 
 **In.** An operation says `bodyEncoding`:
@@ -1821,7 +1824,7 @@ A read of an engine in the agent host (`callBackendOperation`) inside a turn
 always carries the turn's own envelope and decision, unchanged, so it keeps the
 conversation's shelves; one that names another project is refused (`other_project`,
 one-client step 3). Every client reads one text:
-renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
+with operation names in place of the tools' (`withDoorText`), whoever calls. An operation
 that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also files
 `sources` as records: each passage's `citation`, `title`,
 `locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a

@@ -9,6 +9,11 @@ from typing import Any
 
 from qdrant_client import models
 
+from agent.common.door_calls import KNOWLEDGE_SEARCH
+from agent.common.door_calls import door_call
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
+
 from .prefilter import FOLDER_FIELD
 from .prefilter import folder_ancestors
 from .prefilter import folder_key
@@ -191,13 +196,13 @@ _ABSTRACT_CHARS = 280
 def render_folder_hits(hits: Sequence[FolderHit], query_hint: str = "…") -> str:
     if not hits:
         return ""
-    lines = ["## Folders that match"]
+    lines = ["Folders that match:"]
     for hit in hits:
         abstract = hit.abstract if len(hit.abstract) <= _ABSTRACT_CHARS else hit.abstract[: _ABSTRACT_CHARS - 1] + "…"
         stale = " (card may be out of date)" if hit.status != "fresh" else ""
-        lines.append(f"Folder: {hit.folder_path} — {abstract or 'no abstract'}{stale}")
-    lines.append(
-        f"A folder is a pointer, not a source: list {hits[0].folder_path} or search inside it "
-        f'("{query_hint}"), and cite the documents you read there.'
-    )
+        lines.append(f"folder {named(hit.folder_path, None)}{stale}")
+        if abstract:
+            lines.append(quote(abstract))
+    search = door_call(KNOWLEDGE_SEARCH, query=query_hint, folder=hits[0].folder_path, shelf="office_shelf")
+    lines.append(f"A folder is a pointer, not a source: cite the documents in it.\nSearch in it: {search}")
     return "\n".join(lines)

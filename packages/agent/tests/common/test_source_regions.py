@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
+from agent_testing.passages import passages
 
 from agent.citations.entries import SourceEntry
 from agent.citations.extraction import extract_sources_from_tool_result
@@ -62,33 +63,19 @@ def capturing():
 def test_a_hit_with_a_region_says_where_it_sits_in_looks_own_numbers():
     rendered = render_grounding_block(_block(_hit(regions=(FLOOR_PLAN, SECTION))))
 
-    assert "Region: [0.1, 0.2, 0.4, 0.4] „Grundriss EG“\n" in rendered
-    assert "Region: [0.55, 0.2, 0.35, 0.4]\n" in rendered
-    assert rendered.index("### [1]") < rendered.index("Region:") < rendered.index("<document_content>\n")
+    assert passages(rendered)[0].place.endswith(
+        'region [0.1, 0.2, 0.4, 0.4] "Grundriss EG", region [0.55, 0.2, 0.35, 0.4]'
+    )
 
 
-def test_a_hit_without_a_region_renders_no_line():
-    assert "Region:" not in render_grounding_block(_block(_hit()))
+def test_a_hit_without_a_region_names_none():
+    assert "region" not in render_grounding_block(_block(_hit()))
 
 
 def test_at_most_three_regions_are_rendered():
     boxes = tuple(SourceRegion(box=(0.0, i / 10, 0.5, i / 10 + 0.05)) for i in range(5))
 
-    assert render_grounding_block(_block(_hit(regions=boxes))).count("Region:") == 3
-
-
-def test_a_label_with_a_line_break_stays_one_line():
-    region = SourceRegion(box=(0.1, 0.1, 0.4, 0.4), label="Schnitt\nA-A")
-
-    assert "Region: [0.1, 0.1, 0.3, 0.3] „Schnitt A-A“\n" in render_grounding_block(_block(_hit(regions=(region,))))
-
-
-def test_a_replayed_block_with_a_region_line_still_parses_its_citation():
-    rendered = render_grounding_block(_block(_hit(regions=(FLOOR_PLAN,))))
-
-    [entry] = extract_sources_from_tool_result("knowledge_search", rendered)
-
-    assert entry.citation_key == "plan.pdf, p.3"
+    assert render_grounding_block(_block(_hit(regions=boxes))).count("region [") == 3
 
 
 def test_the_record_carries_the_region_into_the_registry(capturing):

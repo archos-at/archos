@@ -8,6 +8,7 @@ from agent_testing.file_service import ORGANISATION
 from agent_testing.file_service import StandIn
 from agent_testing.file_service import page
 from agent_testing.file_service import stand_in_file_service
+from agent_testing.passages import passages
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import EstateBackend
@@ -25,7 +26,6 @@ from knowledge_layer_testing.estate_read import _backend
 from knowledge_layer_testing.estate_read import _capture  # noqa: F401 - autouse fixture
 from knowledge_layer_testing.estate_read import _page_reader
 
-from agent.citations.grounding_text import printed_passages
 from agent.common import file_service
 from agent.common.grounding_block import get_grounding_block
 from agent.common.stored_file import StoredFile
@@ -86,7 +86,7 @@ class TestPrivacy:
         finally:
             reset_restricted_use(token)
         assert after.status == "ok"
-        assert "`Vertrag.pdf, p.1`" in after.text
+        assert 'document "Vertrag.pdf"' in after.text and "\n[1] p.1\n" in after.text
 
     async def test_a_restricted_document_is_never_suggested(self) -> None:
         backend = _backend(restricted=[SECRET])
@@ -109,16 +109,14 @@ class TestTheBlocks:
             "Brandschutzkonzept.pdf, p.2",
             "Brandschutzkonzept.pdf, p.3",
         ]
-        assert "Path: /project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md" in result.text
-        assert [passage.citation_key for passage in printed_passages(result.text)] == [
-            hit.citation_key for hit in result.hits
-        ]
-        assert result.text.startswith("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md, pages 2-3 of 3. ")
+        assert 'path "/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md"' in result.text
+        assert [passage.place for passage in passages(result.text)] == ["p.2", "p.3"]
+        assert result.text.startswith("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md, pages 2-3 of 3.\n")
 
     async def test_a_body_is_the_page_verbatim_with_no_line_gutter(self) -> None:
         result = await _backend().read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="2")
         assert result.hits[0].body == PAGES[2]
-        assert "\n2.1 Rettungsweg\nDer Fluchtweg" in result.text
+        assert "\n> 2.1 Rettungsweg\n> Der Fluchtweg" in result.text
         assert "@@ lines" not in result.text
 
     async def test_the_records_are_filed_and_collected(self) -> None:

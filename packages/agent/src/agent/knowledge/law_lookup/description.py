@@ -60,8 +60,8 @@ def describe(law: LawSource) -> str:
         "text; which law binds that day is the project's legal basis (`project-get` "
         f"`view: base` with asOf). `application`: only for {_collections_line(law)}.\n"
         "Returns the provisions read, under the law they stand in, each headed by its id `[S…]`, which the answer "
-        f"cites, its {sign} and, in backticks, its citation. A miss says what was searched, which {word} "
-        "was assumed and where "
+        f"cites, and its {sign}, the wording in lines that start with `> `. A miss says what was searched, which "
+        f"{word} was assumed and where "
         "that came from, what matched but was not read, and one concrete retry."
     )
 

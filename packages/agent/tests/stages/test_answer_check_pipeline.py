@@ -331,14 +331,16 @@ def _hold_a_look(reading: str, name: str = "Grundriss_EG.pdf") -> None:
 
 def _look_place_entry(region=(0.1, 0.2, 0.3, 0.4)):
     from agent.citations.extraction import extract_sources_from_tool_result
+    from agent.common.grounding_block import capturing_grounding_blocks
     from agent.tools.look.place import place_facts
     from agent.tools.look.place import render_place
 
     resolved = SimpleNamespace(file_name="Schnitt A-A.pdf", collection="proj_1", target=None)
-    text = render_place(
-        place_facts(resolved, 2, region), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
-    )
-    [entry] = extract_sources_from_tool_result("look", text)
+    with capturing_grounding_blocks():
+        text = render_place(
+            place_facts(resolved, 2, region), "Region of the page.", "Gelesen: Gangbreite 1,10 m (dimension, high)"
+        )
+        [entry] = extract_sources_from_tool_result("look", text)
     return entry
 
 

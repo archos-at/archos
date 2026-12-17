@@ -3,6 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
 from langchain_core.messages import ToolMessage
 
@@ -127,6 +128,7 @@ def _request(name: str) -> SimpleNamespace:
     return SimpleNamespace(tool_call={"name": name, "id": f"call-{name}", "args": {}})
 
 
+@pytest.mark.usefixtures("grounding_capture")
 class TestTheSharedToolsAreLogged:
     async def test_a_search_hit_is_logged_but_does_not_count_as_read(self, read_log):
         middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")

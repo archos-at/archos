@@ -18,6 +18,7 @@ import {
   toMcpContent,
 } from './backend-operations'
 import { MAX_TEXT_BYTES } from './dispatch'
+import { DEFAULT_EXCERPTS } from './door-text'
 
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
@@ -334,27 +335,25 @@ describe('callBackendOperation', () => {
     expect(text).not.toContain('read_passage')
   })
 
-  it('keeps the door’s own excerpts argument from the tool, and shows that many passages with every heading', async () => {
-    const hit = (n: number) =>
-      `## Doc ${n}\n\n### [${n}] \`doc-${n}.pdf, p.${n}\`\n<document_content>\npassage ${n}\n</document_content>\n\n`
-    backendAnswers(200, { tool: 'knowledge_search', result: `Found 8 passages in 8 documents, best first:\n\n${Array.from({ length: 8 }, (_, i) => hit(i + 1)).join('')}` })
+  it.each([
+    [{ query: 'x', excerpts: 2 }, 2],
+    [{ query: 'x' }, DEFAULT_EXCERPTS],
+    [{ query: 'x', match: 'exact' }, undefined],
+  ])('asks the printer for the texts of %j beside the tool’s own arguments', async (input, excerpts) => {
+    const printed = '8 passages in 8 documents, best first.\n\ndocument "Doc"\n[1] 5.1, p.1\n> `read_passage` stays as written'
+    backendAnswers(200, { tool: 'knowledge_search', result: printed })
 
-    const ranked = await callBackendOperation('knowledge-search', { query: 'x', excerpts: 2 }, session, {
-      kind: 'external',
-      projectId: PROJECT,
-    })
+    const answer = await callBackendOperation('knowledge-search', input, session, { kind: 'external', projectId: PROJECT })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    const { excerpts: _door, ...own } = input as { query: string; excerpts?: number }
     expect(JSON.parse(init.body as string)).toEqual({
-      arguments: { query: 'x' },
+      arguments: own,
       door_operation: 'knowledge-search',
       knowledge_context: KNOWLEDGE_CONTEXT,
+      ...(excerpts === undefined ? {} : { excerpts }),
     })
-    const text = (ranked.body as { result: string }).result
-    expect(text).toContain('passage 2')
-    expect(text).not.toContain('passage 3')
-    for (let n = 1; n <= 8; n++) expect(text).toContain(`### [${n}] \`doc-${n}.pdf, p.${n}\``)
-    expect(text).toContain('Passages 3 to 8 show the heading only')
+    expect((answer.body as { result: string }).result).toBe(printed)
   })
 
   describe('for the in-product agent, the turn’s own signed envelope (ADR-0221)', () => {

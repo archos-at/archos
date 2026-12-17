@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from knowledge_layer.search import _trace_lanes_for_chunks
 
-from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
+from agent.common.passage_print import TRUNCATION_MARKER
+from agent.common.quoted_lines import named
 from agent.common.source_kinds import Shelf
 from agent.common.wire_v2 import TraceLane
 from ris_adapter.lookup.address import Address
@@ -34,14 +35,15 @@ def format_passages(passages: list[Passage], ingested_name: str | None, address:
 
 def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address) -> list[str]:
     documents = len({passage.url for passage in passages})
-    lines = [f"Found {len(passages)} relevant passage(s) in {documents} document(s):"]
+    found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
+    lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
     if address.federal_state:
         lines.append(federal_state_sentence(address))
     if address.unread:
         lines.append(_unread_sentence(address))
     if ingested_name:
         lines.append(
-            f'[The complete document was added to the knowledge base as "{ingested_name}" — '
+            f"[The complete document was added to the knowledge base as {named(ingested_name, None)} — "
             "read_passage reopens any other § of it.]"
         )
     return lines

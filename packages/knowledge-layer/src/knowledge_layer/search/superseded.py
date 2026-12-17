@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
 
+from agent.common.quoted_lines import named
+
 logger = logging.getLogger(__name__)
 
 
@@ -112,7 +114,7 @@ def hidden_revisions_notice(superseded: dict[str, Replaced]) -> str:
     names = sorted({name for replaced in superseded.values() for name in replaced.older_names()})
     if not names:
         return ""
-    shown = ", ".join(names[:_HIDDEN_REVISIONS_NAMED])
+    shown = ", ".join(named(name) for name in names[:_HIDDEN_REVISIONS_NAMED])
     rest = len(names) - _HIDDEN_REVISIONS_NAMED
     tail = f" and {rest} more" if rest > 0 else ""
-    return f"Older Fassungen left out: {shown}{tail}; each is readable when it is named.\n\n"
+    return f"Older versions left out: {shown}{tail}; each is readable when it is named.\n\n"

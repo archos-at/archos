@@ -282,11 +282,10 @@ class TestThroughTheTool:
         text = await _search(query="Rettungsweg", match="exact", context=0)
         assert "5 occurrence(s) in 1 file(s)" in text
         assert f"- {REPORT} (Projektwissen): 5×, p. 3, 7, 9" in text
-        snippets = text[text.index("## Lines around the matches") :]
+        snippets = text[text.index("\nLines around the matches:") :]
         assert "›" not in snippets
         assert snippets.count("> 3 Rettungswege und Aufzug") == 1
-        opened, closed = snippets.index("<document_content>\n"), snippets.index("\n</document_content>")
-        assert opened < snippets.index("> 3 Rettungswege und Aufzug") < closed < snippets.index("This is an index")
+        assert snippets.index("\n> 3 Rettungswege und Aufzug") < snippets.index("\nThis is an index")
 
     async def test_a_regex_counts_each_distinct_string_once_per_place(self, search_with):
         search_with(_Store(_as_chunks(PROTOCOL)))
