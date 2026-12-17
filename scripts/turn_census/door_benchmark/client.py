@@ -12,6 +12,7 @@ from door import Door
 
 from agent.common import residency
 from agent.common.openrouter import PLATFORM_FIXED
+from agent.common.openrouter import pinned_http_client
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = "anthropic/claude-haiku-5.5"
@@ -61,7 +62,7 @@ class Conversation:
             today=dt.date.today().isoformat(), server=self.door.server, instructions=self.door.instructions
         )
         self.messages = [{"role": "system", "content": frame}]
-        self.http = httpx.Client(timeout=180, trust_env=False)
+        self.http = pinned_http_client(timeout=180, trust_env=False)
 
     def say(self, question: str) -> str:
         self.messages.append({"role": "user", "content": question})
