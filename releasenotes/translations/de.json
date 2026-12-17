@@ -4180,6 +4180,10 @@
     "de": "In einem Projekt ohne gespeicherte Notizen antwortet Piloti bis zu einer Sekunde schneller, weil es nicht mehr darauf wartet, Ihre Frage mit nicht vorhandenen Notizen abzugleichen."
   },
   {
+    "en": "In a project, asking for a whole OIB-Richtlinie now lists the edition that binds in the project's Bundesland first in each part and marks it „gilt für dieses Projekt“. Without a project the newest edition stays first.",
+    "de": "In einem Projekt wird bei der Suche nach einer ganzen OIB-Richtlinie jetzt in jedem Abschnitt zuerst die im Bundesland des Projekts maßgebliche Ausgabe angezeigt und mit „gilt für dieses Projekt“ gekennzeichnet. Ohne Projekt bleibt die neueste Ausgabe an erster Stelle."
+  },
+  {
     "en": "In a quoted source, the note about a newer version now keeps its clock symbol beside the text instead of on a line of its own.",
     "de": "In einer zitierten Quelle wird der Hinweis auf eine neuere Version jetzt mit Uhrsymbol neben dem Text statt in einer eigenen Zeile angezeigt."
   },
