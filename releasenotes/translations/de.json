@@ -8412,6 +8412,10 @@
     "de": "Wenn Sie Piloti bitten, Ihnen Dateien zu einem Thema anzuzeigen, findet es diese jetzt über dieselbe Suche, die Sie selbst verwenden, und in der Sprache Ihrer Dokumente. Die angezeigten Dateien enthalten einen Link, der diese Suche mit allen Ergebnissen öffnet."
   },
   {
+    "en": "When you ask a building-law question in your own words, the requirement of the OIB edition that binds at your project's site now comes first, ahead of the Erläuterungen and the other edition. A requirement that other editions and notes used to crowd out of the results, such as the escape-route length of OIB-RL 2, is now found among them.",
+    "de": "Wenn Sie eine baurechtliche Frage in eigenen Worten stellen, wird die Anforderung aus der am Projektstandort verbindlichen OIB-Ausgabe nun vor den Erläuterungen und der anderen Ausgabe angezeigt. Anforderungen, die andere Ausgaben und Hinweise bisher aus den Ergebnissen verdrängt haben, etwa die Fluchtweglänge nach OIB-RL 2, werden nun ebenfalls angezeigt."
+  },
+  {
     "en": "When you ask for a whole OIB-Richtlinie, the Gliederung of every edition now lists all its Punkte, as headings only. Before, it stopped after ten Punkte per edition and left out the last ones, such as Sondergebäude and Bauführungen im Bestand.",
     "de": "Wenn Sie eine vollständige OIB-Richtlinie anfordern, führt die Gliederung jeder Ausgabe jetzt alle Punkte als reine Überschriften auf. Bisher endete sie nach zehn Punkten pro Ausgabe und ließ die letzten aus, etwa Sondergebäude und Bauführungen im Bestand."
   },
