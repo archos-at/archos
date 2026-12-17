@@ -101,8 +101,8 @@ function listSection(title: string, values: readonly unknown[]): Section {
   if (rows.length < given.length) return { lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }
   const { section, shared } = wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`)
   if (shared.length === 0 || section.lead === undefined) return section
-  const [title, ...header] = section.lead.split('\n')
-  return { ...section, lead: [`${title} All rows: ${shared.join('; ')}.`, ...header].join('\n') }
+  const [named, ...header] = section.lead.split('\n')
+  return { ...section, lead: [`${named} All rows: ${shared.join('; ')}.`, ...header].join('\n') }
 }
 
 function longText(value: unknown): string {
