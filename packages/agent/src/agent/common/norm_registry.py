@@ -506,6 +506,7 @@ class NormFamily:
     key: str
     members: tuple[str, ...]
     files: tuple[str, ...]
+    titles: tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
@@ -525,19 +526,21 @@ def _member_sort_key(member: str) -> tuple[int, ...]:
 
 
 def oib_families(documents: Iterable[object]) -> list[NormFamily]:
-    by_family: dict[str, dict[str, str]] = {}
+    by_family: dict[str, dict[str, tuple[str, str]]] = {}
     for document in documents:
         file_name = document if isinstance(document, str) else str(getattr(document, "file_name", "") or "")
-        head = str(getattr(document, "display_title", "") or "").partition(",")[0].strip()
+        stored_title = str(getattr(document, "display_title", "") or "").strip()
+        head = stored_title.partition(",")[0].strip()
         titled = head.rsplit(" ", 1)[-1] if head == NormFamily(head.rsplit(" ", 1)[-1], (), ()).label else None
         member = titled if titled and titled.replace(".", "").isdigit() else oib_family_member(file_name)
         if member is None:
             continue
-        by_family.setdefault(member.split(".")[0], {}).setdefault(member, Path(file_name).name)
+        by_family.setdefault(member.split(".")[0], {}).setdefault(member, (Path(file_name).name, stored_title))
     families: list[NormFamily] = []
     for key in sorted(by_family, key=lambda k: int(k) if k.isdigit() else 0):
         members = sorted(by_family[key], key=_member_sort_key)
-        families.append(NormFamily(key=key, members=tuple(members), files=tuple(by_family[key][m] for m in members)))
+        held = [by_family[key][m] for m in members]
+        families.append(NormFamily(key, tuple(members), tuple(f for f, _ in held), tuple(t for _, t in held)))
     return families
 
 

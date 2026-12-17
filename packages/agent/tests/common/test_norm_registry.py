@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -927,6 +928,17 @@ class TestPublishedOibFilenames:
         pack = json.loads((REPO_ROOT / "configs" / "knowledge-packs" / "at.json").read_text(encoding="utf-8"))
         corpus = {r["corpusFile"] for r in pack["records"] if r["type"] == "manifestation"}
         assert {name for name, *_ in PUBLISHED_OIB_OTHER_EDITIONS} <= corpus
+
+    def test_a_family_carries_the_stored_title_of_each_released_file(self):
+        rows = [
+            SimpleNamespace(file_name="oib-rl-2-text-80c174ce27a0.pdf", display_title="OIB-Richtlinie 2, Ausgabe 2023"),
+            SimpleNamespace(
+                file_name="oib-rl-2-3-text-b0617800e09a.pdf", display_title="OIB-Richtlinie 2.3, Ausgabe 2023"
+            ),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.members == ("2", "2.3")
+        assert family.titles == ("OIB-Richtlinie 2, Ausgabe 2023", "OIB-Richtlinie 2.3, Ausgabe 2023")
 
     def test_oib_2_family_holds_all_four_parts_under_published_names(self):
         families = nr.oib_families(name for name, *_ in PUBLISHED_OIB_2023)

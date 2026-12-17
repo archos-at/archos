@@ -282,6 +282,21 @@ def test_the_base_shelf_s_documents_are_held_works(invented_source):
     assert assess("https://vendor.example.com/media/x.pdf", "OIB-Richtlinie 2 – Brandschutz") == web_sources.KEEP
 
 
+def test_a_released_file_is_held_under_its_stored_title(invented_source):
+    set_norm_families(
+        [
+            NormFamily(
+                key="3",
+                members=("3",),
+                files=("oib-rl-3-text-80c174ce27a0.pdf",),
+                titles=("OIB-Richtlinie 3, Ausgabe 2023",),
+            )
+        ]
+    )
+    held = web_sources.held_works()
+    assert [work.designation for work in held if work.where == "knowledge_base"] == ["OIB-Richtlinie 3"]
+
+
 LIVE_MIRRORS = [
     (
         "https://gesetzefinden.at/landesrecht/landesgesetze/wgarg-2008/para-50",

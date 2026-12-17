@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from types import SimpleNamespace
 from typing import Any
 
 from .models import PassageTarget
@@ -19,6 +20,18 @@ def _work_name(title: str) -> str | None:
     return head.strip() if comma and head.strip() and _EDITION_QUALIFIER.match(edition.strip()) else None
 
 
+def _derived_names(file_name: str, stored_title: str) -> tuple[str | None, str | None]:
+    try:
+        from agent.common.norm_registry import guess_display_title
+        from agent.common.norm_registry import oib_families
+    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
+        return None, None
+    stored = SimpleNamespace(file_name=file_name, display_title=stored_title)
+    families = oib_families([stored])
+    member = families[0].members[0] if families else None
+    return guess_display_title(file_name), member
+
+
 def _document_names(document: Any) -> list[str]:
     names = [str(getattr(document, "file_name", "") or "")]
     stored = getattr(document, "display_title", None)
@@ -26,15 +39,7 @@ def _document_names(document: Any) -> list[str]:
         names.append(str(stored))
         if work := _work_name(str(stored)):
             names.append(work)
-    try:
-        from agent.common.norm_registry import guess_display_title
-        from agent.common.norm_registry import oib_family_member
-
-        derived = guess_display_title(names[0])
-        member = oib_family_member(names[0])
-    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
-        derived = None
-        member = None
+    derived, member = _derived_names(names[0], str(stored or ""))
     if derived:
         names.append(derived)
         head = derived.split(",", 1)[0].strip()
