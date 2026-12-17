@@ -47,6 +47,7 @@ import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
   MAX_RESULT_CHARS,
+  RECORDS_META_KEY,
   MAX_SEARCH_QUERY_LENGTH,
   SENSITIVE_MATCH_NOTE,
   callOperationTool,
@@ -90,6 +91,10 @@ interface Structured extends Record<string, unknown> {
   total: number
   next: string
   inputSchema: unknown
+}
+
+function recordsIn(result: { _meta?: Record<string, unknown> }): Record<string, unknown> | undefined {
+  return result._meta?.[RECORDS_META_KEY] as Record<string, unknown> | undefined
 }
 
 function structured(result: { structuredContent?: unknown }): Structured {
@@ -562,7 +567,8 @@ describe('call-operation', () => {
 
   it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
     const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
-    expect(law.answer).toMatch(/structuredContent \{ result, sources \}/)
+    expect(law.answer).toMatch(/no structuredContent/)
+    expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
     expect(law.description).not.toMatch(/versionDate, url/)
     expect(law.description).toMatch(/versionDate when the source states/)
   })
@@ -660,7 +666,8 @@ describe('the Python agent’s read tools', () => {
       { projectId: PROJECT, kind: 'external', traceparent: expect.stringMatching(TRACEPARENT) },
     )
     expect(callOperation).not.toHaveBeenCalled()
-    expect(result.structuredContent).toEqual({ result: 'a passage', sources: [] })
+    expect(recordsIn(result)).toEqual({ sources: [] })
+    expect(result.structuredContent).toBeUndefined()
     expect(text(result)).toBe('a passage')
     expect(recordOperationCalled).toHaveBeenCalledWith(
       expect.anything(),
@@ -699,7 +706,7 @@ describe('the Python agent’s read tools', () => {
     }
     const ANSWER = 'Found 1 relevant passage(s) in 1 document(s):\n--- Result 1 ---\nCitation: § 63 BO für Wien'
 
-    it('answers one text and its sources in structuredContent, alike for a person’s token and a turn', async () => {
+    it('answers one text to read and files its sources out of the model’s sight, alike for a person’s token and a turn', async () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'law_lookup', result: ANSWER, sources: [SOURCE] } })
       const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
       const agent: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
@@ -710,7 +717,8 @@ describe('the Python agent’s read tools', () => {
 
       expect(asPerson.isError).toBeFalsy()
       expect(text(asPerson)).toBe(ANSWER)
-      expect(asPerson.structuredContent).toEqual({ result: ANSWER, sources: [SOURCE] })
+      expect(asPerson.structuredContent).toBeUndefined()
+      expect(recordsIn(asPerson)).toEqual({ sources: [SOURCE] })
       expect(asTurn).toEqual(asPerson)
     })
 
@@ -721,7 +729,7 @@ describe('the Python agent’s read tools', () => {
       const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
 
       expect(text(result)).toMatch(/Truncated/)
-      expect(result.structuredContent).toEqual({ sources: [SOURCE] })
+      expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
     })
 
     it('answers a miss with its text and no sources', async () => {
@@ -729,7 +737,7 @@ describe('the Python agent’s read tools', () => {
 
       const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
 
-      expect(result.structuredContent).toEqual({ result: 'No RIS passage answered.', sources: [] })
+      expect(recordsIn(result)).toEqual({ sources: [] })
     })
 
     it('is found by a turn as by a person, since our agent runs it through the door like every agent', async () => {
@@ -753,16 +761,27 @@ describe('the Python agent’s read tools', () => {
       expect(vi.mocked(callBackendOperation).mock.calls.map((call) => call[3].licensedText)).toEqual([true, undefined, undefined])
     })
 
-    it('answers its hits as sources with the records of the search, alike for a token and a turn', async () => {
+    it('files its hits as records for every client, and how the search ran only for a signed turn', async () => {
       const source = { citation: 'OIB 2 3.5', title: 'OIB-Richtlinie 2', text: 'Fluchtwege …' }
       const spans = [{ name: 'retrieve.knowledge_search', input: { query: 'x' }, output: { picks: 1 } }]
-      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'hit', sources: [source], spans } })
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'hit', sources: [source], spans, collections: ['s_office'] } })
 
       const asPerson = await callOperationTool(ctx(person), input)
       const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
 
-      expect(asPerson.structuredContent).toEqual({ result: 'hit', sources: [source], spans })
-      expect(asTurn).toEqual(asPerson)
+      expect(asTurn.content).toEqual(asPerson.content)
+      expect(recordsIn(asPerson)).toEqual({ sources: [source] })
+      expect(recordsIn(asTurn)).toEqual({ sources: [source], spans, collections: ['s_office'] })
+    })
+
+    it('resolves a script’s call to the text and its passages, without how the search ran', async () => {
+      const source = { citation: 'OIB 2 3.5', title: 'OIB-Richtlinie 2', text: 'Fluchtwege …' }
+      const body = { result: 'hit', sources: [source], spans: [{ name: 'retrieve.knowledge_search' }], collections: ['s_office'] }
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body })
+
+      const inScript = await callOperationTool({ ...ctx(person), codeRun: true }, input)
+
+      expect(inScript.structuredContent).toEqual({ result: 'hit', sources: [source] })
     })
 
     it('hands an outside agent’s base search its passages as source records, even when the text is cut', async () => {
@@ -783,7 +802,7 @@ describe('the Python agent’s read tools', () => {
       })
 
       expect(answer.isError).toBeFalsy()
-      expect((answer.structuredContent as { sources: unknown[] }).sources).toEqual([source])
+      expect(recordsIn(answer)?.sources).toEqual([source])
     })
   })
 
@@ -834,7 +853,7 @@ describe('the Python agent’s read tools', () => {
 
       const answer = await callOperationTool(ctx(person), { name: 'document-look', input: { projectId: PROJECT, document: 'EG.pdf' } })
 
-      expect(answer.structuredContent).toEqual({ result: 'page', looks: [look] })
+      expect(recordsIn(answer)).toEqual({ looks: [look] })
     })
 
     it('sends no look budget with a read that shows no page', async () => {
@@ -892,14 +911,15 @@ describe('the Python agent’s read tools', () => {
     }
     const ANSWER = 'Read 1 passage(s) of OIB-Richtlinie 3, in reading order:\nCitation: OIB-RL-3.pdf, p.12'
 
-    it('answers one text and its passages as sources in structuredContent', async () => {
+    it('answers one text to read and files its passages as sources', async () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'read_passage', result: ANSWER, sources: [SOURCE] } })
 
       const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB-Richtlinie 3', clause: '11.2' } })
 
       expect(result.isError).toBeFalsy()
       expect(text(result)).toBe(ANSWER)
-      expect(result.structuredContent).toEqual({ result: ANSWER, sources: [SOURCE] })
+      expect(result.structuredContent).toBeUndefined()
+      expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
     })
 
     it('answers a refusal with its text and no sources', async () => {
@@ -908,7 +928,7 @@ describe('the Python agent’s read tools', () => {
 
       const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB 3' } })
 
-      expect(result.structuredContent).toEqual({ result: refusal, sources: [] })
+      expect(recordsIn(result)).toEqual({ sources: [] })
     })
   })
 
@@ -930,8 +950,10 @@ describe('the Python agent’s read tools', () => {
       const asTurn = await callOperationTool(ctx({ ...inProduct, projectId: PROJECT, signedTurn }), input)
 
       expect(text(asPerson)).toBe('gemessen: 2.47 m')
-      expect(asPerson.structuredContent).toEqual({ result: 'gemessen: 2.47 m', ...RECORDS })
-      expect(asTurn).toEqual(asPerson)
+      const { collections, ...shared } = RECORDS
+      expect(asTurn.content).toEqual(asPerson.content)
+      expect(recordsIn(asPerson)).toEqual(shared)
+      expect(recordsIn(asTurn)).toEqual({ ...shared, collections })
     })
 
     it('keep an image block and carry the records beside it', async () => {
@@ -947,7 +969,7 @@ describe('the Python agent’s read tools', () => {
         { type: 'text', text: 'Plan EG' },
         { type: 'image', mimeType: 'image/png', data: 'iVBOR' },
       ])
-      expect(answer.structuredContent).toEqual({ result: 'Plan EG', reads: RECORDS.reads })
+      expect(recordsIn(answer)).toEqual({ reads: RECORDS.reads })
     })
 
     it('are found by a turn, since our agent runs them through the door like every agent (drawing-measure waits on its feature flag)', async () => {

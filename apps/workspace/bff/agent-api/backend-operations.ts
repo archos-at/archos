@@ -159,7 +159,7 @@ const ENTRIES = [
       'also answers to the work’s name alone, and a name that two works share is refused with each candidate). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
       'Returns passages in document order, each with its ' +
-      'source, citation key (quote it verbatim), document type, clause and page; `structuredContent.sources` holds the same ' +
+      'source, citation key (quote it verbatim), document type, clause and page; in a script-run `sources` holds the same ' +
       'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
       'call knowledge-search. Pass a hit’s `Citation:` line as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
@@ -203,7 +203,7 @@ const ENTRIES = [
       'a table’s caption); without either the first page and the outline. One citable passage per page, up to about 6k ' +
       'tokens a call; `offset` and `limit` page a text file by lines. A path may end in `@v3` or `@<version id>` for that ' +
       'version. A read or a `content` grep answers each passage with a Citation to quote verbatim, and ' +
-      '`structuredContent.sources` holds the same passages as records (citation, title, locus, page, version read). It matches ' +
+      'In a script-run `sources` holds the same passages as records (citation, title, locus, page, version read). It matches ' +
       'words, not meaning: a question worded differently from the documents is knowledge-search’s, and a document named ' +
       'without its path is passage-read’s. Copy paths exactly as a listing printed them.',
     needsProject: true,
@@ -231,7 +231,7 @@ const ENTRIES = [
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
       'at one to three regions. Looks are counted for the call’s turn (for a person’s own client, per 5 minutes): at most 12, ' +
       'at most 4 of them whole pages and 3 contact sheets; every answer says how many are left. A look at a document is ' +
-      'headed by its id, and `structuredContent.looks` holds each look (document, page, region, the reading). Returns an ' +
+      'headed by its id, and in a script-run `looks` holds each look (document, page, region, the reading). Returns an ' +
       'image content block, or a sentence saying why it could not.',
     needsProject: true,
     projectOptionalWith: 'run_file',
@@ -268,7 +268,7 @@ const ENTRIES = [
       '(„vermutlich …“, for a person to confirm); quote that line. `decidable: false` is no error: report the gap in the export ' +
       'and pass on `missing.remedy` verbatim. A computed value that contradicts a declared one is a contradiction: give both. ' +
       'Quote numbers as returned, without rounding, converting or summing a declared quantity from its parts, and pass only ' +
-      'GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. `structuredContent` holds the ' +
+      'GlobalIds a call returned; never read a measurement off a plan from `view` or `draw`. A script-run also gets the ' +
       'evidence: `measurements` (each value with provenance, tolerance, method and the elements it was read from), `reads` ' +
       '(the model read), `read` (the outcome) and `data` (the engine’s whole answer as JSON). `briefing`, `find_elements` and ' +
       '`element` are instant; the first geometric call on a model takes seconds, later ones milliseconds.',
@@ -301,7 +301,7 @@ const ENTRIES = [
       'verdict, an uncalibrated one no number. `snap: false` takes points as given. To keep a measurement, place it with ' +
       'annotation-create (shape `line`, `path` or `polygon`) on the points answered. No number and undecidable are answers: ' +
       'report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with ' +
-      'its interval and provenance. `structuredContent.read` holds the document, the page and the measured shape (points, ' +
+      'its interval and provenance. In a script-run `read` holds the document, the page and the measured shape (points, ' +
       'value, unit, basis, scale); `counts` the places a count found, as regions of the page.',
     needsProject: true,
     answersWithRecords: true,
@@ -326,7 +326,7 @@ const ENTRIES = [
       '`building_layers` names the layers of building outlines in a DXF that is not a cadastral map. Name parcels as the ' +
       'drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not legally binding: quote each answer’s accuracy ' +
       'note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. ' +
-      'Quote every number as returned, never recomputed, rounded or converted. `structuredContent.reads` names the file and ' +
+      'Quote every number as returned, never recomputed, rounded or converted. In a script-run `reads` names the file and ' +
       'what was measured; `read.status` is `error` for an undecidable answer.',
     needsProject: true,
     answersWithRecords: true,
@@ -352,7 +352,7 @@ const ENTRIES = [
       'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
       'database’s collection id, which a miss names when it is the retry. ' +
       'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
-      'the provision’s text; `structuredContent.sources` holds the same passages as records (citation, title, locus, ' +
+      'the provision’s text; in a script-run `sources` holds the same passages as records (citation, title, locus, ' +
       'url, and versionDate when the source states the version’s day). A miss says what was searched, which state was assumed and from where, what matched but was ' +
       'not read, and one concrete retry: make that retry once, not a variation of the same call.',
     needsProject: false,

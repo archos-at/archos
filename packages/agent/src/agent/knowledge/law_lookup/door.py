@@ -48,7 +48,7 @@ def law_row(call_input: dict[str, Any]) -> ActionRow:
 async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict[str, Any]) -> str:
     if result.is_error:
         return result.text
-    hits = hits_from_door_sources(result.structured)
+    hits = hits_from_door_sources(result.records)
     observed[HITS_KEY] = len(hits)
     if hits:
         adopt_grounding_block(

@@ -35,6 +35,7 @@ from agent.tools.execute.tool_data import keep_tool_data
 from agent.tools.look.counts import HELD
 from agent.tools.look.counts import RINGED
 from agent.tools.workspace import register
+from agent.tools.workspace.client import RECORDS_META_KEY
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -63,8 +64,8 @@ COUNTED = {
 }
 
 
-def _answer(content: list[dict[str, Any]], structured: dict[str, Any], *, error: bool = False) -> str:
-    result: dict[str, Any] = {"content": content, "structuredContent": structured}
+def _answer(content: list[dict[str, Any]], records: dict[str, Any], *, error: bool = False) -> str:
+    result: dict[str, Any] = {"content": content, "_meta": {RECORDS_META_KEY: records}}
     if error:
         result["isError"] = True
     return json.dumps({"jsonrpc": "2.0", "id": 1, "result": result})

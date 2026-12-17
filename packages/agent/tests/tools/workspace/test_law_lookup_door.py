@@ -21,6 +21,7 @@ from agent.common.source_records import SourceRevision
 from agent.common.tool_calls import call_corpus
 from agent.tools.workspace import client
 from agent.tools.workspace import register
+from agent.tools.workspace.client import RECORDS_META_KEY
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -65,7 +66,7 @@ def _answer(text: str, sources: list[dict[str, Any]]) -> str:
             "id": 1,
             "result": {
                 "content": [{"type": "text", "text": text}],
-                "structuredContent": {"result": text, "sources": sources},
+                "_meta": {RECORDS_META_KEY: {"sources": sources}},
             },
         }
     )

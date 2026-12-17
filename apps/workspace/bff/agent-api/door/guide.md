@@ -33,7 +33,7 @@ Quote what these return, with its place. The office relies on a citation being r
 
 ## How ids flow
 
-`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Lists are pages: pass `limit`, and the previous page's `cursor`, where a list takes them. A result's value is its `structuredContent`: the operation's JSON object, or `{ result }` for a list or a text, and a script receives exactly that. A project, document, task run or conversation in a result carries `url`, the page in {productName} where the person opens it: give them that link.
+`project-list` gives the project id every project operation takes: in the path where an operation names one project, as `projectId` where a list spans projects. Each description says which operation its ids come from. Lists are pages: pass `limit`, and the previous page's `cursor`, where a list takes them. A result that is data has it as `structuredContent`: the operation's JSON object, or `{ result }` for a list. A result to read is text alone. A script receives the data, or `{ result }` with the passages and records behind the text. A project, document, task run or conversation in a result carries `url`, the page in {productName} where the person opens it: give them that link.
 
 ## Writing
 

@@ -7,7 +7,7 @@ import { layerSchema, resolveField } from './layered-schema'
 import { featureValueResult, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import type { BackendOperation } from './backend-operations'
-import { failure, RECORD_KEYS, success } from './discovery-results'
+import { failure, RECORD_KEYS, SOURCES_KEY, success } from './discovery-results'
 import {
   type AgentOperation,
   CODE_MODE_LINE,
@@ -56,20 +56,16 @@ const FILE_ANSWER =
 
 const IMAGE_ANSWER = 'An image the operation returns is an image block in content only.'
 
+const SCRIPT_TEXT = 'A script-run call resolves to { result'
+
 function backendAnswer(op: BackendOperation): string {
-  if (op.answersWithSources)
-    return (
-      'Text: the text block, and structuredContent { result, sources }: result holds the same text, sources the ' +
-      'passages it cites as records (a record carries only the fields the source states). ' +
-      IMAGE_ANSWER
-    )
-  if (op.answersWithRecords)
-    return (
-      `Text: the text block, and structuredContent { result, ${RECORD_KEYS.join(', ')} }: result holds the same text, ` +
-      'the other keys the records the operation read (only those it has). ' +
-      IMAGE_ANSWER
-    )
-  return `Text: the text block, and structuredContent { result } holding the same text. ${IMAGE_ANSWER}`
+  const keys = [...(op.answersWithSources ? [SOURCES_KEY] : []), ...(op.answersWithRecords ? RECORD_KEYS : [])]
+  const script =
+    keys.length === 0
+      ? `${SCRIPT_TEXT} }, the same text.`
+      : `${SCRIPT_TEXT}, ${keys.join(', ')} }: result is the same text, uncut, and the other keys are what the operation read ` +
+        `as records (only those it has)${op.answersWithSources ? '; sources are the passages, in the order the text numbers them' : ''}.`
+  return `Text to read, in the text block; no structuredContent. ${script} ${IMAGE_ANSWER}`
 }
 
 function answerOf(routes: readonly AgentOperation[]): string {

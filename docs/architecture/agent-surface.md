@@ -826,8 +826,8 @@ the office door whenever `CODE_RUNNER_URL` is set. The module runs in
 the same runner and calls the operations it names in `operations` through
 `callOperationTool`, so each call is the call `call-operation` makes: the person's
 rights, the exposure config, the read gate. A call resolves to the result's
-`structuredContent`, the same value `call-operation` answers: the operation's JSON
-object, or `{ result }` for a list, a text or any other value. The 40,000-character
+`structuredContent`: the operation's JSON object, `{ result }` for a list or any other
+value, or `{ result }` with its records for a text answer. The 40,000-character
 text cap does not cut it (the call is marked `via: 'script'`, a property of the call,
 not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
 confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
@@ -1054,6 +1054,15 @@ already loaded, so a person has nothing to pick. `view: list` is the
 management list and leaves them out too, since they cannot be switched. Any
 member may read; the routes are gated on the skills feature.
 
+### Records of a text answer
+
+A client shows its model `structuredContent` in place of the text when a result has
+both, so an answer made to be read carries only its text. The records behind it are in
+the result's `_meta` under `workspace/records` (`RECORDS_META_KEY`,
+`discovery-results.ts`), alike for every client: the passages in the order the text
+numbers them, and what the read did. They are never cut at the text cap. Our agent's
+client turns them into citations and its activity row (`client.py`, `door_records.py`).
+
 ### Output schemas and icons
 
 `search-operations`, `describe-operation` and `report-missing-operation` declare
@@ -1066,8 +1075,9 @@ is stated once, in `describe-operation`'s `answer` (`discovery-describe.ts`):
 a text or any other value (`structuredOf`, `discovery-results.ts`), and the text
 block is the same JSON, so a model that reads the text and a script that reads
 `structuredContent` see one shape. A text answer (the agent read tools) is the text
-itself, with `{ result }` holding it; a file is a resource item without
-`structuredContent`. The next step is an optional zod `output` on the operations
+itself and has no `structuredContent`, because clients show the model that in place of the
+text; its records are in `_meta` ([below](#records-of-a-text-answer)). A file is a resource
+item without `structuredContent`. The next step is an optional zod `output` on the operations
 agents chain most (`project-list` first), surfaced as `outputSchema` in
 `describe-operation`. `success()` drops `structuredContent` when the
 text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
@@ -1779,13 +1789,13 @@ always carries the turn's own envelope and decision, unchanged, so it keeps the
 conversation's shelves; one that names another project is refused (`other_project`,
 one-client step 3). Every client reads one text:
 renamed to operation names and fitted (`withDoorText`), whoever calls. An operation
-that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also returns
-`structuredContent` `{ result, sources }`: each passage's `citation`, `title`,
+that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also files
+`sources` as records: each passage's `citation`, `title`,
 `locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
 whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; past the
-40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names the shape per operation: `{ result, sources }` for these, `{ result }` for a text only.
+40,000-character cap the text is cut and `sources` stays. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
 A question of which edition of a guideline binds in a state is answered by `law-lookup` first from the base
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`), and by
@@ -1794,12 +1804,13 @@ The state in the question is read from the source record's `territory`: its `cho
 abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
 Our agent's client turns
 those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
-that answers with records (`answersWithRecords`, today the measuring reads) returns
-`structuredContent` with what the read did, whoever calls: `reads` (the files or model
+that answers with records (`answersWithRecords`) files
+what the read did, whoever calls: `reads` (the files or model
 read), `measurements` (each value with provenance, tolerance, method and elements),
 `read` (its outcome, the document, page and measured shape), `counts` (the places a
-count found), `data` (the engine's whole answer as JSON) and `collections` (the
-collections read, so a restricted folder's read is accounted to the turn). The backend
+count found) and `data` (the engine's whole answer as JSON). A signed turn also gets
+`collections` (the collections read, so a restricted folder's read is accounted to the
+turn) and `spans` (how the search ran, for its trace). The backend
 endpoint records them while the engine runs (`agent/tools/door_records.py`); our
 agent's client replays them into the turn: the activity row, the sources step, the
 measurement sources, the count rings and the data `execute` reads. A look (`document-look`, `countsLooks`) is counted by the door for the call's
@@ -1807,7 +1818,7 @@ turn: the BFF keeps the looks spent (`look-budget.ts`) under the turn's answer
 message on a turn credential, or under the person's client per 5 minutes on a token,
 sends them with the call, and keeps what the endpoint answers; the endpoint runs
 the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
-answer says how many are left. Each look is in `structuredContent.looks`, which our
+answer says how many are left. Each look is in the records' `looks`, which our
 client turns back into the look card. An image the engine
 answers with stays an `image` block, and our agent's client hands it to the model
 (`ToolResult.images`, `client.py`). A licensed passage's text (ADR-0164) reaches only a call whose exposure row

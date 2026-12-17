@@ -97,7 +97,7 @@ export async function runBackendOperation(
     })
     if (op.countsLooks && result.ok) await keepLooksSpent(principal, looksAt, result.body)
     record(result.status, observes ? observedLawLookup(input, result) : undefined, saidOf(op, result))
-    return fromBackendResult(op, result, ctx.codeRun === true)
+    return fromBackendResult(op, result, { codeRun: ctx.codeRun === true, signedTurn: turn !== undefined })
   } catch (error) {
     console.error('[mcp] backend operation failed', op.name, error)
     record(500, undefined, { problemCode: 'INTERNAL_ERROR' })

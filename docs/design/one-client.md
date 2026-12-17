@@ -206,19 +206,18 @@ six with their passage, the rest by header, `excerpts` for more), whoever calls
 (row 27). Our agent still keeps a catalog operation's `structuredContent` past the
 text cap (`presented`, row 16).
 
-The shape of a result is one for every client: `structuredContent` is the
-operation's JSON object or `{ result }`, the text block is the same JSON, and a
-`script-run` call receives `structuredContent` (`structuredOf`, `discovery-results.ts`).
+The shape of a result is one for every client. An operation that answers JSON has the
+object, or `{ result }`, as `structuredContent` and the same JSON as text. An operation
+that answers text has only the text: its records are in `_meta` under
+`workspace/records` ([agent-surface.md](../architecture/agent-surface.md#records-of-a-text-answer)).
+A `script-run` call receives both in its value.
 
-Structured sources ride in `structuredContent`. An operation marked
-`answersWithSources` (`law-lookup` and `passage-read`) answers `{ result, sources }`: each
-passage's `citation`, `title`, `locus`, `page`, `versionDate`, `url`, `documentId`,
-`workId`, `editionId`, the version read (`versionId` and `versionNumber`, or
-`contentHash`), `collection`, `shelf` and its quotable `text`
-(`packages/agent/src/agent/common/door_sources.py`, built by the backend endpoint
-from the engine's own grounding block). Past the 40,000-character cap the text is
-cut and `sources` stays, so a client still cites what it cannot read whole. The
-`answer` property is dropped.
+Each source in the records is a passage's `citation`, `title`, `locus`, `page`,
+`versionDate`, `url`, `documentId`, `workId`, `editionId`, the version read (`versionId`
+and `versionNumber`, or `contentHash`), `collection`, `shelf` and its quotable `text`
+(`packages/agent/src/agent/common/door_sources.py`, built by the backend endpoint from
+the engine's own grounding block). Past the 40,000-character cap the text is cut and the
+records stay.
 
 ## Code mode
 
@@ -294,8 +293,8 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    shared with the engines). What the native tools wrote into the turn while
    they ran (the files read, the measurement sources, the activity row's outcome,
    document, page and measured shape, a count's rings, the result `execute` reads,
-   the collections read) the backend endpoint now records and answers in
-   `structuredContent` for every client (`agent/tools/door_records.py`), and our
+   the collections read) the backend endpoint now records and answers as
+   records for every client (`agent/tools/door_records.py`), and our
    client replays it. The descriptions carry what the native descriptions taught:
    the operations, provenance, `decidable: false`, the scale states, quoting
    numbers as returned. Our client leaves `projectId` out of the schema: the door
@@ -317,7 +316,7 @@ for `script-run` and `execute` alike: `execute` sends what is left in
    person's token's client per hour, since the door keeps no MCP session), sends them
    to the endpoint, which runs the look on them and answers what is spent, and keeps
    that (`look-budget.ts`, `internal_tools.py`). Every answer says how many looks are
-   left. The endpoint records each look for the card (`structuredContent.looks`), and
+   left. The endpoint records each look for the card (the records' `looks`), and
    our client holds it and counts a region look for the turn
    (`door_records.py`, `cards.show_look`). `contact_sheet` is now an argument for every
    client: it tiles the drafts of the call's conversation, and a call in none has
@@ -399,8 +398,8 @@ Each is measured before the step that causes it.
   proposes, a person's token runs. A client may only narrow it. No client chooses
   `propose` until the open parts of [Confirmation](#confirmation-what-is-fixed-and-what-is-open)
   are fixed.
-- **Shaped text or raw?** One text for everyone, with structured sources
-  (passage id, locus) in `structuredContent`. The `answer` property is dropped.
+- **Shaped text or raw?** One text for everyone, with its sources as
+  records in `_meta`. The `answer` property is dropped.
 
 ## What the code says against the draft
 
