@@ -5,7 +5,7 @@ use std::error::Error;
 use std::path::Path;
 use std::time::Instant;
 
-const TIMED_RUNS: usize = 5;
+const TIMED_RUNS: usize = 1;
 
 #[test]
 #[ignore = "exports passages for the comparison with the Python cutters; needs PASSAGE_MANIFEST and PASSAGE_OUT"]

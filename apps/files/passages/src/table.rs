@@ -1,5 +1,5 @@
-use super::leaf::{Leaf, chars};
-use super::{Caption, Draft, MAX_PASSAGE_PAGES, Pages, Place};
+use super::leaf::{Leaf, LooseTable, chars};
+use super::{Caption, Draft, Heading, MAX_PASSAGE_PAGES, Pages, Place};
 use std::ops::Range;
 
 const MAX_PART_CHARS: usize = 1600;
@@ -11,6 +11,19 @@ pub(super) struct Fragment {
     pub(super) rows: Vec<Vec<String>>,
     pub(super) page: u32,
     pub(super) continuation: bool,
+}
+
+#[derive(Debug)]
+pub(super) struct Stretch {
+    pub(super) from: (u32, usize),
+    pub(super) lead: String,
+    pub(super) home: Option<Home>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    pub heading: Heading,
+    pub section: Option<u32>,
 }
 
 #[derive(Debug)]
@@ -143,20 +156,27 @@ pub(super) fn captioned(leaves: &[&Leaf<'_>], title: Option<&str>) -> Vec<Draft>
     drafts
 }
 
-pub(super) fn loose(leaf: &Leaf<'_>) -> Vec<Draft> {
+fn stands_in<'s>(found: &LooseTable<'_>, stretches: &'s [Stretch]) -> Option<&'s Stretch> {
+    let above = stretches.iter().filter(|stretch| stretch.from < (found.page, found.blocks_above));
+    above.max_by_key(|stretch| stretch.from).filter(|stretch| stretch.home.is_some())
+}
+
+pub(super) fn loose(leaf: &Leaf<'_>, stretches: &[Stretch]) -> Vec<Draft> {
     let mut drafts = Vec::new();
     for found in &leaf.loose {
         let rows = filled_rows(&found.table.rows, "\\|");
-        let marker = format!("[TABLE from page {}]", found.page);
+        let stretch = stands_in(found, stretches);
+        let home = stretch.and_then(|stretch| stretch.home.clone());
+        let marker = stretch.map_or_else(|| format!("[TABLE from page {}]", found.page), |stretch| stretch.lead.clone());
         if rows.len() < 2 {
-            let place = Place::Table { page: found.page, index: found.index, part: None };
+            let place = Place::Table { page: found.page, index: found.index, part: None, home };
             drafts.push(Draft::new(format!("{marker}\n\n{}", found.table.markdown()), place));
             continue;
         }
         let parts = parts(&rows, 1, MAX_PART_CHARS);
         let count = parts.len();
         for (part, markdown) in parts.into_iter().enumerate() {
-            let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)) };
+            let place = Place::Table { page: found.page, index: found.index, part: Some(part_number(part)), home: home.clone() };
             drafts.push(Draft::new(format!("{marker}{}\n\n{markdown}", part_suffix(part, count)), place));
         }
     }

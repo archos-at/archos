@@ -1,5 +1,6 @@
 use super::leaf::{Flow, Leaf, Line, Style, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
-use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
+use super::table::{self, Home, Stretch};
+use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
 use std::collections::{HashMap, HashSet};
 
@@ -69,7 +70,7 @@ pub(super) fn is_guideline(file_name: &str) -> bool {
     matches(&GUIDELINE_NAME, file_name)
 }
 
-pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
+pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
     let (contents, body): (Vec<&Leaf<'_>>, Vec<&Leaf<'_>>) = leaves.iter().partition(|leaf| is_contents(leaf));
     let furniture = |line: &&Line<'_>| [&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| matches(pattern, line.text));
     let repeated = repeated_margins(&body);
@@ -94,7 +95,9 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     }
     let title = document_title(leaves, file_name);
     let mut drafts = Vec::new();
+    let mut stretches = Vec::new();
     for run in std::iter::once(&preamble).chain(&strays).chain([&postamble]) {
+        stretches.extend(run.first().map(|line| Stretch { from: (line.page, line.block), lead: String::new(), home: None }));
         for group in run.chunk_by(|a, b| a.page == b.page) {
             let page = group.first().map_or(0, |line| line.page);
             drafts.push(Draft::new(Flow::of(group).text, Place::OutsideClauses { page }));
@@ -108,11 +111,16 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
         let pages = Pages { first: segment.lines.first().map_or(0, |line| line.page), last: segment.lines.last().map_or(0, |line| line.page) };
         let depth = u32::try_from(segment.number.len()).unwrap_or(u32::MAX);
         let heading = Heading { id: segment.id.to_owned(), ids: segment.ids.clone(), title: segment.title.clone(), path, depth };
+        stretches.extend(segment.lines.first().map(|line| Stretch {
+            from: (line.page, line.block),
+            lead: [title.as_str(), heading.path.as_str()].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n"),
+            home: Some(Home { heading: heading.clone(), section: None }),
+        }));
         let flow = Flow::of(&segment.lines);
         drafts.push(Draft::flowing(&lead, &flow, 0..flow.text.len(), Place::Clause { pages, heading }));
     }
     drafts.extend(table::captioned(leaves, Some(&title)));
-    Some(drafts)
+    Some(Cut { drafts, stretches })
 }
 
 fn margin_key(text: &str) -> String {
