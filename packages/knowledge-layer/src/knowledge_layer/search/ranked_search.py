@@ -11,6 +11,7 @@ from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
 
+from .chunk_noise import drawings_after_text
 from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
@@ -148,7 +149,7 @@ class RankedSearch:
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
-        merged = merged.model_copy(update={"chunks": hollow_last(reranked)})
+        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked))})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         coverage = await search_results.coverage_gap(

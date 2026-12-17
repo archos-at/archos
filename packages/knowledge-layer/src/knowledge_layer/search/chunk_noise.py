@@ -92,6 +92,25 @@ def is_hollow_chunk(chunk) -> bool:
     return clause and "\n\n" not in text and len(lines) <= _MAX_LEAD_LINES and _BREADCRUMB_MARK in lines[-1]
 
 
+_DRAWING_CONTENT_TYPE = "drawing"
+_DRAWING_MARGIN = 0.05
+
+
+def drawings_after_text(chunks) -> list:
+    ordered = list(chunks)
+    keys = []
+    for at, chunk in enumerate(ordered):
+        outranking = [
+            index
+            for index in range(at + 1, len(ordered))
+            if _content_type(ordered[index]) != _DRAWING_CONTENT_TYPE
+            and ordered[index].score >= chunk.score - _DRAWING_MARGIN
+        ]
+        behind = _content_type(chunk) == _DRAWING_CONTENT_TYPE and bool(outranking)
+        keys.append((outranking[-1], 1, at) if behind else (at, 0, at))
+    return [chunk for _, chunk in sorted(zip(keys, ordered, strict=True), key=lambda pair: pair[0])]
+
+
 def hollow_last(chunks) -> list:
     chunks = list(chunks)
     full = [chunk for chunk in chunks if not is_hollow_chunk(chunk)]
