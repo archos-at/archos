@@ -54,7 +54,7 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
     payload: dict[str, Any] = {
         "number": number,
         "document_id": document_key(entry),
-        "stored_document_id": entry.document_id,
+        "stored_document_id": entry.document_id if entry_shelf(entry) != Shelf.BASE else None,
         "content": content,
         "title": entry.title or file_name,
         "citation_key": entry.citation_key,

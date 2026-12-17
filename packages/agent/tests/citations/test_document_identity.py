@@ -183,6 +183,29 @@ def test_the_base_corpus_keeps_its_name_identity_and_names_no_stored_document():
     assert "stored_document_id" not in chip
 
 
+def test_a_corpus_hit_with_its_corpus_id_still_names_no_stored_document():
+    base = SimpleNamespace(
+        file_name="oib-rl-2-2023-text-80c174ce27a0.pdf",
+        page_number=4,
+        content="Brandabschnitte.",
+        content_type=SimpleNamespace(value="text"),
+        score=0.9,
+        metadata={
+            "collection": "base_corpus",
+            "shelf": "base",
+            "doc_class": "oib_guideline",
+            "document_id": "4fa70c30-4935-5918-a250-cc9005c212cc",
+        },
+    )
+    registry = SourceRegistry()
+    for entry in extract_sources_from_tool_result("knowledge_search", _search_text(base)):
+        registry.add(entry)
+
+    (chip,) = [source_entry_to_wire(entry) for entry in registry.all_sources()]
+    assert chip["file_name"] == "oib-rl-2-2023-text-80c174ce27a0.pdf"
+    assert "stored_document_id" not in chip
+
+
 class TestTwoCallsEachFindingOneOfTwoDocumentsOfOneName:
     def _two_calls(self) -> SourceRegistry:
         registry = SourceRegistry()
