@@ -67,7 +67,7 @@ const contextAt = (territoryId: string, graph = GRAPH) =>
   resolveKnowledgeContext({
     homeCountry: 'XS',
     entitled: new Set(['XS']),
-    sites: [{ territoryId, certainty: 'verified' }],
+    sites: [{ territoryId, certainty: 'verified', basis: 'project' }],
     graph,
     truncated: false,
     date: '2026-12-14',
@@ -135,7 +135,7 @@ describe('a country with hundreds of listed standards', () => {
     const context = resolveKnowledgeContext({
       homeCountry: 'XS',
       entitled: new Set(['XS']),
-      sites: [{ territoryId: 'XS-1', certainty: 'verified' }],
+      sites: [{ territoryId: 'XS-1', certainty: 'verified', basis: 'project' }],
       graph,
       truncated: false,
       date: '2026-12-14',

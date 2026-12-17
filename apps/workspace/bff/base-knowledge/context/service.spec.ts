@@ -212,7 +212,7 @@ describe('a filed project’s context resolves on its filing day (country-as-dat
 
 describe('where each edition binds, on every turn that reads a country’s law', () => {
   const rl6 = (context: Awaited<ReturnType<typeof knowledgeContextForTurn>>) =>
-    Object.fromEntries((context.editions ?? []).filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.label, edition.bindingIn]))
+    Object.fromEntries((context.editions ?? []).filter((edition) => edition.editionId.startsWith('edition:oib-rl-6-')).map((edition) => [edition.label, edition.bindings.map((binding) => binding.territory)]))
 
   beforeEach(() => {
     vi.clearAllMocks()

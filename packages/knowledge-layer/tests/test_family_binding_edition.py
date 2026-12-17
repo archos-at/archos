@@ -4,9 +4,7 @@ import pytest
 from knowledge_layer.read_passage.family import FamilyMember
 from knowledge_layer.read_passage.family import FamilyOverview
 from knowledge_layer.read_passage.family import binding_first
-from knowledge_layer.search import BINDING_MARK
 from knowledge_layer.search import binds_here
-from knowledge_layer.search.binding_edition import marked
 
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
@@ -31,7 +29,7 @@ def _site(binding_file: str, gate: str = "core") -> None:
         via="territory",
         corpus_files=(binding_file,),
     )
-    set_turn_knowledge_context(KnowledgeContext(gate=gate, uses=(use,)))
+    set_turn_knowledge_context(KnowledgeContext(gate=gate, uses=(use,), site_basis="project", site_places=("Graz",)))
 
 
 def _member(number: str, file_name: str, title: str) -> FamilyMember:
@@ -57,7 +55,7 @@ def test_without_a_project_the_newest_edition_stays_first():
     ordered = binding_first(_members())
 
     assert [m.title for m in ordered] == ["OIB 2 2023", "OIB 2 2019", "OIB 2.1 2023", "OIB 2.1 2019"]
-    assert "gilt für dieses Projekt" not in FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
+    assert "edition that binds" not in FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
 
 
 def test_the_edition_binding_at_the_site_comes_first_in_its_part():
@@ -72,18 +70,10 @@ def test_the_edition_binding_at_the_site_comes_first_in_its_part():
 
     assert [m.title for m in ordered] == ["OIB 2 2019", "OIB 2 2023", "OIB 2.1 2023"]
     preamble = FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
-    assert f'marked "{BINDING_MARK}": OIB 2 2019.' in preamble
+    assert "The edition that binds in Graz (this project's site) is listed first in each part: OIB 2 2019." in preamble
 
 
-def test_a_hit_of_the_binding_edition_is_marked_and_another_is_not():
-    _site(NEW)
-
-    assert marked("Ausgabe Mai 2023", None, NEW) == f"{BINDING_MARK}; Ausgabe Mai 2023"
-    assert marked(None, None, NEW) == BINDING_MARK
-    assert marked("Ausgabe April 2019", None, OLD) == "Ausgabe April 2019"
-
-
-def test_a_gate_that_may_not_bind_marks_nothing():
+def test_a_gate_that_may_not_bind_names_no_binding_edition():
     _site(NEW, gate="site_unknown")
 
-    assert marked("note", None, NEW) == "note"
+    assert binds_here(None, NEW) is False

@@ -6,6 +6,8 @@ from typing import Any
 
 from agent.common.action_outcome import ActionOutcome
 
+from .designation import designated
+from .designation import held_works
 from .models import PassageTarget
 from .models import ReadPassageInput
 from .ranges import _locus_label
@@ -29,6 +31,8 @@ def _suggestion_names(wanted: str, documents: list[Any], *, limit: int = _MAX_DI
     folded = (wanted or "").strip().casefold()
     if not folded:
         return []
+    if near := designated(held_works(documents, _document_names), wanted).near:
+        return sorted(str(getattr(document, "display_title", None) or document.file_name) for document in near)[:limit]
     with_folder = "/" in folded
     scored: list[tuple[float, str, Any]] = []
     for document in documents or ():

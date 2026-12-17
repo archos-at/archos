@@ -8,7 +8,7 @@ from agent.common.grounding_block import render_grounding_block
 from agent.common.passage_fence import unfenced
 from agent.common.source_kinds import Shelf
 
-NOTE = "OIB-RL 2 (2023); verbindlich in: Wien, Tirol"
+NOTE = "OIB-RL 2 (2023): binding in Wien, Tirol"
 
 
 def _hit(page: int, **overrides) -> GroundingHit:
