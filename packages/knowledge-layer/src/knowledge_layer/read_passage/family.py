@@ -44,11 +44,13 @@ class FamilyOverview:
 
     @property
     def preamble(self) -> str:
-        numbers = ", ".join(member.number for member in self.members)
-        count = f"{len(self.members)} part" if len(self.members) == 1 else f"{len(self.members)} parts"
+        parts = list(dict.fromkeys(member.number for member in self.members))
+        numbers = ", ".join(parts)
+        count = f"{len(parts)} part" if len(parts) == 1 else f"{len(parts)} parts"
+        editions = f", {len(self.members)} editions in all" if len(self.members) > len(parts) else ""
         span = "Result 1 is" if len(self.chunks) == 1 else f"Results 1 to {len(self.chunks)} are"
         return (
-            f"{self.label}: {count} in the corpus ({numbers}).\n"
+            f"{self.label}: {count} in the corpus ({numbers}){editions}.\n"
             f"{span} the Geltungsbereich of these parts, their Gliederungen are below; "
             "the results for the query follow.\n"
             "These parts are therefore open at the level a read of one document opens it at; "
@@ -126,7 +128,10 @@ async def family_overview(entries: Sequence[Any], family_key: str) -> FamilyOver
         *(
             _read_member(PassageTarget(base.collection, file_name, str(base.shelf), title=title or None), number)
             for number, file_name, title in zip(
-                family.members, family.files, family.titles or ("",) * len(family.files), strict=True
+                family.file_members or family.members,
+                family.files,
+                family.titles or ("",) * len(family.files),
+                strict=True,
             )
         ),
         return_exceptions=True,

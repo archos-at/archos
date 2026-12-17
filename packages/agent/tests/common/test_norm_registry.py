@@ -260,6 +260,27 @@ class TestOibDocClass:
         ]
         assert {f.key: f.members for f in nr.oib_families(rows)} == {"2": ("2", "2.2"), "5": ("5",)}
 
+    def test_a_part_keeps_every_edition_newest_first(self):
+        from types import SimpleNamespace
+
+        def row(name, title):
+            return SimpleNamespace(file_name=name, display_title=title, doc_class="oib_guideline")
+
+        rows = [
+            row("oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf", "OIB-Richtlinie 2.1, Ausgabe April 2019"),
+            row("oib-rl-2-2023-text-dddddddddddd.pdf", "OIB-Richtlinie 2, Ausgabe Mai 2023"),
+            row("oib-rl-2-1-2023-text-cccccccccccc.pdf", "OIB-Richtlinie 2.1, Ausgabe Mai 2023"),
+            row("oib-rl-2-1-2023-text-cccccccccccc.pdf", "OIB-Richtlinie 2.1, Ausgabe Mai 2023"),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.members == ("2", "2.1")
+        assert family.file_members == ("2", "2.1", "2.1")
+        assert family.files == (
+            "oib-rl-2-2023-text-dddddddddddd.pdf",
+            "oib-rl-2-1-2023-text-cccccccccccc.pdf",
+            "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
+        )
+
     def test_non_oib_returns_none(self):
         assert nr.oib_doc_class("bauordnung_wien.pdf") is None
         assert nr.oib_doc_class("random.txt") is None
