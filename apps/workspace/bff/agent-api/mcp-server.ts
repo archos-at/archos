@@ -43,7 +43,7 @@ import { DOOR_CACHE_HINTS } from './door/cache-hints'
 import { CAPABILITY_LIST } from './door/capability-list'
 import { OFFICE_SERVER_NAME, PLATFORM_SERVER_NAME } from './server-name'
 import { META_TOOL_ICONS, serverIcons } from './icons'
-import { META_OUTPUT_SCHEMAS } from './meta-output-schemas'
+import { forReader } from './reader'
 import { SCRIPT_RUN, SCRIPT_RUN_TOOL, offersScriptRun, runScript } from './script-run'
 import { configuredAppOrigin } from '@/lib/app-origin'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -73,7 +73,7 @@ export const PLATFORM_MCP_INSTRUCTIONS = [
   'Ask the person before every destructive operation: here one reaches every tenant. If nothing fits, say so and call report-missing-operation.',
   `To onboard a country's knowledge, read the resource ${ONBOARDING_GUIDE_URI} first.`,
   IDEMPOTENCY_KEY_DESCRIPTION,
-  'A refusal carries an RFC 9457 problem in structuredContent.problem; branch on its code.',
+  'A refusal names its reason, its HTTP status and its code.',
 ].join(' ')
 
 const SERVER_IDENTITY: Readonly<Record<AgentDoor, { name: string; title: string; instructions: string }>> = {
@@ -106,27 +106,21 @@ export function listedAnnotations(annotations: ToolAnnotations): ToolAnnotations
   }
 }
 
-function outputSchemaOf(name: string): { outputSchema?: StandardSchemaWithJSON } {
-  const schema = (META_OUTPUT_SCHEMAS as Readonly<Record<string, unknown>>)[name]
-  return schema ? { outputSchema: fromJsonSchema(schema as JsonSchemaInput) } : {}
-}
-
 type ToolAnswer = CallToolResult | InputRequiredResult | Promise<CallToolResult | InputRequiredResult>
 
 function callOperationFor(ctx: McpCallContext, args: unknown, req: ServerContext, era: McpEra): ToolAnswer {
   const call = typeof args === 'object' && args !== null ? (args as { name?: unknown; input?: unknown }) : {}
   const ask = era === 'modern' ? askCreateInputOf(call.name, call.input) : null
   if (ask) return runAskCreate(ctx, ask, req)
-  const callCtx = codeRunOf(ctx, req.mcpReq._meta)
-  return confirmThenRun(callCtx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
+  return confirmThenRun(ctx, req, catalogCallOf(ctx.principal, args), (runCtx) => callOperationTool(runCtx, args))
 }
 
 function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra): void {
-  const handlers: Record<MetaToolName, (args: unknown, req: ServerContext) => ToolAnswer> = {
-    'search-operations': (args) => searchOperations(ctx, args),
-    'describe-operation': (args) => describeOperation(ctx, args),
-    'call-operation': (args, req) => callOperationFor(ctx, args, req, era),
-    'report-missing-operation': (args) => reportMissingOperation(ctx, args),
+  const handlers: Record<MetaToolName, (callCtx: McpCallContext, args: unknown, req: ServerContext) => ToolAnswer> = {
+    'search-operations': searchOperations,
+    'describe-operation': describeOperation,
+    'call-operation': (callCtx, args, req) => callOperationFor(callCtx, args, req, era),
+    'report-missing-operation': reportMissingOperation,
   }
   for (const [name, tool] of Object.entries(metaToolsFor(ctx.principal)) as [MetaToolName, ReturnType<typeof metaToolsFor>[MetaToolName]][]) {
     server.registerTool(
@@ -135,7 +129,6 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
         title: tool.title,
         description: tool.description,
         inputSchema: fromJsonSchema(tool.inputSchema as JsonSchemaInput),
-        ...outputSchemaOf(name),
         icons: META_TOOL_ICONS[name],
         annotations: {
           readOnlyHint: tool.readOnly,
@@ -145,7 +138,10 @@ function registerMetaTools(server: McpServer, ctx: McpCallContext, era: McpEra):
         },
         _meta: ALWAYS_LOAD_META,
       },
-      (args: unknown, req: ServerContext) => handlers[name](args, req),
+      async (args: unknown, req: ServerContext) => {
+        const callCtx = codeRunOf(ctx, req.mcpReq._meta)
+        return forReader(callCtx, await handlers[name](callCtx, args, req))
+      },
     )
   }
   registerScriptRun(server, ctx)
@@ -161,7 +157,7 @@ function registerScriptRun(server: McpServer, ctx: McpCallContext): void {
       inputSchema: fromJsonSchema(SCRIPT_RUN_TOOL.inputSchema as JsonSchemaInput),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    (args: unknown, req: ServerContext) => runScript(ctx, args, req.mcpReq.signal),
+    async (args: unknown, req: ServerContext) => forReader(codeRunOf(ctx, req.mcpReq._meta), await runScript(ctx, args, req.mcpReq.signal)),
   )
 }
 
@@ -174,9 +170,10 @@ function registerOperationTool(server: McpServer, ctx: McpCallContext, op: Agent
     annotations: listedAnnotations(annotationsOf(op)),
     ...(view ? { _meta: view } : {}),
   }
-  const handler = (args: unknown, req: ServerContext) => {
+  const handler = async (args: unknown, req: ServerContext) => {
     const input = (args ?? {}) as OperationInput
-    return confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
+    const answer = await confirmThenRun(ctx, req, { operation: op.name, input }, (runCtx) => runOperation(runCtx, op.name, input))
+    return view ? answer : forReader(ctx, answer)
   }
   if (view) registerAppTool(server, op.name, { ...config, _meta: view }, handler)
   else server.registerTool(op.name, config, handler)

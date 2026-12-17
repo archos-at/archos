@@ -97,7 +97,7 @@ export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unkno
   const decisionSource = ctx.appHost === 'declared' ? 'app' : 'app-unverified'
   const outcome = await executeOperation({ ...ctx, decisionSource }, op, input)
   if ('refusal' in outcome) return refused(outcome.refusal, outcome)
-  const result = fromOperationResult(op, outcome.result, input, undefined, true)
+  const result = fromOperationResult(op, outcome.result, input)
   if (outcome.result.ok) return result
   const body = outcome.result.body
   const code = isRecord(body) && typeof body.code === 'string' ? body.code : undefined

@@ -26,7 +26,7 @@ import { NotFoundError } from '@/lib/api/errors'
 import { authorize } from '@/lib/authz/decide'
 import type { Organization } from '@/lib/db/schema/organizations'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { MAX_RESULT_CHARS, fromOperationResult, searchOperations } from '@/lib/agent-api/discovery'
+import { fromOperationResult, searchOperations } from '@/lib/agent-api/discovery'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import { resolveDesignSystem } from '@/lib/document-design/resolve'
@@ -121,8 +121,9 @@ describe('design-system-resolve', () => {
     expect({ design: resolved.design, readme: resolved.readme }).toEqual({ design: one.design, readme: one.readme })
     expect(resolved).not.toHaveProperty('files')
     const onTheDoor = fromOperationResult(op, result)
-    expect((onTheDoor.content[0] as { text: string }).text.length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
-    expect(JSON.parse((onTheDoor.content[0] as { text: string }).text)).toEqual(result.body)
+    const { text } = onTheDoor.content[0] as { text: string }
+    expect(text).toContain('design.color.accent: value #c42b1c; usage')
+    expect(text).not.toMatch(/^More:/m)
   })
 
   it('checks the project before it answers for one, and answers nothing for a project the person cannot see', async () => {
@@ -163,7 +164,7 @@ describe('design-system-get', () => {
 
     const onTheDoor = fromOperationResult(op, result)
     expect(onTheDoor.structuredContent).toBeDefined()
-    expect((onTheDoor.content[0] as { text: string }).text.length).toBeLessThanOrEqual(MAX_RESULT_CHARS)
+    expect((onTheDoor.content[0] as { text: string }).text).toMatch(/^More: call-operation \{.*"answerPage":2\}\}$/m)
   })
 
   it('answers one file’s bytes by its path, as an attached file the door sends whole', async () => {

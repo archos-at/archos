@@ -7,7 +7,8 @@ import { layerSchema, resolveField } from './layered-schema'
 import { featureValueResult, refusalStatusOf, unknownOperation } from './discovery-call'
 import { inputSchemaOf, outlineSchemaOf, routeDescription, variantSchemaOf } from './discovery-input-schema'
 import type { BackendOperation } from './backend-operations'
-import { failure, RECORD_KEYS, SOURCES_KEY, success } from './discovery-results'
+import { failure, RECORD_KEYS, SOURCES_KEY, said } from './discovery-results'
+import { describedText } from './print'
 import {
   type AgentOperation,
   CODE_MODE_LINE,
@@ -47,12 +48,10 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
 }
 
 const JSON_ANSWER =
-  'structuredContent is the JSON object the operation answers, or { result } for a list or any other value; ' +
-  'the text block is the same JSON, cut past 40,000 characters. A script-run call resolves to structuredContent, uncut.'
+  'Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. ' +
+  'A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.'
 
-const FILE_ANSWER =
-  'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link. ' +
-  'No structuredContent.'
+const FILE_ANSWER = 'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.'
 
 const IMAGE_ANSWER = 'An image the operation returns is an image block in content only.'
 
@@ -65,7 +64,7 @@ function backendAnswer(op: BackendOperation): string {
       ? `${SCRIPT_TEXT} }, the same text.`
       : `${SCRIPT_TEXT}, ${keys.join(', ')} }: result is the same text, uncut, and the other keys are what the operation read ` +
         `as records (only those it has)${op.answersWithSources ? '; sources are the passages, in the order the text numbers them' : ''}.`
-  return `Text to read, in the text block; no structuredContent. ${script} ${IMAGE_ANSWER}`
+  return `Text to read. ${script} ${IMAGE_ANSWER}`
 }
 
 function answerOf(routes: readonly AgentOperation[]): string {
@@ -199,5 +198,5 @@ export function describeOperation(ctx: McpCallContext, args: unknown): CallToolR
   if ('refusal' in found) return found.refusal
   const domain = typeof found.described.domain === 'string' ? found.described.domain : null
   recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
-  return success(found.described)
+  return said(describedText(found.described), found.described)
 }

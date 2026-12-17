@@ -111,6 +111,8 @@ const session = {
 const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_a', scopes: [], session }
 const inProductAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
+const DELETED = 'Done: Delete a project.\n\ndeleted: true\n\nThis connection has no operation that undoes it.'
+
 const ELICITS = { elicitation: { form: {} } }
 const DELETE_P1 = { name: 'project-delete', arguments: { name: 'project-delete', input: { params: { id: 'p-1' } } } }
 
@@ -216,7 +218,7 @@ describe('a client that declares elicitation, on a destructive write', () => {
     const { state } = await askFor()
     const second = await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: state } })
     expect(second.result?.isError).toBeUndefined()
-    expect(second.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(second.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(vi.mocked(callOperation).mock.calls[0][0].name).toBe('project-delete')
     expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' } })
@@ -253,7 +255,7 @@ describe('a client that declares elicitation, on a destructive write', () => {
     expect(second.result?.content?.[0].text).toBe(
       'The person did not confirm project-delete, so nothing was changed. Do not call it again unless they ask you to.',
     )
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'project-delete', changed: false })
+    expect(second.result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
   })
@@ -305,10 +307,8 @@ describe('an operation with variants is judged by the variant its input names', 
   })
 
   it('describes the operation as destructive, the worst of its variants', async () => {
-    const described = JSON.parse(await legacyCall(outside, { name: 'label-change', arguments: { name: 'label-change' } }, 'describe-operation')) as {
-      result: { structuredContent: { annotations: Record<string, unknown> } }
-    }
-    expect(described.result.structuredContent.annotations).toMatchObject({ destructiveHint: true })
+    const described = JSON.parse(await legacyCall(outside, { name: 'label-change', arguments: { name: 'label-change' } }, 'describe-operation')) as Rpc
+    expect(described.result?.content?.[0].text).toMatch(/It (?:destroys|writes, destroys with)/)
   })
 })
 
@@ -380,7 +380,7 @@ describe('what the answer can never do', () => {
 describe('everyone the feature does not reach is answered as before', () => {
   it('runs a destructive write at once for a client that does not declare elicitation', async () => {
     const first = await modernCall(outside, DELETE_P1, { capabilities: {} })
-    expect(first.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(first.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(recordAuditEventAfterCommit).not.toHaveBeenCalled()
   })
@@ -395,7 +395,7 @@ describe('everyone the feature does not reach is answered as before', () => {
   it('asks nothing when no signing key is configured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     const first = await modernCall(outside, DELETE_P1)
-    expect(first.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(first.result?.content?.[0].text).toBe(DELETED)
   })
 
   it('answers a 2025-era call byte for byte as it did without the feature', async () => {
@@ -403,7 +403,7 @@ describe('everyone the feature does not reach is answered as before', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     const withoutKey = await legacyCall(outside, DELETE_P1)
     expect(withKey).toBe(withoutKey)
-    expect(JSON.parse(withKey).result.content[0].text).toBe('{"deleted":true}')
+    expect(JSON.parse(withKey).result.content[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(2)
   })
 
@@ -435,13 +435,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   function expectRefused(result: Rpc['result']) {
     expect(result?.isError).toBe(true)
     expect(result?.content?.[0].text).toBe(REFUSAL)
-    expect(result?.structuredContent).toEqual({
-      decision: 'person_required',
-      operation: 'held-item-file',
-      changed: false,
-      url: LINK,
-      problem: expect.objectContaining({ status: 403, code: 'PERSON_DECISION_REQUIRED' }),
-    })
+    expect(result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordOperationCalled).mock.calls.map(([, call]) => call)).toEqual([
       expect.objectContaining({ operation: 'held-item-file', decision: 'person_required', status: 403 }),
@@ -474,7 +468,7 @@ describe('an operation that runs only on the person’s own yes', () => {
     const call = { name: 'offer-apply', arguments: { name: 'offer-apply', input: { params: { id: 'p-1' } } } }
     for (const result of [(await modernCall(outside, call, { capabilities: {} })).result, (JSON.parse(await legacyCall(outside, call)) as Rpc).result]) {
       expect(result?.isError).toBe(true)
-      expect(result?.structuredContent).toMatchObject({ decision: 'person_required', operation: 'offer-apply', changed: false, url: null })
+      expect(result?.content?.[0].text).toContain('offer-apply runs only on the person\'s own yes')
     }
     expect(callOperation).not.toHaveBeenCalled()
   })
@@ -484,7 +478,6 @@ describe('an operation that runs only on the person’s own yes', () => {
     vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI', '')
     const result = (await modernCall(outside, FILE_ITEM, { capabilities: {} })).result
     expect(result?.content?.[0].text).toContain(`so nothing was changed. The person decides it in ${PRODUCT_NAME} themselves.`)
-    expect(result?.structuredContent).toMatchObject({ decision: 'person_required', url: null })
     expect(callOperation).not.toHaveBeenCalled()
   })
 
@@ -501,7 +494,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   it('changes nothing when the person says no', async () => {
     const { state } = await askFor(outside, FILE_ITEM)
     const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'held-item-file', changed: false })
+    expect(second.result?.content?.[0].text).toContain('did not confirm held-item-file, so nothing was changed')
     expect(callOperation).not.toHaveBeenCalled()
   })
 
