@@ -261,6 +261,8 @@ Read by `scripts/local-stack/local-stack.sh` and the files beside it, never by t
 | `EVAL_ENVELOPE` | Set by the suite | — | The signed `X-Request-Context` envelope `scripts/turn_census/suite_fixtures.py` mints for each run of the precedent eval (`--set precedent`). `scripts/turn_census/sitecustomize.py` hands it to the agent's `project_context` as the header a chat turn carries, so the turn reads the fixture office as the BFF would send it. Never set in a deployment; the agent reads the real header from the request. |
 | `EVAL_ENVELOPE_SIG` | Set by the suite | — | The signature over `EVAL_ENVELOPE`, made with the run's `INTERNAL_API_TOKEN`, read by the same `sitecustomize.py` patch as the signature header. Set together with `EVAL_ENVELOPE`; the agent verifies it as it would a real one. Never set in a deployment. |
 | `SUITE_JUDGE_MODEL` | No | `openai/gpt-6-luna` | The OpenRouter model `scripts/turn_census/judge.py` asks for the precedent eval's meaning checks (`says_none`, `caveat`): one yes/no question per check about what the answer means. Read once at import. Changing it changes the judge, so re-validate the rubric on captured answers before trusting a new score. Development and eval runs only. |
+| `DOOR_HOME` | No | `~/.local/share/door-benchmark` | Where the door benchmark (`scripts/turn_census/door_benchmark/office.sh`) keeps its office, its records and its transcripts. |
+| `FILES_BINARY` | No | `$DOOR_HOME/target/debug/files` | The built file service the door benchmark's office runs. |
 
 ---
 
