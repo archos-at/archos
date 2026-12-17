@@ -185,6 +185,8 @@ fn a_table_without_caption_belongs_to_the_clause_it_stands_in() -> Fallible {
         vec![text(60.0, &[("6 Größe", false), ("Die Werte der Tabelle sind einzuhalten.", false)]), sizes(120.0), text(300.0, &[("7 Wände", false)])],
     ));
     let passages = cut_named(&pages, Source::Law, Label { file_name: "Richtlinie.pdf", doc_class: None });
+    let order: Vec<_> = passages.iter().map(clause_of).collect();
+    assert_eq!(order.iter().rev().take(3).map(Option::as_deref).collect::<Vec<_>>(), [Some("7"), Some("6"), Some("6")]);
     let [found] = loose_tables(&passages)[..] else { return Err("one table".into()) };
     assert_eq!(found.text, "Richtlinie.pdf\n6 Größe\n\n| Nutzung | Fläche |\n|---|---|\n| Wohnen | 1.200 m² |\n| Büro | 1.600 m² |");
     assert_eq!(

@@ -103,6 +103,16 @@ impl Place {
         }
     }
 
+    fn belongs_with(&self, other: &Self) -> bool {
+        let Self::Table { home: Some(home), .. } = self else { return false };
+        match other {
+            Self::Clause { heading, .. } => home.section.is_none() && *heading == home.heading,
+            Self::Section { order, .. } => home.section == Some(*order),
+            Self::Table { home: Some(above), .. } => above == home,
+            _ => false,
+        }
+    }
+
     fn page_label(&self) -> String {
         self.pages().first.to_string()
     }
@@ -293,7 +303,10 @@ pub fn cut_named(pages: &[Page], source: Source, label: Label<'_>) -> Vec<Passag
     let leaves = leaf::leaves(pages);
     let written: Vec<&Leaf<'_>> = leaves.iter().filter(|leaf| leaf.is_written()).collect();
     let Cut { mut drafts, stretches } = structured(&written, source, label.file_name);
-    drafts.extend(leaves.iter().flat_map(|leaf| table::loose(leaf, &stretches)));
+    for found in leaves.iter().flat_map(|leaf| table::loose(leaf, &stretches)) {
+        let after_its_clause = drafts.iter().rposition(|draft| found.place.belongs_with(&draft.place)).map_or(drafts.len(), |last| last + 1);
+        drafts.insert(after_its_clause, found);
+    }
     parted(drafts, label)
 }
 

@@ -375,7 +375,10 @@ freed for the next read rather than handing it back, which the reserve covers.
 
 A law text is cut by its numbered clauses, an office document by its headings
 (sections), a page without either whole; a captioned table is its own passage
-under its caption, a drawing region one passage each. An explanatory note with
+under its caption, a drawing region one passage each. A table without a caption
+belongs to the clause or section it stands in: it carries that `clause_id` and
+path and follows its text. Above the first clause it belongs to none and opens
+with „[TABLE from page n]“. A word broken at a line end inside a cell is joined. An explanatory note with
 five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
 named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A „Seite 2 von 2“ is
 no text on any page. A heading set over several lines is one title, in the clause

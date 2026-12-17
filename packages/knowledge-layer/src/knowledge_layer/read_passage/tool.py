@@ -71,7 +71,6 @@ from .outline import _outline_entries  # noqa: F401
 from .outline import _outline_filters  # noqa: F401
 from .outline import _outline_lines  # noqa: F401
 from .outline import _scope_chunks  # noqa: F401
-from .outline import _table_part  # noqa: F401
 from .outline import _whole_document_filters  # noqa: F401
 from .outline import outline_for  # noqa: F401
 from .ranges import _FILTER_KINDS  # noqa: F401
