@@ -153,53 +153,49 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'collections', 'looks', 'spans', 'literal', 'grounding'] as const
+export const RECORDS_META_KEY = 'workspace/records'
 
-export function recordsOf(op: BackendOperation, body: unknown): Record<string, unknown> | undefined {
-  if (!op.answersWithRecords || !isRecord(body)) return undefined
-  const records = Object.fromEntries(RECORD_KEYS.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]])))
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding'] as const
+
+const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
+
+type Records = Readonly<Record<string, unknown>>
+
+export function recordsOf(op: BackendOperation, body: unknown): Records | undefined {
   const sources = sourcesOf(op, body)
-  return sources ? { [SOURCES_KEY]: sources, ...records } : records
+  const kept = op.answersWithRecords ? picked(body, RECORD_KEYS) : undefined
+  return sources || kept ? { ...(sources ? { [SOURCES_KEY]: sources } : {}), ...kept } : undefined
 }
 
-function withRecords(op: BackendOperation, value: unknown, records: Record<string, unknown>, keepStructured: boolean): CallToolResult {
-  const hint = narrowingHint(op)
+function picked(body: unknown, keys: readonly string[]): Records {
+  return isRecord(body) ? Object.fromEntries(keys.flatMap((key) => (body[key] === undefined ? [] : [[key, body[key]]]))) : {}
+}
+
+export interface BackendReader {
+  readonly codeRun?: boolean
+  readonly signedTurn?: boolean
+}
+
+function textAnswer(op: BackendOperation, value: unknown, body: unknown, reader: BackendReader): CallToolResult {
   const blocks = Array.isArray(value) ? toMcpContent(value) : [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }]
-  const said = Array.isArray(value) ? blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n') : value
-  let truncated = false
-  const content = blocks.map((block) => {
-    if (block.type !== 'text') return block
-    const rendered = renderText(block.text, hint)
-    truncated ||= rendered.truncated
-    return { type: 'text' as const, text: rendered.text }
-  })
-  return { content, structuredContent: truncated && !keepStructured ? records : { result: said, ...records } }
+  const hint = narrowingHint(op)
+  const records = recordsOf(op, body)
+  const filed = { ...records, ...(reader.signedTurn && op.answersWithRecords ? picked(body, SIGNED_TURN_KEYS) : {}) }
+  const result: CallToolResult = {
+    content: blocks.map((block) => (block.type === 'text' ? { type: 'text' as const, text: renderText(block.text, hint).text } : block)),
+  }
+  if (records) result._meta = { [RECORDS_META_KEY]: filed }
+  if (reader.codeRun) {
+    const said = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+    result.structuredContent = { result: said, ...records }
+  }
+  return result
 }
 
-export function fromBackendResult(op: BackendOperation, result: OperationResult, keepStructured = false): CallToolResult {
-  const hint = narrowingHint(op)
+export function fromBackendResult(op: BackendOperation, result: OperationResult, reader: BackendReader = {}): CallToolResult {
   if (isOversizedBody(result.body)) return oversizedResult(op, result.body)
   if (!result.ok) return refusalResult(result)
   const value = isRecord(result.body) && 'result' in result.body ? result.body.result : result.body
-  const records = recordsOf(op, result.body)
-  if (records) return withRecords(op, value, records, keepStructured)
-  const sources = sourcesOf(op, result.body)
-  if (sources && typeof value === 'string') {
-    const { text, truncated } = renderText(value, hint)
-    return {
-      content: [{ type: 'text', text }],
-      structuredContent: truncated && !keepStructured ? { [SOURCES_KEY]: sources } : { result: value, [SOURCES_KEY]: sources },
-    }
-  }
-  if (!Array.isArray(value)) return success(value, hint, keepStructured)
-  const blocks = toMcpContent(value)
-  const said = blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
-  let truncated = false
-  const content = blocks.map((block) => {
-    if (block.type !== 'text') return block
-    const rendered = renderText(block.text, hint)
-    truncated ||= rendered.truncated
-    return { type: 'text' as const, text: rendered.text }
-  })
-  return !truncated || keepStructured ? { content, structuredContent: { result: said } } : { content }
+  if (isRecord(value) && !op.answersWithRecords) return success(value, narrowingHint(op), reader.codeRun)
+  return textAnswer(op, value, result.body, reader)
 }

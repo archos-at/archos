@@ -29,6 +29,7 @@ from agent.common.turn_status import get_lane_captures
 from agent.common.turn_status import retrieval_round_scope
 from agent.observability.retrieval_trace import recording_step_spans
 from agent.tools.workspace import register
+from agent.tools.workspace.client import RECORDS_META_KEY
 
 from .test_workspace_client import SECRET
 from .test_workspace_client import _Response
@@ -80,12 +81,12 @@ TEXT = (
 SPAN = {"name": "retrieve.knowledge_search", "input": {"query": "Fluchtweg"}, "output": {"picks": 1}}
 
 
-def _answer(structured: dict[str, Any], text: str = TEXT) -> str:
+def _answer(records: dict[str, Any], text: str = TEXT) -> str:
     return json.dumps(
         {
             "jsonrpc": "2.0",
             "id": 1,
-            "result": {"content": [{"type": "text", "text": text}], "structuredContent": structured},
+            "result": {"content": [{"type": "text", "text": text}], "_meta": {RECORDS_META_KEY: records}},
         }
     )
 

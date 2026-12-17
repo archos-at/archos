@@ -129,8 +129,8 @@ def _hit(source: dict[str, Any]) -> GroundingHit:
     )
 
 
-def hits_from_door_sources(structured: dict[str, Any] | None) -> tuple[GroundingHit, ...]:
-    sources = structured.get(SOURCES_KEY) if isinstance(structured, dict) else None
+def hits_from_door_sources(records: dict[str, Any]) -> tuple[GroundingHit, ...]:
+    sources = records.get(SOURCES_KEY)
     hits: list[GroundingHit] = []
     for source in sources if isinstance(sources, list) else ():
         try:

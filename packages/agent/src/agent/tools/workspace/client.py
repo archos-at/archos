@@ -6,6 +6,7 @@ import json
 import logging
 from contextvars import ContextVar
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
@@ -33,6 +34,8 @@ CALL_OPERATION = "call-operation"
 
 CODE_RUN_META_KEY = "workspace/code-run"
 
+RECORDS_META_KEY = "workspace/records"
+
 ModelContent = list[dict[str, Any]] | str
 
 
@@ -57,6 +60,7 @@ class ToolResult:
     problem: dict[str, Any] | None = None
     attached: tuple[Attached, ...] = ()
     images: tuple[Attached, ...] = ()
+    records: dict[str, Any] = field(default_factory=dict)
 
     def model_content(self, text: str) -> ModelContent:
         if not self.images:
@@ -112,6 +116,13 @@ def _structured_content(message: dict[str, Any]) -> dict[str, Any] | None:
         return None
     structured = result.get("structuredContent")
     return structured if isinstance(structured, dict) else None
+
+
+def _records(message: dict[str, Any]) -> dict[str, Any]:
+    result = message.get("result")
+    meta = result.get("_meta") if isinstance(result, dict) else None
+    records = meta.get(RECORDS_META_KEY) if isinstance(meta, dict) else None
+    return records if isinstance(records, dict) else {}
 
 
 def _is_error(message: dict[str, Any]) -> bool:
@@ -197,6 +208,7 @@ def call_tool_result(
             problem=_problem(message),
             attached=_attached(message),
             images=_images(message),
+            records=_records(message),
         )
     except bff_http.BffNotConfiguredError as exc:
         raise WorkspaceError(str(exc)) from exc

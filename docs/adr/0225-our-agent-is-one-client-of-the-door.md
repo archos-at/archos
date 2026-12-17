@@ -65,8 +65,12 @@ question of who the agent is.
   opt-in) are person-only for every agent. Built first, in #2708.
 - Two locks stay: no agent asks itself (`agent-ask`, keyed on the turn
   credential), and held intake mail is read only on the job credential.
-- Every client gets one answer text, with structured sources (passage id,
-  locus) in `structuredContent`.
+- Every client gets one answer text. What the text was made from (its sources,
+  reads and measurements) rides in the result's `_meta` under
+  `workspace/records`, never in `structuredContent`: clients show the model
+  `structuredContent` in place of the text, so it read every passage twice, as
+  escaped JSON. A `script-run` call gets the same records in its value. The
+  collections read and the retrieval spans go to a signed turn only.
 - Our agent's code mode reaches exactly what `script-run` reaches for the same
   credential.
 - Our agent's own copies of door reads (knowledge search, law lookup, look,

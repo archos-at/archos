@@ -51,8 +51,8 @@ def _file_licensed(hits: tuple[GroundingHit, ...]) -> None:
         capture.file(hit.body, terms.quote_max_chars)
 
 
-def _framing(structured: dict[str, Any]) -> dict[str, str]:
-    framing = structured.get(GROUNDING_KEY)
+def _framing(records: dict[str, Any]) -> dict[str, str]:
+    framing = records.get(GROUNDING_KEY)
     if not isinstance(framing, dict):
         return {}
     return {key: value for key, value in framing.items() if isinstance(value, str)}
@@ -65,9 +65,8 @@ def presenting_grounded(tool_of: Callable[[dict[str, Any]], str]) -> Present:
     async def present(result: ToolResult, arguments: dict[str, Any], observed: dict[str, Any]) -> str:
         if result.is_error:
             return result.text
-        structured = result.structured or {}
-        hits = hits_from_door_sources(structured)
-        framing = _framing(structured)
+        hits = hits_from_door_sources(result.records)
+        framing = _framing(result.records)
         _file_licensed(hits)
         if hits or framing.get("coverageGap"):
             adopt_grounding_block(

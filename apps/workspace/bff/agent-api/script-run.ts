@@ -53,8 +53,9 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
     'independent look-ups stay separate calls. The default export receives `input`; what it returns comes back as ' +
     '`value`. It calls only the operations named in `operations`: `import { tools } from "agent-tools"`, then ' +
     '`await tools.project_list({ query: {} })` (the name with _ for -; the argument is what call-operation takes as `input`, ' +
-    'for an agent read tool its own arguments). It resolves to what call-operation answers as `structuredContent`, uncut: the ' +
-    'operation’s JSON object, or `{ result }` for a list, a text or any other value (`(await tools.project_list({})).result`). ' +
+    'for an agent read tool its own arguments). It resolves to the answer uncut: the ' +
+    'operation’s JSON object, or `{ result }` for a list, a text or any other value (`(await tools.project_list({})).result`), ' +
+    'with its records beside a text (`sources` of a search). ' +
     'A refused call throws its reason. Destructive operations and decisions ' +
     'only the person makes are refused inside a script: call them on their own. Give each write an `idempotencyKey` in ' +
     'its input, so running the script again repeats none of them. To make a file (Word, Excel, PowerPoint, PDF), ' +

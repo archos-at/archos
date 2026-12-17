@@ -132,15 +132,15 @@ class Replayed:
     counts: dict[str, int]
 
 
-def _replay_reads(structured: dict[str, Any]) -> None:
-    for hit in structured.get(READS_KEY) or []:
+def _replay_reads(records: dict[str, Any]) -> None:
+    for hit in records.get(READS_KEY) or []:
         if isinstance(hit, dict) and isinstance(hit.get("name"), str):
             record_lane_hit(hit["name"], title=hit.get("title"), detail=hit.get("detail"), shelf=hit.get("shelf"))
 
 
-def _replay_measurements(structured: dict[str, Any]) -> None:
+def _replay_measurements(records: dict[str, Any]) -> None:
     entries: list[MeasurementSource] = []
-    for record in structured.get(MEASUREMENTS_KEY) or []:
+    for record in records.get(MEASUREMENTS_KEY) or []:
         try:
             entries.append(MeasurementSource.from_door(record))
         except KeyError, TypeError, AttributeError:
@@ -148,12 +148,12 @@ def _replay_measurements(structured: dict[str, Any]) -> None:
     record_measurements(entries)
 
 
-def _replay_counts(structured: dict[str, Any]) -> list[str]:
-    return [line for line in (hold_door_count(counted) for counted in structured.get(COUNTS_KEY) or []) if line]
+def _replay_counts(records: dict[str, Any]) -> list[str]:
+    return [line for line in (hold_door_count(counted) for counted in records.get(COUNTS_KEY) or []) if line]
 
 
-async def _replay_data(structured: dict[str, Any]) -> str:
-    data = structured.get(DATA_KEY)
+async def _replay_data(records: dict[str, Any]) -> str:
+    data = records.get(DATA_KEY)
     if not isinstance(data, dict):
         return ""
     try:
@@ -172,14 +172,14 @@ def _placed(read: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in placed.items() if value is not None}
 
 
-def _replay_collections(structured: dict[str, Any]) -> None:
-    collections = structured.get(COLLECTIONS_KEY)
+def _replay_collections(records: dict[str, Any]) -> None:
+    collections = records.get(COLLECTIONS_KEY)
     if isinstance(collections, list):
         note_collections_read(name for name in collections if isinstance(name, str))
 
 
-def _replay_looks(structured: dict[str, Any]) -> None:
-    for look in structured.get(LOOKS_KEY) or []:
+def _replay_looks(records: dict[str, Any]) -> None:
+    for look in records.get(LOOKS_KEY) or []:
         document = look.get("document") if isinstance(look, dict) else None
         item = look.get("item") if isinstance(look, dict) else None
         if not isinstance(document, dict) or not isinstance(item, dict) or not document.get("name"):
@@ -189,18 +189,17 @@ def _replay_looks(structured: dict[str, Any]) -> None:
             note_region_viewed()
 
 
-def _replay_spans(structured: dict[str, Any]) -> None:
-    for span in structured.get(SPANS_KEY) or []:
+def _replay_spans(records: dict[str, Any]) -> None:
+    for span in records.get(SPANS_KEY) or []:
         name = span.get("name") if isinstance(span, dict) else None
         if isinstance(name, str) and name.startswith(RETRIEVAL_SPAN_PREFIX):
             emit_step_span(name, _record(span.get("input")), _record(span.get("output")))
-    for mode in structured.get(LITERAL_KEY) or []:
+    for mode in records.get(LITERAL_KEY) or []:
         if isinstance(mode, str):
             emit_literal_search(mode)
 
 
-async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
-    records = structured or {}
+async def replay(text: str, records: dict[str, Any]) -> Replayed:
     _replay_spans(records)
     _replay_looks(records)
     _replay_collections(records)
@@ -223,7 +222,7 @@ async def replay(text: str, structured: dict[str, Any] | None) -> Replayed:
 async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict[str, Any]) -> str:
     if result.is_error:
         return result.text
-    replayed = await replay(result.text, result.structured)
+    replayed = await replay(result.text, result.records)
     if replayed.status is not None:
         observed["settled"] = replayed.status
     if replayed.placed:

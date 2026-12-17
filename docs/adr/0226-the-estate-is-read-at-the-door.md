@@ -63,7 +63,7 @@ lost: its folder cards, its revisions and its filtered listing are values of
   `compare_to` for `revisions`; `pattern` and `path` for `glob`; `pattern`, `path`, `glob`,
   `output_mode`, `mode`, `stemmed`, `context` and `max_count` for `grep`; `path`,
   `pages`, `clause`, `offset` and `limit` for `read`. A read and a `content` grep
-  answer with the grounding block, `structuredContent.sources` and the same
+  answer with the grounding block, its `sources` as records and the same
   Herleitung rows.
 - `list` narrowed by `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`,
   `sort` or `offset`, or given a folder that is no mount path, is `files-list`'s
