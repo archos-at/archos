@@ -4408,6 +4408,10 @@
     "de": "Große Plansätze mit vielen Zeichnungen lassen sich jetzt hochladen und werden durchsuchbar, ohne dass der Upload mittendrin abbricht. Auch umfangreiche Dokumente werden verarbeitet, ohne dass dem System der Arbeitsspeicher ausgeht."
   },
   {
+    "en": "Law questions in the chat look up the law again instead of failing at the first step; since the move to the shared door every lookup from the chat was refused.",
+    "de": "Bei Rechtsfragen im Chat wird das Gesetz erneut nachgeschlagen, statt bereits beim ersten Schritt abzubrechen. Seit der Umstellung auf das gemeinsame Gateway wurden alle Abfragen aus dem Chat abgelehnt."
+  },
+  {
     "en": "Laws in the RIS reader are now shown in full. Before, the Bauordnung für Wien was cut short, so § 108 could not be read.",
     "de": "Gesetze im RIS-Leser werden jetzt vollständig angezeigt. Früher wurde die Bauordnung für Wien abgeschnitten, sodass § 108 nicht zu lesen war."
   },
