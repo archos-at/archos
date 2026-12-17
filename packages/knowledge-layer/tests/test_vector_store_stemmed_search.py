@@ -174,7 +174,7 @@ def tool(qdrant_store, monkeypatch):
 
 
 def _table(out: str) -> str:
-    return out.split("## Matches for", 1)[1]
+    return out.split("Matches for", 1)[1]
 
 
 class TestThroughTheTool:

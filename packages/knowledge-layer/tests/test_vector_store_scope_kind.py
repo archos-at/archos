@@ -211,7 +211,7 @@ class TestThroughTheCallers:
         text = folders.embedding_text(card["folder_path"], card["abstract"], card["key_facts"])
         lines = folder_channel._routes(_Embedder(), [PROJECT], text, None, "Fluchtweg")
 
-        assert lines.splitlines()[1] == f"Folder: Gutachten/Brandschutz — {CARD['abstract']}"
+        assert lines.splitlines()[1:3] == ['folder "Gutachten/Brandschutz"', f"> {CARD['abstract']}"]
         assert qdrant_store.count(PROJECT) == 1
 
         worker._restamp_point(PROJECT, "Gutachten/Brandschutz", "failed")
