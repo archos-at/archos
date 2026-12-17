@@ -155,6 +155,11 @@ run it on a model's word. The platform's approve, publish, rollback, entitlement
 and home-country operations use it, and record the decision source with the
 decision.
 
+What the server can check without the person is checked before they are asked:
+an operation's `checkBeforeAsking` refuses the call as an error and no question
+goes out. `project-delete` compares `confirmName` with the project's name there,
+with the same `projectToDelete` the route uses.
+
 The call travels between the two rounds in `requestState`, signed with the
 SDK's `createRequestStateCodec` under a key derived from
 `INTERNAL_API_TOKEN` (HMAC over `grid:mcp-request-state:v1`), bound to the
@@ -1447,7 +1452,8 @@ The dispatcher validates the agent's input against the operation's schemas and
 forwards the input **as the agent sent it**, never zod's parsed output: the route
 parses with its own schema and is the gate, and a transform (`organization-download-log-list`
 turns its days into `Date`s) would hand the route something it refuses. A
-proposal stores the same original input.
+proposal stores the same original input. A call that leaves out a body whose
+schema takes an empty one sends the route `{}`, which its JSON parser needs.
 
 ### Annotations
 
@@ -1457,6 +1463,7 @@ proposal stores the same original input.
 | `destructive: true` | A person confirms it in a dialog: delete (to a bin or for good), revoke, allow, purge. Every variant that bins or deletes carries it, whatever its method (`variants.spec.ts`) | `method === 'DELETE'` |
 | `idempotent: true` | Calling twice leaves the same state (a PUT-like PATCH) | GET, PUT, DELETE |
 | `requiresPersonConfirmation: { decideAt }` | The call carries a decision the product promises only a person makes, so an outside agent's client that cannot ask the person is refused ([A decision only the person makes](#a-decision-only-the-person-makes)). `decideAt(input)` names the app page where the person decides it. Writes only; say it in the description too | absent |
+| `checkBeforeAsking(session, input)` | The call can be refused for something only the server knows, such as a wrong confirmation name. Call the check the route itself makes; an `ApiError` it throws is the answer | absent |
 
 A hard delete with no restore is still catalogued, `destructive: true`, and says
 in the description that it cannot be undone. The client asks the person.

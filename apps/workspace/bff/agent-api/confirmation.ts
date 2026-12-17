@@ -27,7 +27,8 @@ import { callDecision, findVisibleOperation, visibleRoute } from './policy'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { problemOf } from './door-problem'
+import { ApiError } from '@/lib/api/errors'
+import { problemFailure, problemOf } from './door-problem'
 
 export const CONFIRM_INPUT = 'confirm'
 
@@ -149,6 +150,22 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
   const origin = configuredAppOrigin()
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
   return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
+}
+
+async function refusedBeforeAsking(ctx: McpCallContext, { op, input }: Judged): Promise<CallToolResult | null> {
+  const { session } = ctx.principal
+  const check = op.checkBeforeAsking
+  if (!check) return null
+  const startedAt = Date.now()
+  try {
+    await withTenant({ organizationId: session.organizationId, userId: session.userId }, () => check(session, input))
+    return null
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    const { status, code, message } = error
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status, startedAt, problemCode: code })
+    return problemFailure(`${message} (HTTP ${status}, ${code})`, status, code)
+  }
 }
 
 async function namedTargets(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string[]> {
@@ -287,6 +304,8 @@ export async function confirmThenRun(
     if (error instanceof OperationInputError) return run(ctx)
     throw error
   }
+  const refused = await refusedBeforeAsking(ctx, judged)
+  if (refused) return refused
   return ask(ctx, req, confirmation, judged, call)
 }
 
