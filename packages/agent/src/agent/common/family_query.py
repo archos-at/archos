@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Iterable
+from difflib import get_close_matches
+from typing import Any
 
 _FAMILY_ANCHOR_RE = re.compile(
-    r"\b(?:oib[-\s]*(?:rl|richtlinie)?|rl|richtlinie)[-\s]*(\d+(?:\.\d+)?)\b",
+    r"\b(?:oib[-\s]*(?:rl|richtlinien?|guidelines?)?|rl|richtlinien?|guidelines?)[-\s.]*(?:nr\.?|nummer|no\.?)?\s*(\d+(?:\.\d+)?)\b",
     re.IGNORECASE,
 )
 
@@ -31,37 +35,47 @@ _FAMILY_BLOCKER_RE = re.compile(
     re.IGNORECASE,
 )
 
-_FAMILY_QUERY_STOPWORDS = frozenset(
+_FUNCTION_AND_INTENT_WORDS = frozenset(
     """
-    was wer wie wo welche welcher welches welchem welchen warum wieso weshalb worum wofuer wofür
-    wozu ob der die das den dem des ein eine einer eines einem einen und oder aber in im zu zum
-    zur von vom ueber über um an am auf aus bei fuer für mit nach es ich du mir mich dir dich sie
-    man sich bitte mal denn noch schon alles etwas mehr kurz genau eigentlich ueberhaupt überhaupt
-    gibt gibts gib ist sind war waren hat haben habe hast kannst kann koennen können sagen sagst
-    sag sage erzaehl erzähl erzaehle erzähle zeig zeige zeigen weisst weiss wissen kennst kennen
-    lies lesen geht gehts handelt steht regelt regeln behandelt enthaelt enthält umfasst
-    beinhaltet beschreibt bedeutet sagt drin darin dazu davon nenn nenne liste fasse fass zusammen
-    erklaer erklär erklaere erkläre brauche moechte möchte will
-    ueberblick überblick uebersicht übersicht inhalt inhalte inhalts gliederung aufbau struktur
-    thema themen punkte kapitel teil teile teilen zusammenfassung zusammenfassen allgemein
-    allgemeine allgemeines
-    ausgabe ausgaben edition fassung version aktuell aktuelle aktueller aktuellen gueltige gültige
-    geltende stand rev revision
-    jaenner jänner januar februar maerz märz april mai juni juli august september oktober november
-    dezember
+    was wer wie wo welche welcher welches welchem welchen warum wieso weshalb worum wofuer wozu ob
+    der die das den dem des ein eine einer eines einem einen und oder aber in im zu zum zur von vom
+    ueber um an am auf aus bei fuer mit nach es ich du mir mich dir dich sie man sich bitte mal denn
+    noch schon alles etwas mehr kurz genau eigentlich ueberhaupt gibt gibts gib ist sind war waren
+    hat haben habe hast kannst kann koennen sagen sagst sag sage erzaehl erzaehle zeig zeige zeigen
+    weisst weiss wissen kennst kennen lies lesen geht gehts handelt steht regelt regeln behandelt
+    enthaelt umfasst beinhaltet beschreibt bedeutet sagt drin darin dazu davon nenn nenne liste fasse
+    fass zusammen erklaer erklaere brauche moechte will
+    ueberblick uebersicht inhalt inhalte inhalts gliederung aufbau struktur thema themen punkte
+    kapitel teil teile teilen zusammenfassung zusammenfassen allgemein allgemeine allgemeines
+    ausgabe ausgaben edition fassung version aktuell aktuelle aktueller aktuellen gueltige geltende
+    stand rev revision leitfaden
+    jaenner januar februar maerz april mai juni juli august september oktober november dezember
     oib rl richtlinie richtlinien
     what do you know about the tell me is of on a an and give show summarize summarise please it
-    its overview summary contents scope
+    its overview summary contents scope guideline guidelines regulate regulates cover covers
     """.split()
 )
 
 _FAMILY_TOKEN_RE = re.compile(r"[^\W\d_]+|\d+(?:[.,]\d+)?")
+_MIN_TYPO_LENGTH = 5
+_TYPO_CUTOFF = 0.84
+
+
+def _fold(text: str) -> str:
+    text = text.casefold()
+    for umlaut, digraph in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(umlaut, digraph)
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
+
+
+def _is_known_word(token: str, vocabulary: frozenset[str]) -> bool:
+    if token.isdigit() or token in vocabulary:
+        return True
+    return len(token) >= _MIN_TYPO_LENGTH and bool(get_close_matches(token, vocabulary, n=1, cutoff=_TYPO_CUTOFF))
 
 
 def _is_topic_free(text: str) -> bool:
-    return all(
-        token.isdigit() or token in _FAMILY_QUERY_STOPWORDS for token in _FAMILY_TOKEN_RE.findall(text.casefold())
-    )
+    return all(_is_known_word(token, _FUNCTION_AND_INTENT_WORDS) for token in _FAMILY_TOKEN_RE.findall(_fold(text)))
 
 
 def _joined_keys(text: str, start: int) -> list[re.Match[str]]:
@@ -72,8 +86,24 @@ def _joined_keys(text: str, start: int) -> list[re.Match[str]]:
     return found
 
 
-def family_query_number(query: str) -> str | None:
-    text = (query or "").strip()
+_ANCHOR_WORD_BEFORE_NUMBER_RE = re.compile(r"[^\W\d_]{7,}(?=[-\s]*\d)")
+
+
+def _repair_anchor_typo(text: str) -> str:
+    def repaired(match: re.Match[str]) -> str:
+        close = get_close_matches(_fold(match.group(0)), ("richtlinie", "richtlinien"), n=1, cutoff=_TYPO_CUTOFF - 0.04)
+        return close[0] if close else match.group(0)
+
+    return _ANCHOR_WORD_BEFORE_NUMBER_RE.sub(repaired, text)
+
+
+def _corpus_keys(families: Iterable[Any] | None) -> frozenset[str] | None:
+    keys = frozenset(str(family.key) for family in families or ())
+    return keys or None
+
+
+def family_query_number(query: str, families: Iterable[Any] | None = None) -> str | None:
+    text = _repair_anchor_typo((query or "").strip())
     if not text or _FAMILY_BLOCKER_RE.search(text):
         return None
     keys: set[str] = set()
@@ -87,6 +117,10 @@ def family_query_number(query: str) -> str | None:
             keys.add(joined.group(1).split(".")[0])
             cursor = joined.end()
     rest.append(text[cursor:])
-    if len(keys) != 1 or not _is_topic_free(" ".join(rest)):
+    if len(keys) != 1:
         return None
-    return keys.pop()
+    key = keys.pop()
+    known = _corpus_keys(families)
+    if known is not None and key not in known:
+        return None
+    return key if _is_topic_free(" ".join(rest)) else None
