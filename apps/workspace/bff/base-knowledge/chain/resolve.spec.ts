@@ -153,7 +153,7 @@ describe('law and routes', () => {
   })
 
   describe('a Leitfaden a regulation names', () => {
-    const LEITFADEN = [
+    const GUIDE_RECORDS = [
       work('oib-rl-2-leitfaden', 'commentary'),
       edition('oib-rl-2-leitfaden-2015', 'oib-rl-2-leitfaden', '2015-03-26'),
       edition('oib-rl-2-leitfaden-2019', 'oib-rl-2-leitfaden', '2019-04-12'),
@@ -166,7 +166,7 @@ describe('law and routes', () => {
         to: { type: 'work', key: 'oib-rl-2' },
       },
     ]
-    const named = (...relations: object[]) => graphFromProposals(parse([...AUSTRIA, ...LEITFADEN, ...relations]))
+    const named = (...relations: object[]) => graphFromProposals(parse([...AUSTRIA, ...GUIDE_RECORDS, ...relations]))
     const guideUses = (resolved: ResolvedChain) =>
       usesOf(resolved, 'work:oib-rl-2-leitfaden').map((use) => [use.editionId, use.role, use.relatedEditionId])
     const inStyria = binds('stmk-leitfaden-2019', 'work:stbtv', 'edition:oib-rl-2-leitfaden-2019', {
