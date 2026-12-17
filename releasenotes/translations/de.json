@@ -1888,6 +1888,10 @@
     "de": "Admins sehen jetzt, wann Piloti einen Upload zurückhält und welche Regel des Büros dabei angeschlagen hat. Außerdem sehen sie jede Entscheidung darüber, wer eine Notiz lesen darf, die Piloti aus einem Chat mit eingeschränkten Ordnern festhält, auch eine Notiz für das ganze Büro, die Piloti Ihnen zum Speichern angeboten hat."
   },
   {
+    "en": "After a change, a connected agent now reads what changed, from what to what, and how to take it back. Where it cannot be taken back, the answer says so.",
+    "de": "Nach einer Änderung liest ein verbundener Agent jetzt aus, was sich geändert hat, von welchem Wert zu welchem und wie sich die Änderung rückgängig machen lässt. Wenn das nicht möglich ist, wird darauf hingewiesen."
+  },
+  {
     "en": "After a new Fassung arrives, the Protokoll still lists every Anmerkung that is open on an earlier Fassung, and each entry says which Fassung it was set on. Before, the default Protokoll left them out, so a Jour fixe run from it missed exactly those points.",
     "de": "Nach Eingang einer neuen Fassung führt das Protokoll weiterhin alle Anmerkungen auf, die in einer früheren Fassung noch offen sind, und gibt bei jedem Eintrag an, in welcher Fassung die Anmerkung erfasst wurde. Bisher ließ das Standard-Protokoll sie aus, sodass bei einem darauf basierenden Jour fixe genau diese Punkte fehlten."
   },
@@ -2102,6 +2106,10 @@
   {
     "en": "An agent you connect to ARCHOS now gets building law, document searches and measurements as one text to read. Before, the same passages arrived a second time as raw data, which filled the agent's memory and buried the answer.",
     "de": "Ein mit ARCHOS verbundener Agent erhält Bauordnungsrecht, Dokumentensuchen und Messungen jetzt als einen einzigen lesbaren Text. Bisher kamen dieselben Passagen ein zweites Mal als Rohdaten an, füllten den Speicher des Agenten und ließen die Antwort untergehen."
+  },
+  {
+    "en": "An agent you connect to ARCHOS now gets every answer as a short, readable text: what it found, how many, and a table without empty columns. A long list ends after a whole row and says how to get the rest.",
+    "de": "Ein Agent, den Sie mit ARCHOS verbinden, liefert jetzt jede Antwort als kurzen, gut lesbaren Text: was er gefunden hat, wie viele Treffer es gibt und eine Tabelle ohne leere Spalten. Eine lange Liste endet nach einer vollständigen Zeile und zeigt, wie Sie die restlichen Ergebnisse abrufen."
   },
   {
     "en": "An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools: file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or undoes it. The 22 tools it used before still work.",
