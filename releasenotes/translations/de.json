@@ -9120,6 +9120,10 @@
     "de": "„Offen“ in der Ableitung führt eine erfolglose Suche nicht mehr auf, wenn eine gleichartige erfolgreiche Suche dieselbe Frage gestellt hat und die Antwort eine Quelle daraus zitiert. Ein recherchierter Rechtsakt wird unter seinem Namen angezeigt („WBTV 2023, LGBl. 14/2024“) und nicht als Ordnerpfad."
   },
   {
+    "en": "„Offen“ in the derivation no longer lists an RIS lookup for the act that a cited source's binding record already names, such as „WBTV 2023, LGBl. 14/2024“ on the OIB-Richtlinie 2.",
+    "de": "„Offen“ in der Herleitung führt keine RIS-Abfrage mehr für das Gesetz auf, das im verbindlichen Datensatz einer zitierten Quelle bereits genannt ist, etwa „WBTV 2023, LGBl. 14/2024“ bei der OIB-Richtlinie 2."
+  },
+  {
     "en": "„Piloti hat sich gemerkt“ now belongs to the answer it appeared under. It used to list everything noted anywhere in the conversation, so an early answer could claim notes taken much later; now each answer shows only what it produced, and an answer that produced nothing shows nothing.",
     "de": "„Piloti hat sich gemerkt“ gehört jetzt zu der Antwort, unter der es erscheint. Bisher listete es alles auf, was irgendwo im Gespräch vermerkt war, sodass eine frühe Antwort Notizen für sich beanspruchen konnte, die viel später entstanden. Jetzt zeigt jede Antwort nur, was sie selbst hervorgebracht hat, und eine Antwort ohne Ergebnis zeigt nichts."
   },
