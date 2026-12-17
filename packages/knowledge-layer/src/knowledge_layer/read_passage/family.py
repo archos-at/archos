@@ -67,7 +67,9 @@ def _family_trailer(members: Sequence[FamilyMember]) -> str:
     return "\n".join([*lines, _OUTLINE_INSTRUCTION, ""])
 
 
-def _member_title(file_name: str) -> str:
+def _member_title(file_name: str, stored: str = "") -> str:
+    if stored:
+        return stored
     from agent.common.norm_registry import guess_display_title
 
     try:
@@ -104,7 +106,7 @@ async def _read_member(target: PassageTarget, number: str) -> FamilyMember | Non
         return None
     return FamilyMember(
         number=number,
-        title=_member_title(target.file_name),
+        title=_member_title(target.file_name, target.title or ""),
         chunks=tuple(_scope_chunks(outline.chunks)[:_MAX_FAMILY_SCOPE_CHUNKS]),
         entries=tuple(entry for entry in outline.entries if entry.depth == 1),
         structural=outline.structural,
@@ -122,8 +124,10 @@ async def family_overview(entries: Sequence[Any], family_key: str) -> FamilyOver
         return None
     read = await asyncio.gather(
         *(
-            _read_member(PassageTarget(base.collection, file_name, str(base.shelf)), number)
-            for number, file_name in zip(family.members, family.files, strict=True)
+            _read_member(PassageTarget(base.collection, file_name, str(base.shelf), title=title or None), number)
+            for number, file_name, title in zip(
+                family.members, family.files, family.titles or ("",) * len(family.files), strict=True
+            )
         ),
         return_exceptions=True,
     )

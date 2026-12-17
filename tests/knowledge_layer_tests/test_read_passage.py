@@ -107,6 +107,13 @@ class TestResolution:
             "OIB-RL 2",
         ]
 
+    def test_a_released_file_answers_to_the_names_its_stored_title_gives(self):
+        document = _document("oib-rl-2-3-text-b0617800e09a.pdf", "OIB-Richtlinie 2.3, Ausgabe 2023")
+        names = _document_names(document)
+        assert {"OIB-Richtlinie 2.3, Ausgabe 2023", "OIB-Richtlinie 2.3", "OIB 2.3", "OIB-RL 2.3"} <= set(names)
+        assert _matches(document, "oib 2.3")
+        assert not _matches(document, "oib 2")
+
     @pytest.mark.parametrize(
         "wanted",
         ["OIB 2.1", "OIB-RL 2.1", "OIB-Richtlinie 2.1", "oib-richtlinie 2.1"],

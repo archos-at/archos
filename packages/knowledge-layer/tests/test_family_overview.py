@@ -554,3 +554,12 @@ class TestAnOverviewQuestionIsNotJudged:
             await info.single_fn(info.input_schema(query=FAMILY_QUERY))
 
         assert len(calls) == 1
+
+
+def test_a_member_title_is_the_stored_one_before_any_file_name_guess():
+    from knowledge_layer.read_passage.family import _member_title
+
+    assert _member_title("oib-rl-2-3-text-b0617800e09a.pdf", "OIB-Richtlinie 2.3, Ausgabe 2023") == (
+        "OIB-Richtlinie 2.3, Ausgabe 2023"
+    )
+    assert _member_title("oib-rl_2.3_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 2.3, Ausgabe Mai 2023"
