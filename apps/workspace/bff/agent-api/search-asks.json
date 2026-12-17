@@ -1850,6 +1850,14 @@
         "welche Fassung der Bauordnung galt bei der Einreichung"
       ]
     },
+    "knowledge-get#works": {
+      "en": [
+        "list work ids for edition as of"
+      ],
+      "de": [
+        "Werke mit ihren IDs auflisten"
+      ]
+    },
     "knowledge-get#norm-register": {
       "en": [
         "list of norms"

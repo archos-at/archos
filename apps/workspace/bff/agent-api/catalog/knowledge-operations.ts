@@ -30,7 +30,7 @@ const NORM_SORT = MERGED_ROUTES['norm-sort']
 export const knowledgeGet = mergeOperations({
   name: 'knowledge-get',
   domain: 'knowledge',
-  summary: 'Read what the knowledge holds: the building-law corpus and its PDFs, coverage per country, the norm register, which edition applied on a date, the citation style, a site address',
+  summary: 'Read what the knowledge holds: the building-law corpus and its PDFs, coverage per country, the norm register, the works and which edition applied on a date, the citation style, a site address',
   description:
     'Facts about the knowledge answers rest on, without searching it: search passages with knowledge-search, read a ' +
     'law with law-lookup. `view`: `corpus` the documents of the building-law corpus released in the office’s ' +
@@ -38,8 +38,9 @@ export const knowledgeGet = mergeOperations({
     'exactly as `corpus` lists it), to quote a source a citation points at; `coverage` how far the base knowledge ' +
     'goes in each country the office is entitled to (none, open, core, full); `norm-register` the laws and authority ' +
     'guidance known by number, narrowed by `federalState` or `topic`, whose `documentNumber` is law-lookup’s ' +
-    '`instrument`; `edition-as-of` which edition of one work applied on `asOf`, or to a permit procedure ' +
-    '(`projectId` from project-list, `procedureId`); `citation-style` how the office’s home country writes a ' +
+    '`instrument`; `works` the works the office reads with their ids, narrowed by `territoryId` or `q`; ' +
+    '`edition-as-of` which edition of one work (`workId` from `works`) applied on `asOf`, or to a permit procedure ' +
+    '(`projectId` from project-list, `procedureId`): exactly one way; `citation-style` how the office’s home country writes a ' +
     'reference, per language; `site` looks a typed address (`q`) up in the official registers and answers a ' +
     'verified site with its municipality and competent authority, or candidates to ask the person about; its ' +
     '`addressId` goes to project-update `set: site`.',
@@ -50,6 +51,7 @@ export const knowledgeGet = mergeOperations({
     coverage: route(KNOWLEDGE_GET.coverage),
     'norm-register': route(KNOWLEDGE_GET['norm-register']),
     'edition-as-of': route(KNOWLEDGE_GET['edition-as-of']),
+    works: route(KNOWLEDGE_GET.works),
     'citation-style': route(KNOWLEDGE_GET['citation-style']),
     'citation-format': route(KNOWLEDGE_GET['citation-format']),
     site: route(KNOWLEDGE_GET.site),

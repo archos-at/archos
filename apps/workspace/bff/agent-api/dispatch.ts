@@ -205,7 +205,7 @@ export function validateOperationInput(op: AgentOperation, given: OperationInput
     if (result.success) return
     const issues = result.error.issues.map((issue) => {
       const described = fieldDescription(schema, issue.path)
-      return `${label}.${issue.path.join('.')}: ${issue.message}${described ? ` (${described.replace(/\.$/, '')})` : ''}`
+      return `${[label, ...issue.path].join('.')}: ${issue.message}${described ? ` (${described.replace(/\.$/, '')})` : ''}`
     })
     throw new OperationInputError(`${op.name}: ${issues.join('; ')}`)
   }
