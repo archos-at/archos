@@ -93,9 +93,8 @@ _LAZY: dict[str, str] = {
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
 
 __all__ = [
-    "BINDING_MARK",
     "AGENT_FILTER_OVERFETCH",
-    "binds_here",
+    "BINDING_MARK",
     "CoverageGap",
     "CrossEncoderReranker",
     "DECIDER_JEV",
@@ -130,6 +129,7 @@ __all__ = [
     "apply_agent_filters",
     "apply_diversity_cap",
     "base_collection_filters",
+    "binds_here",
     "bm25_text",
     "citation_key_for_span",
     "claim_requery_slot",
