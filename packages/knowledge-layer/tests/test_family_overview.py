@@ -630,3 +630,26 @@ class TestAHollowPassageNeverLeadsTheRankedHits:
         cited = _citations(out)
         assert f"{MEMBERS['2.3']}, p.1" in cited
         assert cited.index(f"{MEMBERS['2.3']}, p.1") == len(cited) - 1
+
+
+class TestACoverDrawingNeverLeadsTheRankedHits:
+    async def test_a_drawing_follows_the_text_that_scores_as_well_and_is_still_returned(self, corpus):
+        drawing = _clause_chunk(MEMBERS["2.3"], "Zeichnung", 1, "", 1, content="[DRAWING] Logo")
+        drawing.content_type = ContentType.DRAWING
+        corpus(MEMBERS, ranked=[drawing, *_ranked()])
+
+        out = await _search(TOPIC_QUERY)
+
+        cited = _citations(out)
+        assert f"{MEMBERS['2.3']}, p.1" in cited
+        assert cited.index(f"{MEMBERS['2.3']}, p.1") == len(cited) - 1
+
+    async def test_a_drawing_that_scores_clearly_higher_keeps_the_lead(self, corpus):
+        drawing = _clause_chunk(MEMBERS["2.3"], "Zeichnung", 1, "", 1, content="[DRAWING] Grundriss")
+        drawing.content_type = ContentType.DRAWING
+        drawing.score = 0.99
+        corpus(MEMBERS, ranked=[drawing, *_ranked()])
+
+        out = await _search(TOPIC_QUERY)
+
+        assert _citations(out)[0] == f"{MEMBERS['2.3']}, p.1"
