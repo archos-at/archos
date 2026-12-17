@@ -316,6 +316,10 @@
     "de": "Eine über die Suche ausgewählte oder herangezoomte Komponente bleibt jetzt samt umgebendem Raum im Blick, auch wenn ein Panel geöffnet ist. In 3D blickt die Kamera von oben auf die Komponente, sodass Wände davor sie nicht mehr verdecken."
   },
   {
+    "en": "A connected agent can now list the laws and guidelines your office reads, with the id each one goes by. When it asks which edition applied and gets the id wrong, the answer names the closest ids and the call that lists them.",
+    "de": "Ein verbundener Agent kann jetzt die Gesetze und Richtlinien auflisten, die Ihr Büro heranzieht, inklusive der jeweiligen ID. Fragt er, welche Fassung galt, und gibt die falsche ID an, nennt die Antwort die ähnlichsten IDs und den Aufruf, der sie auflistet."
+  },
+  {
     "en": "A connected assistant such as Claude or Claude Code now loads your office's skills as its own skills, including the ones {productName} follows to make PowerPoint, Word, Excel and PDF files, with their scripts. Any other assistant finds and reads the same skills by searching them.",
     "de": "Ein angebundener Assistent wie Claude oder Claude Code lädt die Skills Ihres Büros jetzt als eigene Skills, einschließlich jener, die {productName} zum Erstellen von PowerPoint-, Word-, Excel- und PDF-Dateien samt Skripten verwendet. Andere Assistenten finden und lesen dieselben Skills, indem sie danach suchen."
   },
@@ -8186,6 +8190,10 @@
   {
     "en": "When an AI client you connected, such as Claude or Cursor, searches your documents, it gets the six best passages in full and the others as citations, and asks for more passages only when it needs them.",
     "de": "Wenn ein von Ihnen angebundener KI-Client wie Claude oder Cursor Ihre Dokumente durchsucht, erhält er die sechs besten Passagen vollständig und die übrigen als Quellenangaben und fordert nur bei Bedarf weitere Passagen an."
+  },
+  {
+    "en": "When an agent asks which edition applied without saying for which day or procedure, the answer now says which field is missing.",
+    "de": "Wenn ein Agent fragt, welche Fassung galt, ohne anzugeben, für welchen Tag oder welches Verfahren, nennt die Antwort jetzt das fehlende Feld."
   },
   {
     "en": "When an agent you connect unfollows a mail thread, decides an office folder's norms, sets or withdraws a drawing's scale, undoes an agent's change or responds to a drawing review, ARCHOS now asks you first.",
