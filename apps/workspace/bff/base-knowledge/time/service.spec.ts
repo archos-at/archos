@@ -148,8 +148,25 @@ describe('editionAsOfForSession', () => {
       asOfQuerySchema.parse({ workId: 'work:oib-2', territoryId: 'AT-9', asOf: '2026-12-16' }),
       NOW
     )
-    expect(response.answer).toMatchObject({ status: 'determined', edition: { id: 'edition:oib-2-2023', label: 'Ausgabe Mai 2023', inForceFrom: '2023-07-01' } })
+    expect(response.answer).toMatchObject({ status: 'determined', edition: { id: 'edition:oib-2-2023', label: 'Ausgabe Mai 2023', inForceFrom: '2023-07-01' }, boundBy: [{ title: 'Bauordnung' }] })
     expect(loadEditionBindings).toHaveBeenCalledWith('org-1', ['AT'])
+  })
+
+  it('names the law that binds the edition a procedure leads to', async () => {
+    const asked = { filedOn: '2022-10-01', decidedOn: '2023-04-01' }
+    const bare = await ask(MEMBER, asked)
+    expect(bare.answer).toMatchObject({ status: 'determined', boundBy: [] })
+    const editionId = bare.answer.status === 'determined' ? bare.answer.edition.id : ''
+    const law = { workId: 'work:ordinance', designation: 'BTV', title: 'Bautechnikverordnung', provision: '§ 4', sourceUrl: null }
+    vi.mocked(loadEditionBindings).mockResolvedValue({
+      editions: [],
+      bindings: [
+        { editionId, law, territoryIds: ['AT-3'], validFrom: '2015-02-01', validTo: null },
+        { editionId, law: { ...law, workId: 'work:elsewhere' }, territoryIds: ['AT-9'], validFrom: '2015-02-01', validTo: null },
+      ],
+      territoryNames: new Map(),
+    })
+    expect((await ask(MEMBER, asked)).answer).toMatchObject({ boundBy: [law] })
   })
 
   it('answers 404 for a work the office does not read', async () => {
