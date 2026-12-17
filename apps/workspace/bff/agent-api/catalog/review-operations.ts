@@ -216,8 +216,8 @@ export const issueChange = mergeOperations({
   summary: 'Change, resolve, set aside, remind, hand back or delete an issue; check a site photo against them',
   description:
     'Changes issues (annotations) on a document (`params.id`, a document id; `params.annotationId` from ' +
-    'issue-get). `act`: `update` rewords, assigns, dates, resolves or dismisses one, or carries it to the current ' +
-    'revision; `delete` deletes your own for good; `set-aside` closes a finding with a reason so later checks do not ' +
+    'issue-get). `act`: `update` rewords, assigns, dates, resolves or dismisses one and needs `body.note`, what you ' +
+    'changed; `delete` deletes your own for good; `set-aside` closes a finding with a reason so later checks do not ' +
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
     'items you marked done to `body.to` to check; `site-photo-check` asks which open marks a site photo shows, ' +
     '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word. Place one issue ' +

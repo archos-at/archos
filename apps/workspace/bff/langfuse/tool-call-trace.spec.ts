@@ -86,6 +86,15 @@ describe('toolCallSpan', () => {
     expect(toolCallSpan({ ...call, status: 502 }, ids).attributes['langfuse.observation.metadata.problem_code']).toBe('HTTP_502')
   })
 
+  it('marks a look that showed nothing, though the call itself was answered', () => {
+    const said = 'There is no file at `/drafts/Deck.pptx`.'
+    expect(toolCallSpan({ ...call, operation: 'document-look', status: 200, notShown: said }, ids).attributes).toMatchObject({
+      'langfuse.observation.metadata.outcome': 'not_shown',
+      'langfuse.observation.level': 'WARNING',
+      'langfuse.observation.status_message': said,
+    })
+  })
+
   it('carries a counted look’s budget as metadata', () => {
     const looks = { look_period: 'turn', looks_used: 3, looks_left: 9, whole_pages_left: 2, contact_sheets_left: 3 }
     const attributes = toolCallSpan({ ...call, operation: 'document-look', status: 200, looks }, ids).attributes

@@ -155,6 +155,11 @@ run it on a model's word. The platform's approve, publish, rollback, entitlement
 and home-country operations use it, and record the decision source with the
 decision.
 
+What the server can check without the person is checked before they are asked:
+an operation's `checkBeforeAsking` refuses the call as an error and no question
+goes out. `project-delete` compares `confirmName` with the project's name there,
+with the same `projectToDelete` the route uses.
+
 The call travels between the two rounds in `requestState`, signed with the
 SDK's `createRequestStateCodec` under a key derived from
 `INTERNAL_API_TOKEN` (HMAC over `grid:mcp-request-state:v1`), bound to the
@@ -851,8 +856,10 @@ checks the deck it just made, whole page or contact sheet, as our agent checks a
 look reads it through `document-get` `view: run-file` (`run-file-rendition.ts`): only the
 person it was staged for, only while its link lives (`isLiveUploadLink`), a Word, Excel or
 PowerPoint file as its PDF from the same conversion a draft's rendition uses (`officePdf`,
-`draft-rendition.ts`); a `run_file` look needs no `projectId`. A run has no conversation, so
-a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`.
+`draft-rendition.ts`). A run from a person's own client has no conversation, so
+a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`. Inside a chat
+the turn's signed envelope names the conversation, and `/v1/internal/tools/{name}` binds it for the
+call (`_turn_headers`), so the look finds the chat's drafts, with a project or without.
 `structuredContent.files` names each file (`path`, `size`, `mimeType`,
 and `resource`, `link` or `notReturned`, and `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
 skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
@@ -1334,10 +1341,15 @@ that names two different shelves is refused. `knowledge-search` and `passage-rea
 (backend operations flagged `shelfWord`) take it too: a project id becomes
 `shelf: project` with that `projectId` before the call leaves the BFF
 (`shelfWordOfSearch`), and `shelf: base` reads the shared building-law corpus
-without a project (`projectOptionalForBase`), so a document a base hit names can
+without a project, so a document a base hit names can
 be opened with `passage-read`; the reader restricts its scope to the named shelf
-(`restrict_scope_to_shelf`, `read_passage/tool.py`). A read of another document
-operation that a base hit leads to (`document-look`) still needs its project. `passage-read` also takes the key in backticks in a hit's heading as `citation`
+(`restrict_scope_to_shelf`, `read_passage/tool.py`). Each backend operation states
+what it `reads` (`backend-project-id.ts`). `documents`: searching, reading, browsing and looking are not
+project operations, because a document lies on a shelf and a project is only one of them; `projectId` adds
+that project's shelf to the conversation's files, the office shelf and the corpus, and is never asked for.
+`project`: the three measuring operations work in one project and ask a person's own client for it; inside a
+conversation nothing asks, because the conversation already says which project it belongs to, or that it
+belongs to none. `law`: the law lookup takes no project. `passage-read` also takes the key in backticks in a hit's heading as `citation`
 (read as `document` and `page` by `ReadPassageInput`), and the door refuses a
 backend operation called without an input its schema requires, in plain words and
 before the backend is called (`missingArguments`, `backend-operations.ts`). One refusal text
@@ -1440,7 +1452,8 @@ The dispatcher validates the agent's input against the operation's schemas and
 forwards the input **as the agent sent it**, never zod's parsed output: the route
 parses with its own schema and is the gate, and a transform (`organization-download-log-list`
 turns its days into `Date`s) would hand the route something it refuses. A
-proposal stores the same original input.
+proposal stores the same original input. A call that leaves out a body whose
+schema takes an empty one sends the route `{}`, which its JSON parser needs.
 
 ### Annotations
 
@@ -1450,6 +1463,7 @@ proposal stores the same original input.
 | `destructive: true` | A person confirms it in a dialog: delete (to a bin or for good), revoke, allow, purge. Every variant that bins or deletes carries it, whatever its method (`variants.spec.ts`) | `method === 'DELETE'` |
 | `idempotent: true` | Calling twice leaves the same state (a PUT-like PATCH) | GET, PUT, DELETE |
 | `requiresPersonConfirmation: { decideAt }` | The call carries a decision the product promises only a person makes, so an outside agent's client that cannot ask the person is refused ([A decision only the person makes](#a-decision-only-the-person-makes)). `decideAt(input)` names the app page where the person decides it. Writes only; say it in the description too | absent |
+| `checkBeforeAsking(session, input)` | The call can be refused for something only the server knows, such as a wrong confirmation name. Call the check the route itself makes; an `ApiError` it throws is the answer | absent |
 
 A hard delete with no restore is still catalogued, `destructive: true`, and says
 in the description that it cannot be undone. The client asks the person.

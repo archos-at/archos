@@ -77,3 +77,10 @@ export function lookBudgetMetadata(body: unknown): Record<string, string | numbe
   })
   return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
+
+const MAX_SAID_CHARS = 300
+
+export function notShownOf(body: unknown): string | undefined {
+  const said = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).result : undefined
+  return typeof said === 'string' && said !== '' ? said.slice(0, MAX_SAID_CHARS) : undefined
+}

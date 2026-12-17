@@ -27,11 +27,13 @@ PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 BROWSER_SUFFIXES = (".html", ".htm", ".svg")
 
+UNSEEN = "You have not seen this file: if you hand it over, say so."
+
 NOT_A_DRAFT = "`{path}` is not a file of the working directory. Name a draft as `" + DRAFT_ROOT + "<name>.<ext>`."
 
 NO_CONVERSATION = (
     "This run belongs to no conversation, so it has no working directory and no draft to look at. To look at a "
-    "file a script-run returned, pass its `stagedFileId` as `run_file`."
+    "file a script-run returned, pass its `stagedFileId` as `run_file`. " + UNSEEN
 )
 
 NOT_A_RUN_FILE = "`{run_file}` is not a stagedFileId. Pass the `stagedFileId` script-run answered for the file."
@@ -58,21 +60,18 @@ NO_BROWSER = (
     "screenshot of it in a run (`cloudflare-puppeteer`), save it under /workspace/, and look at that PNG."
 )
 
-NOT_NOW = (
-    "The page of `{path}` cannot be shown right now: no PDF of it can be made at the moment. If you hand the "
-    "file over, say that you have not seen it."
-)
+NOT_NOW = "The page of `{path}` cannot be shown right now: no PDF of it can be made at the moment. " + UNSEEN
 
 NOT_CONVERTIBLE = (
     "`{path}` cannot be made into a PDF, so no page of it can be shown. The file may be damaged; check it in a "
-    "run before you hand it over."
+    "run before you hand it over. " + UNSEEN
 )
 
-TOO_LARGE = "`{path}` is too large to be made into a PDF for a look."
+TOO_LARGE = "`{path}` is too large to be made into a PDF for a look. " + UNSEEN
 
-NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at."
+NO_ENVELOPE = "This run carries no signed request context, so `{path}` cannot be made into a PDF to look at. " + UNSEEN
 
-REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status})."
+REFUSED = "`{path}` could not be made into a PDF to look at (HTTP {status}). " + UNSEEN
 
 
 def names_draft(document: str | None) -> bool:

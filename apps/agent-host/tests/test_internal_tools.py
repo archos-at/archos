@@ -966,3 +966,87 @@ def test_a_read_passage_miss_is_not_recorded_as_answered(monkeypatch: pytest.Mon
     step = traced()["tool.read_passage"]
     assert step.attributes["langfuse.trace.metadata.outcome"] == "no_passage"
     assert json.loads(step.attributes["langfuse.observation.output"])["miss"].startswith("oib.pdf carries no passage")
+
+
+@pytest.fixture
+def working_directory(monkeypatch: pytest.MonkeyPatch) -> Any:
+    from langgraph.store.memory import InMemoryStore
+
+    from agent.tools.documents.draft_store import DraftBackend
+    from agent.tools.look import draft
+
+    store = InMemoryStore()
+
+    async def backend(conversation_id: str, dsn: str | None = None) -> DraftBackend:
+        return DraftBackend(store=store, conversation_id=conversation_id)
+
+    monkeypatch.setattr(draft, "get_draft_backend", backend)
+    monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
+    monkeypatch.setenv("VLM_API_KEY", "sk-test")  # pragma: allowlist secret
+    return store
+
+
+@pytest.fixture
+def looking(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    from agent.tools.look.register import run_look
+
+    class _LookInput(BaseModel):
+        document: str = ""
+        contact_sheet: bool = False
+
+    class _Look(_FakeFunction):
+        input_schema = _LookInput
+
+        async def ainvoke(self, value: _LookInput) -> Any:
+            return await run_look(value.document, contact_sheet=value.contact_sheet)
+
+    monkeypatch.setattr(internal_tools, "get_active_builder", lambda: _FakeBuilder({"look": _Look()}))
+    return client
+
+
+def _deck() -> bytes:
+    import io
+
+    import pypdfium2 as pdfium
+
+    document = pdfium.PdfDocument.new()
+    for _ in range(3):
+        document.new_page(960, 540)
+    kept = io.BytesIO()
+    document.save(kept)
+    return kept.getvalue()
+
+
+DRAFT_LOOK = {"arguments": {"document": "/drafts/Deck.pdf", "contact_sheet": True}}
+
+
+@pytest.mark.parametrize("project", ["proj_1", None], ids=["project-chat", "personal-chat"])
+def test_a_chat_looks_at_the_deck_it_just_made(looking: TestClient, working_directory: Any, project: str | None):
+    from agent.tools.documents.draft_store import draft_namespace
+    from agent.tools.documents.draft_store import run_file_value
+
+    working_directory.put(draft_namespace("s_conv_1"), "/drafts/Deck.pdf", run_file_value("/drafts/Deck.pdf", _deck()))
+
+    mine = _post(looking, "look", DRAFT_LOOK, _headers(conversationId="s_conv_1", projectId=project)).json()["result"]
+    other = _post(looking, "look", DRAFT_LOOK, _headers(conversationId="s_conv_2", projectId=project)).json()["result"]
+
+    assert mine[0]["text"].startswith("Contact sheet of pages 1 to 3 of 3 of your draft '/drafts/Deck.pdf'")
+    assert mine[1]["type"] == "image_url"
+    assert other.startswith("There is no file at `/drafts/Deck.pdf`")
+
+
+def test_the_conversation_does_not_outlive_the_call(looking: TestClient, working_directory: Any):
+    _post(looking, "look", DRAFT_LOOK, _headers(conversationId="s_conv_1"))
+
+    assert _post(looking, "look", DRAFT_LOOK, _headers()).json()["result"].startswith("This run belongs to no conv")
+
+
+def test_a_look_that_shows_nothing_is_not_recorded_as_answered(
+    looking: TestClient, working_directory: Any, traced: Any
+):
+    _post(looking, "look", DRAFT_LOOK, _headers(conversationId="s_conv_1"))
+
+    step = traced()["tool.look"]
+    assert step.attributes["langfuse.trace.metadata.outcome"] == "not_shown"
+    assert step.attributes["langfuse.observation.level"] == "WARNING"
+    assert "There is no file at" in step.attributes["langfuse.observation.status_message"]

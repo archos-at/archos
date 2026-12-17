@@ -5,7 +5,7 @@ import {
   createAnnotationRequestSchema,
   createReplyRequestSchema,
   documentThreadRequestSchema,
-  updateAnnotationRequestSchema,
+  agentUpdateAnnotationRequestSchema,
   updateReplyRequestSchema,
 } from '@/lib/annotations/types'
 import { revisionLinkSchema } from '@/lib/documents/document-wire'
@@ -92,7 +92,7 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Start a new draft from the published version',
     description:
-      'Forks a draft of the published version with its `contentHash`, for text edits; empty body. A 409 names the open draft. ' +
+      'Forks a draft of the published version with its `contentHash`, for text edits. A 409 names the open draft. ' +
       'Next: `act: edit`; discard a fork you abandon.',
     method: 'POST',
     path: '/api/documents/[id]/versions',
@@ -267,7 +267,8 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Place many annotations at once',
     description:
-      'Up to 200 points or regions on one document at once, all or none (the places a count found). ' +
+      'Up to 200 points or regions on one document at once, all or none (the places a count found); on a text file each ' +
+      'needs its `passage`. ' +
       'A shared `findingGroupId` makes them one finding.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/batch',
@@ -290,13 +291,12 @@ export const reviewOperations = [
     domain: 'review',
     summary: 'Change, resolve or reassign an annotation',
     description:
-      'Rewords, assigns, dates, resolves or dismisses an annotation, or sets its `finding` (null: none) or `findingGroupId`. ' +
-      '`expectedStatus` guards a colleague’s change; `carryToCurrent` moves it to the current revision, and `undoCarry` takes ' +
-      'back the move a new revision made on arrival.',
+      'Rewords, assigns, dates, resolves or dismisses an annotation. `note` is required: one sentence on what you changed, ' +
+      'posted as your reply in its thread. `expectedStatus` guards a colleague’s change.',
     method: 'PATCH',
     path: '/api/documents/[id]/annotations/[annotationId]',
     params: annotationParams,
-    body: updateAnnotationRequestSchema,
+    body: agentUpdateAnnotationRequestSchema,
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/route'),
   },
   {
@@ -329,7 +329,7 @@ export const reviewOperations = [
     description:
       'What became of each open mark of `older` on this revision: `verdict` fixed, still, changed (a person checks) or gone; ' +
       'null with a `reason`. `placed` is its box now; `method` decision is a suggestion with `sure`. Read-only; with the ' +
-      'person’s yes, resolve the older mark or carry it where `canCarry`.',
+      'person’s yes, resolve the older mark; the person carries one over where `canCarry`.',
     method: 'POST',
     path: '/api/documents/[id]/annotations/recheck',
     params: documentParams,
