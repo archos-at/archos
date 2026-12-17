@@ -593,6 +593,31 @@ def test_a_member_title_is_the_stored_one_before_any_file_name_guess():
     assert _member_title("oib-rl_2.3_ausgabe_mai_2023.pdf") == "OIB-Richtlinie 2.3, Ausgabe Mai 2023"
 
 
+class TestEveryHeadingOfEveryEditionIsListed:
+    async def test_eight_editions_with_thirteen_points_each_lose_none_and_carry_no_preview(self, corpus):
+        files = {
+            f"{part}/{year}": f"oib-rl-{part.replace('.', '-')}-{year}-text-{i:012d}.pdf"
+            for i, (part, year) in enumerate(
+                (part, year) for part in ("2", "2.1", "2.2", "2.3") for year in ("2023", "2019")
+            )
+        }
+        stored = {
+            name: ("oib_guideline", f"OIB-Richtlinie {key.split('/')[0]}, Ausgabe {key.split('/')[1]}")
+            for key, name in files.items()
+        }
+        store = corpus(files, stored=stored)
+        for name in files.values():
+            store.outlines[name] = [
+                _clause_chunk(name, str(n), 1, f"Titel {n}", 4, content=f"Vorschau {n}") for n in range(13)
+            ]
+
+        out = await _search("OIB 2")
+
+        assert out.count("- Punkt 12: Titel 12") == 8
+        assert "more Punkte not listed" not in out
+        assert "— Vorschau" not in out
+
+
 class TestAHollowPassageNeverLeadsTheRankedHits:
     async def test_a_breadcrumb_only_passage_follows_the_real_ones_and_is_still_returned(self, corpus):
         hollow = _clause_chunk(
