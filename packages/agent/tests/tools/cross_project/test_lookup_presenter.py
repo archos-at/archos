@@ -10,7 +10,6 @@ from langchain_core.messages import ToolMessage
 
 from agent import project_context
 from agent.citations.extraction import extract_sources_from_tool_result
-from agent.citations.grounding_text import parse_knowledge_layer
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
 from agent.common import door_operations
@@ -252,21 +251,13 @@ class TestTheSearchAnswer:
 
         result = await _lookup("search", query="Traufe")
 
-        assert "Projekt: Wohnbau Graz — abgeschlossen (project_id 22222222-0000-4000-8000-000000000002)" in result
-        assert "`Detail Traufe.pdf (Wohnbau Graz), p.3`" in result
+        assert 'project 22222222-0000-4000-8000-000000000002 "Wohnbau Graz" (closed, Steiermark)' in result
         assert "offset=8" in result
         entry = next(
             e for e in extract_sources_from_tool_result(TOOL, result) if e.citation_key.startswith("Detail Traufe")
         )
         assert (entry.project_id, entry.project_name, entry.project_status) == (OTHER, "Wohnbau Graz", "closed")
         assert entry.collection == OTHER_COLLECTION
-
-    async def test_the_text_reader_reads_the_project_back_under_both_names(self, door, turn) -> None:
-        door.answers(SEARCH_BODY)
-        result = await _lookup("search", query="Traufe")
-
-        for name in (TOOL, "project_lookup"):
-            assert [e.project_id for e in parse_knowledge_layer(result, name)] == [OTHER, OTHER]
 
     async def test_what_the_bff_handed_out_is_admitted_and_its_restricting_shuts_the_doors(self, door, turn) -> None:
         door.answers(SEARCH_BODY)
@@ -318,7 +309,7 @@ class TestTheSearchAnswer:
             "Detail Traufe.pdf (Wohnbau Graz), p.3",
         ]
         assert "Decision (confirmed by a person, 2021): Stiegenhaus in Stahlbeton." in result
-        assert "## Nachforderung – Stadtgemeinde Baden, 12.03.2020\n" in result
+        assert '\ndocument "Nachforderung – Stadtgemeinde Baden, 12.03.2020", project file' in result
         assert "1 Bescheid(e)" in result
 
     @pytest.mark.parametrize(

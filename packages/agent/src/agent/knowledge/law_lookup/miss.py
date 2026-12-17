@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from public_sources.access.base import fold
 
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.candidates import signals_case_law
@@ -45,7 +47,7 @@ def _candidate_lines(trace: LookupTrace) -> list[str]:
     if not unread:
         return []
     return ["Matched but not read:"] + [
-        f"  - {candidate.title or candidate.citation_url}: "
+        f"  - {named(candidate.title or candidate.citation_url)}: "
         f"{candidate.unavailable or candidate.citation_url or candidate.url}{_failure(candidate, trace)}"
         for candidate in unread
     ]
@@ -64,7 +66,7 @@ def _headings_lines(trace: LookupTrace, law: LawSource) -> list[str]:
         "",
         f"The document was read; no {law.section_sign} in it answers the question. "
         "Its paragraphs (INDEX, not evidence):",
-        *trace.headings,
+        *(quote(heading) for heading in trace.headings),
     ]
 
 

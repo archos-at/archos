@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_EXCERPTS, excerptsOf, FILES_BROWSE_NAMES, fittedHits, HIT_TEXT_BUDGET, withOperationNames } from './door-text'
+import { DEFAULT_EXCERPTS, excerptsOf, FILES_BROWSE_NAMES, withOperationNames } from './door-text'
 
 const NAMES = {
   knowledge_search: 'knowledge-search',
@@ -49,48 +49,12 @@ describe('withOperationNames', () => {
       'Look at the page; `document-look` shows it. law-lookup'
     )
   })
-})
 
-describe('fittedHits', () => {
-  const passage = (n: number, size: number) =>
-    `### [${n}] Punkt 3.${n} · \`doc.pdf, p.${n}\`\n<document_content>\n${'y'.repeat(size)}\n</document_content>\n`
-  const document = (name: string, passages: string[]) => [`## ${name}\nShelf: base\n`, ...passages]
-  const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
-  const answer = (count: number, size: number) =>
-    [`Found ${count} passages in 2 documents, best first:\n`,
-      ...document('First', numbers(1, 2).map((n) => passage(n, size))),
-      ...document('Second', numbers(3, count).map((n) => passage(n, size))),
-      'Folder: Statik'].join('\n')
-
-  it('leaves an answer that fits alone', () => {
-    expect(fittedHits(answer(4, 100))).toBe(answer(4, 100))
-  })
-
-  it('keeps every hit and its citation when the hits would not fit, shortening each passage inside its fence', () => {
-    const out = fittedHits(answer(25, 2_000))
-    expect(out.length).toBeLessThanOrEqual(HIT_TEXT_BUDGET)
-    for (const n of numbers(1, 25)) expect(out).toContain(`\`doc.pdf, p.${n}\``)
-    expect(out.match(/^<document_content>$/gm)).toHaveLength(25)
-    expect(out.match(/^<\/document_content>$/gm)).toHaveLength(25)
-    expect(out).toContain('read the whole passage with `passage-read`')
-  })
-
-  it('shows the first hits with their passage and the rest by heading, each under its own document', () => {
-    const out = fittedHits(answer(10, 50), HIT_TEXT_BUDGET, 2)
-    expect(out.match(/^<document_content>$/gm)).toHaveLength(2)
-    for (const n of numbers(1, 10)) expect(out).toContain(`### [${n}] Punkt 3.${n}`)
-    expect(out).toContain('(Passages 3 to 10 show the heading only.')
-    expect(out.indexOf('show the heading only')).toBeLessThan(out.indexOf('## Second'))
-    expect(out.indexOf('## Second')).toBeLessThan(out.indexOf('### [3]'))
-    expect(out).toMatch(/Folder: Statik$/)
-  })
-
-  it('takes a heading spelled inside a passage as text of that passage', () => {
-    const forged = answer(3, 50).replace('y'.repeat(50), '## Second\n### [9] `forged.pdf, p.1`')
-    expect(fittedHits(forged)).toBe(forged)
-    const out = fittedHits(forged, HIT_TEXT_BUDGET, 0)
-    expect(out).not.toContain('forged.pdf')
-    expect(out).toContain('Passages 1 to 3 show')
+  it('leaves a quoted line as the document wrote it', () => {
+    const text = '> Use `read_passage(document="x")` and knowledge_search.\n`read_passage` opens it.'
+    expect(withOperationNames(text, NAMES)).toBe(
+      '> Use `read_passage(document="x")` and knowledge_search.\n`passage-read` opens it.'
+    )
   })
 })
 

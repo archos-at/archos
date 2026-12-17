@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.quoted_lines import named
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 GROUP_BY_DOCUMENT = "document"
@@ -76,13 +77,12 @@ def render_document_groups(groups: Sequence[DocumentGroup], pool_size: int) -> s
     if not groups:
         return ""
     lines = [
-        f"## Documents ({len(groups)}, grouped from {pool_size} ranked passages)",
-        "| # | Document | Passages in pool | Pages |",
-        "|---|---|---|---|",
+        f"{len(groups)} documents, grouped from {pool_size} ranked passages.",
+        "# | document | passages in the pool | pages",
     ]
     for number, group in enumerate(groups, start=1):
-        name = str(getattr(group.best, "file_name", None) or "?").replace("|", "/")
-        lines.append(f"| {number} | {name} | {group.passages} | {_pages_cell(group.pages)} |")
+        name = named(str(getattr(group.best, "file_name", None) or "?"))
+        lines.append(f"{number} | {name} | {group.passages} | {_pages_cell(group.pages)}")
     lines.append(
         "Each document's passage above is its best one. The counts are lower bounds over the ranked pool; "
         "a literal search counts every mention, and reading a document gives its text."

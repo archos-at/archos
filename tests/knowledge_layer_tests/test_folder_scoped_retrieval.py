@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import _KNOWLEDGE_SEARCH_DESCRIPTION
 from knowledge_layer.register import KnowledgeRetrievalConfig
@@ -13,7 +15,6 @@ from knowledge_layer.search import apply_agent_filters
 from knowledge_layer.search import empty_search_message
 from knowledge_layer.search import format_results
 
-from agent.citations.grounding_text import printed_passages
 from agent.common.source_kinds import Shelf
 from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
@@ -21,6 +22,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 
 def _chunk(file_name: str, collection: str = "proj_abc") -> SimpleNamespace:
@@ -139,7 +142,7 @@ class TestFolderReachesTheModel:
 
         rendered = format_results(result, "Fluchtwege")
 
-        assert "Ordner: Brandschutz/Fluchtwege" in rendered
+        assert 'folder "Brandschutz/Fluchtwege"' in rendered
 
     def test_a_document_at_the_root_gets_no_folder_line_at_all(self, monkeypatch) -> None:
         _folders(monkeypatch, {})
@@ -147,7 +150,7 @@ class TestFolderReachesTheModel:
 
         rendered = format_results(result, "Fluchtwege")
 
-        assert "Ordner:" not in rendered
+        assert 'folder "' not in rendered
 
 
 PROJECT = "proj_1"
@@ -244,7 +247,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [passage.citation_key for passage in printed_passages(out)]
+    return cited_keys(out)
 
 
 class TestRankedSearchNarrowsBeforeRanking:

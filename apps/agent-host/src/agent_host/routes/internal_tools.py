@@ -26,6 +26,7 @@ from agent.common.edition_bindings import parse_editions
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
 from agent.common.knowledge_context import door_editions
+from agent.common.passage_excerpts import printing_excerpts
 from agent.common.turn_decision import DECISION_HEADER
 from agent.common.turn_decision import SIGNATURE_HEADER
 from agent.common.turn_decision import TurnDecision
@@ -79,6 +80,7 @@ class ToolCall(BaseModel):
     knowledge_context: dict[str, Any] | None = None
     look_budget: LooksSpentIn | None = None
     licensed_text: bool = False
+    excerpts: int | None = None
 
 
 def _verified_context(request: Request) -> RequestContext:
@@ -373,6 +375,7 @@ async def _run_tool(name: str, call: ToolCall, request: Request) -> dict[str, An
         _licensed(call, decision),
         _metered_call(call.look_budget),
         reading_only(),
+        printing_excerpts(call.excerpts),
         door_editions(parse_editions(call.knowledge_editions)),
         capturing_grounding_blocks(),
         recording_door_records() as recorded,

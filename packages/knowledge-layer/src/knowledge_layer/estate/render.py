@@ -7,6 +7,7 @@ from typing import Any
 
 from agent.common.citation_collector import note_citations
 from agent.common.estate_paths import action_place
+from agent.common.quoted_lines import one_line
 from knowledge_layer import stored_pages
 
 from .files import EstateFile
@@ -99,9 +100,7 @@ def _read_preamble(file: EstateFile, text: stored_pages.PageText, served: Sequen
     numbers = [page.number for page in served]
     what = f"page {numbers[0]}" if len(numbers) == 1 else f"pages {pages_label(numbers)}"
     count = f" of {text.page_count}" if text.page_count else ""
-    lines = [
-        f"{file.path}, {what}{count}. Each block is one citable passage; cite the key in backticks in its heading."
-    ]
+    lines = [f"{one_line(file.path)}, {what}{count}."]
     if rebuilt := _rebuilt_line(text):
         lines.append(rebuilt)
     scans = [page.number for page in served if page.source == stored_pages.SOURCE_OCR]
@@ -140,7 +139,7 @@ def _read_trailer(
     if outline:
         lines.append(outline)
     elif not text.rebuilt and len(numbers) == 1 and len(wanted) == 1 and file.paged:
-        lines.append("pages= reads further; clause= reads one Punkt.")
+        lines.append("pages= reads further; clause= reads one clause.")
     return "\n".join(lines)
 
 

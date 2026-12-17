@@ -190,15 +190,15 @@ class TestResolution:
         assert "No document in scope is named" in out
         assert "knowledge_search" in out
         assert store.calls == []
-        assert "--- Result 1 ---" not in out
+        assert "\n[1] " not in out
 
     async def test_a_document_with_no_such_clause_says_so_rather_than_returning_a_neighbour(self, store):
         store.chunks = []
 
         out = await _read(document=OIB, clause="9.9.9")
 
-        assert "carries no passage at" in out
-        assert "Pkt. 9.9.9" in out
+        assert "No passage at" in out
+        assert "clause 9.9.9" in out
 
 
 class TestTheFilterIsTheAnswer:
@@ -283,7 +283,7 @@ class TestTheFilterIsTheAnswer:
     async def test_a_passage_read_says_it_read_a_locus_not_that_it_found_documents(self, store):
         out = await _read(document=OIB, page=13)
 
-        assert out.startswith(f"1 passage of {OIB}, S. 13, in reading order:")
+        assert out.startswith(f'1 passage of "{OIB}", p.13, in reading order.\n')
         assert "Found" not in out.splitlines()[0]
 
     async def test_a_page_read_keeps_a_chunk_without_page_end_to_its_own_page(self, store):
@@ -301,8 +301,8 @@ class TestTheFilterIsTheAnswer:
         out = await _read(document=OIB)
 
         assert "Provide `clause=`" not in out
-        assert "not structured in Punkte" in out
-        assert "## Gliederung" not in out
+        assert "no numbered clauses" in out
+        assert "Contents:" not in out
         assert len(store.calls) == 2
 
     def test_the_order_is_page_then_clause_numerically(self):
@@ -369,15 +369,15 @@ class TestFormatParity:
                 backend="read_passage",
                 success=True,
             ),
-            f"{OIB}, Pkt. 3.5.2",
-            reading_of=f"{OIB}, Pkt. 3.5.2",
+            "Pkt. 3.5.2",
+            reading_of=f'"{OIB}", clause 3.5.2',
         )
         assert out == expected
 
     async def test_the_passage_heading_carries_the_clause_and_the_citation_key(self, store):
         out = await _read(document=OIB, clause="3.5.2")
 
-        assert f"### [1] Punkt 3.5.2 · `{OIB}, p.12`" in out
+        assert "\n[1] 3.5.2, p.12\n" in out
 
 
 class TestLaneToolStamp:
@@ -465,8 +465,8 @@ class TestSubclauses:
         out = await _read(document=OIB, clause="11.2")
 
         assert "Teil 3" in out and "Teil 4" not in out
-        assert "Pkt. 11.2 goes on past the answer budget: Pkt. 11.2.4, 11.2.5, 11.2.6 are not shown." in out
-        assert "clause=..." in out
+        assert "Clause 11.2 goes on past the answer budget; not shown: 11.2.4, 11.2.5, 11.2.6." in out
+        assert '"clause":"11.2.4"' in out
 
     async def test_a_clause_that_is_no_number_has_no_subclauses_to_fetch(self, store):
         store.chunks = [_chunk(clause="Tabelle 3", page=12, content="Tabelle", chunk_id="t")]

@@ -13,7 +13,7 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_outcome import SettledStatus
-from agent.common.passage_fence import fence
+from agent.common.quoted_lines import quote
 from agent.common.turn_file_kinds import turn_states
 from agent.common.turn_status import record_lane_hit
 from agent.common.wire_action import MeasuredShape
@@ -216,7 +216,7 @@ def listing(loaded: LoadedSheet, arguments: DrawingMeasureInput) -> tuple[Listin
 def _listed(found: Listing) -> str:
     parts = ["\n".join(found.head)]
     if found.quoted:
-        parts.append(fence("\n".join(found.quoted)))
+        parts.append(quote("\n".join(found.quoted)))
     return "\n".join(parts)
 
 

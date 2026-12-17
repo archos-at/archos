@@ -204,10 +204,8 @@ def test_the_grounding_block_states_who_released_the_document_in_one_line():
         error_message=None,
     )
     text = format_results(result, "brandschutz")
-    assert f"Herkunft: {AGENT_AUTHORED_LANE_LABEL} · freigegeben von Maria Huber am 01.09.2026" in text
-    assert "freigegeben" not in text.replace(
-        f"Herkunft: {AGENT_AUTHORED_LANE_LABEL} · freigegeben von Maria Huber am 01.09.2026", ""
-    )
+    assert f'Written by the agent: "{AGENT_AUTHORED_LANE_LABEL} · freigegeben von Maria Huber am 01.09.2026"' in text
+    assert text.count("freigegeben") == 1
 
 
 def test_an_unmarked_hit_is_formatted_exactly_as_before():

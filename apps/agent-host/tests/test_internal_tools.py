@@ -180,6 +180,48 @@ def test_a_grounding_answer_carries_its_passages_as_sources_for_every_client(
     assert hits_from_door_sources(response.json()) == (hit.model_copy(update={"content_type": "text"}),)
 
 
+@pytest.mark.parametrize(
+    ("asked", "printed"),
+    [({}, ["Text 1", "Text 2", "Text 3"]), ({"excerpts": 1}, ["Text 1"]), ({"excerpts": 0}, [])],
+    ids=["an older workspace sends no count", "one", "none"],
+)
+def test_excerpts_sets_how_many_hits_print_their_text_and_never_how_many_sources_travel(
+    client: TestClient, fake_function: _FakeFunction, asked: dict[str, int], printed: list[str]
+):
+    hits = tuple(
+        GroundingHit(
+            citation_key=f"Bericht.pdf, p.{page}",
+            file_name="Bericht.pdf",
+            page=page,
+            shelf=Shelf.PROJECT,
+            collection="proj_1",
+            display_title="Bericht.pdf",
+            document_id="doc_1",
+            folder_path=None,
+            clause=None,
+            score=0.8,
+            doc_class=None,
+            content_type="text",
+            provenance=None,
+            stored_image_index=None,
+            status_note=None,
+            body=f"Text {page}",
+        )
+        for page in (1, 2, 3)
+    )
+
+    async def answer(value: _SearchInput) -> str:
+        return render_grounding_block(
+            GroundingBlock(preamble="3 passages.", degraded_banner="", hits=hits, lanes=(), tool="knowledge_search")
+        )
+
+    fake_function.ainvoke = answer  # type: ignore[method-assign]
+    body = _post(client, "knowledge_search", {"arguments": {"query": "x"}, **asked}, _headers()).json()
+
+    assert [line[2:] for line in body["result"].splitlines() if line.startswith("> ")] == printed
+    assert [source["text"] for source in body["sources"]] == ["Text 1", "Text 2", "Text 3"]
+
+
 def test_a_passage_read_carries_its_document_page_clause_and_version_as_sources(
     client: TestClient, fake_function: _FakeFunction
 ):

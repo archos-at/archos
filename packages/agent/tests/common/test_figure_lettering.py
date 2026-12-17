@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import pytest
+
+from agent.common.figure_lettering import without_lettering
+
+PROSE = "Die gemeinsame Fluchtweglänge darf höchstens 15 m von der Wohnungseingangstüre betragen."
+CAPTION = "Abbildung 25: zu Punkt 5.1.4 – gemeinsame Fluchtwege bei Wohnungen"
+LABELS = ["BE 1", "TOP 2", "Stiegenhaus", "15 m", "Gang"]
+
+
+def _body(*lines: str) -> str:
+    return "\n".join(lines)
+
+
+def test_the_lettering_before_a_caption_goes_and_text_and_caption_stay() -> None:
+    assert without_lettering(_body(PROSE, *LABELS, CAPTION, PROSE)) == (_body(PROSE, CAPTION, PROSE), True)
+
+
+def test_lettering_without_a_caption_goes_only_when_it_is_broken() -> None:
+    debris = ["l~_", "f'x", "--- --", "T^P 2", "BE 1", "15 m"]
+    assert without_lettering(_body(PROSE, *debris, PROSE)) == (_body(PROSE, PROSE), True)
+    assert without_lettering(_body(PROSE, *LABELS, "Hof", PROSE))[1] is False
+
+
+def test_a_sentence_between_the_labels_stays() -> None:
+    sentence = "Dieser Bereich muss von der Feuerwehr jederzeit erreichbar bleiben"
+    text, changed = without_lettering(_body(PROSE, *LABELS, sentence, CAPTION))
+    assert changed and sentence in text and "TOP 2" not in text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _body("5.1.1 Von jeder Stelle muss erreichbar sein:", "a) ein Ausgang, oder", "b) ein Treppenhaus", CAPTION),
+        _body("• Holz", "• Stahl", "• Beton", "• Ziegel", "• Glas", CAPTION),
+        _body("| GK 1 | R 30 |", "| GK 2 | R 60 |", "| GK 3 | R 90 |", "| GK 4 | R 90 |", CAPTION),
+        _body("§ 63.", "(1) Der Bauwerber hat vorzulegen:", "a) Baupläne", "b) entfällt", "c) die Zustimmung"),
+        _body("Pos. 1", "Pos. 2", "Beton C25/30", "Stahl B550", "Dämmung 16 cm", "Putz 2 cm", "Summe 42 m²"),
+        PROSE,
+        "",
+    ],
+)
+def test_lists_tables_laws_and_short_office_lines_stay_whole(body: str) -> None:
+    assert without_lettering(body) == (body, False)

@@ -150,7 +150,9 @@ class _FakeRetriever:
         return _FakeResult(list(self.answers.get(query, [])))
 
 
-def _grounding(merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None):
+def _grounding(
+    merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None, searched=()
+):
     gap = f"GAP[{coverage_gap}]" if coverage_gap else ""
     return (
         notice + gap + preamble_note + ("|".join(chunk.chunk_id for chunk in merged.chunks) or "no results") + trailer
@@ -324,9 +326,18 @@ class TestLaneToolScope:
 
         seen: list[str | None] = []
 
-        def _spy(merged, query, notice="", trailer="", preamble_note="", opened_files=frozenset(), coverage_gap=None):
+        def _spy(
+            merged,
+            query,
+            notice="",
+            trailer="",
+            preamble_note="",
+            opened_files=frozenset(),
+            coverage_gap=None,
+            searched=(),
+        ):
             seen.append(current_lane_tool())
-            return _grounding(merged, query, notice, trailer, preamble_note, opened_files, coverage_gap)
+            return _grounding(merged, query, notice, trailer, preamble_note, opened_files, coverage_gap, searched)
 
         retriever = _FakeRetriever({"Fluchtweg GK4": [_chunk("a", "a")]})
         loop_harness(retriever, None)
@@ -455,15 +466,17 @@ class TestTheCoverageGate:
     def test_the_real_renderer_states_the_gap_and_stops_calling_the_hits_relevant(self):
         from knowledge_layer.search import format_results
 
-        from agent.common.passage_fence import DATA_NOTE
+        from agent.common.quoted_lines import QUOTE_NOTE
 
         result = SimpleNamespace(success=True, error_message=None, chunks=[_chunk("nah", "a")])
         rendered = format_results(result, "q", coverage_gap="kein Beleg")
         assert rendered.startswith(
-            "Found 1 passage in 1 document; none of the judged ones answers the question:\n"
+            "1 passage in 1 document; none of the judged ones answers the question.\n"
             "Coverage: insufficient — kein Beleg. No passage here states what was asked"
         )
-        assert format_results(result, "q").startswith(f"Found 1 passage in 1 document, best first:\n{DATA_NOTE}\n\n## ")
+        assert format_results(result, "q").startswith(
+            f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n\ndocument "
+        )
 
 
 class TestTheSearchRetrieverHandle:

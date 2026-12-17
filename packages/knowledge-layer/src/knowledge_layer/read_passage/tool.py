@@ -9,6 +9,7 @@ from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
+from agent.common.quoted_lines import named
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
 from agent.common.tool_declaration import Scripts
@@ -54,7 +55,7 @@ from .outline import _MAX_OUTLINE_CHUNKS  # noqa: F401
 from .outline import _MAX_OUTLINE_LINES  # noqa: F401
 from .outline import _NO_CLAUSES_LINE  # noqa: F401
 from .outline import _OUTLINE_DEPTHS  # noqa: F401
-from .outline import _OUTLINE_INSTRUCTION  # noqa: F401
+from .outline import _OUTLINE_NOTE  # noqa: F401
 from .outline import Outline  # noqa: F401
 from .outline import OutlineEntry  # noqa: F401
 from .outline import _addresses  # noqa: F401
@@ -129,23 +130,23 @@ logger = logging.getLogger(__name__)
 
 
 _READ_PASSAGE_DESCRIPTION = (
-    "Opens a document by name: `document=` alone returns its OUTLINE, the document's opening passage plus a "
-    "Gliederung of its top-level Punkte; `document=` with `page=` returns exactly that passage, and with `clause=` "
+    "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the "
+    "contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` "
     "that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. "
     "A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\n"
     "Inputs: `document`, the exact name or display title as the inventory or a hit printed it "
     "(e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its "
     "subject in quotes; without an edition the one binding at the project's site is read; when two documents share "
-    "a name, its folder path as a hit's citation prints it ('Bestand/Plan.pdf') or its `Document-ID:`. "
+    "a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. "
     "`clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project "
-    "document what a hit's heading printed before the citation ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is "
+    "document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is "
     "ignored. `page`, one page number. "
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
-    "Returns: the passages under their document's heading, each with its Punkt and its citation in backticks "
-    "(copy verbatim). The Gliederung is an index, not evidence: only passages carry a citation; a Punkt it lists, "
-    "or one an outline in a `knowledge_search` result lists, opens here by its number (`clause=`). An unknown "
+    "Returns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines "
+    "that start with `> `. The contents list is an index, not evidence; a clause it lists, "
+    "or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown "
     "document name is refused, with up to three labelled guesses from this turn's readable inventory when anything "
     "is close.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
@@ -380,8 +381,8 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             _passage_result(passages, query),
             query,
             notice=_target_notices(targets),
-            trailer=_outline_block(entries),
-            reading_of=document,
+            trailer=_outline_block(document, entries),
+            reading_of=named(document),
         )
         logger.info("read_passage: %s outlined %d Punkt(e)", query, len(entries))
         return formatted
@@ -409,7 +410,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             query,
             notice=_target_notices(targets),
             trailer=_NO_CLAUSES_LINE,
-            reading_of=document,
+            reading_of=named(document),
         )
         logger.info("read_passage: %s outlined %d opening chunk(s)", query, len(merged.chunks))
         return formatted

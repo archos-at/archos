@@ -153,7 +153,7 @@ async def _read(**kwargs) -> str:
 
 
 def _cursor_of(text: str) -> str | None:
-    match = re.search(r'cursor="([^"]+)"', text)
+    match = re.search(r'"cursor":"([^"]+)"', text)
     return match.group(1) if match else None
 
 
@@ -270,8 +270,8 @@ class TestRangedRead:
         assert text.count(SENTENCE) == 1
         assert "Weit hinten" not in text
         assert "Read pages 4–5." in text
-        assert "cursor=" not in text
-        assert f"`{REPORT}, p.4`" in text
+        assert "cursor" not in text
+        assert "\n[1] p.4\n" in text
         (call,) = retriever.calls
         assert call["collection"] == COLLECTION
         assert call["filters"] == {
@@ -302,7 +302,7 @@ class TestRangedRead:
 
         text = await _read(document=REPORT, pages="40-42", conclusion="x")
 
-        assert "carries no passage" in text and "S. 40–42" in text
+        assert "No passage at" in text and "pp.40–42" in text
 
     @pytest.mark.asyncio
     async def test_a_reversed_range_is_refused_before_the_store_is_asked(self, harness):

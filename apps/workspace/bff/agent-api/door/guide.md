@@ -23,7 +23,7 @@ This server serves every skill you may read as an MCP skill: `skills/list` lists
 
 The catalog lists actions. What a document or the law says is read with:
 
-- `knowledge-search`: quotable passages from the project, the office shelf and the building-law corpus. The documents are mostly German, so query in German. The first six hits carry their passage, the rest their citation; `excerpts` asks for more.
+- `knowledge-search`: quotable passages from the project, the office shelf and the building-law corpus. The documents are mostly German, so query in German. The first six hits carry their text, the rest are listed by place under their document; `excerpts` asks for more. Lines that start with `> ` are the documents' own words.
 - `passage-read`: one passage you already know (document and clause or page), in reading order.
 - `files-browse`: the documents as files by path, the way a coding agent works through a repository: `how: "list"` shows a folder, `tree` what a project holds folder by folder with the current revision, `revisions` a document's revisions and what changed, `glob` finds file names, `grep` finds a word with its count and pages, `read` reads a page by path.
 - `law-lookup`: a provision of Austrian law, from RIS.

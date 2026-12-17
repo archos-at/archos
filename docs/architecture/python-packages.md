@@ -158,28 +158,29 @@ a pin only with its reason in mind, and change this table with it.
 ### Returning evidence
 
 A producer builds `GroundingHit` records and calls `render_grounding_block`
-(`agent/common/grounding_block.py`, ADR-0061). It never writes a `## document` or
-`### [N]` heading itself, and never puts a body outside the renderer's
-`<document_content>` fence (`agent/common/passage_fence.py`): that fence keeps an
-instruction inside a document or a filed mail from reading as one. A trailer that
-prints a document's own lines goes through `fence()` too, and code that looks for a
-heading in rendered text uses `passage_fence.unfenced`, or a body spelling one forges
-a hit. The renderer files the records under the bytes it returns, and
-`extract_sources_from_tool_result` reads them back; text it did not render falls to
-the text reader, which recovers what the text states.
+(`agent/common/grounding_block.py`, ADR-0061). It never writes a document or passage line
+itself. Text from outside that a producer prints in its preamble or trailer (a contents
+list, a matching line, a file name) goes through `quote()` or `named()`
+(`agent/common/quoted_lines.py`): a quoted line starts with `> `, a name stands in double
+quotes on one line, and that is what keeps an instruction inside a document or a filed mail
+from reading as the door's. A call printed for the reader is built with `door_call()`
+(`agent/common/door_calls.py`). Code that looks for a passage's number in rendered text uses
+`passage_labels()`. The renderer files the records under the bytes it returns, and
+`extract_sources_from_tool_result` reads them back; the printed text alone gives no source.
 
-**A document is stated once.** Passages of one document that follow each other stand
-under one `## title` with the document's facts (binding note, licence, project, document
-type, shelf, path, document id); each passage keeps its own line, `### [N] Punkt · page ·
-citation`. The text prints no score and no collection: both ride on the record. The one
-exception is a collection with limited readers, whose `Collection:` line is how
-`agent/knowledge/restricted_use.py` withholds a passage it only has as text.
+**A document is stated once.** All its passages stand under one line with its id, title and
+facts (where the edition binds, path, document type, version, project), each as `[N] place`
+over its quoted text, and the hits without text in one line by place. The text prints no
+score, no citation key and no collection: they ride on the record. The one exception is a
+collection with limited readers, whose name is how `agent/knowledge/restricted_use.py`
+withholds a passage it only has as text. The form in full:
+[`backend-deep-dive.md`](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061).
 
 **The family overview.** A query that names a Richtlinie and nothing else returns
 the whole family: `norm_registry.family_query_number` detects it,
 `read_passage.family_overview` reads every member the corpus holds, and
 `ranked_search.RankedSearch` renders their scope passages ahead of the ranked hits
-with one `## Gliederung` per member as the block's trailer. It keeps at most four
+with the contents of each member as the block's trailer. It keeps at most four
 ranked hits (`family_branch.FAMILY_RANKED_HITS`), and the requery judge does not
 run on a query whose overview was built (`search_input["requery_skipped"] =
 "family"`); a family the corpus lacks is judged as usual. Membership is derived

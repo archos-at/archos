@@ -39,8 +39,8 @@ async def test_a_southmark_question_never_reads_northmark_law():
     output, portal = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
 
     assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
-    assert "## Southmark Building Code\n" in output
-    assert "## Building Code\n" not in output
+    assert '\ndocument "Southmark Building Code"' in output
+    assert '\ndocument "Building Code"' not in output
 
 
 async def test_the_assumed_province_and_its_provenance_are_in_the_output():

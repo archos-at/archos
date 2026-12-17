@@ -61,17 +61,17 @@ class TestContent:
             )
         assert result.hits and all(hit.citation_key.startswith(f"{REPORT}, p.") for hit in result.hits)
         assert all(hit.path and hit.path.endswith(f"{REPORT}.md") for hit in result.hits)
-        assert "Path: /project/" in result.text
-        assert "## Lines around the matches" in result.text and "#page=" in result.text
+        assert 'path "/project/' in result.text
+        assert "\nLines around the matches:\n" in result.text and "#page=" in result.text
         assert [hit.citation_key for hit in collected] == [hit.citation_key for hit in result.hits]
         assert len({hit.page for hit in result.hits}) == len(result.hits), "one block per page"
 
-    async def test_the_lines_around_the_matches_are_fenced_as_data(self) -> None:
+    async def test_the_lines_around_the_matches_are_quoted(self) -> None:
         result = await _backend(Retriever({COLLECTION: _chunks()})).grep("Fluchtweg", output_mode="content", context=1)
-        index = result.text[result.text.index("## Lines around the matches") :]
-        opened, closed = index.index("<document_content>\n"), index.index("\n</document_content>")
-        assert opened < index.index("#page=") < index.index("> ") < closed
-        assert index.index("Cite the passages above") > closed
+        [_head, *lines, note] = result.text[result.text.index("Lines around the matches:") :].splitlines()
+        places = [line for line in lines if not line.startswith(">")]
+        assert places and all("#page=" in line for line in places)
+        assert len(places) < len(lines) and note.startswith("Cite the passages above")
 
 
 class TestNeverASilentNo:

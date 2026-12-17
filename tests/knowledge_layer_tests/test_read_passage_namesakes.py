@@ -90,8 +90,8 @@ class TestReadingOneOfTwoDocumentsOfOneName:
 
         assert "Inhalt von" not in text
         assert "names 2 different documents" in text
-        assert "- A/Plan.md (Document-ID: doc-a)" in text
-        assert "- B/Plan.md (Document-ID: doc-b)" in text
+        assert "- A/Plan.md (id doc-a)" in text
+        assert "- B/Plan.md (id doc-b)" in text
 
     async def test_the_outline_of_the_bare_name_is_refused_too(self, two_plans):
         text = await _read(document=PLAN)
@@ -175,7 +175,7 @@ class TestADocumentIdThatReadsNothing:
         for outline in (True, False):
             text = await _read(document=document) if outline else await _read(document=document, page=1)
 
-            assert text.startswith("No document readable this turn has the Document-ID")
+            assert text.startswith("No document readable this turn has the id")
             assert "in the bin" in text
             assert "is named" not in text
             assert "document(s) are readable" not in text

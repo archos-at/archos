@@ -17,8 +17,7 @@ from agent.citations.references import REFERENCE_HEADING_LINE_RE
 from agent.citations.registry import Passage
 from agent.citations.registry import SourceRegistry
 from agent.citations.report_layout import format_registry_reference
-from agent.common.grounding_block import PASSAGE_HEADING_RE
-from agent.common.passage_fence import unfenced
+from agent.common.quoted_lines import passage_labels
 from agent.common.url_safety import strip_signed_query
 
 UNKNOWN_PASSAGE_REASON = "unknown_passage_id"
@@ -38,12 +37,12 @@ def cites_passage_ids(text: str) -> bool:
 
 
 def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | None]]) -> str:
-    ids = [passage_id for _entry, passage_id in labelled]
-    if not any(ids):
+    ids = {number: passage_id for number, (_entry, passage_id) in enumerate(labelled, 1) if passage_id}
+    if not ids:
         return content
-    markers = list(unfenced(PASSAGE_HEADING_RE, content))
-    if len(markers) == len(ids):
-        return _relabelled_markers(content, markers, ids)
+    markers = [marker for marker in passage_labels(content) if marker.group(1).isdigit()]
+    if sorted(int(marker.group(1)) for marker in markers) == list(range(1, len(labelled) + 1)):
+        return _relabelled(content, markers, ids)
     by_url = {_url_key(entry.url): passage_id for entry, passage_id in labelled if entry.url and passage_id}
     records = [record for record in _WEB_RECORD_RE.finditer(content) if _url_key(record.group(1)) in by_url]
     if records and len(records) == len(by_url):
@@ -54,10 +53,10 @@ def label_passages(content: str, labelled: Sequence[tuple[SourceEntry, str | Non
     return content.rstrip("\n") + "\n\nCite by id: " + "; ".join(lines) + "\n"
 
 
-def _relabelled_markers(content: str, markers: list[re.Match[str]], ids: list[str | None]) -> str:
-    labelled = [(marker, passage_id) for marker, passage_id in zip(markers, ids, strict=True) if passage_id]
-    for marker, passage_id in reversed(labelled):
-        content = content[: marker.start(1)] + passage_id + content[marker.end(1) :]
+def _relabelled(content: str, markers: Sequence[re.Match[str]], ids: Mapping[int, str]) -> str:
+    for marker in reversed(markers):
+        if passage_id := ids.get(int(marker.group(1))):
+            content = content[: marker.start(1)] + passage_id + content[marker.end(1) :]
     return content
 
 

@@ -441,6 +441,7 @@ class RankedSearch:
                 overview.preamble if overview is not None else "",
                 overview.opened_files if overview is not None else frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,
+                searched=search_results.searched_places(entry.shelf for entry in self.targets),
             )
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")

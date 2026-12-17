@@ -14,7 +14,7 @@ import { TurnBudgetExhaustedError } from '@/lib/turns/turn-context'
 import backendTools from '../../tests/fixtures/backend-tools.schema.json'
 import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
-import { DEFAULT_EXCERPTS, HIT_TEXT_BUDGET, MAX_EXCERPTS, excerptsOf, fittedHits, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
+import { DEFAULT_EXCERPTS, MAX_EXCERPTS, excerptsOf, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
@@ -99,7 +99,7 @@ const ENTRIES = [
       'Search the project’s, the office’s and the building-law documents for quotable passages',
     description:
       'Search the stored documents for quotable passages: the shared OIB corpus (the Austrian building guidelines), ' +
-      'the project’s documents and the office shelf. Each hit is an excerpt with a citation key to quote verbatim. ' +
+      'the project’s documents and the office shelf. Each hit is an excerpt with its document, clause and page. ' +
       'Call it for any question that needs a passage from a stored document; for a question of building law, ask law-lookup first and search here after it. Rewrite the question into a search query (topic, ' +
       'jurisdiction, year); the documents are mostly German, so query in the documents’ language. Narrow with `file_name` (an ' +
       'exact name as the file listing shows it), `doc_class` (a document type key such as `oib_guideline`), `title_contains` or `folder` (a ' +
@@ -118,9 +118,9 @@ const ENTRIES = [
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
-      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under a heading per document (title, whether it binds this project, type, path, id), each with clause, page and citation key. ' +
-      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their passage and the rest their heading only; \`excerpts\` sets how many carry it. ` +
-      'A `Folder:` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
+      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
+      `In a ranked search the first ${DEFAULT_EXCERPTS} carry their text and the rest are listed by place; \`excerpts\` sets how many carry it. ` +
+      'A `folder` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
       'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +
       'citation or a file name; an empty result says how to retry.',
@@ -138,7 +138,7 @@ const ENTRIES = [
         maximum: MAX_EXCERPTS,
         description:
           `Ranked search only: how many of the ranked hits carry their passage text, from the top (default ${DEFAULT_EXCERPTS}). ` +
-          'The others show their heading: document, clause, page and citation. Raise it to read more passages in one answer.',
+          'The others are listed by document, clause and page. Raise it to read more passages in one answer.',
       },
     },
   },
@@ -155,14 +155,14 @@ const ENTRIES = [
       'returns those pages in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that ' +
       'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. With the page count from ' +
       'files-browse, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
-      '`document` exactly as files-browse or a previous hit printed it (a file name or a display title; a title with an edition ' +
+      '`document` exactly as files-browse or a previous hit printed it (its id, a file name or a display title; a title with an edition ' +
       'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
-      'Returns passages in document order, each with its ' +
-      'source, citation key (quote it verbatim), document type, clause and page; in a script-run `sources` holds the same ' +
+      'Returns the document once with its id and where its edition binds, then its passages in document order, each as `[n]` with ' +
+      'clause and page and its text in lines that start with `> `; in a script-run `sources` holds the same ' +
       'passages as records (citation, title, locus, page, version read). An outline is an index, not evidence. An unknown ' +
       'name is refused with up to three close names to pass back exactly. When you do not know which document holds the answer, ' +
-      'call knowledge-search. Pass the citation in a hit’s heading as `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
+      'call knowledge-search. A citation from a script-run record goes in `citation` instead of `document` and `page`. `shelf` is the same word as in knowledge-search: `base` reads a document of the shared building-law ' +
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     needsProject: true,
     projectOptionalForBase: true,
@@ -351,8 +351,7 @@ const ENTRIES = [
       'in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that ' +
       'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
       'database’s collection id, which a miss names when it is the retry. ' +
-      'Returns numbered passages, each with its source, type, clause, a Citation key to quote verbatim and ' +
-      'the provision’s text; in a script-run `sources` holds the same passages as records (citation, title, locus, ' +
+      'Returns numbered passages under the law they stand in, each with its section and the wording in lines that start with `> `; in a script-run `sources` holds the same passages as records (citation, title, locus, ' +
       'url, and versionDate when the source states the version’s day). A miss says what was searched, which state was assumed and from where, what matched but was ' +
       'not read, and one concrete retry: make that retry once, not a variation of the same call.',
     needsProject: false,
@@ -458,23 +457,21 @@ const OPERATION_NAMES: ToolNames = {
   ...FILES_BROWSE_NAMES,
 }
 
-export function doorText(
-  op: Pick<BackendOperation, 'name'>,
-  args: Record<string, unknown>,
-  text: string,
-): string {
-  const named = withOperationNames(text, OPERATION_NAMES)
-  const literal = args.match === 'exact' || args.match === 'regex'
-  if (op.name !== 'knowledge-search') return named
-  if (literal) return named
-  return fittedHits(named, HIT_TEXT_BUDGET, excerptsOf(args.excerpts))
+const LITERAL_MATCHES: ReadonlySet<unknown> = new Set(['exact', 'regex'])
+
+function askedExcerpts(op: BackendOperation, args: Record<string, unknown>): { excerpts?: number } {
+  if (!op.doorArguments?.includes('excerpts') || LITERAL_MATCHES.has(args.match)) return {}
+  return { excerpts: excerptsOf(args.excerpts) }
 }
 
-function withDoorText(op: BackendOperation, args: Record<string, unknown>, body: unknown): unknown {
+export function doorText(text: string): string {
+  return withOperationNames(text, OPERATION_NAMES)
+}
+
+function withDoorText(body: unknown): unknown {
   if (typeof body !== 'object' || body === null || !('result' in body)) return body
   const result = (body as { result: unknown }).result
-  const door = (text: string) => doorText(op, args, text)
-  if (typeof result === 'string') return { ...body, result: door(result) }
+  if (typeof result === 'string') return { ...body, result: doorText(result) }
   if (!Array.isArray(result)) return body
   return {
     ...body,
@@ -605,6 +602,7 @@ export async function callBackendOperation(
         ...(signed.knowledgeContext ? { knowledge_context: signed.knowledgeContext } : {}),
         ...(op.countsLooks && options.looks ? { [LOOK_BUDGET_KEY]: options.looks } : {}),
         ...(options.licensedText ? { licensed_text: true } : {}),
+        ...askedExcerpts(op, given),
       }),
       cache: 'no-store',
       redirect: 'error',
@@ -612,7 +610,7 @@ export async function callBackendOperation(
     })
     const body = await readResponseBody(response)
     return response.ok
-      ? { status: response.status, ok: true, body: withDoorText(op, given, body) }
+      ? { status: response.status, ok: true, body: withDoorText(body) }
       : backendRefusal(response.status, body)
   } catch (error) {
     const timedOut =

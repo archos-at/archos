@@ -135,8 +135,8 @@ async def _read(**kwargs) -> str:
 
 
 def _outline(out: str) -> list[str]:
-    assert "## Gliederung" in out, out
-    return [line for line in out.split("## Gliederung", 1)[1].splitlines() if line.strip()]
+    assert "\nContents:\n" in out, out
+    return [line for line in out.split("\nContents:\n", 1)[1].splitlines() if line.strip()]
 
 
 def _oib_outline() -> list[Chunk]:
@@ -183,10 +183,10 @@ class TestATenantSectionOutline:
         lines = _outline(await _read(document=PLAN))
 
         assert lines[:4] == [
-            "- Punkt Modellangaben — Text zu Modellangaben.",
-            "- Punkt Geschoße — Text zu Geschoße.",
-            "  - Punkt Geschoße › EG: EG",
-            "- Punkt Materialien — Text zu Materialien.",
+            "> Modellangaben — Text zu Modellangaben.",
+            "> Geschoße — Text zu Geschoße.",
+            ">   Geschoße › EG",
+            "> Materialien — Text zu Materialien.",
         ]
 
     async def test_its_passage_is_the_first_section_not_the_alphabetically_first(self, store):
@@ -197,8 +197,8 @@ class TestATenantSectionOutline:
 
         out = await _read(document=PLAN)
 
-        assert "Text zu Modellangaben." in out.split("## Gliederung", 1)[0]
-        assert "Text zu Materialien." not in out.split("## Gliederung", 1)[0]
+        assert "Text zu Modellangaben." in out.split("\nContents:\n", 1)[0]
+        assert "Text zu Materialien." not in out.split("\nContents:\n", 1)[0]
 
 
 class TestTheClauseOutline:
@@ -208,12 +208,12 @@ class TestTheClauseOutline:
         out = await _read(document=OIB, conclusion="Ich kenne die OIB 2 noch nicht.")
 
         assert _outline(out)[:6] == [
-            "- Punkt 0: Vorbemerkungen (p. 3) — Diese Richtlinie gilt für …",
-            "- Punkt 1: Begriffsbestimmungen (p. 3) — Text zu Begriffsbestimmungen.",
-            "- Punkt 2: Allgemeine Anforderungen (p. 4) — Text zu Allgemeine Anforderungen.",
-            "  - Punkt 2.1: Abstände (p. 4)",
-            "  - Punkt 2.9: Löschwasser (p. 5)",
-            "  - Punkt 2.10: Blitzschutz (p. 5)",
+            "> 0 Vorbemerkungen, p.3 — Diese Richtlinie gilt für …",
+            "> 1 Begriffsbestimmungen, p.3 — Text zu Begriffsbestimmungen.",
+            "> 2 Allgemeine Anforderungen, p.4 — Text zu Allgemeine Anforderungen.",
+            ">   2.1 Abstände, p.4",
+            ">   2.9 Löschwasser, p.5",
+            ">   2.10 Blitzschutz, p.5",
         ]
 
     async def test_a_chapter_line_carries_its_opening_sentence_and_a_sub_clause_does_not(self, store):
@@ -232,11 +232,11 @@ class TestTheClauseOutline:
 
         lines = _outline(await _read(document=OIB))
 
-        assert lines[0] == "- Punkt 0: Vorbemerkungen (p. 3) — Diese Richtlinie gilt für Bauwerke."
-        assert lines[1].startswith("- Punkt 2: Anforderungen (p. 4) — Tragende Bauteile müssen sehr")
+        assert lines[0] == "> 0 Vorbemerkungen, p.3 — Diese Richtlinie gilt für Bauwerke."
+        assert lines[1].startswith("> 2 Anforderungen, p.4 — Tragende Bauteile müssen sehr")
         assert lines[1].endswith("…")
         assert len(lines[1].split(" — ", 1)[1]) <= rp._EXCERPT_CHARS + 1
-        assert lines[2] == "  - Punkt 2.1: Abstände (p. 4)"
+        assert lines[2] == ">   2.1 Abstände, p.4"
 
     async def test_the_numbering_orders_the_index_even_when_a_page_runs_ahead(self, store):
         store.outline_chunks = [
@@ -247,11 +247,12 @@ class TestTheClauseOutline:
         ]
 
         assert _outline(await _read(document=OIB)) == [
-            "- Punkt 2: Allgemeine Anforderungen (p. 4) — Text zu Allgemeine Anforderungen.",
-            "  - Punkt 2.1: Abstände (p. 4)",
-            "  - Punkt 2.2: Löschwasser (p. 6)",
-            "- Punkt 3: Brandschutz (p. 5) — Text zu Brandschutz.",
-            rp._OUTLINE_INSTRUCTION,
+            "> 2 Allgemeine Anforderungen, p.4 — Text zu Allgemeine Anforderungen.",
+            ">   2.1 Abstände, p.4",
+            ">   2.2 Löschwasser, p.6",
+            "> 3 Brandschutz, p.5 — Text zu Brandschutz.",
+            rp._OUTLINE_NOTE,
+            f'One clause: call-operation {{"name":"passage-read","input":{{"document":"{OIB}","clause":"2"}}}}',
         ]
 
     async def test_a_split_clause_is_one_line_not_two(self, store):
@@ -259,7 +260,7 @@ class TestTheClauseOutline:
 
         lines = _outline(await _read(document=OIB))
 
-        assert len([line for line in lines if line.strip().startswith("- Punkt 0:")]) == 1
+        assert len([line for line in lines if line.startswith("> 0 ")]) == 1
 
     async def test_depth_three_is_not_listed(self, store):
         store.outline_chunks = _oib_outline()
@@ -270,10 +271,10 @@ class TestTheClauseOutline:
         store.outline_chunks = _oib_outline()
 
         out = await _read(document=OIB)
-        head = out.split("## Gliederung", 1)[0]
+        head = out.split("\nContents:\n", 1)[0]
 
         assert "Diese Richtlinie gilt für …" in head
-        assert f"### [1] Punkt 0 · `{OIB}, p.3`" in head
+        assert "\n[1] 0, p.3\n" in head
 
     async def test_the_headings_are_not_rendered_as_passages(self, store):
         store.outline_chunks = _oib_outline()
@@ -281,14 +282,14 @@ class TestTheClauseOutline:
         out = await _read(document=OIB)
 
         assert "2 passages of" in out
-        assert "### [3]" not in out
+        assert "\n[3] " not in out
 
     async def test_it_closes_by_saying_the_index_is_not_evidence(self, store):
         store.outline_chunks = _oib_outline()
 
         out = await _read(document=OIB)
 
-        assert "Open a listed Punkt by its number" in out
+        assert f'"document":"{OIB}","clause":"1"' in out
         assert "not evidence" in out
 
     async def test_a_document_without_clause_zero_opens_its_first_clause(self, store):
@@ -300,12 +301,12 @@ class TestTheClauseOutline:
         ]
 
         out = await _read(document=OIB)
-        head = out.split("## Gliederung", 1)[0]
+        head = out.split("\nContents:\n", 1)[0]
 
         assert "1 passage of" in head
         assert "Erstens …" in head
         assert "Zweitens …" not in head
-        assert _outline(out)[0] == "- Punkt 1: Begriffsbestimmungen (p. 3) — Erstens …"
+        assert _outline(out)[0] == "> 1 Begriffsbestimmungen, p.3 — Erstens …"
 
 
 class TestTheRecheckHoldsWhenTheBackendDoesNot:
@@ -320,8 +321,8 @@ class TestTheRecheckHoldsWhenTheBackendDoesNot:
         lines = _outline(await _read(document=OIB))
 
         assert lines[:2] == [
-            "- Punkt 2: Allgemeine Anforderungen (p. 4) — Text zu Allgemeine Anforderungen.",
-            "  - Punkt 2.1: Abstände (p. 4)",
+            "> 2 Allgemeine Anforderungen, p.4 — Text zu Allgemeine Anforderungen.",
+            ">   2.1 Abstände, p.4",
         ]
         assert not any("2.1.1" in line or "2.1.2" in line for line in lines)
 
@@ -332,7 +333,7 @@ class TestTheRecheckHoldsWhenTheBackendDoesNot:
 
         assert (
             _outline(await _read(document=OIB))[0]
-            == "- Punkt 2: Allgemeine Anforderungen (p. 4) — Text zu Allgemeine Anforderungen."
+            == "> 2 Allgemeine Anforderungen, p.4 — Text zu Allgemeine Anforderungen."
         )
 
 
@@ -341,15 +342,15 @@ class TestTheCap:
         store.outline_chunks = [_clause_chunk(str(number), 1, f"Punkt {number}", 3) for number in range(1, 91)]
 
         lines = _outline(await _read(document=OIB))
-        listed = [line for line in lines if line.strip().startswith("- Punkt ")]
+        listed = [line for line in lines if line.startswith("> ")]
 
         assert len(listed) == rp._MAX_OUTLINE_LINES == 80
-        assert "(+10 more Punkte not listed)" in lines
+        assert "(10 more clauses not listed)" in lines
 
     async def test_an_outline_that_fits_says_nothing_about_a_rest(self, store):
         store.outline_chunks = _oib_outline()
 
-        assert not any("weitere Punkte" in line for line in _outline(await _read(document=OIB)))
+        assert not any("more clauses" in line for line in _outline(await _read(document=OIB)))
 
 
 class TestThePerPageFallback:
@@ -359,7 +360,7 @@ class TestThePerPageFallback:
         out = await _read(document=PLAN)
 
         assert "3 passages of" in out
-        assert f"`{PLAN}, p.1`" in out
+        assert "\n[1] p.1\n" in out
         assert "Seite 3 des Konzepts" in out
 
     async def test_there_is_no_outline_and_it_says_so(self, store):
@@ -367,16 +368,16 @@ class TestThePerPageFallback:
 
         out = await _read(document=PLAN)
 
-        assert "## Gliederung" not in out
-        assert "not structured in Punkte" in out
-        assert "further pages open by their number" in out
+        assert "\nContents:\n" not in out
+        assert "no numbered clauses" in out
+        assert "`page` opens a further page" in out
 
     async def test_pages_come_back_in_page_order(self, store):
         store.page_chunks = [_page_chunk(page, f"Seite {page}") for page in (3, 1, 2)]
 
         out = await _read(document=PLAN)
 
-        assert out.index(f"`{PLAN}, p.1`") < out.index(f"`{PLAN}, p.3`")
+        assert out.index("\n[1] p.1\n") < out.index("\n[3] p.3\n")
 
     async def test_only_the_opening_passages_travel(self, store):
         store.page_chunks = [_page_chunk(page, f"Seite {page}") for page in range(1, 41)]
@@ -392,7 +393,7 @@ class TestThePerPageFallback:
 
         assert "no passage of it could be read" in out
         assert "knowledge_search" in out
-        assert "### [1]" not in out
+        assert "\n[1] " not in out
 
 
 class TestWhatTheStoreIsAsked:
@@ -452,14 +453,14 @@ class TestADocumentWhosePageLabelIsNotAPage:
         assert "Position | Betrag …" in out
         assert "Preisbasis 2024 …" in out
         assert "no passage of it could be read" not in out
-        assert "not structured in Punkte" in out
+        assert "no numbered clauses" in out
 
     async def test_the_workbook_passages_carry_a_citation(self, store):
         store.page_chunks = [_sheet_chunk("Kostenaufstellung", "Position | Betrag …")]
 
         out = await _read(document=SHEET)
 
-        assert f"`{SHEET}`" in out
+        assert f'document "{SHEET}"' in out
 
 
 class TestTheDepthClauseMatchesTheRecheck:
@@ -505,7 +506,7 @@ class TestTheContract:
     def test_returns_describes_the_outline_as_an_index(self):
         returns = rp._READ_PASSAGE_DESCRIPTION.split("Returns:")[1]
 
-        assert "Gliederung" in returns
+        assert "contents list" in returns
         assert "not evidence" in returns
 
 
@@ -533,9 +534,9 @@ class TestTheOutlineIsReadAsRecords:
     async def test_the_outline_bytes_did_not_move(self, store):
         store.outline_chunks = _oib_outline()
 
-        assert await _read(document=OIB) == OUTLINE_FIXTURE.read_text(encoding="utf-8")
+        assert await _read(document=OIB) + "\n" == OUTLINE_FIXTURE.read_text(encoding="utf-8")
 
-    async def test_the_outline_is_still_not_evidence_on_the_text_path(self, store):
+    async def test_the_outline_is_not_evidence(self, store, capturing):
         store.outline_chunks = _oib_outline()
 
         entries = extract_sources_from_tool_result("read_passage", await _read(document=OIB))

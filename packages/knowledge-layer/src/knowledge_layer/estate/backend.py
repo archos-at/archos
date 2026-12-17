@@ -22,6 +22,7 @@ from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
 from agent.common.estate_paths import parse_estate_path
+from agent.common.quoted_lines import one_line
 from agent.common.source_records import SourceVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import version_line
@@ -332,10 +333,7 @@ class EstateBackend(BackendProtocol):
             number=0, text=window, source=text.pages[0].source, content_types=text.pages[0].content_types
         )
         hit = _page_hit(file, page, budget=MAX_READ_CHARS, paged=False, version=SourceVersion.of(text.served))
-        preamble = (
-            f"{file.path}, lines {start + 1}-{end} of {len(lines)}. The block is one citable passage; "
-            "cite the key in backticks in its heading."
-        )
+        preamble = f"{one_line(file.path)}, lines {start + 1}-{end} of {len(lines)}."
         trailer = f"Next: offset={end}." if end < len(lines) else "That is the whole file."
         notices = [line for line in (note, version_line(file.row.file_name, text.served), _rebuilt_line(text)) if line]
         return _render((hit,), preamble=preamble, notices=notices, trailer=trailer, tool=READ_FILE_TOOL)
@@ -356,7 +354,7 @@ class EstateBackend(BackendProtocol):
         except Exception:  # noqa: BLE001 - the outline is an index beside the page, never worth the read
             logger.info("estate read: no outline for a document", exc_info=True)
             return ""
-        return _outline_block(outline.entries) if outline.entries else ""
+        return _outline_block(file.row.document_id or file.row.file_name, outline.entries) if outline.entries else ""
 
     async def _read_clause(self, file: EstateFile, clause: str, note: str) -> ToolOutput:
         from knowledge_layer.read_passage import PassageTarget
@@ -377,13 +375,11 @@ class EstateBackend(BackendProtocol):
             return ToolOutput(_store_down(file), status="error")
         if not chunks:
             return ToolOutput(
-                f'{file.path} has no Punkt "{clause}". `read_file` without `clause` returns its Gliederung.',
+                f'{file.path} has no clause "{clause}". `read_file` without `clause` returns its contents.',
                 status="empty",
             )
         hits = tuple(_chunk_hit(file, chunk) for chunk in chunks[:12])
-        preamble = (
-            f"{file.path}, Punkt {clause}. Each block is one citable passage; cite the key in backticks in its heading."
-        )
+        preamble = f"{one_line(file.path)}, clause {one_line(str(clause))}."
         notices = [line for line in (note, _older_revision_notice(file)) if line]
         return _render(hits, preamble=preamble, notices=notices, trailer="", tool=READ_FILE_TOOL)
 

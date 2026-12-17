@@ -5,6 +5,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
+from agent.common.quoted_lines import one_line
+from agent.common.quoted_lines import quote
+
 from .fetch import _fetch_all
 from .models import PassageTarget
 from .ranges import _clause_spellings
@@ -15,14 +20,10 @@ _MAX_OUTLINE_LINES = 80
 
 _OUTLINE_DEPTHS = (1, 2)
 
-_OUTLINE_INSTRUCTION = (
-    "Open a listed Punkt by its number. The Gliederung is an index, not evidence: only the passages above "
-    "carry a citation."
-)
+_OUTLINE_NOTE = "Contents are an index, not evidence: cite the passages above."
 
 _NO_CLAUSES_LINE = (
-    "This document is not structured in Punkte, so it has no Gliederung: its first passages are above, and "
-    "further pages open by their number."
+    "This document has no numbered clauses, so no contents: above are its first passages. `page` opens a further page."
 )
 
 _EXCERPT_CHARS = 120
@@ -176,18 +177,25 @@ def _outline_lines(
     lines = []
     for entry in shown:
         indent = "  " if entry.depth == 2 else ""
-        title = f": {entry.title}" if entry.title and entry.title != entry.clause_id else ""
-        page = f" (p. {entry.page})" if entry.page else ""
+        title = f" {entry.title}" if entry.title and not entry.clause_id.endswith(entry.title) else ""
+        page = f", p.{entry.page}" if entry.page else ""
         excerpt = f" — {entry.excerpt}" if excerpts and entry.excerpt else ""
-        lines.append(f"{indent}- Punkt {entry.clause_id}{title}{page}{excerpt}")
+        lines.append(quote(one_line(f"{entry.clause_id}{title}{page}{excerpt}")).replace("> ", f"> {indent}", 1))
     remaining = len(entries) - len(shown)
     if remaining > 0:
-        lines.append(f"(+{remaining} more Punkte not listed)")
+        lines.append(f"({remaining} more clauses not listed)")
     return lines
 
 
-def _outline_block(entries: Sequence[OutlineEntry]) -> str:
-    return "\n".join(["## Gliederung", *_outline_lines(entries), "", _OUTLINE_INSTRUCTION, ""])
+def contents_note(document: str, entries: Sequence[OutlineEntry]) -> list[str]:
+    clause = next((entry.clause_id for entry in entries if entry.clause_id != "0"), None)
+    if clause is None:
+        return [_OUTLINE_NOTE]
+    return [_OUTLINE_NOTE, f"One clause: {door_call(PASSAGE_READ, document=document, clause=clause)}"]
+
+
+def _outline_block(document: str, entries: Sequence[OutlineEntry]) -> str:
+    return "\n".join(["Contents:", *_outline_lines(entries), *contents_note(document, entries)])
 
 
 @dataclass(frozen=True)
