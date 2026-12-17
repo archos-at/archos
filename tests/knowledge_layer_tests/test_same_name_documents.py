@@ -403,7 +403,7 @@ class TestAReplacedNamesake:
         kept = superseded.without_replaced([_chunk("doc-eg", "alt"), _chunk("doc-og", "aktuell")], replaced)
 
         assert [chunk.content for chunk in kept] == ["aktuell"]
-        assert superseded.hidden_revisions_notice({SCOPE: replaced}).startswith(f"Older Fassungen left out: {PLAN};")
+        assert superseded.hidden_revisions_notice({SCOPE: replaced}).startswith(f'Older versions left out: "{PLAN}";')
 
     async def test_the_names_of_many_replaced_documents_are_read_in_bounded_batches(self, monkeypatch):
         from agent import knowledge

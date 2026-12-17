@@ -3,6 +3,7 @@ import logging
 import math
 
 from agent.common.estate_paths import estate_path
+from knowledge_layer.chunk_positions import title_chars
 from knowledge_layer.search.document_groups import document_key
 from knowledge_layer.search.hit_metadata import hit_display_title
 from knowledge_layer.search.hit_metadata import hit_doc_class
@@ -164,6 +165,7 @@ def grounding_hit(
         edition_id=edition_id,
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
         version=SourceVersion.indexed(metadata, shelf),
+        repeated_head=title_chars(chunk),
     )
 
 

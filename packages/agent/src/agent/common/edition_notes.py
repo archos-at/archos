@@ -25,7 +25,7 @@ def edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -
     corpus_name = (file_name or "").rsplit("/", 1)[-1].lower() if base else ""
     edition = next((item for item in editions_in_reach() if _is_hit(item, edition_id, corpus_name)), None)
     context = get_turn_knowledge_context()
-    if context is None or not context.uses or not gate_policy(context.gate).may_bind:
+    if context is None or no_edition_marked():
         return _bindings_note(edition)
     use = next((item for item in context.uses if _is_hit(item, edition_id, corpus_name)), None)
     if use is not None:
@@ -56,3 +56,16 @@ def _site_note(use: EditionUse, edition: EditionBindings | None, context: Knowle
     elsewhere = [name for name in (edition.binding_in if edition else ()) if name not in context.site_places]
     others = f"; {'also ' if use.role == 'binding' else ''}binding in {', '.join(elsewhere)}" if elsewhere else ""
     return f"{label}: {role} {site_phrase(context)}{through}{since}{uncurated}{others}"
+
+
+def no_edition_marked() -> bool:
+    context = get_turn_knowledge_context()
+    return context is None or not context.uses or not gate_policy(context.gate).may_bind
+
+
+def without_site(note: str) -> tuple[str, str | None]:
+    for basis in _BASES.values():
+        marked, found, rest = note.partition(f" ({basis})")
+        if found:
+            return marked + rest, f"{marked.rpartition(' in ')[2]}, {basis}"
+    return note, None

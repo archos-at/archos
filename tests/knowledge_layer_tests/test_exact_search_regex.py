@@ -189,19 +189,19 @@ class TestRegexSearch:
             )
         )
         text = await _search(query=r"\bT30-\d+", match="regex")
-        assert "## Matches for regex `\\bT30-\\d+`" in text
+        assert "\nMatches for regex `\\bT30-\\d+`" in text
         assert "- Grundriss_EG.pdf (Projektwissen): 1×, p. 1" in text
         assert "- Schnitt_A-A.pdf (Projektwissen): 1×, p. 4" in text
-        assert "`Schnitt_A-A.pdf, p.4`" in text
+        assert 'document "Schnitt_A-A.pdf"' in text and "\n[2] p.4\n" in text
         assert all(call["user_regex"] for call in store.calls)
 
-    async def test_context_shows_n_lines_around_each_hit_and_marks_the_hit(self, search_with):
+    async def test_context_shows_n_lines_around_each_hit_and_quotes_them(self, search_with):
         body = "\n".join(["Zeile 1", "Zeile 2", "Fluchtweg 40 m", "Zeile 4", "Zeile 5", "Zeile 6"])
         search_with(_Store([_chunk("Brandschutzkonzept.pdf", body, page=7)]))
         text = await _search(query=r"\bFluchtweg \d+", match="regex", context=1)
-        snippets = text[text.index("## Lines around the matches") :]
+        snippets = text[text.index("\nLines around the matches:") :]
         assert "Brandschutzkonzept.pdf, p.7:" in snippets
-        assert "  Zeile 2\n> Fluchtweg 40 m\n  Zeile 4" in snippets
+        assert "\n> Zeile 2\n> Fluchtweg 40 m\n> Zeile 4\n" in snippets
         assert "Zeile 1" not in snippets and "Zeile 5" not in snippets
         assert "cite the passages above" in snippets
 

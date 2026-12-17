@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer.search import _ambiguous_file_names
 from knowledge_layer.search import format_results
 
@@ -9,6 +12,8 @@ from agent.citations.entries import SourceEntry
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.citations.registry import SourceRegistry
 from agent.common.source_kinds import Shelf
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 
 def _chunk(*, file_name: str, collection: str, shelf: str | None = None, page: int | None = 3):
@@ -36,9 +41,9 @@ def test_a_name_held_on_one_shelf_is_not_qualified():
             _chunk(file_name="Konzept.pdf", collection="proj_alpha", shelf="project", page=7),
         ]
     )
-    assert "`Plan.pdf, p.3`" in text
-    assert "`Konzept.pdf, p.7`" in text
-    assert "(Projektwissen)" not in text
+    assert "Plan.pdf, p.3" in cited_keys(text)
+    assert "Konzept.pdf, p.7" in cited_keys(text)
+    assert not any("(" in key for key in cited_keys(text))
 
 
 def test_a_name_held_on_two_shelves_is_qualified_on_both():
@@ -48,8 +53,8 @@ def test_a_name_held_on_two_shelves_is_qualified_on_both():
             _chunk(file_name="Plan.pdf", collection="archiv_org1", shelf="office_shelf"),
         ]
     )
-    assert "`Plan.pdf (Projektwissen), p.3`" in text
-    assert "`Plan.pdf (Bürobibliothek), p.3`" in text
+    assert "Plan.pdf (Projektwissen), p.3" in cited_keys(text)
+    assert "Plan.pdf (Bürobibliothek), p.3" in cited_keys(text)
 
 
 def test_only_the_ambiguous_name_is_qualified():
@@ -60,8 +65,8 @@ def test_only_the_ambiguous_name_is_qualified():
             _chunk(file_name="Konzept.pdf", collection="proj_alpha", shelf="project", page=7),
         ]
     )
-    assert "`Konzept.pdf, p.7`" in text
-    assert "`Konzept.pdf (Projektwissen)" not in text
+    assert "Konzept.pdf, p.7" in cited_keys(text)
+    assert not any("Konzept.pdf (" in key for key in cited_keys(text))
 
 
 def test_a_private_session_file_is_not_cited_as_project_knowledge():
@@ -71,8 +76,8 @@ def test_a_private_session_file_is_not_cited_as_project_knowledge():
     ]
     assert _ambiguous_file_names(chunks) == {"plan.pdf"}
     text = _format(chunks)
-    assert "`Plan.pdf (Private Sitzung), p.3`" in text
-    assert "`Plan.pdf (Projektwissen), p.3`" in text
+    assert "Plan.pdf (Private Sitzung), p.3" in cited_keys(text)
+    assert "Plan.pdf (Projektwissen), p.3" in cited_keys(text)
 
 
 def test_two_collections_on_the_same_shelf_are_not_a_collision():
@@ -81,7 +86,7 @@ def test_two_collections_on_the_same_shelf_are_not_a_collision():
         _chunk(file_name="Plan.pdf", collection="proj_beta", shelf="project"),
     ]
     assert _ambiguous_file_names(chunks) == set()
-    assert "(Projektwissen)" not in _format(chunks)
+    assert cited_keys(_format(chunks)) == ["Plan.pdf, p.3", "Plan.pdf, p.3"]
 
 
 def test_an_unstated_shelf_is_never_guessed_from_the_collection_id():
@@ -91,10 +96,9 @@ def test_an_unstated_shelf_is_never_guessed_from_the_collection_id():
     ]
     assert _ambiguous_file_names(chunks) == set()
     text = _format(chunks)
-    assert "`Plan.pdf, p.3`" in text
-    assert "(Projektwissen)" not in text
-    assert "(Bürobibliothek)" not in text
-    assert "Shelf:" not in text
+    assert "Plan.pdf, p.3" in cited_keys(text)
+    assert not any("(" in key for key in cited_keys(text))
+    assert "project file" not in text and "office library" not in text
 
 
 def test_the_display_title_is_unaffected():
@@ -104,7 +108,7 @@ def test_the_display_title_is_unaffected():
             _chunk(file_name="Plan.pdf", collection="archiv_org1", shelf="office_shelf"),
         ]
     )
-    assert "## Plan.pdf\n" in text
+    assert text.count('document "Plan.pdf"') == 2
 
 
 def test_the_shelf_travels_from_chunk_metadata_into_the_citation_payload():
@@ -114,9 +118,6 @@ def test_the_shelf_travels_from_chunk_metadata_into_the_citation_payload():
             _chunk(file_name="Norm.pdf", collection="base_corpus", shelf="base", page=12),
         ]
     )
-    assert "Shelf: session" in text
-    assert "Shelf: base" in text
-
     entries = extract_sources_from_tool_result("knowledge_search", text)
     by_name = {(entry.citation_key or "").split(",")[0]: entry for entry in entries}
     assert by_name["Plan.pdf"].shelf == "session"

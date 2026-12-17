@@ -31,10 +31,10 @@ def extract_sources_from_tool_result(
     if carried is not None:
         return [_entry_from_hit(hit, tool_name) for hit in carried]
 
+    content = without_turn_budget(content)
     block = get_grounding_block(content)
     if block is not None:
         return [_entry_from_hit(hit, tool_name) for hit in block.hits]
-    content = without_turn_budget(content)
 
     if _is_non_citable_status_output(content):
         return []

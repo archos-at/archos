@@ -28,7 +28,10 @@ renderer now prints each document once, as `## title` with its facts, and each p
 collections searched left the text: they are on the record. Only a collection with limited
 readers is still named, so a passage that arrives as text can be withheld. An outside agent
 read the old header, eleven lines per passage, as noise, and it was repeated for every
-passage of one document. The current shape:
+passage of one document. Later the same day the heading and the tag pair went too: a passage
+is `[N] place` with `> ` in front of every line of its text, all passages of a document stand
+together, and the text alone gives no source back, so the record is the one carrier of a
+citation. The current shape:
 [`backend-deep-dive.md`](../architecture/backend-deep-dive.md).)*
 
 The cost was not theoretical. The parser used to zip whole-document `findall`

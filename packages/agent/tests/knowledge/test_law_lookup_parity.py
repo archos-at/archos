@@ -88,7 +88,7 @@ IMPROVED = {
 AHEAD = {
     "short-title-off-catalog": (
         ["https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018197/LWI40018197.html"],
-        "`Bauordnung für Wien, § 63 Abs 1 (Fassung 2026-07-15)`",
+        "Bauordnung für Wien, § 63 Abs 1 (Fassung 2026-07-15)",
     ),
 }
 
@@ -114,8 +114,9 @@ async def test_the_lookup_sends_and_returns_what_the_ris_tool_did(case, runner):
     if runner != "ris_lookup" and case.id in AHEAD:
         read, citation = AHEAD[case.id]
         assert list(result.requested[len(departed) :]) == read
-        assert citation in result.output
-        assert citation not in _GOLDEN[case.id]["output"]
+        assert result.records[0][0] == citation
+        assert "\n[1] § 63 Abs 1, version of 2026-07-15\n" in result.output
+        assert "version of" not in _GOLDEN[case.id]["output"]
         return
     requested, output = _expected(case.id, runner, _GOLDEN[case.id]["requested"], _GOLDEN[case.id]["output"])
     assert sorted(result.requested[len(departed) :]) == sorted(requested)
@@ -150,7 +151,7 @@ async def test_every_hit_states_the_record_the_ris_tool_stated(case):
 
     if case.id in AHEAD:
         assert not old.records
-        assert [record[0] for record in new.records][0] == AHEAD[case.id][1].strip("`")
+        assert [record[0] for record in new.records][0] == AHEAD[case.id][1]
         return
     assert new.output == _expected(case.id, "law_lookup", old.requested, old.output)[1]
     assert new.records == old.records

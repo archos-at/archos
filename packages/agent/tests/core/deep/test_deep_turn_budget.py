@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
 from agent_testing.deep_rounds import DeepRounds
+from agent_testing.passages import grounding_capture  # noqa: F401
 from agent_testing.scripted_chat import ScriptedChatModel
 from agent_testing.scripted_chat import batch
 from agent_testing.scripted_chat import call
@@ -91,6 +93,7 @@ async def test_the_line_is_stored_so_the_next_request_extends_the_last():
     assert TURN_BUDGET_OPEN in stored.content
 
 
+@pytest.mark.usefixtures("grounding_capture")
 def test_a_result_with_the_line_yields_the_same_sources():
     from knowledge_layer.search import format_results
 

@@ -6,14 +6,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.quoted_lines import named
 from knowledge_layer.search import binds_here
 
 from .fetch import _fetch_query
 from .models import PassageTarget
-from .outline import _OUTLINE_INSTRUCTION
 from .outline import OutlineEntry
 from .outline import _outline_lines
 from .outline import _scope_chunks
+from .outline import contents_note
 from .outline import outline_for
 from .targets import _documents_in
 
@@ -51,27 +52,12 @@ class FamilyOverview:
         numbers = ", ".join(parts)
         count = f"{len(parts)} part" if len(parts) == 1 else f"{len(parts)} parts"
         editions = f", {len(self.members)} editions in all" if len(self.members) > len(parts) else ""
-        binding = [member.title for member in self.members if member.binding]
-        applies = (
-            f"\nThe edition that binds {_binding_place()} is listed first in each part: {'; '.join(binding)}."
-            if binding
-            else ""
-        )
-        span = "Result 1 is" if len(self.chunks) == 1 else f"Results 1 to {len(self.chunks)} are"
+        applies = ", the binding one of each part first" if any(member.binding for member in self.members) else ""
+        span = "[1] is" if len(self.chunks) == 1 else f"[1] to [{len(self.chunks)}] are"
         return (
-            f"{self.label}: {count} in the corpus ({numbers}){editions}.{applies}\n"
-            f"{span} the Geltungsbereich of these parts, their Gliederungen are below; "
-            "the results for the query follow.\n"
-            "These parts are therefore open at the level a read of one document opens it at; "
-            "deeper goes only a single Punkt from a Gliederung, as described below."
+            f"{self.label}: {count} ({numbers}){editions}{applies}. {span} what they apply to, the passages found "
+            "for the query follow, and the contents of each part stand at the end."
         )
-
-
-def _binding_place() -> str:
-    from agent.common.edition_notes import site_phrase
-    from agent.common.knowledge_context import turn_knowledge_context
-
-    return site_phrase(turn_knowledge_context())
 
 
 class FamilyUnreadable(RuntimeError): ...
@@ -81,11 +67,12 @@ def _family_trailer(members: Sequence[FamilyMember]) -> str:
     lines: list[str] = []
     for member in members:
         lines += [
-            f"## Gliederung {member.title}",
+            f"Contents of {named(member.title)}:",
             *_outline_lines(member.entries, _MAX_MEMBER_OUTLINE_LINES, excerpts=False),
             "",
         ]
-    return "\n".join([*lines, _OUTLINE_INSTRUCTION, ""])
+    first = next((member for member in members if member.entries), None)
+    return "\n".join([*lines, *(contents_note(first.title, first.entries) if first is not None else [])])
 
 
 def _member_title(file_name: str, stored: str = "") -> str:

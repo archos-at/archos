@@ -17,7 +17,8 @@ from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import parse_estate_path
 from agent.common.licensed_text import licensed_body
-from agent.common.passage_fence import fence
+from agent.common.quoted_lines import one_line
+from agent.common.quoted_lines import quote
 from agent.common.source_records import SourceVersion
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import MAX_CONTEXT_LINES
@@ -510,10 +511,10 @@ def _count(query: Query, text: str) -> int:
 
 def _display_path(doc: DocumentMatches) -> str:
     if doc.file is not None:
-        return doc.file.path
+        return one_line(doc.file.path)
     from agent.common.estate_paths import estate_path
 
-    return estate_path(doc.shelf, None, doc.file_name) or doc.file_name
+    return one_line(estate_path(doc.shelf, None, doc.file_name) or doc.file_name)
 
 
 def _pages_text(doc: DocumentMatches) -> str:
@@ -625,13 +626,22 @@ def _content(
 
 def _around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
     lines = doc.texts.get(page, "").split("\n")
-    where = f"{_display_path(doc)}#page={page}" if page is not None else _display_path(doc)
-    out: list[str] = []
-    for number, line in enumerate(lines):
-        if _count(query, line):
-            out.append(f"{where}:")
-            out.extend(f"> {item}" for item in lines[max(0, number - context) : number + context + 1])
-    return out
+    return [
+        "\n".join(lines[max(0, number - context) : number + context + 1])
+        for number, line in enumerate(lines)
+        if _count(query, line)
+    ]
+
+
+def _quoted_around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
+    found = _around(doc, page, query, context) if doc.texts.get(page) else []
+    if not found:
+        return []
+    licence = file_licence(doc.file.row) if doc.file is not None else None
+    if licence is not None and licence.licensed:
+        found = [licensed_body("\n".join(found), licence)]
+    where = f"{_display_path(doc)}#page={page}:" if page is not None else f"{_display_path(doc)}:"
+    return [line for lines in found for line in (where, *quote(lines).split("\n"))]
 
 
 def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: Query, context: int) -> str:
@@ -639,13 +649,11 @@ def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: 
     for doc, page in picked:
         if len(out) >= MAX_CONTEXT_INDEX_LINES:
             break
-        lines = _around(doc, page, query, context) if doc.texts.get(page) else []
-        licence = file_licence(doc.file.row) if lines and doc.file is not None else None
-        out.extend([licensed_body("\n".join(lines), licence)] if licence is not None and licence.licensed else lines)
+        out.extend(_quoted_around(doc, page, query, context))
     if not out:
         return ""
-    body = fence("\n".join(out[:MAX_CONTEXT_INDEX_LINES]))
-    return f"## Lines around the matches\n{body}\nCite the passages above, not these lines."
+    shown = "\n".join(out[:MAX_CONTEXT_INDEX_LINES])
+    return f"Lines around the matches:\n{shown}\nCite the passages above, not these lines."
 
 
 def mount_label(mount: Mount | None) -> str:

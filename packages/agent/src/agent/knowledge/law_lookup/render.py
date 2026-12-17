@@ -6,12 +6,13 @@ from types import SimpleNamespace
 from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
 from knowledge_layer.search import trace_lanes_for_hits
 
-from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
-from agent.common.passage_fence import fence
+from agent.common.passage_print import TRUNCATION_MARKER
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
 from agent.common.wire_v2 import TraceLane
 from agent.knowledge.law_lookup.address import Address
@@ -84,14 +85,15 @@ def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
 
 def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource) -> list[str]:
     documents = len({passage.url for passage in passages})
-    lines = [f"Found {len(passages)} relevant passage(s) in {documents} document(s):"]
+    found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
+    lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
     if address.territory:
         lines.append(territory_sentence(address, law))
     if address.unread:
         lines.append(unread_sentence(address, law))
     if ingested_name:
         lines.append(
-            f'[The complete document was added to the knowledge base as "{ingested_name}" — '
+            f"[The complete document was added to the knowledge base as {named(ingested_name, None)} — "
             f"read_passage reopens any other {law.section_sign} of it.]"
         )
     return lines
@@ -113,7 +115,7 @@ def format_listing(listings: dict[str, str], address: Address, law: LawSource, t
                 f"no {sign} text was read, only the table of contents of the instrument; ask for one {sign} of it "
                 f"by name, e.g. instrument='{sign} 1 <its title>'"
             ),
-            trailer=f"Its {plural} (INDEX, not evidence):\n" + fence("\n\n".join(listings.values())),
+            trailer=f"Its {plural} (an index, not evidence):\n" + quote("\n\n".join(listings.values())),
         )
     )
 

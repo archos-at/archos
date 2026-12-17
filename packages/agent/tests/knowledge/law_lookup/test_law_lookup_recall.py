@@ -58,7 +58,7 @@ async def test_a_whole_law_that_cannot_be_read_falls_back_to_the_hits_own_docume
 
     assert portal.documents_requested == [GARAGE_ACT, GARAGE_SECTION]
     assert "Every garage keeps a fire lane free." in output
-    assert "Fassung 2020-01-01" in output, "the hit's own document is one version, and its citation says which"
+    assert "\n[1] § 12, version of 2020-01-01\n" in output
     assert "Matched but not read" not in output
 
 
@@ -73,8 +73,8 @@ async def test_hits_of_one_law_spend_one_read_and_the_next_law_gets_the_other():
     output = await _ask(portal, planner=xa.planner(), picker=xa.picker("§ 63", "§ 60"), question="What applies?")
 
     assert sorted(portal.documents_requested) == sorted([xa.CODE_URL, xa.REGIONAL_CODE_URL])
-    assert "## Building Code\n" in output
-    assert "## Southmark Building Code\n" in output
+    assert '\ndocument "Building Code"' in output
+    assert '\ndocument "Southmark Building Code"' in output
 
 
 async def test_a_miss_says_why_each_matched_law_was_not_read():
@@ -86,8 +86,8 @@ async def test_a_miss_says_why_each_matched_law_was_not_read():
 
     output = await _ask(portal, planner=xa.planner(), question="What does the garage act require?")
 
-    assert "Garage Ordinance 2008: not in force today (in force until 2015-12-31)" in output
-    assert "Garage Act: " in output and "(fetch failed: Request failed with HTTP 404" in output
+    assert '"Garage Ordinance 2008": not in force today (in force until 2015-12-31)' in output
+    assert '"Garage Act": ' in output and "(fetch failed: Request failed with HTTP 404" in output
     assert portal.documents_requested == [f"https://{xa.DOCS}/documents/national/XAN60000021.html"]
 
 
@@ -154,7 +154,7 @@ async def test_a_statute_question_whose_search_matched_something_is_never_sent_t
         jurisdiction="Southmark",
     )
 
-    assert "Southmark Garage Ordinance 2008: not in force today" in output
+    assert '"Southmark Garage Ordinance 2008": not in force today' in output
     assert "application=" not in output
     assert _retry_line(output) == (
         "Retry once: name the law of Southmark in instrument, by its title as Statutes states it."

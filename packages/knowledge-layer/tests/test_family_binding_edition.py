@@ -55,7 +55,7 @@ def test_without_a_project_the_newest_edition_stays_first():
     ordered = binding_first(_members())
 
     assert [m.title for m in ordered] == ["OIB 2 2023", "OIB 2 2019", "OIB 2.1 2023", "OIB 2.1 2019"]
-    assert "edition that binds" not in FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
+    assert "binding one" not in FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
 
 
 def test_the_edition_binding_at_the_site_comes_first_in_its_part():
@@ -70,7 +70,7 @@ def test_the_edition_binding_at_the_site_comes_first_in_its_part():
 
     assert [m.title for m in ordered] == ["OIB 2 2019", "OIB 2 2023", "OIB 2.1 2023"]
     preamble = FamilyOverview("OIB-Richtlinie 2", ordered, (), "").preamble
-    assert "The edition that binds in Graz (this project's site) is listed first in each part: OIB 2 2019." in preamble
+    assert "3 editions in all, the binding one of each part first" in preamble
 
 
 def test_a_gate_that_may_not_bind_names_no_binding_edition():

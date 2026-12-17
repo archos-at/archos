@@ -1,0 +1,249 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from agent_testing.passages import Passage
+from agent_testing.passages import passages
+
+from agent.common.grounding_block import GroundingBlock
+from agent.common.grounding_block import GroundingHit
+from agent.common.grounding_block import SourceProject
+from agent.common.grounding_block import render_grounding_block
+from agent.common.knowledge_context import EditionUse
+from agent.common.knowledge_context import KnowledgeContext
+from agent.common.knowledge_context import get_turn_knowledge_context
+from agent.common.knowledge_context import set_turn_knowledge_context
+from agent.common.passage_excerpts import TEXT_BUDGET_CHARS
+from agent.common.passage_excerpts import printing_excerpts
+from agent.common.passage_print import GOES_ON_NOTE
+from agent.common.passage_print import LETTERING_NOTE
+from agent.common.passage_print import UNKNOWN_PLACE_NOTE
+from agent.common.passage_print import UNMARKED_EDITION_NOTE
+from agent.common.quoted_lines import QUOTE_NOTE
+from agent.common.source_kinds import Shelf
+from agent.common.source_records import SourceRegion
+from agent.common.source_records import SourceVersion
+
+EDITION = "OIB-Richtlinie 2, Ausgabe Mai 2023: binding in Wien (this project's site); also binding in Tirol"
+TITLE = "OIB-Richtlinie 2, Ausgabe Mai 2023"
+
+
+def _hit(page: int | None = 3, **overrides) -> GroundingHit:
+    fields = {
+        "citation_key": f"oib-rl_2.pdf, p.{page}",
+        "file_name": "oib-rl_2.pdf",
+        "page": page,
+        "shelf": Shelf.BASE,
+        "collection": "base_at",
+        "doc_class": "oib_guideline",
+        "display_title": TITLE,
+        "folder_path": None,
+        "clause": f"3.{page}",
+        "score": 0.0,
+        "content_type": "text",
+        "provenance": None,
+        "stored_image_index": None,
+        "status_note": EDITION,
+        "body": f"Text of page {page}.",
+        "document_id": "doc-1",
+    }
+    return GroundingHit(**{**fields, **overrides})
+
+
+def _other(page: int) -> GroundingHit:
+    return _hit(page, display_title="OIB-Richtlinie 4", document_id="doc-2", file_name="oib-rl_4.pdf")
+
+
+def _office(**overrides) -> GroundingHit:
+    fields = {"shelf": Shelf.PROJECT, "collection": "proj_abc", "doc_class": None, "status_note": None, "clause": None}
+    return _hit(**{**fields, "display_title": "Plan.pdf", "file_name": "Plan.pdf", **overrides})
+
+
+def _text(*hits: GroundingHit, excerpts: int | None = None) -> str:
+    with printing_excerpts(excerpts):
+        return render_grounding_block(
+            GroundingBlock(preamble="Found.", degraded_banner="", hits=hits, lanes=(), tool="knowledge_search")
+        )
+
+
+def _document_lines(text: str) -> list[str]:
+    return [line for line in text.split("\n") if line.startswith("document ")]
+
+
+class TestADocumentIsStatedOnce:
+    def test_its_passages_stand_together_under_one_line_and_keep_their_rank(self):
+        text = _text(_hit(3), _other(1), _hit(4))
+        assert len(_document_lines(text)) == 2
+        assert [(p.label, p.document_id, p.place) for p in passages(text)] == [
+            ("1", "doc-1", "3.3, p.3"),
+            ("2", "doc-2", "3.1, p.1"),
+            ("3", "doc-1", "3.4, p.4"),
+        ]
+
+    def test_the_line_says_where_the_edition_binds_without_the_title_twice(self):
+        (line,) = _document_lines(_text(_hit()))
+        assert line == f'document doc-1 "{TITLE}", binding in Wien; also binding in Tirol'
+
+    def test_the_site_stands_in_the_head_once(self):
+        assert _text(_hit(3), _hit(4)).startswith(
+            f"Found.\nPlace: Wien, this project's site.\n{QUOTE_NOTE}\n\ndocument"
+        )
+
+    def test_a_guideline_without_a_curated_edition_says_so(self):
+        assert UNMARKED_EDITION_NOTE in _document_lines(_text(_hit(status_note=None)))[0]
+
+    def test_two_documents_with_one_title_stay_two(self):
+        assert [p.document_id for p in passages(_text(_hit(3), _hit(3, document_id="doc-9"), _hit(4)))] == [
+            "doc-1",
+            "doc-9",
+            "doc-1",
+        ]
+
+    def test_a_long_legal_note_is_printed_once_and_then_referred_to(self):
+        note = "Legal status: konsolidierte Fassung, not legally binding. " + "x" * 300
+        law = {"status_note": note, "document_id": None}
+        text = _text(_hit(None, display_title="BO", **law), _hit(None, display_title="WGarG", **law))
+        assert text.count("x" * 300) == 1
+        assert "\nLegal status: as at [1]\n" in text
+
+    def test_an_office_file_states_its_path_kind_version_and_project(self):
+        project = SourceProject(id="p1", name="Haus A", status="active")
+        version = SourceVersion(id="v-9", number=2)
+        hit = _office(path="/project/Plan.pdf.md", doc_class="plan", version=version, project=project)
+        (line,) = _document_lines(_text(hit))
+        assert line == (
+            'document doc-1 "Plan.pdf", path "/project/Plan.pdf.md", plan, version 2, project p1 "Haus A" (active)'
+        )
+
+    def test_a_mail_says_it_is_one_and_the_unsorted_class_says_nothing(self):
+        (line,) = _document_lines(_text(_office(source_format="mail", doc_class="other")))
+        assert line == 'document doc-1 "Plan.pdf", project file, mail'
+
+    def test_only_a_restricted_collection_is_named(self):
+        restricted = "proj_haus_r0123456789ab"
+        assert "collection" not in _text(_office())
+        assert f", collection {restricted}" in _text(_office(collection=restricted))
+
+
+class TestThePlace:
+    @pytest.mark.parametrize(
+        ("fields", "place"),
+        [
+            ({"page_end": 5}, "3.3, pp.3–5"),
+            ({"page_end": 3}, "3.3, p.3"),
+            ({"page_end": 2}, "3.3, p.3"),
+            ({"clause": "Tabelle 2a", "content_type": "table"}, "Tabelle 2a, p.3, table"),
+            ({"clause": "§ 63 Abs 1", "page": None}, "§ 63 Abs 1"),
+            ({"clause": "§ 63", "page": None}, "§ 63"),
+            ({"clause": None, "page": None}, "whole text"),
+            ({"clause": "Flucht, [2] und Rettung"}, '"Flucht, [2] und Rettung", p.3'),
+        ],
+    )
+    def test_it_names_clause_page_and_kind(self, fields, place):
+        assert passages(_text(_hit(**fields)))[0].place == place
+
+    def test_a_region_is_numbers_beside_the_text_and_its_label_in_the_list(self):
+        region = SourceRegion(box=(0.1, 0.2, 0.5, 0.6), label="Schnitt A-A")
+        text = _text(_hit(3, regions=(region,)), _hit(4, regions=(region,)), excerpts=1)
+        assert passages(text)[0].place == '3.3, p.3, region [0.1, 0.2, 0.4, 0.4] "Schnitt A-A"'
+        assert passages(text)[1].place == '3.4 p.4 "Schnitt A-A"'
+
+
+class TestTheRestIsListedByPlace:
+    HITS = (_hit(3), _other(1), _hit(4), _other(2), _hit(5))
+
+    def test_only_the_asked_hits_carry_text_and_every_hit_keeps_its_number(self):
+        read = passages(_text(*self.HITS, excerpts=1))
+        assert [(p.label, p.body is not None) for p in read] == [
+            ("1", True),
+            ("2", False),
+            ("3", False),
+            ("4", False),
+            ("5", False),
+        ]
+
+    def test_a_document_with_text_says_also_and_one_without_says_at(self):
+        text = _text(*self.HITS, excerpts=1)
+        assert "\nalso [3] 3.4 p.4, [5] 3.5 p.5\n" in text and "\nat [2] 3.1 p.1, [4] 3.2 p.2\n" in text
+
+    def test_the_head_counts_them_and_one_valid_call_opens_the_first(self):
+        text = _text(*self.HITS, excerpts=1)
+        assert "\nText for 1, the rest by place (excerpts sets how many). " in text
+        call = text.rsplit("Text of another place: call-operation ", 1)[1]
+        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-2", "page": 1}}
+
+    def test_a_caller_that_asks_nothing_gets_every_text_and_no_call(self):
+        text = _text(*self.HITS)
+        assert all(p.body for p in passages(text)) and "call-operation" not in text
+
+    def test_no_text_at_all_lists_everything(self):
+        assert [p.body for p in passages(_text(*self.HITS, excerpts=0))] == [None] * 5
+
+    def test_the_texts_share_a_budget_and_a_cut_one_says_so(self):
+        long = "\n".join(f"Zeile {number} mit einem ganzen Satz." for number in range(3_000))
+        text = _text(_hit(3), _hit(4, body=long), _hit(5, body=long))
+        read = passages(text)
+        assert read[0].body == "Text of page 3." and len(text) < TEXT_BUDGET_CHARS + 2_000
+        assert all("(cut to fit: " in p.notes[0] for p in read[1:])
+        assert all(p.body is not None and long.startswith(p.body) for p in read[1:])
+
+
+class TestTheText:
+    def _only(self, **fields) -> Passage:
+        return passages(_text(_hit(**fields)))[0]
+
+    def test_a_heading_the_place_already_gives_is_left_out(self):
+        head = "3 Brandabschnitte › 3.3\n\n"
+        assert self._only(body=f"{head}Der Text.", repeated_head=len(head)).body == "Der Text."
+
+    def test_a_passage_that_goes_on_says_so_below_it(self):
+        assert self._only(body_truncated=True).notes == (GOES_ON_NOTE,)
+
+    def test_a_passage_without_text_says_so(self):
+        assert "\n(no text)" in _text(_hit(body="\n\n"))
+
+    def test_a_table_stays_a_table_line_by_line(self):
+        table = "| GK | Wände |\n| --- | --- |\n| GK 1 | R 30 |\n\n| GK 2 | R 60 \\| REI 60 |"
+        text = _text(_hit(body=table, content_type="table"))
+        assert "> | GK | Wände |\n> | --- | --- |\n> | GK 1 | R 30 |\n>\n> | GK 2 | R 60 \\| REI 60 |" in text
+        assert self._only(body=table, content_type="table").body == table
+
+    def test_lettering_inside_a_figure_is_left_out_and_the_note_names_the_way_to_see_it(self):
+        body = "\n".join(
+            [
+                "Der gemeinsame Fluchtweg darf höchstens 15 m lang sein, gemessen ab der Wohnungstüre.",
+                "BE 1",
+                "TOP 2",
+                "Gang",
+                "15 m",
+                "x1",
+                "Abbildung 25: gemeinsame Fluchtwege bei Wohnungen",
+            ]
+        )
+        read = self._only(body=body)
+        assert read.body is not None and "TOP 2" not in read.body and "Abbildung 25" in read.body
+        assert read.notes == (LETTERING_NOTE,)
+
+
+class TestThePlaceOfTheQuestion:
+    @pytest.fixture
+    def bound(self):
+        before = get_turn_knowledge_context()
+        yield set_turn_knowledge_context
+        set_turn_knowledge_context(before)
+
+    NOTE = "OIB-Richtlinie 2, Ausgabe Mai 2023: binding in Wien, Tirol"
+
+    def test_without_a_place_the_head_says_why_no_edition_is_marked(self, bound):
+        bound(KnowledgeContext(gate="site_unknown"))
+        assert f"\n{UNKNOWN_PLACE_NOTE}\n" in _text(_hit(status_note=self.NOTE))
+
+    def test_office_files_alone_say_nothing_of_editions(self, bound):
+        bound(KnowledgeContext(gate="site_unknown"))
+        assert UNKNOWN_PLACE_NOTE not in _text(_office())
+
+    def test_with_a_place_the_head_does_not_claim_it_is_unknown(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(KnowledgeContext(gate="full", site_places=("Wien",), uses=(use,)))
+        assert UNKNOWN_PLACE_NOTE not in _text(_hit(status_note=self.NOTE))

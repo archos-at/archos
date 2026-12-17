@@ -42,8 +42,8 @@ def test_stored_doc_class_wins_over_chunk_metadata():
         )
         text = format_results(result, "q")
 
-        assert "Dokumentart: oib_guideline" in text
-        assert "Dokumentart: oib_guide —" not in text
+        assert ", oib_guideline\n" in text
+        assert ", oib_guide\n" not in text
         DocumentMetadataStore.dispose_engine(db_url)
 
 
@@ -60,7 +60,7 @@ def test_falls_back_to_chunk_metadata_when_store_empty():
         )
         text = format_results(result, "q")
 
-        assert "Dokumentart: oib_guide" in text
+        assert ", oib_guide\n" in text
         DocumentMetadataStore.dispose_engine(db_url)
 
 
@@ -82,9 +82,9 @@ def test_stored_display_title_is_the_source_label():
         )
         text = format_results(result, "q")
 
-        assert "## Custom OIB Name" in text
-        assert "## oib-rl_2_ausgabe_mai_2023.pdf" not in text
-        assert "`oib-rl_2_ausgabe_mai_2023.pdf, p.3`" in text
+        assert '\ndocument "Custom OIB Name"' in text
+        assert '\ndocument "oib-rl_2_ausgabe_mai_2023.pdf"' not in text
+        assert ', file "oib-rl_2_ausgabe_mai_2023.pdf"\n[1] p.3\n' in text
         DocumentMetadataStore.dispose_engine(db_url)
 
 
@@ -101,7 +101,7 @@ def test_display_title_falls_back_to_derived_default():
         )
         text = format_results(result, "q")
 
-        assert "## OIB-Richtlinie 2, Ausgabe Mai 2023" in text
+        assert '\ndocument "OIB-Richtlinie 2, Ausgabe Mai 2023"' in text
         DocumentMetadataStore.dispose_engine(db_url)
 
 
@@ -118,5 +118,5 @@ def test_non_oib_upload_keeps_its_filename_as_source():
         )
         text = format_results(result, "q")
 
-        assert "## Brandschutzkonzept.pdf" in text
+        assert '\ndocument "Brandschutzkonzept.pdf"' in text
         DocumentMetadataStore.dispose_engine(db_url)

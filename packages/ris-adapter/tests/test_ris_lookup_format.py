@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from agent_testing.passages import grounding_capture  # noqa: F401
 
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common.grounding_block import begin_grounding_capture
+from agent.common.passage_print import LAW_GOES_ON_NOTE
 
 pytestmark = pytest.mark.asyncio
 
@@ -13,16 +15,15 @@ _QUESTION = "Welche Unterlagen sind dem Bauansuchen anzuschließen?"
 async def test_the_block_carries_every_field_the_grounding_grammar_needs(lookup, catalog):
     output = await lookup.run(question=_QUESTION, instrument="§ 63 Abs 1 BO Wien")
 
-    assert "### [1]" in output
-    assert "## Bauordnung für Wien\n" in output
+    assert "\n[1]" in output
+    assert '\ndocument "Bauordnung für Wien"' in output
     assert "Source URL:" not in output and lookup.WIEN_URL not in output
-    assert "Shelf: base" in output
-    assert "Dokumentart: law — Gesetz / Bauordnung" in output
-    assert "### [1] § 63 Abs 1 · `Bauordnung für Wien, § 63 Abs 1`" in output
+    assert "\n[1] § 63 Abs 1\n" in output
     assert "Dem Ansuchen um Baubewilligung sind anzuschließen" in output
 
 
-async def test_the_knowledge_parser_reads_it_as_evidence(lookup, catalog):
+@pytest.mark.usefixtures("grounding_capture")
+async def test_its_records_are_read_as_evidence(lookup, catalog):
     output = await lookup.run(question=_QUESTION, instrument="§ 63 Abs 1 BO Wien")
 
     entries = extract_sources_from_tool_result("ris_lookup", output)
@@ -69,7 +70,7 @@ async def test_a_named_section_arrives_whole(lookup, catalog):
     output = await lookup.run(question="Was verlangt § 63 BO Wien?", instrument="§ 63 BO Wien")
 
     assert "(12) Letzter Absatz." in lookup.body_of(output)
-    assert "... [truncated]" not in output
+    assert LAW_GOES_ON_NOTE not in output
 
 
 async def test_a_named_section_is_still_bounded(lookup, catalog):
@@ -82,7 +83,7 @@ async def test_a_named_section_is_still_bounded(lookup, catalog):
 
     body = lookup.body_of(output)
     assert len(body) <= SECTION_MAX_CHARS
-    assert "... [truncated]" in output
+    assert LAW_GOES_ON_NOTE in output
 
 
 async def test_a_named_subsection_comes_with_its_whole_section(lookup, catalog):
@@ -101,4 +102,4 @@ async def test_a_section_too_long_to_hand_over_stays_its_subsection(lookup, cata
 
     output = await lookup.run(question=_QUESTION, instrument="§ 63 Abs 2 BO Wien")
 
-    assert output.count("\n### [") == 1
+    assert output.count("\n[") == 1

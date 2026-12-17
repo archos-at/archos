@@ -212,7 +212,7 @@ async def test_view_image_result_of_a_restricted_folder_the_turn_may_not_draw_on
 async def test_read_passage_does_not_confirm_a_hidden_document_has_no_such_page(scope, use):
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" not in text and "is registered" not in text
+    assert "No passage at" not in text and "is registered" not in text
     assert "No document in scope is named" in text
 
 
@@ -221,7 +221,7 @@ async def test_read_passage_says_no_such_page_once_the_folder_was_admitted(scope
 
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" in text
+    assert "No passage at" in text
 
 
 async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scope, use):

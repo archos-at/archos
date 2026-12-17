@@ -164,7 +164,7 @@ async def test_today_reads_the_consolidated_law_and_dates_it_with_no_hits_versio
     assert "Today's version applies" in output
 
     assert set(portal.documents_requested) == {xa.CODE_URL}
-    assert "Fassung 2015-01-01" not in output and "Fassung 2021-01-01" not in output
+    assert "version of" not in output
 
 
 @pytest.mark.asyncio
@@ -175,7 +175,7 @@ async def test_a_hit_read_from_its_own_version_document_keeps_its_date():
     output = await _ask(portal, **_ARGS)
 
     assert portal.documents_requested == [OLD_URL]
-    assert "Fassung 2015-01-01" in output
+    assert "\n[1] § 3, version of 2015-01-01\n" in output
 
 
 TODAY = date(2026, 11, 12)

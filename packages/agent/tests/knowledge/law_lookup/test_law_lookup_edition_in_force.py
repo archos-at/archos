@@ -92,7 +92,8 @@ async def test_the_law_that_makes_the_edition_binding_comes_as_a_source_to_cite(
     output, (source,) = await _ask_with_sources("Which edition of Code 4 binds in Southmark?")
 
     citation = f"{_ORDINANCE}, § 1 Abs. 1 BTO 2020, Gazette 73/2020"
-    assert f"`{citation}`" in output
+    assert f'\ndocument "{_ORDINANCE}"' in output
+    assert '\n[1] "§ 1 Abs. 1 BTO 2020, Gazette 73/2020"\n' in output
     assert source["citation"] == citation
     assert source["title"] == _ORDINANCE
     assert source["locus"] == "§ 1 Abs. 1 BTO 2020, Gazette 73/2020"

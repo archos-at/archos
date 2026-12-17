@@ -38,11 +38,11 @@ class TestReadFile:
         backend = _backend(page_reader=_served_reader(SERVED))
         result = await backend.read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1-2")
         assert [hit.version for hit in result.hits] == [PINNED, PINNED]
-        assert f"Fassung: v2 (version_id {VERSION_ID}, content hash sha256:ab12)" in result.text
+        assert ", version 2\n" in result.text
 
     async def test_a_file_with_no_version_history_pins_nothing(self) -> None:
         unversioned = ServedVersion(None, None, "published", None, None, True, None, None, 0)
         backend = _backend(page_reader=_served_reader(unversioned))
         result = await backend.read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept.pdf.md", pages="1")
         assert [hit.version for hit in result.hits] == [None]
-        assert "Fassung:" not in result.text
+        assert ", version " not in result.text

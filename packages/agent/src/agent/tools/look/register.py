@@ -62,7 +62,7 @@ DESCRIPTION = (
     f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file from `page` on into "
     "one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a "
     "deck on a contact sheet, closer where one seems off, and again after the fix. "
-    "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `Region:` line "
+    "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `region` "
     "gives its place. "
     "Where something lies on a drawing is read off the image, not off the text. "
     "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
@@ -136,14 +136,14 @@ def refuse_unattested_look(licence: Any) -> None:
 
 def with_printed(text: str, printed: Any) -> str:
     from agent.common.image_view_budget import remaining_views_text
-    from agent.common.passage_fence import fence
+    from agent.common.quoted_lines import quote
 
     if printed is None:
         return text
     left = remaining_views_text()
     tail = f"\n\n{left}" if left and text.endswith(left) else ""
     text = text[: len(text) - len(left)].rstrip() if tail else text
-    lines = f"\n{fence(chr(10).join(printed.lines))}" if printed.lines else ""
+    lines = f"\n{quote(chr(10).join(printed.lines))}" if printed.lines else ""
     return f"{text}\n\n{printed.head}{lines}{tail}"
 
 
