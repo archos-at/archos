@@ -449,6 +449,7 @@ export const MERGED_ROUTES = {
     coverage: 'coverage-get',
     'norm-register': 'norm-list',
     'edition-as-of': 'base-knowledge-edition-as-of',
+    works: 'base-knowledge-work-list',
     'citation-style': 'citation-style-get',
     'citation-format': 'citation-format',
     site: 'site-resolve',

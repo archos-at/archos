@@ -1884,6 +1884,10 @@ A question of which edition of a guideline binds in a state is answered by `law-
 knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search), by `knowledge-get`
 `view: edition-as-of` from the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the law and provision in `boundBy`), and by
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
+A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by
+id, narrowed by `territoryId` or `q`. `view: edition-as-of` refuses a work it does not read with the closest ids
+(`time/closest-ids.ts`) and that call, ready to copy in the flat form (`callText`, `call-text.ts`), and its schema says it is
+asked one way only; a refusal names the flat field (`asOf`), never an empty path (`edition-as-of-door.spec.ts`).
 The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
 hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
 base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.

@@ -8,6 +8,7 @@ export const BASE_KNOWLEDGE_EXPOSURE = {
   'base-knowledge-change#folder-create': OFFERED,
   'base-knowledge-get#folders': OFFERED,
   'knowledge-get#edition-as-of': OFFERED,
+  'knowledge-get#works': OFFERED,
   'base-knowledge-decide#confirm': OFFERED,
   'base-knowledge-get#one': OFFERED,
   'base-knowledge-decide#licence': OFFERED,

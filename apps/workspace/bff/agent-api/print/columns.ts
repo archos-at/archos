@@ -87,6 +87,14 @@ const CORPUS_COLUMNS = [
   column('state'),
 ]
 
+const WORK_COLUMNS = [
+  column('id'),
+  column('designation'),
+  column('title'),
+  column('kind'),
+  column('territories', 'territoryIds', (row) => (Array.isArray(row.territoryIds) ? row.territoryIds.join(', ') : undefined)),
+]
+
 const NORM_COLUMNS = [
   column('id'),
   column('short'),
@@ -215,6 +223,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),
+  'base-knowledge-work-list': list('works', 'works', WORK_COLUMNS),
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
   'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),

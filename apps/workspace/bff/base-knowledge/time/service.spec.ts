@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./repository', () => ({ readWorkInTime: vi.fn(), readTerritoryChain: vi.fn(), readTerritoryZones: vi.fn() }))
 vi.mock('../chain/load', () => ({ loadEditionBindings: vi.fn() }))
+vi.mock('./works', () => ({ readableWorkIds: vi.fn() }))
 vi.mock('../store/rulesets', () => ({ readRulesetsInForce: vi.fn() }))
 vi.mock('@/lib/project-profile/profile-service', () => ({ getProjectProfile: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', async (original) => ({
@@ -30,6 +31,7 @@ import { NO_EDITION_BINDINGS } from '../context/resolve'
 import { AS_OF_RULESETS, NOW, WORKS } from './as-of-set.fixture'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
 import { editionAsOfForSession } from './service'
+import { readableWorkIds } from './works'
 
 const MEMBER: AuthorizedSession = {
   userId: 'user-1',
@@ -171,7 +173,30 @@ describe('editionAsOfForSession', () => {
 
   it('answers 404 for a work the office does not read', async () => {
     vi.mocked(readWorkInTime).mockResolvedValue(null)
+    vi.mocked(readableWorkIds).mockResolvedValue([])
     await expect(ask(MEMBER, { asOf: '2020-01-01' })).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('refuses an unknown work with the closest ids and the call that lists the works, to copy', async () => {
+    vi.mocked(readWorkInTime).mockResolvedValue(null)
+    vi.mocked(readableWorkIds).mockResolvedValue(['work:bo-wien', 'work:oib-rl-2', 'work:oib-rl-2-1', 'work:wbtv'])
+    const refusal = editionAsOfForSession(
+      MEMBER,
+      asOfQuerySchema.parse({ workId: 'work:at-oib-rl-2', territoryId: 'AT-6', asOf: '2026-12-17' }),
+      NOW
+    )
+    await expect(refusal).rejects.toThrow(
+      'No work work:at-oib-rl-2 that this office reads. Closest: work:oib-rl-2. The works it reads: ' +
+        'call-operation {"name":"knowledge-get","input":{"view":"works","territoryId":"AT-6"}}'
+    )
+  })
+
+  it('names no closest id when none is near, and still prints the call', async () => {
+    vi.mocked(readWorkInTime).mockResolvedValue(null)
+    vi.mocked(readableWorkIds).mockResolvedValue(['work:wbtv'])
+    await expect(ask(MEMBER, { asOf: '2020-01-01' })).rejects.toThrow(
+      /^No work work:fixture-noe-bo that this office reads\. The works it reads: call-operation /
+    )
   })
 })
 
@@ -188,6 +213,17 @@ describe('asOfQuerySchema', () => {
     expect(parse({})).toBe(false)
     expect(parse({ asOf: '2020-01-01', filedOn: '2020-01-01' })).toBe(false)
     expect(parse({ projectId: 'p' })).toBe(false)
+  })
+
+  it('reports each refusal against a real field', () => {
+    const paths = (query: Record<string, string>) =>
+      asOfQuerySchema
+        .safeParse({ workId: 'work:x', territoryId: 'AT-9', ...query })
+        .error?.issues.map((issue) => issue.path.join('.'))
+    expect(paths({})).toEqual(['asOf'])
+    expect(paths({ asOf: '2020-01-01', filedOn: '2020-01-01' })).toEqual(['filedOn'])
+    expect(paths({ projectId: 'p' })).toEqual(['procedureId'])
+    expect(paths({ procedureId: 'p1' })).toEqual(['projectId'])
   })
 
   it('refuses a day that is not on the calendar', () => {

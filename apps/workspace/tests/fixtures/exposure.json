@@ -5869,6 +5869,20 @@
     "base-knowledge-edition-as-of"
    ]
   },
+  "knowledge-get#works": {
+   "kind": "variant",
+   "domain": "knowledge",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "base-knowledge-work-list"
+   ]
+  },
   "knowledge-get#citation-style": {
    "kind": "variant",
    "domain": "conversations",

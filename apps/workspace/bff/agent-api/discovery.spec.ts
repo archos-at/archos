@@ -769,6 +769,30 @@ describe('the Python agent’s read tools', () => {
     })
   })
 
+  describe('a quoted passage longer than one page', () => {
+    const head = ['1 passage in 1 document.', 'document 4fa70c30-4935-5918-a250-cc9005c212cc "OIB-Richtlinie 2, Ausgabe Mai 2023"', '[1] 5.1.1, p.13']
+    const quoted = Array.from({ length: 1_500 }, (_, at) => `> Zeile ${String(at).padStart(4, '0')}: Fluchtweg | Gehweglänge 40 m | Treppenhaus gemäß Tabelle 2a`)
+    const lines = new Set([...head, ...quoted])
+    const call = { name: 'knowledge-search', input: { query: 'Fluchtweg', shelf: 'base' } }
+    const bodyOf = (page: string): string[] => page.split('\n').filter((line) => !/^(?:Page \d+ of \d+ of this answer\.|More: .*)$/.test(line) && line !== '')
+
+    it('breaks between quoted lines, and the next page from answerPage starts on a whole line', async () => {
+      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'knowledge_search', result: [...head, ...quoted].join('\n'), sources: [] } })
+
+      const pages = [text(await callOperationTool(ctx(person), call))]
+      for (let next = /^More: call-operation (\{.*\})$/m.exec(pages[0] as string); next; next = /^More: call-operation (\{.*\})$/m.exec(pages.at(-1) as string)) {
+        expect(JSON.parse(next[1] as string)).toEqual({ ...call, input: { ...call.input, answerPage: pages.length + 1 } })
+        pages.push(text(await callOperationTool(ctx(person), JSON.parse(next[1] as string))))
+      }
+
+      expect(pages.length).toBeGreaterThan(1)
+      expect(pages.map((page) => /^Page (\d+) of (\d+) of this answer\.$/m.exec(page)?.slice(1))).toEqual(pages.map((_, at) => [String(at + 1), String(pages.length)]))
+      expect(pages.slice(1).map((page) => page.split('\n')[0])).toEqual(pages.slice(0, -1).map((_, at) => quoted[pages.slice(0, at + 1).flatMap(bodyOf).length - head.length]))
+      expect(pages.flatMap(bodyOf)).toEqual([...head, ...quoted])
+      expect(pages.flatMap(bodyOf).every((line) => lines.has(line))).toBe(true)
+    })
+  })
+
   describe('document-look, whose looks the door counts for every client alike (one-client step 4)', () => {
     const looked = (looks: number) => ({
       status: 200,

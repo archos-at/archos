@@ -10,7 +10,10 @@ import type { BindingLaw } from '../context/resolve'
 import { editionBoundOn, lawsBinding } from './bound-edition'
 import { editionAsOf, editionForProcedure, type AsOfAnswer } from './as-of'
 import { procedureFromProfile, profileHasProcedure } from './profile-procedure'
+import { callText } from '@/lib/agent-api/call-text'
+import { closestIds } from './closest-ids'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
+import { readableWorkIds } from './works'
 
 export type AsOfResponse = {
   workId: string
@@ -42,6 +45,16 @@ async function procedureOf(
   })
 }
 
+export function worksCall(territoryId: string): string {
+  return callText({ name: 'knowledge-get', input: { view: 'works', territoryId } })
+}
+
+async function unknownWork(organizationId: string, query: AsOfQuery): Promise<string> {
+  const closest = closestIds(query.workId, await readableWorkIds(organizationId))
+  const nearest = closest.length > 0 ? ` Closest: ${closest.join(', ')}.` : ''
+  return `No work ${query.workId} that this office reads.${nearest} The works it reads: ${worksCall(query.territoryId)}`
+}
+
 export async function editionAsOfForSession(
   session: AuthorizedSession,
   query: AsOfQuery,
@@ -53,10 +66,7 @@ export async function editionAsOfForSession(
     readWorkInTime(organizationId, query.workId),
     readTerritoryChain(organizationId, query.territoryId, query.asOf ?? now.toISOString().slice(0, 10)),
   ])
-  if (!read)
-    throw new NotFoundError(
-      'No work with this id that this office reads; list the base knowledge first.'
-    )
+  if (!read) throw new NotFoundError(await unknownWork(organizationId, query))
   const base = { workId: query.workId, territoryChain: chain, asOf: query.asOf ?? null, procedure }
   if (read.truncated || read.unreadable.length > 0)
     return {

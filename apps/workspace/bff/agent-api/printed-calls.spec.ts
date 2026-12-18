@@ -27,6 +27,7 @@ vi.mock('./backend-operations', async (importOriginal) => ({
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
+import { worksCall } from '@/lib/base-knowledge/time/service'
 import { callOperationTool } from './discovery'
 import { sendLine } from './input-refusal'
 import { callText } from './print/call'
@@ -117,6 +118,28 @@ describe('a call the printer writes out runs as it stands', () => {
     const { call } = printedCall(made.text, 'Undo')
     expect(call).toEqual({ name: 'folder-change', input: { act: 'bin', shelf: 'p1', folderId: 'f1' } })
     await runsAsWritten(call)
+  })
+})
+
+describe('the refusals of knowledge-get edition-as-of', () => {
+  const asked = { view: 'edition-as-of', workId: 'work:oib-rl-2', territoryId: 'AT-6' }
+
+  it('name the field of a missing or second way of asking in the flat form', async () => {
+    for (const [given, field] of [[{}, 'asOf'], [{ asOf: '2026-12-17', filedOn: '2026-01-01' }, 'filedOn']] as const) {
+      const refused = await callOperationTool(ctx, { name: 'knowledge-get', input: { ...asked, ...given } })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toMatch(new RegExp(`^Not run: .*"${field}"`))
+      expect(textOf(refused)).not.toMatch(/query\.|"query"/)
+      expect(ran).toEqual([])
+    }
+  })
+
+  it('print the call that lists the works, which runs as written', async () => {
+    const line = worksCall('AT-6')
+    const call = JSON.parse(line.replace(/^call-operation /, ''))
+    expect(line).toBe(callText(call))
+    const { sent } = await runsAsWritten(call)
+    expect(sent).toMatchObject({ query: { territoryId: 'AT-6' } })
   })
 })
 
