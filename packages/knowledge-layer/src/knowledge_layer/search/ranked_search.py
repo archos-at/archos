@@ -133,6 +133,7 @@ class RankedSearch:
 
     def _start_side_reads(self) -> None:
         from agent.common.norm_registry import family_query_number
+        from agent.common.norm_registry import family_query_part
         from agent.knowledge.inventory import get_norm_families
 
         from .folder_channel import folder_routes
@@ -144,7 +145,8 @@ class RankedSearch:
             else family_query_number(self.query, get_norm_families())
         )
         if self.family_key:
-            self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key))
+            part = family_query_part(self.query, get_norm_families())
+            self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key, part))
         if not args.file_name:
             self.folder_task = asyncio.create_task(
                 folder_routes(
@@ -476,10 +478,8 @@ class RankedSearch:
             overview = None
         if overview is None:
             return merged, None
-        unaddressed = family_branch.without_chunks(merged.chunks, overview.chunks)
-        ranked = unaddressed[: family_branch.FAMILY_RANKED_HITS]
-        self.dropped_by_family = len(unaddressed) - len(ranked)
-        return merged.model_copy(update={"chunks": [*overview.chunks, *ranked]}), overview
+        self.dropped_by_family = len(family_branch.without_chunks(merged.chunks, overview.chunks))
+        return merged.model_copy(update={"chunks": list(overview.chunks)}), overview
 
     def _notice(self, merged, branch) -> str:
         from knowledge_layer.search.requery import requery_notice
@@ -516,8 +516,9 @@ class RankedSearch:
                 folder=args.folder,
             )
             return notice + empty + (f"\n\n{folders_trailer}" if folders_trailer else "")
+        folders = folders_trailer if overview is None else ""
         trailer = "\n\n".join(
-            part for part in (overview.trailer if overview is not None else "", groups_trailer, folders_trailer) if part
+            part for part in (overview.trailer if overview is not None else "", groups_trailer, folders) if part
         )
         with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
             formatted = await asyncio.to_thread(

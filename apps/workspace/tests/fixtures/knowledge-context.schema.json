@@ -688,6 +688,12 @@
                     "workId": {
                       "type": "string"
                     },
+                    "designation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "title": {
                       "type": "string"
                     },
@@ -724,6 +730,7 @@
                   "required": [
                     "territory",
                     "workId",
+                    "designation",
                     "title",
                     "address",
                     "since",

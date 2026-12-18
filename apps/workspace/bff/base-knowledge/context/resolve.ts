@@ -89,6 +89,7 @@ export function editionsOn(held: EditionBindings, date: string): ContextEdition[
     const stated = territoryIds.map((id) => ({
       territory: nameOf(held.territoryNames.get(id) ?? id),
       workId: law.workId,
+      designation: law.designation ? nameOf(law.designation) : null,
       title: nameOf(law.title),
       address: nameOf(law.provision) ? provisionAddressOf(law, law.provision) : null,
       since: validFrom,

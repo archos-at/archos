@@ -114,6 +114,7 @@ export const editionBindingSchema = z
   .object({
     territory: z.string(),
     workId: z.string(),
+    designation: z.string().nullable(),
     title: z.string(),
     address: z.string().nullable(),
     since: z.iso.date().nullable(),

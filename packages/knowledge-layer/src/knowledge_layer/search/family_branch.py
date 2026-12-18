@@ -20,15 +20,12 @@ class _FamilyBranch:
 NO_FAMILY_BRANCH = _FamilyBranch()
 
 
-FAMILY_RANKED_HITS = 4
-
-
-async def family_branch(entries, family_key: str) -> _FamilyBranch:
+async def family_branch(entries, family_key: str, part: str | None = None) -> _FamilyBranch:
     from knowledge_layer.read_passage import FamilyUnreadable
     from knowledge_layer.read_passage import family_overview
 
     try:
-        return _FamilyBranch(overview=await family_overview(entries, family_key))
+        return _FamilyBranch(overview=await family_overview(entries, family_key, part))
     except FamilyUnreadable as exc:
         logger.warning("Family overview skipped for Richtlinie %s: %s", family_key, exc)
         return _FamilyBranch(failed=True)

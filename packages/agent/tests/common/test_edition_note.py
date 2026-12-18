@@ -121,7 +121,8 @@ def test_a_hit_names_its_edition_and_where_it_binds_on_the_day_beside_the_site_n
     _site(_binding(), editions=EDITIONS)
 
     assert edition_note(NEW, "code-4-2023.pdf", base=True) == (
-        "Edition May 2023: binding in North (this project's site) through TO since 2024-01-01; also binding in South"
+        "Edition May 2023: binding in North (this project's site) through TO since 2024-01-01; "
+        "also binding in South through BTO"
     )
 
 
@@ -130,14 +131,36 @@ def test_a_site_unknown_turn_still_names_where_each_edition_binds():
         KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"XA"}), editions=EDITIONS)
     )
 
-    assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023: binding in North, South"
+    assert (
+        edition_note(None, "code-4-2023.pdf", base=True)
+        == "Edition May 2023: binding in North through BTO, South through BTO"
+    )
     assert edition_note(None, "someone-elses.pdf", base=True) is None
 
 
 def test_a_door_call_without_a_turn_reads_the_editions_it_was_handed():
     with door_editions(EDITIONS):
-        assert edition_note(None, "code-4-2023.pdf", base=True) == "Edition May 2023: binding in North, South"
+        assert (
+            edition_note(None, "code-4-2023.pdf", base=True)
+            == "Edition May 2023: binding in North through BTO, South through BTO"
+        )
     assert edition_note(None, "code-4-2023.pdf", base=True) is None
+
+
+def test_each_place_names_its_law_by_designation_or_else_by_title():
+    named = EditionBindings(
+        edition_id=NEW,
+        label="Edition May 2023",
+        bindings=(
+            EditionBinding("North", "work:bto", "Building Technical Ordinance", designation="BTO"),
+            EditionBinding("East", "work:eto", "East Technical Ordinance"),
+        ),
+        corpus_files=("code-4-2023.pdf",),
+    )
+    with door_editions((named,)):
+        assert edition_note(None, "code-4-2023.pdf", base=True) == (
+            "Edition May 2023: binding in North through BTO, East through East Technical Ordinance"
+        )
 
 
 def test_the_editions_are_read_from_the_wire():
@@ -155,7 +178,8 @@ def test_the_editions_are_read_from_the_wire():
                         {
                             "territory": "North",
                             "workId": "work:bto",
-                            "title": "BTO",
+                            "title": "Building Technical Ordinance",
+                            "designation": "BTO",
                             "address": "§ 1 BTO",
                             "since": "2020-09-01",
                             "sourceUrl": "https://law.example/bto",
@@ -182,7 +206,15 @@ def test_the_editions_are_read_from_the_wire():
             edition_id=NEW,
             label="Edition May 2023",
             bindings=(
-                EditionBinding("North", "work:bto", "BTO", "§ 1 BTO", "2020-09-01", "https://law.example/bto"),
+                EditionBinding(
+                    "North",
+                    "work:bto",
+                    "Building Technical Ordinance",
+                    "§ 1 BTO",
+                    "2020-09-01",
+                    "https://law.example/bto",
+                    designation="BTO",
+                ),
                 EditionBinding("West", "work:w", "W"),
             ),
             corpus_files=("code-4-2023.pdf",),

@@ -2768,6 +2768,10 @@
     "de": "Wenn Sie nach Dokumenten fragen, die sich auf einen Plan beziehen, werden diese auch gefunden, wenn der Plan so bezeichnet ist, wie man ihn schreiben würde, etwa „Plan Nr. EP-05“ oder „siehe EP-05“."
   },
   {
+    "en": "Asking what ARCHOS knows about an OIB guideline, such as OIB 2, now gives one overview: each part in the edition that binds at your site, its contents to the last Punkt, one line on how the other edition differs, and the Erläuterungen, Leitfaden and Änderungen to read with it.",
+    "de": "Wenn Sie ARCHOS nach einer OIB-Richtlinie wie OIB 2 fragen, erhalten Sie jetzt eine Übersicht: jeden Teil der an Ihrem Standort verbindlichen Ausgabe, die Inhalte bis zum letzten Punkt, eine Zeile dazu, worin sich die andere Ausgabe unterscheidet, sowie die Erläuterungen, den Leitfaden und die Änderungen, die Sie dazu lesen sollten."
+  },
+  {
     "en": "Asking which documents deal with a topic lists each document once again, even when two folders hold a file of the same name.",
     "de": "Bei der Frage, welche Dokumente ein Thema behandeln, wird jedes Dokument erneut aufgelistet, auch wenn sich in zwei Ordnern Dateien mit demselben Namen befinden."
   },
@@ -8746,6 +8750,10 @@
   {
     "en": "Where your office has switched it on, Piloti now checks a newly uploaded document against the project's other documents. If a key figure disagrees, for example the number of dwellings, it marks the place as a proposal with both sources; when everything agrees it says nothing.",
     "de": "Wenn Ihr Büro die Funktion aktiviert hat, gleicht Piloti ein neu hochgeladenes Dokument jetzt mit den übrigen Projektdokumenten ab. Weicht eine Kennzahl ab, etwa die Anzahl der Wohneinheiten, markiert Piloti die betreffende Stelle als Vorschlag und nennt beide Quellen; stimmen alle Angaben überein, gibt es keinen Hinweis."
+  },
+  {
+    "en": "Wherever an answer says an edition is binding in a state, it now names the law that makes it binding there, for every state it lists.",
+    "de": "Überall, wo eine Antwort angibt, dass eine Ausgabe in einem Bundesland verbindlich ist, nennt sie jetzt für jedes angeführte Bundesland das Gesetz, das sie dort verbindlich macht."
   },
   {
     "en": "Wherever the project's mail address is shown, it now says how large a mail may be, 25 MB with about 18 MB of attachments, and links to Dateien to upload anything larger. The days in the E-Mail-Eingang's texts now always match how long mail can actually be restored.",

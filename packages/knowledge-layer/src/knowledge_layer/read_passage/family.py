@@ -6,22 +6,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from agent.common.quoted_lines import named
 from knowledge_layer.search import binds_here
 
+from .family_lines import companions_of
+from .family_lines import family_trailer
 from .fetch import _fetch_query
 from .models import PassageTarget
 from .outline import OutlineEntry
-from .outline import _outline_lines
 from .outline import _scope_chunks
-from .outline import contents_note
 from .outline import outline_for
 from .targets import _documents_in
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
 _MAX_FAMILY_SCOPE_CHUNKS = 2
-_MAX_MEMBER_OUTLINE_LINES = 60
 
 
 @dataclass(frozen=True)
@@ -32,6 +30,9 @@ class FamilyMember:
     entries: tuple[OutlineEntry, ...]
     structural: bool = False
     binding: bool = False
+    file_name: str = ""
+    document_id: str | None = None
+    page_count: int | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ class FamilyOverview:
     chunks: tuple[Any, ...]
     trailer: str
     structural: bool = False
+    others: tuple[FamilyMember, ...] = ()
+    parts: tuple[str, ...] = ()
 
     @property
     def opened_files(self) -> frozenset[str]:
@@ -48,31 +51,28 @@ class FamilyOverview:
 
     @property
     def preamble(self) -> str:
-        parts = list(dict.fromkeys(member.number for member in self.members))
-        numbers = ", ".join(parts)
-        count = f"{len(parts)} part" if len(parts) == 1 else f"{len(parts)} parts"
-        editions = f", {len(self.members)} editions in all" if len(self.members) > len(parts) else ""
-        applies = ", the binding one of each part first" if any(member.binding for member in self.members) else ""
+        shown = [member.number for member in self.members]
+        held = list(self.parts) or shown
+        count = f"{len(held)} part" if len(held) == 1 else f"{len(held)} parts"
+        head = f"{self.label}: {count} ({', '.join(held)})"
+        if len(shown) < len(held):
+            head += f", here {', '.join(shown)}"
+        binding = [member.binding for member in self.members]
+        which = _WHICH[(all(binding), any(binding))]
         span = "[1] is" if len(self.chunks) == 1 else f"[1] to [{len(self.chunks)}] are"
-        return (
-            f"{self.label}: {count} ({numbers}){editions}{applies}. {span} what they apply to, the passages found "
-            "for the query follow, and the contents of each part stand at the end."
-        )
+        others = ", how the other edition differs" if self.others else ""
+        tail = f"at the end, its contents to the last Punkt{others} and what to read with it"
+        return f"{head}. {span} Punkt 0 of {which}; {tail}."
+
+
+_WHICH = {
+    (True, True): "the edition that binds here",
+    (False, True): "the edition that binds here, or else the newest",
+    (False, False): "the newest edition",
+}
 
 
 class FamilyUnreadable(RuntimeError): ...
-
-
-def _family_trailer(members: Sequence[FamilyMember]) -> str:
-    lines: list[str] = []
-    for member in members:
-        lines += [
-            f"Contents of {named(member.title)}:",
-            *_outline_lines(member.entries, _MAX_MEMBER_OUTLINE_LINES, excerpts=False),
-            "",
-        ]
-    first = next((member for member in members if member.entries), None)
-    return "\n".join([*lines, *(contents_note(first.title, first.entries) if first is not None else [])])
 
 
 def _member_title(file_name: str, stored: str = "") -> str:
@@ -86,27 +86,29 @@ def _member_title(file_name: str, stored: str = "") -> str:
         return file_name
 
 
-async def _corpus_families(base: Any) -> list[Any]:
-    from agent.common.norm_registry import oib_families
+def _base_rows() -> list[Any]:
     from agent.common.source_kinds import Shelf
 
     try:
-        from agent.knowledge.inventory import get_norm_families
         from agent.knowledge.inventory import get_turn_documents
 
-        families = list(get_norm_families())
-        if families:
-            return families
-        rows = [row for row in get_turn_documents() if str(getattr(row, "shelf", "") or "") == str(Shelf.BASE)]
-        if rows:
-            return oib_families(rows)
+        return [row for row in get_turn_documents() if str(getattr(row, "shelf", "") or "") == str(Shelf.BASE)]
     except Exception:  # noqa: BLE001 — no turn bound is a valid standalone run
         logger.debug("No turn inventory for the family lookup", exc_info=True)
-    documents = await _documents_in(base.collection)
-    return oib_families(documents)
+        return []
 
 
-async def _read_member(target: PassageTarget, number: str) -> FamilyMember | None:
+async def _corpus(base: Any, family_key: str) -> tuple[list[Any], list[Any]]:
+    from agent.common.norm_registry import oib_families
+    from agent.knowledge.inventory import get_norm_families
+
+    rows = _base_rows()
+    if not any(family.key == family_key for family in oib_families(rows)):
+        rows = await _documents_in(base.collection)
+    return list(get_norm_families()) or oib_families(rows), rows
+
+
+async def _read_member(target: PassageTarget, number: str, page_count: int | None) -> FamilyMember | None:
     outline = await outline_for([target], _fetch_query(target.file_name, None, None))
     if not outline.chunks:
         if outline.failures:
@@ -119,7 +121,17 @@ async def _read_member(target: PassageTarget, number: str) -> FamilyMember | Non
         entries=tuple(entry for entry in outline.entries if entry.depth == 1),
         structural=outline.structural,
         binding=binds_here(None, target.file_name),
+        file_name=target.file_name,
+        document_id=target.document_id or _document_id(outline.chunks),
+        page_count=page_count,
     )
+
+
+def _document_id(chunks: Sequence[Any]) -> str | None:
+    from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
+
+    found = (str((getattr(chunk, "metadata", None) or {}).get(DOCUMENT_ID_FIELD) or "") for chunk in chunks)
+    return next((value for value in found if value), None)
 
 
 def binding_first(members: Sequence[FamilyMember]) -> tuple[FamilyMember, ...]:
@@ -129,38 +141,72 @@ def binding_first(members: Sequence[FamilyMember]) -> tuple[FamilyMember, ...]:
     )
 
 
-async def family_overview(entries: Sequence[Any], family_key: str) -> FamilyOverview | None:
+def _shown_and_others(members: Sequence[FamilyMember]) -> tuple[tuple[FamilyMember, ...], tuple[FamilyMember, ...]]:
+    shown: dict[str, FamilyMember] = {}
+    others: list[FamilyMember] = []
+    for member in members:
+        if member.number in shown:
+            others.append(member)
+        else:
+            shown[member.number] = member
+    return tuple(shown.values()), tuple(others)
+
+
+def _targets(base: Any, family: Any, rows: Sequence[Any], part: str | None) -> list[tuple[PassageTarget, str, Any]]:
+    by_file = {str(getattr(row, "file_name", "")): row for row in rows}
+    held = zip(
+        family.file_members or family.members,
+        family.files,
+        family.titles or ("",) * len(family.files),
+        strict=True,
+    )
+    return [
+        (
+            PassageTarget(
+                base.collection,
+                file_name,
+                str(base.shelf),
+                document_id=getattr(by_file.get(file_name), "document_id", None),
+                title=title or None,
+            ),
+            number,
+            getattr(by_file.get(file_name), "page_count", None),
+        )
+        for number, file_name, title in held
+        if part is None or number == part
+    ]
+
+
+async def family_overview(entries: Sequence[Any], family_key: str, part: str | None = None) -> FamilyOverview | None:
     from agent.common.source_kinds import Shelf
 
     base = next((entry for entry in entries if getattr(entry, "shelf", None) is Shelf.BASE), None)
     if base is None:
         return None
-    family = next((item for item in await _corpus_families(base) if item.key == family_key), None)
+    families, rows = await _corpus(base, family_key)
+    family = next((item for item in families if item.key == family_key), None)
     if family is None:
         return None
-    read = await asyncio.gather(
-        *(
-            _read_member(PassageTarget(base.collection, file_name, str(base.shelf), title=title or None), number)
-            for number, file_name, title in zip(
-                family.file_members or family.members,
-                family.files,
-                family.titles or ("",) * len(family.files),
-                strict=True,
-            )
-        ),
-        return_exceptions=True,
-    )
+    held = tuple(dict.fromkeys(family.members))
+    narrowed = part if part in held else None
+    targets = _targets(base, family, rows, narrowed)
+    read = await asyncio.gather(*(_read_member(*target) for target in targets), return_exceptions=True)
     for failure in (item for item in read if isinstance(item, BaseException)):
         logger.warning("Family member skipped", exc_info=failure)
     members = binding_first([item for item in read if isinstance(item, FamilyMember)])
     if not members:
         raise FamilyUnreadable(f"no part of {family.label} could be read")
-    chunks = tuple(chunk for member in members for chunk in member.chunks)
-    logger.info("Family overview: %s read %d member(s)", family.label, len(members))
+    shown, others = _shown_and_others(members)
+    parts = held if narrowed else tuple(member.number for member in shown)
+    companions = companions_of(rows, family.label, shown)
+    chunks = tuple(chunk for member in shown for chunk in member.chunks)
+    logger.info("Family overview: %s read %d member(s), shows %d", family.label, len(members), len(shown))
     return FamilyOverview(
         label=family.label,
-        members=members,
+        members=shown,
         chunks=chunks,
-        trailer=_family_trailer(members),
+        trailer=family_trailer(family.label, shown, others, companions, parts),
         structural=all(member.structural for member in members),
+        others=others,
+        parts=parts,
     )

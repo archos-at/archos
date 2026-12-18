@@ -182,12 +182,14 @@ class TestTheRestIsListedByPlace:
         assert [p.body for p in passages(_text(*self.HITS, excerpts=0))] == [None] * 5
 
     def test_the_texts_share_a_budget_and_a_cut_one_says_so(self):
-        long = "\n".join(f"Zeile {number} mit einem ganzen Satz." for number in range(3_000))
-        text = _text(_hit(3), _hit(4, body=long), _hit(5, body=long))
+        longs = [
+            "\n".join(f"Zeile {page}.{number} mit einem ganzen Satz." for number in range(3_000)) for page in (4, 5)
+        ]
+        text = _text(_hit(3), _hit(4, body=longs[0]), _hit(5, body=longs[1]))
         read = passages(text)
         assert read[0].body == "Text of page 3." and len(text) < TEXT_BUDGET_CHARS + 2_000
         assert all("(cut to fit: " in p.notes[0] for p in read[1:])
-        assert all(p.body is not None and long.startswith(p.body) for p in read[1:])
+        assert all(p.body is not None and long.startswith(p.body) for p, long in zip(read[1:], longs, strict=True))
 
 
 class TestTheText:
@@ -261,3 +263,54 @@ class TestThePlaceOfTheQuestion:
         use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
         bound(KnowledgeContext(gate="full", site_places=("Wien",), uses=(use,)))
         assert UNKNOWN_PLACE_NOTE not in _text(_hit(status_note=self.NOTE))
+
+
+def _long(name: str) -> str:
+    return f"{name}: a line long enough that quoting it twice would cost the reader a whole sentence of attention."
+
+
+def _of(document: str, page: int, *lines: str) -> GroundingHit:
+    return _hit(page, document_id=document, file_name=f"{document}.pdf", body="\n".join(lines))
+
+
+class TestALineQuotedBeforeIsNotQuotedAgain:
+    SHARED = "\n".join(f"Shared line {number} that both passages carry word for word." for number in range(4))
+
+    def test_a_run_already_quoted_names_the_passage_and_its_lines(self):
+        text = _text(_of("doc-1", 3, "First.", self.SHARED), _of("doc-2", 4, self.SHARED, "Second."))
+        assert text.count("Shared line 2") == 1
+        assert "\n(as in [1], lines 2 to 5)\n> Second." in text
+
+    def test_lines_apart_in_the_earlier_passage_stay_apart_and_in_their_order(self):
+        first = _of("doc-1", 3, _long("A"), _long("X"), _long("B"))
+        text = _text(first, _of("doc-2", 4, _long("A"), _long("B"), "New."))
+        assert "\n(as in [1], line 1)\n(as in [1], line 3)\n> New." in text
+
+    def test_a_passage_with_nothing_new_is_one_line(self):
+        first = _of("doc-1", 3, _long("A"), _long("B"), _long("C"))
+        second = _of("doc-2", 4, _long("D"), _long("E"))
+        text = _text(first, second, _of("doc-3", 5, _long("A"), _long("B"), _long("E")))
+        assert "\n(nothing new, word for word: [1] lines 1 to 2, then [2] line 2)" in text
+
+    def test_a_reference_points_at_a_line_printed_there(self):
+        first = _of("doc-1", 3, self.SHARED)
+        second = _of("doc-2", 4, self.SHARED, _long("T"))
+        text = _text(first, second, _of("doc-3", 5, _long("T"), "Third."))
+        assert "\n(as in [2], line 1)\n> Third." in text
+
+    def test_a_passage_of_the_same_document_is_quoted_whole(self):
+        text = _text(_hit(3, body=f"First.\n{self.SHARED}"), _hit(4, body=f"{self.SHARED}\nSecond."))
+        assert text.count("Shared line 2") == 2 and "as in [1]" not in text
+
+    def test_a_short_repeat_is_quoted_again(self):
+        text = _text(_of("doc-1", 3, "Same.", "First."), _of("doc-2", 4, "Same.", "Second."))
+        assert text.count("Same.") == 2 and "as in [1]" not in text
+
+    def test_a_long_status_another_document_stated_names_that_document(self):
+        status = "binding in North through BTO since 2024-01-01; also binding in South through BTO, West through WTO"
+        other = _hit(
+            1, display_title="OIB-Richtlinie 4", document_id="doc-2", file_name="oib-rl_4.pdf", status_note=status
+        )
+        text = _text(_hit(3, status_note=status), other)
+        first, second = _document_lines(text)
+        assert status in first and second.endswith(", status as at [1]")
