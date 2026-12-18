@@ -160,6 +160,10 @@
     "de": "Eine kurze Verbindungsunterbrechung beim Einlesen einer Datei führt nicht mehr dazu, dass Seitenvorschauen, Bilder oder Thumbnails fehlen. Bei großen Plänen und langen Dokumenten bleiben Dokumenttyp und wichtige Fakten erhalten, die {productName} daraus ausliest."
   },
   {
+    "en": "A building-law search in a project no longer puts a special fire-safety guideline (OIB-RL 2.1, 2.2 or 2.3) first when nothing says your building falls under it; it is listed at the end, after the requirement itself and its Erläuterungen. Ask for it by its number or subject, such as \"2.3\", \"Fluchtniveau\", \"Garage\" or \"Betriebsbau\", and it comes first.",
+    "de": "Eine baurechtliche Suche in einem Projekt zeigt eine spezielle Brandschutzrichtlinie (OIB-RL 2.1, 2.2 oder 2.3) nicht mehr an erster Stelle, wenn nichts darauf hindeutet, dass Ihr Gebäude darunter fällt; sie wird ans Ende gereiht, nach der Anforderung selbst und ihren Erläuterungen. Suchen Sie gezielt nach der Nummer oder dem Thema, etwa „2.3“, „Fluchtniveau“, „Garage“ oder „Betriebsbau“, erscheint sie an erster Stelle."
+  },
+  {
     "en": "A building-law text from a country release is now cited by its name, for example \"OIB-Richtlinie 4, Ausgabe Mai 2023\", instead of by its stored file name. The name comes from the work and edition the release reviewed, and a title someone set by hand is kept.",
     "de": "Ein baurechtlicher Text aus einem Länder-Release wird nun mit seinem Namen zitiert, zum Beispiel „OIB-Richtlinie 4, Ausgabe Mai 2023“, statt mit seinem gespeicherten Dateinamen. Der Name stammt aus dem Werk und der Ausgabe, die im Release geprüft wurden; ein manuell festgelegter Titel bleibt erhalten."
   },
