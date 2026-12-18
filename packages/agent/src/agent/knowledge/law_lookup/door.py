@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from agent.common.action_rows import ActionRow
+from agent.common.door_calls import LAW_LOOKUP
 from agent.common.door_sources import hits_from_door_sources
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import adopt_grounding_block
@@ -13,7 +14,7 @@ from agent.knowledge.law_lookup.render import citation_lanes
 if TYPE_CHECKING:
     from agent.tools.workspace.client import ToolResult
 
-LAW_LOOKUP_OPERATION = "law-lookup"
+LAW_LOOKUP_OPERATION = LAW_LOOKUP
 
 LAW_LOOKUP_TOOL = "law_lookup"
 

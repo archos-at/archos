@@ -328,19 +328,24 @@ const ENTRIES = [
       'statutes (building codes among them), court decisions, and a guideline a law makes binding, for its binding force; ' +
       'a guideline’s content and the office’s own documents are searched in the knowledge base, not here. ' +
       'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
-      'live, reads at most two documents and cuts out the provisions that answer; no document number is needed. ' +
+      'live, reads at most two laws and cuts out the provisions that answer; no document number is needed. A law named ' +
+      'with its state in the title, or by a name the base knowledge’s binding data knows, is found by its own title. ' +
       'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, without a search. ' +
       '`question`: as the person means it, in the law’s language, not search terms. ' +
       '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
-      'it did not read), a document number or a source URL; a section named is cut out by its number; a route address goes ' +
+      'it did not read), a document number or a source URL; a section named is cut out by its number, and one not found is ' +
+      'named with the reason; a route address goes ' +
       'in verbatim. `jurisdiction`: the state or province; omitted, it comes from ' +
       '`instrument`, the question, then the site, and the answer says which. `as_of`: YYYY-MM-DD, the version ' +
       'in force that day (a filing day); today or later reads today’s text and says so; a past day is read only from that ' +
       'day’s versions, a miss rather than today’s text. `application`: only for case law, gazettes, drafts or decrees, by the ' +
       'database’s collection id, which a miss names when it is the retry. ' +
-      'Returns numbered passages under the law they stand in, each with its section and the wording in lines that start with `> `; in a script-run `sources` holds the same passages as records (citation, title, locus, ' +
+      'Returns numbered passages under the law they stand in, each with its section, the day of its version and whether that ' +
+      'version is in force today, and the wording in lines that start with `> `; a law named by a year that a later law of ' +
+      'that name replaced says so in one line. In a script-run `sources` holds the same passages as records (citation, title, locus, ' +
       'url, and versionDate when the source states the version’s day). A miss says what was searched, which state was assumed and from where, what matched but was ' +
-      'not read, and one concrete retry: make that retry once, not a variation of the same call.',
+      'not read, and one concrete retry, printed as the call to send when the binding data names the law: make that retry ' +
+      'once, not a variation of the same call.',
     reads: 'law',
     openWorld: true,
     readsKnowledgeContext: true,

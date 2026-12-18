@@ -8,6 +8,7 @@ from typing import Any
 @dataclass
 class LookupTrace:
     searched: str = ""
+    titles: list[str] = field(default_factory=list)
     collection: str = ""
     candidates: list[Any] = field(default_factory=list)
     fetched: list[str] = field(default_factory=list)

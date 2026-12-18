@@ -5,6 +5,7 @@ from typing import Any
 
 PASSAGE_READ = "passage-read"
 KNOWLEDGE_SEARCH = "knowledge-search"
+LAW_LOOKUP = "law-lookup"
 
 _LINE_SEPARATORS = {ord(char): f"\\u{ord(char):04x}" for char in "\x85\u2028\u2029"}
 

@@ -29,7 +29,10 @@ async def test_a_named_provision_makes_no_planner_call_either():
     _output, portal, planner, _picker = await _ask(question=_QUESTION, instrument="Building Code")
 
     assert planner.calls == []
-    assert portal.searches == []
+    assert [(search["title"], search.get("section"), search.get("q")) for search in portal.searches] == [
+        ("Building Code", "63", None),
+        ("Building Code", None, None),
+    ], "only the dated search for the named section's version, never the question's words"
 
 
 async def test_the_provision_comes_back_with_its_parts():

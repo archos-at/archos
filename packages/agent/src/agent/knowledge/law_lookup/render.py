@@ -33,10 +33,11 @@ def format_passages(
     law: LawSource,
     tool: str,
     notes: Sequence[str] = (),
+    facts: Sequence[str] = (),
 ) -> str:
     return render_grounding_block(
         GroundingBlock(
-            preamble="\n".join([*notes, *_preamble_lines(passages, ingested_name, address, law)]),
+            preamble="\n".join([*notes, *_preamble_lines(passages, ingested_name, address, law), *facts]),
             degraded_banner="",
             hits=tuple(_hit(passage, law) for passage in passages),
             lanes=_trace_lanes(passages),
@@ -84,7 +85,7 @@ def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
 
 
 def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource) -> list[str]:
-    documents = len({passage.url for passage in passages})
+    documents = len({(passage.collection, passage.title) for passage in passages})
     found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
     lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
     if address.territory:
