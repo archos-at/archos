@@ -146,7 +146,6 @@
   "apps/workspace/tests/fixtures/surface-parity.json": 6,
   "apps/workspace/tests/fixtures/workspace/catalog.json": 88,
   "apps/workspace/tests/fixtures/workspace_mcp_requests.json": 5,
-  "apps/workspace/tests/fixtures/workspace_mcp_responses.json": 1,
   "apps/workspace/tests/test-utils/marks-for-reader.ts": 2,
   "apps/workspace/ui/features/cards/card-interactivity.spec.tsx": 1,
   "apps/workspace/ui/features/cards/components/CanvasActivityCard.spec.tsx": 2,

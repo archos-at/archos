@@ -286,7 +286,7 @@ describe('what it offers', () => {
     )
     const body = await messageOf<{ result: { isError?: boolean; content: { text: string }[] } }>(response)
     expect(body.result.isError).toBe(true)
-    expect(body.result.content[0]?.text).toMatch(/Unknown operation "project-list"/)
+    expect(body.result.content[0]?.text).toMatch(/no operation is called "project-list"/)
   })
 })
 

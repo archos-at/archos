@@ -22,7 +22,7 @@ describe('what an agent may send to change an annotation', () => {
   })
 
   it('refuses a change without a note, a note without a change, and a field only the person changes', () => {
-    expect(update({ status: 'resolved' })).toThrow(/body\.note/)
+    expect(update({ status: 'resolved' })).toThrow(/needs "note"/)
     expect(update({ note: 'Fixed on site' })).toThrow(/Name at least one change/)
     expect(update({ note: 'Moved', carryToCurrent: true })).toThrow(/carryToCurrent/)
     expect(update({ note: 'Fixed on site', status: 'resolved' })).not.toThrow()

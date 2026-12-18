@@ -531,10 +531,10 @@ class TestAFiledDraftAPersonChanged:
         from agent.tools.workspace import register as workspace
 
         async def read(name: str, input: dict) -> dict:  # noqa: A002 - the server's argument name
-            seen.append((name, input["params"]["id"]))
+            seen.append((name, input["id"]))
             published = {"id": "ver-2", "state": "published", "versionNumber": 2, "contentHash": "sha256:old"}
             draft = {"id": "ver-3", "state": "draft", "versionNumber": 3, "contentHash": content_hash}
-            return {"documentId": input["params"]["id"], "publishedVersionId": "ver-2", "versions": [published, draft]}
+            return {"documentId": input["id"], "publishedVersionId": "ver-2", "versions": [published, draft]}
 
         monkeypatch.setattr(workspace, "read_operation", read)
 

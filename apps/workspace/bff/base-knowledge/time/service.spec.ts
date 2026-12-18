@@ -187,7 +187,7 @@ describe('editionAsOfForSession', () => {
     )
     await expect(refusal).rejects.toThrow(
       'No work work:at-oib-rl-2 that this office reads. Closest: work:oib-rl-2. The works it reads: ' +
-        'call-operation {"name":"knowledge-get","input":{"view":"works","query":{"territoryId":"AT-6"}}}'
+        'call-operation {"name":"knowledge-get","input":{"view":"works","territoryId":"AT-6"}}'
     )
   })
 

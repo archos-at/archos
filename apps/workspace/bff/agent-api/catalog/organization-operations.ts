@@ -71,7 +71,7 @@ export const organizationSettingsGet = mergeOperations({
     'display name, default language and settings bag; `instructions` the standing instruction block every answer ' +
     'follows; `model-config` the agent groups and the active model configuration, `model-config-versions` its ' +
     'history, `models` the models one agent group may use (`group` from `model-config`); `upload-screening` the office’s ' +
-    'policy that screens file names before an upload, `project-upload-screening` what one project (`params.id`) adds ' +
+    'policy that screens file names before an upload, `project-upload-screening` what one project (`id`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
     'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `widget-token` a ' +
     'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
@@ -125,7 +125,7 @@ export const designSystemGet = mergeOperations({
     'templates. `view`: `resolved` which system a project’s files get (`projectId` from project-list; without it, ' +
     'the office’s) with its `design` slots and `readme` rules, the first read before making a file: a presentation ' +
     'or slide deck, a Word report, an Excel spreadsheet, a PDF; `list` the office’s, each project’s own and the brand ' +
-    'default, paged by `nextCursor`; `one` (the default) one system (`params.id` from `resolved` or `list`) with its ' +
+    'default, paged by `nextCursor`; `one` (the default) one system (`id` from `resolved` or `list`) with its ' +
     '`design` slots, `readme` rules, fonts with their licence and compiled files, or one file’s bytes by `path`. ' +
     'Saving nothing: `check` compiles a proposed `design` with the files of `from` and answers `accepted` and its ' +
     '`problems` (such as text under 4.5:1 contrast); `preview` makes one `format` of sample file in a system; ' +
@@ -150,11 +150,11 @@ export const designSystemChange = mergeOperations({
   description:
     '`act`: `create` makes the office’s system or, with `projectId`, a project’s own (one each, else 409), starting ' +
     'from `from` (the brand default unless named) and taking any `design`, `readme` and `name`. On a stored system ' +
-    '(`params.id` from design-system-get `view: list`): `update` replaces its `design` slots and/or `readme`; ' +
-    '`file-put` stores a font, logo or template at `path` (`body.contentBase64`, up to 16 MiB a file), used once a ' +
+    '(`id` from design-system-get `view: list`): `update` replaces its `design` slots and/or `readme`; ' +
+    '`file-put` stores a font, logo or template at `path` (`contentBase64`, up to 16 MiB a file), used once a ' +
     'slot names it; `file-delete` removes a file no slot names; `delete` deletes the system, a project’s falling ' +
     'back to the office’s and the office’s to the brand default. `use-for-project` copies `designSystemId` as a ' +
-    'project’s own (`params.id`, a project id), or `null` gives it the office’s again. A save answers ' +
+    'project’s own (`id`, a project id), or `null` gives it the office’s again. A save answers ' +
     '`designSystem` with its `revision`; a refused system is a 422 with `details.problems` and nothing is saved, so ' +
     'check first with design-system-get `view: check`.',
   discriminator: 'act',
@@ -198,7 +198,7 @@ export const preferenceChange = mergeOperations({
   description:
     '`act`: `saved-search-create` saves a search question under a `name` unique among the person’s own, with ' +
     '`scope` and `query` as workspace-search takes them, never its results; `shared: true` shows it to every member ' +
-    'of the office, each running it with their own rights. On one of the person’s own searches (`params.id` from ' +
+    'of the office, each running it with their own rights. On one of the person’s own searches (`id` from ' +
     'preference-get `view: saved-searches`, `ownedByMe` true; a colleague’s answers 404): `saved-search-update` ' +
     'renames or shares and unshares it; `saved-search-delete` deletes it for good, for those it was shared with too. ' +
     'A name already used answers 409.',

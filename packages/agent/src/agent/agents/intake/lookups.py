@@ -47,9 +47,7 @@ def _project_id() -> str | None:
 
 
 async def _site_resolve(q: str) -> str:
-    return _rendered(
-        await read_operation(*merged_call(INTAKE_LOOKUPS["site_resolve"], {"query": {"q": q}})), "site-resolve"
-    )
+    return _rendered(await read_operation(*merged_call(INTAKE_LOOKUPS["site_resolve"], {"q": q})), "site-resolve")
 
 
 async def _project_base_get() -> str:
@@ -57,7 +55,7 @@ async def _project_base_get() -> str:
     if not project_id:
         return "This run names no project; project-base-get needs one."
     return _rendered(
-        await read_operation(*merged_call(INTAKE_LOOKUPS["project_base_get"], {"params": {"id": project_id}})),
+        await read_operation(*merged_call(INTAKE_LOOKUPS["project_base_get"], {"id": project_id})),
         "project-base-get",
     )
 
@@ -66,9 +64,9 @@ async def _classification_evaluate(planned: dict[str, Any] | None = None) -> str
     project_id = _project_id()
     if not project_id:
         return "This run names no project; classification-evaluate needs one."
-    body = {"params": {"id": project_id}, "body": {"planned": planned} if planned else {}}
+    asked = {"id": project_id, **({"planned": planned} if planned else {})}
     return _rendered(
-        await read_operation(*merged_call(INTAKE_LOOKUPS["classification_evaluate"], body)), "classification-evaluate"
+        await read_operation(*merged_call(INTAKE_LOOKUPS["classification_evaluate"], asked)), "classification-evaluate"
     )
 
 

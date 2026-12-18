@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
+from agent.common.merged_routes import input_in_slots
 from agent.common.merged_routes import merged_call
 from agent.common.merged_routes import merged_operations
 from agent.common.merged_routes import route_of
@@ -67,10 +68,38 @@ class TestAMergedCallKeepsWhatItsRouteShows:
             "name": "task-delegate",
             "input": {"params": {"id": "p1"}, "body": {"goal": "x"}},
         }
-        assert as_route_call({"name": "bim-model-query", "input": {"q": 1}}) == {
-            "name": "bim-model-query",
-            "input": {"q": 1},
+
+    def test_a_backend_operation_keeps_its_input(self):
+        called = {"name": "knowledge-search", "input": {"query": "Fluchtweg"}}
+        assert as_route_call(called) == called
+
+    def test_flat_fields_go_where_the_route_takes_them(self):
+        called = {
+            "name": "issue-comment-change",
+            "input": {"act": "add", "annotationId": "a1", "id": "d1", "body": "Text", "idempotencyKey": "k"},
         }
+        nested = {
+            "name": "issue-comment-change",
+            "input": {
+                "act": "add",
+                "params": {"annotationId": "a1", "id": "d1"},
+                "body": {"body": "Text"},
+                "idempotencyKey": "k",
+            },
+        }
+        assert as_route_call(called) == as_route_call(nested)
+
+    def test_a_field_given_twice_with_two_values_stays_for_the_door_to_refuse(self):
+        called = {"name": "task-change", "input": {"act": "delegate", "params": {"id": "p1"}, "id": "p2", "goal": "x"}}
+        assert as_route_call(called)["input"] == {"params": {"id": "p1"}, "id": "p2", "body": {"goal": "x"}}
+
+    def test_a_renamed_field_reaches_the_name_the_route_has(self):
+        called = {"name": "conversation-message-change", "input": {"act": "add", "id": "s_1", "messageId": "m1"}}
+        assert as_route_call(called)["input"] == {"params": {"id": "s_1"}, "body": {"id": "m1"}}
+
+    def test_a_proposal_card_shows_the_slots_and_keeps_the_value(self):
+        called = {"name": "task-change", "input": {"act": "delegate", "id": "p1", "goal": "x"}}
+        assert input_in_slots(called) == {"act": "delegate", "params": {"id": "p1"}, "body": {"goal": "x"}}
 
     def test_a_value_on_both_shelves_runs_on_the_shelf_it_names(self):
         called = {"name": "folder-list", "input": {"view": "folders", "shelf": "office_shelf"}}

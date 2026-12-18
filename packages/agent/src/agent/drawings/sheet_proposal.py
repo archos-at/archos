@@ -78,7 +78,7 @@ def proposal_for(sheet: Sheet, scale: ScaleReading | None, page: int) -> Calibra
 
 
 def proposal_lines(proposal: CalibrationProposal, document_id: str) -> list[str]:
-    operation, call = merged_call(SET_OPERATION, {"params": {"id": document_id}, "body": proposal.body()})
+    operation, call = merged_call(SET_OPERATION, {"id": document_id, **proposal.body()})
     sent = json.dumps(call, separators=(",", ":"))
     return [
         "To have a person confirm this scale, propose a calibration (a card they accept or dismiss; nothing "

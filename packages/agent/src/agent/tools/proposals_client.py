@@ -41,7 +41,7 @@ async def create_proposal(kind: ProposalKind, payload: dict[str, Any], *, card_i
     observed = {"kind": kind, "card_index": card_index}
     body = proposal_request(kind, payload, card_index=card_index)
     try:
-        result = await read_operation_result(*merged_call(PROPOSAL_CREATE, {"body": body}))
+        result = await read_operation_result(*merged_call(PROPOSAL_CREATE, body))
     except WorkspaceError as exc:
         logger.warning("Proposal (%s) not stored, card keeps its old path: %s", kind, exc)
         emit_step_span(

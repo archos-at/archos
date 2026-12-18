@@ -75,4 +75,12 @@ describe('an accepted card reaches its route as that card', () => {
     expect(results).toEqual([{ label: payload('project-rename').summary, ok: true }])
     expect(vi.mocked(callOperation).mock.calls[0]?.slice(3)).toEqual(['person', { proposalId: 'prop-1' }])
   })
+
+  it('leaves out a field the operation never took, which a card filed before that was refused may still carry', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const filed = { ...payload('project-rename'), input: { ...payload('project-rename').input, body: { name: 'Haus Linde', colour: 'red' } } }
+    await applyOperation(filed, { session: SESSION })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ ...filed.input, body: { name: 'Haus Linde' } })
+    expect(() => requireProposableOperation(filed)).toThrow(/has no field "colour"/)
+  })
 })

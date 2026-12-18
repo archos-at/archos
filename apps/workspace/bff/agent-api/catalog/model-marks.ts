@@ -26,6 +26,7 @@ export const modelMarkOperations = [
     query: viewpointQuerySchema,
     readOnly: true,
     feature: FEATURE_FLAGS.ifcModels,
+    flatNames: { 'query.id': 'viewpointId' },
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/viewpoint/route'),
   },
   {
@@ -40,6 +41,7 @@ export const modelMarkOperations = [
     readOnly: true,
     binaryResponse: ['image/jpeg', 'image/png'],
     feature: FEATURE_FLAGS.ifcModels,
+    flatNames: { 'query.id': 'viewpointId' },
     load: () => import('@/app/api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot/route'),
   },
   {
