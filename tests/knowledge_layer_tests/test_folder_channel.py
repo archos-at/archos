@@ -143,6 +143,12 @@ class TestThroughTheTool:
         assert channel == []
         assert '\nfolder "' not in out
 
+    async def test_a_title_filter_asks_no_folder(self, channel):
+        out = await _search(query="Grundriss EG", title_contains="Grundriss")
+
+        assert channel == []
+        assert '\nfolder "' not in out
+
     async def test_off_without_the_organizations_flag(self, channel, monkeypatch):
         from agent.knowledge.folder_cards import gate
 

@@ -873,19 +873,25 @@ document 4fa70c30-… "OIB-Richtlinie 2, Ausgabe Mai 2023", binding in Wien thro
 [1] 5.1.1, p.13
 > 5.1.1 Von jeder Stelle jedes Raumes muss in höchstens 40 m Gehweglänge erreichbar sein:
 > …
-also [17] 5.1.5 p.13, [20] 5.1.6 p.13
+also [17] 5.1.1 p.14, [20] 5.1.6 p.13, [22] p.15 drawing
 
-Text of another place: call-operation {"name":"passage-read","input":{"document":"4fa70c30-…","page":13}}
+Text of another place: call-operation {"name":"passage-read","input":{"document":"4fa70c30-…","page":14}}
 ````
 
 `common/passage_print.py` writes it. All passages of one document stand together, also
 when other documents rank between them; the number is the rank, and a passage keeps it. The
 document's line carries what is true of the whole file: its id, where its edition binds
 (`not marked where it binds` when no curated edition says), path, document type, version,
-project. A longer note, such as the legal status of a consolidated law, gets its own line,
+project. A change document (`oib_amendment`) says what it is instead: `a change list against
+Ausgabe April 2019, not law;` and that the PDF marks the changes in blue and green, which its
+text has lost, so a passage of it reads like the guideline (`change_documents.change_list_note`,
+the edition before read from the editions in reach). A longer note, such as the legal status of a consolidated law, gets its own line,
 and the next document with the same note says `as at [1]`. The place under a number is the
 clause, the page or page range, a content type that is not plain text and the marked
-regions. The place the answer is for stands in the head; without one the head says that no
+regions; a drawing, image or chart listed by place gives no caption. The one call under the
+list reads the best hit's own clause on, in its document, or opens the best hit when no text
+was printed; any other place gets no call, since a call to an unrelated page sent agents
+there. The place the answer is for stands in the head; without one the head says that no
 edition is marked. No score, no citation key and no collection is printed, except
 `collection …` for a collection with limited readers, by which
 `knowledge/restricted_use.py` withholds a passage that reaches it as text. The collections
@@ -922,7 +928,8 @@ The cutter drops them from clause and section cuts already; a page cut kept them
 hits carry their text; the others are listed by place. A caller that sends nothing gets
 every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
 the longest are cut first, and a cut one says how much is shown. A search prints at most
-2,500 characters of one passage (`PASSAGE_MAX_CHARS`); a longer one ends in the exact
+2,500 characters of one passage (`PASSAGE_MAX_CHARS`), cut after the last whole word
+(`search.cut_at_word`); a longer one ends in the exact
 `passage-read` call that prints it whole, by document and page (`passage_print._goes_on`),
 because a read (`format_results(reading_of=...)`) never cuts a passage on its own.
 

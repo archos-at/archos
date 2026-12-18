@@ -7,12 +7,14 @@ from agent_testing.passages import Passage
 from agent_testing.passages import passages
 
 from agent.common.door_calls import door_call
+from agent.common.edition_bindings import EditionBindings
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceProject
 from agent.common.grounding_block import render_grounding_block
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
+from agent.common.knowledge_context import door_editions
 from agent.common.knowledge_context import get_turn_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.passage_excerpts import TEXT_BUDGET_CHARS
@@ -94,6 +96,47 @@ class TestADocumentIsStatedOnce:
     def test_a_guideline_without_a_curated_edition_says_so(self):
         assert UNMARKED_EDITION_NOTE in _document_lines(_text(_hit(status_note=None)))[0]
 
+    def test_a_change_list_says_what_it_is_against_and_that_its_colour_marks_are_lost(self):
+        editions = tuple(
+            EditionBindings(edition_id=f"oib-rl-2-{year}", label=label, corpus_files=(name,))
+            for year, label, name in (
+                (2019, "Ausgabe April 2019", "oib-rl-2-brandschutz-2019.pdf"),
+                (2023, "Ausgabe Mai 2023", "oib-rl_2_ausgabe_mai_2023.pdf"),
+                (2015, "Ausgabe März 2015", "oib-rl-6-energieeinsparung-und-waermeschutz-2015.pdf"),
+            )
+        )
+        title = "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"
+        changes = _hit(
+            status_note=None,
+            doc_class="oib_amendment",
+            file_name="aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+            display_title=title,
+        )
+        with door_editions(editions):
+            (line,) = _document_lines(_text(changes))
+        assert line == (
+            f'document doc-1 "{title}", a change list against Ausgabe April 2019, not law; the PDF marks content '
+            "changes in blue and editorial ones in green, and the marks are not in this text"
+        )
+
+    def test_a_change_list_without_the_edition_before_in_reach_still_says_what_it_is(self):
+        changes = _hit(
+            status_note=None, doc_class=None, file_name="aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf"
+        )
+        (line,) = _document_lines(_text(changes))
+        assert "a change list against the edition before, not law;" in line
+        assert UNMARKED_EDITION_NOTE not in line
+
+    def test_a_second_change_list_refers_to_the_first_ones_status(self):
+        names = ("aenderungen_oib-rl_3_ausgabe_mai_2023.pdf", "aenderungen_oib-rl_4_ausgabe_mai_2023.pdf")
+        hits = [
+            _hit(page, status_note=None, file_name=name, display_title=name, document_id=f"doc-{page}")
+            for page, name in enumerate(names, 3)
+        ]
+        lines = _document_lines(_text(*hits))
+        assert "a change list against the edition before" in lines[0]
+        assert lines[1] == f'document doc-4 "{names[1]}", status as at [1]'
+
     def test_two_documents_with_one_title_stay_two(self):
         assert [p.document_id for p in passages(_text(_hit(3), _hit(3, document_id="doc-9"), _hit(4)))] == [
             "doc-1",
@@ -165,14 +208,31 @@ class TestTheRestIsListedByPlace:
         ]
 
     def test_a_document_with_text_says_also_and_one_without_says_at(self):
-        text = _text(*self.HITS, excerpts=1)
+        text = _text(*self.HITS, excerpts=1) + "\n"
         assert "\nalso [3] 3.4 p.4, [5] 3.5 p.5\n" in text and "\nat [2] 3.1 p.1, [4] 3.2 p.2\n" in text
 
-    def test_the_head_counts_them_and_one_valid_call_opens_the_first(self):
+    def test_the_head_counts_them_and_no_call_leads_away_from_the_best_hit(self):
         text = _text(*self.HITS, excerpts=1)
         assert "\nText for 1, the rest by place (excerpts sets how many). " in text
-        call = text.rsplit("Text of another place: call-operation ", 1)[1]
-        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-2", "page": 1}}
+        assert "Text of another place" not in text
+
+    def test_the_one_call_reads_the_best_hits_clause_on(self):
+        hits = (_hit(3), _other(1), _hit(4, clause="3.3.1"), _hit(5, clause="3.3"))
+        call = _text(*hits, excerpts=1).rsplit("Text of another place: call-operation ", 1)[1]
+        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 4}}
+
+    def test_with_no_text_the_call_opens_the_best_hit(self):
+        call = _text(*self.HITS, excerpts=0).rsplit("Text of another place: call-operation ", 1)[1]
+        assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 3}}
+
+    def test_a_listed_drawing_gives_its_place_and_kind_without_its_caption(self):
+        caption = SourceRegion(box=(0.1, 0.2, 0.5, 0.6), label="Abbildung 26: gemeinsame Fluchtwege bei Wohnungen")
+        drawing = _hit(4, clause=None, content_type="drawing", regions=(caption,))
+        table = _hit(5, clause=None, content_type="table", regions=(caption,))
+        text = _text(_hit(3), drawing, table, excerpts=1)
+        assert text.endswith(
+            '\nalso [2] p.4 drawing, [3] p.5 table "Abbildung 26: gemeinsame Fluchtwege bei Wohnungen"'
+        )
 
     def test_a_caller_that_asks_nothing_gets_every_text_and_no_call(self):
         text = _text(*self.HITS)

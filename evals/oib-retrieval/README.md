@@ -334,7 +334,17 @@ came above the rule for a quarter of the rule questions; that is why the
 question decides. Its word list reads every question of the set the way
 their kind says (`test_binding_rule_set.py`). The change documents print their
 changes only in colour, which the file service's text drops, so a change
-passage shows the new wording, not what changed.
+passage shows the new wording, not what changed. A change answer therefore leads
+with a line that says so (`edition_changes.changes_lead`): for a named
+Richtlinie its own change list (ahead of its Leitfaden's, unless the question
+names the Leitfaden) and the family search that sets both editions' outlines
+side by side; for a question naming none, the change lists found and the call
+that narrows to one. Each change document's line reads `a change list against
+Ausgabe April 2019, not law`. The colour is in the PDFs: blue for a content
+change, green for an editorial one, against Ausgabe April 2019 in all fifteen
+`aenderungen_*` files, and no struck-through text, so a deletion shows only
+against the 2019 edition. The file service's reader (`apps/files/reader`) gets
+each glyph's paint and keeps none of it yet.
 
 ## The Qdrant parity harness (`qdrant_parity/`)
 
