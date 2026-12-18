@@ -1028,7 +1028,16 @@ into one passage when all of them are there: the running title once (the printer
 `title_chars`, as for any table), the caption without the part, the head once, the rows,
 and the footnote rows (`| (1) Gilt nicht für … |  |  |`) as lines under the table
 (`read_passage/tables.py`). The door prints this text as the agent host answers it, so an
-outside client gets the same one table (`apps/agent-host/tests/test_internal_tools_tables.py`). A
+outside client gets the same one table (`apps/agent-host/tests/test_internal_tools_tables.py`).
+A passage of a change list prints its marked text in its quote, `[+…+]` around a content change
+and `[~…~]` around an editorial one (`agent.common.change_marks`, put in where the grounding hit
+is built, so a search and a read print the same), and its document line says that text outside
+the marks is unchanged against the edition the list names and that deleted text does not show,
+with the call for its changes alone. `passage-read` with `changes: true` is that call
+(`read_passage/changes.py`): every passage of the document, or of `clause` and its sub-Punkte, in
+reading order without the overlap, each cut down to its marked runs with its clause and page; a
+table passage, which keeps no colour, is named as not read for marks. A quote matches its
+passage with or without the markers (`quote_matching.normalize_for_quote_match` drops them). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one
 call that opens the first by its caption.

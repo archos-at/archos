@@ -333,8 +333,10 @@ and the Zitierte Normen answered most change questions, and a change document
 came above the rule for a quarter of the rule questions; that is why the
 question decides. Its word list reads every question of the set the way
 their kind says (`test_binding_rule_set.py`). The change documents print their
-changes only in colour, which the file service's text drops, so a change
-passage shows the new wording, not what changed.
+changes in colour. The file service keeps those colours as `change_marks` on each
+passage, and a quote shows them as `[+…+]` (content) and `[~…~]` (editorial);
+a table's cells keep none, and deleted text is not in the list at all
+([how](../../docs/technical-reference/document-ingestion.md#how-a-read-is-cut-into-passages)).
 
 ## The Qdrant parity harness (`qdrant_parity/`)
 

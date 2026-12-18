@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import Field
@@ -23,6 +24,9 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
+from .changes import changed
+from .changes import changes_trailer
+from .changes import unmarked_message
 from .cursor import _PAGES_PATTERN  # noqa: F401
 from .cursor import RangeRefused  # noqa: F401
 from .cursor import ReadCursor  # noqa: F401
@@ -143,6 +147,10 @@ _READ_PASSAGE_DESCRIPTION = (
     "`clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project "
     "document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is "
     "ignored. `page`, one page number. "
+    "`changes=true` on a change list (the publisher's list of what changed in a guideline since its "
+    "edition before) returns only its marked changes, "
+    "content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt "
+    "and its sub-Punkte.\n"
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
@@ -198,35 +206,70 @@ def _scoped_entries(search_config: Any) -> list[Any]:
     return restrict_scope_to_shelf(restrict_scope_to_turn(scope), _shelf_var.get())
 
 
-@register_function(config_type=ReadPassageConfig)
-async def read_passage(config: ReadPassageConfig, _builder: Builder):
-    search_config = _builder.get_function_config(config.knowledge_search)
+@dataclass(frozen=True)
+class _Shelves:
+    search_config: Any
 
-    def _entries() -> list[Any]:
-        return _scoped_entries(search_config)
+    def entries(self) -> list[Any]:
+        return _scoped_entries(self.search_config)
 
-    async def _unknown(document: str) -> str:
+    async def unknown(self, document: str) -> str:
         from agent.knowledge.restricted_use import may_name
 
-        nameable = [entry for entry in _entries() if may_name(entry.collection)]
+        nameable = [entry for entry in self.entries() if may_name(entry.collection)]
         listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in nameable))
         known = sum(len(docs) for docs in listings)
         scoped = [doc for docs in listings for doc in docs]
         return _unknown_document_message(document, known, _suggestion_names(document, scoped, limit=1000))
 
-    async def _resolve_or_refuse(document: str) -> tuple[list[PassageTarget], str]:
-        targets = await _resolve_targets(_entries(), document)
+    async def resolve_or_refuse(self, document: str) -> tuple[list[PassageTarget], str]:
+        targets = await _resolve_targets(self.entries(), document)
         if not targets:
-            return [], await _unknown(document)
+            return [], await self.unknown(document)
         if refusal := namesakes_refusal(document, targets):
             return [], refusal
         return targets, ""
 
-    async def _miss(document: str, targets: list[PassageTarget], message: str, outcome: ActionOutcome) -> str:
+    async def miss(self, document: str, targets: list[PassageTarget], message: str, outcome: ActionOutcome) -> str:
         if _nameable(targets) is not None:
             return message
         outcome.hits = outcome.target = None
-        return await _unknown(document)
+        return await self.unknown(document)
+
+
+async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome: ActionOutcome) -> str:
+    from knowledge_layer.search import format_results
+
+    targets, refusal = await shelves.resolve_or_refuse(document)
+    if refusal:
+        return refusal
+    document = reading_label(document, targets)
+    _note_target(outcome, targets)
+    query = f"changes in {_fetch_query(document, clause, None)}"
+    found = await changed(targets, clause, query)
+    if found.failures and not found.chunks:
+        logger.warning("read_passage: every fetch failed for %r", query, exc_info=found.failures[0])
+        return await shelves.miss(document, targets, _store_silent_message(query), outcome)
+    _count(outcome, len(found.chunks), targets)
+    if not found.chunks:
+        lines = (unmarked_message(document, clause, found.against), changes_trailer(found.unread))
+        return "\n\n".join(line for line in lines if line)
+    formatted = await asyncio.to_thread(
+        format_results,
+        _passage_result(found.chunks, query),
+        query,
+        notice=_target_notices(targets),
+        trailer=changes_trailer(found.unread),
+        reading_of=query,
+    )
+    logger.info("read_passage: %s returned %d changed chunk(s)", query, len(found.chunks))
+    return formatted
+
+
+@register_function(config_type=ReadPassageConfig)
+async def read_passage(config: ReadPassageConfig, _builder: Builder):
+    shelves = _Shelves(_builder.get_function_config(config.knowledge_search))
+    _resolve_or_refuse, _miss = shelves.resolve_or_refuse, shelves.miss
 
     async def _read(arguments: ReadPassageInput) -> str:
         outcome = ActionOutcome()
@@ -261,6 +304,8 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
                 "fact, call `knowledge_search` instead."
             )
         with lane_tool_scope(READ_PASSAGE_TOOL):
+            if arguments.changes:
+                return await _changes(shelves, document, clause, outcome)
             if clause is None and (str(pages_argument or "").strip() or (arguments.cursor or "").strip()):
                 return await _open_range(document, pages_argument, arguments.cursor, outcome)
             if clause is None and page is None:

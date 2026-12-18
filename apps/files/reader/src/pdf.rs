@@ -1,5 +1,6 @@
 use crate::Ink;
 use crate::geometry::{Rect, Turned};
+use crate::tint::Colour;
 use hayro::hayro_interpret::font::{Glyph as Drawn, GlyphRun};
 use hayro::hayro_interpret::hayro_cmap::BfString;
 use hayro::hayro_interpret::{
@@ -31,6 +32,7 @@ pub(crate) struct Glyph {
     pub(crate) size: f32,
     pub(crate) turn: i16,
     pub(crate) bold: bool,
+    pub(crate) colour: Option<Colour>,
 }
 
 impl Glyph {
@@ -205,6 +207,16 @@ fn text_of(bytes: &[u8]) -> String {
     }
 }
 
+fn colour_of(paint: &Paint<'_>) -> Option<Colour> {
+    match paint {
+        Paint::Color(color) => {
+            let [r, g, b, a] = color.to_rgba().to_rgba8();
+            Colour::chromatic([r, g, b]).filter(|_| a > 0)
+        }
+        Paint::Pattern(_) => None,
+    }
+}
+
 fn shade_of(paint: &Paint<'_>) -> f32 {
     match paint {
         Paint::Color(color) => {
@@ -300,6 +312,7 @@ impl<'a> Device<'a> for Seen {
             }),
             Drawn::Type3(_) => false,
         });
+        let colour = colour_of(&props.paint);
         for glyph in run.glyphs() {
             let placed = props.transform * glyph.transform();
             let [a, b, _, _, x, y] = placed.as_coeffs();
@@ -326,6 +339,7 @@ impl<'a> Device<'a> for Seen {
                 size: scale * 1000.0,
                 turn: (b.atan2(a).to_degrees().round() as i16).rem_euclid(360),
                 bold,
+                colour,
             });
         }
     }

@@ -264,7 +264,13 @@ mod understand_title_block {
     use reader::{Ink, Line, Table, TextBlock};
 
     fn line(text: &str, x0: f32, y0: f32) -> Line {
-        Line { text: text.to_owned(), bounds: Rect { x0, y0, x1: x0 + 6.0 * text.chars().count() as f32, y1: y0 + 10.0 }, size: 10.0, bold: false }
+        Line {
+            text: text.to_owned(),
+            bounds: Rect { x0, y0, x1: x0 + 6.0 * text.chars().count() as f32, y1: y0 + 10.0 },
+            size: 10.0,
+            bold: false,
+            tints: Vec::new(),
+        }
     }
 
     fn sheet(blocks: Vec<Block>) -> Page {

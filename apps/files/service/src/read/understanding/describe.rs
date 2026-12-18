@@ -178,8 +178,13 @@ mod understand_describe {
     use reader::{Ink, Line, Rect, TextBlock};
 
     fn sheet() -> Page {
-        let line =
-            |text: &str, x0: f32, y0: f32| Line { text: text.to_owned(), bounds: Rect { x0, y0, x1: x0 + 40.0, y1: y0 + 10.0 }, size: 10.0, bold: false };
+        let line = |text: &str, x0: f32, y0: f32| Line {
+            text: text.to_owned(),
+            bounds: Rect { x0, y0, x1: x0 + 40.0, y1: y0 + 10.0 },
+            size: 10.0,
+            bold: false,
+            tints: Vec::new(),
+        };
         let lines = vec![line("Gruppenraum 1", 100.0, 100.0), line("48,20 m²", 100.0, 115.0), line("Ansicht Süd", 700.0, 100.0)];
         Page {
             number: 1,

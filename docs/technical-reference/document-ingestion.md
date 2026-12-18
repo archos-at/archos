@@ -409,6 +409,23 @@ whole and repeats no head, so the rows are packed by `table.rs`. A read joins th
 parts again, with the head once and the footnote rows as lines under the table
 (`knowledge_layer/read_passage/tables.py`).
 
+A change list marks its changes in colour and says so in its own text: the OIB's
+„Änderungen zu …“ PDFs state „blau = inhaltliche Änderung gegenüber Ausgabe April
+2019, grün = editorielle Änderung“. The reader keeps the colour of every glyph
+that is not black or grey as runs on its line (`reader::Tint`), and the cutter
+reads a document that states that legend as a change list (`passages/src/marks.rs`):
+the most used blue of its lines is a content change, the most used green an
+editorial one, so a cover in another blue marks nothing, and a run that is only a
+web address is a link, not a change. Each passage cut from its text carries
+`change_marks` (`start`, `end` in characters of `text`, `kind` `content` or
+`editorial`, an empty list where nothing is marked) and `changes_against` (the
+edition the legend names); a passage of another document carries neither field,
+and so does a table of a change list, whose cells keep no colour. Nothing is
+struck through in these PDFs, so deleted text is not in the passages. The cut
+text is the same with or without the colours, so `CUT_VERSION` stays: a change
+list read before carries no marks until it is read again (the operator's
+`files_read_again.py` below), and its print says the marks are not in its text.
+
 `passages::CUT_VERSION` names how passages are cut, and the version a
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
 Raise it with any change that cuts the same page reads differently. A document

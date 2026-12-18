@@ -100,7 +100,7 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
         stretches.extend(run.first().map(|line| Stretch { from: (line.page, line.block), lead: String::new(), home: None }));
         for group in run.chunk_by(|a, b| a.page == b.page) {
             let page = group.first().map_or(0, |line| line.page);
-            drafts.push(Draft::new(Flow::of(group).text, Place::OutsideClauses { page }));
+            drafts.push(Draft::flowed(Flow::of(group), Place::OutsideClauses { page }));
         }
     }
     for (nth, segment) in segments.iter().enumerate() {

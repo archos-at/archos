@@ -1,6 +1,7 @@
+use super::marks;
 use super::table::{self, Fragment};
 use lazy_regex::{Lazy, Regex, lazy_regex};
-use reader::{Block, Page, Table};
+use reader::{Block, Page, Table, Tint};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
@@ -23,6 +24,8 @@ pub(super) struct Line<'a> {
     pub(super) size: Option<u32>,
     pub(super) bold: bool,
     pub(super) word_goes_on: bool,
+    pub(super) tints: &'a [Tint],
+    pub(super) trimmed: usize,
 }
 
 impl Line<'_> {
@@ -128,6 +131,8 @@ fn leaf<'a>(page: &'a Page, continued: Option<&Fragment>) -> Leaf<'a> {
         size: tenths(line.size),
         bold: line.bold,
         word_goes_on: false,
+        tints: &line.tints,
+        trimmed: line.text.len() - line.text.trim_start().len(),
     };
     let lines = blocks.iter().enumerate().flat_map(|(block, lines)| lines.iter().map(move |one| line(block, one))).collect();
     Leaf { number: page.number, text, lines, captioned, loose }
@@ -163,6 +168,7 @@ fn caption_above(lines: &[&reader::Line], top: f32) -> Option<(String, String)> 
 pub(super) struct Flow {
     pub(super) text: String,
     starts: Vec<(usize, u32)>,
+    pub(super) tints: Vec<Tint>,
 }
 
 impl Flow {
@@ -172,9 +178,20 @@ impl Flow {
         for line in lines {
             let start = append(&mut flow.text, line.text, word_goes_on, "\n");
             flow.starts.push((start, line.page));
+            flow.carry(line, start);
             word_goes_on = line.word_goes_on;
         }
         flow
+    }
+
+    fn carry(&mut self, line: &Line<'_>, start: usize) {
+        if let Some(last) = self.tints.last_mut() {
+            last.end = last.end.min(start);
+        }
+        let inside = |at: usize| start + at.saturating_sub(line.trimmed).min(line.text.len());
+        for tint in line.tints {
+            reader::extend_tints(&mut self.tints, &self.text, inside(tint.start)..inside(tint.end), Some(tint.colour));
+        }
     }
 
     pub(super) fn page_from(&self, at: usize) -> Option<u32> {
@@ -183,12 +200,24 @@ impl Flow {
         self.starts.get(after.checked_sub(1)?).map(|(_, page)| *page)
     }
 
-    pub(super) fn under(&self, lead: &str, span: Range<usize>, opening: u32) -> (String, Vec<(usize, u32)>) {
+    pub(super) fn under(&self, lead: &str, span: Range<usize>, opening: u32) -> Under {
         let body = self.text.get(span.clone()).unwrap_or_default();
         let (text, shift) = if lead.is_empty() { (body.to_owned(), 0) } else { (format!("{lead}\n\n{body}").trim_end().to_owned(), lead.len() + 2) };
         let inside = self.starts.iter().filter(|(start, _)| span.contains(start)).map(|(start, page)| (start - span.start + shift, *page));
-        (text, std::iter::once((0, opening)).chain(inside).collect())
+        let tints = marks::within(&self.tints, &span, shift);
+        Under { text, starts: std::iter::once((0, opening)).chain(inside).collect(), tints }
     }
+
+    pub(super) fn whole(self) -> Under {
+        Under { text: self.text, starts: self.starts, tints: self.tints }
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Under {
+    pub(super) text: String,
+    pub(super) starts: Vec<(usize, u32)>,
+    pub(super) tints: Vec<Tint>,
 }
 
 fn append(text: &mut String, line: &str, word_goes_on: bool, separator: &str) -> usize {

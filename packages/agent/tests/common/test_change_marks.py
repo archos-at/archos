@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+from agent.common.change_marks import ChangeMark
+from agent.common.change_marks import marked_text
+from agent.common.change_marks import stored_marks
+from agent.common.change_marks import trimmed
+from agent.common.change_marks import without_markers
+from agent.common.grounding_block import GroundingHit
+from agent.common.passage_print import printed_passages
+from agent.common.source_kinds import Shelf
+
+TEXT = "Die Anforderungen gelten für Gebäude, wobei Wechselwirkungen zählen. Neu."
+
+
+def _marks(*runs: tuple[str, str]) -> tuple[ChangeMark, ...]:
+    return tuple(ChangeMark(TEXT.index(run), TEXT.index(run) + len(run), kind) for run, kind in runs)
+
+
+def test_a_marked_run_is_bracketed_by_its_kind_and_the_brackets_come_off_again():
+    marks = _marks((", wobei Wechselwirkungen zählen", "content"), ("Neu", "editorial"))
+    marked = marked_text(TEXT, marks)
+    assert marked == "Die Anforderungen gelten für Gebäude[+, wobei Wechselwirkungen zählen+]. [~Neu~]."
+    assert without_markers(marked) == TEXT
+
+
+def test_stored_marks_say_whether_the_passage_was_read_for_them():
+    assert stored_marks({}) is None
+    assert stored_marks({"change_marks": []}) == ()
+    assert (
+        stored_marks({"change_marks": [{"start": 3, "end": 1, "kind": "content"}, {"start": 0, "end": 2, "kind": "x"}]})
+        == ()
+    )
+
+
+def test_a_trimmed_overlap_moves_the_marks_after_it_and_cuts_those_inside():
+    marks = (ChangeMark(2, 4, "content"), ChangeMark(8, 14, "content"), ChangeMark(20, 25, "editorial"))
+    assert trimmed(marks, 5, 5) == [
+        {"start": 2, "end": 4, "kind": "content"},
+        {"start": 5, "end": 9, "kind": "content"},
+        {"start": 15, "end": 20, "kind": "editorial"},
+    ]
+
+
+def _hit(**overrides) -> GroundingHit:
+    fields = {
+        "citation_key": "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf, p.4",
+        "file_name": "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+        "page": 4,
+        "shelf": Shelf.BASE,
+        "collection": "base_at",
+        "doc_class": "oib_amendment",
+        "display_title": "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023",
+        "folder_path": None,
+        "clause": "0",
+        "score": 0.5,
+        "content_type": "text",
+        "provenance": None,
+        "stored_image_index": None,
+        "status_note": None,
+        "body": "Gebäude[+, wobei Wechselwirkungen zählen+].",
+        "document_id": "doc-9",
+    }
+    return GroundingHit(**{**fields, **overrides})
+
+
+def test_a_marked_change_list_says_what_its_marks_mean_and_how_to_read_only_them():
+    printed = "\n".join(printed_passages([_hit(marked_against="Ausgabe April 2019")]))
+    assert "> Gebäude[+, wobei Wechselwirkungen zählen+]." in printed
+    assert "Changes against Ausgabe April 2019 are marked" in printed
+    assert 'call-operation {"name":"passage-read","input":{"document":"doc-9","changes":true}}' in printed
+    assert "not marked where it binds" not in printed
+
+
+def test_a_change_list_read_without_marks_claims_none():
+    printed = "\n".join(printed_passages([_hit(body="Gebäude, wobei Wechselwirkungen zählen.")]))
+    assert "are marked" not in printed and "changes" not in printed
