@@ -108,7 +108,7 @@ def format_results(
     from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
     from agent.common.turn_status import current_lane_tool
 
-    hits = grounding_hits(retrieval_result.chunks)
+    hits = grounding_hits(retrieval_result.chunks, whole=bool(reading_of))
     if reading_of:
         preamble = f"{counted(len(hits), 'passage')} of {reading_of}, in reading order."
     elif coverage_gap:

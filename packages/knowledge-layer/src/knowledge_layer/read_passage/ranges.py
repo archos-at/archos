@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from agent.common.quoted_lines import named
@@ -183,7 +184,7 @@ def _passage_filters(target: PassageTarget, clause: str | None, page: int | None
 def _locus_label(document: str, clause: str | None, page: int | None, pages: tuple[int, int] | None = None) -> str:
     parts = [named(document)]
     if clause:
-        parts.append(f"clause {one_line(clause)}")
+        parts.append(f"clause {one_line(shown_clause(clause))}")
     if page is not None:
         parts.append(f"p.{page}")
     if pages is not None:

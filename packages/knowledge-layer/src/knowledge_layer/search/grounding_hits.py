@@ -123,6 +123,7 @@ def grounding_hit(
     resolved_folders,
     ambiguous: set[str],
     shared_names: frozenset[tuple[str, object]] = frozenset(),
+    whole: bool = False,
 ):
     from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
@@ -135,7 +136,7 @@ def grounding_hit(
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
     content = chunk.content
-    truncated = len(content) > _CHUNK_TRUNCATE_CHARS
+    truncated = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
     edition_id = _metadata_text(metadata.get(EDITION_KEY))
@@ -187,7 +188,7 @@ def _page_end(chunk, page: int | None) -> int | None:
     return int(end) if page is not None and end.isdigit() and int(end) > page else None
 
 
-def grounding_hits(chunks) -> tuple:
+def grounding_hits(chunks, *, whole: bool = False) -> tuple:
     resolved = resolve_doc_classes(chunks)
     resolved_titles = resolve_display_titles(chunks)
     resolved_folders = resolve_folder_paths(chunks)
@@ -201,6 +202,7 @@ def grounding_hits(chunks) -> tuple:
             resolved_folders=resolved_folders,
             ambiguous=ambiguous,
             shared_names=shared_names,
+            whole=whole,
         )
         for chunk in chunks
     )

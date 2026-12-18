@@ -47,8 +47,9 @@ from .fetch import _fetch  # noqa: F401
 from .fetch import _fetch_all  # noqa: F401
 from .fetch import _fetch_query  # noqa: F401
 from .fetch import _structural_fetch  # noqa: F401
-from .models import Fetched  # noqa: F401
-from .models import PassageTarget  # noqa: F401
+from .labels import stored_clause
+from .models import Fetched
+from .models import PassageTarget
 from .models import ReadPassageInput  # noqa: F401
 from .outline import _EXCERPT_CHARS  # noqa: F401
 from .outline import _MAX_OUTLINE_CHUNKS  # noqa: F401
@@ -275,8 +276,10 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         _note_target(outcome, targets)
         query = _fetch_query(document, clause, page)
         top_k = _MAX_PASSAGE_CHUNKS if page is None else _MAX_OUTLINE_CHUNKS
-        fetched = await _fetch_all(targets, lambda target: _passage_filters(target, clause, page), query, top_k)
-        chunks = [chunk for chunk in fetched.chunks if _addresses(chunk, clause, page)]
+        fetched, chunks = await _addressed(targets, clause, page, query, top_k)
+        if clause and not chunks and not fetched.failures and (stored := await stored_clause(targets, clause)):
+            clause = stored
+            fetched, chunks = await _addressed(targets, clause, page, query, top_k)
         if fetched.failures and not chunks:
             logger.warning("read_passage: every fetch failed for %r", query, exc_info=fetched.failures[0])
             return await _miss(document, targets, _store_silent_message(query), outcome)
@@ -429,3 +432,10 @@ def _passage_result(chunks: list[Any], query: str):
     from agent.knowledge.schema import RetrievalResult
 
     return RetrievalResult(chunks=chunks, query=query, backend="read_passage", success=True)
+
+
+async def _addressed(
+    targets: list[PassageTarget], clause: str | None, page: int | None, query: str, top_k: int
+) -> tuple[Fetched, list[Any]]:
+    fetched = await _fetch_all(targets, lambda target: _passage_filters(target, clause, page), query, top_k)
+    return fetched, [chunk for chunk in fetched.chunks if _addresses(chunk, clause, page)]
