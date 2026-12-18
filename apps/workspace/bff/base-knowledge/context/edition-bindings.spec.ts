@@ -38,6 +38,7 @@ describe('editionsOn', () => {
     expect(edition.bindings[0]).toEqual({
       territory: 'North',
       workId: 'work:bto',
+      designation: 'BTO 2020',
       title: 'Building Technology Ordinance',
       address: 'BTO 2020, § 1 Abs. 1 Z 1',
       since: '2024-01-01',
@@ -47,7 +48,7 @@ describe('editionsOn', () => {
 
   it('leaves out a provision and a page the record does not hold', () => {
     const [, edition] = editionsOn(held, '2026-11-10')
-    expect(edition.bindings[1]).toMatchObject({ territory: 'South', title: 'Building Act', address: null, sourceUrl: null })
+    expect(edition.bindings[1]).toMatchObject({ territory: 'South', designation: null, title: 'Building Act', address: null, sourceUrl: null })
   })
 
   it('reads a binding from its first day up to the day it ends', () => {

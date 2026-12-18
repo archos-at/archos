@@ -784,6 +784,22 @@ class TestFamilyQueryNumber:
 
         assert family_query_number(query) is None
 
+    @pytest.mark.parametrize(
+        ("query", "part"),
+        [
+            ("OIB 2.2", "2.2"),
+            ("Was weißt du über die OIB-Richtlinie 2.3?", "2.3"),
+            ("OIB 2", None),
+            ("Was weißt du über die OIB 2?", None),
+            ("OIB 2 und 2.1", None),
+            ("OIB 2.2 Fluchtweglänge", None),
+        ],
+    )
+    def test_one_dotted_number_narrows_the_overview_to_that_part(self, query, part):
+        from agent.common.norm_registry import family_query_part
+
+        assert family_query_part(query) == part
+
     def test_two_families_named_at_once_are_not_one_overview(self):
         from agent.common.norm_registry import family_query_number
 

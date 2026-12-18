@@ -177,14 +177,20 @@ withholds a passage it only has as text. The form in full:
 [`backend-deep-dive.md`](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061).
 
 **The family overview.** A query that names a Richtlinie and nothing else returns
-the whole family: `norm_registry.family_query_number` detects it,
-`read_passage.family_overview` reads every member the corpus holds, and
-`ranked_search.RankedSearch` renders their scope passages ahead of the ranked hits
-with the contents of each member as the block's trailer. It keeps at most four
-ranked hits (`family_branch.FAMILY_RANKED_HITS`), and the requery judge does not
-run on a query whose overview was built (`search_input["requery_skipped"] =
-"family"`); a family the corpus lacks is judged as usual. Membership is derived
-from what is indexed, never listed.
+the whole family, and nothing else: `norm_registry.family_query_number` detects it,
+`read_passage.family_overview` reads one edition of each part the corpus holds (the
+one binding at the site or the office's default place, else the newest), and
+`ranked_search.RankedSearch` renders their Punkt 0 passages as the only hits, with
+no ranked tail and no folders. The trailer (`read_passage.family_lines`) gives each
+part's contents to the last Punkt, one `Other edition:` line per other edition
+(its headings, Punkt 0 and page count against the shown one, and where it binds),
+and the Erläuterungen, Leitfaden and Änderungen once under `Read with it`. One
+dotted number ("OIB 2.2") narrows it to that part (`family_query_part`), with a
+call for the rest. Every place a note calls an edition binding names its law
+(`binding in Wien through WBTV`), from the knowledge context's bindings, which carry
+the law's designation. The requery judge does not run on a query whose overview
+was built (`search_input["requery_skipped"] = "family"`); a family the corpus
+lacks is judged as usual. Membership is derived from what is indexed, never listed.
 
 **The coverage gap.** A ranked search the requery judge found insufficient is
 re-read by the `jev` decider after the requery round (`requery.judge_coverage`). A

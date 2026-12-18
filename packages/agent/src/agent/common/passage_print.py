@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from agent.common.edition_notes import no_edition_marked
+from agent.common.edition_notes import unlabelled
 from agent.common.edition_notes import without_site
 from agent.common.figure_lettering import without_lettering
 from agent.common.licensed_recall import anchor_of
@@ -21,6 +22,7 @@ from agent.common.passage_excerpts import fitted
 from agent.common.provenance import provenance_label
 from agent.common.quoted_lines import ALSO
 from agent.common.quoted_lines import AT
+from agent.common.quoted_lines import QUOTE_MARK
 from agent.common.quoted_lines import QUOTE_NOTE
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
@@ -38,6 +40,9 @@ LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
 GOES_ON_NOTE = "(the passage goes on: passage-read gives the whole page)"
 LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
+REPEATED_LINES_NOTE = "({lines} as in [{at}])"
+MIN_REPEATED_CHARS = 80
+REPEATED_STATUS_NOTE = "status as at [{at}]"
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
 
@@ -60,7 +65,9 @@ _PLACE_RE = re.compile(
 
 @dataclass
 class _Document:
-    line: str
+    name: str
+    status: str
+    facts: tuple[str, ...]
     notes: tuple[str, ...]
     texts: list[tuple[int, GroundingHit]] = field(default_factory=list)
     places: list[tuple[int, GroundingHit]] = field(default_factory=list)
@@ -73,8 +80,8 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
     stated: dict[str, int] = {}
     for document in _documents(hits, with_text):
         yield ""
-        yield document.line
         first = (document.texts or document.places)[0][0]
+        yield _line(document, first, stated)
         for note in document.notes:
             at = stated.setdefault(note, first)
             yield note if at == first else f"{note.split(':', 1)[0]}: as at [{at}]"
@@ -85,6 +92,13 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
             listed = ", ".join(f"[{number}] {' '.join(_place(hit, listed=True))}" for number, hit in document.places)
             yield f"{ALSO if document.texts else AT}{listed}"
     yield from _call_for_text(hits[with_text:])
+
+
+def _line(document: _Document, first: int, stated: dict[str, int]) -> str:
+    status = document.status
+    if len(status) >= MIN_REPEATED_CHARS and (at := stated.setdefault(status, first)) != first:
+        status = REPEATED_STATUS_NOTE.format(at=at)
+    return ", ".join([document.name, *([status] if status else []), *document.facts])
 
 
 def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
@@ -112,20 +126,60 @@ def _call_for_text(by_place: Sequence[GroundingHit]) -> Iterator[str]:
 def _documents(hits: Sequence[GroundingHit], with_text: int) -> list[_Document]:
     documents: dict[tuple[object, ...], _Document] = {}
     for number, hit in enumerate(hits, 1):
-        line, notes = _document_line(hit), tuple(_long_notes(hit))
-        document = documents.setdefault((hit.collection, line, notes), _Document(line, notes))
+        name, status, facts = _document_name(hit), _inline_status(hit), tuple(_facts(hit))
+        notes = tuple(_long_notes(hit))
+        key = (hit.collection, name, status, facts, notes)
+        document = documents.setdefault(key, _Document(name, status, facts, notes))
         (document.texts if number <= with_text else document.places).append((number, hit))
     return list(documents.values())
 
 
 def _quotes(hits: Sequence[GroundingHit]) -> list[str]:
     texts = [_text(hit) for hit in hits]
-    shown = fitted([text for text, _note in texts])
+    seen: dict[str, tuple[int, object]] = {}
+    once = [
+        text if _licensed(hit) else _without_repeats(text, (number, _origin(hit)), seen)
+        for number, (hit, (text, _note)) in enumerate(zip(hits, texts, strict=True), 1)
+    ]
+    shown = fitted(once)
     return [f"{text}{note}" for text, (_whole, note) in zip(shown, texts, strict=True)]
 
 
+def _licensed(hit: GroundingHit) -> bool:
+    return hit.licence is not None and hit.licence.licensed
+
+
+def _origin(hit: GroundingHit) -> object:
+    return hit.document_id or (hit.collection, hit.display_title)
+
+
+def _without_repeats(text: str, at: tuple[int, object], seen: dict[str, tuple[int, object]]) -> str:
+    lines = text.split("\n")
+    kept: list[str] = []
+    run: list[str] = []
+    for line in [*lines, ""]:
+        quoted = line.startswith(f"{QUOTE_MARK} ") and line in seen and seen[line][1] != at[1]
+        if quoted and (not run or seen[run[0]] == seen[line]):
+            run.append(line)
+            continue
+        kept += _run_line(run, seen)
+        run = [line] if quoted else []
+        if not quoted:
+            kept.append(line)
+    for line in lines:
+        seen.setdefault(line, at)
+    return "\n".join(kept[:-1])
+
+
+def _run_line(run: Sequence[str], seen: dict[str, tuple[int, object]]) -> list[str]:
+    if sum(len(line) for line in run) < MIN_REPEATED_CHARS:
+        return list(run)
+    lines = "1 line" if len(run) == 1 else f"{len(run)} lines"
+    return [REPEATED_LINES_NOTE.format(lines=lines, at=seen[run[0]][0])]
+
+
 def _text(hit: GroundingHit) -> tuple[str, str]:
-    if hit.licence is not None and hit.licence.licensed:
+    if _licensed(hit):
         body = hit.body + TRUNCATION_MARKER if hit.body_truncated else hit.body
         anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id)
         shown = licensed_body(body, hit.licence, anchor=anchor)
@@ -169,25 +223,27 @@ def _word(value: str) -> str:
 
 def _edition(hit: GroundingHit) -> tuple[str, str | None]:
     note, site = without_site(one_line(hit.status_note or ""))
-    label, colon, rest = note.partition(": ")
-    return (rest if colon and one_line(hit.display_title).endswith(label) else note), site
+    return unlabelled(note, one_line(hit.display_title)), site
 
 
 def _inline(edition: str) -> bool:
     return len(edition) <= MAX_INLINE_NOTE_CHARS and ": " not in edition
 
 
-def _document_line(hit: GroundingHit) -> str:
+def _document_name(hit: GroundingHit) -> str:
     name = f"document {hit.document_id} " if hit.document_id else "document "
-    return ", ".join([f"{name}{named(hit.display_title)}", *_facts(hit)])
+    return f"{name}{named(hit.display_title)}"
+
+
+def _inline_status(hit: GroundingHit) -> str:
+    edition, _site = _edition(hit)
+    return edition if edition and _inline(edition) else ""
 
 
 def _facts(hit: GroundingHit) -> Iterator[str]:
     from agent.knowledge.restricted_collections import is_restricted_collection
 
     edition, _site = _edition(hit)
-    if edition and _inline(edition):
-        yield edition
     if hit.shelf == Shelf.BASE:
         if not edition and hit.document_id:
             yield UNMARKED_EDITION_NOTE

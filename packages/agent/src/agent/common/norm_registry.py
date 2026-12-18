@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from pydantic import field_validator
 
 from agent.common.family_query import family_query_number  # noqa: F401  (re-exported)
+from agent.common.family_query import family_query_part  # noqa: F401  (re-exported)
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
 from agent.common.oib_file_names import canonical_oib_file_name
 from agent.common.source_kinds import AGENT_AUTHORED_LANE

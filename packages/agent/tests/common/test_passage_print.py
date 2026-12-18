@@ -181,12 +181,14 @@ class TestTheRestIsListedByPlace:
         assert [p.body for p in passages(_text(*self.HITS, excerpts=0))] == [None] * 5
 
     def test_the_texts_share_a_budget_and_a_cut_one_says_so(self):
-        long = "\n".join(f"Zeile {number} mit einem ganzen Satz." for number in range(3_000))
-        text = _text(_hit(3), _hit(4, body=long), _hit(5, body=long))
+        longs = [
+            "\n".join(f"Zeile {page}.{number} mit einem ganzen Satz." for number in range(3_000)) for page in (4, 5)
+        ]
+        text = _text(_hit(3), _hit(4, body=longs[0]), _hit(5, body=longs[1]))
         read = passages(text)
         assert read[0].body == "Text of page 3." and len(text) < TEXT_BUDGET_CHARS + 2_000
         assert all("(cut to fit: " in p.notes[0] for p in read[1:])
-        assert all(p.body is not None and long.startswith(p.body) for p in read[1:])
+        assert all(p.body is not None and long.startswith(p.body) for p, long in zip(read[1:], longs, strict=True))
 
 
 class TestTheText:
@@ -247,3 +249,30 @@ class TestThePlaceOfTheQuestion:
         use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
         bound(KnowledgeContext(gate="full", site_places=("Wien",), uses=(use,)))
         assert UNKNOWN_PLACE_NOTE not in _text(_hit(status_note=self.NOTE))
+
+
+class TestALineQuotedBeforeIsNotQuotedAgain:
+    SHARED = "\n".join(f"Shared line {number} that both passages carry word for word." for number in range(4))
+
+    def test_a_run_already_quoted_names_the_passage_that_quoted_it(self):
+        other = _hit(4, document_id="doc-2", file_name="oib-rl_2.1.pdf", body=f"{self.SHARED}\nSecond.")
+        text = _text(_hit(3, body=f"First.\n{self.SHARED}"), other)
+        assert text.count("Shared line 2") == 1
+        assert "(4 lines as in [1])" in text and "Second." in text
+
+    def test_a_passage_of_the_same_document_is_quoted_whole(self):
+        text = _text(_hit(3, body=f"First.\n{self.SHARED}"), _hit(4, body=f"{self.SHARED}\nSecond."))
+        assert text.count("Shared line 2") == 2 and "as in [1])" not in text
+
+    def test_a_short_repeat_is_quoted_again(self):
+        text = _text(_hit(3, body="Same.\nFirst."), _hit(4, body="Same.\nSecond."))
+        assert text.count("Same.") == 2 and "as in [1])" not in text
+
+    def test_a_long_status_another_document_stated_names_that_document(self):
+        status = "binding in North through BTO since 2024-01-01; also binding in South through BTO, West through WTO"
+        other = _hit(
+            1, display_title="OIB-Richtlinie 4", document_id="doc-2", file_name="oib-rl_4.pdf", status_note=status
+        )
+        text = _text(_hit(3, status_note=status), other)
+        first, second = _document_lines(text)
+        assert status in first and second.endswith(", status as at [1]")
