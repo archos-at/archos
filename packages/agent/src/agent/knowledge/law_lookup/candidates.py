@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -15,6 +16,9 @@ from agent.knowledge.law_lookup.as_of import not_ended_on
 from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.client import SourceRequestError
+from agent.knowledge.law_lookup.named_law import runs_in
+from agent.knowledge.law_lookup.named_law import searched_titles
+from agent.knowledge.law_lookup.named_law import words_of as title_words
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
 
@@ -35,8 +39,10 @@ class Candidate:
     territory: str = ""
     origin: str = ""  # "address" | "catalog" | "live"
     version_date: str = ""
+    version_until: str = ""
     provision: str = ""  # the provision a version document holds, as the hit states it (``Engine.provision_field``)
     unavailable: str = ""  # why there is no full text, stated verbatim to the model
+    whole_current: bool = False
     fallback: Candidate | None = None
 
     @property
@@ -70,9 +76,11 @@ async def collect_candidates(search: Search, question: str, address: Address, tr
         return listed[:MAX_CANDIDATES]
     case_law = signals_case_law(question, search.law)
     catalog = catalog_candidates(question, address, search) if not (trace.collection or case_law) else []
-    if any(candidate.fetchable for candidate in catalog):
+    entry = next((candidate for candidate in catalog if candidate.fetchable), None)
+    if entry is not None:
         trace.searched = f"the curated norm catalog for {address.law or question!r}"
-        return catalog[:MAX_CANDIDATES]
+        dated = await addressed_versions(search, address, trace, today().isoformat(), entry)
+        return dated or catalog[:MAX_CANDIDATES]
     sections = await addressed_versions(search, address, trace, today().isoformat())
     if sections:
         return sections
@@ -183,17 +191,7 @@ def named_entries(entries, name: str, law: LawSource) -> list:
 
 def _naming_score(entry, wanted: tuple[str, ...], law: LawSource) -> int:
     names = (title_words(name, law) for name in (entry.title, entry.short, *entry.aliases) if name)
-    return max((len(words) for words in names if words and _runs_in(wanted, words)), default=0)
-
-
-def title_words(text: str, law: LawSource) -> tuple[str, ...]:
-    places = {fold(choice) for choice in law.lookup.territory.choices} if law.lookup.territory else set()
-    words = (fold(word) for word in re.findall(r"[^\W_]+", text or ""))
-    return tuple(word for word in words if word and not word.isdigit() and word not in places)
-
-
-def _runs_in(words: tuple[str, ...], run: tuple[str, ...]) -> bool:
-    return any(words[start : start + len(run)] == run for start in range(len(words) - len(run) + 1))
+    return max((len(words) for words in names if words and runs_in(wanted, words)), default=0)
 
 
 def territory_example(search: Search, territory: str, matched: list[str] | tuple[str, ...] = ()) -> str:
@@ -232,6 +230,7 @@ def candidate_from_entry(entry, law: LawSource) -> Candidate:
         territory=entry.federal_state,
         origin="catalog",
         unavailable=unavailable,
+        whole_current=in_source,
     )
 
 
@@ -246,12 +245,13 @@ def candidate_from_hit(hit, law: LawSource, *, whole_law: bool = True) -> Candid
         territory=hit.metadata.get(engine.territory_field, "") if engine.territory_field else "",
         origin="live",
         version_date=hit.metadata.get(engine.in_force_from, "") if engine.in_force_from else "",
+        version_until=hit.metadata.get(engine.in_force_until, "") if engine.in_force_until else "",
         provision=hit.metadata.get(engine.provision_field, "") if engine.provision_field else "",
     )
     if not (whole_law and hit.full_law_url):
         return own
     fallback = own if own.url and own.url != hit.full_law_url else None
-    return replace(own, url=hit.full_law_url, version_date="", fallback=fallback)
+    return replace(own, url=hit.full_law_url, version_date="", version_until="", whole_current=True, fallback=fallback)
 
 
 def ranked_candidates(hits, law: LawSource) -> list[Candidate]:
@@ -304,12 +304,22 @@ async def named_law_candidates(search: Search, address: Address, trace: LookupTr
         return []
     if trace.collection and trace.collection not in law.lookup.consolidated():
         return []
+    for title in searched_titles(address, law):
+        trace.titles.append(title)
+        found = await _law_titled(search, address, trace, title)
+        if found:
+            return found
+    return []
+
+
+async def _law_titled(search: Search, address: Address, trace: LookupTrace, title: str) -> list[Candidate]:
+    law = search.law
     for collection, territory in _named_searches(law, address, trace.collection):
-        plan = {"collection": collection, "terms": "", "title": address.law, "territory": territory}
+        plan = {"collection": collection, "terms": "", "title": title, "territory": territory}
         args = _search_args(law, plan, today().isoformat(), page_size=VERSIONS_PAGE_SIZE)
-        hits = _closest_titles(await _hits(search, args), address.law, law)
+        hits = _closest_titles(await _hits(search, args), title, law)
         if hits:
-            trace.searched = f"the law titled {address.law!r}"
+            trace.searched = f"the law titled {title!r}"
             trace.collection = collection
             return ranked_candidates(hits, law)
     return []
@@ -329,30 +339,99 @@ def _closest_titles(hits, name: str, law: LawSource) -> list:
 
     def distance(hit) -> int:
         words = title_words(hit.title, law)
-        return 0 if words == wanted else 1 if _runs_in(words, wanted) else 2
+        return 0 if words == wanted else 1 if runs_in(words, wanted) else 2
 
     return sorted(hits, key=distance)
 
 
-async def addressed_versions(search: Search, address: Address, trace: LookupTrace, day: str) -> list[Candidate]:
-    if not (address.law and address.sections and search.law.lookup.search):
+async def addressed_versions(
+    search: Search, address: Address, trace: LookupTrace, day: str, entry: Candidate | None = None
+) -> list[Candidate]:
+    law = search.law
+    if not (address.law and address.sections and law.lookup.search):
         return []
-    plan = {
-        "collection": trace.collection or search.law.lookup.statute(subdivision=bool(address.territory)).id,
-        "terms": "",
-        "title": address.law,
-        "territory": address.territory,
-    }
-    narrowed = len(address.sections) == 1 and _takes_provision(search.law)
-    for provision in (address.number, "") if narrowed else ("",):
-        args = _search_args(search.law, plan, day, page_size=VERSIONS_PAGE_SIZE)
-        args.update(provision=provision, provision_kind=address.kind if provision else "")
-        kept = versions_on(await _hits(search, args), day, trace, search.law, address)
+    collection = (
+        (entry.collection if entry else "")
+        or trace.collection
+        or law.lookup.statute(subdivision=bool(address.territory)).id
+    )
+    territory = address.territory or (entry.territory if entry else "")
+    for title in [entry.title] if entry is not None else searched_titles(address, law):
+        trace.titles.append(title)
+        plan = {"collection": collection, "terms": "", "title": title, "territory": territory}
+        kept, found = await _versions_titled(search, address, trace, day, plan)
         if kept:
-            trace.searched = f"the versions of {address.law!r}"
-            trace.collection = plan["collection"]
+            trace.searched = f"the versions of {title!r}"
+            trace.collection = collection
             return kept
+        if found:
+            return []
     return []
+
+
+async def _versions_titled(search: Search, address: Address, trace: LookupTrace, day: str, plan: dict):
+    narrows = _takes_provision(search.law)
+    single = len(address.sections) == 1
+    kept, found = [], 0
+    for provision in (address.number, "") if narrows and single else ("",):
+        kept, count = await _versions(search, address, trace, day, plan, provision)
+        found += count
+        if kept:
+            break
+    if single or not narrows or not found:
+        return kept, found
+    held = {_provision_number(candidate, search.law) for candidate in kept}
+    missing = [number for number in address.sections if number not in held]
+    more = await asyncio.gather(
+        *(_versions(search, replace(address, number=n, numbers=()), trace, day, plan, n) for n in missing)
+    )
+    added = [candidate for each, _count in more for candidate in each]
+    return _in_asked_order([*kept, *added], address, search.law), found
+
+
+async def _versions(search: Search, address: Address, trace: LookupTrace, day: str, plan: dict, provision: str):
+    args = _search_args(search.law, plan, day, page_size=VERSIONS_PAGE_SIZE)
+    args.update(provision=provision, provision_kind=address.kind if provision else "")
+    hits = await _hits(search, args)
+    return versions_on(hits, day, trace, search.law, address), len(hits)
+
+
+async def picked_versions(
+    search: Search, picked: list[tuple[Candidate, str, str]], address: Address
+) -> dict[tuple[str, str], str]:
+    law = search.law
+    if not (law.lookup.search and _takes_provision(law)):
+        return {}
+    named = {number.lower() for number in address.sections}
+    asked = [each for each in picked if _undated(each[0]) and each[2].lower() not in named]
+    found = await asyncio.gather(*(_version_since(search, *each) for each in asked))
+    return {(candidate.url, number): since for (candidate, _kind, number), since in zip(asked, found) if since}
+
+
+def _undated(candidate: Candidate) -> bool:
+    return candidate.whole_current and not candidate.version_date and bool(candidate.title)
+
+
+async def _version_since(search: Search, candidate: Candidate, kind: str, number: str) -> str:
+    law, day = search.law, today()
+    plan = {"collection": candidate.collection, "terms": "", "title": candidate.title, "territory": candidate.territory}
+    args = _search_args(law, plan, day.isoformat(), page_size=VERSIONS_PAGE_SIZE)
+    args.update(provision=number, provision_kind=kind)
+    for hit in await _hits(search, args):
+        stated = hit.metadata.get(law.engine.provision_field, "") if law.engine.provision_field else ""
+        held = section_in(stated, law.grammar)[1].lower() == number.lower()
+        if held and fold(hit.title) == fold(candidate.title) and in_force_on(hit.metadata, day, law.engine):
+            return hit.metadata.get(law.engine.in_force_from, "") if law.engine.in_force_from else ""
+    return ""
+
+
+def _provision_number(candidate: Candidate, law: LawSource) -> str:
+    return section_in(candidate.provision, law.grammar)[1].lower()
+
+
+def _in_asked_order(candidates: list[Candidate], address: Address, law: LawSource) -> list[Candidate]:
+    order = {number.lower(): index for index, number in enumerate(address.sections)}
+    return sorted(candidates, key=lambda candidate: order.get(_provision_number(candidate, law), len(order)))
 
 
 def _takes_provision(law: LawSource) -> bool:
@@ -397,7 +476,8 @@ def versions_on(hits, as_of: str, trace: LookupTrace, law: LawSource, address: A
     trace.versions_dropped = len(hits) - len(kept)
     if address is not None:
         kept = [hit for hit in kept if _holds_addressed(hit, address, law)]
-    return [candidate_from_hit(hit, law, whole_law=False) for hit in kept[:MAX_CANDIDATES]]
+    limit = max(MAX_CANDIDATES, len(address.sections)) if address is not None else MAX_CANDIDATES
+    return [candidate_from_hit(hit, law, whole_law=False) for hit in kept[:limit]]
 
 
 def _holds_addressed(hit, address: Address, law: LawSource) -> bool:

@@ -87,8 +87,12 @@ def _laws(editions: list[EditionBindings], territory: str) -> tuple[BindingLaw, 
     )
 
 
+def asks_edition(question: str) -> bool:
+    return _ASKS_EDITION.search(question or "") is not None
+
+
 def edition_in_force_answer(question: str, address: Address, *, reads_past_day: bool) -> EditionAnswer | None:
-    if address.has_section or reads_past_day or not _ASKS_EDITION.search(question or ""):
+    if address.has_section or reads_past_day or not asks_edition(question):
         return None
     editions = editions_in_reach()
     family = _family_in(question, {family_of(edition.edition_id) for edition in editions})

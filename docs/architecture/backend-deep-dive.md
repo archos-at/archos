@@ -1029,10 +1029,13 @@ edition binding at the project's site is read (`binding_edition.binds_here`, so 
 is read. A document with no Punkte at all — most project uploads — returns its
 opening passages instead: the first chunks in document order, because `page_label` is not always a page number.
 
-A table is cut into parts at ingest, each repeating the caption with „(Teil n von m)" and
-the head rows. A read joins the parts of one table back into one passage when all of them
-are there: the caption without the part, the head once, the rows, and the footnote rows
-(`| (1) Gilt nicht für … |  |  |`) as lines under the table (`read_passage/tables.py`). A
+A table is cut into parts at ingest, each stored as the document's running title, the
+caption with „(Teil n von m)" and the head rows. A read joins the parts of one table back
+into one passage when all of them are there: the running title once (the printer cuts it by
+`title_chars`, as for any table), the caption without the part, the head once, the rows,
+and the footnote rows (`| (1) Gilt nicht für … |  |  |`) as lines under the table
+(`read_passage/tables.py`). The door prints this text as the agent host answers it, so an
+outside client gets the same one table (`apps/agent-host/tests/test_internal_tools_tables.py`). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one
 call that opens the first by its caption.

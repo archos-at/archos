@@ -15,6 +15,7 @@ _NOE_BTV_TITLE_SEARCH = (
     "&Bundesland.SucheInNiederoesterreich=true&Fassung.FassungVom=2026-12-16"
 )
 _NOE_BTV = f"{_LAW}LrNO&Gesetzesnummer=20001081"
+_NOE_BTV_SECTION_4 = f"{_NOE_BTV_TITLE_SEARCH}&Abschnitt.Von=4&Abschnitt.Bis=4&Abschnitt.Typ=Paragraph"
 _ASTV = f"{_LAW}Bundesnormen&Gesetzesnummer=10009098"
 
 
@@ -35,7 +36,9 @@ async def test_a_named_land_law_is_read_and_never_a_federal_act_the_question_wor
 
     result = await run_law_lookup(case, Upstream.load())
 
-    assert list(result.requested) == [_NOE_BTV_TITLE_SEARCH, _NOE_BTV], "searched by its title, then read whole"
+    assert list(result.requested) == [_NOE_BTV_TITLE_SEARCH, _NOE_BTV, _NOE_BTV_SECTION_4], (
+        "searched by its title, read whole, then the picked section's version"
+    )
     assert _ASTV not in result.requested, "'Fluchtweg' is a topic of the federal Arbeitsstättenverordnung"
     assert "Arbeitsstättenverordnung" not in result.output
     assert "NÖ Bautechnikverordnung 2014" in result.output

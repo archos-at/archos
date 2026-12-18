@@ -952,6 +952,10 @@
     "de": "Ein Gesetz, das in seiner aktuellen konsolidierten Fassung abgerufen wird, ist nicht mehr mit dem Datum einer älteren Fassung des Paragraphen gekennzeichnet."
   },
   {
+    "en": "A law named with its state in the title, such as „Bautechnikverordnung Vorarlberg\", or by a short name the binding data knows, is now found. When a law still cannot be found, the answer shows the request to send with the title filled in.",
+    "de": "Ein Gesetz mit Bundesland im Titel, etwa „Bautechnikverordnung Vorarlberg“, oder mit einer Kurzbezeichnung, die in den verbindlichen Daten hinterlegt ist, wird nun gefunden. Wenn ein Gesetz weiterhin nicht gefunden wird, zeigt die Antwort die Anfrage zum Absenden mit bereits ausgefülltem Titel an."
+  },
+  {
     "en": "A letter in an answer that ARCHOS read on another Fassung than the one on screen opens that Fassung at its place, instead of doing nothing.",
     "de": "Ein Buchstabe in einer Antwort, die ARCHOS in einer anderen Fassung als der angezeigten gelesen hat, öffnet diese Fassung an der entsprechenden Stelle, statt nichts zu tun."
   },
@@ -1448,6 +1452,10 @@
     "de": "Eine zitierte Seite enthält bei der Suche oder beim Lesen nicht mehr die Kopf- und Fußzeile des Dokuments, etwa „Seite 2 von 3“."
   },
   {
+    "en": "A quoted section of an Austrian law now holds only the law's text. Before, the quote could begin and end with dates and numbers from the law database's page, as if they were part of the law.",
+    "de": "Ein zitierter Abschnitt aus einem österreichischen Gesetz enthält jetzt nur noch den Gesetzestext. Bisher konnten am Anfang und Ende des Zitats Datums- und Zahlenangaben von der Seite der Gesetzesdatenbank stehen, als wären sie Teil des Gesetzes."
+  },
+  {
     "en": "A reference now names the point of the Richtlinie, not just the page: „Pkt. 3.5.2 · S. 7“ instead of „S. 7“. That is how building law is cited, and it is kept after a reload and in shared chats.",
     "de": "Eine Fundstelle nennt jetzt den Punkt der Richtlinie, nicht nur die Seite: „Pkt. 3.5.2 · S. 7“ statt „S. 7“. So wird Baurecht zitiert, und die Fundstelle bleibt nach einem Neuladen und in geteilten Chats erhalten."
   },
@@ -1618,6 +1626,10 @@
   {
     "en": "A second drop while an upload is still running now waits its turn instead of disappearing, and the drop area no longer stays on screen after a cancelled drag.",
     "de": "Ein zweiter Drop wird jetzt eingereiht, wenn ein Upload noch läuft, statt zu verschwinden; nach einem abgebrochenen Drag bleibt der Drop-Bereich nicht mehr sichtbar."
+  },
+  {
+    "en": "A section the assistant picked out of a whole law now says the day of its version, like a section you name, and its footnote on the amending gazettes reads as one line.",
+    "de": "Ein vom Assistenten aus einem ganzen Gesetz ausgewählter Abschnitt zeigt nun wie ein benannter Abschnitt sein Fassungsdatum an, und die Fußnote zu den Novellenkundmachungen wird einzeilig dargestellt."
   },
   {
     "en": "A section, a staircase, an escape route or a distance is drawn from the values Piloti reads, so the drawing and the numbers come from one source.",
@@ -3730,6 +3742,10 @@
   {
     "en": "Every room of a plan page is read from its walls, as a click into one room already was: light partitions inside heavy outer walls part the rooms, a WC's cabins belong to the WC, and wall fills and door pockets no longer count as rooms. On real office plans, 61 of 69 room outlines now follow the room as drawn (48 before), 59 areas lie within 1 % (45 before), and names arrive within 20 seconds.",
     "de": "Jeder Raum auf einer Planseite wird anhand seiner Wände erkannt, wie es beim Klick in einen Raum bereits der Fall war: Leichte Trennwände innerhalb massiver Außenwände teilen die Räume, WC-Kabinen gehören zum WC, und Wandfüllungen sowie Türnischen zählen nicht mehr als Räume. Auf realen Büroplänen folgen nun 61 von 69 Raumkonturen der eingezeichneten Raumform (zuvor 48), 59 Flächen liegen innerhalb einer Abweichung von 1 % (zuvor 45), und Raumnamen stehen innerhalb von 20 Sekunden zur Verfügung."
+  },
+  {
+    "en": "Every section quoted from a law says the day of its version and whether that version is in force today. When you name a law by an older year, such as a 2020 ordinance a 2023 one replaced, the answer says it reads the newer law instead.",
+    "de": "Jeder aus einem Gesetz zitierte Abschnitt nennt das Datum seiner Fassung und ob diese heute in Kraft ist. Wenn Sie ein Gesetz mit einem älteren Jahr nennen, etwa eine Verordnung von 2020, die durch eine Verordnung von 2023 ersetzt wurde, weist die Antwort darauf hin, dass sie stattdessen die neuere Rechtsvorschrift heranzieht."
   },
   {
     "en": "Every step behind that figure is published with it: which numbers are our assumptions, which are yours, what a planner's week is assumed to look like, and what the calculation deliberately leaves out.",
@@ -8474,6 +8490,10 @@
   {
     "en": "When you ask for changes to a document Piloti wrote, Piloti can now revise it and submit it again instead of saying it is still under review.",
     "de": "Wenn Sie Änderungen an einem von Piloti erstellten Dokument anfordern, kann Piloti es jetzt überarbeiten und erneut einreichen, statt mitzuteilen, dass es noch geprüft wird."
+  },
+  {
+    "en": "When you ask for several sections of a law at once, every one comes back, or the answer names the one it could not find and why. Before, a third section could go missing without a word.",
+    "de": "Wenn Sie mehrere Paragraphen eines Gesetzes auf einmal abfragen, werden alle zurückgegeben oder die Antwort nennt den Paragraphen, den sie nicht finden konnte, und den Grund dafür. Zuvor konnte ein dritter Paragraph unbemerkt fehlen."
   },
   {
     "en": "When you ask how something was solved before, Piloti now starts with the past projects that fit your question, not only those most like your building, and puts the passages that show a solution first.",

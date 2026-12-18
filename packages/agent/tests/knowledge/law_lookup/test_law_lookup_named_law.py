@@ -87,3 +87,75 @@ async def test_a_named_law_the_search_cannot_find_keeps_its_title_and_asks_for_t
         "Retry once: name the law of Southmark by its full title as Statutes states it "
         "(the search for 'Parking Ordinance' read nothing)."
     ]
+
+
+_BTO = "Building Technology Ordinance"
+_BTO_URL = f"https://{xa.DOCS}/consolidated/building-technology-ordinance"
+_EDITION_QUESTION = "Which edition of the guidelines does the ordinance make binding?"
+
+
+def _binding_records():
+    from agent.common.edition_bindings import EditionBinding
+    from agent.common.edition_bindings import EditionBindings
+
+    binding = EditionBinding(
+        territory="Southmark",
+        work_id="work:bto",
+        title=f"{_BTO} (Southmark)",
+        address="BTO, Gazette 67/2021",
+        since="2022-01-01",
+    )
+    return (EditionBindings("edition:guide-2-2019", "Guideline 2, Edition April 2019", (binding,)),)
+
+
+def _ordinance_by_title() -> xa.Portal:
+    portal = xa.Portal()
+    portal.set_text(_BTO_URL, _BTO, f"{_BTO}\nGuidelines\n§ 1. (1) Guideline 2, Edition April 2019, is binding.")
+
+    def answer(params: dict[str, str]) -> dict[str, str]:
+        if params.get("title") != _BTO or params.get("q"):
+            return xa.search_answer()
+        return xa.search_answer(_ordinance_hit("XAR00007", _BTO, _BTO_URL))
+
+    portal.answer = answer
+    return portal
+
+
+async def _ask_with_bindings(portal: xa.Portal, **args) -> str:
+    from agent.common.knowledge_context import door_editions
+
+    async with xa.session(portal, picker_call=xa.picker("§ 1")) as lookup:
+        with door_editions(_binding_records()):
+            return await lookup.call(question=_EDITION_QUESTION, jurisdiction="Southmark", **args)
+
+
+async def test_a_named_law_with_its_province_in_the_name_is_found_by_its_title_without_it():
+    portal = _ordinance_by_title()
+
+    output = await _ask_with_bindings(portal, instrument=f"{_BTO} Southmark")
+
+    assert "Guideline 2, Edition April 2019, is binding." in output
+    assert list(dict.fromkeys(search["title"] for search in portal.searches)) == [f"{_BTO} Southmark", _BTO]
+
+
+async def test_a_named_law_the_binding_records_know_by_its_short_name_is_read():
+    portal = _ordinance_by_title()
+
+    output = await _ask_with_bindings(portal, instrument="BTO")
+
+    assert portal.documents_requested == [_BTO_URL]
+    assert "Guideline 2, Edition April 2019, is binding." in output
+
+
+async def test_a_named_law_not_found_prints_the_call_with_the_law_the_binding_records_name():
+    portal = xa.Portal()
+
+    output = await _ask_with_bindings(portal, instrument="Construction Rules Southmark")
+
+    retry = [line for line in output.splitlines() if line.startswith("Retry once")]
+    assert retry == [
+        "Retry once with the law the binding records name for Southmark: call-operation "
+        '{"name":"law-lookup","input":{"question":"Which edition of the guidelines does the ordinance make binding?",'
+        '"instrument":"Building Technology Ordinance","jurisdiction":"Southmark"}}'
+    ]
+    assert "Searched: the law titled 'Construction Rules Southmark' or 'Construction Rules'" in output

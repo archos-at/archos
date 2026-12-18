@@ -9,7 +9,7 @@ from agent.knowledge.law_lookup.client import Document
 
 logger = logging.getLogger(__name__)
 
-DOC_TEXT_VERSION = 2
+DOC_TEXT_VERSION = 3
 _SECONDS_PER_DAY = 24 * 60 * 60
 
 

@@ -21,12 +21,14 @@ class FetchedDocument:
     document: Document
 
 
-async def fetch_documents(client, candidates: list[Candidate], trace: LookupTrace, ttl: int) -> list[FetchedDocument]:
+async def fetch_documents(
+    client, candidates: list[Candidate], trace: LookupTrace, ttl: int, limit: int = MAX_FETCHES
+) -> list[FetchedDocument]:
     distinct: dict[str, Candidate] = {}
     for candidate in candidates:
         if candidate.fetchable:
             distinct.setdefault(candidate.url, candidate)
-    targets = list(enumerate(distinct.values()))[:MAX_FETCHES]
+    targets = list(enumerate(distinct.values()))[:limit]
     read: list[tuple[int, FetchedDocument]] = []
     while targets:
         targets = await _read_round(client, targets, trace, ttl, read)

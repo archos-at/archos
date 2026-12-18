@@ -10,12 +10,18 @@ from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.as_of import as_of_error
+from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import reads_today
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
+from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import reads_for
+from agent.knowledge.law_lookup.asked import swap_lines
+from agent.knowledge.law_lookup.asked import unfound_lines
 from agent.knowledge.law_lookup.cache import ttl_seconds
 from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
+from agent.knowledge.law_lookup.candidates import picked_versions
 from agent.knowledge.law_lookup.candidates import territory_example
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
@@ -26,6 +32,7 @@ from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
 from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
+from agent.knowledge.law_lookup.passages import picked_sections
 from agent.knowledge.law_lookup.picker import make_picker
 from agent.knowledge.law_lookup.planner import make_planner
 from agent.knowledge.law_lookup.render import format_edition_answer
@@ -205,9 +212,11 @@ class _Lookup:
         )
         trace.source, trace.source_revision, trace.source_origin = law.source.id, bound.revision, bound.origin
         trace.candidates = await collect_candidates(bound.search, question, address, trace, trace.as_of)
-        documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl)
-        selections = await select_passages(bound.picker, question, address, documents, trace, law)
-        passages = build_passages(selections, address, law)
+        reads = reads_for(trace.candidates, address)
+        documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl, reads)
+        selections = await select_passages(bound.picker, question, address, documents, trace, law, reads)
+        dates = await picked_versions(bound.search, picked_sections(selections), address)
+        passages = build_passages(selections, address, law, now, dates)
         ingested = await ingest_documents(
             documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
         )
@@ -221,8 +230,11 @@ class _Lookup:
             example = territory_example(bound.search, address.territory, matched)
             return "\n".join([*notes, miss_message(question, address, trace, law, example)])
         capture_passages(passages)
+        day = parse_day(trace.as_of) or now
+        facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
+        facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
-        return format_passages(passages, ingested, address, law, tool, notes)
+        return format_passages(passages, ingested, address, law, tool, notes, facts)
 
 
 async def _resolve_llms(tool_config: LawLookupToolConfig, builder: Builder):

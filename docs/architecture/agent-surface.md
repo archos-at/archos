@@ -1875,8 +1875,9 @@ one-client step 3). Every client reads one text:
 with operation names in place of the tools' (`withDoorText`), whoever calls. An operation
 that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also files
 `sources` as records: each passage's `citation`, `title`,
-`locus`, `page`, `versionDate` (only when the source states the version's day; the § record of a
-whole consolidated law has none), `url`, ids (`documentId`, `workId`, `editionId`), the
+`locus`, `page`, `versionDate` (only when the source states the version's day; a named § is read
+from its own dated version, and a § picked out of a whole consolidated law takes the day of its version in force
+today, `candidates.picked_versions`), `url`, ids (`documentId`, `workId`, `editionId`), the
 version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
 `text`, built by `door_sources.py` from the engine's own grounding block; a text past one
 page is paged and `sources` stays whole. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
@@ -1893,6 +1894,15 @@ hold them, and files each such law as a source to cite (`format_edition_answer` 
 base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.
 The state in the question is read from the source record's `territory`: its `choices` and its `aliases` (English names and
 abbreviations such as Vienna or NÖ), so "Vienna" resolves Wien.
+A `law-lookup` text with passages says under its count whether each version printed is the one in force today
+(`asked.in_force_lines`), names every asked § it does not print with the reason (`asked.unfound_lines`), and says in
+one line when a later law of the name replaced the year asked for (`named_law.replaced_note`); the count counts laws,
+not the version documents a § is held in. A named law is searched by its name, then without the state in it, then by
+the title of the binding record that names it (`named_law.searched_titles`); a miss for a named law prints the
+`law-lookup` call with the binding record's title when the question is about a binding edition.
+A quote holds the norm's text only: a RIS version page is read from its `Text` block, never its record of dates and
+numbers around it (`text_blocks` in the `at-ris` source record), and a footnote such as „*) Fassung LGBl.Nr. 93/2016,
+67/2021" stays one line.
 `agent-ask` files `answer.sources` and `answer.confidence` (`agent-asks/answer-evidence.ts`): the level and the judge's
 reasons come from the stored confidence stage (`metadata.stages.confidence`), which lands seconds after the answer, so
 `answer.confidencePending` is true until then, for at most two minutes. A law passage's `url` is its public address; a page of

@@ -292,8 +292,16 @@
       "engine": {
         "content_selector": "#content",
         "drop_selectors": [
-          ".sr-only"
+          ".sr-only",
+          "h3.onlyScreenreader"
         ],
+        "text_blocks": {
+          "block": "div.paperw > div.contentBlock",
+          "label": "h1.Titel",
+          "keep": [
+            "Text"
+          ]
+        },
         "host_rewrites": [
           [
             "https://ogd.ris.bka.gv.at/",
