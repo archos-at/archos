@@ -103,8 +103,9 @@ async def _read(**kwargs) -> str:
 async def test_a_quoted_passage_of_a_change_list_shows_its_marked_text_and_says_what_unmarked_means(chunks):
     text = await _read(document=CHANGES, clause="0")
     assert f"[+{HALF_SENTENCE}+]" in text
-    assert "Changes against Ausgabe April 2019 are marked: [+…+] in content, [~…~] editorial." in text
-    assert "Text outside the marks is unchanged" in text
+    assert "Changes against Ausgabe April 2019 are marked: [+…+] in content, [~…~] editorial;" in text
+    assert "text outside the marks is unchanged" in text
+    assert "marks are not in this text" not in text
 
 
 async def test_the_changes_of_a_change_list_come_in_one_call_with_their_clause_and_nothing_unmarked(chunks):

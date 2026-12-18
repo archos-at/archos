@@ -25,7 +25,9 @@ def is_guide(file_name: str) -> bool:
     return bool(_GUIDE.search(_name(file_name)))
 
 
-def change_list_note(file_name: str | None) -> str:
+def change_list_note(file_name: str | None, marked_against: str | None = None) -> str:
+    if marked_against is not None:
+        return f"a change list against {marked_against}, not law"
     earlier = earlier_edition(file_name or "")
     return f"a change list against {earlier or 'the edition before'}, not law; {COLOUR_MARKS}"
 

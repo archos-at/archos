@@ -235,7 +235,9 @@ def _inline_status(hit: GroundingHit) -> str:
     edition, _site = _edition(hit)
     if edition:
         return edition if _inline(edition) else ""
-    return change_list_note(hit.file_name) if hit.shelf == Shelf.BASE and _is_change_list(hit) else ""
+    if hit.shelf != Shelf.BASE or (hit.marked_against is None and not _is_change_list(hit)):
+        return ""
+    return change_list_note(hit.file_name, hit.marked_against)
 
 
 def _facts(hit: GroundingHit) -> Iterator[str]:

@@ -83,28 +83,64 @@ def changes_first(chunks, query: str) -> list:
 
 
 def changes_lead(chunks, query: str) -> str:
-    from agent.common.change_documents import COLOUR_MARKS
-    from agent.common.change_documents import changed_guideline
     from agent.common.door_calls import KNOWLEDGE_SEARCH
     from agent.common.door_calls import door_call
     from agent.common.quoted_lines import named
 
-    titles = list(dict.fromkeys(_title(chunk) for chunk in chunks if is_change_document(chunk)))
+    lists = [chunk for chunk in chunks if is_change_document(chunk)]
+    titles = list(dict.fromkeys(_title(chunk) for chunk in lists))
     if not titles or not asks_for_changes(query):
         return ""
     if asked_guidelines(query):
-        compare = door_call(KNOWLEDGE_SEARCH, query=changed_guideline(titles[0]) or titles[0])
-        return (
-            f"What changed: {named(titles[0])} is the change list; {COLOUR_MARKS}, so its passages read like the "
-            f"guideline itself. Both editions' outlines side by side: {compare}\n\n"
-        )
+        return _named_list_lead(titles[0], [chunk for chunk in lists if _title(chunk) == titles[0]])
     example = next((title for title in titles if asked_guidelines(title) and not _GUIDE_WORDS.search(title)), titles[0])
     narrow = door_call(KNOWLEDGE_SEARCH, query=query, title_contains=example)
     return (
         f"What changed: each guideline has its own change list, here {', '.join(named(title) for title in titles)}; "
-        f"{COLOUR_MARKS}, so a passage of one reads like the guideline itself. Name the guideline, "
-        f"or narrow to one list: {narrow}\n\n"
+        f"{_how_marked(lists)}. Name the guideline, or narrow to one list: {narrow}\n\n"
     )
+
+
+def _named_list_lead(title: str, passages: list) -> str:
+    from agent.common.change_documents import changed_guideline
+    from agent.common.door_calls import KNOWLEDGE_SEARCH
+    from agent.common.door_calls import PASSAGE_READ
+    from agent.common.door_calls import door_call
+    from agent.common.quoted_lines import named
+
+    document = next((_document_id(chunk) for chunk in passages if _marked(chunk) and _document_id(chunk)), None)
+    if document is None:
+        compare = door_call(KNOWLEDGE_SEARCH, query=changed_guideline(title) or title)
+        return (
+            f"What changed: {named(title)} is the change list; {_how_marked(passages)}. "
+            f"Both editions' outlines side by side: {compare}\n\n"
+        )
+    changes = door_call(PASSAGE_READ, document=document, changes=True)
+    return f"What changed: {named(title)} is the change list; {_how_marked(passages)}. Only its changes: {changes}\n\n"
+
+
+def _how_marked(passages: list) -> str:
+    from agent.common.change_documents import COLOUR_MARKS
+    from agent.common.change_marks import MARKS_MEANING
+    from agent.common.change_marks import stored_against
+
+    marked = next((chunk for chunk in passages if _marked(chunk)), None)
+    if marked is None:
+        return f"{COLOUR_MARKS}, so a passage of one reads like the guideline itself"
+    return f"the passages mark each change against {stored_against(marked.metadata)}: {MARKS_MEANING}"
+
+
+def _marked(chunk) -> bool:
+    from agent.common.change_marks import stored_marks
+
+    return stored_marks(getattr(chunk, "metadata", None)) is not None
+
+
+def _document_id(chunk) -> str | None:
+    from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
+
+    found = (getattr(chunk, "metadata", None) or {}).get(DOCUMENT_ID_FIELD)
+    return str(found) if found else None
 
 
 def _title(chunk) -> str:

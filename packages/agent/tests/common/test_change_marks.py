@@ -69,8 +69,11 @@ def test_a_marked_change_list_says_what_its_marks_mean_and_how_to_read_only_them
     assert "Changes against Ausgabe April 2019 are marked" in printed
     assert 'call-operation {"name":"passage-read","input":{"document":"doc-9","changes":true}}' in printed
     assert "not marked where it binds" not in printed
+    assert "a change list against Ausgabe April 2019, not law" in printed
+    assert "marks are not in this text" not in printed
 
 
-def test_a_change_list_read_without_marks_claims_none():
+def test_a_change_list_read_without_marks_says_its_marks_are_not_in_the_text():
     printed = "\n".join(printed_passages([_hit(body="Gebäude, wobei Wechselwirkungen zählen.")]))
-    assert "are marked" not in printed and "changes" not in printed
+    assert "marks are not in this text" in printed
+    assert "are marked:" not in printed and '"changes":true' not in printed

@@ -11,6 +11,9 @@ EDITORIAL = "editorial"
 _BRACKETS = {CONTENT: ("[+", "+]"), EDITORIAL: ("[~", "~]")}
 MARKERS_RE = re.compile(r"\[[+~]|[+~]\]")
 EARLIER_EDITION = "the edition before"
+MARKS_MEANING = (
+    "[+…+] in content, [~…~] editorial; text outside the marks is unchanged, and text deleted since does not show"
+)
 
 
 @dataclass(frozen=True)
@@ -71,7 +74,4 @@ def _sides(mark: ChangeMark, start: int, removed: int) -> tuple[tuple[int, int],
 
 
 def marks_note(against: str) -> str:
-    return (
-        f"Changes against {against} are marked: [+…+] in content, [~…~] editorial. "
-        "Text outside the marks is unchanged; text deleted since does not show."
-    )
+    return f"Changes against {against} are marked: {MARKS_MEANING}."

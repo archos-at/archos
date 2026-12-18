@@ -424,7 +424,7 @@ and so does a table of a change list, whose cells keep no colour. Nothing is
 struck through in these PDFs, so deleted text is not in the passages. The cut
 text is the same with or without the colours, so `CUT_VERSION` stays: a change
 list read before carries no marks until it is read again (the operator's
-`files_read_again.py` below), and its print says the marks are not in its text.
+`files_read_again.py` below), and until then its print says the marks are not in its text.
 
 `passages::CUT_VERSION` names how passages are cut, and the version a
 document's passages were cut by is kept beside it (`files.document.shown_cut`).
