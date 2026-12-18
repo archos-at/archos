@@ -1436,6 +1436,10 @@
     "de": "Eine zitierte Gebäuderichtlinie gibt nun an, ob ihre Ausgabe am Projektstandort verbindlich ist und aufgrund welcher Verordnung – oder ob das dort geltende Recht eine andere Ausgabe nennt."
   },
   {
+    "en": "A quoted page no longer carries the document's running head and footer, such as „Seite 2 von 3\", in a search or when you read the page.",
+    "de": "Eine zitierte Seite enthält bei der Suche oder beim Lesen nicht mehr die Kopf- und Fußzeile des Dokuments, etwa „Seite 2 von 3“."
+  },
+  {
     "en": "A reference now names the point of the Richtlinie, not just the page: „Pkt. 3.5.2 · S. 7“ instead of „S. 7“. That is how building law is cited, and it is kept after a reload and in shared chats.",
     "de": "Eine Fundstelle nennt jetzt den Punkt der Richtlinie, nicht nur die Seite: „Pkt. 3.5.2 · S. 7“ statt „S. 7“. So wird Baurecht zitiert, und die Fundstelle bleibt nach einem Neuladen und in geteilten Chats erhalten."
   },
@@ -1582,6 +1586,10 @@
   {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
+  },
+  {
+    "en": "A search no longer gives the place of a real passage to the cover, the title page or the last page of an OIB document, or to a page that holds only its running head. Such pages now come after every passage with text.",
+    "de": "Bei der Suche werden Deckblatt, Titelseite oder letzte Seite eines OIB-Dokuments sowie Seiten, die nur eine Kopfzeile enthalten, nicht mehr vor Textpassagen gereiht. Solche Seiten erscheinen jetzt nach allen Textpassagen."
   },
   {
     "en": "A search now suggests a folder of your office only when the folder is about what you asked. A building-law question no longer ends with drawing folders that have nothing to do with it.",
