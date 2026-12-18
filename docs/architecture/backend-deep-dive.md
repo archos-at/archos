@@ -1001,7 +1001,14 @@ a round the run does not get back.
 plus `clause` (the `clause_id` the Punkt chunker verified against the corpus's own
 contents pages) or `page` (`punkt` is accepted as the former name of `clause` for one release). `document` with neither is the **outline**: the
 document's scope passage (Punkt 0, else the first top-level Punkt) followed by a
-`Contents:` list of its depth-1 and depth-2 Punkte with their pages. That is the
+`Contents:` list of its depth-1 and depth-2 Punkte with their pages. A Punkt that
+has no heading of its own, whose stored title is only the first line of its text
+(`4.2 Eine brandabschnittsbildende Wand … ist nicht erforderlich,`), is listed by
+its opening words cut at a word and closed with `…`; it reads so when that line
+ends in a comma or a broken word, holds a verb such as `ist` or `müssen`, runs on
+in lower case, or most of its siblings read so (`outline.py`). The list ends with
+one call to open a Punkt, and the Punkt it names is the first that has sub-Punkte:
+Punkt 1 is mostly a one-line pointer to the Begriffsbestimmungen. That is the
 overview question ("worum geht es in der OIB 2?"), which names no Punkt and no
 page; refusing it sent the model to a search that returns cover pages and then to
 a Punkt number it had guessed. The Gliederung is an index, not evidence — only
@@ -1015,6 +1022,14 @@ edition binding at the project's site is read (`binding_edition.binds_here`, so 
 is read. A document with no Punkte at all — most project uploads — returns its
 opening passages instead: the first chunks in document order, because `page_label` is not always a page number.
 
+A table is cut into parts at ingest, each repeating the caption with „(Teil n von m)" and
+the head rows. A read joins the parts of one table back into one passage when all of them
+are there: the caption without the part, the head once, the rows, and the footnote rows
+(`| (1) Gilt nicht für … |  |  |`) as lines under the table (`read_passage/tables.py`). A
+read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
+which of those captions the document holds and ends with one line naming them and one
+call that opens the first by its caption.
+
 The same lookup one granularity up is a whole Richtlinie, and it is reached
 from the search rather than from here. "Was weißt du über die OIB 2?" names
 four documents (2, 2.1, 2.2, 2.3); ranked passages answer it with the two that
@@ -1025,7 +1040,14 @@ words, overview nouns and edition words around it), asks
 `read_passage.family_overview` for one edition of each part the corpus holds
 (the binding one, else the newest), and renders those parts' Punkt 0 as the
 only hits of ONE grounding block. The trailer gives each part's contents, one
-line on how the other edition differs, and the companion documents once; a
+line on how the other edition differs, and the companion documents once. That
+line compares the Punkte by title, then the sub-Punkte under the Punkte both
+editions keep: new, gone, renamed (same number, other heading) and renumbered
+ones by number and title, and new or gone ones without a heading by number
+(`read_passage/outline_changes.py`). A Punkt 0 that differs in at most two places
+is said in its words (`Punkt 0 adds "wobei gegenseitige Wechselwirkungen zu
+berücksichtigen sind"`); one that differs more ends with the call that reads the
+other edition's Punkt 0; a
 dotted number ("OIB 2.2") narrows it to that part. No ranked hit rides beside
 the overview, and the requery judge never runs on it. One search round, then one round of Punkt opens. Membership is derived from what is indexed
 (`oib_families`), so a deployment without 2.3 is never told it has one, and a

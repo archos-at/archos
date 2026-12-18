@@ -29,6 +29,7 @@ class FamilyMember:
     chunks: tuple[Any, ...]
     entries: tuple[OutlineEntry, ...]
     structural: bool = False
+    subentries: tuple[OutlineEntry, ...] = ()
     binding: bool = False
     file_name: str = ""
     document_id: str | None = None
@@ -120,6 +121,7 @@ async def _read_member(target: PassageTarget, number: str, page_count: int | Non
         chunks=tuple(_scope_chunks(outline.chunks)[:_MAX_FAMILY_SCOPE_CHUNKS]),
         entries=tuple(entry for entry in outline.entries if entry.depth == 1),
         structural=outline.structural,
+        subentries=tuple(entry for entry in outline.entries if entry.depth == 2) if outline.complete else (),
         binding=binds_here(None, target.file_name),
         file_name=target.file_name,
         document_id=target.document_id or _document_id(outline.chunks),

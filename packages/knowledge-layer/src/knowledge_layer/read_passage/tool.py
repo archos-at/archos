@@ -117,6 +117,10 @@ from .suggestions import _read_row_fields  # noqa: F401
 from .suggestions import _store_silent_message  # noqa: F401
 from .suggestions import _suggestion_names  # noqa: F401
 from .suggestions import _unknown_document_message  # noqa: F401
+from .tables import joined_tables
+from .tables import openable_tables
+from .tables import tables_line
+from .tables import tables_named
 from .targets import _document_names  # noqa: F401
 from .targets import _documents_in  # noqa: F401
 from .targets import _matches  # noqa: F401
@@ -286,14 +290,15 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             return await _miss(document, targets, _no_passage_message(document, clause, page), outcome)
 
         subtree = await with_subclauses(targets, document, clause, chunks, query)
-        merged = _passage_result(subtree.chunks, query)
+        merged = _passage_result(joined_tables(subtree.chunks), query)
         _count(outcome, len(merged.chunks), targets)
+        tables = await openable_tables(targets, tables_named(merged.chunks), query)
         formatted = await asyncio.to_thread(
             format_results,
             merged,
             query,
             notice=_target_notices(targets),
-            trailer=subtree.trailer,
+            trailer="\n".join(line for line in (subtree.trailer, tables_line(document, tables)) if line),
             reading_of=_locus_label(document, clause, page),
         )
         logger.info("read_passage: %s returned %d chunk(s)", query, len(merged.chunks))

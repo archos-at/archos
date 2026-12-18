@@ -405,7 +405,9 @@ overlap by whole sentences, up to 128 tokens (96 in a section). A table is cut
 between rows into parts of at most 1,600 characters, every part repeating the
 head rows and the caption with „(Teil n von m)“; a row longer than a part stays
 whole unless it alone passes the token limit. `text-splitter` keeps no unit
-whole and repeats no head, so the rows are packed by `table.rs`.
+whole and repeats no head, so the rows are packed by `table.rs`. A read joins the
+parts again, with the head once and the footnote rows as lines under the table
+(`knowledge_layer/read_passage/tables.py`).
 
 `passages::CUT_VERSION` names how passages are cut, and the version a
 document's passages were cut by is kept beside it (`files.document.shown_cut`).

@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import replace
 from typing import Any
 
 from agent.common.door_calls import PASSAGE_READ
@@ -27,6 +28,14 @@ _NO_CLAUSES_LINE = (
 )
 
 _EXCERPT_CHARS = 120
+
+_MAX_FRAGMENT_CHARS = 100
+
+_SENTENCE_TAILS = (",", ";", ":", ".", "-")
+
+_NUMBERED_RE = re.compile(r"^\d+(?:\.\d+)*$")
+
+_FINITE_VERB_RE = re.compile(r"\b(?:ist|sind|muss|müssen|gilt|gelten|kann|können|darf|dürfen|wird|werden|beträgt)\b")
 
 
 def _outline_filters(target: PassageTarget) -> dict[str, Any]:
@@ -124,6 +133,51 @@ class OutlineEntry:
     depth: int
     excerpt: str = ""
     order: tuple[int, int] = (0, 0)
+    headed: bool = True
+
+    @property
+    def shown(self) -> str:
+        return self.title if self.headed else _fragment(self.title)
+
+    @property
+    def parent(self) -> str:
+        return self.clause_id.rpartition(".")[0]
+
+
+def _fragment(title: str) -> str:
+    text = one_line(title)
+    if text.endswith(".") and len(text) <= _MAX_FRAGMENT_CHARS:
+        return text
+    if text.endswith("-"):
+        text = text.rpartition(" ")[0] or text.rstrip("-")
+    text = text.rstrip(",;: ")
+    if len(text) > _MAX_FRAGMENT_CHARS:
+        text = text[:_MAX_FRAGMENT_CHARS].rpartition(" ")[0]
+    return f"{text} …"
+
+
+def _reads_on(clause_id: str, title: str, content: str) -> bool:
+    title = one_line(title)
+    if not title or not _NUMBERED_RE.match(clause_id):
+        return False
+    if title.endswith(_SENTENCE_TAILS) or _FINITE_VERB_RE.search(title):
+        return True
+    flat = " ".join(content.split())
+    at = flat.find(title)
+    return at >= 0 and flat[at + len(title) :].lstrip()[:1].islower()
+
+
+def _with_sibling_headings(entries: list[OutlineEntry]) -> list[OutlineEntry]:
+    siblings: dict[str, list[OutlineEntry]] = {}
+    for entry in entries:
+        if entry.depth == 2:
+            siblings.setdefault(entry.parent, []).append(entry)
+    unheaded = {
+        parent for parent, group in siblings.items() if sum(not entry.headed for entry in group) * 2 > len(group)
+    }
+    return [
+        replace(entry, headed=False) if entry.depth == 2 and entry.parent in unheaded else entry for entry in entries
+    ]
 
 
 def _excerpt_of(chunk: Any) -> str:
@@ -146,15 +200,20 @@ def _outline_entries(chunks: Sequence[Any]) -> list[OutlineEntry]:
         depth = _clause_depth(chunk)
         if depth not in _OUTLINE_DEPTHS or not clause_id or clause_id in entries:
             continue
+        title = str(metadata.get("clause_title") or "").strip()
         entries[clause_id] = OutlineEntry(
             clause_id=clause_id,
-            title=str(metadata.get("clause_title") or "").strip(),
+            title=title,
             page=str(metadata.get("page_label") or getattr(chunk, "page_number", "") or ""),
             depth=depth,
             excerpt=_excerpt_of(chunk) if depth == 1 else "",
             order=_document_order(chunk),
+            headed=not _reads_on(clause_id, title, str(getattr(chunk, "content", "") or "")),
         )
-    return sorted(entries.values(), key=lambda entry: (_clause_number(entry.clause_id), entry.order, entry.clause_id))
+    ordered = sorted(
+        entries.values(), key=lambda entry: (_clause_number(entry.clause_id), entry.order, entry.clause_id)
+    )
+    return _with_sibling_headings(ordered)
 
 
 def _scope_chunks(chunks: Sequence[Any]) -> list[Any]:
@@ -176,7 +235,7 @@ def _outline_lines(
     lines = []
     for entry in shown:
         indent = "  " if entry.depth == 2 else ""
-        title = f" {entry.title}" if entry.title and not entry.clause_id.endswith(entry.title) else ""
+        title = f" {entry.shown}" if entry.title and not entry.clause_id.endswith(entry.title) else ""
         page = f", p.{entry.page}" if entry.page else ""
         excerpt = f" — {entry.excerpt}" if excerpts and entry.excerpt else ""
         lines.append(quote(one_line(f"{entry.clause_id}{title}{page}{excerpt}")).replace("> ", f"> {indent}", 1))
@@ -186,8 +245,14 @@ def _outline_lines(
     return lines
 
 
+def _worth_reading(entries: Sequence[OutlineEntry]) -> str | None:
+    parents = {entry.parent for entry in entries if entry.depth == 2}
+    opened = [entry.clause_id for entry in entries if entry.clause_id != "0"]
+    return next((clause for clause in opened if clause in parents), opened[0] if opened else None)
+
+
 def contents_note(document: str, entries: Sequence[OutlineEntry]) -> list[str]:
-    clause = next((entry.clause_id for entry in entries if entry.clause_id != "0"), None)
+    clause = _worth_reading(entries)
     if clause is None:
         return [_OUTLINE_NOTE]
     return [_OUTLINE_NOTE, f"One clause: {door_call(PASSAGE_READ, document=document, clause=clause)}"]
@@ -203,9 +268,11 @@ class Outline:
     entries: list[OutlineEntry]
     failures: list[BaseException]
     structural: bool
+    complete: bool = True
 
 
 async def outline_for(targets: list[PassageTarget], query: str) -> Outline:
     fetched = await _fetch_all(targets, _outline_filters, query, _MAX_OUTLINE_CHUNKS)
     chunks = [chunk for chunk in fetched.chunks if _is_outline_chunk(chunk)]
-    return Outline(chunks, _outline_entries(chunks), fetched.failures, fetched.structural)
+    complete = len(fetched.chunks) < _MAX_OUTLINE_CHUNKS and not fetched.failures
+    return Outline(chunks, _outline_entries(chunks), fetched.failures, fetched.structural, complete)
