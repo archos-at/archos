@@ -378,7 +378,7 @@ describe('proposeOperation', () => {
 
   it('names nested inputs in the summary and counts the ones it leaves out', async () => {
     const op = { ...ORG_MEMORY_CREATE, body: z.object({ content: z.string(), tags: z.array(z.string()), meta: z.object({ a: z.string() }), x: z.string(), y: z.string() }) }
-    catalog = [...CATALOG, op]
+    catalog = [op]
     const { summary } = await proposeOperation({
       principal: { session: ASKER, conversationId: 'conv_1' },
       op,

@@ -154,12 +154,12 @@ def test_a_program_asks_for_the_routes_data_as_a_code_run_does(monkeypatch, sent
     envelope = turn_of("anna")
     signed = bff_http.SignedEnvelope(envelope["x-request-context"], envelope["x-request-context-sig"])
 
-    client.ask_as_program("annotation-list", {"params": {"id": "d1"}}, signed, answer_message_id="m_1")
+    client.ask_as_program("annotation-list", {"id": "d1"}, signed, answer_message_id="m_1")
 
     (request,) = sent
     params = json.loads(request.data)["params"]
     assert params["_meta"] == {client.CODE_RUN_META_KEY: True}
-    assert params["name"] == client.CALL_OPERATION and params["arguments"]["input"]["params"] == {"id": "d1"}
+    assert params["name"] == client.CALL_OPERATION and params["arguments"]["input"]["id"] == "d1"
 
 
 async def test_each_call_names_the_answer_its_turn_writes(monkeypatch, sent) -> None:

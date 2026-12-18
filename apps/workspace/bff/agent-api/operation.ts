@@ -45,6 +45,7 @@ export interface AgentOperation {
   readonly query?: z.ZodObject
   readonly body?: z.ZodType
   readonly agentBody?: z.ZodType
+  readonly unshownFields?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
   readonly binaryResponse?: readonly string[]
   readonly readOnly?: boolean
@@ -66,7 +67,10 @@ export interface AgentOperation {
   readonly generatedContent?: GeneratedContent
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
+  readonly flatNames?: FlatNames
 }
+
+export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
 
 export interface ShelfSelector {
   readonly in: 'query' | 'body' | 'fields'

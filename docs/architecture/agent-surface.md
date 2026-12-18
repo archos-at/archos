@@ -138,8 +138,10 @@ proposal as you: an action, "Delete the document Grundriss EG.pdf"
 Lindengasse"."), never the proposal's id alone. A press on the MCP Apps card is
 not asked about: it is the person's (`mcp-apps.ts`). The client shows it in the person's own chat and calls again with
 the answer in `inputResponses`. A yes runs the call through `runOperation`, the
-path every call takes; a no, a cancel or an unchecked box returns "nothing was
-changed". Either answer is an audit
+path every call takes; a no, a cancel or an unchecked box is a refusal (`isError`,
+`Not allowed: the person did not confirm …, so nothing was changed`, with
+`structuredContent.decision: 'declined'` and the problem code `PERSON_DECLINED`),
+so no client reads it as done. Either answer is an audit
 event `agent.operation.decided`, actor the person, `decisionSource:
 elicitation`, and a tool-call trace with `decision_source: elicitation`.
 
@@ -383,15 +385,9 @@ nothing", or that an operation it did find confused it. An optional `category`
 category and never the words; the tool's own description says so. The name stays,
 because the agent and clients call it by that name.
 
-Three habits borrowed from PostHog's MCP keep an agent from needing a second
-round. A validation refusal quotes the description of the field it names
-(`query.limit: Expected number, received string (Number of results to return per
-page)`), looked up once in `dispatch.ts` through `field-description.ts`. A
-path or query key the operation does not take is refused with the keys it does
-take (`project-list: query.limit is not an input; it takes view, nameContains`):
-zod strips an unknown key and the route never reads it, so before this an agent
-sending `limit` to an unpaged list was answered as though the limit held. A
-schema larger than 4,000 characters (`layered-schema.ts`; the catalog's median is
+A refusal carries what the next call needs ([One flat
+input](#one-flat-input-and-a-refusal-that-prints-the-call)), so a wrong guess costs
+one round. A schema larger than 4,000 characters (`layered-schema.ts`; the catalog's median is
 333, p95 1,040, and only `bim-model-query` and `project-profile-replace` pass
 4,000) comes back from `describe-operation` as an outline: small fields whole,
 each large one reduced to its type, description and field names with the
@@ -485,6 +481,57 @@ Next.js from compressing it, as for `/api/stream`.
 
 Search mode was called `discovery` until October 2026. MCP's own
 "discovery" is `server/discover`, so the old name said something it was not.
+
+### One flat input, and a refusal that prints the call
+
+Every field of an operation stands at the top of `input`, beside the value that
+picks a variant and `shelf`, `ifMatch` and `idempotencyKey`:
+`{ "act": "rename", "id": "…", "displayName": "Site notes" }`. Path, query
+and body are the route's affair. `flat-input.ts` places each field where the
+route reads it (`placeFields`), and `flat-schema.ts` shows the same form in
+`describe-operation` and in a search match. The older
+`{ params, query, body }` names the same call and still works, also mixed with
+flat fields; a body that is a list stays in `body`. An operation whose route has
+one field name in two places gives the second a name of its own in `flatNames`
+(`conversation-message-add`: `messageId` for `body.id`); `flat-fields.spec.ts`
+fails on a pair without one.
+
+The input is checked before anything runs (`faultsOf`, `input-faults.ts`), for a
+backend read as for a route (`backend-input.ts`). A field the operation does not
+take, a field in the wrong place and a field given twice with two values are
+refused, never dropped: a route's zod strips an unknown key, so the caller would
+be answered as though it held. A field the route takes and the door does not show
+is listed in the operation's `unshownFields`.
+
+A refusal says in one line what is wrong and then prints the corrected call:
+
+```
+Not run: document-update act rename has no field "name"; it goes in "displayName".
+Send: call-operation {"name":"document-update","input":{"act":"rename","id":"…","displayName":"Site notes"}}
+```
+
+- The printed call runs as it stands. `call-repair.ts` repairs a name, a place, a
+  value (`"5"` for 5, a near choice), a retired operation name, and prints the
+  result only when the same check accepts it. What it cannot decide it names and
+  prints no call: a missing id comes with the call that gives it
+  (`id-sources.ts`), an unknown field with no near name with the fields there are.
+- No refusal carries a schema; `describe-operation` does. A call longer than
+  6,000 characters, and any call of an operation whose route is `sensitivity:
+  'secret'`, is described and never printed, and a secret's value is never
+  repeated.
+- The first words say what happened (`first-words.ts`): `Not run:` (the input),
+  `Not found:`, `Not saved:` (a newer version), `Not allowed:`, `Failed on our
+  side:`. The last says whether anything changed. The full text is the problem's
+  `detail` too, because some clients show only `structuredContent`.
+- A save against an older version says what changed since, by whom and when, and
+  prints the call that saves anyway. `VERSION_GUARDS` (`version-conflict.ts`) names
+  for each such write the read that says so; its spec fails for a write with a
+  version and no row.
+
+`wrong-calls.spec.ts` sends the kinds of wrong guesses measured in real chats and
+runs every printed call through the same check. In the product's own agent,
+`agent/common/merged_routes.py` (`in_slots`) places flat fields for the presenters
+that read a call before it is sent; the model's own call goes to the door as it is.
 
 ## Core workflows
 
@@ -839,7 +886,7 @@ MCP `resource` item (base64 `blob`, media type from its extension, URI
 A file past that is staged under the person's upload home, exactly where an upload link
 puts bytes (`script-run-link.ts`), and comes back as a `resource_link` the file service
 signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
-`body.fields.stagedFileId` files it without sending it again. A file that can be neither
+`fields.stagedFileId` files it without sending it again. A file that can be neither
 (the office's storage is full, the file service is down) is named with the reason and the
 way to get it: file it from the script with `document-upload`, then `document-get`
 `view: download`. A file a look can draw (PDF, Word, Excel, PowerPoint, PNG, JPEG) is
@@ -1014,7 +1061,7 @@ So a skill names the door's operations, never a tool only the in-product agent h
 (`present_draft`, `presence`) is named in a paragraph that
 says "in ARCHOS's own chat" and gives the way for every other client beside it.
 `apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
-names any other tool of the agent. A change to a platform skill's text ships as a
+names any other tool of the agent, or shows an input as `{ params, query, body }`. A change to a platform skill's text ships as a
 migration that replaces the text and writes the revision again, as `apps/workspace/migrations/0345_door_names_in_skills.sql` did.
 
 A client that loads MCP skills gets them natively. The door serves the
@@ -1071,7 +1118,8 @@ records are never cut at the text cap.
 A client shows its model `structuredContent` in place of the text, so a person's client
 gets none ([what every answer looks like](#what-every-answer-looks-like)). A program that needs the route's JSON (our agent's intake, the reply to a
 mark, memory at the start of a turn) asks with `_meta["workspace/code-run"]`, through
-`ask_as_program` (`tools/workspace/client.py`).
+`ask_as_program` (`tools/workspace/client.py`). Our programs send the same flat input as
+every other client.
 
 Our agent is one such client. `note_door_answer` and `replay` (`tools/workspace/door_facts.py`,
 `tools/door_records.py`) put the records in the facts of the tool call
@@ -1201,7 +1249,7 @@ sequenceDiagram
   participant V as Card (iframe, ui://workspace/proposal-card)
   participant D as /api/mcp
   participant R as Proposal routes
-  M->>H: call proposal-get {params:{id}}
+  M->>H: call proposal-get {id}
   H->>D: tools/call proposal-get
   D->>R: GET /api/proposals/[id] as the person
   D-->>H: text + structuredContent {proposal}
@@ -1353,7 +1401,7 @@ has the same route, it is the third (`personal`), and a variant without one
 refuses `shelf: personal` naming the shelves it has. Every operation that targets
 a shelf takes that one word, `shelf`, with the same three values (a project id
 from `project-list`, `office_shelf`, `personal`): the routes with a selector in
-their own input (`query.scope` and `projectId`, `body.fields`, a search's query)
+their own input (`scope` and `projectId`, an upload's `fields`, a search's query)
 declare `shelfSelector` (`operation.ts`: where the selector sits and whether it is
 required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
 (`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
@@ -1465,8 +1513,8 @@ One convention for the version a write was made against. A route that reads the
 `If-Match` header (the project profile's PUT) flags its operation `ifMatchHeader`,
 and only that operation's input takes a top-level `ifMatch`, sent as the header. A
 route that takes the version in its body (a document version's content, approve,
-reject and request-changes) declares `ifMatch` in its body schema, and the agent
-sends it there. A top-level `ifMatch` on any other operation is refused, never
+reject and request-changes) declares `ifMatch` in its body schema; the agent
+sends both at the top of `input`. An `ifMatch` on any other operation is refused, never
 dropped: a version check nobody makes is a lost update. A proposal keeps it, so
 accepting later still refuses to overwrite a newer version.
 
@@ -1546,7 +1594,7 @@ door sends the number beside the tool's arguments (`askedExcerpts`, `backend-ope
 in place of the tools', never in a line that starts with `> `. Nothing is withheld: every hit keeps its number, place
 and record, and a hit listed by place is read with `passage-read`. Either service may deploy first: an older backend
 ignores the number, an older door prints every text. Input that does
-not fit an operation comes back with the reason and, when it is short, the input schema itself.
+not fit an operation comes back with the reason and the corrected call ([above](#one-flat-input-and-a-refusal-that-prints-the-call)).
 
 **In.** An operation says `bodyEncoding`:
 
@@ -1565,7 +1613,7 @@ size). The route's own parsing stays the gate, so name the real form fields in `
 many megabytes as base64. `document-upload` `as: link` takes `{ name, size, mimeType? }`, runs the
 type, size and quota admission of an upload, and answers `put` (`PUT`, a URL, the `Content-Type`
 to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-upload` `as: file`
-with `body.fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
+with `fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
 whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
 the staged file id, the exact size and the media type, valid fifteen minutes
 (`bff/documents/upload-links.ts`). It is signed with a key of its own, an HMAC of the internal
@@ -1838,8 +1886,8 @@ knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search)
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by
 id, narrowed by `territoryId` or `q`. `view: edition-as-of` refuses a work it does not read with the closest ids
-(`time/closest-ids.ts`) and that call, ready to copy, and its schema says it is asked one way only; a refusal names the field
-(`query.asOf`), never an empty path (`edition-as-of-door.spec.ts`).
+(`time/closest-ids.ts`) and that call, ready to copy in the flat form (`callText`, `call-text.ts`), and its schema says it is
+asked one way only; a refusal names the flat field (`asOf`), never an empty path (`edition-as-of-door.spec.ts`).
 The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
 hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
 base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.

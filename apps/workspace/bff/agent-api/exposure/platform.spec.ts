@@ -214,7 +214,7 @@ describe('the platform door, through the real MCP server', () => {
       const described = await rpc('tools/call', { name: 'describe-operation', arguments: { name } })
       const called = await rpc('tools/call', { name: 'call-operation', arguments: { name, input: {} } })
       const direct = await rpc('tools/call', { name, arguments: {} })
-      for (const text of [described, called]) expect(text, name).toContain(`Unknown operation`)
+      for (const text of [described, called]) expect(text, name).toContain(`no operation is called`)
       expect(direct, name).toContain(`Tool ${name} not found`)
       for (const text of [described, called, direct]) expect(mentionsTenantContent(text.replaceAll(name, '')), name).toEqual([])
     }
@@ -228,7 +228,7 @@ describe('the platform door, through the real MCP server', () => {
       name: 'call-operation',
       arguments: { name: 'platform-answer-feedback-get', input: { query: { verdict: 'down' } } },
     })
-    expect(called).not.toContain('Unknown operation')
+    expect(called).not.toContain('no operation is called')
     expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name)).toEqual(['platform-answer-feedback-get'])
   })
 })

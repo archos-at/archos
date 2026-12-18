@@ -53,7 +53,7 @@ export async function conversationAudienceOf(principal: AgentPrincipal): Promise
 export const READ_REFUSALS = {
   shared:
     'This conversation is shared, and that read answers with what the person may see, not with what everyone in ' +
-    'the conversation may: in a shared conversation ' + PRODUCT_NAME + ' reads only a document or a project\'s facts, of a project ' +
+    'the conversation may: in a shared conversation you read only a document or a project\'s facts, of a project ' +
     'every reader may open. Tell the person to open it themselves, or to ask in a conversation that is theirs alone.',
   outsideReach:
     'That belongs to a project outside what this conversation may read from: the projects the person may chat in ' +

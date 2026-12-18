@@ -11,6 +11,8 @@ from typing import Any
 from fixture_bff import ROOT
 from fixture_bff import _fold
 
+from agent.common.merged_routes import SLOTS
+
 FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "workspace"
 VOCABULARY = ROOT / "apps" / "workspace" / "bff" / "text" / "operation-search-vocabulary.json"
 
@@ -195,6 +197,15 @@ def _failure(message: str) -> dict[str, Any]:
     return {"isError": True, "content": [{"type": "text", "text": message}]}
 
 
+def _flat(call_input: Any) -> dict[str, Any]:
+    given = call_input if isinstance(call_input, dict) else {}
+    slots = {name: given[name] for name in SLOTS if isinstance(given.get(name), dict)}
+    flat = {name: value for name, value in given.items() if name not in slots}
+    for fields in slots.values():
+        flat.update(fields)
+    return flat
+
+
 def _missing(schema: dict[str, Any], value: Any, where: str) -> list[str]:
     if not isinstance(schema, dict) or schema.get("type") != "object":
         return []
@@ -313,9 +324,7 @@ class FixtureWorkspace:
         data = (self.office.get("reads") or {}).get(route)
         if data is None:
             return _failure(f"{op['name']} failed on the server. Try again; if it persists, report it.")
-        params = call_input.get("params") or {}
-        query = call_input.get("query") or {}
-        key = params.get("id") or query.get("projectId")
+        key = call_input.get("id") or call_input.get("projectId")
         if isinstance(data, dict) and key is not None and key in data:
             return _success(data[key])
         if isinstance(data, dict) and any(_is_project_id(k, self.office) for k in data):
@@ -332,9 +341,10 @@ class FixtureWorkspace:
             )
         facts = [
             f"{key}: {value}"
-            for part in ("body", "query", "params")
-            for key, value in (call_input.get(part) or {}).items()
-            if isinstance(value, str | int | float | bool) and str(value).strip()
+            for key, value in call_input.items()
+            if key not in {op.get("discriminator"), "shelf", "idempotencyKey"}
+            and isinstance(value, str | int | float | bool)
+            and str(value).strip()
         ][:4]
         summary = op["summary"].rstrip(".") + (f" ({', '.join(facts)})" if facts else "")
         seed = json.dumps([conversation, op["name"], call_input], sort_keys=True, ensure_ascii=False)
@@ -358,7 +368,7 @@ class FixtureWorkspace:
         op = self.by_name.get(name)
         if op is None:
             return self._unknown(name)
-        call_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
+        call_input = _flat(arguments.get("input"))
         if "variants" not in op:
             if op["readOnly"]:
                 return self._read(op, call_input, op["name"])
@@ -367,16 +377,18 @@ class FixtureWorkspace:
         if variant is None:
             return _failure(_value_refusal(op))
         routes = variant["routes"]
-        shelf = call_input.get("shelf") or (call_input.get("params") or {}).get("id")
+        shelf = call_input.get("shelf") or call_input.get("id")
         if "any" not in routes and not shelf:
             return _failure(f"{op['name']} {SHELF_REFUSAL}.")
         route = routes.get("any") or routes.get(SHELF_ROUTE.get(shelf, "project"))
         if route is None:
             return _failure(f"{op['name']} has no {shelf} shelf.")
         if variant["readOnly"]:
-            on_project = {**call_input, "params": {**(call_input.get("params") or {}), "id": shelf}}
+            on_project = {**call_input, "id": shelf}
             return self._read(op, on_project if route == routes.get("project") else call_input, route)
-        return self._propose({**variant, "name": op["name"]}, call_input, conversation)
+        return self._propose(
+            {**variant, "name": op["name"], "discriminator": op["discriminator"]}, call_input, conversation
+        )
 
     def handle(self, body: dict[str, Any], conversation: str | None) -> dict[str, Any]:
         params = body.get("params") if isinstance(body.get("params"), dict) else {}

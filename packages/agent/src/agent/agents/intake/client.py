@@ -162,29 +162,29 @@ async def call_intake(op: IntakeOp, payload: dict[str, Any]) -> IntakeReply:
     return await _send(op, observed, lambda envelope: post_intake(payload, envelope))
 
 
-def _reading_send(operation: str, extra: dict[str, Any]) -> Callable[[SignedEnvelope], dict[str, Any]]:
+def _reading_send(operation: str, fields: dict[str, Any]) -> Callable[[SignedEnvelope], dict[str, Any]]:
     def send(envelope: SignedEnvelope) -> dict[str, Any]:
         project_id = project_context.get_project_id_from_context()
         if not project_id:
             raise IntakeRequestError("this reading is not in a project", status=422, reason=NO_PROJECT)
-        return operation_body(operation, {"params": {"id": project_id}, **extra}, envelope)
+        return operation_body(operation, {"id": project_id, **fields}, envelope)
 
     return send
 
 
 async def call_needs(job_id: str) -> IntakeReply:
     observed = {"op": "needs", "job_id": job_id}
-    send = _reading_send(NEEDS_OPERATION, {"query": {"jobId": job_id}})
+    send = _reading_send(NEEDS_OPERATION, {"jobId": job_id})
     return await _send("needs", observed, send)
 
 
 async def call_record(job_id: str, values: list[dict[str, Any]]) -> IntakeReply:
     body = {"jobId": job_id, "values": values[:MAX_RECORD_VALUES]}
     observed = {"op": "record", "job_id": job_id, "values": len(body["values"])}
-    return await _send("record", observed, _reading_send(RECORD_OPERATION, {"body": body}))
+    return await _send("record", observed, _reading_send(RECORD_OPERATION, body))
 
 
 async def call_withdraw(job_id: str, keys: list[str]) -> IntakeReply:
     body = {"jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
     observed = {"op": "withdraw", "job_id": job_id, "keys": len(body["keys"])}
-    return await _send("withdraw", observed, _reading_send(WITHDRAW_OPERATION, {"body": body}))
+    return await _send("withdraw", observed, _reading_send(WITHDRAW_OPERATION, body))

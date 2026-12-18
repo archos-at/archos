@@ -33,7 +33,7 @@ const MEMORY_GET = MERGED_ROUTES['memory-get']
 const MEMORY_CHANGE = MERGED_ROUTES['memory-change']
 const PERSONAL_MEMORY_CHANGE = MERGED_ROUTES['personal-memory-change']
 
-const RESOURCE = '`params.resourceType` and `params.resourceId` name a conversation, document or issue'
+const RESOURCE = '`resourceType` and `resourceId` name a conversation, document or issue'
 
 export const proposalGet = mergeOperations({
   name: 'proposal-get',
@@ -43,7 +43,7 @@ export const proposalGet = mergeOperations({
     'Proposals are changes the agent suggested (file operations, notes, profile changes) that wait for the ' +
     'person on their card. `view`: `list` the open ones with the documents they name, newest first, by `projectId` ' +
     '(from project-list) or `shelf`, optionally one `kind`, paged by `nextCursor`; `one` (the default) one proposal ' +
-    '(`params.id` from the list or the answer’s card) with `canDecide`, whether the person may apply or dismiss it. ' +
+    '(`id` from the list or the answer’s card) with `canDecide`, whether the person may apply or dismiss it. ' +
     'Decide one with proposal-change.',
   discriminator: 'view',
   defaultValue: 'one',
@@ -58,7 +58,7 @@ export const proposalChange = mergeOperations({
   domain: 'collaboration',
   summary: 'Decide a proposed change as the person: apply or dismiss it, or undo a change the agent made',
   description:
-    'Changes that wait on a person’s yes: what the agent suggests, and what it did (`params.id` where one exists). ' +
+    'Changes that wait on a person’s yes: what the agent suggests, and what it did (`id` where one exists). ' +
     'Each `act` says in its own description what it does and who may run it; every one needs the right its change ' +
     'requires, and a proposal decided already is 409. Read proposals with proposal-get.',
   discriminator: 'act',
@@ -76,12 +76,12 @@ export const peopleList = mergeOperations({
   summary: 'List people: project members, who has access or is assigned, who can be invited, assigned, mentioned or asked to review, the office’s members and roles',
   description:
     'Who is where, with the user ids the next call takes. `of`: `project-members` the people holding a project role ' +
-    '(`params.id`, a project id; `query.scope: organization` lists everyone); `folder-access` who may open a project ' +
-    'folder (`params.folderId` from folder-list); `shares` who has access to a resource and with which role, ' +
+    '(`id`, a project id; `scope: organization` lists everyone); `folder-access` who may open a project ' +
+    'folder (`folderId` from folder-list); `shares` who has access to a resource and with which role, ' +
     '`share-candidates` whom its owner could invite; `assignees` who it is assigned to, `assignee-candidates` whom it ' +
     `could be (${RESOURCE}); \`mention-candidates\` whom a message in a conversation may mention (\`targetId\`, never ` +
     'a typed name); `organization` every member of the office (admins only); `roles` the office’s roles and their ' +
-    'slugs; `reviewers` the colleagues who can be asked to review a document (`params.id`, a document id); ' +
+    'slugs; `reviewers` the colleagues who can be asked to review a document (`id`, a document id); ' +
     '`review-guests` the guest links of people outside the office on a drawing’s review. Assign with ' +
     'assignment-change; change who has access with access-change.',
   discriminator: 'of',
@@ -155,7 +155,7 @@ export const memoryGet = mergeOperations({
   summary: 'List memory notes of a project, of the person, or of the organization',
   description:
     'What the agent keeps, pinned first then newest, with item ids and `topics` counts, paged by ' +
-    '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`params.id`, a project id), ' +
+    '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`id`, a project id), ' +
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
     'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
@@ -174,11 +174,11 @@ export const memoryChange = mergeOperations({
   description:
     'Writes what the agent keeps. `act`: `create` remembers one note, its `scope` ' +
     '(`project`, `personal`, `organization`) deciding who reads it; a personal note that says what one already says ' +
-    'returns that one, and content holding a secret is refused. Project memory (`params.id`, a project id; ' +
-    '`params.itemId` from memory-get): `project-update` edits an item or sets its status (`dismissed`, ' +
+    'returns that one, and content holding a secret is refused. Project memory (`id`, a project id; ' +
+    '`itemId` from memory-get): `project-update` edits an item or sets its status (`dismissed`, ' +
     '`superseded`) rather than deleting it, `project-delete` deletes one for good, `project-topic-rename` renames or ' +
     'merges a topic; `extract-experience` reads a closing project’s documents once into suggestions a person ' +
-    'confirms (a paid model call). Organization memory, a convention for every project (`params.itemId` from ' +
+    'confirms (a paid model call). Organization memory, a convention for every project (`itemId` from ' +
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
     'with personal-memory-change.',
   discriminator: 'act',
@@ -198,7 +198,7 @@ export const personalMemoryChange = mergeOperations({
   domain: 'collaboration',
   summary: 'Edit, forget or delete the person’s own memory notes and topics, or clear them all',
   description:
-    'The notes about the person themself, which only they read (`params.itemId` from memory-get `scope: personal`). ' +
+    'The notes about the person themself, which only they read (`itemId` from memory-get `scope: personal`). ' +
     '`act`: `update` changes a note’s kind, content, pin or topic; `forget` removes the note that says `content`, ' +
     'never one the person wrote or pinned themself; `delete` removes one by id for good; `topic-rename` renames or ' +
     'merges a topic (`to: null` ungroups); `topic-delete` deletes every note on a topic for good; `clear` deletes ' +

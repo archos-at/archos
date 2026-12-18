@@ -38,7 +38,7 @@ const UPLOAD_BATCH_ROUTES = MERGED_ROUTES['document-upload-batch']
 const UPDATE_ROUTES = MERGED_ROUTES['document-update']
 const REINGEST_ROUTES = MERGED_ROUTES['document-reingest']
 
-const DOCUMENT_ID = '`params.id`, a document id from document-list, workspace-search or document-find'
+const DOCUMENT_ID = '`id`, a document id from document-list, workspace-search or document-find'
 
 export const documentList = mergeOperations({
   name: 'document-list',
@@ -49,10 +49,10 @@ export const documentList = mergeOperations({
     '`cursor`). `view`: `documents` (the default) the documents with name, folder, author, state and version, of one ' +
     '`shelf`, narrowed by `folderId`, `q` ' +
     'or `state`; their ids feed document-get, document-read and document-update. `summary` counts them per folder ' +
-    'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`params.id`, a project id): ' +
+    'and reading state, cheaper than paging the list. `sheets` is a project’s sheet index (`id`, a project id): ' +
     'one row per drawing page with the drawing number, revision index, scale and storey its title block states. ' +
     '`uploads` says who brought how many files into a project and when; `upload-batch` what one upload held and what ' +
-    'the screening kept back (`params.id`, the batch id; only its uploader reads it). `quarantine` lists the ' +
+    'the screening kept back (`id`, the batch id; only its uploader reads it). `quarantine` lists the ' +
     'documents upload screening holds back that the person may allow or delete. To find documents by what they say, ' +
     'use workspace-search.',
   discriminator: 'view',
@@ -76,10 +76,10 @@ export const documentGet = mergeOperations({
     `One document (${DOCUMENT_ID}). \`view\`: \`row\` (the default) its name, folder, tags, reading status, version ` +
     'summary and `projectId` (null on the office shelf); `status` how far reading and indexing are: poll it after an ' +
     'upload, and read a `failed` one again with document-reingest; `download` a link to the current file the person ' +
-    'opens, valid for minutes (`query.format: pdf` links the PDF rendition of an office document or a DXF drawing); ' +
+    'opens, valid for minutes (`format: pdf` links the PDF rendition of an office document or a DXF drawing); ' +
     '`preview` a link to an inline preview; `file` the bytes themselves, the current pages as PDF or image, or a ' +
-    'version’s own file (`query.versionId` from document-version-get), up to 5 MiB; `quarantine` why upload screening ' +
-    'holds the document and who may allow it; `run-file` the pages of a file a script-run returned (`params.id`: its ' +
+    'version’s own file (`versionId` from document-version-get), up to 5 MiB; `quarantine` why upload screening ' +
+    'holds the document and who may allow it; `run-file` the pages of a file a script-run returned (`id`: its ' +
     '`stagedFileId`), PDF or image, up to 5 MiB, while its link lives. What a document says: document-read, passage-read or knowledge-search.',
   discriminator: 'view',
   defaultValue: 'row',
@@ -132,7 +132,7 @@ export const documentFind = mergeOperations({
     'with document-revision-change). `similar-passage` finds passages like a given one (`document`, `passage`) in every ' +
     'project the person may read, grouped by project and document. `suggest` completes one workspace-search filter ' +
     'from the values the documents hold; `export` gives the documents a workspace-search question finds as a drawing ' +
-    'register file (`query.format`: csv or xlsx). Search by meaning or content with workspace-search.',
+    'register file (`format`: csv or xlsx). Search by meaning or content with workspace-search.',
   discriminator: 'mode',
   variants: {
     name: route(FIND_ROUTES.name),
@@ -149,15 +149,15 @@ export const documentUpload = mergeOperations({
   domain: 'documents',
   summary: 'Upload a file to a project or the office shelf, attach one to a conversation, add the next revision of a sheet or base knowledge, replace a draft’s file, or file a drawn diagram',
   description:
-    'Stores one file, `body.files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
+    'Stores one file, `files[0]` as { name, mimeType, contentBase64 }, within the size each value states. `as`: ' +
     '`file` (the default) onto one `shelf`, ' +
     'optionally into `folderId` (from folder-list); `conversation` onto one conversation only, outside every shelf ' +
-    '(`body.fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`params.id`, ' +
-    'the older document); `draft` replaces the file of a draft version that is not text (`params.id`, `params.versionId` ' +
-    'from document-version-get, `body.fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
-    '(`params.id`, a project id; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
+    '(`fields.conversationId`); `revision` as the next revision of a sheet, kept under its name (`id`, ' +
+    'the older document); `draft` replaces the file of a draft version that is not text (`id`, `versionId` ' +
+    'from document-version-get, `fields.ifMatch` its `contentHash`; a draft’s text is document-version-change `act: edit`); `diagram` files an SVG diagram with its mermaid or excalidraw source into a project ' +
+    '(`id`, a project id; a JSON body, no file); `base-knowledge` a standard, commentary or directive into the ' +
     'office’s base knowledge, read once a person confirms it; `edition` a newer edition of a base-knowledge entry ' +
-    '(`params.entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
+    '(`entryId`). An outside agent with the file on its own disk asks for an upload link instead of sending base64, ' +
     'PUTs the bytes to it, then files them with `as: file` and the `stagedFileId` it answered. Follow a stored file’s reading with ' +
     'document-get `view: status`; announce an upload of many files with document-upload-batch.',
   discriminator: 'as',
@@ -182,7 +182,7 @@ export const documentUploadBatch = mergeOperations({
     'A batch groups the files of one upload, so the server knows when all of them are read and keeps the upload ' +
     'history. `act`: `open` before the first file, with a fresh UUID `id`, the `scope` (project, office_shelf or ' +
     'session), `projectId` for a project and `expectedCount`; send that id as `uploadBatchId` with each ' +
-    'document-upload; `seal` after the last file (`params.id`, the same UUID), counting the files that wrote no ' +
+    'document-upload; `seal` after the last file (`id`, the same UUID), counting the files that wrote no ' +
     'row. Only the uploader seals it or reads it back (document-list `view: upload-batch`).',
   discriminator: 'act',
   variants: {
@@ -203,9 +203,9 @@ export const documentUpdate = mergeOperations({
     '(`folderId` from folder-list, null for the shelf’s root); `tags` replaces its tags from the fixed vocabulary; ' +
     '`archive` takes it out of the working set, file and versions kept, and `unarchive` brings it back; `bin` deletes ' +
     'it restorably into its shelf’s bin and `restore` brings it back; `delete-permanently` erases it with its versions ' +
-    'and cannot be undone; `request-allow` asks the reviewers to let a held upload through. On a project (`params.id`, ' +
+    'and cannot be undone; `request-allow` asks the reviewers to let a held upload through. On a project (`id`, ' +
     'a project id): `role` declares which document is the building permit, the site plan and so on (`documentId`, ' +
-    '`role`), `role-clear` removes one binding (`params.bindingId` from project-get `view: document-roles`), `cleanup` ' +
+    '`role`), `role-clear` removes one binding (`bindingId` from project-get `view: document-roles`), `cleanup` ' +
     'bins the documents the person chose from project-check `check: cleanup`. Read it again with document-reingest; ' +
     'many documents at once with file-run-start.',
   discriminator: 'act',
@@ -231,7 +231,7 @@ export const documentReingest = mergeOperations({
   summary: 'Read a document again or stop its reading',
   description:
     'Reading (ingestion) turns a file into the text, facts and passages answers draw on. `act`: `reingest` (the ' +
-    'default) queues one document again, after a failed read (`params.id`, a document id); `cancel` stops one still ' +
+    'default) queues one document again, after a failed read (`id`, a document id); `cancel` stops one still ' +
     'queued or being read, the file kept. Each answers at once; follow a document with document-get `view: status`.',
   discriminator: 'act',
   defaultValue: 'reingest',

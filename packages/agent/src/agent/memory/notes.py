@@ -110,7 +110,7 @@ def insert_memory_item(
         return None
     body = project_note_body(kind=kind, content=content, confidence=confidence, **fields)
     try:
-        answer = _call(envelope, MEMORY_NOTE, {"body": {"scope": "project", "projectId": project_id, **body}})
+        answer = _call(envelope, MEMORY_NOTE, {"scope": "project", "projectId": project_id, **body})
     except NoteRefused as refused:
         if refused.status == 404:
             return None
@@ -144,7 +144,7 @@ def insert_personal_memory_item(
     }
     if kept_topic := memory_topic(topic):
         body["topic"] = kept_topic
-    answer = _call(envelope, MEMORY_NOTE, {"body": {"scope": "personal", **body}})
+    answer = _call(envelope, MEMORY_NOTE, {"scope": "personal", **body})
     written = personal_write_of(answer)
     if written is None:
         raise NoteRefused("the personal-memory operation answered without an item id", status=None, code=None)
@@ -177,7 +177,7 @@ def forget_of(answer: Mapping[str, Any]) -> PersonalMemoryForget | None:
 
 
 def forget_personal_memory_item(*, envelope: SignedEnvelope, content: str) -> PersonalMemoryForget:
-    answer = _call(envelope, FORGET_PERSONAL_NOTE, {"body": {"content": content.strip()[:MAX_CONTENT_CHARS]}})
+    answer = _call(envelope, FORGET_PERSONAL_NOTE, {"content": content.strip()[:MAX_CONTENT_CHARS]})
     forgot = forget_of(answer)
     if forgot is None:
         raise NoteRefused("the forget operation answered neither a note nor a reason", status=None, code=None)
