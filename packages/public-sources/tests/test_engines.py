@@ -6,6 +6,7 @@ from public_sources.engines.akn import Akn
 from public_sources.engines.html_statute import HtmlStatute
 from public_sources.engines.html_statute import anchor_for
 from public_sources.engines.ris_xml import RisXml
+from public_sources.source import get_source
 from public_sources_testing import HTML_PAGE
 from public_sources_testing import SOURCES_DIR
 
@@ -95,6 +96,33 @@ def test_ris_xml_reads_the_document_inside_content_without_the_screen_reader_twi
     document = RisXml({"content_selector": "#content", "drop_selectors": [".sr-only"]}).document(page)
     text = document.passages[0].text
     assert "Art. 3" in text and "Litera a" not in text and "Zum Inhalt" not in text and "Impressum" not in text
+
+
+_VERSION_PAGE = (
+    "<html><head><title>RIS - Bautechnikverordnung - Landesrecht konsolidiert Vorarlberg</title></head><body>"
+    '<div class="paperw">'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Inkrafttretensdatum</h1><p>01.01.2022</p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Text</h1>'
+    '<h2 class="UeberschrPara"><span class="Normal">§ 4*)</span><br/>OIB-Richtlinie 1</h2>'
+    '<div class="Abs"><span class="Absatzzahl">(1)</span><span class="sr-only">Absatz eins,</span>'
+    "<span>Den in <a href='#p3'>§ 3</a> festgelegten Anforderungen wird entsprochen.</span></div>"
+    '<p class="SatznachNovao">*) Fassung <a href="#a">LGBl.Nr. 93/2016</a>, <a href="#b">67/2021</a></p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Im RIS seit</h1><p>24.11.2021</p></div>'
+    '<div class="contentBlock"><h1 class="Titel AlignJustify">Dokumentnummer</h1><p>LVB40041874</p></div>'
+    "</div></body></html>"
+)
+
+
+def test_ris_xml_reads_only_the_text_block_of_a_version_page_with_its_links_inline():
+    engine = RisXml(get_source("at-ris").engine_config())
+    _title, text = engine.text(_VERSION_PAGE)
+    assert text.splitlines() == [
+        "§ 4*)",
+        "OIB-Richtlinie 1",
+        "(1)",
+        "Den in § 3 festgelegten Anforderungen wird entsprochen.",
+        "*) Fassung LGBl.Nr. 93/2016, 67/2021",
+    ]
 
 
 def test_akn_eids_are_the_anchors_at_any_unit_the_record_names():

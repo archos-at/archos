@@ -396,6 +396,35 @@ async def _versions(search: Search, address: Address, trace: LookupTrace, day: s
     return versions_on(hits, day, trace, search.law, address), len(hits)
 
 
+async def picked_versions(
+    search: Search, picked: list[tuple[Candidate, str, str]], address: Address
+) -> dict[tuple[str, str], str]:
+    law = search.law
+    if not (law.lookup.search and _takes_provision(law)):
+        return {}
+    named = {number.lower() for number in address.sections}
+    asked = [each for each in picked if _undated(each[0]) and each[2].lower() not in named]
+    found = await asyncio.gather(*(_version_since(search, *each) for each in asked))
+    return {(candidate.url, number): since for (candidate, _kind, number), since in zip(asked, found) if since}
+
+
+def _undated(candidate: Candidate) -> bool:
+    return candidate.whole_current and not candidate.version_date and bool(candidate.title)
+
+
+async def _version_since(search: Search, candidate: Candidate, kind: str, number: str) -> str:
+    law, day = search.law, today()
+    plan = {"collection": candidate.collection, "terms": "", "title": candidate.title, "territory": candidate.territory}
+    args = _search_args(law, plan, day.isoformat(), page_size=VERSIONS_PAGE_SIZE)
+    args.update(provision=number, provision_kind=kind)
+    for hit in await _hits(search, args):
+        stated = hit.metadata.get(law.engine.provision_field, "") if law.engine.provision_field else ""
+        held = section_in(stated, law.grammar)[1].lower() == number.lower()
+        if held and fold(hit.title) == fold(candidate.title) and in_force_on(hit.metadata, day, law.engine):
+            return hit.metadata.get(law.engine.in_force_from, "") if law.engine.in_force_from else ""
+    return ""
+
+
 def _provision_number(candidate: Candidate, law: LawSource) -> str:
     return section_in(candidate.provision, law.grammar)[1].lower()
 

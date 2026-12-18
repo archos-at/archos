@@ -49,6 +49,11 @@ DATED_FIRST = {
     "federal-act": _versions_of("ArbeitnehmerInnenschutzgesetz", land="", section="19"),
 }
 
+PICKED_VERSIONS = {
+    "law-picker": _versions_of("Bauordnung für Wien", section="75")[:1],
+    "land-in-question": _versions_of("Bauordnung 2022, Tiroler", land="Tirol", section="8")[:1],
+}
+
 ADDED_LINES = {
     "range-with-gap": ['[Not printed: § 65, because the text of "Bauordnung für Wien" that was read has no § 65.]'],
     "long-range": [
@@ -172,7 +177,8 @@ async def test_the_lookup_sends_and_returns_what_the_ris_tool_did(case, runner):
         assert "version of" not in _GOLDEN[case.id]["output"]
         return
     requested, output = _expected(case.id, runner, _GOLDEN[case.id]["requested"], _GOLDEN[case.id]["output"])
-    assert sorted(result.requested[len(departed) :]) == sorted(requested)
+    picked = PICKED_VERSIONS.get(case.id, []) if runner != "ris_lookup" else []
+    assert sorted(result.requested[len(departed) :]) == sorted([*requested, *picked])
     assert (_without_added(case.id, result.output) if runner != "ris_lookup" else result.output) == output
 
 

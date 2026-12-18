@@ -43,11 +43,23 @@ IN_FORCE_TODAY = "in force today"
 
 
 def build_passages(
-    selections: list[Selection], address: Address, law: LawSource, day: date | None = None
+    selections: list[Selection],
+    address: Address,
+    law: LawSource,
+    day: date | None = None,
+    dates: dict[tuple[str, str], str] | None = None,
 ) -> list[Passage]:
     limit = passage_limit(address, sum(len(selection.picks) for selection in selections))
-    on = day or today()
-    return [passage for selection in selections for passage in _passages_for(selection, address, limit, law, on)]
+    on, dated = day or today(), dates or {}
+    return [passage for selection in selections for passage in _passages_for(selection, address, limit, law, on, dated)]
+
+
+def picked_sections(selections: list[Selection]) -> list[tuple[Candidate, str, str]]:
+    return [
+        (selection.fetched.candidate, section.kind, section.number)
+        for selection in selections
+        for section, _subsection in selection.picks
+    ]
 
 
 def in_force_state(candidate: Candidate, day: date) -> str:
@@ -59,7 +71,9 @@ def in_force_state(candidate: Candidate, day: date) -> str:
     return IN_FORCE_TODAY if since is not None or candidate.whole_current else ""
 
 
-def _passages_for(selection: Selection, address: Address, limit: int, law: LawSource, day: date) -> list[Passage]:
+def _passages_for(
+    selection: Selection, address: Address, limit: int, law: LawSource, day: date, dates: dict[tuple[str, str], str]
+) -> list[Passage]:
     candidate = selection.fetched.candidate
     document = selection.fetched.document
     title = document_title(candidate, document, law)
@@ -69,17 +83,18 @@ def _passages_for(selection: Selection, address: Address, limit: int, law: LawSo
     for rank, (section, subsection) in enumerate(selection.picks):
         body, resolved = subsection_body(section, subsection, law.grammar)
         label = f"{section.label} {law.grammar.subsection_label} {resolved}" if resolved else section.label
+        version_date = dates.get((candidate.url, section.number)) or candidate.version_date
         out.append(
             Passage(
                 title=title,
                 url=document.url,
                 collection=collection,
                 clause_label=label,
-                citation=citation_for(title, label, candidate.version_date, law),
+                citation=citation_for(title, label, version_date, law),
                 body=cut_on_subsection(body, limit),
                 score=score_for(rank, address.has_section),
                 status_note=status_note,
-                version_date=candidate.version_date,
+                version_date=version_date,
                 number=section.number,
                 in_force=in_force_state(candidate, day),
             )

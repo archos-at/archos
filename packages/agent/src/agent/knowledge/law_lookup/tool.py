@@ -21,6 +21,7 @@ from agent.knowledge.law_lookup.asked import unfound_lines
 from agent.knowledge.law_lookup.cache import ttl_seconds
 from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
+from agent.knowledge.law_lookup.candidates import picked_versions
 from agent.knowledge.law_lookup.candidates import territory_example
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
@@ -31,6 +32,7 @@ from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
 from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
+from agent.knowledge.law_lookup.passages import picked_sections
 from agent.knowledge.law_lookup.picker import make_picker
 from agent.knowledge.law_lookup.planner import make_planner
 from agent.knowledge.law_lookup.render import format_edition_answer
@@ -213,7 +215,8 @@ class _Lookup:
         reads = reads_for(trace.candidates, address)
         documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl, reads)
         selections = await select_passages(bound.picker, question, address, documents, trace, law, reads)
-        passages = build_passages(selections, address, law, now)
+        dates = await picked_versions(bound.search, picked_sections(selections), address)
+        passages = build_passages(selections, address, law, now, dates)
         ingested = await ingest_documents(
             documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
         )
