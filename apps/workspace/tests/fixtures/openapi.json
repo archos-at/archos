@@ -44088,6 +44088,17 @@
                                 }
                               ]
                             },
+                            "scopeTerms": {
+                              "default": [],
+                              "description": "Words people use for its buildings (\"Hochhaus\"), each in a citation quote (case, umlauts aside): a question using one names it.",
+                              "maxItems": 8,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              }
+                            },
                             "citations": {
                               "default": [],
                               "maxItems": 10,

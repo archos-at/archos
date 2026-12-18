@@ -78,6 +78,7 @@ interface EditionRow extends Record<string, unknown> {
   text_language: string | null
   text_status: string | null
   applies_when: unknown
+  scope_terms: string[] | null
   checked_at: string | Date | null
   check_result: string | null
 }
@@ -163,7 +164,7 @@ async function editionsOf(organizationId: string, workIds: readonly string[]): P
       (SELECT m.text_status
          FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
          WHERE mr.organization_id IS NULL AND m.edition_id = r.id ORDER BY mr.id LIMIT 1) AS text_status,
-      e.applies_when,
+      e.applies_when, e.scope_terms,
       c.checked_at, c.result AS check_result
     FROM knowledge_records r JOIN knowledge_edition_revisions e ON e.revision_id = r.head_revision_id
     -- The platform's newest check of a platform edition: what its freshness reads (design §4.6).
@@ -239,6 +240,7 @@ function toEdition(row: EditionRow): GraphEdition {
     sourceUrl: row.source_url,
     text: row.text_language && isTextStatus(row.text_status) ? { language: row.text_language, status: row.text_status } : null,
     appliesWhen: row.applies_when ? (appliesWhenTableSchema.safeParse(row.applies_when).data ?? null) : null,
+    scopeTerms: row.scope_terms ?? [],
     lastCheck: row.checked_at && row.check_result ? { checkedAt: new Date(row.checked_at).toISOString(), result: row.check_result } : null,
   }
 }

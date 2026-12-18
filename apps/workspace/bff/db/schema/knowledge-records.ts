@@ -135,6 +135,7 @@ export const knowledgeEditionRevisions = pgTable('knowledge_edition_revisions', 
   outline: jsonb('outline').$type<unknown[]>().notNull().default([]),
   transition: jsonb('transition').$type<Record<string, unknown> | null>(),
   appliesWhen: jsonb('applies_when').$type<Record<string, unknown> | null>(),
+  scopeTerms: text('scope_terms').array().notNull().default([]),
 })
 
 export const knowledgeManifestationRevisions = pgTable('knowledge_manifestation_revisions', {

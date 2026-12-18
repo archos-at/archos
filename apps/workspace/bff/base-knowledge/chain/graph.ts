@@ -42,6 +42,7 @@ export interface GraphEdition {
   corpusFiles: readonly string[]
   lastCheck?: { checkedAt: string; result: string } | null
   appliesWhen?: AppliesWhenTable | null
+  scopeTerms?: readonly string[]
   sourceUrl?: string | null
   text?: { language: string; status: TextStatus } | null
 }

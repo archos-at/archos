@@ -1177,14 +1177,16 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    at the end of the `top_k` hits (`each_part_kept`, `binding_editions_first`'s
    `room`). A part the building's facts rule out is not in the turn at all (ADR-0178).
    A question that names the part keeps it in place: its designation's number
-   ("2.3") or a word of its title no other text of the turn has in its title
-   ("Fluchtniveau", "Garage", "Betriebsbau"). Last, a binding clause comes just
+   ("2.3"), a word of its title no other text of the turn has in its title
+   ("Fluchtniveau", "Garage", "Betriebsbau"), or one of the edition's
+   `scopeTerms` (`EditionUse.scope_terms`, 0348): what people call its buildings
+   ("Hochhaus"), each quoted in a citation of the record. Last, a binding clause comes just
    before the first note on the same clause (`clause_id`) of a commentary on its
    edition, unless the question names the commentary by the words its name adds
    ("Erläuterungen"). Measured on the binding-rule set with the scopes: rule
    hit@3 from 0.68 to 0.80 and hit@6 from 0.68 to 0.96, notes MRR from 0.70 to
-   0.80. A question naming 2.3 only as "Hochhaus" finds it at rank 11 or 12
-   instead of 2 or 3: no record gives 2.3 that word.
+   0.80. "Fluchtweglänge Hochhaus" finds 2.3 at rank 1 and 2 with its scope
+   word, and at rank 11 and 12 without it.
 
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
    text a chunk that is only a breadcrumb or a heading, and a page of the shared

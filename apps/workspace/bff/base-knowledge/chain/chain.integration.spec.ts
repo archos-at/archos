@@ -212,7 +212,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     ])
   })
 
-  it('reads an edition’s scope and the page its text opens at (0221, ADR-0178)', async () => {
+  it('reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)', async () => {
     const scope = {
       inputs: [{ key: 'uses', type: 'codes' }],
       output: { type: 'boolean' },
@@ -221,7 +221,16 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     }
     await published('AT', 'A scoped guideline', [
       { type: 'work', key: `scoped-${RUN}`, kind: 'guideline', title: 'Scoped guideline', territoryIds: ['AT'], citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
-      { type: 'edition', key: `scoped-${RUN}-2023`, workKey: `scoped-${RUN}`, label: '2023', issuedOn: '2023-05-25', appliesWhen: scope, citations: [{ url: 'https://www.oib.or.at/', note: 'fixture' }] },
+      {
+        type: 'edition',
+        key: `scoped-${RUN}-2023`,
+        workKey: `scoped-${RUN}`,
+        label: '2023',
+        issuedOn: '2023-05-25',
+        appliesWhen: scope,
+        scopeTerms: ['Fabrik'],
+        citations: [{ url: 'https://www.oib.or.at/', quote: 'Brandschutz in einer Fabrik', note: 'fixture' }],
+      },
       {
         type: 'manifestation',
         key: `scoped-${RUN}-text`,
@@ -234,6 +243,7 @@ describe.skipIf(!url)('the Austria pack against Postgres', () => {
     const { graph } = await load.loadGraph(AUSTRIAN, 'AT-9')
     const edition = graph.editions.get(`edition:scoped-${RUN}-2023`)
     expect(edition?.appliesWhen?.output).toEqual({ type: 'boolean' })
+    expect(edition?.scopeTerms).toEqual(['Fabrik'])
     expect(edition?.sourceUrl).toBe(`https://example.test/scoped/${RUN}.pdf`)
   })
 

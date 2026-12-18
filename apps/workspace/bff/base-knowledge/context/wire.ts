@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { useApplicabilitySchema } from '../wire/project-law'
-import { CONNECTING_FACTORS, COVERAGE_LEVELS, EDITION_ROLES, GATE_STATES, SITE_UNKNOWN_REASONS, TEXT_STATUSES } from '../wire/vocab'
+import { CONNECTING_FACTORS, COVERAGE_LEVELS, EDITION_ROLES, GATE_STATES, MAX_SCOPE_TERMS, SITE_UNKNOWN_REASONS, TEXT_STATUSES } from '../wire/vocab'
 import { MAX_SOURCE_REFS, sourceRefSchema } from '../chain/source-refs'
 
 export const MAX_CONTEXT_USES = 500
@@ -79,6 +79,7 @@ export const contextUseSchema = z
     textStatus: z.enum(TEXT_STATUSES).nullable(),
     applicability: useApplicabilitySchema.nullable(),
     relatedEditionId: z.string().nullable(),
+    scopeTerms: z.array(z.string()).max(MAX_SCOPE_TERMS),
   })
   .strict()
 

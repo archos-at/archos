@@ -104,6 +104,7 @@ class EditionUse:
     text_status: str | None = None
     title: str | None = None
     related_edition_id: str | None = None
+    scope_terms: tuple[str, ...] = ()
 
 
 MAX_SOURCES = 8
@@ -213,6 +214,7 @@ def _use(raw: object) -> EditionUse | None:
         text_status=raw.get("textStatus") if raw.get("textStatus") in TEXT_STATUSES else None,
         title=text_of(raw.get("title")),
         related_edition_id=text_of(raw.get("relatedEditionId")),
+        scope_terms=strings_of(raw.get("scopeTerms")),
     )
 
 

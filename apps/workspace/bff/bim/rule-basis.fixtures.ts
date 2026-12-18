@@ -31,7 +31,7 @@ export function contextUse(designation: string, editionLabel: string, overrides:
     textStatus: null,
     applicability: null,
     issuer: null,
-    relatedEditionId: null,
+    relatedEditionId: null, scopeTerms: [],
     ...overrides,
   }
 }

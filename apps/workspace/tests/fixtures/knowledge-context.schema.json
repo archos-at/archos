@@ -523,6 +523,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "scopeTerms": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -548,7 +555,8 @@
               "language",
               "textStatus",
               "applicability",
-              "relatedEditionId"
+              "relatedEditionId",
+              "scopeTerms"
             ],
             "additionalProperties": false
           }

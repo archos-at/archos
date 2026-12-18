@@ -130,3 +130,9 @@ def test_a_change_document_above_the_answer_is_counted_only_for_other_questions(
     ]
     assert runner.summary(rows[:3])["change_above"] == pytest.approx(2 / 3)
     assert runner.summary(rows[3:])["change_above"] == 0.0
+
+
+def test_the_high_buildings_part_carries_the_word_people_use_for_them():
+    uses = {use.edition_id: use for use in release.site_context("AT-9", date(2026, 12, 17)).uses}
+    assert uses["edition:oib-rl-2-3-2023"].scope_terms == ("Hochhaus",)
+    assert uses["edition:oib-rl-2-2023"].scope_terms == ()
