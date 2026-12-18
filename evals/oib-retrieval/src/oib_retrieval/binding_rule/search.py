@@ -80,7 +80,7 @@ async def _ask(search: Any, question: Question, on: date) -> Ranking:
         record(chunks)
 
     outcome.record_chunks = listed
-    set_turn_knowledge_context(release.site_context(question.site, on))
+    set_turn_knowledge_context(release.site_context(question.site, on, dict(question.building)))
     await search._answer(outcome, **_arguments(question.query))
     if outcome.failed:
         raise RuntimeError(f"{question.id}: the search failed")

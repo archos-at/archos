@@ -1143,6 +1143,20 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    the binding rule among the 16 hits for 47 of 48 questions instead of 43, and
    no notes, definition or project question lost.
 
+   A binding special part whose own scope the building does not settle (an
+   `applicability` the chain left at `check`, `EditionUse.scope_unsettled`: OIB-RL
+   2.3 for a project that states no escape level) goes behind the same way, its
+   commentary with it (`related_edition_id`), and it is left out of step 2's second
+   search. A part the building's facts rule out is not in the turn at all (ADR-0178).
+   A question that names the part keeps it in place: its designation's number
+   ("2.3") or a word of its title no other text of the turn has in its title
+   ("Fluchtniveau", "Garage", "Betriebsbau"). Last, a binding clause comes just
+   before the first note on the same clause (`clause_id`) of a commentary on its
+   edition, unless the question names the commentary by the words its name adds
+   ("Erläuterungen"). Measured on the binding-rule set with the scopes: rule
+   hit@3 from 0.68 to 0.80 and hit@6 from 0.68 to 0.96, notes MRR from 0.70 to
+   0.80; a question naming 2.3 only as "Hochhaus" loses it from the 16 hits.
+
 3a. **The retrieval loop** — optional `requery_llm` (the reference config points
    it at the same `rerank_llm`) and `requery_max_queries` (default 2). The
    judge (`knowledge_layer/search/requery.py`) reads the head of the fused pool beside

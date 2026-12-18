@@ -225,17 +225,22 @@ The offline unit tests live in `tests/` here and are keyless, model-free and CI-
 
 Does a plain question ("Fluchtweglänge GK 4", "Mindesthöhe Geländer Balkon")
 return the clause that binds at the site, or a note, another edition or a
-special part instead? `fixtures/binding_rule_questions.json` holds 45 questions,
+special part instead? `fixtures/binding_rule_questions.json` holds 54 questions,
 each asked at a site where the April 2019 guidelines bind (AT-6) and one where
-the May 2023 ones do (AT-9, guideline 6 of 2025): rules, definitions, explicit
+the May 2023 ones do (AT-9, guideline 6 of 2025): rules, questions that name a
+special part (OIB-RL 2.1 to 2.3, `special_part`), definitions, explicit
 questions about the Erläuterungen, "why" questions only the notes answer,
 questions naming another edition, and questions about invented project
-documents that sit in the same search. A label is `<edition key>#<clause id>`.
+documents that sit in the same search. A label is `<edition key>#<clause id>`; a
+question's `building` gives the project's facts (`escape_level_m`, `uses`).
 
 `task be:eval:binding-rule -- --passages <dir>` runs the production
 `KnowledgeSearch`, cross-encoder included, over every released text of the
 Austria bundle (`apps/workspace/config/knowledge-releases`), with each site's
-knowledge context built from the bundle's relations the way the BFF builds it.
+knowledge context built from the bundle's relations the way the BFF builds it,
+and each special part's scope from `configs/knowledge-packs/at-scopes.json` run
+on the question's building: a part the facts rule out is dropped, one they do
+not settle is marked unsettled, as the chain does once the scopes are published.
 `<dir>` holds the texts as the file service cuts them: the ignored
 `passage_parity` test in `apps/files/passages` writes one `<name>.law.json` per
 PDF (`PASSAGE_MANIFEST`, `PASSAGE_OUT`). Embeddings are cached in `.cache/`, so
@@ -264,12 +269,26 @@ answers from rank 5 or 6 to rank 8 or 10. Searching the binding editions without
 their notes returned all 48 but pushed the notes of the binding edition out of
 the pool (notes 0.90, reason 0.83 returned), so the notes are searched with them.
 
-What it still misses: the escape-route questions rank OIB-RL 2.3 (buildings with
-an escape level above 22 m) and 2.1 above OIB-RL 2 Punkt 5.1.1, because nothing in
-the release says which special part fits a building, and the reranker scores the
-2.3 clause higher; "Fluchtweglänge GK 4" returns the rule at rank 13 at the 2019
-site and not at all at the 2023 site. The reranker's score is near 0.9 for most
-of a pool, so it separates little here.
+Measured on 2026-12-18 with the scopes, `top_k` 16, before and after a special
+part whose scope the building does not settle went behind the general part, its
+notes with it, and the binding rule came just before its own note:
+
+| questions | n | returned | hit@3 | hit@6 | MRR |
+|---|---|---|---|---|---|
+| rule | 56 | 0.93 → 0.96 | 0.68 → 0.80 | 0.68 → 0.96 | 0.521 → 0.643 |
+| special part | 10 | 0.70 → 0.60 | 0.70 → 0.50 | 0.70 → 0.50 | 0.283 → 0.457 |
+| definition | 8 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.938 → 0.938 |
+| notes | 10 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.700 → 0.800 |
+| reason | 6 | 1.00 → 1.00 | 0.83 → 0.83 | 1.00 → 1.00 | 0.431 → 0.431 |
+| other edition | 2 | 0.50 → 0.50 | 0.50 → 0.50 | 0.50 → 0.50 | 0.250 → 0.250 |
+| project | 16 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.938 → 0.938 |
+
+"Fluchtweglänge GK 4" moved from rank 13 (2019) and absent (2023) to rank 1 and
+2; "Wie lang darf ein Fluchtweg sein?" from 13 to 4. What it still misses:
+"Fluchtweglänge Hochhaus" names OIB-RL 2.3 by a word no record and no OIB text
+gives it, so 2.3 goes behind and out of the 16 hits; "Fluchtweglänge
+Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
+before or after.
 
 ## The Qdrant parity harness (`qdrant_parity/`)
 

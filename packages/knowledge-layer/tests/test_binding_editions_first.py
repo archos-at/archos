@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -92,3 +93,105 @@ def test_the_site_texts_are_the_binding_editions_and_their_notes():
     assert site_editions() == []
     _site(_use("work:rl2-notes", NOTES_OLD, "interpretation"))
     assert site_editions() == []
+
+
+HIGH = "edition:rl2-3-2019"
+SCOPED_SITE = (
+    EditionUse(work_id="work:rl2", edition_id=RULE_OLD, role="binding", via="relation", title="Brandschutz"),
+    EditionUse(
+        work_id="work:rl2-3",
+        edition_id=HIGH,
+        role="binding",
+        via="relation",
+        title="Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m",
+        designation="OIB-Richtlinie 2.3",
+        scope_unsettled=True,
+    ),
+    EditionUse(
+        work_id="work:rl2-3-notes",
+        edition_id="edition:rl2-3-notes-2019",
+        role="interpretation",
+        via="none",
+        title="Erläuternde Bemerkungen zu OIB-Richtlinie 2.3",
+        designation="OIB-Richtlinie 2.3 - Erläuterungen",
+    ),
+    EditionUse(
+        work_id="work:rl6-guide",
+        edition_id="edition:rl6-guide-2019",
+        role="interpretation",
+        via="none",
+        title="Energietechnisches Verhalten von Gebäuden",
+    ),
+)
+SPECIAL_FIRST = [_hit("high building rule", HIGH), _hit("binding rule", RULE_OLD)]
+
+
+def _scoped_order(query: str) -> list[str]:
+    return [hit.name for hit in binding_editions_first(SPECIAL_FIRST, query)]
+
+
+def test_a_special_part_nothing_puts_the_building_in_goes_behind_the_general_one():
+    _site(*SCOPED_SITE)
+    assert _scoped_order("Fluchtweglänge Gebäudeklasse 4") == ["binding rule", "high building rule"]
+    assert _scoped_order("Wie lang darf ein Fluchtweg in einem Gebäude sein?") == ["binding rule", "high building rule"]
+    assert site_editions("Fluchtweglänge") == [RULE_OLD, "edition:rl2-3-notes-2019", "edition:rl6-guide-2019"]
+
+
+@pytest.mark.parametrize("query", ["Fluchtweglänge OIB-RL 2.3", "Fluchtweg bei einem Fluchtniveau über 22 m"])
+def test_a_question_naming_the_special_part_keeps_it_first(query):
+    _site(*SCOPED_SITE)
+    assert _scoped_order(query) == ["high building rule", "binding rule"]
+    assert HIGH in site_editions(query)
+
+
+def test_a_special_part_whose_scope_the_building_settles_keeps_its_place():
+    _site(*(replace(use, scope_unsettled=False) for use in SCOPED_SITE))
+    assert _scoped_order("Fluchtweglänge") == ["high building rule", "binding rule"]
+
+
+RULE_NOTES = EditionUse(
+    work_id="work:rl2-notes",
+    edition_id=NOTES_OLD,
+    role="interpretation",
+    via="none",
+    title="Erläuternde Bemerkungen zu OIB-Richtlinie 2",
+    designation="OIB-Richtlinie 2 - Erläuterungen",
+    related_edition_id=RULE_OLD,
+)
+HIGH_NOTES = replace(
+    RULE_NOTES, work_id="work:rl2-3-notes", edition_id="edition:rl2-3-notes-2019", related_edition_id=HIGH
+)
+
+
+def _at(name: str, edition: str, clause: str) -> SimpleNamespace:
+    return SimpleNamespace(name=name, metadata={"knowledge_edition_id": edition, "clause_id": clause})
+
+
+NOTES_FIRST = [
+    _at("note on 5.1.1", NOTES_OLD, "5.1.1"),
+    _at("note on the high building", "edition:rl2-3-notes-2019", "4.1.1"),
+    _at("rule 5.1.5", RULE_OLD, "5.1.5"),
+    _at("rule 5.1.1", RULE_OLD, "5.1.1"),
+]
+
+
+def _with_notes(query: str) -> list[str]:
+    _site(*SCOPED_SITE[:2], RULE_NOTES, HIGH_NOTES)
+    return [hit.name for hit in binding_editions_first(NOTES_FIRST, query)]
+
+
+def test_the_binding_rule_comes_just_before_its_own_note_and_a_scoped_out_part_s_notes_follow_it():
+    assert _with_notes("Fluchtweglänge GK 4") == [
+        "rule 5.1.1",
+        "note on 5.1.1",
+        "rule 5.1.5",
+        "note on the high building",
+    ]
+
+
+def test_a_question_asking_for_the_notes_keeps_them_first():
+    assert _with_notes("Was sagen die Erläuterungen zur Fluchtweglänge?")[:2] == ["note on 5.1.1", "rule 5.1.5"]
+
+
+def test_notes_on_a_part_the_question_names_keep_their_place():
+    assert _with_notes("Fluchtweglänge OIB-RL 2.3")[:3] == ["rule 5.1.1", "note on 5.1.1", "note on the high building"]

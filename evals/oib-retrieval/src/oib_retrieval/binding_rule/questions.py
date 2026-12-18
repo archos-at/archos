@@ -9,7 +9,7 @@ from typing import Any
 
 QUESTIONS_PATH = Path(__file__).resolve().parents[3] / "fixtures" / "binding_rule_questions.json"
 
-KINDS = ("rule", "definition", "notes", "reason", "other_edition", "project")
+KINDS = ("rule", "special_part", "definition", "notes", "reason", "other_edition", "project")
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class Question:
     query: str
     site: str
     answers: frozenset[str]
+    building: tuple[tuple[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -42,9 +43,13 @@ def load(path: Path = QUESTIONS_PATH) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _facts(raw: Mapping[str, Any]) -> tuple[tuple[str, Any], ...]:
+    return tuple(sorted((key, tuple(value) if isinstance(value, list) else value) for key, value in raw.items()))
+
+
 def questions(fixture: Mapping[str, Any]) -> list[Question]:
     return [
-        Question(raw["id"], raw["kind"], raw["query"], site, frozenset(answers))
+        Question(raw["id"], raw["kind"], raw["query"], site, frozenset(answers), _facts(raw.get("building", {})))
         for raw in fixture["questions"]
         for site, answers in raw["answers"].items()
     ]

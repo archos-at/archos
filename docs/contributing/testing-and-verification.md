@@ -725,11 +725,13 @@ and the label rules are covered offline by
 
 ## The binding-rule eval
 
-`task be:eval:binding-rule` asks 45 plain building-law questions at a site
+`task be:eval:binding-rule` asks 54 plain building-law questions at a site
 where the 2019 OIB guidelines bind and one where the 2023 ones do, through the
-production `KnowledgeSearch` with its cross-encoder, and scores whether the
-clause that binds there comes back: hit@3, hit@6 and MRR per kind of question
-(rules, definitions, Erläuterungen, other editions, project documents). Run it
+production `KnowledgeSearch` with its cross-encoder, with the special parts'
+scopes of `configs/knowledge-packs/at-scopes.json` run on each question's
+building, and scores whether the clause that binds there comes back: hit@3,
+hit@6 and MRR per kind of question (rules, named special parts, definitions,
+Erläuterungen, other editions, project documents). Run it
 before and after a change to query building, fusion, reranking or the order
 after the rerank, and quote both tables in the PR. It needs the released texts
 as the file service cuts them, a Qdrant 1.19 server and `OPENROUTER_API_KEY`;

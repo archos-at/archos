@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from dataclasses import dataclass
+from dataclasses import field
 
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 SITE_ROLES = frozenset({"binding", "interpretation"})
+SCOPE_WORD_MIN = 5
+CLAUSE_FIELD = "clause_id"
 
 
 def _context_uses() -> tuple:
@@ -21,11 +24,95 @@ def _binding_uses() -> tuple:
     return tuple(use for use in _context_uses() if use.role == "binding")
 
 
-def site_editions() -> list[str]:
-    uses = _context_uses()
-    if not any(use.role == "binding" for use in uses):
+def _lexemes(text: str | None) -> set[str]:
+    from agent.common import german_text
+
+    return set(german_text.analyze(text))
+
+
+def _numbers(use) -> set[str]:
+    return {word for word in _lexemes(use.designation) if any(char.isdigit() for char in word)}
+
+
+def _name_words(use) -> set[str]:
+    return _lexemes(f"{use.title or ''} {use.designation or ''}")
+
+
+def _names(query_words: set[str], scope_words: set[str]) -> bool:
+    return any(
+        asked == word
+        or word.isalpha()
+        and (word.startswith(asked) and len(asked) >= SCOPE_WORD_MIN or asked.endswith(word))
+        for asked in query_words
+        for word in scope_words
+    )
+
+
+@dataclass
+class _Site:
+    query: str
+    uses: tuple = field(default_factory=_context_uses)
+
+    def __post_init__(self) -> None:
+        self.by_edition = {use.edition_id: use for use in self.uses if use.edition_id}
+        self.bound_works = {use.work_id for use in self.uses if use.role == "binding"}
+        self.asked = _lexemes(self.query)
+        self.years = set(YEAR.findall(self.query))
+
+    def scope_words(self, use) -> set[str]:
+        others = [other for other in self.uses if other.work_id != use.work_id]
+        titles = set().union(*(_lexemes(other.title) for other in others))
+        numbers = set().union(*(_numbers(other) for other in others if other.role != "interpretation"))
+        words = {word for word in _lexemes(use.title) - titles if len(word) >= SCOPE_WORD_MIN}
+        return words | (_numbers(use) - numbers)
+
+    def scoped_out(self, use) -> bool:
+        return use.scope_unsettled and not _names(self.asked, self.scope_words(use))
+
+    def interpreted(self, use):
+        return self.by_edition.get(use.related_edition_id) if use.related_edition_id else None
+
+    def commentary_asked(self, use) -> bool:
+        interpreted = self.interpreted(use)
+        own = _name_words(use) - (_name_words(interpreted) if interpreted else set())
+        return _names(self.asked, {word for word in own if len(word) >= SCOPE_WORD_MIN})
+
+    def comments_out_of_place(self, use) -> bool:
+        if not use.related_edition_id:
+            return False
+        interpreted = self.interpreted(use)
+        return interpreted is None or interpreted.role == "binding" and self.scoped_out(interpreted)
+
+    def out_of_place(self, edition_id: str | None) -> bool:
+        if not edition_id or not self.bound_works:
+            return False
+        use = self.by_edition.get(edition_id)
+        if use is not None and use.role == "binding":
+            return self.scoped_out(use)
+        if use is not None and use.role == "interpretation":
+            return self.comments_out_of_place(use)
+        beside = use is None or use.work_id in self.bound_works
+        return beside and not _named(edition_id, use, self.years)
+
+    def rule_of(self, chunk) -> tuple[str, str] | None:
+        from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
+
+        metadata = chunk.metadata or {}
+        use = self.by_edition.get(metadata.get(KNOWLEDGE_EDITION_FIELD))
+        clause = metadata.get(CLAUSE_FIELD)
+        if use is None or use.role != "interpretation" or not clause or self.commentary_asked(use):
+            return None
+        interpreted = self.interpreted(use)
+        return (interpreted.edition_id, clause) if interpreted is not None and interpreted.role == "binding" else None
+
+
+def site_editions(query: str = "") -> list[str]:
+    site = _Site(query)
+    if not site.bound_works:
         return []
-    return sorted({use.edition_id for use in uses if use.role in SITE_ROLES and use.edition_id})
+    return sorted(
+        {use.edition_id for use in site.uses if use.role in SITE_ROLES and use.edition_id and not site.scoped_out(use)}
+    )
 
 
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
@@ -41,29 +128,26 @@ def _named(edition_id: str, use, years: set[str]) -> bool:
     return any(year in names for year in years)
 
 
-def _out_of_place(query: str) -> Callable[[str | None], bool]:
-    uses = _context_uses()
-    bound_works = {use.work_id for use in uses if use.role == "binding"}
-    if not bound_works:
-        return lambda edition_id: False
-    by_edition = {use.edition_id: use for use in uses if use.edition_id}
-    years = set(YEAR.findall(query))
+def _place(chunk) -> tuple[str | None, str | None]:
+    from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
-    def out_of_place(edition_id: str | None) -> bool:
-        if not edition_id or edition_id in by_edition and by_edition[edition_id].role == "binding":
-            return False
-        use = by_edition.get(edition_id)
-        beside = use is None or use.work_id in bound_works
-        return beside and not _named(edition_id, use, years)
+    metadata = chunk.metadata or {}
+    return metadata.get(KNOWLEDGE_EDITION_FIELD), metadata.get(CLAUSE_FIELD)
 
-    return out_of_place
+
+def _rules_before_their_notes(chunks: list, site: _Site) -> list:
+    placed: dict[int, object] = {}
+    for chunk in chunks:
+        rule = site.rule_of(chunk)
+        lifted = next((other for other in chunks if rule and _place(other) == rule and id(other) not in placed), None)
+        placed |= {id(each): each for each in (lifted, chunk) if each is not None and id(each) not in placed}
+    return list(placed.values())
 
 
 def binding_editions_first(chunks, query: str) -> list:
     from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
-    out_of_place = _out_of_place(query)
-    behind = [out_of_place((chunk.metadata or {}).get(KNOWLEDGE_EDITION_FIELD)) for chunk in chunks]
-    return [chunk for chunk, last in zip(chunks, behind, strict=True) if not last] + [
-        chunk for chunk, last in zip(chunks, behind, strict=True) if last
-    ]
+    site = _Site(query)
+    behind = [site.out_of_place((chunk.metadata or {}).get(KNOWLEDGE_EDITION_FIELD)) for chunk in chunks]
+    ahead = [chunk for chunk, last in zip(chunks, behind, strict=True) if not last]
+    return _rules_before_their_notes(ahead, site) + [chunk for chunk, last in zip(chunks, behind, strict=True) if last]

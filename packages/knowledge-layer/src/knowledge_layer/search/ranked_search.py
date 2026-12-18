@@ -220,7 +220,7 @@ class RankedSearch:
         )
 
     async def _site_text(self, entry, search_query: str | None, filters: dict | None) -> list:
-        editions = site_editions()
+        editions = site_editions(self.query)
         if not editions:
             return []
         in_site = {"knowledge_edition_id": {"$in": editions}}

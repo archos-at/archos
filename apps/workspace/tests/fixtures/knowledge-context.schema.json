@@ -517,6 +517,12 @@
                     "type": "null"
                   }
                 ]
+              },
+              "relatedEditionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -541,7 +547,8 @@
               "sourceUrl",
               "language",
               "textStatus",
-              "applicability"
+              "applicability",
+              "relatedEditionId"
             ],
             "additionalProperties": false
           }

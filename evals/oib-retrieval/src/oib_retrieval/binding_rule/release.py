@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import gzip
 import json
+import operator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -11,8 +12,25 @@ from typing import Any
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 
-RELEASES = Path(__file__).resolve().parents[5] / "apps" / "workspace" / "config" / "knowledge-releases"
+ROOT = Path(__file__).resolve().parents[5]
+RELEASES = ROOT / "apps" / "workspace" / "config" / "knowledge-releases"
+SCOPES = ROOT / "configs" / "knowledge-packs" / "at-scopes.json"
 COUNTRY = "AT"
+OPERATORS = {
+    "in": lambda item, items: item in items,
+    "!": operator.not_,
+    "or": lambda *values: any(values),
+    "and": lambda *values: all(values),
+    ">": operator.gt,
+    ">=": operator.ge,
+    "<": operator.lt,
+    "<=": operator.le,
+    "==": operator.eq,
+}
+
+
+class _Open(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -92,11 +110,66 @@ def edition_roles(territory: str, on: date) -> dict[str, str]:
     return roles
 
 
-def site_context(territory: str, on: date) -> KnowledgeContext:
-    works = {key: edition["workKey"] for key, edition in _editions().items()}
+@functools.cache
+def scopes() -> dict[str, dict[str, Any]]:
+    pack = json.loads(SCOPES.read_text(encoding="utf-8"))
+    return {record["key"]: record["appliesWhen"] for record in pack["records"] if record.get("appliesWhen")}
+
+
+def _value(expression: Any, facts: dict[str, Any]) -> Any:
+    if not isinstance(expression, dict):
+        return expression
+    ((name, argument),) = expression.items()
+    if name == "var":
+        if argument not in facts:
+            raise _Open(argument)
+        return facts[argument]
+    arguments = argument if isinstance(argument, list) else [argument]
+    return OPERATORS[name](*(_value(each, facts) for each in arguments))
+
+
+def applies(table: dict[str, Any], facts: dict[str, Any]) -> bool | None:
+    try:
+        row = next((row for row in table["rows"] if _value(row["when"], facts)), None)
+    except _Open:
+        return None
+    return None if row is None else bool(row["then"])
+
+
+def _interpreted(key: str, role: str) -> str | None:
+    edition = _editions()[key]
+    work = _works_interpreted().get(edition["workKey"])
+    current = _current_edition(work, edition["issuedOn"]) if role == "interpretation" and work else None
+    return _edition_id(current) if current else None
+
+
+def _use(key: str, role: str, verdict: bool | None) -> EditionUse:
+    edition = _editions()[key]
+    work = _works()[edition["workKey"]]
+    return EditionUse(
+        work_id=f"work:{edition['workKey']}",
+        edition_id=_edition_id(key),
+        role=role,
+        via="territory",
+        title=work.get("title"),
+        designation=work.get("designation"),
+        edition_label=edition.get("label"),
+        scope_unsettled=verdict is None,
+        related_edition_id=_interpreted(key, role),
+    )
+
+
+def _works() -> dict[str, dict[str, Any]]:
+    return {record["key"]: record for record in _bundle()[1]["records"] if record["type"] == "work"}
+
+
+def site_context(territory: str, on: date, building: dict[str, Any] | None = None) -> KnowledgeContext:
+    facts = building or {}
+    verdicts = {key: applies(table, facts) for key, table in scopes().items()}
     uses = tuple(
-        EditionUse(work_id=f"work:{works[key]}", edition_id=_edition_id(key), role=role, via="territory")
+        _use(key, role, verdicts.get(key, True))
         for key, role in sorted(edition_roles(territory, on).items())
+        if verdicts.get(key, True) is not False
     )
     return KnowledgeContext(gate="core", site_country=COUNTRY, retrieval_countries=frozenset({COUNTRY}), uses=uses)
 
