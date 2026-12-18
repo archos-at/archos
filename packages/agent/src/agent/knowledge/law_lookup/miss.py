@@ -2,11 +2,17 @@ from __future__ import annotations
 
 from public_sources.access.base import fold
 
+from agent.common.door_calls import LAW_LOOKUP
+from agent.common.door_calls import door_call
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.candidates import signals_case_law
+from agent.knowledge.law_lookup.edition_in_force import asks_edition
+from agent.knowledge.law_lookup.named_law import binding_laws
+from agent.knowledge.law_lookup.named_law import binding_title
+from agent.knowledge.law_lookup.named_law import closest_binding
 from agent.knowledge.law_lookup.source import LawSource
 from agent.knowledge.law_lookup.trace import LookupTrace
 
@@ -15,7 +21,7 @@ def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSo
     name = law.wording.source
     lines = [
         f"No {name} passage answered {question.strip()!r}.",
-        f"Searched: {trace.searched or repr(question.strip())}"
+        f"Searched: {_searched(question, trace)}"
         + (f" in {name} application {trace.collection}." if trace.collection else "."),
         territory_sentence(address, law),
     ]
@@ -24,6 +30,14 @@ def miss_message(question: str, address: Address, trace: LookupTrace, law: LawSo
     lines.extend(_headings_lines(trace, law))
     lines.append(_retry_line(question, address, trace, law, example))
     return "\n".join(lines)
+
+
+def _searched(question: str, trace: LookupTrace) -> str:
+    words = trace.searched or repr(question.strip())
+    if not trace.titles:
+        return words
+    titles = f"the law titled {' or '.join(repr(title) for title in dict.fromkeys(trace.titles))}"
+    return titles if words.startswith("the ") else f"{titles}, then the words {words} under that title"
 
 
 def _as_of_lines(trace: LookupTrace, law: LawSource) -> list[str]:
@@ -83,11 +97,40 @@ def _retry_line(question: str, address: Address, trace: LookupTrace, law: LawSou
     if trace.headings:
         return f"Retry once with a different statutory term in the question, or name the {law.section_sign} directly."
     if address.law:
-        return (
-            f"Retry once: name the law of {address.territory} by its full title as {wording.source} states it "
-            f"(the search for {address.law!r} read nothing)."
-        )
+        return _named_law_retry(question, address, trace, law)
     return _name_the_law(address, law, example)
+
+
+def _named_law_retry(question: str, address: Address, trace: LookupTrace, law: LawSource) -> str:
+    tried = list(dict.fromkeys(trace.titles or [address.law]))
+    bound = _bound_titles(question, address, law)
+    fresh = [title for title in bound if title not in tried]
+    if fresh:
+        call = door_call(
+            LAW_LOOKUP,
+            question=question.strip(),
+            instrument=" ".join(part for part in (_sections_of(address, law), fresh[0]) if part),
+            jurisdiction=address.territory,
+        )
+        return f"Retry once with the law the binding records name for {address.territory}: {call}"
+    searched = " or ".join(repr(title) for title in tried)
+    return (
+        f"Retry once: name the law of {address.territory} by its full title as {law.wording.source} states it "
+        f"(the search for {searched} read nothing)."
+    )
+
+
+def _bound_titles(question: str, address: Address, law: LawSource) -> list[str]:
+    close = closest_binding(address, law)
+    if close is None and not asks_edition(question):
+        return []
+    laws = [close] if close is not None else binding_laws(address.territory)
+    return list(dict.fromkeys(title for binding in laws if (title := binding_title(binding, law))))
+
+
+def _sections_of(address: Address, law: LawSource) -> str:
+    sign = law.display_sign(address.kind)
+    return ", ".join(f"{sign} {number}" for number in address.sections)
 
 
 def _name_the_law(address: Address, law: LawSource, example: str) -> str:

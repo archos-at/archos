@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from datetime import date
+
+from agent.common.quoted_lines import named
+from agent.knowledge.law_lookup.address import Address
+from agent.knowledge.law_lookup.address import section_in
+from agent.knowledge.law_lookup.candidates import Candidate
+from agent.knowledge.law_lookup.fetch import MAX_FETCHES
+from agent.knowledge.law_lookup.named_law import replaced_note
+from agent.knowledge.law_lookup.passages import IN_FORCE_TODAY
+from agent.knowledge.law_lookup.passages import Passage
+from agent.knowledge.law_lookup.source import LawSource
+from agent.knowledge.law_lookup.trace import LookupTrace
+
+
+def _versions_of_sections(candidates: list[Candidate]) -> bool:
+    fetchable = [candidate for candidate in candidates if candidate.fetchable]
+    return bool(fetchable) and all(candidate.provision for candidate in fetchable)
+
+
+def reads_for(candidates: list[Candidate], address: Address) -> int:
+    if address.sections and _versions_of_sections(candidates):
+        return max(MAX_FETCHES, len(address.sections))
+    return MAX_FETCHES
+
+
+def in_force_lines(passages: list[Passage], day: date) -> list[str]:
+    states = [passage.in_force for passage in passages]
+    if states and all(state == IN_FORCE_TODAY for state in states):
+        return [f"Every passage below is of the version {IN_FORCE_TODAY} ({day.isoformat()})."]
+    return [
+        f"[{index}] {passage.clause_label or 'the passage'}: this version is {passage.in_force} ({day.isoformat()})."
+        for index, passage in enumerate(passages, 1)
+        if passage.in_force
+    ]
+
+
+def unfound_lines(passages: list[Passage], address: Address, trace: LookupTrace, law: LawSource, day: str) -> list[str]:
+    if not address.has_section:
+        return []
+    printed = {passage.number.lower() for passage in passages}
+    sign = law.display_sign(address.kind)
+    return [
+        f"[Not printed: {sign} {number}, because {_reason(number, passages, trace, law, day)}.]"
+        for number in address.sections
+        if number.lower() not in printed
+    ]
+
+
+def _reason(number: str, passages: list[Passage], trace: LookupTrace, law: LawSource, day: str) -> str:
+    sign, source = law.section_sign, law.wording.source
+    own = [candidate for candidate in trace.candidates if _holds(candidate, number, law)]
+    failed = [trace.failed[candidate.url] for candidate in own if candidate.url in trace.failed]
+    if failed:
+        return f"reading it from {source} failed ({failed[0]})"
+    if own:
+        return "it was found and not read in this call; ask for it in a call of its own"
+    title = passages[0].title if passages else ""
+    if _versions_of_sections(trace.candidates):
+        return f"{source} lists no version of {sign} {number} of {named(title)} in force {day}"
+    return f"the text of {named(title)} that was read has no {sign} {number}"
+
+
+def _holds(candidate: Candidate, number: str, law: LawSource) -> bool:
+    return bool(candidate.provision) and section_in(candidate.provision, law.grammar)[1].lower() == number.lower()
+
+
+def swap_lines(passages: list[Passage], address: Address, law: LawSource) -> list[str]:
+    if not (passages and address.law):
+        return []
+    note = replaced_note(address.law, passages[0].title, law)
+    return [note] if note else []

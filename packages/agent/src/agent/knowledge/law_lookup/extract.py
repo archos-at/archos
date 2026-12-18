@@ -28,10 +28,12 @@ class Selection:
     picks: tuple[tuple[Section, str], ...]
 
 
-async def select_passages(picker, question: str, address: Address, documents, trace: LookupTrace, law: LawSource):
+async def select_passages(
+    picker, question: str, address: Address, documents, trace: LookupTrace, law: LawSource, limit: int = MAX_DOCUMENTS
+):
     selections: list[Selection] = []
     budget = MAX_PASSAGES
-    for fetched in documents[:MAX_DOCUMENTS]:
+    for fetched in documents[:limit]:
         sections = split_sections(fetched.document.text, law.grammar)
         if is_listing(sections, law.grammar):
             trace.listings[fetched.document.url] = _index_for(fetched, sections, law)
