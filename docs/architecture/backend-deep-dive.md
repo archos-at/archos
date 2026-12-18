@@ -911,7 +911,12 @@ stand together and in this order there, and counts the quoted lines printed ther
 reader who looks finds the same words; a passage with no line of its own is one line,
 `(nothing new, word for word: [1] lines 1 to 3, then [2] line 4)`. A long edition note
 stated on an earlier document's line prints as `status as at [1]`. A passage of the same
-document and a licensed text are quoted whole.
+document and a licensed text are quoted whole. A passage cut by page (no clause or section was found) loses its running head and footer at
+its top and bottom edge, with no note: a line that stands at the edge of at least half of
+the document's pages (`common/page_text.running_furniture`, read from up to 60 of its
+pages with `vector_store.document_page_texts`) and any „Seite 2 von 3" (`page_furniture.quoted_text`).
+The cutter drops them from clause and section cuts already; a page cut kept them, so
+„Seite 2 von 3" stood inside the quote. A page that is nothing else keeps its text.
 
 **How much text.** `excerpts` in the body of `POST /v1/internal/tools/{name}` says how many
 hits carry their text; the others are listed by place. A caller that sends nothing gets
@@ -1180,6 +1185,16 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    hit@3 from 0.68 to 0.80 and hit@6 from 0.68 to 0.96, notes MRR from 0.70 to
    0.80. A question naming 2.3 only as "Hochhaus" finds it at rank 11 or 12
    instead of 2 or 3: no record gives 2.3 that word.
+
+3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
+   text a chunk that is only a breadcrumb or a heading, and a page of the shared
+   law cut by page that holds no sentence once its running head and footer are
+   left out: no line of two words ending in `.:;!?)` or of eight words, and at most
+   400 characters (`is_hollow_chunk`; the furniture of a base document is read once
+   per process). Measured on dev's base corpus, 2026-12-18: 152 of its 429 page-cut
+   passages, all covers, back pages with only the web address, title pages of the
+   Erläuterungen, pages of only the running head and footer, three section starts
+   and one annex caption; no page with a rule or a value list. Nothing is dropped.
 
 3a. **The retrieval loop** — optional `requery_llm` (the reference config points
    it at the same `rerank_llm`) and `requery_max_queries` (default 2). The
