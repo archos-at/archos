@@ -451,6 +451,7 @@ async def test_a_script_compares_two_states_and_both_passages_are_registered_to_
     from agent.common.data_source_registry import reset_registry
     from agent.common.grounding_block import GroundingBlock
     from agent.common.grounding_block import GroundingHit
+    from agent.common.grounding_block import capturing_grounding_blocks
     from agent.common.grounding_block import render_grounding_block
     from agent.core.deep.middleware.grounding import GroundingMiddleware
     from agent.core.deep.middleware.grounding import _Nested
@@ -487,7 +488,10 @@ async def test_a_script_compares_two_states_and_both_passages_are_registered_to_
     registry = SourceRegistry()
     token = set_session_registry(registry)
     try:
-        with nested_calls.grounding(_Nested(GroundingMiddleware(), None, "call-1").ground):
+        with (
+            capturing_grounding_blocks(),
+            nested_calls.grounding(_Nested(GroundingMiddleware(), None, "call-1").ground),
+        ):
             report = await execute(runner_url, TWO_STATES, tools={"law_lookup": law_lookup})
     finally:
         reset_session_registry(token)
