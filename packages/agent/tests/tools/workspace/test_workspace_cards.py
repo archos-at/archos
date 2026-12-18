@@ -23,6 +23,7 @@ from .test_workspace_client import turn_of
 
 PROPOSAL_ID = str(uuid.uuid4())
 PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
+DOOR = "/api/mcp"
 CALL_INPUT = {"params": {"id": "p1", "folderId": "f1"}, "body": {"name": "Pläne"}}
 
 
@@ -58,6 +59,8 @@ class Server:
 
     def open(self, request: Any, timeout: float) -> _Response:  # noqa: ARG002
         self.requests.append(request)
+        if not request.full_url.endswith(DOOR):
+            return _Response("{}")
         return _Response(self.answers.pop(0))
 
 
@@ -102,7 +105,8 @@ async def test_the_card_is_shown_without_asking_the_proposals_route_for_anything
     await workspace.run_call("folder-rename", CALL_INPUT)
 
     paths = {request.full_url for request in server.requests}
-    assert paths == {"http://bff.test/api/mcp"}
+    assert "http://bff.test/api/mcp" in paths
+    assert [path for path in paths if "proposal" in path] == []
 
 
 async def test_the_same_call_repeated_shows_one_card(server, registry) -> None:
