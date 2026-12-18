@@ -164,6 +164,10 @@
     "de": "Eine baurechtliche Suche in einem Projekt zeigt eine spezielle Brandschutzrichtlinie (OIB-RL 2.1, 2.2 oder 2.3) nicht mehr an erster Stelle, wenn nichts darauf hindeutet, dass Ihr Gebäude darunter fällt; sie wird ans Ende gereiht, nach der Anforderung selbst und ihren Erläuterungen. Suchen Sie gezielt nach der Nummer oder dem Thema, etwa „2.3“, „Fluchtniveau“, „Garage“ oder „Betriebsbau“, erscheint sie an erster Stelle."
   },
   {
+    "en": "A building-law search that asks about a Hochhaus now finds OIB-RL 2.3, the fire-safety guideline for buildings with an escape level above 22 m, among the first answers again.",
+    "de": "Eine baurechtliche Suche nach einem Hochhaus findet jetzt wieder die OIB-RL 2.3, die Brandschutzrichtlinie für Gebäude mit einem Fluchtniveau über 22 m, unter den ersten Antworten."
+  },
+  {
     "en": "A building-law text from a country release is now cited by its name, for example \"OIB-Richtlinie 4, Ausgabe Mai 2023\", instead of by its stored file name. The name comes from the work and edition the release reviewed, and a title someone set by hand is kept.",
     "de": "Ein baurechtlicher Text aus einem Länder-Release wird nun mit seinem Namen zitiert, zum Beispiel „OIB-Richtlinie 4, Ausgabe Mai 2023“, statt mit seinem gespeicherten Dateinamen. Der Name stammt aus dem Werk und der Ausgabe, die im Release geprüft wurden; ein manuell festgelegter Titel bleibt erhalten."
   },
