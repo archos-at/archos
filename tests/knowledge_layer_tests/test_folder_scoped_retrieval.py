@@ -155,6 +155,7 @@ class TestFolderReachesTheModel:
 
 PROJECT = "proj_1"
 BASE = "base_corpus"
+BASE_EXCLUSIONS = {"$and": [{"chunking": {"$ne": "page"}}, {"doc_class": {"$nin": ["oib_aenderung"]}}]}
 
 PLAN_DOCS = [
     AvailableDocument(file_name="x.pdf", folder_path="03_Einreichung/Pläne", collection=PROJECT, shelf="project"),
@@ -305,5 +306,5 @@ class TestRankedSearchNarrowsBeforeRanking:
         out = await _ranked_search(query="Fluchtwege", folder="03_Einreichung")
 
         [base_call] = [call for call in store.calls if call["collection"] == BASE]
-        assert base_call["filters"] == {"$and": [{"chunking": {"$ne": "page"}}, {"folder_ancestors": "03_einreichung"}]}
+        assert base_call["filters"] == {"$and": [BASE_EXCLUSIONS, {"folder_ancestors": "03_einreichung"}]}
         assert "oib-rl_3.pdf, p.2" in _cited(out)

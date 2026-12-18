@@ -417,7 +417,12 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
             base,
             [
                 ("oib-rl_2_2023.pdf", "Brandabschnitt EI 90 gilt", 3, {"chunking": "clause"}),
-                ("oib-rl_2_2019.pdf", "Brandabschnitt EI 90 alt", 4, {}),
+                (
+                    "aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    "Brandabschnitt EI 90 neu",
+                    4,
+                    {"doc_class": "oib_amendment"},
+                ),
                 ("oib-rl_2_2023.pdf", "Deckblatt EI 90", 1, {"chunking": "page"}),
             ],
         )
@@ -430,31 +435,39 @@ class TestExactSearchReadsTheBaseCorpusLikeTheRankedSearch:
         set_turn_documents(
             [
                 AvailableDocument(file_name="oib-rl_2_2023.pdf", collection=base, shelf="base"),
-                AvailableDocument(file_name="oib-rl_2_2019.pdf", collection=base, shelf="base"),
+                AvailableDocument(
+                    file_name="aenderungen_oib-rl_2_ausgabe_mai_2023.pdf",
+                    collection=base,
+                    shelf="base",
+                    doc_class="oib_amendment",
+                ),
                 AvailableDocument(file_name="Notiz.docx", collection=project, shelf="project"),
             ]
         )
         return base
 
     async def _run(self, base: str, **kwargs) -> str:
-        config = KnowledgeRetrievalConfig(
-            collection_name=base, include_base_collection=True, exclude_file_names=["oib-rl_2_2019.pdf"]
-        )
+        config = KnowledgeRetrievalConfig(collection_name=base, include_base_collection=True)
         async with knowledge_retrieval(config, MagicMock()) as info:
             return await info.single_fn(info.input_schema(match="exact", **kwargs))
 
-    async def test_unnarrowed_search_drops_excluded_editions_and_page_chunks(self, corpus):
+    async def test_unnarrowed_search_drops_change_documents_and_page_chunks(self, corpus):
         text = await self._run(corpus, query="EI 90")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
         assert "Deckblatt" not in text
         assert "Notiz.docx" in text  # user collections are never filtered
 
     async def test_narrowed_search_composes_the_file_list_with_the_base_filter(self, corpus):
         text = await self._run(corpus, query="EI 90", file_name="oib-rl_2")
-        assert "oib-rl_2_2019.pdf" not in text
+        assert "aenderungen_oib-rl_2" not in text
         assert "Deckblatt" not in text
         assert "- oib-rl_2_2023.pdf (Basiswissen): 1×, p. 3" in text
+
+    async def test_a_search_narrowed_to_a_change_document_reads_it(self, corpus):
+        text = await self._run(corpus, query="EI 90", doc_class="oib_amendment")
+        assert "- aenderungen_oib-rl_2_ausgabe_mai_2023.pdf (Basiswissen): 1×, p. 4" in text
+        assert "oib-rl_2_2023.pdf (Basiswissen)" not in text
 
     async def test_the_callers_filters_reach_the_base_collection_only(self, search_with):
         store = search_with(_TextStore([]))

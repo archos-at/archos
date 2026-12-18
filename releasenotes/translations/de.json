@@ -8480,6 +8480,10 @@
     "de": "Wenn Sie sich ein Modell, einen Raum oder ein Geschoss anzeigen lassen, bleibt die 3D-Ansicht jetzt in der Antwort, statt mit deren Abschluss zu verschwinden. Wenn Sie darum bitten, ein Modell zu öffnen, bleiben die Kacheln zur Auswahl sichtbar."
   },
   {
+    "en": "When you ask what changed in an OIB-Richtlinie between two editions, for example \"Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019 geändert?\", the search now brings the OIB change document of that Richtlinie first; before, it never returned it. A plain question about a requirement still leaves the change documents out, so the requirement itself keeps its place.",
+    "de": "Wenn Sie fragen, was sich zwischen zwei Ausgaben einer OIB-Richtlinie geändert hat, zum Beispiel „Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019 geändert?“, zeigt die Suche jetzt zuerst das Änderungsdokument dieser Richtlinie an; bisher wurde es nie angezeigt. Bei einer allgemeinen Frage zu einer Anforderung werden Änderungsdokumente weiterhin ausgeblendet, sodass die Anforderung selbst ihren Platz behält."
+  },
+  {
     "en": "When you ask whether something appears in your own documents, Piloti can now search only the project or only the office shelf, and the answer says how many documents it searched and how many matched on each shelf. A pattern search also lists each distinct match with its count and pages, and folder overviews name the files of small folders.",
     "de": "Wenn Sie fragen, ob etwas in Ihren eigenen Dokumenten vorkommt, kann Piloti jetzt nur im Projekt oder nur in der Büroablage suchen. Die Antwort gibt an, wie viele Dokumente in jeder Ablage durchsucht wurden und wie viele Treffer es gab. Eine Mustersuche führt außerdem jeden eindeutigen Treffer samt Anzahl und Seiten auf, und Ordnerübersichten nennen bei kleinen Ordnern die Dateinamen."
   },

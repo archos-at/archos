@@ -227,7 +227,7 @@
   "packages/knowledge-layer/src/knowledge_layer/read_passage/targets.py": 5,
   "packages/knowledge-layer/src/knowledge_layer/read_passage/tool.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/references.py": 6,
-  "packages/knowledge-layer/src/knowledge_layer/register.py": 5,
+  "packages/knowledge-layer/src/knowledge_layer/register.py": 4,
   "packages/knowledge-layer/src/knowledge_layer/search/family_branch.py": 1,
   "packages/knowledge-layer/src/knowledge_layer/search/knowledge_search.py": 2,
   "packages/knowledge-layer/src/knowledge_layer/search/requery.py": 6,

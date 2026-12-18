@@ -102,6 +102,11 @@ def _corpus_keys(families: Iterable[Any] | None) -> frozenset[str] | None:
     return keys or None
 
 
+def guideline_numbers(query: str) -> frozenset[str]:
+    text = _repair_anchor_typo((query or "").strip())
+    return frozenset(match.group(1) for match in _FAMILY_ANCHOR_RE.finditer(text))
+
+
 def _named_numbers(query: str, families: Iterable[Any] | None) -> tuple[str, frozenset[str]] | None:
     text = _repair_anchor_typo((query or "").strip())
     if not text or _FAMILY_BLOCKER_RE.search(text):
