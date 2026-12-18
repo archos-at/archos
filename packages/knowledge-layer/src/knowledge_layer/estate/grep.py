@@ -378,7 +378,6 @@ async def _candidates(
         filters = _collection_filter(
             entry.collection,
             base=base,
-            search_config=search_config,
             caller_filters=None,
             files=None if narrowed is None else narrowed.get(entry.collection, []),
         )

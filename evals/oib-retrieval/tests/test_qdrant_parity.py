@@ -82,13 +82,12 @@ def test_g2_and_g6_bounds_are_the_design_docs_and_inclusive():
     assert failed.status == "fail", "a drop at the top must fail even when recall@16 is saturated"
 
 
-def test_the_base_filter_is_the_one_register_builds():
-    from knowledge_layer.register import KnowledgeRetrievalConfig
+def test_the_base_filter_leaves_out_what_production_leaves_out():
     from knowledge_layer.search import base_collection_filters
 
-    excluded = ["b.pdf", "a.pdf"]
-    config = KnowledgeRetrievalConfig.model_construct(exclude_file_names=excluded)
-    assert channels.base_filters(excluded) == base_collection_filters(config, None)
+    assert channels.base_filters([]) == base_collection_filters(None, changes=True)
+    assert {"doc_class": {"$nin": ["oib_aenderung"]}} in base_collection_filters(None)["$and"]
+    assert {"file_name": {"$nin": ["a.pdf", "b.pdf"]}} in channels.base_filters(["b.pdf", "a.pdf"])["$and"]
 
 
 def test_the_reference_is_the_gate_reports_chroma_path_and_names_its_source():

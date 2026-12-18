@@ -19,6 +19,13 @@ from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
+from .edition_changes import asked_guidelines
+from .edition_changes import asks_for_changes
+from .edition_changes import change_documents_of
+from .edition_changes import changes_first
+from .edition_changes import only_change_documents
+from .edition_changes import reads_changes
+from .edition_changes import stored_change_classes
 from .focus import turn_focus
 
 logger = logging.getLogger(__name__)
@@ -47,6 +54,8 @@ class RankedSearch:
         self.candidate_k = self._candidate_k(
             qdrant_post_filtered(title_contains=args.title_contains, file_name=args.file_name)
         )
+        self.reads_changes = reads_changes(args.query, doc_class=args.doc_class, file_name=args.file_name)
+        self.change_names_task = None
         self.family_key = None
         self.family_task = None
         self.folder_task = None
@@ -151,7 +160,7 @@ class RankedSearch:
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
-        reranked = binding_editions_first(reranked, self.query)
+        reranked = changes_first(binding_editions_first(reranked, self.query), self.query)
         merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked))})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
@@ -194,7 +203,7 @@ class RankedSearch:
         coll = entry.collection
         retriever = self.engine.retriever
         coll_filters = (
-            search_scope.base_collection_filters(self.engine.config, self.args.filters)
+            search_scope.base_collection_filters(self.args.filters, changes=self.reads_changes)
             if coll == self.base_collection
             else None
         )
@@ -208,7 +217,7 @@ class RankedSearch:
         result = self._without_hidden(coll, result)
         _tag_with_collection(result, entry)
         if coll == self.base_collection:
-            return [result, *await self._site_text(entry, search_query, coll_filters)]
+            return [result, *await self._base_channels(entry, search_query, coll_filters)]
         named = await self._named_file(entry)
         return [result] if named is None else [result, named]
 
@@ -219,24 +228,49 @@ class RankedSearch:
             update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
         )
 
-    async def _site_text(self, entry, search_query: str | None, filters: dict | None) -> list:
+    async def _base_narrowings(self, collection: str) -> list[dict]:
         editions = site_editions()
-        if not editions:
-            return []
-        in_site = {"knowledge_edition_id": {"$in": editions}}
+        changed = asks_for_changes(self.query)
+        named = await self._named_changes(collection) if changed else []
+        return [
+            clause
+            for clause in (
+                {"knowledge_edition_id": {"$in": editions}} if editions else None,
+                {"doc_class": {"$in": stored_change_classes()}} if changed else None,
+                {"file_name": {"$in": named}} if named else None,
+                {"file_name": {"$eq": self.args.file_name}} if only_change_documents([self.args.file_name]) else None,
+            )
+            if clause
+        ]
+
+    async def _named_changes(self, collection: str) -> list[str]:
+        if self.change_names_task is None:
+            self.change_names_task = asyncio.ensure_future(
+                change_documents_of(collection, asked_guidelines(self.query))
+            )
+        return await self.change_names_task
+
+    async def _base_channels(self, entry, search_query: str | None, filters: dict | None) -> list:
+        narrowings = await self._base_narrowings(entry.collection)
+        found = await asyncio.gather(
+            *(self._base_within(entry, search_query, filters, clause) for clause in narrowings)
+        )
+        return [result for result in found if result is not None]
+
+    async def _base_within(self, entry, search_query: str | None, filters: dict | None, clause: dict):
         try:
             result = await self.engine.retriever.retrieve(
                 query=search_query or self.retrieval_query,
                 collection_name=entry.collection,
                 top_k=self.candidate_k,
-                filters={"$and": [filters, in_site]} if filters else in_site,
+                filters={"$and": [filters, clause]} if filters else clause,
             )
         except Exception:
-            logger.warning("Site-text retrieve skipped for %s", entry.collection, exc_info=True)
-            return []
+            logger.warning("Narrowed base retrieve %s skipped for %s", list(clause), entry.collection, exc_info=True)
+            return None
         result = self._without_hidden(entry.collection, result)
         _tag_with_collection(result, entry)
-        return [result]
+        return result
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
