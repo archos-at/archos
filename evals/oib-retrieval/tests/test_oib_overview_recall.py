@@ -77,11 +77,10 @@ def test_the_normative_expected_files_resolve_against_the_clause_index(entries):
     assert normative <= indexed_files, normative - indexed_files
 
 
-def test_no_expected_file_is_production_excluded(entries):
-    excluded = overview.production_excluded()
-    assert len(excluded) == 28, "production exclusion list changed shape — re-derive the baseline"
+def test_no_expected_file_is_a_change_document(entries):
+    assert overview.change_documents_in(["aenderungen_oib-rl_2_ausgabe_mai_2023.pdf"])
     for entry in entries:
-        assert not (set(entry.expected) & excluded), entry.id
+        assert not overview.change_documents_in(entry.expected), entry.id
 
 
 def test_the_broad_overview_query_reaches_neither_deterministic_channel(index):

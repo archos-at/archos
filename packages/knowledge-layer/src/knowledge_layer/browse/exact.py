@@ -136,7 +136,7 @@ async def exact_search(
     scopes = shelf_scopes(entries, await _searched_documents(search_config, narrowed, folder))
     outcome = outcome if outcome is not None else ActionOutcome()
     _note_searched(outcome, scopes)
-    filters_by_collection = _filters_by_collection(entries, base, search_config, filters, narrowed, folder_key)
+    filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_key)
     return await _search(
         retriever,
         entries,
@@ -160,7 +160,6 @@ def _note_searched(outcome: ActionOutcome, scopes: Sequence[ShelfScope]) -> None
 def _filters_by_collection(
     entries: Sequence[Any],
     base: str,
-    search_config: Any,
     filters: dict[str, Any] | None,
     narrowed: dict[str, list[str]] | None,
     folder_key: str | None,
@@ -169,7 +168,6 @@ def _filters_by_collection(
         entry.collection: _collection_filter(
             entry.collection,
             base=base,
-            search_config=search_config,
             caller_filters=filters,
             files=None if narrowed is None else narrowed[entry.collection],
             folder_key=folder_key,

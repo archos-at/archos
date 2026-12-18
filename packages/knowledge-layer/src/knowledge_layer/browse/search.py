@@ -31,7 +31,6 @@ def _collection_filter(
     collection: str,
     *,
     base: str,
-    search_config: Any,
     caller_filters: dict[str, Any] | None,
     files: Sequence[str] | None,
     folder_key: str | None = None,
@@ -50,10 +49,11 @@ def _collection_filter(
     if collection != base:
         return narrowing
     from knowledge_layer.search import base_collection_filters
+    from knowledge_layer.search import only_change_documents
 
     extra = [clause for clause in (caller_filters, narrowing) if clause]
     combined = extra[0] if len(extra) == 1 else ({"$and": extra} if extra else None)
-    return base_collection_filters(search_config, combined)
+    return base_collection_filters(combined, changes=only_change_documents(files))
 
 
 async def _candidate_counts(

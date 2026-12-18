@@ -13,6 +13,7 @@ from unittest import mock
 
 from oib_retrieval.binding_rule import release
 from oib_retrieval.binding_rule.questions import ProjectPassage
+from oib_retrieval.binding_rule.questions import change_key
 from oib_retrieval.binding_rule.questions import place_key
 
 BASE = "base_corpus"
@@ -20,6 +21,7 @@ PROJECT = "proj_binding_rule"
 OFFICE = "org_binding_rule"
 NAMESPACE = uuid.UUID("5d1c7a58-4b1e-4c57-9e0f-7d6f0a8f2b11")
 UNKNOWN_CLASS = "doc_class: None"
+CHANGE_CLASS = "oib_amendment"
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,24 @@ def _law_file(directory: Path, text: release.LawText) -> IndexedFile:
     return IndexedFile(BASE, text.file_name, text.doc_class, None, release.release_mark(text), passages)
 
 
+def change_files(directory: Path, names: Sequence[str]) -> list[IndexedFile]:
+    return [_change_file(directory, name) for name in names]
+
+
+def _change_file(directory: Path, file_name: str) -> IndexedFile:
+    rows = json.loads((directory / f"{Path(file_name).stem}.law.json").read_text(encoding="utf-8"))
+    passages = tuple(
+        Passage(
+            key=change_key(file_name),
+            text=row["text"],
+            embedded=row["embedded"].replace(UNKNOWN_CLASS, f"doc_class: {CHANGE_CLASS}", 1),
+            metadata={**row["place"], "file_name": file_name, "doc_class": CHANGE_CLASS},
+        )
+        for row in rows
+    )
+    return IndexedFile(BASE, file_name, CHANGE_CLASS, None, release.unedited_mark(), passages)
+
+
 def project_files(passages: Sequence[ProjectPassage]) -> list[IndexedFile]:
     return [
         _project_file([passage for passage in passages if passage.file_name == name])
@@ -92,7 +112,7 @@ def _project_file(passages: Sequence[ProjectPassage]) -> IndexedFile:
 
 
 @contextmanager
-def _known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
+def known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
     from agent import knowledge
 
     by_name = {
@@ -105,7 +125,13 @@ def _known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
     def documents(scope: str, file_names: Sequence[str], **_: Any) -> list[SimpleNamespace]:
         return [by_name[(scope, name)] for name in file_names if (scope, name) in by_name]
 
-    with mock.patch.object(knowledge, "get_documents", documents):
+    async def available(scope: str) -> list[SimpleNamespace]:
+        return [document for (held, _), document in by_name.items() if held == scope]
+
+    with (
+        mock.patch.object(knowledge, "get_documents", documents),
+        mock.patch.object(knowledge, "get_available_documents_async", available),
+    ):
         yield
 
 
@@ -113,7 +139,7 @@ def write(files: Sequence[IndexedFile], vectors: dict[str, list[float]], identit
     from knowledge_layer.vector_store import ChunkRecord
     from knowledge_layer.vector_store import write_chunks
 
-    with _known_documents(files):
+    with known_documents(files):
         for file in files:
             records = [
                 ChunkRecord(passage.chunk_id, passage.text, vectors[passage.embedded], passage.metadata, ordinal)
