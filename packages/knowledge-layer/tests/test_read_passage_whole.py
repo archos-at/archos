@@ -23,11 +23,11 @@ def no_workspace_lookups(monkeypatch):
         monkeypatch.setattr(factory, name, lambda collection, names, document_ids=None: {})
 
 
-def _result():
+def _result(content: str = LONG):
     chunk = SimpleNamespace(
         file_name="oib-rl-1-erlaeuterungen.pdf",
         page_number=4,
-        content=LONG,
+        content=content,
         content_type=SimpleNamespace(value="text"),
         score=0.8,
         metadata={"collection": "proj_1", "shelf": "project", "document_id": DOCUMENT},
@@ -41,6 +41,14 @@ def test_a_search_cuts_a_long_passage_and_names_the_call_that_reads_all_of_it():
     assert len(LONG) > PASSAGE_MAX_CHARS and passage.body is not None and len(passage.body) < len(LONG)
     call = door_call("passage-read", document=DOCUMENT, page=4)
     assert passage.notes == (f"(the passage goes on, all of it: {call})",)
+
+
+def test_a_cut_passage_ends_on_a_whole_word():
+    flowing = " ".join(["Rauchschwaden innerhalb des Treppenhauses sicherheitstechnisch"] * 60)
+    [passage] = passages(format_results(_result(flowing), "Treppenhaus"))
+
+    assert passage.body is not None and flowing.startswith(passage.body)
+    assert flowing[len(passage.body)] == " "
 
 
 def test_the_read_that_note_names_prints_the_passage_whole():

@@ -11,7 +11,7 @@ MIN_WORD_CHARS = 5
 CARD_WORDS = frozenset(
     """
     enthalt inhalt dokument dokumentiert unterlag datei aktuell fassung beschreibt beschreibung
-    angab nennt ersichtlich bearbeitung weiter unterschiedlich zeigt projekt materiali vorliegend
+    angab nennt ersichtlich bearbeitung weiter unterschiedlich zeigt projekt materiali vorliegend erlaut erlautert
     document contain project about
     """.split()
 )

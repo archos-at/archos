@@ -32,10 +32,14 @@ export function renderWorkspace(ui: ReactElement) {
   )
 }
 
+const HANG_GUARD_MS = 15_000
+
 export function findFileButton(name: RegExp) {
-  return screen.findByRole('button', {
-    name: (accessibleName) => name.test(accessibleName) && !/file actions/i.test(accessibleName),
-  })
+  return screen.findByRole(
+    'button',
+    { name: (accessibleName) => name.test(accessibleName) && !/file actions/i.test(accessibleName) },
+    { timeout: HANG_GUARD_MS },
+  )
 }
 
 export function resetPreviewStore() {

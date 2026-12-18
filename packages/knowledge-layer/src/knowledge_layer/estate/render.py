@@ -257,6 +257,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
     from knowledge_layer.search import _CHUNK_TRUNCATE_CHARS
     from knowledge_layer.search import _citation_key_for
     from knowledge_layer.search import _hit_provenance
+    from knowledge_layer.search import cut_at_word
 
     shelf = parse_shelf(file.row.shelf)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
@@ -279,7 +280,7 @@ def _chunk_hit(file: EstateFile, chunk: Any) -> Any:
         provenance=_hit_provenance(chunk),
         stored_image_index=None,
         status_note=None,
-        body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
+        body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         path=file.path,
         licence=licence_from_metadata(chunk.metadata) or file_licence(file.row),

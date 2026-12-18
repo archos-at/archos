@@ -128,3 +128,13 @@ async def test_a_change_document_named_by_its_file_is_read():
 async def test_the_change_documents_are_read_when_their_class_is_asked_for():
     store = _Store()
     assert set(await _cited("Fluchtweglänge", store, doc_class="oib_amendment")) == {CHANGES_2, CHANGES_22}
+
+
+async def test_a_change_answer_leads_with_what_the_change_list_is_and_how_to_see_the_difference():
+    config = KnowledgeRetrievalConfig(collection_name=BASE, top_k=3, max_chunks_per_document=0)
+    query = "OIB-Richtlinie 2 Ausgabe 2023 wesentliche Änderungen gegenüber Ausgabe 2019"
+    out = await KnowledgeSearch(config, _Store()).search(query, match="meaning", stemmed=False, **ARGUMENTS)
+
+    assert out.startswith('What changed: "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023" is the change list; ')
+    assert 'call-operation {"name":"knowledge-search","input":{"query":"OIB-Richtlinie 2"}}' in out
+    assert "a change list against the edition before, not law;" in out

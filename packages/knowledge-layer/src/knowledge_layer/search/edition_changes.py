@@ -21,6 +21,7 @@ _EDITION_WORDS = re.compile(
     re.IGNORECASE,
 )
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+_GUIDE_WORDS = re.compile(r"leitfaden|guide\b", re.IGNORECASE)
 
 
 def asks_for_changes(query: str | None) -> bool:
@@ -63,20 +64,54 @@ def asked_guidelines(query: str) -> frozenset[str]:
     return guideline_numbers(query)
 
 
-def _answers(chunk, asked: frozenset[str]) -> bool:
+def _tier(chunk, asked: frozenset[str], guides: bool) -> int:
+    from agent.common.change_documents import is_guide
     from agent.common.change_documents import names_guideline
 
-    return is_change_document(chunk) and (not asked or names_guideline(chunk.file_name or "", asked))
+    name = chunk.file_name or ""
+    if not is_change_document(chunk) or (asked and not names_guideline(name, asked)):
+        return 2
+    return 1 if asked and is_guide(name) and not guides else 0
 
 
 def changes_first(chunks, query: str) -> list:
     if not asks_for_changes(query):
         return list(chunks)
     asked = asked_guidelines(query)
-    first = [_answers(chunk, asked) for chunk in chunks]
-    return [chunk for chunk, lead in zip(chunks, first, strict=True) if lead] + [
-        chunk for chunk, lead in zip(chunks, first, strict=True) if not lead
-    ]
+    guides = bool(_GUIDE_WORDS.search(query))
+    return sorted(chunks, key=lambda chunk: _tier(chunk, asked, guides))
+
+
+def changes_lead(chunks, query: str) -> str:
+    from agent.common.change_documents import COLOUR_MARKS
+    from agent.common.change_documents import changed_guideline
+    from agent.common.door_calls import KNOWLEDGE_SEARCH
+    from agent.common.door_calls import door_call
+    from agent.common.quoted_lines import named
+
+    titles = list(dict.fromkeys(_title(chunk) for chunk in chunks if is_change_document(chunk)))
+    if not titles or not asks_for_changes(query):
+        return ""
+    if asked_guidelines(query):
+        compare = door_call(KNOWLEDGE_SEARCH, query=changed_guideline(titles[0]) or titles[0])
+        return (
+            f"What changed: {named(titles[0])} is the change list; {COLOUR_MARKS}, so its passages read like the "
+            f"guideline itself. Both editions' outlines side by side: {compare}\n\n"
+        )
+    example = next((title for title in titles if asked_guidelines(title) and not _GUIDE_WORDS.search(title)), titles[0])
+    narrow = door_call(KNOWLEDGE_SEARCH, query=query, title_contains=example)
+    return (
+        f"What changed: each guideline has its own change list, here {', '.join(named(title) for title in titles)}; "
+        f"{COLOUR_MARKS}, so a passage of one reads like the guideline itself. Name the guideline, "
+        f"or narrow to one list: {narrow}\n\n"
+    )
+
+
+def _title(chunk) -> str:
+    from agent.common.norm_registry import guess_display_title
+
+    name = chunk.file_name or ""
+    return guess_display_title(name) or name
 
 
 async def change_documents_of(collection: str, asked: frozenset[str]) -> list[str]:
