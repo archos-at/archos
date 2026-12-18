@@ -420,9 +420,12 @@ _OIB_CLASS_TO_DOC_CLASS: dict[str, str] = {
 
 
 def guess_doc_class(file_name: str) -> str:
+    from agent.common.change_documents import lists_earlier_changes
     from agent.knowledge.document_classification import DEFAULT_DOC_CLASS
 
     raw = oib_doc_class(Path(file_name).name) if file_name else None
+    if lists_earlier_changes(file_name):
+        raw = "amendment"
     return _OIB_CLASS_TO_DOC_CLASS.get(raw, DEFAULT_DOC_CLASS)
 
 

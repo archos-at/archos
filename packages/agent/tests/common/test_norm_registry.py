@@ -1061,23 +1061,32 @@ class TestPublishedOibFilenames:
         assert nr.oib_family_member(file_name) is None
         assert nr.guess_display_title(file_name) is None
 
-    def test_every_diff_published_beside_another_edition_is_excluded_from_retrieval(self):
-        config = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
-        excluded = set(config["functions"]["knowledge_search"]["exclude_file_names"])
-        diffs = {
-            f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf"
-            for n in ("1", "2", "2.1", "2.2", "2.3", "3", "4", "5", "6")
-        }
-        assert (
-            diffs | {"oib-rl-6-aenderungen-gegenueber-version-2011.pdf", "aenderungen_oib-rl_6_september_2025.pdf"}
-            <= excluded
-        )
+    @pytest.mark.parametrize(
+        ("file_name", "guideline"),
+        [
+            *((f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf", n) for n in ("1", "2", "2.1", "3", "6")),
+            ("oib-rl-6-aenderungen-gegenueber-version-2011.pdf", "6"),
+            ("leitfaden-oib-rl-2-aenderungen-gegenueber-version-2015.pdf", "2"),
+            ("begriffsbestimmungen-aenderungen-gegenueber-version-2015.pdf", None),
+            ("aenderungen_oib-rl_6_september_2025.pdf", "6"),
+            ("aenderungen_oib-richtlinie_2.2_ausgabe_mai_2023.pdf", "2.2"),
+            ("aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf", "6"),
+        ],
+    )
+    def test_every_change_document_is_classed_as_one_with_the_guideline_it_changes(self, file_name, guideline):
+        from agent.common.change_documents import names_guideline
 
-    def test_every_published_amendments_file_is_excluded_from_retrieval(self):
-        config = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
-        excluded = set(config["functions"]["knowledge_search"]["exclude_file_names"])
-        published_diffs = {name for name, doc_class, *_ in PUBLISHED_OIB_2023 if doc_class == "aenderungen"}
-        assert published_diffs - excluded == set()
+        assert nr.guess_doc_class(file_name) == "oib_amendment"
+        named = [number for number in ("1", "2", "2.1", "2.2", "3", "6") if names_guideline(file_name, [number])]
+        assert named == ([guideline] if guideline else [])
+
+    def test_every_published_amendments_file_is_classed_as_a_change_document(self):
+        published_diffs = {name for name, doc_class, *_ in PUBLISHED_OIB_2023 if doc_class == "amendment"}
+        assert len(published_diffs) == 8
+        assert {nr.guess_doc_class(name) for name in published_diffs} == {"oib_amendment"}
+
+    def test_a_guideline_is_not_a_change_document(self):
+        assert nr.guess_doc_class("oib-rl_2_ausgabe_mai_2023.pdf") == "oib_guideline"
 
 
 class TestRegistryStoredBeforeTheEnglishNames:

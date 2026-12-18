@@ -1325,11 +1325,19 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
 - **The OIB corpus is not in the catalog.** The `oib_corpus_files` table and its
   files in the file service → `base_corpus` are its own source of truth; what a corpus file *is* (Richtlinie / Leitfaden /
   Erläuterung / Begriffsbestimmungen / Zitierte Normen / Änderungsdokument)
-  derives from the filename (`norm_registry.oib_doc_class`). The 15
-  `aenderungen_*` diff files and the superseded `zitierte_normen` revision are
-  excluded from retrieval via the knowledge tool's `exclude_file_names`
-  config (a `file_name NOT IN [...]` filter on the base collection only —
-  session/project collections are never filtered). The same base-collection
+  derives from the filename (`norm_registry.oib_doc_class`). A change
+  document (`oib_amendment`: the `aenderungen_*` files and the older
+  `*-aenderungen-gegenueber-version-*` ones) prints the whole new text with
+  its changes only coloured, so its passages read like the rule. A rule
+  question leaves them out (`doc_class` not one of the vocabulary's
+  `CHANGE_DOC_CLASSES`, the `*_amendment` classes, on the base collection
+  only; session and project collections are never filtered). A
+  question about what changed between editions (`asks_for_changes` in
+  `search/edition_changes.py`: a change word plus a year or an edition word)
+  reads them, searches them once more on their own and once inside the change
+  documents of the Richtlinie it names, and puts those first after the
+  rerank. A search narrowed to change documents only (`doc_class`, or a
+  `file_name` that is one) reads them too. The same base-collection
   filter always carries `chunking != "page"`
   (`_NON_EVIDENCE_CHUNKING` in the knowledge layer's `search/scope.py`): the Punkt
   chunker emits each Richtlinie's cover page and Impressum as per-page chunks,

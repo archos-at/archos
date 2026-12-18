@@ -237,13 +237,10 @@ def fixture_docs() -> list[FixtureDoc]:
     return [FixtureDoc(file_name=name, text=FIXTURE_TEXTS[name]) for name in sorted(FIXTURE_TEXTS)]
 
 
-def production_excluded() -> frozenset[str]:
-    try:
-        from oib_retrieval.corpus import production_excluded_file_names
+def change_documents_in(file_names) -> frozenset[str]:
+    from oib_retrieval.corpus import change_documents
 
-        return production_excluded_file_names()
-    except Exception:  # pragma: no cover - config absence must not break the harness
-        return frozenset()
+    return change_documents(file_names)
 
 
 def load_golden(path: str | Path, *, known_files: frozenset[str] | None = None) -> list[GoldenEntry]:
@@ -289,13 +286,13 @@ def load_golden(path: str | Path, *, known_files: frozenset[str] | None = None) 
                 if name not in known_files:
                     raise ValueError(f"{entry.id!r}: expected file {name!r} is not in the fixture corpus")
 
-    excluded = production_excluded()
+    excluded = change_documents_in(name for entry in entries for name in entry.expected)
     for entry in entries:
         for name in entry.expected:
             if name in excluded:
                 raise ValueError(
-                    f"{entry.id!r}: expected file {name!r} is on production's exclude_file_names "
-                    "list and can never be retrieved — the label is unanswerable by design"
+                    f"{entry.id!r}: expected file {name!r} is a change document, which production leaves "
+                    "out of these questions — the label is unanswerable by design"
                 )
 
     by_cohort: dict[str, int] = {cohort: 0 for cohort in COHORTS}
@@ -407,7 +404,7 @@ def hyde_fires(query: str) -> bool:
 
 
 def apply_production_filter(ranked: list[str]) -> list[str]:
-    excluded = production_excluded()
+    excluded = change_documents_in(ranked)
     return [name for name in ranked if name not in excluded]
 
 
@@ -499,7 +496,7 @@ def format_report(report: Report) -> str:
     lines = [
         "OIB OVERVIEW GOLDEN RECALL",
         f"cutoff k={report.k} (production top_k); fixture: {len(FIXTURE_TEXTS)} files; "
-        f"excluded per query: {len(production_excluded())}",
+        f"change documents left out per query: {len(change_documents_in(FIXTURE_TEXTS))}",
         "",
         f"{'cohort':<12}{'n':>4}{'recall@k':>10}{'mrr':>8}{'empty':>8}{'vector@k':>10}",
     ]
