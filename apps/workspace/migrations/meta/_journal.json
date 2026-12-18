@@ -2437,6 +2437,13 @@
       "when": 1797575520000,
       "tag": "0347_flat_input_in_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1797575580000,
+      "tag": "0348_edition_scope_terms",
+      "breakpoints": true
     }
   ]
 }

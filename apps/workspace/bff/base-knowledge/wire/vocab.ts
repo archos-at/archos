@@ -205,3 +205,5 @@ export const KNOWLEDGE_VOCABULARIES = {
   'knowledge_source_revisions.data_flow': SOURCE_DATA_FLOWS,
   'knowledge_source_revisions.monitor_kind': MONITOR_KINDS,
 } as const satisfies Record<string, readonly string[]>
+
+export const MAX_SCOPE_TERMS = 8

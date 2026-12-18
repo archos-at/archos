@@ -9,6 +9,7 @@ import {
   COVERAGE_LEVELS,
   KNOWLEDGE_WORK_KINDS,
   type KnowledgeRecordType,
+  MAX_SCOPE_TERMS,
   RELATION_END_TYPES,
   RELATION_TYPES,
   RELEASE_CHANNELS,
@@ -107,6 +108,8 @@ const workRecord = z.object({
   ...common,
 })
 
+const folded = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 const editionRecord = z.object({
   type: z.literal('edition'),
   key: keySchema,
@@ -125,7 +128,21 @@ const editionRecord = z.object({
     .describe(
       'Its scope: a decision table over the building facts (fact_definitions keys) with a boolean output, each row citing the scope clause it encodes. Null: every building.',
     ),
+  scopeTerms: z
+    .array(z.string().trim().min(3).max(60))
+    .max(MAX_SCOPE_TERMS)
+    .default([])
+    .describe(
+      'Words people use for its buildings ("Hochhaus"), each in a citation quote (case, umlauts aside): a question using one names it.',
+    ),
   ...common,
+}).superRefine((record, ctx) => {
+  const quoted = record.citations.map((citation) => folded(citation.quote ?? ''))
+  record.scopeTerms.forEach((term, index) => {
+    if (!quoted.some((quote) => quote.includes(folded(term)))) {
+      ctx.addIssue({ code: 'custom', path: ['scopeTerms', index], message: `no citation quotes "${term}": cite where the source uses it for these buildings` })
+    }
+  })
 })
 
 const manifestationRecord = z.object({

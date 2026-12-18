@@ -64,7 +64,7 @@ class _Site:
         titles = set().union(*(_lexemes(other.title) for other in others))
         numbers = set().union(*(_numbers(other) for other in others if other.role != "interpretation"))
         words = {word for word in _lexemes(use.title) - titles if len(word) >= SCOPE_WORD_MIN}
-        return words | (_numbers(use) - numbers)
+        return words | (_numbers(use) - numbers) | _lexemes(" ".join(use.scope_terms))
 
     def scoped_out(self, use) -> bool:
         return use.scope_unsettled and not _names(self.asked, self.scope_words(use))

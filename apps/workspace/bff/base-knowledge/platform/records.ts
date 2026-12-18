@@ -69,6 +69,7 @@ export function bodyOf(record: ProposedRecord): Record<string, unknown> {
         inForceTo: record.inForceTo,
         transition: record.transition,
         appliesWhen: record.appliesWhen,
+        scopeTerms: record.scopeTerms,
       }
     case 'manifestation':
       return {

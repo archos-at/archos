@@ -263,6 +263,7 @@ function contextUse(
     textStatus: edition?.text?.status ?? null,
     applicability: use.applicability,
     relatedEditionId: use.relatedEditionId,
+    scopeTerms: [...(edition?.scopeTerms ?? [])],
   }
 }
 

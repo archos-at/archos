@@ -287,12 +287,12 @@ rule came just before its own note:
 
 "Fluchtweglänge GK 4" moved from rank 13 (2019) and absent (2023) to rank 1 and
 2; "Wie lang darf ein Fluchtweg sein?" from 13 to 4. What it still misses:
-"Fluchtweglänge Hochhaus" names OIB-RL 2.3 by a word its records do not give
-it, so 2.3 goes behind, from rank 2 and 3 to 12 and 11. The OIB uses the word
-for these buildings (Erläuterungen zu OIB-RL 4, 2023, zu Punkt 2.3.2: "Bei
-Hochhäusern …"); with it as a scope word of the 2.3 editions, measured once,
-the question finds 2.3 at rank 1 and 2 and no other row moves, but an edition
-record has no field for it yet. "Fluchtweglänge
+"Fluchtweglänge Hochhaus" names OIB-RL 2.3 only by the word people use for its
+buildings, which went from rank 2 and 3 to 12 and 11. With "Hochhaus" as the 2.3
+editions' `scopeTerms` (quoted from the Erläuterungen zu OIB-RL 4, 2023: "Bei
+Hochhäusern …"), measured 2026-12-18 with the change questions in the run, it is
+at rank 1 and 2, special part hit@3 is 0.70 and MRR 0.590, and every other row
+keeps its hit@3 and hit@6. "Fluchtweglänge
 Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
 before or after.
 

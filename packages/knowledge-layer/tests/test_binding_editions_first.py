@@ -148,6 +148,14 @@ def test_a_question_naming_the_special_part_keeps_it_first(query):
     assert parts_out_of_scope(query) == []
 
 
+@pytest.mark.parametrize("query", ["Fluchtweglänge Hochhaus", "Wie lang darf ein Fluchtweg in einem Hochhaus sein?"])
+def test_a_question_naming_the_part_by_its_scope_word_keeps_its_place(query):
+    _site(SCOPED_SITE[0], replace(SCOPED_SITE[1], scope_terms=("Hochhaus",)), *SCOPED_SITE[2:])
+    assert _scoped_order(query) == ["high building rule", "binding rule"]
+    assert parts_out_of_scope(query) == []
+    assert HIGH in site_editions(query)
+
+
 def test_a_special_part_whose_scope_the_building_settles_keeps_its_place():
     _site(*(replace(use, scope_unsettled=False) for use in SCOPED_SITE))
     assert _scoped_order("Fluchtweglänge") == ["high building rule", "binding rule"]

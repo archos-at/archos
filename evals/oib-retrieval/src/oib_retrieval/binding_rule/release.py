@@ -111,9 +111,17 @@ def edition_roles(territory: str, on: date) -> dict[str, str]:
 
 
 @functools.cache
-def scopes() -> dict[str, dict[str, Any]]:
+def _scoped_editions() -> dict[str, dict[str, Any]]:
     pack = json.loads(SCOPES.read_text(encoding="utf-8"))
-    return {record["key"]: record["appliesWhen"] for record in pack["records"] if record.get("appliesWhen")}
+    return {record["key"]: record for record in pack["records"] if record.get("appliesWhen")}
+
+
+def scopes() -> dict[str, dict[str, Any]]:
+    return {key: record["appliesWhen"] for key, record in _scoped_editions().items()}
+
+
+def scope_terms(key: str) -> tuple[str, ...]:
+    return tuple(_scoped_editions().get(key, {}).get("scopeTerms", ()))
 
 
 def _value(expression: Any, facts: dict[str, Any]) -> Any:
@@ -156,6 +164,7 @@ def _use(key: str, role: str, verdict: bool | None) -> EditionUse:
         edition_label=edition.get("label"),
         scope_unsettled=verdict is None,
         related_edition_id=_interpreted(key, role),
+        scope_terms=scope_terms(key),
     )
 
 

@@ -76,8 +76,9 @@ again with their scope, proposed as a change request of their own after the
 pack. Search reads the same verdict: a part whose scope stays open
 for the building ranks behind the general part, at the end of the hits but never
 left out, unless the question names it by
-its designation's number or a title word only it has, so a title that names
-what the text is for is what a question will find it by.
+its designation's number, a title word only it has, or one of its `scopeTerms`:
+the words people use for its buildings that the title does not ("Hochhaus" for
+OIB-RL 2.3), each quoted in a citation where the source uses it for them.
 
 An ordinance that adopts a guideline often names more than the guideline: a
 list of terms, a list of cited standards, a guide to applying it. Read the whole
