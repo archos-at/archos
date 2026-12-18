@@ -31,7 +31,7 @@ class DoorTransport:
         return [json.loads(request.data)["params"]["arguments"] for request in self.requests]
 
     def bodies(self) -> list[dict[str, Any]]:
-        return [call["input"]["body"] for call in self.calls()]
+        return [{key: value for key, value in call["input"].items() if key != "act"} for call in self.calls()]
 
     def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
         self.requests.append(request)

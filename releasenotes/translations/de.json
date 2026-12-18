@@ -992,6 +992,10 @@
     "de": "Ein langes Dokument wird für die Suche nun am Satz- oder Zeilenende aufgeteilt, nie nach einer Abkürzung wie „z. B.“, „gem.“ oder „Abs.“, sodass eine Passage, die der Agent findet und zitiert, vollständige Sätze und ganze Tabellenzeilen enthält. Dokumente, die vor dieser Änderung gelesen wurden, werden beim erneuten Lesen neu aufgeteilt."
   },
   {
+    "en": "A long passage that a search shows only in part now says exactly how to read all of it, and that read shows the whole passage. Before, every read stopped at the same word.",
+    "de": "Lange Textabschnitte, die in den Suchergebnissen nur teilweise angezeigt werden, geben jetzt genau an, wie Sie sie vollständig lesen können. Beim Lesen wird der gesamte Textabschnitt angezeigt. Bisher endete jeder Lesevorgang beim selben Wort."
+  },
+  {
     "en": "A long research that reports nothing for a while is no longer cut off as if it had died.",
     "de": "Eine lange Recherche, die eine Weile nichts meldet, wird nicht mehr getrennt, als wäre sie abgestürzt."
   },
@@ -1578,6 +1582,10 @@
   {
     "en": "A search in your files now shows where each found file lies: the list has a \"Location\" column with the folder path, and a card names its folder. Click the place, or choose \"Show in folder\" in the file's menu, and the folder opens with the file open in it.",
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
+  },
+  {
+    "en": "A search now suggests a folder of your office only when the folder is about what you asked. A building-law question no longer ends with drawing folders that have nothing to do with it.",
+    "de": "Die Suche schlägt jetzt einen Ordner Ihres Büros nur dann vor, wenn er zu Ihrer Anfrage passt. Bei einer baurechtlichen Frage erscheinen keine thematisch unpassenden Zeichnungsordner mehr."
   },
   {
     "en": "A search over your files or the Archiv that failed to run, for instance because it timed out, used to report \"no matches for …\", a statement about your own documents that Piloti had no way of making. Now it says the search failed and offers to run the same query again.",
@@ -2326,6 +2334,10 @@
   {
     "en": "An assistant such as Claude or Cursor that asks Piloti now receives the answer as plain Markdown, its check and action tables intact, instead of Piloti's own display markup.",
     "de": "Ein Assistent wie Claude oder Cursor, der jetzt Piloti befragt, erhält die Antwort als einfaches Markdown mit intakten Prüf- und Aktionstabellen statt im Piloti-eigenen Darstellungs-Markup."
+  },
+  {
+    "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
+    "de": "Ein Assistent, den Sie mit ARCHOS verbinden, kommt weiter, wenn er einen Aufruf falsch sendet: ARCHOS weist ihn zurück, erklärt in einer Zeile, was nicht stimmt, und zeigt den funktionierenden Aufruf. Bisher wurden manche falschen Details ignoriert, sodass die Antwort den Eindruck erweckte, sie wären berücksichtigt worden."
   },
   {
     "en": "An assistant you connect to the workspace, such as Claude, can now run a short script that works through many projects or documents in one step, with your rights, and hand back a table or file. Deleting and other decisions that are yours still come to you one at a time.",
@@ -5230,6 +5242,10 @@
   {
     "en": "Pages further down a PDF are drawn before you scroll to them, and stay drawn when you scroll back, instead of flashing white.",
     "de": "Seiten weiter unten in einem PDF werden bereits gerendert, bevor Sie zu ihnen scrollen, und bleiben auch beim Zurückscrollen sichtbar, statt weiß aufzublitzen."
+  },
+  {
+    "en": "Passages of the OIB Begriffsbestimmungen and of the cited standards no longer name their place with letters a scan made of the OIB logo, such as „Oia -Richtlinien\".",
+    "de": "Textstellen aus den OIB Begriffsbestimmungen und den zitierten Normen werden nicht mehr mit Buchstaben bezeichnet, die beim Scannen des OIB-Logos entstehen, wie etwa „Oia-Richtlinien“."
   },
   {
     "en": "Pausing, closing and reopening are offered from the project's overview menu and from the notice at the top of a paused or closed project, and the project switcher no longer lists every closed project of the office.",

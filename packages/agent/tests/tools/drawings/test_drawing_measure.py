@@ -472,8 +472,8 @@ async def test_an_estimated_measurement_names_the_one_call_that_asks_a_person(st
 
     line = next(line for line in text.splitlines() if "drawing-calibration-change" in line)
     call = json.loads(line[line.index("with input ") + len("with input ") :])
-    assert call["params"] == {"id": "doc-1"} and call["body"]["page"] == 1
-    assert set(call["body"]) == {"page", "region", "from", "to", "lengthM"}
+    assert (call["id"], call["page"]) == ("doc-1", 1)
+    assert set(call) == {"act", "id", "page", "region", "from", "to", "lengthM"}
     assert "no threshold is decided" in text
     assert again == text  # the same call, so the workspace files one card
 
@@ -492,8 +492,8 @@ async def test_the_proposed_calibration_once_accepted_verifies_the_same_measurem
 
     estimated = await _run(operation="clearance", **CLEARANCE)
     line = next(line for line in estimated.splitlines() if "drawing-calibration-change" in line)
-    body = json.loads(line[line.index("with input ") + len("with input ") :])["body"]
-    store.calibrations = [{"id": "cal-9", **body}]  # type: ignore[attr-defined]  # the person accepted the card
+    call = json.loads(line[line.index("with input ") + len("with input ") :])
+    store.calibrations = [{**call, "id": "cal-9"}]  # type: ignore[attr-defined]  # the person accepted the card
 
     verified = await _run(operation="clearance", **CLEARANCE)
 

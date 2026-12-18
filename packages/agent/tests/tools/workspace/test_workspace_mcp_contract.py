@@ -232,7 +232,7 @@ def test_a_tool_level_error_comes_back_as_text(monkeypatch: pytest.MonkeyPatch) 
     entry = _responses()["responses"]["unknown_operation"]
     monkeypatch.setattr(bff_http, "_opener", _Opener(_reply_for(entry)))
     text = client.call_tool("describe-operation", {"name": "nope"}, _envelope())
-    assert text.startswith("Error: Unknown operation")
+    assert text.startswith("Error: Not found: no operation is called")
 
 
 def test_a_read_refused_in_a_shared_conversation_reaches_the_model_as_the_servers_sentence(monkeypatch) -> None:
@@ -243,5 +243,5 @@ def test_a_read_refused_in_a_shared_conversation_reaches_the_model_as_the_server
 
     result = client.call_tool_result(tool, arguments, _envelope(), answer_message_id=ANSWER_MESSAGE_ID)
 
-    assert result.text.startswith("Error: This conversation is shared")
+    assert result.text.startswith("Error: Not allowed: This conversation is shared")
     assert result.structured is None

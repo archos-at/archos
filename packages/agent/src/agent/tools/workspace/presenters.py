@@ -8,6 +8,7 @@ from typing import Any
 from agent import project_context
 from agent.common.action_rows import ActionRow
 from agent.common.door_sources import hits_from_door_sources
+from agent.common.merged_routes import input_in_slots
 from agent.common.merged_routes import route_of
 from agent.common.steering import hold_for_steer
 from agent.common.tool_facts import note_citations
@@ -80,7 +81,7 @@ def _show_proposal(result: ToolResult, arguments: dict[str, Any], text: str, out
     if proposal is None:
         return text
     note_proposed(proposal.summary, proposal.proposal_id)
-    shown = emit_operation_proposal_card(proposal, arguments.get("input"))
+    shown = emit_operation_proposal_card(proposal, input_in_slots(arguments))
     outcome.update({"proposed": proposal.operation, "card": shown})
     if proposal.proposal_id not in text:
         text = f"{text} Proposal {proposal.proposal_id}: {proposal.summary.rstrip('.')}."

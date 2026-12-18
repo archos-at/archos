@@ -30,7 +30,7 @@ import {
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
 import type { OperationInput } from './dispatch'
-import { type RoutedCall, routeCall } from './variants'
+import { type CallRefusal, type RoutedCall, routeCall } from './variants'
 
 export { SENSITIVE_SCOPE, SENSITIVE_SCOPE_ENFORCED_BY_WORKOS } from './sensitive-grant'
 
@@ -132,8 +132,7 @@ export function featureValueRefusal(principal: AgentPrincipal, op: MergedOperati
   )
 }
 
-export interface RouteRefusal {
-  readonly refusal: string
+export interface RouteRefusal extends CallRefusal {
   readonly code: 'VALIDATION_ERROR' | 'UNKNOWN_OPERATION'
   readonly feature?: KnownFeatureFlag
 }
@@ -147,13 +146,14 @@ export function visibleRoute(
   if (isMerged(op)) {
     const value = (input as Readonly<Record<string, unknown>>)[op.discriminator]
     const feature = withheldValueFeature(principal, op, value)
-    if (feature) return { refusal: featureValueRefusal(principal, op, value as string, feature), code: 'UNKNOWN_OPERATION', feature }
+    if (feature) return { refusal: featureValueRefusal(principal, op, value as string, feature), about: 'value', code: 'UNKNOWN_OPERATION', feature }
   }
   const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
-  if ('refusal' in routed) return { refusal: routed.refusal, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
+  if ('refusal' in routed) return { ...routed, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
   if (!isMerged(op) || canSee(principal, routed.op)) return routed
   return {
-    refusal: `Unknown operation "${op.name}" with ${op.discriminator} "${routed.variant}". Use search-operations to find the right name.`,
+    refusal: `${op.name} has no ${op.discriminator} "${routed.variant}" here. search-operations finds the right name`,
+    about: 'value',
     code: 'UNKNOWN_OPERATION',
   }
 }

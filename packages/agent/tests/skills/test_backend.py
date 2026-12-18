@@ -195,7 +195,7 @@ class _Door:
         self.calls.append((name, arguments))
         if self._status is not None:
             return ToolResult(text="refused", is_error=True, problem={"status": self._status})
-        path = arguments["query"]["file"]  # type: ignore[index]
+        path = arguments["file"]
         body = self._files[path]
         entry = {"skill": "house-rules", "path": path, "size": len(body), "sha256": "x"}
         try:
@@ -242,8 +242,9 @@ class TestEverySkillIsAFolder:
                 "skill-get",
                 {
                     "view": "one",
-                    "params": {"name": "house-rules"},
-                    "query": {"file": "scripts/area.js", "projectId": "p-1"},
+                    "name": "house-rules",
+                    "file": "scripts/area.js",
+                    "projectId": "p-1",
                 },
             )
         ]
@@ -257,7 +258,7 @@ class TestEverySkillIsAFolder:
         assert "Siehe scripts/area.js" not in (runtime.catalog_block() or "")
         read = runtime.mounted().read("/skills/house-rules/SKILL.md")
         assert "Siehe scripts/area.js" in read.file_data["content"]  # type: ignore[index]
-        assert [call[1]["query"]["file"] for call in door.calls] == ["SKILL.md"]  # type: ignore[index]
+        assert [call[1]["file"] for call in door.calls] == ["SKILL.md"]  # type: ignore[index]
 
     def test_a_binary_file_reads_as_a_notice_naming_its_run_path(self, monkeypatch) -> None:
         door = _Door(monkeypatch, _FILES)

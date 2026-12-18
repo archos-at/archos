@@ -266,7 +266,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.refused_shared_conversation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^This conversation is shared/)
+    expect(result.content[0].text).toMatch(/^Not allowed: This conversation is shared/)
     expect(vi.mocked(callOperation)).not.toHaveBeenCalled()
     expect(vi.mocked(recordWorkspaceHandOut)).not.toHaveBeenCalled()
   })
@@ -283,7 +283,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.unknown_operation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^Unknown operation "nope"/)
+    expect(result.content[0].text).toMatch(/^Not found: no operation is called "nope"/)
   })
 })
 

@@ -103,9 +103,7 @@ describe('a call to folder-change goes to exactly one route', () => {
   })
 
   it('refuses shelf personal on a variant that has no own-shelf route, naming the shelves it has', () => {
-    expect(routeCall(fileRunStart, asInput({ kind: 'root-sort', shelf: PERSONAL_SHELF }))).toEqual({
-      refusal: expect.stringContaining('has no "personal" shelf'),
-    })
+    expect(routeCall(fileRunStart, asInput({ kind: 'root-sort', shelf: PERSONAL_SHELF }))).toMatchObject({ refusal: expect.stringContaining('has no "personal" shelf') })
   })
 
   it('lists the folders when folder-list has no view', () => {
@@ -114,16 +112,11 @@ describe('a call to folder-change goes to exactly one route', () => {
   })
 
   it('refuses without an act or a shelf, naming what it needs', () => {
-    expect(refusalOf({ shelf: PROJECT })).toEqual({
-      refusal: expect.stringContaining('needs act: one of create, ensure, update, bin, restore, purge'),
-    })
-    expect(refusalOf({ act: 'drop', shelf: PROJECT })).toEqual({
-      refusal: expect.stringContaining('got "drop" for act'),
+    expect(refusalOf({ shelf: PROJECT })).toMatchObject({ refusal: expect.stringContaining('needs act: one of create, ensure, update, bin, restore, purge') })
+    expect(refusalOf({ act: 'drop', shelf: PROJECT })).toMatchObject({ refusal: expect.stringContaining('got "drop" for act'),
       unknownValue: true,
     })
-    expect(refusalOf({ act: 'create', body: { name: 'X' } })).toEqual({
-      refusal: expect.stringContaining('needs shelf'),
-    })
+    expect(refusalOf({ act: 'create', body: { name: 'X' } })).toMatchObject({ refusal: expect.stringContaining('needs shelf') })
   })
 })
 
@@ -192,13 +185,10 @@ describe('shelf belongs to the variants that are a shelf pair, not to the whole 
     expect(routed(mixed, { view: 'folders', shelf: OFFICE_SHELF }).name).toBe('office-shelf-folder-list')
   })
 
-  it('asks the pair for a shelf and refuses one on the single variant, naming the variant and the next call', () => {
-    expect(routeCall(mixed, asInput({ view: 'folders' }))).toEqual({
-      refusal: expect.stringContaining('folder-mixed with view folders needs shelf'),
-    })
-    const refused = routeCall(mixed, asInput({ view: 'run', shelf: PROJECT, params: { runId: 'r1' } }))
-    expect(refused).toEqual({ refusal: expect.stringContaining('folder-mixed with view run takes no shelf') })
-    expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "folder-mixed", variant: "run" }') })
+  it('asks the pair for a shelf and refuses one on the single variant, naming what it takes', () => {
+    expect(routeCall(mixed, asInput({ view: 'folders' }))).toMatchObject({ refusal: expect.stringContaining('folder-mixed view folders needs shelf') })
+    const { name, input } = routed(mixed, { view: 'run', shelf: PROJECT, params: { runId: 'r1' } })
+    expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"; it takes runId/)
   })
 
   it('outlines shelf as optional, saying which values take it', () => {
@@ -240,9 +230,8 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
   })
 
   it('refuses a shelf on a copy, whose target names the shelf, instead of copying to the wrong one', () => {
-    expect(routeCall(fileRunStart, asInput({ kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } }))).toEqual({
-      refusal: expect.stringContaining('file-run-start with kind copy takes no shelf'),
-    })
+    const { name, input } = routed(fileRunStart, { kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } })
+    expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"/)
   })
 
   it('reads a run by its runId, a shelf root by its shelf, and the bin terms with nothing', () => {
@@ -253,19 +242,18 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     })
     expect(routed(fileRunGet, { kind: 'shelf-root', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-get')
     expect(routed(fileRunGet, { kind: 'bin-terms' })).toEqual({ name: 'document-bin-terms-get', input: {}, variant: 'bin-terms' })
-    expect(routeCall(fileRunGet, asInput({ kind: 'shelf-root' }))).toEqual({ refusal: expect.stringContaining('needs shelf') })
+    expect(routeCall(fileRunGet, asInput({ kind: 'shelf-root' }))).toMatchObject({ refusal: expect.stringContaining('needs shelf') })
   })
 
   it('acts on a run by an act that names the kind, and refuses a missing act with every value and the next call', () => {
     expect(routed(fileRunChange, { act: 'undo-bin', params: { runId: RUN } }).name).toBe('document-bin-run-restore')
     expect(routed(fileRunChange, { act: 'apply-root-sort', params: { runId: RUN }, body: { keep: [] } }).name).toBe('root-sort-run-apply')
     const refused = routeCall(fileRunChange, { params: { runId: RUN } })
-    expect(refused).toEqual({
-      refusal: expect.stringContaining(
+    expect(refused).toMatchObject({ refusal: expect.stringContaining(
         'needs act: one of resolve-move, undo-move, resolve-copy, undo-copy, undo-bin, apply-root-sort, cancel-root-sort, undo-root-sort',
       ),
     })
-    expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
+    expect(refused).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
   })
 
   it('outlines the discriminator first, one line per value, and shelf as optional for root-sort only', () => {
@@ -304,11 +292,9 @@ describe('every merged operation’s outline', () => {
     for (const value of Object.keys(op.variants)) expect(lines).toContain((op.variants[value] as VariantRoutes).summary)
   })
 
-  it.each(EACH)('%s has no empty slot: a slot no value takes is left out', (_name, op) => {
-    for (const slot of ['params', 'query', 'body'] as const) {
-      const taken = Object.keys(op.variants).some((value) => (variantSchemaOf(op, value).properties as Record<string, unknown>)[slot] !== undefined)
-      expect(outlineOf(op).properties?.[slot] !== undefined, slot).toBe(taken)
-    }
+  it.each(EACH)('%s says that the fields of a value stand beside it, and nests none of them', (_name, op) => {
+    const { properties } = outlineOf(op)
+    for (const slot of ['params', 'query', 'body']) expect(properties?.[slot], slot).toBeUndefined()
   })
 
   it.each(EACH)('%s marks exactly its destructive values', (_name, op) => {
@@ -432,10 +418,10 @@ describe('a merged operation in describe-operation', () => {
 })
 
 describe('a refusal names the next call the caller has', () => {
-  it('says what the variant acts on, and points at describe-operation for its input', () => {
-    const refused = routeCall(fileRunGet, asInput({ kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } }))
-    expect(refused).toEqual({ refusal: expect.stringContaining('file-run-get with kind move takes no shelf: leave it out; it names what it acts on by params.runId.') })
-    expect(refused).toEqual({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant: "move" }') })
+  it('says what the value takes, and points at describe-operation for its input', () => {
+    const { name, input } = routed(fileRunGet, { kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } })
+    expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"; it takes runId/)
+    expect(routeCall(fileRunGet, asInput({ kind: 'gone' }))).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant }') })
   })
 
   it('says the bin-entries kind stays bin-entries, never the run’s own restore or purge', () => {
@@ -532,7 +518,7 @@ describe('the old form and `shelf` reach the same route with the same input', ()
 
   it('keeps the old form answering and refuses two different shelves in one call', () => {
     const call = routeCall(documentList, asInput({ shelf: OFFICE_SHELF, query: { projectId: PROJECT } }))
-    expect(call).toEqual({ refusal: expect.stringContaining('name the shelf once') })
+    expect(call).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
   })
 })
 
@@ -553,7 +539,7 @@ describe('a missing or wrong shelf gets one refusal text everywhere', () => {
   it.each(cases.map(([op, variant]) => [`${op.name} ${variant}`, op, variant] as const))('%s', (_name, op, variant) => {
     for (const given of [undefined, '', 'office']) {
       const call = routeCall(op, asInput({ [op.discriminator]: variant, ...(given === undefined ? {} : { shelf: given }) }))
-      expect(call).toEqual({ refusal: expect.stringContaining('project-list') })
+      expect(call).toMatchObject({ refusal: expect.stringContaining('project-list') })
       const text = (call as { refusal: string }).refusal
       expect(text).toContain(OFFICE_SHELF)
       expect(text).toContain(PERSONAL_SHELF)
@@ -573,7 +559,7 @@ describe('knowledge-search takes the same shelf word', () => {
   })
 
   it('refuses a project id and a different projectId in one call', () => {
-    expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toEqual({ refusal: expect.stringContaining('name the shelf once') })
+    expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
   })
 
 })

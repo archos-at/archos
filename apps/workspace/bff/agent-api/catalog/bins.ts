@@ -108,6 +108,7 @@ export const binOperations = [
     body: startBinEntryRunSchema,
     shelfSelector: { in: 'body', required: true, scopeRequired: true },
     destructive: true,
+    flatNames: { 'body.kind': 'action' },
     load: () => import('@/app/api/documents/bin-entry-runs/route'),
   },
   {

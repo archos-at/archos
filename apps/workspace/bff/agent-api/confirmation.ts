@@ -29,6 +29,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
 import { problemFailure, problemOf } from './door-problem'
+import { NOT_ALLOWED } from './first-words'
 
 export const CONFIRM_INPUT = 'confirm'
 
@@ -113,22 +114,18 @@ export function personRequiredResult(op: string, url: string | null): CallToolRe
   const where = url
     ? ` Give the person this link, where they decide it in ${PRODUCT_NAME} themselves: ${url}`
     : ` The person decides it in ${PRODUCT_NAME} themselves.`
+  const said =
+    `${NOT_ALLOWED} ${op} runs only on the person's own yes, and this client cannot ask them for it (MCP form elicitation), ` +
+    `so nothing was changed.${where} Do not call it again unless they ask you to.`
   return {
     isError: true,
-    content: [
-      {
-        type: 'text',
-        text:
-          `${op} runs only on the person's own yes, and this client cannot ask them for it (MCP form elicitation), ` +
-          `so nothing was changed.${where} Do not call it again unless they ask you to.`,
-      },
-    ],
+    content: [{ type: 'text', text: said }],
     structuredContent: {
       decision: 'person_required',
       operation: op,
       changed: false,
       url,
-      problem: problemOf(403, { error: `${op} runs only on the person's own yes.`, code: 'PERSON_DECISION_REQUIRED' }),
+      problem: problemOf(403, { error: said, code: 'PERSON_DECISION_REQUIRED' }),
     },
   }
 }
@@ -164,7 +161,7 @@ async function refusedBeforeAsking(ctx: McpCallContext, { op, input }: Judged): 
     if (!(error instanceof ApiError)) throw error
     const { status, code, message } = error
     recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'refused', status, startedAt, problemCode: code })
-    return problemFailure(`${message} (HTTP ${status}, ${code})`, status, code)
+    return problemFailure(message, status, code)
   }
 }
 
@@ -243,15 +240,19 @@ export async function confirmationMessage(principal: AgentPrincipal, op: AgentOp
   return `An agent connected to ${PRODUCT_NAME} wants to make this change as you: ${what}.${on} Nothing changes unless you confirm.`
 }
 
+export const PERSON_DECLINED = 'PERSON_DECLINED'
+
 export function declinedResult(op: string): CallToolResult {
+  const said = `${NOT_ALLOWED} the person did not confirm ${op}, so nothing was changed. Do not call it again unless they ask you to.`
   return {
-    content: [
-      {
-        type: 'text',
-        text: `The person did not confirm ${op}, so nothing was changed. Do not call it again unless they ask you to.`,
-      },
-    ],
-    structuredContent: { decision: 'declined', operation: op, changed: false },
+    isError: true,
+    content: [{ type: 'text', text: said }],
+    structuredContent: {
+      decision: 'declined',
+      operation: op,
+      changed: false,
+      problem: problemOf(403, { error: said, code: PERSON_DECLINED }),
+    },
   }
 }
 
@@ -336,7 +337,7 @@ async function answered(
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
   if (!call || call.operation !== pending.operation || !isDeepStrictEqual(call.input ?? {}, pending.input ?? {})) {
-    return { isError: true, content: [{ type: 'text', text: MISMATCH }] }
+    return problemFailure(MISMATCH, 409, 'CONFIRMATION_MISMATCH')
   }
   const judged = operationToConfirm(ctx.principal, call)
   if (!judged) return run(ctx)
@@ -344,7 +345,7 @@ async function answered(
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
   if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 200, startedAt: Date.now() })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now() })
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }
