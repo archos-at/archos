@@ -27,6 +27,7 @@ from .edition_changes import only_change_documents
 from .edition_changes import reads_changes
 from .edition_changes import stored_change_classes
 from .focus import turn_focus
+from .page_furniture import page_furniture
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,8 @@ class RankedSearch:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
         reranked = changes_first(binding_editions_first(reranked, self.query), self.query)
-        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked))})
+        furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
+        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         coverage = await search_results.coverage_gap(

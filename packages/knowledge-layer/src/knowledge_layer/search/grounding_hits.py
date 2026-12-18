@@ -11,6 +11,9 @@ from knowledge_layer.search.hit_metadata import hit_folder_path
 from knowledge_layer.search.hit_metadata import resolve_display_titles
 from knowledge_layer.search.hit_metadata import resolve_doc_classes
 from knowledge_layer.search.hit_metadata import resolve_folder_paths
+from knowledge_layer.search.page_furniture import Furniture
+from knowledge_layer.search.page_furniture import page_furniture
+from knowledge_layer.search.page_furniture import quoted_text
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 logger = logging.getLogger(__name__)
@@ -124,6 +127,7 @@ def grounding_hit(
     ambiguous: set[str],
     shared_names: frozenset[tuple[str, object]] = frozenset(),
     whole: bool = False,
+    furniture: Furniture | None = None,
 ):
     from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
@@ -135,7 +139,7 @@ def grounding_hit(
     metadata = chunk.metadata or {}
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
-    content = chunk.content
+    content = quoted_text(chunk, furniture or {})
     truncated = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
@@ -194,6 +198,7 @@ def grounding_hits(chunks, *, whole: bool = False) -> tuple:
     resolved_folders = resolve_folder_paths(chunks)
     ambiguous = _ambiguous_file_names(chunks)
     shared_names = _names_shared_in_a_shelf(chunks)
+    furniture = page_furniture(chunks)
     return tuple(
         grounding_hit(
             chunk,
@@ -203,6 +208,7 @@ def grounding_hits(chunks, *, whole: bool = False) -> tuple:
             ambiguous=ambiguous,
             shared_names=shared_names,
             whole=whole,
+            furniture=furniture,
         )
         for chunk in chunks
     )
