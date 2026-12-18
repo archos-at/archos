@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
+
+from agent.common.page_text import without_furniture
 
 from .garbled_text import MIN_JUDGEABLE_CHARS
 from .garbled_text import text_quality
+from .page_furniture import Furniture
+from .page_furniture import furniture_for
 
 MIN_DEBRIS_SHARE = 0.5
 MAX_FRAGMENT_GLYPHS = 4
@@ -79,7 +84,30 @@ _CLAUSE_CHUNKING = "clause"
 _MAX_LEAD_LINES = 2
 
 
-def is_hollow_chunk(chunk) -> bool:
+_BASE_SHELF = "base"
+_PAGE_CHUNKINGS = (None, "page")
+MAX_HOLLOW_PAGE_CHARS = 400
+MIN_PROSE_WORDS = 8
+_SENTENCE_END = re.compile(r"[.:;!?)]$")
+_ADDRESS = re.compile(r"^(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}/?$", re.IGNORECASE)
+
+
+def _is_prose(line: str) -> bool:
+    if _ADDRESS.match(line):
+        return False
+    words = len(line.split())
+    return words >= MIN_PROSE_WORDS or (words >= 2 and bool(_SENTENCE_END.search(line)))
+
+
+def _is_bare_page(text: str, lines: list[str], metadata: dict, furniture: frozenset[str]) -> bool:
+    if metadata.get("shelf") != _BASE_SHELF or metadata.get("chunking") not in _PAGE_CHUNKINGS:
+        return False
+    if metadata.get("clause_id") or len(text) > MAX_HOLLOW_PAGE_CHARS:
+        return False
+    return not any(_is_prose(line) for line in without_furniture(lines, furniture))
+
+
+def is_hollow_chunk(chunk, furniture: frozenset[str] = frozenset()) -> bool:
     if _content_type(chunk) not in _JUDGED_CONTENT_TYPES:
         return False
     text = (getattr(chunk, "content", None) or "").strip()
@@ -88,7 +116,10 @@ def is_hollow_chunk(chunk) -> bool:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if all(_BREADCRUMB_MARK in line for line in lines):
         return True
-    clause = (getattr(chunk, "metadata", None) or {}).get("chunking") == _CLAUSE_CHUNKING
+    metadata = getattr(chunk, "metadata", None) or {}
+    if _is_bare_page(text, lines, metadata, furniture):
+        return True
+    clause = metadata.get("chunking") == _CLAUSE_CHUNKING
     return clause and "\n\n" not in text and len(lines) <= _MAX_LEAD_LINES and _BREADCRUMB_MARK in lines[-1]
 
 
@@ -111,10 +142,12 @@ def drawings_after_text(chunks) -> list:
     return [chunk for _, chunk in sorted(zip(keys, ordered, strict=True), key=lambda pair: pair[0])]
 
 
-def hollow_last(chunks) -> list:
+def hollow_last(chunks, furniture: Furniture | None = None) -> list:
     chunks = list(chunks)
-    full = [chunk for chunk in chunks if not is_hollow_chunk(chunk)]
-    return full + [chunk for chunk in chunks if is_hollow_chunk(chunk)]
+    hollow = [is_hollow_chunk(chunk, furniture_for(chunk, furniture or {})) for chunk in chunks]
+    return [chunk for chunk, empty in zip(chunks, hollow, strict=True) if not empty] + [
+        chunk for chunk, empty in zip(chunks, hollow, strict=True) if empty
+    ]
 
 
 def noise_notice(dropped: int) -> str:
