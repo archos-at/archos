@@ -102,6 +102,8 @@ class EditionUse:
     role_since: str | None = None
     language: str | None = None
     text_status: str | None = None
+    title: str | None = None
+    related_edition_id: str | None = None
 
 
 MAX_SOURCES = 8
@@ -209,6 +211,8 @@ def _use(raw: object) -> EditionUse | None:
         role_since=day_of(raw.get("roleSince")),
         language=_language(raw.get("language")),
         text_status=raw.get("textStatus") if raw.get("textStatus") in TEXT_STATUSES else None,
+        title=text_of(raw.get("title")),
+        related_edition_id=text_of(raw.get("relatedEditionId")),
     )
 
 

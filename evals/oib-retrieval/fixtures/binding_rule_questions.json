@@ -846,6 +846,135 @@
           "oib-rl-1-2023#2.1.3"
         ]
       }
+    },
+    {
+      "id": "scope-gk4-words",
+      "kind": "rule",
+      "query": "Fluchtweglänge Gebäudeklasse 4",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-how-long",
+      "kind": "rule",
+      "query": "Wie lang darf ein Fluchtweg sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-in-a-building",
+      "kind": "rule",
+      "query": "Wie lang darf ein Fluchtweg in einem Gebäude sein?",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "scope-low-building",
+      "kind": "rule",
+      "query": "Fluchtweglänge GK 4",
+      "building": {
+        "escape_level_m": 10
+      },
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-2019#5.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-2023#5.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-number",
+      "kind": "special_part",
+      "query": "Fluchtweglänge OIB-RL 2.3",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-height",
+      "kind": "special_part",
+      "query": "Fluchtweglänge bei einem Fluchtniveau über 22 m",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-highrise",
+      "kind": "special_part",
+      "query": "Fluchtweglänge Hochhaus",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1",
+          "oib-rl-2-3-2019#4.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1",
+          "oib-rl-2-3-2023#4.1.1"
+        ]
+      }
+    },
+    {
+      "id": "part-named-betriebsbau",
+      "kind": "special_part",
+      "query": "Gehweglänge Fluchtweg Betriebsbau",
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-1-2019#3.6.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-1-2023#3.6.1"
+        ]
+      }
+    },
+    {
+      "id": "part-high-building",
+      "kind": "special_part",
+      "query": "Fluchtweglänge",
+      "building": {
+        "escape_level_m": 30
+      },
+      "answers": {
+        "AT-6": [
+          "oib-rl-2-3-2019#3.1.1"
+        ],
+        "AT-9": [
+          "oib-rl-2-3-2023#3.1.1"
+        ]
+      }
     }
   ],
   "project_documents": [

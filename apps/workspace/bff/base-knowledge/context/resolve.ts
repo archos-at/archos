@@ -262,6 +262,7 @@ function contextUse(
     language: edition?.text?.language ?? null,
     textStatus: edition?.text?.status ?? null,
     applicability: use.applicability,
+    relatedEditionId: use.relatedEditionId,
   }
 }
 

@@ -73,7 +73,11 @@ intake does not ask can only answer „zu prüfen“. Where a text has no scope
 clause, as OIB-RL 2.1 to 2.3 have none, its title and the terms it defines are
 its scope. Austria's are `configs/knowledge-packs/at-scopes.json`: the editions
 again with their scope, proposed as a change request of their own after the
-pack.
+pack. Search reads the same verdict: a part whose scope stays open
+for the building ranks behind the general part, at the end of the hits but never
+left out, unless the question names it by
+its designation's number or a title word only it has, so a title that names
+what the text is for is what a question will find it by.
 
 An ordinance that adopts a guideline often names more than the guideline: a
 list of terms, a list of cited standards, a guide to applying it. Read the whole

@@ -9,7 +9,13 @@ from oib_retrieval.binding_rule import runner
 
 ON = date(2026, 12, 17)
 SITES = ("AT-6", "AT-9")
-ROLE_OF_KIND = {"rule": "binding", "notes": "interpretation", "reason": "interpretation", "definition": "information"}
+ROLE_OF_KIND = {
+    "rule": "binding",
+    "special_part": "binding",
+    "notes": "interpretation",
+    "reason": "interpretation",
+    "definition": "information",
+}
 
 
 @pytest.fixture(scope="module")
@@ -57,6 +63,23 @@ def test_the_site_context_binds_what_the_release_binds():
     assert bound == {f"edition:{key}" for key in release.binding_editions("AT-6", ON)}
     assert "edition:oib-rl-2-2019" in bound
     assert "edition:oib-rl-2-2023" not in bound
+
+
+def test_each_scope_answers_its_own_examples():
+    for key, table in release.scopes().items():
+        for example in table["examples"]:
+            expected = example["expect"].get("then")
+            assert release.applies(table, example["facts"]) is expected, (key, example)
+
+
+def test_a_special_part_is_unsettled_without_facts_dropped_out_of_scope_and_settled_in_it():
+    def special(building):
+        uses = release.site_context("AT-6", ON, building).uses
+        return {use.edition_id: use.scope_unsettled for use in uses if use.edition_id == "edition:oib-rl-2-3-2019"}
+
+    assert special(None) == {"edition:oib-rl-2-3-2019": True}
+    assert special({"escape_level_m": 10}) == {}
+    assert special({"escape_level_m": 30}) == {"edition:oib-rl-2-3-2019": False}
 
 
 def test_every_released_text_has_an_edition_and_a_document_class():

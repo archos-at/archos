@@ -12,6 +12,8 @@ from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
 
 from .binding_edition import binding_editions_first
+from .binding_edition import each_part_kept
+from .binding_edition import parts_out_of_scope
 from .binding_edition import site_editions
 from .chunk_noise import drawings_after_text
 from .chunk_noise import hollow_last
@@ -32,6 +34,7 @@ from .page_furniture import page_furniture
 logger = logging.getLogger(__name__)
 
 AGENT_FILTER_OVERFETCH = 3
+PART_REACH = 3
 
 
 class RankedSearch:
@@ -67,6 +70,7 @@ class RankedSearch:
         self.dropped_by_cap = 0
         self.dropped_by_floor = 0
         self.dropped_by_family = 0
+        self.part_chunks: list = []
 
     def _candidate_k(self, narrowed: bool) -> int:
         candidate_k = self.top_k * AGENT_FILTER_OVERFETCH if narrowed else self.top_k
@@ -163,7 +167,7 @@ class RankedSearch:
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
         pool = list(merged.chunks)
-        reranked = changes_first(binding_editions_first(reranked, self.query), self.query)
+        reranked = changes_first(binding_editions_first(reranked, self.query, self.top_k), self.query)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
         merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
         merged, groups_trailer = self._answer_budget(merged, pool)
@@ -221,6 +225,8 @@ class RankedSearch:
         result = self._without_hidden(coll, result)
         _tag_with_collection(result, entry)
         if coll == self.base_collection:
+            if search_query is None:
+                self.part_chunks = await self._parts_out_of_scope(entry, coll_filters)
             return [result, *await self._base_channels(entry, search_query, coll_filters)]
         named = await self._named_file(entry)
         return [result] if named is None else [result, named]
@@ -233,7 +239,7 @@ class RankedSearch:
         )
 
     async def _base_narrowings(self, collection: str) -> list[dict]:
-        editions = site_editions()
+        editions = site_editions(self.query)
         changed = asks_for_changes(self.query)
         named = await self._named_changes(collection) if changed else []
         return [
@@ -276,6 +282,25 @@ class RankedSearch:
         _tag_with_collection(result, entry)
         return result
 
+    async def _parts_out_of_scope(self, entry, filters: dict | None) -> list:
+        editions = parts_out_of_scope(self.query)
+        if not editions:
+            return []
+        in_parts = {"knowledge_edition_id": {"$in": editions}}
+        try:
+            result = await self.engine.retriever.retrieve(
+                query=self.retrieval_query,
+                collection_name=entry.collection,
+                top_k=PART_REACH * len(editions),
+                filters={"$and": [filters, in_parts]} if filters else in_parts,
+            )
+        except Exception:
+            logger.warning("Out-of-scope parts retrieve skipped for %s", entry.collection, exc_info=True)
+            return []
+        result = self._without_hidden(entry.collection, result)
+        _tag_with_collection(result, entry)
+        return list(getattr(result, "chunks", None) or [])
+
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
             return {"file_name": {"$eq": self.args.file_name}}
@@ -303,6 +328,7 @@ class RankedSearch:
         merged = fusion.merge_results(
             channels, self.query, self.candidate_k, self.engine.retriever.backend_name, max_per_document=0
         )
+        merged = merged.model_copy(update={"chunks": _with_parts(merged.chunks, self.part_chunks)})
         args = self.args
         if args.doc_class or args.title_contains or args.file_name or args.folder:
             narrowed = hit_metadata.apply_agent_filters(
@@ -321,13 +347,13 @@ class RankedSearch:
         from knowledge_layer.search.rerank import rerank_chunks
 
         rerank_top_n = max(self.top_k, self.engine.config.rerank_candidates)
-        return await rerank_chunks(
+        ranked = await rerank_chunks(
             self.engine.rerank_llm,
             self.query,
             chunks,
-            top_n=rerank_top_n,
             cross_encoder=self.engine.cross_encoder,
         )
+        return each_part_kept(ranked, rerank_top_n, self.query)
 
     async def _judged(self, chunks):
         if self.engine.requery_llm is None or self.args.file_name:
@@ -511,6 +537,11 @@ class RankedSearch:
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")
         return formatted
+
+
+def _with_parts(chunks: list, parts: list) -> list:
+    held = {getattr(chunk, "chunk_id", None) for chunk in chunks}
+    return [*chunks, *(chunk for chunk in parts if getattr(chunk, "chunk_id", None) not in held)]
 
 
 def _channels(gathered) -> list:

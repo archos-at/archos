@@ -68,7 +68,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bgld-bauvo",
@@ -94,7 +95,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-bgld",
@@ -129,7 +131,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -165,7 +168,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -201,7 +205,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -237,7 +242,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -273,7 +279,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -309,7 +316,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -345,7 +353,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -381,7 +390,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -417,7 +427,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -453,7 +464,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -484,7 +496,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2019"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -515,7 +528,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2019"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -546,7 +560,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2019"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -577,7 +592,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2019"
         },
         {
           "workId": "work:oib-rl-3",
@@ -608,7 +624,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2019"
         },
         {
           "workId": "work:oib-rl-1",
@@ -639,7 +656,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2019"
         },
         {
           "workId": "work:oib-rl-4",
@@ -670,7 +688,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2019"
         },
         {
           "workId": "work:oib-rl-5",
@@ -701,7 +720,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -732,7 +752,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -763,7 +784,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -794,7 +816,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:eu-epbd",
@@ -823,7 +846,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         }
       ],
       "text": "Building law at this site, Burgenland (AT-1, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“, the consolidated text in force at its source: ordinance of AT-1, in force\n- Bgld. BauG „Burgenländisches Baugesetz 1997“, the consolidated text in force at its source: law of AT-1, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 75/2026) since 2026-11-05; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 75/2026“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe April 2019: declared binding by Bgld. BauVO 2008 „Burgenländische Bauverordnung 2008“ (Bgld. BauVO 2008 idF LGBl. 22/2021) since 2021-04-10; never checked against its source by the platform; route address „Bgld. BauVO 2008 idF LGBl. 22/2021“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n4 other editions are not in force here and are information only.",
@@ -1856,7 +1880,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-ktn",
@@ -1891,7 +1916,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:ktn-btv",
@@ -1917,7 +1943,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -1953,7 +1980,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -1989,7 +2017,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -2025,7 +2054,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -2061,7 +2091,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -2097,7 +2128,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -2133,7 +2165,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -2169,7 +2202,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -2205,7 +2239,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -2241,7 +2276,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -2272,7 +2308,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-2",
@@ -2303,7 +2340,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -2334,7 +2372,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -2365,7 +2404,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -2396,7 +2436,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -2427,7 +2468,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -2458,7 +2500,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-3",
@@ -2489,7 +2532,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -2520,7 +2564,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -2551,7 +2596,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -2580,7 +2626,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -2611,7 +2658,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Kärnten (AT-2, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- K-BO 1996 „Kärntner Bauordnung 1996“, the consolidated text in force at its source: law of AT-2, in force\n- K-BTV „Kärntner Bautechnikverordnung“, the consolidated text in force at its source: ordinance of AT-2, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by K-BTV „Kärntner Bautechnikverordnung“ (K-BTV 2024, LGBl. 105/2024) since 2024-12-31; never checked against its source by the platform; route address „K-BTV 2024, LGBl. 105/2024“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe Mai 2023\nLegal commentaries are not available; say so when asked for one.\n11 other editions are not in force here and are information only.",
@@ -3644,7 +3692,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-noe",
@@ -3679,7 +3728,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:noe-btv",
@@ -3705,7 +3755,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -3741,7 +3792,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -3777,7 +3829,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -3813,7 +3866,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -3849,7 +3903,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -3885,7 +3940,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -3921,7 +3977,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -3957,7 +4014,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -3993,7 +4051,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -4029,7 +4088,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -4060,7 +4120,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-2",
@@ -4091,7 +4152,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -4122,7 +4184,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -4153,7 +4216,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -4184,7 +4248,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -4215,7 +4280,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -4246,7 +4312,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2023"
         },
         {
           "workId": "work:oib-rl-3",
@@ -4277,7 +4344,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -4308,7 +4376,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -4339,7 +4408,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -4368,7 +4438,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -4399,7 +4470,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Niederösterreich (AT-3, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- NÖ BO 2014 „NÖ Bauordnung 2014“, the consolidated text in force at its source: law of AT-3, in force\n- NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“, the consolidated text in force at its source: ordinance of AT-3, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by NÖ BTV 2014 „NÖ Bautechnikverordnung 2014“ (NÖ BTV 2014 idF LGBl. 41/2025) since 2025-03-20; never checked against its source by the platform; route address „NÖ BTV 2014 idF LGBl. 41/2025“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe Mai 2023\nLegal commentaries are not available; say so when asked for one.\n11 other editions are not in force here and are information only.",
@@ -5432,7 +5504,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-ooe",
@@ -5467,7 +5540,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:ooe-bautv",
@@ -5493,7 +5567,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -5529,7 +5604,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -5565,7 +5641,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -5601,7 +5678,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -5637,7 +5715,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -5673,7 +5752,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -5709,7 +5789,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -5745,7 +5826,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -5781,7 +5863,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -5817,7 +5900,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -5848,7 +5932,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-2",
@@ -5879,7 +5964,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -5910,7 +5996,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -5941,7 +6028,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -5972,7 +6060,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -6003,7 +6092,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -6034,7 +6124,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-3",
@@ -6065,7 +6156,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -6096,7 +6188,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -6127,7 +6220,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -6156,7 +6250,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -6187,7 +6282,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Oberösterreich (AT-4, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Oö. BauO 1994 „Oö. Bauordnung 1994“, the consolidated text in force at its source: law of AT-4, in force\n- Oö. BauTV „Oö. Bautechnikverordnung“, the consolidated text in force at its source: ordinance of AT-4, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe April 2019: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ since 2020-09-01; never checked against its source by the platform; route address „Oö. BauTV“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by Oö. BauTV „Oö. Bautechnikverordnung“ (Oö. BauTV-Novelle 2025, LGBl. 70/2025) since 2025-10-01; never checked against its source by the platform; route address „Oö. BauTV-Novelle 2025, LGBl. 70/2025“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n11 other editions are not in force here and are information only.",
@@ -7220,7 +7316,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:sbg-btv",
@@ -7246,7 +7343,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:btg-sbg",
@@ -7281,7 +7379,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -7317,7 +7416,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -7353,7 +7453,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -7389,7 +7490,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -7425,7 +7527,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -7461,7 +7564,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -7497,7 +7601,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -7533,7 +7638,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -7569,7 +7675,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -7605,7 +7712,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -7636,7 +7744,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2015"
         },
         {
           "workId": "work:oib-rl-2",
@@ -7667,7 +7776,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -7698,7 +7808,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -7729,7 +7840,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -7760,7 +7872,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -7791,7 +7904,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2015"
         },
         {
           "workId": "work:oib-rl-6",
@@ -7822,7 +7936,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2015"
         },
         {
           "workId": "work:oib-rl-3",
@@ -7853,7 +7968,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -7884,7 +8000,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -7915,7 +8032,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -7944,7 +8062,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -7975,7 +8094,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Salzburg (AT-5, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Sbg. BTV „Bautechnikverordnung (Salzburg)“, the consolidated text in force at its source: ordinance of AT-5, in force\n- Sbg. BTG 2015 „Salzburger Bautechnikgesetz 2015“, the consolidated text in force at its source: law of AT-5, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe März 2015: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026, § 1) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026, § 1“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by Sbg. BTV „Bautechnikverordnung (Salzburg)“ (Sbg. BTV, LGBl. 83/2026) since 2026-09-01; never checked against its source by the platform; route address „Sbg. BTV, LGBl. 83/2026“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe März 2015\nLegal commentaries are not available; say so when asked for one.\n11 other editions are not in force here and are information only.",
@@ -9008,7 +9128,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:stmk-btv",
@@ -9034,7 +9155,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-stmk",
@@ -9069,7 +9191,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -9105,7 +9228,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -9141,7 +9265,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -9177,7 +9302,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -9213,7 +9339,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -9249,7 +9376,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -9285,7 +9413,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -9321,7 +9450,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -9357,7 +9487,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -9393,7 +9524,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -9424,7 +9556,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2019"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -9455,7 +9588,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2019"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -9486,7 +9620,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2019"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -9517,7 +9652,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -9548,7 +9684,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-3",
@@ -9579,7 +9716,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2019"
         },
         {
           "workId": "work:oib-rl-1",
@@ -9610,7 +9748,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2019"
         },
         {
           "workId": "work:oib-rl-4",
@@ -9641,7 +9780,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2019"
         },
         {
           "workId": "work:oib-rl-5",
@@ -9672,7 +9812,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -9703,7 +9844,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -9734,7 +9876,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:eu-epbd",
@@ -9763,7 +9906,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         }
       ],
       "text": "Building law at this site, Steiermark (AT-6, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- StBTV „Steiermärkische Bautechnikverordnung“, the consolidated text in force at its source: ordinance of AT-6, in force\n- Stmk. BauG „Steiermärkisches Baugesetz“, the consolidated text in force at its source: law of AT-6, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe April 2019: declared binding by StBTV „Steiermärkische Bautechnikverordnung“ (StBTV 2020) since 2020-09-01; never checked against its source by the platform; route address „StBTV 2020“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n3 other editions are not in force here and are information only.",
@@ -10796,7 +10940,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:tirol-tbv",
@@ -10822,7 +10967,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:bo-tirol",
@@ -10857,7 +11003,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -10893,7 +11040,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -10929,7 +11077,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -10965,7 +11114,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -11001,7 +11151,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -11037,7 +11188,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -11073,7 +11225,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -11109,7 +11262,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -11145,7 +11299,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -11181,7 +11336,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -11212,7 +11368,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -11243,7 +11400,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -11274,7 +11432,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -11305,7 +11464,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -11336,7 +11496,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -11367,7 +11528,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -11398,7 +11560,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-3",
@@ -11429,7 +11592,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -11460,7 +11624,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -11491,7 +11656,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -11520,7 +11686,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -11551,7 +11718,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Tirol (AT-7, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- TBV „Technische Bauvorschriften (Tirol)“, the consolidated text in force at its source: ordinance of AT-7, in force\n- TBO 2022 „Tiroler Bauordnung 2022“, the consolidated text in force at its source: law of AT-7, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n  - pkt_2.2 is not adopted here by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026)\n  - pkt_2.3.1 is not adopted here by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026)\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by TBV „Technische Bauvorschriften (Tirol)“ (§ 43 TBV 2026, LGBl. 59/2026) since 2026-07-16; never checked against its source by the platform; route address „§ 43 TBV 2026, LGBl. 59/2026“\nLegal commentaries are not available; say so when asked for one.\n12 other editions are not in force here and are information only.",
@@ -12590,7 +12758,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:eu-cpr",
@@ -12619,7 +12788,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:vbg-btv",
@@ -12645,7 +12815,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -12681,7 +12852,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -12717,7 +12889,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -12753,7 +12926,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -12789,7 +12963,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -12825,7 +13000,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -12861,7 +13037,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -12897,7 +13074,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -12933,7 +13111,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -12969,7 +13148,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -13000,7 +13180,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2019"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -13031,7 +13212,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2019"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -13062,7 +13244,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2019"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -13093,7 +13276,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -13124,7 +13308,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-3",
@@ -13155,7 +13340,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2019"
         },
         {
           "workId": "work:oib-rl-1",
@@ -13186,7 +13372,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2019"
         },
         {
           "workId": "work:oib-rl-4",
@@ -13217,7 +13404,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2019"
         },
         {
           "workId": "work:oib-rl-5",
@@ -13248,7 +13436,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -13279,7 +13468,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:oib-rl-6",
@@ -13310,7 +13500,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2019"
         },
         {
           "workId": "work:eu-epbd",
@@ -13339,7 +13530,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         }
       ],
       "text": "Building law at this site, Vorarlberg (AT-8, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Vbg. BauG „Baugesetz (Vorarlberg)“, the consolidated text in force at its source: law of AT-8, in force\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Vbg. BTV „Bautechnikverordnung (Vorarlberg)“, the consolidated text in force at its source: ordinance of AT-8, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n3 other editions are not in force here and are information only.",
@@ -14378,7 +14570,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:eu-cpr",
@@ -14407,7 +14600,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:wbtv",
@@ -14433,7 +14627,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -14469,7 +14664,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -14505,7 +14701,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -14541,7 +14738,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -14577,7 +14775,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-6",
@@ -14613,7 +14812,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2025/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-3",
@@ -14649,7 +14849,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-1",
@@ -14685,7 +14886,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-4",
@@ -14721,7 +14923,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -14757,7 +14960,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-2",
@@ -14788,7 +14992,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2023"
         },
         {
           "workId": "work:oib-rl-2-1",
@@ -14819,7 +15024,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-1-2023"
         },
         {
           "workId": "work:oib-rl-2-2",
@@ -14850,7 +15056,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-2",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-2-2023"
         },
         {
           "workId": "work:oib-rl-2-3",
@@ -14881,7 +15088,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-2-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-2-3-2023"
         },
         {
           "workId": "work:oib-rl-6",
@@ -14912,7 +15120,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2015/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -14943,7 +15152,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-6",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-6",
@@ -14974,7 +15184,8 @@
           "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-6-2025"
         },
         {
           "workId": "work:oib-rl-3",
@@ -15005,7 +15216,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-3",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-3-2023"
         },
         {
           "workId": "work:oib-rl-1",
@@ -15036,7 +15248,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-1",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-1-2023"
         },
         {
           "workId": "work:oib-rl-4",
@@ -15067,7 +15280,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-4",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-4-2023"
         },
         {
           "workId": "work:eu-epbd",
@@ -15096,7 +15310,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:oib-rl-5",
@@ -15127,7 +15342,8 @@
           "sourceUrl": "https://www.oib.or.at/richtlinien/oib-richtlinien-2019/oib-richtlinie-5",
           "language": "de",
           "textStatus": "authentic",
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": "edition:oib-rl-5-2023"
         }
       ],
       "text": "Building law at this site, Wien (AT-9, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- BO für Wien „Bauordnung für Wien“, the consolidated text in force at its source: law of AT-9, in force\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- WBTV „Wiener Bautechnikverordnung“, the consolidated text in force at its source: ordinance of AT-9, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: declared binding by WBTV „Wiener Bautechnikverordnung“ (LGBl. 26/2026) since 2026-07-15; never checked against its source by the platform; route address „WBTV, LGBl. 26/2026“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: declared binding by WBTV „Wiener Bautechnikverordnung“ (WBTV 2023, LGBl. 14/2024) since 2024-02-23; never checked against its source by the platform; route address „WBTV 2023, LGBl. 14/2024“\nLegal commentaries are not available; say so when asked for one.\n12 other editions are not in force here and are information only.",
@@ -16159,7 +16375,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         },
         {
           "workId": "work:hoai",
@@ -16188,7 +16405,8 @@
           "sourceUrl": null,
           "language": null,
           "textStatus": null,
-          "applicability": null
+          "applicability": null,
+          "relatedEditionId": null
         }
       ],
       "text": "Building law at this site, Nordrhein-Westfalen (DE-NW, DE, EU), on 2026-11-10, from the platform's records, some read from an uncurated official source (marked). What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- BauO NRW „Bauordnung NRW“, the consolidated text in force at its source: law of DE-NW, in force; read from an uncurated official source; nobody on the platform reviewed this route\nLegal commentaries are not available; say so when asked for one.\nBinding by something other than the site:\n- HOAI „Honorarordnung für Architekten und Ingenieure“, the consolidated text in force at its source: binds by where the office sits or who the client is, not by the site; cite it as binding only once that is known",

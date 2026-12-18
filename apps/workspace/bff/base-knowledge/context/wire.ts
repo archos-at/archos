@@ -78,6 +78,7 @@ export const contextUseSchema = z
     language: z.string().max(35).nullable(),
     textStatus: z.enum(TEXT_STATUSES).nullable(),
     applicability: useApplicabilitySchema.nullable(),
+    relatedEditionId: z.string().nullable(),
   })
   .strict()
 
