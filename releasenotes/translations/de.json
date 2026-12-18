@@ -2336,6 +2336,10 @@
     "de": "Ein Assistent wie Claude oder Cursor, der jetzt Piloti befragt, erhält die Antwort als einfaches Markdown mit intakten Prüf- und Aktionstabellen statt im Piloti-eigenen Darstellungs-Markup."
   },
   {
+    "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
+    "de": "Ein Assistent, den Sie mit ARCHOS verbinden, kommt weiter, wenn er einen Aufruf falsch sendet: ARCHOS weist ihn zurück, erklärt in einer Zeile, was nicht stimmt, und zeigt den funktionierenden Aufruf. Bisher wurden manche falschen Details ignoriert, sodass die Antwort den Eindruck erweckte, sie wären berücksichtigt worden."
+  },
+  {
     "en": "An assistant you connect to the workspace, such as Claude, can now run a short script that works through many projects or documents in one step, with your rights, and hand back a table or file. Deleting and other decisions that are yours still come to you one at a time.",
     "de": "Ein Assistent, den Sie mit dem Workspace verbinden, etwa Claude, kann jetzt ein kurzes Skript ausführen, das viele Projekte oder Dokumente in einem Schritt mit Ihren Berechtigungen bearbeitet und Ihnen eine Tabelle oder Datei zurückgibt. Löschvorgänge und andere Entscheidungen, die Ihnen vorbehalten sind, werden Ihnen weiterhin einzeln vorgelegt."
   },

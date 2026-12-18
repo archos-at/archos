@@ -1,6 +1,7 @@
 import 'server-only'
 import { UnprocessableError } from '@/lib/api/errors'
-import { callOperation, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
@@ -64,7 +65,8 @@ export async function applyOperation(payload: OperationPayload, context: Applied
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    const result = await callOperation(found.op, payload.input, context.session, 'person', applierOrigin(context))
+    const input = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
+    const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
     return result.ok ? [{ label, ok: true }] : failed(label, routeMessage(result.status, result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)

@@ -107,8 +107,8 @@ async def test_the_marks_are_read_through_the_document_s_own_operations(door) ->
     listing = await canvas_calls.fetch_listing(DOCUMENT)
 
     assert door == [
-        ("issue-get", {"view": "list", "params": {"id": DOCUMENT}}),
-        ("document-get", {"params": {"id": DOCUMENT}}),
+        ("issue-get", {"view": "list", "id": DOCUMENT}),
+        ("document-get", {"id": DOCUMENT}),
     ]
     assert listing["documentName"] == "Grundriss_EG.pdf"
     assert listing["documentShelf"] == "project" and listing["documentProjectId"] == "p1"

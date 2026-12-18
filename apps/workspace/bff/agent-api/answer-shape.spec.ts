@@ -61,6 +61,12 @@ const listBody = (route: string, rows: Row[]): unknown => LISTS[route]?.(rows) ?
 
 const lines = (text: string): string[] => text.split('\n')
 const doorLines = (text: string): string[] => lines(text).filter((line) => DOOR_WORDS.test(line))
+const NESTED = ['params', 'query', 'body']
+const nestedCalls = (text: string): string[] =>
+  lines(text).filter((line) => {
+    const json = /call-operation (\{.*\})$/.exec(line)?.[1]
+    return json !== undefined && NESTED.some((key) => key in (JSON.parse(json) as { input: object }).input)
+  })
 const ids = (text: string): string[] => lines(text).flatMap((line) => /\brow-\d+\b/.exec(line)?.[0] ?? [])
 
 function expectReadable(text: string, name: string): void {
@@ -110,6 +116,7 @@ describe('the answer of every read', () => {
       expect(pages.flatMap(ids).length, route.name).toBe(900)
       expect(pages.slice(0, -1).every((page) => /^More: call-operation \{.*"answerPage":\d+\}\}$/m.test(page)), route.name).toBe(true)
       expect(pages.at(-1), route.name).not.toMatch(/^More:/m)
+      expect(pages.flatMap(nestedCalls), route.name).toEqual([])
     }
   })
 })
@@ -125,7 +132,7 @@ describe('a page', () => {
 
   it('names the call for more with the cursor of the route, in the form the door accepts', () => {
     const text = printed(op('document-list'), { documents: [row(1)], nextCursor: 'c-2' }, { query: { projectId: 'p1' } })
-    expect(text).toContain('More: call-operation {"name":"document-list","input":{"view":"documents","query":{"projectId":"p1","cursor":"c-2"}}}')
+    expect(text).toContain('More: call-operation {"name":"document-list","input":{"view":"documents","shelf":"p1","cursor":"c-2"}}')
   })
 
   it('keeps every piece of a quoted line longer than a page behind "> "', () => {
@@ -142,7 +149,7 @@ describe('a page', () => {
 
   it('pages a search one kind at a time', () => {
     const text = printed(op('workspace-search'), { sections: { document: { hits: [row(1)], total: 9, nextCursor: 'c-2' } } }, { body: { text: 'door' } })
-    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"body":{"text":"door","kinds":["document"],"cursor":"c-2"}}}')
+    expect(text).toContain('More: call-operation {"name":"workspace-search","input":{"text":"door","kinds":["document"],"cursor":"c-2"}}')
     expect(text).toMatch(/^1 of 9 hits/)
   })
 })
@@ -152,6 +159,7 @@ describe('the receipt of every write', () => {
     for (const route of writes) {
       const text = printed(route, row(1))
       expect(text, route.name).toMatch(/^(?:Done|Started): .+\.\n/)
+      expect(nestedCalls(text), route.name).toEqual([])
       expect(text, route.name).toMatch(/^(?:Undo: call-operation \{|To undo it, use |This cannot be undone\.$|The old value is not known here)/m)
       expect(text, route.name).not.toMatch(/\bnull\b|\bundefined\b/)
     }
@@ -168,7 +176,7 @@ describe('the receipt of every write', () => {
   it('names the old and the new value and the call that puts the old one back', () => {
     expect(renamed('Old.pdf', 'New.pdf')).toBe(
       'Done: Rename a document: "New.pdf".\n\ndisplayName: "Old.pdf" → "New.pdf"\nid: doc-1\n\n' +
-        'Undo: call-operation {"name":"document-update","input":{"act":"rename","params":{"id":"doc-1"},"body":{"displayName":"Old.pdf"}}}',
+        'Undo: call-operation {"name":"document-update","input":{"act":"rename","id":"doc-1","displayName":"Old.pdf"}}',
     )
   })
 
@@ -182,7 +190,7 @@ describe('the receipt of every write', () => {
 
   it('names the inverse of what was made', () => {
     const text = printed(op('project-folder-create'), { id: 'f1', name: 'Plans' }, { params: { id: 'p1' }, body: { name: 'Plans' } })
-    expect(text).toMatch(/^Undo: call-operation \{.*"params":\{"id":"p1","folderId":"f1"\}/m)
+    expect(text).toMatch(/^Undo: call-operation \{"name":"folder-change","input":\{"act":"bin","shelf":"p1","folderId":"f1"\}\}$/m)
   })
 
   it('never offers to run a write again for its next page', () => {

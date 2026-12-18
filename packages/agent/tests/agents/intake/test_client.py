@@ -84,7 +84,7 @@ class TestTheReadingOperations:
         assert message["params"]["name"] == "call-operation"
         assert message["params"]["arguments"] == {
             "name": "project-get",
-            "input": {"view": "intake-needs", "params": {"id": PROJECT}, "query": {"jobId": JOB}},
+            "input": {"view": "intake-needs", "id": PROJECT, "jobId": JOB},
         }
         assert request.get_header("X-request-context") == HEADER
         assert request.get_header("X-request-context-sig") == SIGNATURE
@@ -102,18 +102,23 @@ class TestTheReadingOperations:
         assert record["name"] == "project-intake-change"
         assert record["input"] == {
             "act": "reading-record",
-            "params": {"id": PROJECT},
-            "body": {"jobId": JOB, "values": [VALUE]},
+            "id": PROJECT,
+            "jobId": JOB,
+            "values": [VALUE],
         }
         assert withdraw["name"] == "project-intake-change"
-        assert withdraw["input"]["act"] == "reading-withdraw"
-        assert withdraw["input"]["body"] == {"jobId": JOB, "keys": ["project_phase"]}
+        assert withdraw["input"] == {
+            "act": "reading-withdraw",
+            "id": PROJECT,
+            "jobId": JOB,
+            "keys": ["project_phase"],
+        }
 
     async def test_record_never_sends_more_values_than_the_operation_takes(self, signed_run, project, route):
         fake = route()
         await client.call_record(JOB, [VALUE] * 25)
         (request,) = fake.requests
-        sent = json.loads(request.data)["params"]["arguments"]["input"]["body"]["values"]
+        sent = json.loads(request.data)["params"]["arguments"]["input"]["values"]
         assert len(sent) == client.MAX_RECORD_VALUES
 
     async def test_a_stale_reading_from_the_door_is_a_409_with_its_reason(self, signed_run, project, route):

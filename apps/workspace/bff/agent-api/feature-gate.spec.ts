@@ -104,7 +104,7 @@ describe('an operation behind a feature flag on the door', () => {
     })
     expect(result.isError).toBeUndefined()
     expect(callOperation).toHaveBeenCalledWith(expect.objectContaining({ name: 'document-measure' }), expect.anything(), holding.session, 'agent', expect.anything())
-    await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1' } })
+    await callOperationTool(ctx(holding), { name: 'drawing-measure', input: { projectId: 'p1', operation: 'distance' } })
     expect(callBackendOperation).toHaveBeenCalledWith('drawing-measure', expect.anything(), holding.session, expect.anything())
     expect(describeOperation(ctx(holding), { name: 'drawing-change', variant: 'rooms-keep' }).isError).toBeUndefined()
   })

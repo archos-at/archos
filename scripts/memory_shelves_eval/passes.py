@@ -23,13 +23,13 @@ _raw_reply: ContextVar[list[str] | None] = ContextVar("memory_shelves_raw_reply"
 
 
 def _recording_call(_tool: str, arguments: dict[str, Any], *_: Any, **__: Any) -> Any:
-    from agent.common.merged_routes import route_of
+    from agent.common.merged_routes import as_route_call
     from agent.tools.workspace.client import ToolResult
 
     writes = _writes.get()
-    body = (arguments.get("input") or {}).get("body") or {}
-    route = route_of(str(arguments.get("name") or ""), arguments.get("input"))
-    shelf = str(body.get("scope") or "") if route == MEMORY_NOTE else "forget"
+    route = as_route_call(arguments)
+    body = route["input"].get("body") or {}
+    shelf = str(body.get("scope") or "") if route["name"] == MEMORY_NOTE else "forget"
     if writes is not None:
         writes.append({"shelf": shelf, "kind": body.get("kind"), "content": body.get("content")})
     answer = {"item": {"id": f"eval-{len(writes or [])}"}, "created": True, "removedId": "eval"}
@@ -173,12 +173,14 @@ async def remember_once(llm: Any, tools: list[Any], case: dict[str, Any]) -> dic
     )
     by_name = {tool.name: tool for tool in tools}
     proposed = []
+    from agent.common.merged_routes import as_route_call
+
     for tool_call in getattr(reply, "tool_calls", None) or []:
         tool = by_name.get(str(tool_call.get("name")))
         if tool is None:
             continue
         arguments = dict(tool_call.get("args") or {})
-        body = arguments.get("body") or {}
+        body = as_route_call({"name": MEMORY_NOTE, "input": arguments})["input"].get("body") or {}
         proposed.append(
             {
                 "shelf": str(body.get("scope") or "undecided"),

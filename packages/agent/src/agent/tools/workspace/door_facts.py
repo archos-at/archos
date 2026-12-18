@@ -14,11 +14,14 @@ from .client import ToolResult
 
 RATE_LIMIT_STATUS = 429
 
+PROPOSALS_SPENT = "RUN_PROPOSALS_SPENT"
+
 _GLOBAL_ID = re.compile(r"[0-9A-Za-z_$]{22}")
 
 
 def rate_limited(result: ToolResult) -> bool:
-    return result.is_error and (result.problem or {}).get("status") == RATE_LIMIT_STATUS
+    problem = result.problem or {}
+    return result.is_error and problem.get("status") == RATE_LIMIT_STATUS and problem.get("code") != PROPOSALS_SPENT
 
 
 def _strings(value: Any) -> Iterator[str]:

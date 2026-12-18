@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { OperationResult } from './dispatch'
+import { withFirstWords } from './first-words'
 
 export const DOOR_PROBLEM_TYPE_BASE = 'urn:problem-type:'
 
@@ -93,21 +94,26 @@ export function problemOf(status: number, body: unknown, fallbackCode = `HTTP_${
   }
 }
 
-export function problemFailure(text: string, status: number, code: string, detail = text): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text }], structuredContent: { problem: problemOf(status, { error: detail, code }) } }
+export function problemFailure(text: string, status: number, code: string, detail?: string): CallToolResult {
+  const said = withFirstWords(status, text)
+  return {
+    isError: true,
+    content: [{ type: 'text', text: said }],
+    structuredContent: { problem: problemOf(status, { error: detail ? `${detail} ${said}` : said, code }) },
+  }
 }
 
-export const READ_GATE_DETAIL = 'The read gate refused this read in this conversation; the text says why.'
+export const READ_GATE_DETAIL = 'The read gate refused this read in this conversation.'
 
-export function refusalResult(result: OperationResult): CallToolResult {
+export function refusalResult(result: OperationResult, hint = ''): CallToolResult {
   const problem = problemOf(result.status, result.body)
   const body = isRecord(result.body) ? result.body : {}
-  const message = typeof body.error === 'string' ? body.error : typeof body.detail === 'string' ? body.detail : problem.detail
-  const code = typeof body.code === 'string' ? `, ${body.code}` : ''
+  const message = typeof body.error === 'string' ? body.error : problem.detail
+  const said = withFirstWords(result.status, hint ? `${message.replace(/[.\s]+$/, '')}. ${hint}` : message)
   const details = problem.details === undefined ? '' : `\nDetails: ${JSON.stringify(problem.details)}`
   return {
     isError: true,
-    content: [{ type: 'text', text: `${message} (HTTP ${result.status}${code})${details}` }],
-    structuredContent: { problem },
+    content: [{ type: 'text', text: `${said}${details}` }],
+    structuredContent: { problem: { ...problem, detail: said } },
   }
 }

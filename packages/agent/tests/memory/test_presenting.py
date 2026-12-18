@@ -244,7 +244,7 @@ class TestOrganizationNoteTheDeploymentHolds:
 
         _written, proposed = door.calls
         assert (proposed["name"], proposed["input"]["act"]) == ("proposal-change", "create")
-        body = proposed["input"]["body"]
+        body = {key: value for key, value in proposed["input"].items() if key != "act"}
         schema = json.loads(_PROPOSALS_SCHEMA.read_text(encoding="utf-8"))
         contract = {**schema["$defs"]["CreateProposalRequest"], "$defs": schema["$defs"]}
         assert [error.message for error in Draft202012Validator(contract).iter_errors(body)] == []

@@ -35,14 +35,14 @@ def _reach(project_id: str | None) -> dict[str, str]:
 
 
 def read_catalog(project_id: str | None = None) -> list[Any]:
-    hits = _read({"view": "search", "query": {"limit": CATALOG_LIMIT, **_reach(project_id)}}).get("skills")
+    hits = _read({"view": "search", "limit": CATALOG_LIMIT, **_reach(project_id)}).get("skills")
     if not isinstance(hits, list):
         raise SkillDoorUnavailable("the skill search came back malformed")
     return hits
 
 
 def read_file(name: str, path: str, project_id: str | None = None) -> tuple[bytes, str]:
-    answer = _read({"view": "one", "params": {"name": name}, "query": {"file": path, **_reach(project_id)}})
+    answer = _read({"view": "one", "name": name, "file": path, **_reach(project_id)})
     file = answer.get("file")
     if not isinstance(file, dict):
         raise SkillDoorUnavailable("the skill file came back malformed")

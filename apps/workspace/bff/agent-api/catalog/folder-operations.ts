@@ -32,7 +32,7 @@ export const folderList = mergeOperations({
   summary: 'List the folders of a project, the office shelf or the caller’s own shelf, or its bin',
   description:
     `The folder tree of one shelf in one call. ${SHELF} \`view\` picks what: \`folders\` (the default) is every folder the ` +
-    'person may read, with its id, name, parent, path and their own access (`query.counts: true` adds document counts on a ' +
+    'person may read, with its id, name, parent, path and their own access (`counts: true` adds document counts on a ' +
     'project); `bin` is the shelf’s bin, newest first and paged (`nextCursor`): deleted folders and documents, who deleted ' +
     'each and when it is purged. Folder ids feed folder-change and the `folderId` of document-list. Restore a binned ' +
     'folder with folder-change `act: restore`, a binned document with document-update `act: restore`.',

@@ -34,8 +34,8 @@ export const fileRunStart = mergeOperations({
     `${A_RUN} This starts one and answers at once with the run; its \`id\` is the runId that file-run-get follows ` +
     'and file-run-change acts on, under the same `kind`. `kind` says what the run does, on one shelf: `move` puts ' +
     'documents and folders into another folder; `copy` copies them into a folder of the same or another shelf; `bin` ' +
-    'moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (the ' +
-    'top-level `kind` stays `bin-entries`; `body.kind` says restore or purge); ' +
+    'moves them to their shelf’s bin; `bin-entries` restores chosen entries of one bin, or empties it for good (its ' +
+    '`action` says restore or purge); ' +
     `\`root-sort\` proposes a folder for every loose file in a shelf’s root and moves nothing yet (\`shelf\`: ${SHELF_IS}). What the ` +
     'caller may not touch is listed in the run’s `refused` with a reason, never skipped. A move or copy stops at name ' +
     'clashes (`conflicts`) until file-run-change answers them. A move, copy, bin or applied root sort can be undone ' +
@@ -55,7 +55,7 @@ export const fileRunGet = mergeOperations({
   domain: 'documents',
   summary: 'Follow a file run by its runId, see what a shelf root holds, or until when deleted files stay restorable',
   description:
-    `${A_RUN} This reads one that file-run-start began: the \`kind\` it was started with and \`params.runId\`. The ` +
+    `${A_RUN} This reads one that file-run-start began: the \`kind\` it was started with and its \`runId\`. The ` +
     'answer holds the run’s `status` and progress, what it did, what it `refused` with a reason, and for a move or ' +
     'copy the name `conflicts` that wait for file-run-change; read again until the status is final. Only the person ' +
     'who started a run reads it. `kind` `move`, `copy`, `bin`, `bin-entries` (restoring or emptying a bin: `kind` is ' +
@@ -83,7 +83,7 @@ export const fileRunChange = mergeOperations({
   domain: 'documents',
   summary: 'Answer the name conflicts of a file run, apply or cancel a root sort, or undo a move, copy, delete or root sort',
   description:
-    `${A_RUN} This acts on one that file-run-start began, by \`params.runId\`; \`act\` names the act and the run’s ` +
+    `${A_RUN} This acts on one that file-run-start began, by \`runId\`; \`act\` names the act and the run’s ` +
     'kind together. `resolve-move` and `resolve-copy` answer the run’s name `conflicts`, per document `replace` (it ' +
     'becomes the new version of the document holding the name), `keep_both` (under the free name the conflict ' +
     'suggests) or `skip`. `apply-root-sort` moves the files whose proposed folders the person keeps, only from a ' +

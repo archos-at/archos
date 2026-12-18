@@ -1158,7 +1158,7 @@ one question.
 
 The agent answers in each mark's thread with `annotation-reply-create` through `call_operation`,
 „In Fassung 3 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
-name from the turn's inventory, in `params.id`). It changes no status: the question says so,
+name from the turn's inventory, in `id`). It changes no status: the question says so,
 and `annotation_list`' description, read before any act on a mark, holds it on every path,
 `agent-direct-edits` on or off (a reply's form, the status unchanged; an update only for the change
 the person asked for; `packages/agent/src/agent/tools/canvas/register.py`).
@@ -1374,7 +1374,7 @@ it sees.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
-- A tool may name a document (`document`, or `params.id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the focus the turn decision signs, which is the conversation's *subject* when the turn names none (`decideTurn`). The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
+- A tool may name a document (`document`, or `id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the focus the turn decision signs, which is the conversation's *subject* when the turn names none (`decideTurn`). The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
 - With no document named and no subject, the tool asks which document is meant (the presence route answers a typed 422; the marks are not read at all).
 - A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder, another project or the personal shelf may write none of them (`tools/canvas/policy.py` for the gestures, `bff/agent-api/write-gate.ts` for the marks).
 - A held upload reaches no model.

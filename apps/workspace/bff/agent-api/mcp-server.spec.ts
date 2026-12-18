@@ -155,7 +155,7 @@ describe('the agent door handler', () => {
     const message = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } }
     const said = message.result.content[0]?.text ?? ''
     expect(said).not.toMatch(/must be object/)
-    expect(said).toMatch(/cannot sign a request to the backend.*HTTP 503, backend_not_configured/)
+    expect(said).toMatch(/^Failed on our side: .*cannot sign a request to the backend/)
   })
 })
 
