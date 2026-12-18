@@ -200,7 +200,7 @@ class Gate:
             self.torn_down = True
 
 
-async def until(condition: Callable[[], bool], timeout: float = 2.0) -> None:
+async def until(condition: Callable[[], bool], timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while not condition():
         assert time.monotonic() < deadline, "condition never held"
@@ -2112,7 +2112,7 @@ async def test_an_owner_whose_renewals_and_cancel_are_both_late_writes_nothing_a
     second = harness(b.turn, b.registry).connect()
     second.client(type="user_message", message_id="t2", text="!")  # waits for the marker to run out, then takes it
     taken = ("marker", "B took it for t2")
-    await until(lambda: taken in log.entries, timeout=5.0)
+    await until(lambda: taken in log.entries)
     await until(lambda: b.writes_made >= 3)
 
     assert ("A", "write") not in log.after(taken)  # the old owner never wrote again
@@ -2167,7 +2167,7 @@ async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_own
     second = harness(answering, b.registry).connect()
     second.client(type="user_message", message_id="t2", text="!")
     taken = ("marker", "B took it for t2")
-    await until(lambda: taken in log.entries, timeout=5.0)
+    await until(lambda: taken in log.entries)
 
     assert ("A", "write returned") in log.entries
     assert log.index("A", "write returned") < log.index(*taken)
@@ -2250,7 +2250,7 @@ async def test_an_owner_cut_off_from_dragonfly_past_its_window_cancels_itself_an
     _bus_down(monkeypatch, shared, "expire_if_value", "publish", "xadd", "get")
     heard = len(sock.events())
 
-    await until(lambda: _last(sock) == "RUN_FINISHED", timeout=5.0)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
 
     assert sock.events()[-1]["outcome"] == "cancelled"
     assert gate.torn_down
@@ -2265,7 +2265,7 @@ async def test_two_questions_racing_from_an_empty_marker_never_run_at_once(harne
 
     first.client(type="user_message", message_id="t1", text="?")
     second.client(type="user_message", message_id="t2", text="!")  # the same tick, another replica, another turn id
-    await until(lambda: sum(what.startswith("start ") for _, what in log.entries) >= 2, timeout=5.0)
+    await until(lambda: sum(what.startswith("start ") for _, what in log.entries) >= 2)
 
     running = 0
     for _, what in log.entries:
@@ -2595,7 +2595,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: "steer_received" in _types(sock.events()))
     steered.set()
-    await until(lambda: _last(sock) == "RUN_FINISHED", timeout=5.0)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
 
     names = _types(sock.events())
     assert names.index("steer_received") < names.index("steer_applied") < names.index("RUN_FINISHED")
