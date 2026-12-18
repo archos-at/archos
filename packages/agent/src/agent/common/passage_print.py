@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 
+from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from agent.common.edition_notes import no_edition_marked
@@ -35,7 +36,6 @@ if TYPE_CHECKING:
 TRUNCATION_MARKER = "... [truncated]"
 
 LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
-GOES_ON_NOTE = "(the passage goes on: passage-read gives the whole page)"
 LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
 
@@ -103,10 +103,21 @@ def _states_binding(hit: GroundingHit) -> bool:
 
 
 def _call_for_text(by_place: Sequence[GroundingHit]) -> Iterator[str]:
-    hit = next((hit for hit in by_place if hit.document_id and hit.page is not None), None)
-    if hit is not None:
+    call = next((call for hit in by_place if (call := _read_call(hit.document_id, hit.page))), None)
+    if call is not None:
         yield ""
-        yield f"Text of another place: {door_call(PASSAGE_READ, document=hit.document_id, page=hit.page)}"
+        yield f"Text of another place: {call}"
+
+
+def _read_call(document: str | None, page: int | None) -> str | None:
+    return door_call(PASSAGE_READ, document=document, page=page) if document and page is not None else None
+
+
+def _goes_on(hit: GroundingHit) -> list[str]:
+    if not hit.body_truncated:
+        return []
+    call = _read_call(hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name), hit.page)
+    return [f"(the passage goes on, all of it: {call})" if call else LAW_GOES_ON_NOTE]
 
 
 def _documents(hits: Sequence[GroundingHit], with_text: int) -> list[_Document]:
@@ -129,18 +140,17 @@ def _text(hit: GroundingHit) -> tuple[str, str]:
         body = hit.body + TRUNCATION_MARKER if hit.body_truncated else hit.body
         anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id)
         shown = licensed_body(body, hit.licence, anchor=anchor)
-        return (quote(shown) if REFERENCE_RE.search(shown) else shown), ""
+        return (quote(shown) if REFERENCE_RE.search(shown) else shown), "".join(f"\n{note}" for note in _goes_on(hit))
     body = hit.body[hit.repeated_head :].strip("\n") or hit.body.strip("\n")
     body, lettered = without_lettering(body) if hit.content_type in _PLAIN_CONTENT_TYPES else (body, False)
-    goes_on = LAW_GOES_ON_NOTE if hit.shelf == Shelf.BASE and not hit.document_id else GOES_ON_NOTE
-    notes = [*([LETTERING_NOTE] if lettered else []), *([goes_on] if hit.body_truncated else [])]
+    notes = [*([LETTERING_NOTE] if lettered else []), *_goes_on(hit)]
     return (quote(body) if body.strip() else NO_TEXT_NOTE), "".join(f"\n{note}" for note in notes)
 
 
 def _place(hit: GroundingHit, *, listed: bool = False) -> list[str]:
     parts: list[str] = []
     if hit.clause:
-        clause = one_line(hit.clause)
+        clause = one_line(shown_clause(hit.clause))
         parts.append(clause if _PLACE_RE.fullmatch(clause) else named(clause))
     if hit.page is not None:
         spans = hit.page_end is not None and hit.page_end > hit.page

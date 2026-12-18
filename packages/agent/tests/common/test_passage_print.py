@@ -6,6 +6,7 @@ import pytest
 from agent_testing.passages import Passage
 from agent_testing.passages import passages
 
+from agent.common.door_calls import door_call
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceProject
@@ -16,7 +17,7 @@ from agent.common.knowledge_context import get_turn_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.common.passage_excerpts import TEXT_BUDGET_CHARS
 from agent.common.passage_excerpts import printing_excerpts
-from agent.common.passage_print import GOES_ON_NOTE
+from agent.common.passage_print import LAW_GOES_ON_NOTE
 from agent.common.passage_print import LETTERING_NOTE
 from agent.common.passage_print import UNKNOWN_PLACE_NOTE
 from agent.common.passage_print import UNMARKED_EDITION_NOTE
@@ -197,8 +198,21 @@ class TestTheText:
         head = "3 Brandabschnitte › 3.3\n\n"
         assert self._only(body=f"{head}Der Text.", repeated_head=len(head)).body == "Der Text."
 
-    def test_a_passage_that_goes_on_says_so_below_it(self):
-        assert self._only(body_truncated=True).notes == (GOES_ON_NOTE,)
+    def test_a_passage_that_goes_on_names_the_call_that_reads_all_of_it(self):
+        call = door_call("passage-read", document="doc-1", page=3)
+        assert self._only(body_truncated=True).notes == (f"(the passage goes on, all of it: {call})",)
+
+    def test_an_office_file_without_an_id_is_read_on_by_its_name(self):
+        [passage] = passages(_text(_office(body_truncated=True, document_id=None)))
+        call = door_call("passage-read", document="Plan.pdf", page=3)
+        assert passage.notes == (f"(the passage goes on, all of it: {call})",)
+
+    def test_a_law_passage_without_a_document_only_says_it_goes_on(self):
+        assert self._only(body_truncated=True, document_id=None).notes == (LAW_GOES_ON_NOTE,)
+
+    def test_a_heading_scanned_from_a_logo_is_left_out_of_the_place(self):
+        text = _text(_hit(clause="Oia -Richtlinien › Begriffsbestimmungen"))
+        assert '[1] "Begriffsbestimmungen", p.3' in text and "Oia" not in text
 
     def test_a_passage_without_text_says_so(self):
         assert "\n(no text)" in _text(_hit(body="\n\n"))

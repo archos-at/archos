@@ -30,7 +30,7 @@ def _routes(retriever: Any, scopes: list[str], query_text: str, folder: str | No
     vector = retriever.embed_query(query_text)
     store = get_store(retriever.embedding_identity())
     store.check_identity(scopes[0])
-    return render_folder_hits(search_folders(store, scopes, vector, folder=folder), hint)
+    return render_folder_hits(search_folders(store, scopes, vector, query=query_text, folder=folder), hint)
 
 
 async def folder_routes(
