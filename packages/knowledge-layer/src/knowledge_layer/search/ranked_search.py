@@ -25,6 +25,7 @@ from .edition_changes import asked_guidelines
 from .edition_changes import asks_for_changes
 from .edition_changes import change_documents_of
 from .edition_changes import changes_first
+from .edition_changes import changes_lead
 from .edition_changes import only_change_documents
 from .edition_changes import reads_changes
 from .edition_changes import stored_change_classes
@@ -148,7 +149,7 @@ class RankedSearch:
         if self.family_key:
             part = family_query_part(self.query, get_norm_families())
             self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key, part))
-        if not args.file_name:
+        if not (args.file_name or args.title_contains):
             self.folder_task = asyncio.create_task(
                 folder_routes(
                     self.engine.retriever,
@@ -491,6 +492,7 @@ class RankedSearch:
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)
+            + ("" if branch.overview is not None else changes_lead(merged.chunks, self.query))
         )
         if branch.failed and merged.chunks:
             notice += family_branch.FAMILY_OVERVIEW_FAILED_NOTICE.format(key=self.family_key)

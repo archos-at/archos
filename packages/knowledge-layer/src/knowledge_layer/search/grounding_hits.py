@@ -22,6 +22,13 @@ _CHUNK_TRUNCATE_CHARS = 2500
 PASSAGE_MAX_CHARS = _CHUNK_TRUNCATE_CHARS
 
 
+def cut_at_word(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    end = max(text.rfind(" ", 0, limit + 1), text.rfind("\n", 0, limit + 1))
+    return text[: end if end > 0 else limit].rstrip()
+
+
 def _hit_provenance(chunk):
     from agent.common.provenance import parse_agent_provenance
 
@@ -159,7 +166,7 @@ def grounding_hit(
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
         status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
-        body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
+        body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),
         page_end=_page_end(chunk, page),

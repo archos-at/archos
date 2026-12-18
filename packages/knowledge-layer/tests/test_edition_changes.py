@@ -73,6 +73,40 @@ def test_a_change_question_naming_no_guideline_puts_every_change_document_first(
     assert edition_changes.changes_first(RANKED, query) == [CHANGES_22, CHANGES_2, RULE, NOTES]
 
 
+GUIDE_2 = _chunk("aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf", "oib_amendment")
+SINCE_2019 = "OIB-Richtlinie 2 Ausgabe 2023 wesentliche Änderungen gegenüber Ausgabe 2019"
+
+
+def test_the_guidelines_own_change_list_leads_the_one_of_its_guide():
+    assert edition_changes.changes_first([GUIDE_2, RULE, CHANGES_2], SINCE_2019) == [CHANGES_2, GUIDE_2, RULE]
+
+
+def test_a_question_about_the_guide_keeps_its_change_list_first():
+    query = "Änderungen im Leitfaden zur OIB-Richtlinie 2 seit 2019"
+    assert edition_changes.changes_first([GUIDE_2, RULE, CHANGES_2], query) == [GUIDE_2, CHANGES_2, RULE]
+
+
+def test_a_change_question_leads_with_what_the_change_list_is_and_the_call_that_compares():
+    lead = edition_changes.changes_lead([CHANGES_2, GUIDE_2, RULE], SINCE_2019)
+
+    assert lead.startswith('What changed: "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023" is the change list; ')
+    assert "marks are not in this text" in lead
+    assert lead.endswith('call-operation {"name":"knowledge-search","input":{"query":"OIB-Richtlinie 2"}}\n\n')
+
+
+def test_a_change_question_naming_no_guideline_names_the_lists_and_the_call_to_narrow():
+    terms = _chunk("aenderungen_oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf", "oib_amendment")
+    lead = edition_changes.changes_lead([terms, GUIDE_2, RULE, CHANGES_22], "wesentliche Änderungen gegenüber 2019")
+
+    assert '"Änderungen zu OIB-Richtlinie Begriffsbestimmungen, Ausgabe Mai 2023", "Änderungen zu OIB-' in lead
+    assert '"title_contains":"Änderungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023"' in lead
+
+
+def test_a_rule_question_or_a_search_without_change_lists_has_no_lead():
+    assert edition_changes.changes_lead([CHANGES_2], "Fluchtweglänge GK 4") == ""
+    assert edition_changes.changes_lead([RULE, NOTES], SINCE_2019) == ""
+
+
 def test_a_rule_question_keeps_the_order():
     assert edition_changes.changes_first(RANKED, "Fluchtweglänge GK 4") == RANKED
 

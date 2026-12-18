@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
 
+from agent.common.change_documents import change_list_note
 from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
@@ -55,6 +56,7 @@ _UNSORTED_CLASS = "other"
 _SHELF_WORDS = {Shelf.PROJECT: "project file", Shelf.OFFICE_SHELF: "office library"}
 
 _PLAIN_CONTENT_TYPES = frozenset({"text", "pdf"})
+_FIGURE_CONTENT_TYPES = frozenset({"drawing", "image", "chart"})
 _SLUG_RE = re.compile(r"[a-z0-9]+(?:[_-][a-z0-9]+)*")
 _PLACE_RE = re.compile(
     r"(?:§§? ?|Art\.? ?|Punkt |Tabelle |Anhang )?\d{1,4}(?:\.\d{1,3})*[a-z]?"
@@ -90,7 +92,7 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
         if document.places:
             listed = ", ".join(f"[{number}] {' '.join(_place(hit, listed=True))}" for number, hit in document.places)
             yield f"{ALSO if document.texts else AT}{listed}"
-    yield from _call_for_text(hits[with_text:])
+    yield from _call_for_text(hits, with_text)
 
 
 def _line(document: _Document, first: int, stated: dict[str, int]) -> str:
@@ -115,11 +117,20 @@ def _states_binding(hit: GroundingHit) -> bool:
     return hit.shelf == Shelf.BASE and _edition(hit)[0].startswith("binding in ")
 
 
-def _call_for_text(by_place: Sequence[GroundingHit]) -> Iterator[str]:
-    call = next((call for hit in by_place if (call := _read_call(hit.document_id, hit.page))), None)
+def _call_for_text(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
+    on = (hit for hit in hits[with_text:] if _reads_on(hits[0], hit))
+    call = next((call for hit in on if (call := _read_call(hit.document_id, hit.page))), None)
     if call is not None:
         yield ""
         yield f"Text of another place: {call}"
+
+
+def _reads_on(best: GroundingHit, hit: GroundingHit) -> bool:
+    if hit is best:
+        return True
+    if not (best.document_id and best.clause and hit.clause) or hit.document_id != best.document_id:
+        return False
+    return hit.clause == best.clause or hit.clause.startswith(f"{best.clause}.")
 
 
 def _read_call(document: str | None, page: int | None) -> str | None:
@@ -188,10 +199,10 @@ def _place(hit: GroundingHit, *, listed: bool = False) -> list[str]:
     if hit.content_type not in _PLAIN_CONTENT_TYPES:
         parts.append(_word(hit.content_type))
     regions = hit.regions[:MAX_RENDERED_REGIONS]
-    if listed:
-        parts.extend(dict.fromkeys(named(region.label) for region in regions if region.label))
-    else:
+    if not listed:
         parts.extend(_region(region) for region in regions)
+    elif hit.content_type not in _FIGURE_CONTENT_TYPES:
+        parts.extend(dict.fromkeys(named(region.label) for region in regions if region.label))
     return parts or ["whole text"]
 
 
@@ -221,7 +232,9 @@ def _document_name(hit: GroundingHit) -> str:
 
 def _inline_status(hit: GroundingHit) -> str:
     edition, _site = _edition(hit)
-    return edition if edition and _inline(edition) else ""
+    if edition:
+        return edition if _inline(edition) else ""
+    return change_list_note(hit.file_name) if hit.shelf == Shelf.BASE and _is_change_list(hit) else ""
 
 
 def _facts(hit: GroundingHit) -> Iterator[str]:
@@ -229,7 +242,7 @@ def _facts(hit: GroundingHit) -> Iterator[str]:
 
     edition, _site = _edition(hit)
     if hit.shelf == Shelf.BASE:
-        if not edition and hit.document_id:
+        if not edition and hit.document_id and not _is_change_list(hit):
             yield UNMARKED_EDITION_NOTE
         if hit.document_id is None and hit.file_name not in (hit.display_title, hit.citation_key):
             yield f"file {named(hit.file_name, None)}"
@@ -246,6 +259,13 @@ def _facts(hit: GroundingHit) -> Iterator[str]:
         yield f"project {hit.project.id} {named(hit.project.name)} ({_word(hit.project.status)}{state})"
     if is_restricted_collection(hit.collection):
         yield f"collection {hit.collection}"
+
+
+def _is_change_list(hit: GroundingHit) -> bool:
+    from agent.common.norm_registry import guess_doc_class
+    from agent.knowledge.doc_class_vocabulary import is_change_doc_class
+
+    return is_change_doc_class(hit.doc_class) or is_change_doc_class(guess_doc_class(hit.file_name or ""))
 
 
 def _filed(hit: GroundingHit) -> Iterator[str]:

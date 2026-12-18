@@ -7,7 +7,7 @@ from knowledge_layer.vector_store.folder_words import words
 
 DETAILS = card_words(
     "Details",
-    "Der Ordner enthält Detailzeichnungen einer Dachterrasse mit Sitzstufen.",
+    "Der Ordner enthält Detailzeichnungen einer Dachterrasse mit Sitzstufen. Die Blätter erläutern den Aufbau.",
     [{"statement": "Anschluss eines Fertigteilbalkons an eine Außenwand."}],
 )
 SECTIONS = card_words(
@@ -24,6 +24,7 @@ FIRE = card_words("P2", "Der Ordner P2 enthält Hinweise zu Brandschutz, Energie
         "OIB-Richtlinie 2 Brandschutz",
         "Änderungen OIB-Richtlinie 2 Ausgabe Mai 2023 gegenüber April 2019",
         "Welche Unterlagen enthält der Ordner in der aktuellen Fassung?",
+        "Gehweglänge 40 m Messung Fluchtweg Erläuterungen Punkt 5.1.1",
     ],
 )
 def test_a_law_question_names_no_word_of_a_drawing_folder(question):
