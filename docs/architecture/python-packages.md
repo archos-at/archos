@@ -183,10 +183,11 @@ one binding at the site or the office's default place, else the newest), and
 `ranked_search.RankedSearch` renders their Punkt 0 passages as the only hits, with
 no ranked tail and no folders. The trailer (`read_passage.family_lines`) gives each
 part's contents to the last Punkt, one `Other edition:` line per other edition
-(its headings, Punkt 0 and page count against the shown one, and where it binds),
-and the Erläuterungen, Leitfaden and Änderungen once under `Read with it`. One
-dotted number ("OIB 2.2") narrows it to that part (`family_query_part`), with a
-call for the rest. Every place a note calls an edition binding names its law
+(the Punkte it adds, drops or renumbers by title, Punkt 0 and page count against the
+shown one, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
+under `Read with it`, each by id and title. One dotted number ("OIB 2.2") narrows it to
+that part (`family_query_part`), with its own companions, the family's Leitfaden only
+when that part's Punkt 0 names one, and a call for the other parts. Every place a note calls an edition binding names its law
 (`binding in Wien through WBTV`), from the knowledge context's bindings, which carry
 the law's designation. The requery judge does not run on a query whose overview
 was built (`search_input["requery_skipped"] = "family"`); a family the corpus

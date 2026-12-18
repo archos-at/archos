@@ -904,11 +904,14 @@ quoted lines nor quoted names. `test_quoted_passages_hold.py` holds all of it.
 **What is left out of a passage.** The heading path the chunk repeats
 (`GroundingHit.repeated_head`), and lettering read from inside a figure
 (`common/figure_lettering.py`): runs of short labels in front of a caption, or of broken
-characters. A note under the passage says so, and the record keeps the whole text. A run of
-quoted lines a passage of another document in the same answer already quoted, 80 characters
-or more, prints as `(4 lines as in [1])` (`passage_print._without_repeats`), and a long
-edition note stated on an earlier document's line as `status as at [1]`. A passage of the
-same document and a licensed text are quoted whole.
+characters. A note under the passage says so, and the record keeps the whole text. Lines a passage of another
+document in the same answer already printed, 80 characters or more, print as `(as in [1],
+lines 1 to 3)` (`common/repeated_lines.QuotedOnce`). A reference covers only lines that
+stand together and in this order there, and counts the quoted lines printed there, so a
+reader who looks finds the same words; a passage with no line of its own is one line,
+`(nothing new, word for word: [1] lines 1 to 3, then [2] line 4)`. A long edition note
+stated on an earlier document's line prints as `status as at [1]`. A passage of the same
+document and a licensed text are quoted whole.
 
 **How much text.** `excerpts` in the body of `POST /v1/internal/tools/{name}` says how many
 hits carry their text; the others are listed by place. A caller that sends nothing gets

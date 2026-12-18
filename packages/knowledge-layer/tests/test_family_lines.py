@@ -63,20 +63,40 @@ class TestTheOtherEditionIsOneLine:
         (line,) = [line for line in _lines([new], [old]) if line.startswith("Other edition")]
 
         assert line == (
-            'Other edition: document id-old.pdf "OIB-Richtlinie 2, Ausgabe April 2019". Against it, '
-            "Ausgabe Mai 2023 has the same 2 Punkte under the same titles; Punkt 0 in the same words; "
-            "36 pages against 40."
+            'Other edition: document id-old.pdf "OIB-Richtlinie 2, Ausgabe April 2019". Against it: '
+            "The same 2 Punkte under the same titles. Punkt 0 in the same words. 36 pages against 40."
         )
 
-    def test_a_new_a_lost_and_a_moved_heading_are_named_by_their_clause(self):
+    def test_a_new_a_lost_and_a_moved_heading_are_said_in_plain_words_with_their_titles(self):
         new = _member("2", NEW, "new.pdf", _entries(("1", "Begriffe"), ("2", "Fluchtwege"), ("3", "Rauchabzug")))
         old = _member("2", OLD, "old.pdf", _entries(("1", "Begriffe"), ("3", "Fluchtwege"), ("4", "Löschwasser")))
 
         (line,) = [line for line in _lines([new], [old]) if line.startswith("Other edition")]
 
-        assert "Punkt 3 under titles it lacks" in line
-        assert "no Punkt titled as its Punkt 4" in line
-        assert "its Punkt 3 as 2" in line
+        assert line.endswith(
+            'Against it: New in Ausgabe Mai 2023: Punkt 3 "Rauchabzug". '
+            'Ausgabe April 2019\'s Punkt 4 "Löschwasser" is gone or renamed. '
+            "Its Punkt 3 is now 2."
+        )
+
+    def test_a_long_title_is_cut_at_a_word(self):
+        title = "Zusätzliche Anforderungen an Garagen und Parkdecks für wasserstoffbetriebene Kraftfahrzeuge"
+        new = _member("2", NEW, "new.pdf", _entries(("1", "Begriffe"), ("9", title)))
+        old = _member("2", OLD, "old.pdf", _entries(("1", "Begriffe")))
+
+        (line,) = [line for line in _lines([new], [old]) if line.startswith("Other edition")]
+
+        assert 'Punkt 9 "Zusätzliche Anforderungen an Garagen und Parkdecks für wasserstoffbetriebene …"' in line
+
+    def test_titles_that_open_alike_name_only_where_they_differ(self):
+        opening = "Zusätzliche Anforderungen an Garagen und Parkdecks für"
+        new = _member("2", NEW, "new.pdf", _entries(("8", f"{opening} Flüssiggas"), ("9", f"{opening} Wasserstoff")))
+        old = _member("2", OLD, "old.pdf", _entries(("8", f"{opening} Flüssiggas und Wasserstoff")))
+
+        (line,) = [line for line in _lines([new], [old]) if line.startswith("Other edition")]
+
+        assert f'New in Ausgabe Mai 2023: Punkt 8 "{opening} Flüssiggas" and Punkt 9 "… Wasserstoff".' in line
+        assert 'Ausgabe April 2019\'s Punkt 8 "… Flüssiggas und Wasserstoff" is gone or renamed.' in line
 
     def test_a_scope_in_other_words_is_said(self):
         new = _member("2", NEW, "new.pdf", SAME, zero="Gilt für Gebäude.")
@@ -101,7 +121,7 @@ class TestTheOtherEditionIsOneLine:
             first, second = [line for line in _lines(shown, others) if line.startswith("Other edition")]
 
         assert "binding in South through BTO" in first
-        assert f", {SAME_PLACES}." in second
+        assert f", {SAME_PLACES.format(edition=chr(34) + OLD + chr(34))}. Against it" in second
 
 
 def _row(file_name: str, title: str, doc_class: str) -> SimpleNamespace:
@@ -135,17 +155,51 @@ class TestTheCompanionsAreReadWithIt:
     def test_they_stand_under_their_part_and_another_edition_is_named(self):
         lines = _lines(self.SHOWN, (), companions_of(COMPANIONS, "OIB-Richtlinie 2", self.SHOWN))
 
-        assert lines[-2] == "Read with it, the same edition unless named:"
+        assert lines[-2] == "Read with it:"
         assert lines[-1] == (
-            "2: Erläuterungen document id-erl-2-2023.pdf; Änderungen document id-ae-2-2023.pdf; "
-            'Leitfaden document id-lf-2-2019.pdf "Leitfaden zur OIB-Richtlinie 2, Ausgabe April 2019"; '
-            "Änderungen to the Leitfaden document id-ae-lf-2-2023.pdf"
+            '2: document id-erl-2-2023.pdf "Erläuterungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"; '
+            'document id-ae-2-2023.pdf "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"; '
+            'document id-lf-2-2019.pdf "Leitfaden zur OIB-Richtlinie 2, Ausgabe April 2019"; '
+            'document id-ae-lf-2-2023.pdf "Änderungen zu OIB-Leitfaden zur OIB-Richtlinie 2, Ausgabe Mai 2023"'
         )
 
     def test_a_part_not_shown_brings_no_companion(self):
         chosen = companions_of(COMPANIONS, "OIB-Richtlinie 2", self.SHOWN)
 
         assert not {"erl-2-1-2023.pdf", "erl-3-2023.pdf"} & {item.file_name for item in chosen}
+
+
+PART_ROWS = (
+    *COMPANIONS,
+    _row("erl-2-2-2023.pdf", "Erläuterungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023", "oib_explanatory_note"),
+    _row("ae-2-2-2023.pdf", "Änderungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023", "oib_amendment"),
+)
+CITING = "Hierbei ist der OIB-Leitfaden „Abweichungen im Brandschutz und Brandschutzkonzepte“ anzuwenden."
+
+
+class TestANarrowedPartKeepsItsOwnCompanions:
+    def _part(self, zero: str):
+        return (_member("2.2", NEW.replace(" 2,", " 2.2,"), "new-2.pdf", SAME, zero=zero),)
+
+    def test_its_own_come_and_the_family_guide_only_when_its_scope_names_it(self):
+        shown = self._part(f"Gilt für Garagen. {CITING}")
+
+        lines = _lines(shown, (), companions_of(PART_ROWS, "OIB-Richtlinie 2", shown))
+
+        assert lines[-2:] == [
+            '2: document id-lf-2-2019.pdf "Leitfaden zur OIB-Richtlinie 2, Ausgabe April 2019", which Punkt 0 '
+            'of 2.2 names as "Abweichungen im Brandschutz und Brandschutzkonzepte"; '
+            'document id-ae-lf-2-2023.pdf "Änderungen zu OIB-Leitfaden zur OIB-Richtlinie 2, Ausgabe Mai 2023"',
+            '2.2: document id-erl-2-2-2023.pdf "Erläuterungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023"; '
+            'document id-ae-2-2-2023.pdf "Änderungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023"',
+        ]
+
+    def test_a_scope_that_names_no_guide_brings_none(self):
+        shown = self._part("Gilt für Garagen.")
+
+        chosen = companions_of(PART_ROWS, "OIB-Richtlinie 2", shown)
+
+        assert [item.file_name for item in chosen] == ["erl-2-2-2023.pdf", "ae-2-2-2023.pdf"]
 
 
 class TestOneNamedPartIsTheWholeAnswer:

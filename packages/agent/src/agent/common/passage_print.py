@@ -23,11 +23,12 @@ from agent.common.passage_excerpts import fitted
 from agent.common.provenance import provenance_label
 from agent.common.quoted_lines import ALSO
 from agent.common.quoted_lines import AT
-from agent.common.quoted_lines import QUOTE_MARK
 from agent.common.quoted_lines import QUOTE_NOTE
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 from agent.common.quoted_lines import quote
+from agent.common.repeated_lines import MIN_REPEATED_CHARS
+from agent.common.repeated_lines import QuotedOnce
 from agent.common.source_kinds import MAIL_SOURCE_FORMAT
 from agent.common.source_kinds import Shelf
 
@@ -40,8 +41,6 @@ TRUNCATION_MARKER = "... [truncated]"
 LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
 LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
-REPEATED_LINES_NOTE = "({lines} as in [{at}])"
-MIN_REPEATED_CHARS = 80
 REPEATED_STATUS_NOTE = "status as at [{at}]"
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
@@ -147,9 +146,9 @@ def _documents(hits: Sequence[GroundingHit], with_text: int) -> list[_Document]:
 
 def _quotes(hits: Sequence[GroundingHit]) -> list[str]:
     texts = [_text(hit) for hit in hits]
-    seen: dict[str, tuple[int, object]] = {}
+    quoted = QuotedOnce()
     once = [
-        text if _licensed(hit) else _without_repeats(text, (number, _origin(hit)), seen)
+        text if _licensed(hit) else quoted.text(text, number, _origin(hit))
         for number, (hit, (text, _note)) in enumerate(zip(hits, texts, strict=True), 1)
     ]
     shown = fitted(once)
@@ -162,31 +161,6 @@ def _licensed(hit: GroundingHit) -> bool:
 
 def _origin(hit: GroundingHit) -> object:
     return hit.document_id or (hit.collection, hit.display_title)
-
-
-def _without_repeats(text: str, at: tuple[int, object], seen: dict[str, tuple[int, object]]) -> str:
-    lines = text.split("\n")
-    kept: list[str] = []
-    run: list[str] = []
-    for line in [*lines, ""]:
-        quoted = line.startswith(f"{QUOTE_MARK} ") and line in seen and seen[line][1] != at[1]
-        if quoted and (not run or seen[run[0]] == seen[line]):
-            run.append(line)
-            continue
-        kept += _run_line(run, seen)
-        run = [line] if quoted else []
-        if not quoted:
-            kept.append(line)
-    for line in lines:
-        seen.setdefault(line, at)
-    return "\n".join(kept[:-1])
-
-
-def _run_line(run: Sequence[str], seen: dict[str, tuple[int, object]]) -> list[str]:
-    if sum(len(line) for line in run) < MIN_REPEATED_CHARS:
-        return list(run)
-    lines = "1 line" if len(run) == 1 else f"{len(run)} lines"
-    return [REPEATED_LINES_NOTE.format(lines=lines, at=seen[run[0]][0])]
 
 
 def _text(hit: GroundingHit) -> tuple[str, str]:
