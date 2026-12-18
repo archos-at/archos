@@ -909,7 +909,18 @@ characters. A note under the passage says so, and the record keeps the whole tex
 **How much text.** `excerpts` in the body of `POST /v1/internal/tools/{name}` says how many
 hits carry their text; the others are listed by place. A caller that sends nothing gets
 every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
-the longest are cut first, and a cut one says how much is shown.
+the longest are cut first, and a cut one says how much is shown. A search prints at most
+2,500 characters of one passage (`PASSAGE_MAX_CHARS`); a longer one ends in the exact
+`passage-read` call that prints it whole, by document and page (`passage_print._goes_on`),
+because a read (`format_results(reading_of=...)`) never cuts a passage on its own.
+
+**Which heading.** A passage cut on unnumbered headings is stored under the two nearest
+headings (`apps/files/passages/src/section.rs`). Where the upper one is what a scan made of
+a logo or a formula („Oia -Richtlinien", „-Richtlinien", „∑ Si"), the place prints without
+it (`common/clause_labels.shown_clause`): a segment that starts with no letter or digit, or
+tears a word at a hyphen. `passage-read` takes the printed label back: a clause it does not
+hold is looked up by its heading in `clause_title` (`read_passage/labels.stored_clause`).
+The stored ids stay as they are, so no document needs reading again.
 
 The hit is now a record and the text is its rendering.
 `common/grounding_block.py` holds `GroundingHit`, `GroundingBlock` and the one

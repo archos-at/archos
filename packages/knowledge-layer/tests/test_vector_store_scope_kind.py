@@ -29,6 +29,14 @@ CARD = {
     "abstract_hash": "abc",
 }
 
+DETAILS = {
+    "folder_path": "Details",
+    "abstract": "Detailzeichnungen einer Dachterrasse mit Sitzstufen und Sockelanschlüssen.",
+    "key_facts": [{"statement": "Anschluss eines Fertigteilbalkons an eine Außenwand.", "documents": ["D1.pdf"]}],
+    "status": "fresh",
+    "abstract_hash": "def",
+}
+
 
 @pytest.fixture
 def placed(qdrant_store):
@@ -118,28 +126,41 @@ class TestNoChunkReadSeesAFolder:
 
 class TestTheFolderReads:
     def test_the_folder_search_lands_on_the_card(self, placed):
-        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))
+        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
 
         assert hit.folder_path == "Gutachten/Brandschutz"
         assert hit.abstract == CARD["abstract"]
         assert hit.scope == PROJECT and hit.score == pytest.approx(1.0, abs=1e-2)
 
     def test_a_restricted_folders_card_is_invisible_without_its_scope(self, placed):
-        assert [hit.folder_path for hit in folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))] == [
-            "Gutachten/Brandschutz"
-        ]
-        both = folders.search_folders(placed, [PROJECT, RESTRICTED], vector(CARD_TEXT))
+        assert [
+            hit.folder_path for hit in folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
+        ] == ["Gutachten/Brandschutz"]
+        both = folders.search_folders(placed, [PROJECT, RESTRICTED], vector(CARD_TEXT), query=CARD_TEXT)
         assert {hit.folder_path for hit in both} == {"Gutachten/Brandschutz", "Verträge"}
 
     def test_within_a_folder_only_the_folders_beneath_it(self, placed):
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Gutachten")[0].folder_path == (
-            "Gutachten/Brandschutz"
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Gutachten")[
+            0
+        ].folder_path == ("Gutachten/Brandschutz")
+        assert (
+            folders.search_folders(
+                placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Gutachten/Brandschutz"
+            )
+            == []
         )
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Gutachten/Brandschutz") == []
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Pläne") == []
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Pläne") == []
+
+    def test_a_near_card_that_names_no_word_of_the_question_stays_out(self, placed):
+        folders.upsert_folder_card(placed, PROJECT, DETAILS, vector(CARD_TEXT))
+
+        hits = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query="OIB-Richtlinie 2 Brandschutz")
+
+        assert [hit.folder_path for hit in hits] == ["Gutachten/Brandschutz"]
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query="Mindestraumhöhe Wien") == []
 
     def test_the_corpus_has_no_folder_channel(self, placed):
-        assert folders.search_folders(placed, ["base_corpus"], vector(CARD_TEXT)) == []
+        assert folders.search_folders(placed, ["base_corpus"], vector(CARD_TEXT), query=CARD_TEXT) == []
 
     def test_the_folder_scroll_and_a_kind_read(self, placed):
         [card] = folders.folder_cards(placed, [PROJECT])
@@ -163,7 +184,7 @@ class TestTheCardsLifecycle:
     def test_a_status_change_keeps_the_vector(self, placed):
         folders.set_folder_card_status(placed, PROJECT, "Gutachten/Brandschutz", "stale")
 
-        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))
+        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
         assert hit.status == "stale" and hit.score == pytest.approx(1.0, abs=1e-2)
 
     def test_a_deleted_card_leaves_the_chunks(self, placed):
