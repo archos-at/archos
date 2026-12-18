@@ -498,6 +498,7 @@ export const collaborationOperations = [
     path: '/api/memory/notes',
     body: memoryNoteBodySchema,
     agentBody: agentMemoryNoteBodySchema,
+    unshownFields: ['provenanceType', 'salience', 'restrictedCollections', 'restrictionJudge'],
     load: () => import('@/app/api/memory/notes/route'),
   },
   {

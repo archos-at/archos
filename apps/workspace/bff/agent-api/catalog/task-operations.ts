@@ -20,11 +20,11 @@ export const taskGet = mergeOperations({
   domain: 'tasks',
   summary: 'Read a project’s tasks and task runs: the list, one task, its runs, one run with its report',
   description:
-    'Tasks are standing, one-off or manual prompts the agent runs in a project (`params.id`, a project ' +
+    'Tasks are standing, one-off or manual prompts the agent runs in a project (`id`, a project ' +
     'id); a run is one attempt, with a report a person accepts or rejects. `view`: `list` the tasks, newest first, ' +
-    'with schedule and next run; `one` (the default) one task (`params.taskId` from the list): prompt, skill, data ' +
+    'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
     'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
-    'or review (`review: none` waits for one); `run` one run (`params.runId` from `runs`) with its ledger and ' +
+    'or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
     'report text and the document it filed. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',
@@ -41,7 +41,7 @@ export const taskChange = mergeOperations({
   domain: 'tasks',
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
   description:
-    'Tasks of one project (`params.id`, a project id; `params.taskId` and `params.runId` from task-get), by `act`. ' +
+    'Tasks of one project (`id`, a project id; `taskId` and `runId` from task-get), by `act`. ' +
     'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete` ' +
     'and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',
@@ -104,9 +104,9 @@ export const skillChange = mergeOperations({
   description:
     'Skills are ways of working, never a country’s rules. `act`: `create` writes one with a lowercase hyphenated ' +
     '`name` unique in its `scope` (`user`, `organization` by default, or `project` with `projectId`), `description` ' +
-    'and Markdown `body`; `update` changes its fields (`params.skillId` from skill-get `view: list`), ' +
+    'and Markdown `body`; `update` changes its fields (`skillId` from skill-get `view: list`), ' +
     '`enabled: false` switches it off, `categoryId: null` drops its category; `delete` deletes it, tasks keep their ' +
-    'copy. Categories of the office (`params.categoryId` from `view: categories`; a platform one is 404): ' +
+    'copy. Categories of the office (`categoryId` from `view: categories`; a platform one is 404): ' +
     '`category-create`, `category-update`, `category-delete`. The office’s skills need org:skills:manage, a ' +
     'project’s project:skills:manage.',
   discriminator: 'act',

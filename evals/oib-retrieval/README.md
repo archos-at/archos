@@ -93,9 +93,9 @@ the dense A/B, is the load-bearing evidence for the chunking change.
 * **Forbidden-hit rule.** `aenderungen_*` are change logs describing what moved between
   editions; their sentences read exactly like requirements, so a hit there is a wrong answer
   wearing a correct-looking citation. `forbidden_rate` is reported on the **unfiltered**
-  ranking on purpose — production removes those files with a hardcoded `exclude_file_names`
-  list at query time, so with the filter applied the rate is structurally zero and would
-  tell nobody whether the list is still complete.
+  ranking on purpose — production leaves change documents (`doc_class` `oib_amendment`) out
+  of a rule question at query time, so with that filter applied the rate is structurally
+  zero and would tell nobody whether every change document is still classed as one.
 * **German morphology variants** of one need (`Fluchtwegbreite` / `Breite des Fluchtwegs` /
   `nutzbare Breite`) carry identical qrels. `german_text` documents that neither backend
   splits closed compounds; these three wordings turn that documented limitation into a
@@ -225,13 +225,14 @@ The offline unit tests live in `tests/` here and are keyless, model-free and CI-
 
 Does a plain question ("Fluchtweglänge GK 4", "Mindesthöhe Geländer Balkon")
 return the clause that binds at the site, or a note, another edition or a
-special part instead? `fixtures/binding_rule_questions.json` holds 54 questions,
+special part instead? `fixtures/binding_rule_questions.json` holds 71 questions,
 each asked at a site where the April 2019 guidelines bind (AT-6) and one where
 the May 2023 ones do (AT-9, guideline 6 of 2025): rules, questions that name a
 special part (OIB-RL 2.1 to 2.3, `special_part`), definitions, explicit
 questions about the Erläuterungen, "why" questions only the notes answer,
-questions naming another edition, and questions about invented project
-documents that sit in the same search. A label is `<edition key>#<clause id>`; a
+questions naming another edition, questions about invented project
+documents that sit in the same search, and questions about what changed between
+editions ([below](#change-questions)). A label is `<edition key>#<clause id>`; a
 question's `building` gives the project's facts (`escape_level_m`, `uses`).
 
 `task be:eval:binding-rule -- --passages <dir>` runs the production
@@ -294,6 +295,41 @@ the question finds 2.3 at rank 1 and 2 and no other row moves, but an edition
 record has no field for it yet. "Fluchtweglänge
 Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
 before or after.
+
+### Change questions
+
+The set also asks 13 questions about what changed in an OIB-Richtlinie between
+editions (kind `change`, RL 1 to 6, the 2.x parts and the Begriffsbestimmungen;
+one in English, one naming no year), each at both sites, and three rule
+questions that say "Änderungen an bestehenden Gebäuden" without asking about an
+edition. The change documents of `change_documents` (the `aenderungen_*` texts
+as the file service cut them, without an edition) sit in the same search. A
+change question's answer is any passage of the change document of the
+Richtlinie it names, scored by document (`<file name>#`). The last column,
+"change document above", is the share of the other questions whose first
+change-document passage ranks above their answer, or comes back without it.
+
+Measured on 2026-12-17, `top_k` 16, before (production leaving every
+`aenderungen_*` file out by name), with the change documents searched like any
+other text, and after (`search/edition_changes.py`: left out of a rule
+question; a change question reads them, searches them on their own and within
+the change documents of the Richtlinie it names, and puts those first):
+
+| questions | n | change hit@3: before / open / after | MRR: before / open / after | change document above: before / open / after |
+|---|---|---|---|---|
+| change | 26 | 0.00 / 0.04 / 1.00 | 0.000 / 0.042 / 0.910 | – |
+| rule | 54 | – | 0.607 / 0.568 / 0.607 | 0.00 / 0.26 / 0.00 |
+| notes | 10 | – | 0.700 / 0.683 / 0.700 | 0.00 / 0.10 / 0.00 |
+| reason | 6 | – | 0.431 / 0.347 / 0.431 | 0.00 / 0.67 / 0.00 |
+| project | 16 | – | 0.938 / 0.917 / 0.938 | 0.00 / 0.12 / 0.00 |
+
+Searched like any other text, the change documents of the Begriffsbestimmungen
+and the Zitierte Normen answered most change questions, and a change document
+came above the rule for a quarter of the rule questions; that is why the
+question decides. Its word list reads every question of the set the way
+their kind says (`test_binding_rule_set.py`). The change documents print their
+changes only in colour, which the file service's text drops, so a change
+passage shows the new wording, not what changed.
 
 ## The Qdrant parity harness (`qdrant_parity/`)
 

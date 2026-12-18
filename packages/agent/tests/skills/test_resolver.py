@@ -136,7 +136,7 @@ def test_the_fetch_reads_the_catalog_through_the_door_with_the_project(monkeypat
     monkeypatch.setattr(register, "read_operation_blocking", read)
     rows = SkillResolver()._fetch_org_skills("org-42", project_id="p-7", user_id="user-3")
     assert [row["name"] for row in rows] == ["from-door"]
-    assert seen == [("skill-get", {"view": "search", "query": {"limit": 100, "projectId": "p-7"}})]
+    assert seen == [("skill-get", {"view": "search", "limit": 100, "projectId": "p-7"})]
 
 
 def test_cache_tty_default_is_60(resolver: SkillResolver, monkeypatch: pytest.MonkeyPatch) -> None:

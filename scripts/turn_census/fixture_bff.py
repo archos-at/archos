@@ -342,11 +342,10 @@ class FixtureOffice:
         }
 
     def lookup(self, body: dict[str, Any]) -> dict[str, Any] | None:
-        operation = _lookup_called(body)
-        if operation is None:
+        called = operation_called(body)
+        if called is None or not called[0].startswith(LOOKUP_PREFIX):
             return None
-        arguments = body["params"]["arguments"]
-        call_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
+        operation, call_input = called
         asked = call_input.get("body") if isinstance(call_input.get("body"), dict) else {}
         found = {
             "cross-project-search": self.search,

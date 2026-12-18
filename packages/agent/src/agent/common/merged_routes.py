@@ -16,9 +16,54 @@ SHELF = "shelf"
 SHELF_ROUTES = {OFFICE_SHELF: "office", PERSONAL_SHELF: "personal"}
 
 
+SLOTS = ("params", "query", "body")
+
+_TOP_WORDS = ("ifMatch", "idempotencyKey")
+
+
 @cache
+def _generated() -> dict[str, dict[str, Any]]:
+    return json.loads(MERGED_ROUTES_PATH.read_text(encoding="utf-8"))
+
+
 def merged_operations() -> dict[str, dict[str, Any]]:
-    return json.loads(MERGED_ROUTES_PATH.read_text(encoding="utf-8"))["operations"]
+    return _generated()["operations"]
+
+
+def _place_of(name: str, places: dict[str, Any]) -> tuple[str, str] | None:
+    renamed = places.get("renamed", {}).get(name)
+    if renamed is not None:
+        slot, _, key = renamed.partition(".")
+        return slot, key
+    for slot in ("params", "query"):
+        if name in places.get(slot, ()):
+            return slot, name
+    return ("body", name) if places.get("body") else None
+
+
+def _is_slot(name: str, value: Any) -> bool:
+    return name in SLOTS and (isinstance(value, dict) or (name == "body" and isinstance(value, list)))
+
+
+def in_slots(route: str, given: dict[str, Any]) -> dict[str, Any]:
+    places = _generated()["places"].get(route)
+    if places is None:
+        return given
+    placed = {
+        name: dict(value) if isinstance(value, dict) else value
+        for name, value in given.items()
+        if _is_slot(name, value)
+    }
+    for name, value in given.items():
+        if _is_slot(name, value):
+            continue
+        place = None if name in _TOP_WORDS else _place_of(name, places)
+        held = placed.setdefault(place[0], {}) if place else None
+        if place is None or not isinstance(held, dict) or held.get(place[1], value) != value:
+            placed[name] = value
+        else:
+            held[place[1]] = value
+    return placed
 
 
 def _routes(name: str, given: dict[str, Any]) -> str | dict[str, str] | None:
@@ -34,7 +79,7 @@ def route_of(name: str, given: Any) -> str:
     routes = _routes(name, given)
     if isinstance(routes, dict):
         params = given.get("params")
-        shelf = given.get(SHELF) or (params.get("id") if isinstance(params, dict) else None)
+        shelf = given.get(SHELF) or (params.get("id") if isinstance(params, dict) else None) or given.get("id")
         return routes.get(SHELF_ROUTES.get(shelf, "project")) or name
     return routes or name
 
@@ -78,10 +123,18 @@ def as_merged_call(arguments: dict[str, Any]) -> dict[str, Any]:
     return arguments if name == route else {**arguments, "name": name, "input": sent}
 
 
-def as_route_call(arguments: dict[str, Any]) -> dict[str, Any]:
+def input_in_slots(arguments: dict[str, Any]) -> dict[str, Any]:
     name, given = _call_parts(arguments)
     if _routes(name, given) is None:
-        return arguments
+        return in_slots(name, given)
     picked = (merged_operations()[name]["discriminator"], SHELF)
+    chosen = {key: given[key] for key in picked if key in given}
+    return {**chosen, **as_route_call(arguments)["input"]}
+
+
+def as_route_call(arguments: dict[str, Any]) -> dict[str, Any]:
+    name, given = _call_parts(arguments)
+    route = route_of(name, given)
+    picked = (merged_operations()[name]["discriminator"], SHELF) if _routes(name, given) is not None else ()
     kept = {key: value for key, value in given.items() if key not in picked}
-    return {**arguments, "name": route_of(name, given), "input": kept}
+    return {**arguments, "name": route, "input": in_slots(route, kept)}

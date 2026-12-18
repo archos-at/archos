@@ -105,3 +105,28 @@ def test_the_summary_counts_ranks_the_way_the_table_reads():
 def test_the_first_rank_is_one_based_and_none_when_absent():
     assert labelled.first_rank(["a", "b"], frozenset({"b"})) == 2
     assert labelled.first_rank(["a"], frozenset({"c"})) is None
+
+
+def test_a_change_answer_is_a_listed_change_document(fixture, asked):
+    listed = {labelled.change_key(name) for name in labelled.change_documents(fixture)}
+    assert all(name.startswith("aenderungen_") for name in labelled.change_documents(fixture))
+    for question in (question for question in asked if question.kind == "change"):
+        assert question.answers <= listed, question.id
+
+
+def test_every_question_is_read_as_a_change_question_exactly_when_its_kind_is_change(fixture):
+    from knowledge_layer.search import asks_for_changes
+
+    misread = [raw["id"] for raw in fixture["questions"] if asks_for_changes(raw["query"]) != (raw["kind"] == "change")]
+    assert misread == []
+
+
+def test_a_change_document_above_the_answer_is_counted_only_for_other_questions():
+    rows = [
+        {"kind": "rule", "rank": 3, "pool_rank": 3, "change_rank": 1},
+        {"kind": "rule", "rank": 1, "pool_rank": 1, "change_rank": 2},
+        {"kind": "rule", "rank": None, "pool_rank": None, "change_rank": 5},
+        {"kind": "change", "rank": 1, "pool_rank": 1, "change_rank": 1},
+    ]
+    assert runner.summary(rows[:3])["change_above"] == pytest.approx(2 / 3)
+    assert runner.summary(rows[3:])["change_above"] == 0.0

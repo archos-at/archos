@@ -6,8 +6,9 @@
 import { resolve } from 'node:path'
 import { describe, it } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
-import { MERGED_OPERATIONS } from './catalog'
-import { isShelfRoutes, shelvesOf } from './operation'
+import { AGENT_OPERATIONS, MERGED_OPERATIONS } from './catalog'
+import { flatFieldsOf } from './flat-input'
+import { type AgentOperation, isShelfRoutes, shelvesOf } from './operation'
 
 const FIXTURE = resolve(__dirname, '../../../../packages/agent/src/agent/common/merged_routes.json')
 
@@ -18,6 +19,19 @@ function routesOf(op: (typeof MERGED_OPERATIONS)[number]): Record<string, string
       isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : routes.name,
     ]),
   )
+}
+
+function placesOf(op: AgentOperation): { params?: string[]; query?: string[]; body?: true; renamed?: Record<string, string> } {
+  const known = [...flatFieldsOf(op).known]
+  const plain = (slot: string) => known.filter(([name, field]) => field.slot === slot && field.key === name).map(([name]) => name)
+  const renamed = known.filter(([name, field]) => field.key !== name).map(([name, { slot, key }]) => [name, `${slot}.${key}`])
+  const [params, query] = [plain('params'), plain('query')]
+  return {
+    ...(params.length > 0 ? { params } : {}),
+    ...(query.length > 0 ? { query } : {}),
+    ...(op.body ? { body: true as const } : {}),
+    ...(renamed.length > 0 ? { renamed: Object.fromEntries(renamed) } : {}),
+  }
 }
 
 describe('the route each value of a merged operation runs, as the in-product agent reads it', () => {
@@ -33,6 +47,7 @@ describe('the route each value of a merged operation runs, as the in-product age
           comment:
             'Written by apps/workspace/bff/agent-api/merged-routes-fixture.spec.ts from MERGED_OPERATIONS. Read by agent/common/merged_routes.py. Regenerate with `task generate`.',
           operations,
+          places: Object.fromEntries(AGENT_OPERATIONS.map((op) => [op.name, placesOf(op)])),
         },
         null,
         2,

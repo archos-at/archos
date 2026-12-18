@@ -145,15 +145,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "crowding out other documents on cross-cutting questions. 0 disables the cap."
         ),
     )
-    exclude_file_names: list[str] = Field(
-        default_factory=list,
-        description=(
-            "File names whose chunks are excluded from results of the base collection "
-            "(e.g. OIB Änderungsdokumente and superseded editions). Applied as a "
-            "metadata filter (file_name NOT IN ...) on the base collection only; "
-            "session and project collections are never filtered."
-        ),
-    )
     generate_summary: bool = Field(
         default=False, description="Generate one-sentence summary for each ingested document"
     )

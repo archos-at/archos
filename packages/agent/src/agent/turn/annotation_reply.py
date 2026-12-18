@@ -120,8 +120,9 @@ def fallback_reply_request(
         {
             "name": REPLY_OPERATION,
             "input": {
-                "params": {"id": record.document_id.strip(), "annotationId": record.annotation_id.strip()},
-                "body": {"body": body},
+                "id": record.document_id.strip(),
+                "annotationId": record.annotation_id.strip(),
+                "body": body,
                 "idempotencyKey": f"{answer_message_id}:thread-reply",
             },
         }
@@ -145,7 +146,7 @@ async def post_fallback_reply(
                 record.refusal is not None,
             )
         return False
-    annotation_id = request["input"]["params"]["annotationId"]
+    annotation_id = request["input"]["annotationId"]
     if envelope is None:
         logger.warning("Cannot answer the thread of %s: the turn has no signed envelope", annotation_id)
         return False

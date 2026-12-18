@@ -157,7 +157,7 @@ describe('If-Match', () => {
       },
       { method: 'POST' },
     )
-    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/takes no top-level ifMatch/)
+    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/has no field "ifMatch"/)
     expect(called).toBe(false)
   })
 

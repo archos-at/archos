@@ -39,14 +39,14 @@ describe('knowledge-get view edition-as-of at the door', () => {
       expect(query.properties?.[field]?.description).toContain('Ask one way only')
   })
 
-  it('reports a missing way of asking against query.asOf', () => {
+  it('reports a missing way of asking against asOf', () => {
     const refusal = refusalOf({})
-    expect(refusal).toContain('query.asOf: missing')
-    expect(refusal).not.toContain('query.:')
+    expect(refusal).toContain('"asOf" as sent: missing')
+    expect(refusal).not.toMatch(/query\.|""/)
   })
 
   it('reports a second way of asking against its own field', () => {
-    expect(refusalOf({ asOf: '2026-12-17', filedOn: '2026-01-01' })).toContain('query.filedOn: asked 2 ways at once')
+    expect(refusalOf({ asOf: '2026-12-17', filedOn: '2026-01-01' })).toContain('"filedOn" as sent: asked 2 ways at once')
   })
 
   it('offers the list of works beside it', () => {

@@ -169,6 +169,7 @@ export const conversationsOperations = [
     path: '/api/conversations/[id]/messages',
     params: conversationParams,
     body: createMessagesSchema,
+    flatNames: { 'body.id': 'messageId' },
     load: () => import('@/app/api/conversations/[id]/messages/route'),
   },
   {

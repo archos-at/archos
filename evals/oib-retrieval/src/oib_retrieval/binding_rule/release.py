@@ -181,3 +181,7 @@ def release_mark(text: LawText) -> dict[str, Any]:
         "licence_class": "public_open",
         "released": True,
     }
+
+
+def unedited_mark() -> dict[str, Any]:
+    return {"country_id": COUNTRY, "licence_class": "public_open", "released": True}

@@ -56,16 +56,14 @@ class TestProjectNote:
             "name": "memory-change",
             "input": {
                 "act": "create",
-                "body": {
-                    "scope": "project",
-                    "projectId": "p1",
-                    "kind": "decision",
-                    "content": "Flat roof.",
-                    "confidence": "medium",
-                    "provenanceType": "distillation",
-                    "salience": 1.0,
-                    "topic": "Dach",
-                },
+                "scope": "project",
+                "projectId": "p1",
+                "kind": "decision",
+                "content": "Flat roof.",
+                "confidence": "medium",
+                "provenanceType": "distillation",
+                "salience": 1.0,
+                "topic": "Dach",
             },
         }
 
@@ -74,7 +72,7 @@ class TestProjectNote:
 
         _note(restricted_collections=[_RESTRICTED, "proj_p1_r000000000000", _RESTRICTED], restriction_judge=verdict)
 
-        body = door.calls[0]["arguments"]["input"]["body"]
+        body = door.calls[0]["arguments"]["input"]
         assert body["restrictedCollections"] == ["proj_p1_r000000000000", _RESTRICTED]
         assert body["restrictionJudge"] == verdict
 
@@ -136,13 +134,11 @@ class TestPersonalNote:
             "name": "memory-change",
             "input": {
                 "act": "create",
-                "body": {
-                    "scope": "personal",
-                    "kind": "profile",
-                    "content": "Leads the permit phase.",
-                    "provenanceType": "agent",
-                    "topic": "Rolle",
-                },
+                "scope": "personal",
+                "kind": "profile",
+                "content": "Leads the permit phase.",
+                "provenanceType": "agent",
+                "topic": "Rolle",
             },
         }
 
@@ -183,7 +179,7 @@ class TestForget:
         assert notes.forget_personal_memory_item(envelope=_ENVELOPE, content=" Maße in m. ") == forgot
         assert door.calls[0]["arguments"] == {
             "name": "personal-memory-change",
-            "input": {"act": "forget", "body": {"content": "Maße in m."}},
+            "input": {"act": "forget", "content": "Maße in m."},
         }
 
     def test_an_answer_naming_neither_is_a_refusal(self, door):

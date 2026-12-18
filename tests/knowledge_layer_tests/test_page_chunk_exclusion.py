@@ -18,8 +18,8 @@ BASE = "base_corpus"
 PROJECT = "proj_abc"
 
 
-def _record(chunk_id: str, chunking: str | None, file_name: str = "oib-rl_2.pdf"):
-    metadata = {"page_label": "1", "content_type": "text"}
+def _record(chunk_id: str, chunking: str | None, file_name: str = "oib-rl_2.pdf", **extra):
+    metadata = {"page_label": "1", "content_type": "text", **extra}
     if chunking is not None:
         metadata["chunking"] = chunking
     return record(f"{chunk_id} body", file_name, chunk_id=chunk_id, **metadata)
@@ -42,12 +42,16 @@ class TestQdrantNeSemantics:
                 _record("cover", "page"),
                 _record("punkt", "punkt"),
                 _record("glossar", None, file_name="begriffsbestimmungen.pdf"),
-                _record("excluded", None, file_name="drop_me.pdf"),
+                _record("changes", None, file_name="aenderungen_oib-rl_2.pdf", doc_class="oib_amendment"),
             ],
         )
-        config = KnowledgeRetrievalConfig(collection_name=BASE, exclude_file_names=["drop_me.pdf"])
 
-        assert _kept(BASE, base_collection_filters(config, {"content_type": "text"})) == ["glossar", "punkt"]
+        assert _kept(BASE, base_collection_filters({"content_type": "text"})) == ["glossar", "punkt"]
+        assert _kept(BASE, base_collection_filters({"content_type": "text"}, changes=True)) == [
+            "changes",
+            "glossar",
+            "punkt",
+        ]
 
 
 class _StoreBackedRetriever:
@@ -155,5 +159,5 @@ class TestSearchNeverAnswersWithAPageChunk:
         await _search(_config(project_collections=[PROJECT]))
 
         seen = dict(retriever.filters_seen)
-        assert seen[BASE] == {"chunking": {"$ne": "page"}}
+        assert seen[BASE] == {"$and": [{"chunking": {"$ne": "page"}}, {"doc_class": {"$nin": ["oib_aenderung"]}}]}
         assert "chunking" not in repr(seen[PROJECT])

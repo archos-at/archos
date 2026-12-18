@@ -9,7 +9,7 @@ from typing import Any
 
 QUESTIONS_PATH = Path(__file__).resolve().parents[3] / "fixtures" / "binding_rule_questions.json"
 
-KINDS = ("rule", "special_part", "definition", "notes", "reason", "other_edition", "project")
+KINDS = ("rule", "special_part", "definition", "notes", "reason", "other_edition", "project", "change")
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,14 @@ def project_passages(fixture: Mapping[str, Any]) -> list[ProjectPassage]:
         for document in fixture["project_documents"]
         for passage in document["passages"]
     ]
+
+
+def change_documents(fixture: Mapping[str, Any]) -> list[str]:
+    return list(fixture.get("change_documents", ()))
+
+
+def change_key(file_name: str) -> str:
+    return place_key(file_name, None)
 
 
 def first_rank(places: Sequence[str], answers: frozenset[str]) -> int | None:

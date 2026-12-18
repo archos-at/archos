@@ -428,7 +428,7 @@ class TestBrowseThroughWorkspaceSearch:
 
         async def read_operation(name, input):  # noqa: A002 - the server's argument name
             calls.append((name, input))
-            return answers(input["query"])
+            return answers(input)
 
         retriever = SimpleNamespace(calls=[])
 
@@ -473,11 +473,11 @@ class TestBrowseThroughWorkspaceSearch:
             output = await info.single_fn(info.input_schema(query="Grundriss", mode="many"))
 
         assert [name for name, _ in calls] == ["workspace-search", "workspace-search"]
-        assert [call["query"] for _, call in calls] == [
+        assert [{key: call[key] for key in ("scope", "projectId") if key in call} for _, call in calls] == [
             {"scope": "project", "projectId": self.PROJECT_ID},
             {"scope": "office_shelf"},
         ]
-        body = calls[0][1]["body"]
+        body = calls[0][1]
         assert (body["text"], body["kinds"], body["facets"]) == ("Grundriss", ["document"], False)
         assert retriever.calls == []
 
@@ -513,7 +513,9 @@ class TestBrowseThroughWorkspaceSearch:
         async with surface_documents(SurfaceDocumentsConfig(), MagicMock()) as info:
             await info.single_fn(info.input_schema(query="Statik", mode="many", shelf="office_shelf"))
 
-        assert [call["query"] for _, call in calls] == [{"scope": "office_shelf"}]
+        assert [{key: call[key] for key in ("scope", "projectId") if key in call} for _, call in calls] == [
+            {"scope": "office_shelf"}
+        ]
         assert registry.add.call_args.args[0]["search"] == {"text": "Statik", "scope": "office_shelf"}
 
     async def test_without_an_answer_the_browse_reads_the_corpora_and_links_nothing(self, monkeypatch):

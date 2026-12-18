@@ -93,7 +93,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
     'describe-operation': {
       title: 'Describe an operation',
       description:
-        'One operation\'s description, annotations and input JSON Schema ({ params, query, body }), by the exact name ' +
+        'One operation\'s description, annotations and input JSON Schema, by the exact name ' +
         'search-operations returned. Call it before the first call of an operation whose input you do not know. An ' +
         'operation with variants (its `act`, `view` or `kind` picks one) lists them; pass variant to see one\'s input. An unknown ' +
         'name comes back with similar names. A very large input comes back as an outline; pass field to open one part.',
@@ -104,7 +104,7 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
           field: {
             type: 'string',
             maxLength: 200,
-            description: 'Dot path into the input schema, e.g. "body.files": returns just that part. For an outline\'s large fields.',
+            description: 'Dot path into the input schema, e.g. "files": returns just that part. For an outline\'s large fields.',
           },
           variant: {
             type: 'string',
@@ -120,11 +120,11 @@ export function metaToolsFor(principal: Pick<AgentPrincipal, 'credential' | 'doo
     'call-operation': {
       title: 'Call an operation',
       description:
-        'Run one operation as the signed-in person, with that person\'s rights. `input` is { params, query, body } as ' +
-        `describe-operation shows it (params: path ids; query: the query string; body: the JSON body); ` +
-        'an operation with variants also takes its `act`, `view` or `kind`, and `shelf` where a variant needs one, at the top of `input`. ' +
-        'The answer is text; a line starting with More: is the call for the rest. Input that does not fit comes back with the reason. A refusal names the reason and the next step; do not repeat ' +
-        `the same call. ${writes}`,
+        'Run one operation as the signed-in person, with that person\'s rights. All fields stand at the top ' +
+        'of `input`, as describe-operation shows them, beside the `act`, `view` or `kind` of an operation with variants and the ' +
+        '`shelf` where one is needed. Input that does not fit is not run: the refusal says why and, where it can, prints the ' +
+        'corrected call to send as it stands. The answer is text; a line starting with More: is the call for the rest. ' +
+        `Do not repeat a refused call unchanged. ${writes}`,
       inputSchema: {
         type: 'object',
         properties: {

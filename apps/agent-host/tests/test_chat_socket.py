@@ -3032,8 +3032,9 @@ async def test_a_thread_question_the_model_left_unanswered_is_answered_in_the_th
             {
                 "name": annotation_reply.REPLY_OPERATION,
                 "input": {
-                    "params": {"id": MARKED_DOCUMENT, "annotationId": MARK},
-                    "body": {"body": "Die Tür ist zu schmal."},
+                    "id": MARKED_DOCUMENT,
+                    "annotationId": MARK,
+                    "body": "Die Tür ist zu schmal.",
                     "idempotencyKey": f"{answer}:thread-reply",
                 },
             }
@@ -3110,7 +3111,7 @@ async def test_one_turn_s_reply_is_not_the_next_turn_s(harness, thread_posts, pe
     await until(lambda: len(persisted) == 3)
     await _settle_background()
 
-    assert [(payload["input"]["body"]["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
+    assert [(payload["input"]["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
         ("Zweite Antwort.", answer_message_id(CONV, WAKE_2))
     ]
 

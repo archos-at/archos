@@ -10,6 +10,7 @@ import type { BindingLaw } from '../context/resolve'
 import { editionBoundOn, lawsBinding } from './bound-edition'
 import { editionAsOf, editionForProcedure, type AsOfAnswer } from './as-of'
 import { procedureFromProfile, profileHasProcedure } from './profile-procedure'
+import { callText } from '@/lib/agent-api/call-text'
 import { closestIds } from './closest-ids'
 import { readTerritoryChain, readTerritoryZones, readWorkInTime } from './repository'
 import { readableWorkIds } from './works'
@@ -45,7 +46,7 @@ async function procedureOf(
 }
 
 export function worksCall(territoryId: string): string {
-  return `call-operation ${JSON.stringify({ name: 'knowledge-get', input: { view: 'works', query: { territoryId } } })}`
+  return callText({ name: 'knowledge-get', input: { view: 'works', territoryId } })
 }
 
 async function unknownWork(organizationId: string, query: AsOfQuery): Promise<string> {

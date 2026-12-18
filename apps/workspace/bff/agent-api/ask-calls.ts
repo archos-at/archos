@@ -11,6 +11,8 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { ASK_WAIT_SECONDS, type AskState, type AskView, isTerminalAskState } from '@/lib/agent-asks/ask-wire'
+import { findOperation } from './catalog'
+import { placeFields } from './flat-input'
 import { executeOperation, fromOperationResult, runOperation } from './discovery'
 import { type OperationInput, type OperationResult, OperationInputError, validateOperationInput } from './dispatch'
 import type { AgentOperation } from './operation'
@@ -29,7 +31,10 @@ export function askCreateInputOf(name: unknown, input: unknown): OperationInput 
   if (input !== undefined && !isRecord(input)) return null
   if (name !== ASK) return null
   const { act, ...rest } = (input ?? {}) as Record<string, unknown>
-  return act === undefined || act === 'ask' ? (rest as OperationInput) : null
+  if (act !== undefined && act !== 'ask') return null
+  const create = findOperation(ASK_CREATE)
+  const placed = create ? placeFields(create, rest) : { input: rest as OperationInput }
+  return 'input' in placed ? placed.input : null
 }
 const ASK_GET = 'agent-ask-get'
 const ASK_CANCEL = 'agent-ask-cancel'

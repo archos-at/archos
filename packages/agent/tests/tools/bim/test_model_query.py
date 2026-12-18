@@ -72,7 +72,7 @@ class TestWhichModelIsQueried:
         call_input = await prepared(query_arguments({"op": "overview"}))
 
         assert call_input["params"] == {"modelId": HAUS_A}
-        assert listing.asked == [("bim-model-get", {"view": "list", "params": {"id": PROJECT}})]
+        assert listing.asked == [("bim-model-get", {"view": "list", "id": PROJECT})]
 
     async def test_an_id_the_project_lists_is_used_as_given(self, listing) -> None:
         listing.append(header(HAUS_B, "Haus-B.ifc"))

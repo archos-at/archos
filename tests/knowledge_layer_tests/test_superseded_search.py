@@ -22,6 +22,7 @@ pytestmark = pytest.mark.usefixtures("grounding_capture")
 PROJECT = "proj_1"
 OFFICE_SHELF = "archiv_1"
 BASE = "base_corpus"
+BASE_EXCLUSIONS = {"$and": [{"chunking": {"$ne": "page"}}, {"doc_class": {"$nin": ["oib_aenderung"]}}]}
 
 DOCS = [
     AvailableDocument(file_name="Statik_Index_B.pdf", collection=PROJECT, shelf="project", folder_path="Statik"),
@@ -155,7 +156,7 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke", file_name="Statik_Index_B.pdf")
 
-        assert not any("$nin" in repr(call["filters"]) for call in store.calls)
+        assert not any("'file_name': {'$nin'" in repr(call["filters"]) for call in store.calls)
         assert "Statik_Index_B.pdf, p.1" in _cited(out)
         assert "Older versions left out" not in out
 
@@ -184,7 +185,7 @@ class TestTheExclusion:
 
         assert store.asked == [PROJECT]
         [base_call] = [call for call in store.calls if call["collection"] == BASE]
-        assert base_call["filters"] == {"chunking": {"$ne": "page"}}
+        assert base_call["filters"] == BASE_EXCLUSIONS
 
     async def test_each_user_shelf_gets_its_own_exclusion(self, search):
         scope = [
