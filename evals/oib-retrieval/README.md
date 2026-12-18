@@ -296,6 +296,11 @@ record has no field for it yet. "Fluchtweglänge
 Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
 before or after.
 
+With the change questions below in the same run (2026-12-18), every one of these
+rows keeps its rank, the three rule questions about "Änderungen an bestehenden
+Gebäuden" find their rule at rank 1 or 2 (rule hit@3 0.82, MRR 0.670 over 62),
+change hit@3 is 1.00 (MRR 0.910), and no change document ranks above an answer.
+
 ### Change questions
 
 The set also asks 13 questions about what changed in an OIB-Richtlinie between
