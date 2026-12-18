@@ -271,12 +271,13 @@ the pool (notes 0.90, reason 0.83 returned), so the notes are searched with them
 
 Measured on 2026-12-18 with the scopes, `top_k` 16, before and after a special
 part whose scope the building does not settle went behind the general part, its
-notes with it, and the binding rule came just before its own note:
+notes with it, kept its best passage at the end of the hits, and the binding
+rule came just before its own note:
 
 | questions | n | returned | hit@3 | hit@6 | MRR |
 |---|---|---|---|---|---|
 | rule | 56 | 0.93 → 0.96 | 0.68 → 0.80 | 0.68 → 0.96 | 0.521 → 0.643 |
-| special part | 10 | 0.70 → 0.60 | 0.70 → 0.50 | 0.70 → 0.50 | 0.283 → 0.457 |
+| special part | 10 | 0.70 → 0.80 | 0.70 → 0.50 | 0.70 → 0.50 | 0.283 → 0.474 |
 | definition | 8 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.938 → 0.938 |
 | notes | 10 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.700 → 0.800 |
 | reason | 6 | 1.00 → 1.00 | 0.83 → 0.83 | 1.00 → 1.00 | 0.431 → 0.431 |
@@ -285,8 +286,12 @@ notes with it, and the binding rule came just before its own note:
 
 "Fluchtweglänge GK 4" moved from rank 13 (2019) and absent (2023) to rank 1 and
 2; "Wie lang darf ein Fluchtweg sein?" from 13 to 4. What it still misses:
-"Fluchtweglänge Hochhaus" names OIB-RL 2.3 by a word no record and no OIB text
-gives it, so 2.3 goes behind and out of the 16 hits; "Fluchtweglänge
+"Fluchtweglänge Hochhaus" names OIB-RL 2.3 by a word its records do not give
+it, so 2.3 goes behind, from rank 2 and 3 to 12 and 11. The OIB uses the word
+for these buildings (Erläuterungen zu OIB-RL 4, 2023, zu Punkt 2.3.2: "Bei
+Hochhäusern …"); with it as a scope word of the 2.3 editions, measured once,
+the question finds 2.3 at rank 1 and 2 and no other row moves, but an edition
+record has no field for it yet. "Fluchtweglänge
 Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
 before or after.
 

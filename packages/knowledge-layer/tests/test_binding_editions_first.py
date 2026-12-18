@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 from knowledge_layer.search import binding_editions_first
+from knowledge_layer.search import each_part_kept
+from knowledge_layer.search import parts_out_of_scope
 from knowledge_layer.search import site_editions
 
 from agent.common.knowledge_context import EditionUse
@@ -135,6 +137,7 @@ def test_a_special_part_nothing_puts_the_building_in_goes_behind_the_general_one
     assert _scoped_order("Fluchtweglänge Gebäudeklasse 4") == ["binding rule", "high building rule"]
     assert _scoped_order("Wie lang darf ein Fluchtweg in einem Gebäude sein?") == ["binding rule", "high building rule"]
     assert site_editions("Fluchtweglänge") == [RULE_OLD, "edition:rl2-3-notes-2019", "edition:rl6-guide-2019"]
+    assert parts_out_of_scope("Fluchtweglänge") == [HIGH]
 
 
 @pytest.mark.parametrize("query", ["Fluchtweglänge OIB-RL 2.3", "Fluchtweg bei einem Fluchtniveau über 22 m"])
@@ -142,11 +145,36 @@ def test_a_question_naming_the_special_part_keeps_it_first(query):
     _site(*SCOPED_SITE)
     assert _scoped_order(query) == ["high building rule", "binding rule"]
     assert HIGH in site_editions(query)
+    assert parts_out_of_scope(query) == []
 
 
 def test_a_special_part_whose_scope_the_building_settles_keeps_its_place():
     _site(*(replace(use, scope_unsettled=False) for use in SCOPED_SITE))
     assert _scoped_order("Fluchtweglänge") == ["high building rule", "binding rule"]
+
+
+CROWDED = [
+    _hit("high building rule", HIGH),
+    _hit("second high building rule", HIGH),
+    *(_hit(f"rule {n}", RULE_OLD) for n in range(1, 6)),
+]
+
+
+@pytest.mark.parametrize(("room", "place"), [(3, 2), (5, 4), (0, 5)])
+def test_a_special_part_out_of_scope_keeps_its_best_passage_inside_the_room(room, place):
+    _site(*SCOPED_SITE)
+    names = [hit.name for hit in binding_editions_first(CROWDED, "Fluchtweglänge", room)]
+    assert names.index("high building rule") == place
+    assert names[-1] == "second high building rule"
+    assert names[:2] == ["rule 1", "rule 2"]
+
+
+def test_the_rerank_keeps_the_best_passage_of_each_part_out_of_scope_past_its_reach():
+    _site(*SCOPED_SITE)
+    ranked = [*CROWDED[2:], _hit("high building note", "edition:rl2-3-notes-2019"), *CROWDED[:2]]
+    kept = [hit.name for hit in each_part_kept(ranked, 3, "Fluchtweglänge")]
+    assert kept == ["rule 1", "rule 2", "rule 3", "high building rule"]
+    assert [hit.name for hit in each_part_kept(ranked, 3, "Fluchtweglänge OIB-RL 2.3")] == kept[:3]
 
 
 RULE_NOTES = EditionUse(

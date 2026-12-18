@@ -115,6 +115,19 @@ def site_editions(query: str = "") -> list[str]:
     )
 
 
+def parts_out_of_scope(query: str) -> list[str]:
+    site = _Site(query)
+    return sorted({use.edition_id for use in site.uses if use.role == "binding" and site.scoped_out(use)})
+
+
+def each_part_kept(ranked: list, reach: int, query: str) -> list:
+    site = _Site(query)
+    head = ranked[:reach]
+    held = {_place(chunk)[0] for chunk in head}
+    later = [chunk for chunk in ranked[reach:] if _place(chunk)[0] not in held and site.out_of_place(_place(chunk)[0])]
+    return head + _best_of_each_part(later, site)
+
+
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
     name = (file_name or "").rsplit("/", 1)[-1].lower()
     return any(
@@ -144,10 +157,22 @@ def _rules_before_their_notes(chunks: list, site: _Site) -> list:
     return list(placed.values())
 
 
-def binding_editions_first(chunks, query: str) -> list:
-    from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
+def _best_of_each_part(behind: list, site: _Site) -> list:
+    best: dict[str, object] = {}
+    for chunk in behind:
+        edition, _ = _place(chunk)
+        use = site.by_edition.get(edition)
+        if use is not None and use.role == "binding":
+            best.setdefault(edition, chunk)
+    return list(best.values())
 
+
+def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     site = _Site(query)
-    behind = [site.out_of_place((chunk.metadata or {}).get(KNOWLEDGE_EDITION_FIELD)) for chunk in chunks]
-    ahead = [chunk for chunk, last in zip(chunks, behind, strict=True) if not last]
-    return _rules_before_their_notes(ahead, site) + [chunk for chunk, last in zip(chunks, behind, strict=True) if last]
+    last = [site.out_of_place(_place(chunk)[0]) for chunk in chunks]
+    ahead = _rules_before_their_notes([chunk for chunk, out in zip(chunks, last, strict=True) if not out], site)
+    behind = [chunk for chunk, out in zip(chunks, last, strict=True) if out]
+    kept = _best_of_each_part(behind, site)
+    slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)
+    rest = [chunk for chunk in behind if all(chunk is not each for each in kept)]
+    return ahead[:slot] + kept + ahead[slot:] + rest
