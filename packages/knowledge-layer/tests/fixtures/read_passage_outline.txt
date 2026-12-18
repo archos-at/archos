@@ -15,4 +15,4 @@ Contents:
 >   2.9 Löschwasser, p.5
 >   2.10 Blitzschutz, p.5
 Contents are an index, not evidence: cite the passages above.
-One clause: call-operation {"name":"passage-read","input":{"document":"oib-rl_2_ausgabe_mai_2023.pdf","clause":"1"}}
+One clause: call-operation {"name":"passage-read","input":{"document":"oib-rl_2_ausgabe_mai_2023.pdf","clause":"2"}}

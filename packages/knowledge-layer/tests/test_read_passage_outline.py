@@ -289,8 +289,20 @@ class TestTheClauseOutline:
 
         out = await _read(document=OIB)
 
-        assert f'"document":"{OIB}","clause":"1"' in out
+        assert f'"document":"{OIB}","clause":"2"' in out
         assert "not evidence" in out
+
+    async def test_the_suggested_clause_is_one_with_sub_clauses_not_a_one_line_pointer(self, store):
+        store.outline_chunks = [
+            _clause_chunk("1", 1, "Begriffsbestimmungen", 3, content="Es gelten die Begriffsbestimmungen."),
+            _clause_chunk("2", 1, "Allgemeine Anforderungen", 4),
+            _clause_chunk("3", 1, "Brandabschnitte", 5),
+            _clause_chunk("3.1", 2, "Abstände", 5),
+        ]
+
+        out = await _read(document=OIB)
+
+        assert out.endswith(f'"document":"{OIB}","clause":"3"}}}}')
 
     async def test_a_document_without_clause_zero_opens_its_first_clause(self, store):
         store.outline_chunks = [
@@ -552,3 +564,64 @@ class TestANumericClause:
 
         assert "Brandschutz" in out
         assert {"$or": [{"clause_id": {"$eq": "3"}}, {"clause_ids": {"$eq": "3"}}]} in store.calls[0]["filters"]["$and"]
+
+
+def _running(clause: str, line: str, rest: str, page: int = 12) -> Chunk:
+    return _clause_chunk(clause, 2, line, page, content=f"{clause} {line}\n{rest}")
+
+
+class TestAClauseWithoutAHeading:
+    async def test_its_opening_words_are_cut_at_a_word_and_never_carry_a_double_comma(self, store):
+        store.outline_chunks = [
+            _clause_chunk("4", 1, "Ausbreitung von Feuer auf andere Bauwerke", 12),
+            _running("4.1", "Beträgt der Abstand eines Bauwerks zur Bauplatzgrenze weniger", "als 2,00 m, so ist …"),
+            _running("4.2", "Eine brandabschnittsbildende Wand gemäß Punkt 4.1 ist nicht erforderlich,", "a) wenn …"),
+            _running("4.3", "Öffnungen in brandabschnittsbildenden Wänden müssen selbstschließende Ab-", "schlüsse …"),
+        ]
+
+        lines = _outline(await _read(document=OIB))
+
+        assert lines[1:4] == [
+            ">   4.1 Beträgt der Abstand eines Bauwerks zur Bauplatzgrenze weniger …, p.12",
+            ">   4.2 Eine brandabschnittsbildende Wand gemäß Punkt 4.1 ist nicht erforderlich …, p.12",
+            ">   4.3 Öffnungen in brandabschnittsbildenden Wänden müssen selbstschließende …, p.12",
+        ]
+        assert ",," not in "\n".join(lines)
+
+    async def test_a_sibling_whose_line_happens_to_end_on_a_noun_is_read_alike(self, store):
+        store.outline_chunks = [
+            _clause_chunk("2", 1, "Zulässige Netto-Grundfläche", 4),
+            _running(
+                "2.1", "Hauptbrandabschnitte sind durch Brandwände zu trennen. Hinsichtlich der zuläs-", "sigen …", 4
+            ),
+            _running(
+                "2.2", "Bei Betriebsbauten mit mehr als einem Geschoß müssen die Decken zwischen den", "Geschoßen …", 4
+            ),
+            _running(
+                "2.3", "Bei Betriebsbauten mit nicht mehr als zwei Geschoßen und einer Netto-Grundfläche", "Von …", 4
+            ),
+        ]
+
+        lines = _outline(await _read(document=OIB))
+
+        assert (
+            lines[3]
+            == ">   2.3 Bei Betriebsbauten mit nicht mehr als zwei Geschoßen und einer Netto-Grundfläche …, p.4"
+        )
+
+    async def test_a_heading_stays_whole(self, store):
+        store.outline_chunks = [
+            _clause_chunk("3", 1, "Ausbreitung von Feuer", 5),
+            _running("3.13", "Photovoltaikanlagen auf Dächern der Gebäudeklassen 3 bis 5", "3.13.1 Für …", 11),
+            _running("3.5", "Sicherheitsbeleuchtung", "Für die in der Tabelle 6 angeführten …", 7),
+        ]
+
+        lines = _outline(await _read(document=OIB))
+
+        assert ">   3.13 Photovoltaikanlagen auf Dächern der Gebäudeklassen 3 bis 5, p.11" in lines
+        assert ">   3.5 Sicherheitsbeleuchtung, p.7" in lines
+
+    async def test_a_section_heading_of_an_upload_stays_whole(self, store):
+        store.outline_chunks = [_section_chunk("Hinweise:", 1, "Hinweise:", 1)]
+
+        assert _outline(await _read(document=PLAN))[0] == "> Hinweise: — Text zu Hinweise:."

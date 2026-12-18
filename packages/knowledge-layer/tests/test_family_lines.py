@@ -41,10 +41,21 @@ def _entries(*titles: tuple[str, str]) -> tuple[OutlineEntry, ...]:
     return tuple(OutlineEntry(clause, title, "3", 1) for clause, title in titles)
 
 
-def _member(number: str, title: str, file_name: str, entries, zero: str = "", pages: int | None = None):
+def _subs(*titles: tuple[str, str]) -> tuple[OutlineEntry, ...]:
+    return tuple(OutlineEntry(clause, title, "3", 2, headed=bool(title)) for clause, title in titles)
+
+
+def _member(number: str, title: str, file_name: str, entries, zero: str = "", pages: int | None = None, subs=()):
     chunks = (clause_chunk(file_name, "0", 1, "Vorbemerkungen", 2, content=zero),) if zero else ()
     return FamilyMember(
-        number, title, chunks, entries, file_name=file_name, document_id=f"id-{file_name}", page_count=pages
+        number,
+        title,
+        chunks,
+        entries,
+        file_name=file_name,
+        document_id=f"id-{file_name}",
+        page_count=pages,
+        subentries=tuple(subs),
     )
 
 
@@ -98,11 +109,11 @@ class TestTheOtherEditionIsOneLine:
         assert f'New in Ausgabe Mai 2023: Punkt 8 "{opening} Flüssiggas" and Punkt 9 "… Wasserstoff".' in line
         assert 'Ausgabe April 2019\'s Punkt 8 "… Flüssiggas und Wasserstoff" is gone or renamed.' in line
 
-    def test_a_scope_in_other_words_is_said(self):
+    def test_a_scope_in_other_words_says_which_words(self):
         new = _member("2", NEW, "new.pdf", SAME, zero="Gilt für Gebäude.")
         old = _member("2", OLD, "old.pdf", SAME, zero="Gilt für Bauwerke.")
 
-        assert "Punkt 0 in other words" in "\n".join(_lines([new], [old]))
+        assert 'Punkt 0 says "Gebäude" where Ausgabe April 2019 says "Bauwerke"' in "\n".join(_lines([new], [old]))
 
     def test_the_places_of_a_second_other_edition_alike_the_first_are_not_repeated(self):
         bound = tuple(
@@ -122,6 +133,104 @@ class TestTheOtherEditionIsOneLine:
 
         assert "binding in South through BTO" in first
         assert f", {SAME_PLACES.format(edition=chr(34) + OLD + chr(34))}. Against it" in second
+
+
+def _against(new, old) -> str:
+    (line,) = [line for line in _lines([new], [old]) if line.startswith("Other edition")]
+    return line.split(" Against it: ", 1)[1]
+
+
+CLAUSES = _entries(("1", "Begriffsbestimmungen"), ("3", "Ausbreitung von Feuer"))
+PV = "Photovoltaikanlagen auf Dächern der Gebäudeklassen 3 bis 5"
+
+
+class TestTheOtherEditionReachesTheSubClauses:
+    def test_a_new_sub_clause_under_the_same_clauses_is_named_with_its_title(self):
+        new = _member("2", NEW, "new.pdf", CLAUSES, subs=_subs(("3.12", "Rauchableitung"), ("3.13", PV)))
+        old = _member("2", OLD, "old.pdf", CLAUSES, subs=_subs(("3.12", "Rauchableitung")))
+
+        assert _against(new, old) == (
+            f'The same 2 Punkte under the same titles. Among the sub-Punkte, new in Ausgabe Mai 2023: 3.13 "{PV}".'
+        )
+
+    def test_a_renamed_a_moved_and_a_new_sub_clause_without_heading_are_each_said(self):
+        new = _member(
+            "2",
+            NEW,
+            "new.pdf",
+            CLAUSES,
+            subs=_subs(
+                ("3.1", "Wandbekleidungen und Deckenbekleidungen"),
+                ("3.2", "Photovoltaik"),
+                ("3.3", "Sonstige"),
+                ("3.4", ""),
+            ),
+        )
+        old = _member(
+            "2", OLD, "old.pdf", CLAUSES, subs=_subs(("3.1", "Wandbekleidungen und Rohdecken"), ("3.2", "Sonstige"))
+        )
+
+        assert _against(new, old) == (
+            "The same 2 Punkte under the same titles. "
+            'Among the sub-Punkte, new in Ausgabe Mai 2023: 3.2 "Photovoltaik" and 3.4, without a heading. '
+            '3.1 "Wandbekleidungen und Rohdecken" is now "Wandbekleidungen und Deckenbekleidungen". '
+            '3.2 "Sonstige" is now 3.3.'
+        )
+
+    def test_sub_clauses_under_a_new_clause_are_left_to_that_clause(self):
+        new = _member(
+            "2", NEW, "new.pdf", (*CLAUSES, *_entries(("4", "Ladestationen"))), subs=_subs(("4.1", "Garagen"))
+        )
+        old = _member("2", OLD, "old.pdf", CLAUSES, subs=_subs(("3.1", "Brandabschnitte")))
+
+        assert "Among the sub-Punkte" not in _against(new, old)
+
+    def test_alike_sub_clauses_are_counted_in_the_same_line(self):
+        subs = _subs(("3.1", "Brandabschnitte"), ("3.2", "Trennwände"))
+        new = _member("2", NEW, "new.pdf", CLAUSES, subs=subs)
+        old = _member("2", OLD, "old.pdf", CLAUSES, subs=subs)
+
+        assert _against(new, old) == "The same 2 Punkte and 2 sub-Punkte under the same titles."
+
+
+MIXED = (
+    "Für Gebäude mit gemischter Nutzung gelten die Anforderungen als erfüllt, wenn die Bestimmungen eingehalten werden"
+)
+
+
+class TestClauseZeroSaysWhatDiffers:
+    def test_an_added_half_sentence_is_quoted(self):
+        new = _member(
+            "2", NEW, "new.pdf", SAME, zero=f"{MIXED}, wobei Wechselwirkungen zu berücksichtigen sind.\nVon …"
+        )
+        old = _member("2", OLD, "old.pdf", SAME, zero=f"{MIXED}.\nVon …")
+
+        assert _against(new, old) == (
+            'The same 2 Punkte under the same titles. Punkt 0 adds "wobei Wechselwirkungen zu berücksichtigen sind".'
+        )
+
+    def test_a_line_break_hyphen_is_no_difference(self):
+        new = _member("2", NEW, "new.pdf", SAME, zero="Öffnungen müssen selbstschließende Ab-\nschlüsse erhalten.")
+        old = _member("2", OLD, "old.pdf", SAME, zero="Öffnungen müssen selbstschließende Abschlüsse erhalten, neu.")
+
+        assert 'Punkt 0 drops "neu"' in _against(new, old)
+
+    def test_a_long_addition_is_cut_after_a_few_words(self):
+        opening = "Bei Garagen von anerkannten Einsatzorganisationen sind Ausnahmen in Bezug auf Lagerungen zulässig"
+        added = f"{opening}, sofern nötig."
+        new = _member("2", NEW, "new.pdf", SAME, zero=f"Gilt für Garagen. {added} Von …")
+        old = _member("2", OLD, "old.pdf", SAME, zero="Gilt für Garagen. Von …")
+
+        assert f'Punkt 0 adds "{opening} …"' in (_against(new, old))
+
+    def test_a_text_changed_in_many_places_points_to_the_other_text(self):
+        new = _member("2", NEW, "new.pdf", SAME, zero="Eins gilt. Zwei gilt. Drei gilt. Vier gilt.")
+        old = _member("2", OLD, "old.pdf", SAME, zero="Eins galt. Zwei galt. Drei galt. Vier galt.")
+
+        assert _against(new, old) == (
+            "The same 2 Punkte under the same titles. Punkt 0 in other words, its text there: "
+            'call-operation {"name":"passage-read","input":{"document":"id-old.pdf","clause":"0"}}.'
+        )
 
 
 def _row(file_name: str, title: str, doc_class: str) -> SimpleNamespace:

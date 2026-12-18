@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from agent.common.door_calls import KNOWLEDGE_SEARCH
+from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from agent.common.edition_notes import edition_fact
 from agent.common.quoted_lines import named
@@ -16,6 +17,10 @@ from agent.common.quoted_lines import one_line
 from .outline import OutlineEntry
 from .outline import _outline_lines
 from .outline import contents_note
+from .outline_changes import OutlineChanges
+from .outline_changes import folded
+from .outline_changes import outline_changes
+from .outline_changes import worded_change
 
 if TYPE_CHECKING:
     from .family import FamilyMember
@@ -25,8 +30,6 @@ _MAX_MEMBER_OUTLINE_LINES = 60
 _COMPANION_ORDER = ("explanatory_note", "guide", "amendment")
 
 _YEAR_RE = re.compile(r"(?:19|20)\d\d")
-
-_LETTERS_RE = re.compile(r"[\W_]+")
 
 _GUIDE_WORD = "Leitfaden"
 
@@ -125,17 +128,13 @@ def _clauses_named(clauses: Sequence[str]) -> str:
     return f"Punkt {clauses[0]}" if len(clauses) == 1 else f"Punkte {_listed(clauses)}"
 
 
-def _folded(text: str) -> str:
-    return _LETTERS_RE.sub("", text.casefold())
-
-
 def _zero_raw(member: FamilyMember) -> str:
     zero = [chunk for chunk in member.chunks if _clause_of(chunk) == "0"]
     return " ".join(str(getattr(chunk, "content", "") or "") for chunk in zero)
 
 
 def _zero_text(member: FamilyMember) -> str:
-    return _folded(_zero_raw(member))
+    return folded(_zero_raw(member))
 
 
 def _clause_of(chunk: Any) -> str:
@@ -169,37 +168,81 @@ def _edition_of(member: FamilyMember) -> str:
 
 
 def _heading_changes(member: FamilyMember, other: FamilyMember) -> list[str]:
-    mine, theirs = member.entries, other.entries
-    titled = {_folded(entry.title): entry.clause_id for entry in theirs if entry.title}
-    own = {_folded(entry.title) for entry in mine if entry.title}
-    new = [entry for entry in mine if entry.title and _folded(entry.title) not in titled]
-    gone = [entry for entry in theirs if entry.title and _folded(entry.title) not in own]
-    moved = [
-        (titled[_folded(entry.title)], entry.clause_id)
-        for entry in mine
-        if entry.title and titled.get(_folded(entry.title), entry.clause_id) != entry.clause_id
-    ]
-    if not (new or gone or moved):
-        return [f"The same {len(mine)} Punkte under the same titles"]
+    top = outline_changes(member.entries, other.entries)
+    if top.none:
+        return [_alike(member, other)]
+    new, gone = top.new, top.gone
     first = (new or gone)[0].title if new or gone else ""
     shared = _shared_words([entry.title for entry in (*new, *gone)])
     changes = [f"New in {_edition_of(member)}: {_titled(new, first, shared)}"] if new else []
     if gone:
         verb = "is" if len(gone) == 1 else "are"
         changes.append(f"{_edition_of(other)}'s {_titled(gone, first, shared)} {verb} gone or renamed")
-    if moved:
-        olds, nows = [old for old, _ in moved], [now for _, now in moved]
+    if top.moved:
+        olds, nows = [was.clause_id for was, _ in top.moved], [now.clause_id for _, now in top.moved]
         whose = "Its" if gone else f"{_edition_of(other)}'s"
-        verb = "is now" if len(moved) == 1 else "are now"
+        verb = "is now" if len(top.moved) == 1 else "are now"
         changes.append(f"{whose} {_clauses_named(olds)} {verb} {_listed(nows)}")
     return changes
 
 
-def _difference(member: FamilyMember, other: FamilyMember, stated: dict[str, str]) -> str:
-    changes = _heading_changes(member, other)
+def _alike(member: FamilyMember, other: FamilyMember) -> str:
+    sub = _sub_changes(member, other)
+    if sub.none and member.subentries and other.subentries:
+        return f"The same {len(member.entries)} Punkte and {len(member.subentries)} sub-Punkte under the same titles"
+    return f"The same {len(member.entries)} Punkte under the same titles"
+
+
+def _stable(member: FamilyMember, other: FamilyMember) -> frozenset[str]:
+    theirs = {entry.clause_id: folded(entry.title) for entry in other.entries}
+    return frozenset(entry.clause_id for entry in member.entries if theirs.get(entry.clause_id) == folded(entry.title))
+
+
+def _sub_changes(member: FamilyMember, other: FamilyMember) -> OutlineChanges:
+    if not (member.subentries and other.subentries):
+        return OutlineChanges()
+    stable = _stable(member, other)
+    mine = [entry for entry in member.subentries if entry.parent in stable]
+    theirs = [entry for entry in other.subentries if entry.parent in stable]
+    return outline_changes(mine, theirs, renames=True)
+
+
+def _sub_named(entries: Sequence[OutlineEntry]) -> str:
+    unheaded = [entry.clause_id for entry in entries if not entry.headed]
+    items = [f"{entry.clause_id} {named(_cut(entry.title))}" for entry in entries if entry.headed]
+    if unheaded:
+        items.append(f"{_listed(unheaded)}, without a heading")
+    return _listed(items)
+
+
+def _sub_lines(member: FamilyMember, other: FamilyMember) -> list[str]:
+    sub = _sub_changes(member, other)
+    lines = [f"Among the sub-Punkte, new in {_edition_of(member)}: {_sub_named(sub.new)}"] if sub.new else []
+    if sub.gone:
+        verb = "is" if len(sub.gone) == 1 else "are"
+        lines.append(f"{_edition_of(other)}'s {_sub_named(sub.gone)} {verb} gone or renamed")
+    lines += [f"{was.clause_id} {named(_cut(was.title))} is now {named(_cut(now.title))}" for was, now in sub.renamed]
+    lines += [f"{was.clause_id} {named(_cut(was.title))} is now {now.clause_id}" for was, now in sub.moved]
+    return lines
+
+
+def _zero_line(member: FamilyMember, other: FamilyMember) -> str | None:
     mine, theirs = _zero_text(member), _zero_text(other)
-    if mine and theirs:
-        changes.append("Punkt 0 in the same words" if mine == theirs else "Punkt 0 in other words")
+    if not (mine and theirs):
+        return None
+    if mine == theirs:
+        return "Punkt 0 in the same words"
+    worded = worded_change(_zero_raw(member), _zero_raw(other), _edition_of(other))
+    if worded is not None:
+        return worded
+    call = door_call(PASSAGE_READ, document=other.document_id or other.title, clause="0")
+    return f"Punkt 0 in other words, its text there: {call}"
+
+
+def _difference(member: FamilyMember, other: FamilyMember, stated: dict[str, str]) -> str:
+    changes = [*_heading_changes(member, other), *_sub_lines(member, other)]
+    if zero := _zero_line(member, other):
+        changes.append(zero)
     if member.page_count and other.page_count:
         changes.append(f"{member.page_count} pages against {other.page_count}")
     fact = edition_fact(other.title, other.file_name)
@@ -261,5 +304,5 @@ def family_trailer(
             "",
         ]
     first = next((member for member in shown if member.entries), None)
-    lines += contents_note(first.title, first.entries) if first is not None else []
+    lines += contents_note(first.title, (*first.entries, *first.subentries)) if first is not None else []
     return "\n".join([*lines, *_other_parts(label, shown, parts), *_read_with(companions, shown)])

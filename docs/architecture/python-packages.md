@@ -183,8 +183,9 @@ one binding at the site or the office's default place, else the newest), and
 `ranked_search.RankedSearch` renders their Punkt 0 passages as the only hits, with
 no ranked tail and no folders. The trailer (`read_passage.family_lines`) gives each
 part's contents to the last Punkt, one `Other edition:` line per other edition
-(the Punkte it adds, drops or renumbers by title, Punkt 0 and page count against the
-shown one, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
+(the Punkte it adds, drops or renumbers by title, then the sub-Punkte under the Punkte
+both keep, new, gone, renamed or renumbered, Punkt 0 in the words that differ or else the
+call that reads it, the page count against the shown one, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
 under `Read with it`, each by id and title. One dotted number ("OIB 2.2") narrows it to
 that part (`family_query_part`), with its own companions, the family's Leitfaden only
 when that part's Punkt 0 names one, and a call for the other parts. Every place a note calls an edition binding names its law
