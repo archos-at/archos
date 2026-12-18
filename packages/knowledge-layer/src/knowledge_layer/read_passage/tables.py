@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from typing import Any
 
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
+from knowledge_layer.chunk_positions import title_chars
 
 from .fetch import _fetch_all
 from .models import PassageTarget
@@ -61,9 +63,16 @@ def _footnote(line: str) -> str | None:
     return None
 
 
+def _split_title(chunk: Any) -> tuple[str, str]:
+    content = str(chunk.content or "")
+    cut = title_chars(chunk)
+    return content[:cut], content[cut:]
+
+
 def _part_of(chunk: Any) -> tuple[int, int]:
-    caption = str(chunk.content or "").split("\n", 1)[0]
-    found = _PART_RE.search(caption)
+    _title, text = _split_title(chunk)
+    head = itertools.takewhile(lambda line: not line.startswith("|"), text.split("\n"))
+    found = next((match for line in head if (match := _PART_RE.search(line))), None)
     return (int(found.group(1)), int(found.group(2))) if found else (1, 1)
 
 
@@ -86,7 +95,7 @@ def _joined(group: Sequence[Any]) -> Any:
     ordered = sorted(group, key=_part_of)
     for chunk in ordered:
         table.parts.append(_part_of(chunk))
-        _read_part(table, str(chunk.content or ""))
+        _read_part(table, _split_title(chunk)[1])
     if not table.whole or not table.header:
         return None
     first = ordered[0]
@@ -94,7 +103,8 @@ def _joined(group: Sequence[Any]) -> Any:
     metadata = dict(first.metadata or {})
     if numbers := [int(end) for end in ends if end.isdigit()]:
         metadata["page_end"] = str(max(numbers))
-    return first.model_copy(update={"content": table.content, "metadata": metadata})
+    title, _text = _split_title(first)
+    return first.model_copy(update={"content": title + table.content, "metadata": metadata})
 
 
 def joined_tables(chunks: Sequence[Any]) -> list[Any]:

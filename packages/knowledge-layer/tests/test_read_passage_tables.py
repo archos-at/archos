@@ -17,6 +17,7 @@ from agent.knowledge.scoping import ScopedCollection
 OIB = "oib-rl_2_ausgabe_mai_2023.pdf"
 TITLE = "OIB-Richtlinie 2, Ausgabe Mai 2023"
 CAPTION = "Tabelle 2a: Anforderungen an Treppenhäuser im Verlauf des einzigen Fluchtweges"
+RUNNING_TITLE = "OIB-Richtlinie 2 — Brandschutz"
 HEADER = "| Gegenstand | GK 2 (1) | GK 3 | GK 4 |\n|---|---|---|---|"
 
 
@@ -37,8 +38,10 @@ def _chunk(clause: str, content: str, *, kind: ContentType = ContentType.TEXT, p
 
 
 def _part(number: int, of: int, rows: str) -> Chunk:
-    content = f"{CAPTION} (Teil {number} von {of})\n\n{HEADER}\n{rows}"
-    return _chunk("Tabelle 2a", content, kind=ContentType.TABLE, page=27, part=number)
+    content = f"{RUNNING_TITLE}\n{CAPTION} (Teil {number} von {of})\n\n{HEADER}\n{rows}"
+    chunk = _chunk("Tabelle 2a", content, kind=ContentType.TABLE, page=27, part=number)
+    chunk.metadata.update(chunking="table", clause_path=CAPTION)
+    return chunk
 
 
 TABLE_2A = [
@@ -134,6 +137,12 @@ class TestATableReadIsOneTable:
         assert out.count("| Gegenstand | GK 2 (1) | GK 3 | GK 4 |") == 1
         assert "1 passage of" in out
         assert "> | 7 Außentreppen | A2 | A2 | A2 |" in out
+
+    async def test_the_stored_title_above_the_caption_stays_out_of_the_quote(self, store):
+        out = await _read(document=TITLE, clause="Tabelle 2a")
+
+        assert RUNNING_TITLE not in out
+        assert f"> {CAPTION}\n>\n> | Gegenstand" in out
 
     async def test_its_footnotes_stand_under_it_as_lines_not_rows(self, store):
         out = await _read(document=TITLE, clause="Tabelle 2a")
