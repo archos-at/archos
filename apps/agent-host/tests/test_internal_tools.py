@@ -491,7 +491,10 @@ def test_a_door_search_names_each_edition_and_where_it_binds(
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}, "knowledge_editions": editions}, _headers())
     _post(client, "knowledge_search", {"arguments": {"query": "Raumhöhe"}}, _headers())
 
-    assert notes == ["Edition May 2023: binding in North, South", None]
+    assert notes == [
+        "Edition May 2023: binding in North through Building Ordinance, South through Building Ordinance",
+        None,
+    ]
 
 
 def test_a_tool_run_through_the_door_may_not_write(

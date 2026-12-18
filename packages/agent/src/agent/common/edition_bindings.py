@@ -19,6 +19,11 @@ class EditionBinding:
     address: str | None = None
     since: str | None = None
     source_url: str | None = None
+    designation: str | None = None
+
+    @property
+    def law(self) -> str:
+        return self.designation or self.title
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,9 @@ class EditionBindings:
     @property
     def binding_in(self) -> tuple[str, ...]:
         return tuple(dict.fromkeys(binding.territory for binding in self.bindings))
+
+    def laws_in(self, territory: str) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(binding.law for binding in self.bindings if binding.territory == territory))
 
     @property
     def name(self) -> str:
@@ -49,6 +57,7 @@ def _edition_bindings(value: object) -> tuple[EditionBinding, ...]:
             address=text_of(item.get("address")),
             since=day_of(item.get("since")),
             source_url=public_url_of(item.get("sourceUrl")),
+            designation=text_of(item.get("designation")),
         )
         for item in items[:MAX_BINDING_TERRITORIES]
         if isinstance(item, dict) and all(text_of(item.get(name)) for name in ("territory", "workId", "title"))
