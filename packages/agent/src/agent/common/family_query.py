@@ -107,25 +107,39 @@ def guideline_numbers(query: str) -> frozenset[str]:
     return frozenset(match.group(1) for match in _FAMILY_ANCHOR_RE.finditer(text))
 
 
-def family_query_number(query: str, families: Iterable[Any] | None = None) -> str | None:
+def _named_numbers(query: str, families: Iterable[Any] | None) -> tuple[str, frozenset[str]] | None:
     text = _repair_anchor_typo((query or "").strip())
     if not text or _FAMILY_BLOCKER_RE.search(text):
         return None
-    keys: set[str] = set()
+    numbers: set[str] = set()
     rest: list[str] = []
     cursor = 0
     for match in _FAMILY_ANCHOR_RE.finditer(text):
-        keys.add(match.group(1).split(".")[0])
+        numbers.add(match.group(1))
         rest.append(text[cursor : match.start()])
         cursor = match.end()
         for joined in _joined_keys(text, cursor):
-            keys.add(joined.group(1).split(".")[0])
+            numbers.add(joined.group(1))
             cursor = joined.end()
     rest.append(text[cursor:])
+    keys = {number.split(".")[0] for number in numbers}
     if len(keys) != 1:
         return None
     key = keys.pop()
     known = _corpus_keys(families)
     if known is not None and key not in known:
         return None
-    return key if _is_topic_free(" ".join(rest)) else None
+    return (key, frozenset(numbers)) if _is_topic_free(" ".join(rest)) else None
+
+
+def family_query_number(query: str, families: Iterable[Any] | None = None) -> str | None:
+    named = _named_numbers(query, families)
+    return named[0] if named is not None else None
+
+
+def family_query_part(query: str, families: Iterable[Any] | None = None) -> str | None:
+    named = _named_numbers(query, families)
+    if named is None or len(named[1]) != 1:
+        return None
+    (number,) = named[1]
+    return number if "." in number else None
