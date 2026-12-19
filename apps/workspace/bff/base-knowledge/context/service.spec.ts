@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import type { EditionBindings } from './resolve'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({
@@ -47,7 +48,8 @@ vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
 import { proposedRecordSchema } from '../platform/wire'
-import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf } from './service'
+import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
+import { knowledgeContextSchema } from './wire'
 
 const AUSTRIA = {
   territories: new Map([['AT', { id: 'AT', kind: 'country', name: 'AT', parents: [], validFrom: null, validTo: null, coverageLevel: 'core' }]]),
@@ -84,6 +86,12 @@ describe('knowledgeContextForTurn', () => {
     expect(new Set(keys).size).toBe(2)
     expect(keys[0]).toBe(contextCacheKey('org_a', 'project_1', digests[0] as string))
     expect(loadGraph.mock.calls.map(([organizationId]) => organizationId)).toEqual(['org_a', 'org_b'])
+  })
+
+  it('names the context’s shape in its cache key, so a deploy that changes the shape reads no context the old code cached', () => {
+    const grown = knowledgeContextSchema.extend({ periods: z.array(z.string()).optional() })
+    expect(shapeOf(grown)).not.toBe(shapeOf(knowledgeContextSchema))
+    expect(contextCacheKey('org_a', 'project_1', 'digest')).toBe(`knowledge-context-${shapeOf(knowledgeContextSchema)}:org_a:project_1:digest`)
   })
 
   it('keeps what a conversation’s turn was answered on, so its answer records that (E42)', async () => {

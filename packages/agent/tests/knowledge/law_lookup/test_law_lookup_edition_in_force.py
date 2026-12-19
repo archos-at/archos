@@ -205,6 +205,34 @@ async def test_what_bound_before_is_answered_only_when_asked():
     assert "by period" not in plain
 
 
+async def test_a_land_without_a_record_on_the_day_is_named_as_unrecorded_never_as_bound_by_none():
+    current_only = tuple(replace(edition, periods=()) for edition in _DATED) + (
+        EditionBindings("edition:code-4-2019", "Edition April 2019", (_bound("Eastmark", since="2021-04-10"),)),
+    )
+    output, portal = await _ask(
+        "Which edition of Code 4 bound in Southmark, and what before?",
+        editions=current_only,
+        jurisdiction="Southmark",
+        as_of="2026-03-01",
+    )
+
+    assert (
+        "The binding data holds no record of Code 4 in Southmark on 2026-03-01; that does not say none bound."
+    ) in output
+    assert "No edition binds" not in output
+    assert "- Eastmark: Edition April 2019, binding since 2021-04-10" in output
+    assert "The binding data holds no earlier edition of Code 4 in Southmark." in output
+    assert portal.searches == []
+
+
+async def test_every_land_on_a_day_names_the_lands_the_data_holds_no_record_for():
+    northmark = EditionBindings("edition:code-4-2023", "Edition May 2023", (_bound("Northmark", since="2027-01-01"),))
+    output, _ = await _ask("Which edition of Code 4 bound?", editions=(*_DATED, northmark), as_of="2026-03-01")
+
+    assert "- Southmark: Edition April 2019, binding from 2020-06-01 to 2026-07-15" in output
+    assert "The binding data holds no record on 2026-03-01 for Northmark." in output
+
+
 @pytest.mark.parametrize(
     "question",
     [
