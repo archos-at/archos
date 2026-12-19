@@ -35,6 +35,7 @@ _LAZY: dict[str, str] = {
     "_store_silent_message": ".tool",
     "_whole_document_filters": ".tool",
     "_without_overlap": ".tool",
+    "changed_among": ".changed_here",
 }
 
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
@@ -66,6 +67,7 @@ __all__ = [
     "_store_silent_message",
     "_whole_document_filters",
     "_without_overlap",
+    "changed_among",
     "decode_cursor",
     "encode_cursor",
     "family_overview",

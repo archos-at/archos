@@ -319,7 +319,9 @@ def _long_notes(hit: GroundingHit) -> Iterator[str]:
     if hit.marked_against is not None:
         listed = hit.document_id and not hit.changes_only
         changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if listed else None
-        yield marks_note(hit.marked_against) + (f" Only the marked changes: {changes}" if changes else "")
+        yield marks_note(hit.marked_against)
+        if changes:
+            yield f"Only the marked changes: {changes}"
     if licence := licence_line(hit.licence):
         yield f"Licence: {licence}"
     if hit.provenance is not None:
