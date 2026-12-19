@@ -25,6 +25,7 @@ from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
 from .changed_here import changed_here
+from .changed_here import wording_trailer
 from .changes import changed
 from .changes import changes_trailer
 from .changes import slight_line
@@ -256,7 +257,9 @@ async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome
         logger.warning("read_passage: every fetch failed for %r", query, exc_info=found.failures[0])
         return await shelves.miss(document, targets, _store_silent_message(query), outcome)
     _count(outcome, len(found.chunks), targets)
-    trailer = "\n\n".join(line for line in (slight_line(found.slight), changes_trailer(found.unread)) if line)
+    wording = await wording_trailer(targets, found.read)
+    lines = (slight_line(found.slight), wording, changes_trailer(found.unread))
+    trailer = "\n\n".join(line for line in lines if line)
     if not found.chunks:
         lines = ("" if found.slight else unmarked_message(document, clause, found.against), trailer)
         return "\n\n".join(line for line in lines if line)

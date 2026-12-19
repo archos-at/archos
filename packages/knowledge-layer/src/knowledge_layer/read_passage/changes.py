@@ -24,6 +24,11 @@ from .ranges import _without_overlap
 _MAX_CHANGE_CHUNKS = 600
 
 _GAP = "[…]"
+_ITEM = re.compile(r"^(?:(?P<letter>[a-z]\))|(?P<dash>[-−–•]))\s")
+_MAX_SENTENCE_LINES = 4
+_HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\S")
+_HEADING_WORDS = 8
+_LEAD_REACH = 40
 _RENUMBERED = "renumbered"
 _PUNCTUATION = "punctuation"
 
@@ -35,6 +40,7 @@ class Changed:
     unread: list[Any]
     failures: list[BaseException]
     slight: list[tuple[Any, str]] = field(default_factory=list)
+    read: list[Any] = field(default_factory=list)
 
 
 async def changed(targets: list[PassageTarget], clause: str | None, query: str) -> Changed:
@@ -47,7 +53,7 @@ async def changed(targets: list[PassageTarget], clause: str | None, query: str) 
     slight = [(chunk, kind) for chunk in ordered if (kind := _slight(chunk))]
     lines = [only for chunk in ordered if not _slight(chunk) and (only := _marked_lines(chunk)) is not None]
     unread = [chunk for chunk in scope if unread_for_marks(chunk)] if marked else []
-    return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight)
+    return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight, read=ordered)
 
 
 def _within(chunk: Any, clause: str | None) -> bool:
@@ -99,9 +105,14 @@ def _line_spans(text: str) -> list[tuple[int, int]]:
 def _marked_lines(chunk: Any) -> Any | None:
     text = chunk.content or ""
     marks = [mark for mark in stored_marks(chunk.metadata) or () if text[mark.start : mark.end].strip()]
-    kept = [(at, span) for at, span in enumerate(_line_spans(text)) if any(_meets(mark, span) for mark in marks)]
-    if not kept:
+    spans = _line_spans(text)
+    lines = [text[start:end].strip() for start, end in spans]
+    touched = {at for at, span in enumerate(spans) if any(_meets(mark, span) for mark in marks)}
+    if not touched:
         return None
+    with_leads = touched | {lead for at in touched for lead in _leads(lines, at)}
+    whole = {line for at in with_leads for line in _sentence(lines, at)}
+    kept = [(at, spans[at]) for at in sorted(with_leads | whole)]
     content, moved, last = "", [], None
     for at, (start, end) in kept:
         gap = "" if last is None else ("\n" if at == last + 1 else f"\n{_GAP}\n")
@@ -112,6 +123,48 @@ def _marked_lines(chunk: Any) -> Any | None:
         last = at
     metadata = {**chunk.metadata, "change_marks": moved, CHANGES_ONLY: True}
     return chunk.model_copy(update={"content": content, "metadata": metadata})
+
+
+def _sentence(lines: Sequence[str], at: int) -> list[int]:
+    if lines[at].startswith("|"):
+        return []
+    found, before, after = [], at, at
+    while before > 0 and len(found) < _MAX_SENTENCE_LINES and _runs_on(lines[before - 1], lines[before]):
+        before -= 1
+        found.append(before)
+    while after + 1 < len(lines) and len(found) < 2 * _MAX_SENTENCE_LINES and _runs_on(lines[after], lines[after + 1]):
+        after += 1
+        found.append(after)
+    return found
+
+
+def _runs_on(line: str, below: str) -> bool:
+    ended = line.endswith((".", ";", ":", "!", "?")) or _is_heading(line, below)
+    return bool(line and below) and not ended and not below.startswith("|") and not _ITEM.match(below)
+
+
+def _is_heading(line: str, below: str) -> bool:
+    numbered = _HEADING.match(line) is not None and len(line.split()) <= _HEADING_WORDS
+    return numbered and below[:1].isupper()
+
+
+def _leads(lines: Sequence[str], at: int) -> list[int]:
+    item = _ITEM.match(lines[at])
+    if item is None:
+        return []
+    found: list[int] = []
+    wanted_letter = item["dash"] is not None
+    for above in range(at - 1, max(at - _LEAD_REACH, -1), -1):
+        line = lines[above]
+        if not line or line.startswith("|"):
+            break
+        opened = _ITEM.match(line)
+        if wanted_letter and opened is not None and opened["letter"]:
+            found.append(above)
+            wanted_letter = False
+        elif opened is None and line.endswith(":"):
+            return [*found, above]
+    return found
 
 
 def _meets(mark: Any, span: tuple[int, int]) -> bool:

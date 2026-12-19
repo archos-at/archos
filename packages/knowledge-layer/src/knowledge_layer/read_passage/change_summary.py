@@ -9,14 +9,17 @@ from typing import Any
 from agent.common.change_marks import CONTENT
 from agent.common.change_marks import ChangeMark
 from agent.common.change_marks import stored_marks
-from agent.common.quoted_lines import named
+from knowledge_layer.chunk_positions import split_prefix
+
+from .wording import quoted as _quoted
 
 _NOTE_MARK = re.compile(r"\(\d+\)")
 _FOOTNOTE = re.compile(r"\((\d+)\)\s")
 _RULE = re.compile(r"[\s|:-]+")
 MAX_QUOTED_RUNS = 3
-MAX_PIECE_CHARS = 70
+MAX_PIECE_CHARS = 100
 _CONTEXT_WORDS = 3
+_NEW_SHARE = 0.95
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,21 @@ class _Summary:
 
     def _within(self, start: int, end: int) -> bool:
         return any(span.start <= start and end <= span.end for span in self.taken)
+
+
+def is_new(chunks: Sequence[Any]) -> bool:
+    body = covered = 0
+    for chunk in chunks:
+        text = getattr(chunk, "content", None) or ""
+        marks = stored_marks(getattr(chunk, "metadata", None))
+        if marks is None:
+            return False
+        start = split_prefix(chunk)[0]
+        content = [mark for mark in marks if mark.kind == CONTENT]
+        shown = [at for at in range(start, len(text)) if not text[at].isspace()]
+        body += len(shown)
+        covered += sum(any(mark.start <= at < mark.end for mark in content) for at in shown)
+    return body > 0 and covered >= _NEW_SHARE * body
 
 
 def what_changed(chunks: Sequence[Any], quoted: int = MAX_QUOTED_RUNS) -> str | None:
@@ -78,7 +96,7 @@ def _read_chunk(summary: _Summary, text: str, marks: Sequence[ChangeMark]) -> No
     _read_lines(summary, text, content)
     for mark in content:
         if not summary.holds(text, mark) and not _NOTE_MARK.fullmatch(text[mark.start : mark.end].strip()):
-            summary.runs.setdefault(f"added {named(_in_context(text, mark), MAX_PIECE_CHARS)}")
+            summary.runs.setdefault(f"added {_in_context(text, mark)}")
 
 
 def _read_lines(summary: _Summary, text: str, content: Sequence[ChangeMark]) -> None:
@@ -98,7 +116,7 @@ def _read_header(summary: _Summary, text: str, cells: list[_Span], content: Sequ
     for at, cell in enumerate(cells):
         if cell.text and _covered(cell, content):
             column = [row[at] for row in (_cells(line) for line in _lines(text)) if len(row) > at]
-            summary.take(f"new column {named(cell.text, MAX_PIECE_CHARS)}", *column)
+            summary.take(f"new column {_quoted(cell.text, MAX_PIECE_CHARS)}", *column)
 
 
 def _read_row(summary: _Summary, cells: list[_Span], content: Sequence[ChangeMark]) -> None:
@@ -108,7 +126,7 @@ def _read_row(summary: _Summary, cells: list[_Span], content: Sequence[ChangeMar
     if _read_note(summary, filled[:1], content):
         return
     if all(_covered(cell, content) for cell in filled):
-        summary.take(f"new row {named(filled[0].text, MAX_PIECE_CHARS)}", *filled)
+        summary.take(f"new row {_quoted(filled[0].text, MAX_PIECE_CHARS)}", *filled)
 
 
 def _read_note(summary: _Summary, spans: list[_Span], content: Sequence[ChangeMark]) -> bool:
@@ -156,7 +174,9 @@ def _listed(items: Sequence[str]) -> str:
 
 
 def _in_context(text: str, mark: ChangeMark) -> str:
+    run = " ".join(text[mark.start : mark.end].split())
+    if len(run.split()) > _CONTEXT_WORDS:
+        return _quoted(run, MAX_PIECE_CHARS)
     before = re.split(r"[\n|]", text[: mark.start])[-1].split()[-_CONTEXT_WORDS:]
     after = re.split(r"[\n|]", text[mark.end :])[0].split()[:_CONTEXT_WORDS]
-    run = " ".join(text[mark.start : mark.end].split())
-    return " ".join([*before, f"[+{run}+]", *after])
+    return f"{_quoted(run, MAX_PIECE_CHARS)} in {_quoted(' '.join([*before, run, *after]), MAX_PIECE_CHARS)}"
