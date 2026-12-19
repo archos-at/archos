@@ -564,6 +564,10 @@
     "de": "Fassungen und Freigabe heißen jetzt überall gleich: Jeder Stand eines Dokuments ist eine Fassung, nummeriert als „Fassung 3 von 5“, und eine zurückgegebene Fassung heißt „Änderungen angefordert“, wie die Schaltfläche."
   },
   {
+    "en": "A document's status line names the day from which its edition binds in every Land, not only in the project's. The Erläuterungen of an edition say where they are the interpretation: the 2019 ones in Burgenland, Steiermark and Vorarlberg, the 2023 ones where the 2023 edition binds.",
+    "de": "Die Statuszeile eines Dokuments nennt den Tag, ab dem seine Ausgabe in jedem Land verbindlich ist, nicht nur im Land des Projekts. Die Erläuterungen einer Ausgabe geben an, wo sie als Auslegung gelten: die von 2019 im Burgenland, in der Steiermark und in Vorarlberg, die von 2023 dort, wo die Ausgabe 2023 verbindlich ist."
+  },
+  {
     "en": "A draft Piloti wrote can now be put into the project. Ask for it with “leg das ins Projekt” or “ablegen”, and the document appears in Files, marked as a draft, with the card beside the answer linking straight to it.",
     "de": "Ein Entwurf, den Piloti geschrieben hat, lässt sich jetzt ins Projekt ablegen. Bitten Sie mit „leg das ins Projekt“ oder „ablegen“ darum, dann erscheint das Dokument unter Dateien, als Entwurf gekennzeichnet, und die Karte neben der Antwort verlinkt direkt darauf."
   },
@@ -2770,6 +2774,10 @@
   {
     "en": "Asked which edition of an OIB guideline is in force in a Land, ARCHOS now also names the law that makes it binding, its paragraph and the date since, and gives that law as a source you can cite.",
     "de": "Wenn Sie fragen, welche Ausgabe einer OIB-Richtlinie in einem Bundesland gilt, nennt ARCHOS jetzt auch das Gesetz, das sie verbindlich macht, den zugehörigen Paragraphen und das Datum, ab dem es gilt, und gibt das Gesetz als zitierfähige Quelle an."
+  },
+  {
+    "en": "Asked which edition of an OIB-Richtlinie binds, ARCHOS now answers with one line per Bundesland: the edition, the ordinance and the day since. It no longer narrows the answer to the office's own Land when you ask about all of them, and a knowledge search for the same question opens with that table instead of unrelated passages.",
+    "de": "Auf die Frage, welche Ausgabe einer OIB-Richtlinie verbindlich ist, antwortet ARCHOS jetzt mit einer Zeile pro Bundesland: Ausgabe, Verordnung und Datum, ab dem sie gilt. Wenn Sie nach allen Bundesländern fragen, beschränkt sich die Antwort nicht mehr auf das Bundesland Ihres Büros. Bei einer Wissenssuche zur selben Frage wird diese Tabelle statt irrelevanter Textstellen zuerst angezeigt."
   },
   {
     "en": "Asking Piloti about a file from Dateien no longer blinks: the file stays on screen while the chat loads beside it.",
@@ -7930,6 +7938,10 @@
   {
     "en": "Visiting piloti.at now opens the Piloti website, and addresses starting with www lead to the same page.",
     "de": "Wer piloti.at aufruft, landet jetzt auf der Piloti-Website, und Adressen mit www führen auf dieselbe Seite."
+  },
+  {
+    "en": "Vorarlberg's adoption of the 2019 OIB-Richtlinien names its provision, § 11 Abs. 1 BTV, and the paragraphs that deviate from OIB-Richtlinie 2 and 2.2 (Abs. 2 to 10), each read from RIS. The deviations show beside the edition, with the call that reads their wording.",
+    "de": "Bei der Übernahme der OIB-Richtlinien 2019 in Vorarlberg werden die Bestimmung § 11 Abs. 1 BTV sowie die von OIB-Richtlinie 2 und 2.2 abweichenden Absätze (Abs. 2 bis 10) jeweils aus dem RIS gelesen. Die Abweichungen werden neben der Ausgabe angezeigt und können über eine Schaltfläche vorgelesen werden."
   },
   {
     "en": "What Piloti remembers from a chat that drew on a folder not everyone may read is kept for the people allowed to read that folder. In the project memory, only they see the note, and a lock names the folder it came from; only their chats receive it.",
