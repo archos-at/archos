@@ -19,26 +19,31 @@ impl Placed {
 pub(crate) type Cell = Option<Vec<Placed>>;
 
 pub(crate) fn written(lines: Vec<Line>, width: f32) -> Vec<Placed> {
-    let hanging = hanging_number(&lines);
+    let lines = opened(lines);
     let stacked = crate::stack::stacked_from(&lines, width);
-    let mut placed: Vec<Placed> = lines
+    lines
         .into_iter()
         .zip(stacked)
         .map(|(line, stacked)| Placed { top: line.bounds.y0, bottom: line.bounds.y1, stacked, line: Tinted { text: line.text, tints: line.tints } })
-        .collect();
-    let Some((at, number, rest)) = hanging else { return placed };
+        .collect()
+}
+
+fn opened(mut lines: Vec<Line>) -> Vec<Line> {
+    let Some((at, number, rest)) = hanging_number(&lines) else { return lines };
+    let hangs_from = lines.get(at).map_or(f32::MAX, |line| line.bounds.x0);
     if rest.text.is_empty() {
-        placed.remove(at);
-    } else if let Some(line) = placed.get_mut(at) {
-        line.line = rest;
+        lines.remove(at);
+    } else if let Some(line) = lines.get_mut(at) {
+        (line.text, line.tints) = (rest.text, rest.tints);
     }
-    if let Some(first) = placed.first_mut() {
-        let mut opened = number;
-        opened.push_str(" ");
-        opened.push(&first.line);
-        first.line = opened;
+    if let Some(first) = lines.first_mut() {
+        let mut label = number;
+        label.push_str(" ");
+        label.push(&Tinted { text: std::mem::take(&mut first.text), tints: std::mem::take(&mut first.tints) });
+        (first.text, first.tints) = (label.text, label.tints);
+        first.bounds.x0 = first.bounds.x0.min(hangs_from);
     }
-    placed
+    lines
 }
 
 fn hanging_number(lines: &[Line]) -> Option<(usize, Tinted, Tinted)> {
@@ -180,6 +185,14 @@ mod tests {
         assert_eq!(texts(written(alone, 1000.0)), ["4.1 Decken über dem obersten", "Geschoß"]);
         let on_a_line = vec![line("zwischen Wohnungen bzw.", 80.0), line("2.4 Betriebseinheiten", 50.0), line("in Reihenhäusern", 80.0)];
         assert_eq!(texts(written(on_a_line, 1000.0)), ["2.4 zwischen Wohnungen bzw.", "Betriebseinheiten", "in Reihenhäusern"]);
+    }
+
+    #[test]
+    fn values_are_told_apart_on_the_lines_a_hanging_number_leaves() {
+        let running_on = vec![line("REI 60 und", 80.0), line("2.4", 50.0), line("EI 60", 80.0)];
+        assert_eq!(joined(&written(running_on, 1000.0)).text, "2.4 REI 60 und\nEI 60");
+        let stacked = vec![line("REI 60", 80.0), line("2.4", 50.0), line("EI 60", 80.0)];
+        assert_eq!(joined(&written(stacked, 1000.0)).text, "2.4 REI 60 / EI 60");
     }
 
     #[test]
