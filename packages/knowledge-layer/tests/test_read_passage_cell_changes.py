@@ -629,7 +629,8 @@ def test_ordinary_words_with_roman_letters_are_no_numbers():
     assert differences("3.1 Das Klima ist mild.", "3.1 Das Klima ist milde.") == []
     assert differences("3.1 In Gebäuden sind Türen zu öffnen.", "3.1 Bei Gebäuden sind Türen zu öffnen.") == []
     assert not any(_is_roman(word) for word in ("In", "Im", "Da", "Ia", "Mi"))
-    assert all(_is_roman(word) for word in ("IV", "V", "IVa", "Va"))
+    assert not any(_is_roman(word) for word in ("CD", "DVD", "CI", "DM", "MIX", "MILD", "DI"))
+    assert all(_is_roman(word) for word in ("IV", "V", "IVa", "Va", "IVc", "Vc"))
 
 
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
@@ -745,6 +746,9 @@ def test_abbreviated_months_and_references_stay_in_their_sentence():
     new = "3.1 Gemäß Art. Va gilt die Regel."
     [found] = differences("3.1 Gemäß Art. IVa gilt die Regel.", new)
     assert [new[start:end] for start, end in found.spans] == ["Va"]
+    new = "3.1 Gemäß Art. Vc gilt die Regel."
+    [found] = differences("3.1 Gemäß Art. IVc gilt die Regel.", new)
+    assert [new[start:end] for start, end in found.spans] == ["Vc"]
     new = "3.1 Es gilt z.B. „Die Fenster öffnen“."
     [found] = differences("3.1 Es gilt z.B. „Die Türen öffnen“.", new)
     assert [new[start:end] for start, end in found.spans] == ["Fenster"]
@@ -797,6 +801,10 @@ def test_a_sentence_ending_abbreviation_ends_the_sentence():
     assert _said("Das ist die Art. Die Türen sind zu öffnen.", "Das ist die Art.") == [
         'no longer says "Die Türen sind zu öffnen"'
     ]
+    for word in ("DVD-Teile", "CD-Teile", "CI-Teile", "DM-Teile", "MIX-Teile", "MILD-Teile", "DI-Teile"):
+        old = f"3.1 Die Türen sind zu öffnen usw. {word} sind zu schützen."
+        new = "3.1 Die Türen sind zu öffnen usw."
+        assert _said(old, new) == [f'no longer says "{word} sind zu schützen"']
 
 
 def test_a_decimal_with_a_comma_or_slash_ends_its_sentence():
@@ -914,3 +922,42 @@ def test_a_middle_sentence_with_a_tie_is_not_merged_into_the_split_quote():
     found = differences(old, new)
     assert all("prüfen" not in item.said for item in found)
     assert all("prüfen" not in new[start:end] for item in found for start, end in item.spans)
+
+
+def test_a_quantity_whose_unit_stays_is_still_dropped():
+    cases = [
+        (
+            "3.1 Es sind mehr als 2020 Stellplätze für alle Gebäude herzustellen.",
+            "3.1 Es sind Stellplätze für alle Gebäude herzustellen.",
+            'drops "mehr als 2020" after "… 3.1 Es sind"',
+        ),
+        (
+            "3.1 Die Türen sind bei mehr als 2020 Personen in Fluchtrichtung zu öffnen.",
+            "3.1 Die Türen sind bei Personen in Fluchtrichtung zu öffnen.",
+            'drops "mehr als 2020" after "… 3.1 Die Türen sind bei"',
+        ),
+        (
+            "3.1 Es sind mehr als 1999 Stellplätze für alle Gebäude herzustellen.",
+            "3.1 Es sind Stellplätze für alle Gebäude herzustellen.",
+            'drops "mehr als 1999" after "… 3.1 Es sind"',
+        ),
+    ]
+    for old, new, expected in cases:
+        assert _said(old, new) == [expected]
+
+
+def test_a_sentence_level_noun_change_is_quoted_even_when_the_noun_occurs_elsewhere():
+    old = (
+        "7.8.4 Für die Bestuhlung in Versammlungsräumen gilt:\n"
+        "d) Die lichte Durchgangsbreite zwischen den Sitzplatzreihen darf 40 cm nicht unterschreiten.\n"
+        "e) In Versammlungsstätten müssen Stühle – ausgenommen bei Tischbestuhlung – in Reihen aufgestellt werden."
+    )
+    new = (
+        "7.8.4 Für die Bestuhlung in Versammlungsstätten gilt:\n"
+        "d) In Versammlungsräumen darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen 40 cm nicht "
+        "unterschreiten.\n"
+        "e) Stühle – ausgenommen bei Tischbestuhlung – müssen in Reihen aufgestellt werden."
+    )
+    said = _said(old, new)
+    assert any(line.startswith('"d) Die lichte Durchgangsbreite') for line in said)
+    assert any(line.startswith('"e) In Versammlungsstätten') for line in said)

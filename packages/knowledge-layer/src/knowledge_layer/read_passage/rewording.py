@@ -112,7 +112,7 @@ _ORDINAL_SUFFIX = r"(?:e|er|es|en|em|te|ter|tes|ten|tem)"
 _ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL_SMALL}|{_ORDINAL_HUNDRED}|{_ORDINAL_THOUSAND})"
 _ORDINAL_WORD = re.compile(rf"^(?P<stem>{_ORDINAL_WORD_PATTERN}){_ORDINAL_SUFFIX}$")
 _NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|{_ORDINAL_WORD_PATTERN}{_ORDINAL_SUFFIX})$")
-_ROMAN = re.compile(r"^([IVXLCDMivxlcdm]+)([a-c]?)$")
+_ROMAN = re.compile(r"^([IVXLCDMivxlcdm]+?)([a-c]?)$")
 _ROMAN_NOT = frozenset({"im", "in", "da", "ia", "mi", "di", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"})
 _ROMAN_STRICT = re.compile(r"^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
 _ROMAN_LOWER = frozenset({"i", "v"})
@@ -226,12 +226,18 @@ class _Contexts:
     def telling(self, run: Sequence[str], put: Sequence[str], first: int) -> tuple[bool, set[int]]:
         told = bool(self.swapped)
         for word in dict.fromkeys(run):
-            if _is_noun(word) and _noun_count(word, self.was) > _noun_count(word, self.news):
+            if _is_noun(word) and (
+                _noun_count(word, self.was) > _noun_count(word, self.news)
+                or _noun_count(word, self.was) > _noun_count(word, self.now)
+            ):
                 told = True
                 break
         marked = _swapped_flags(put, first, self.swapped)
         for at, word in enumerate(put):
-            if _is_noun(word) and _noun_count(word, self.now) > _noun_count(word, self.olds):
+            if _is_noun(word) and (
+                _noun_count(word, self.now) > _noun_count(word, self.olds)
+                or _noun_count(word, self.now) > _noun_count(word, self.was)
+            ):
                 marked.add(first + at)
         if _numbers(put) != _numbers(run):
             told = True

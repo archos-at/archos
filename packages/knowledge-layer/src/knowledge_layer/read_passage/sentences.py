@@ -205,7 +205,7 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
 
 
 _ROMAN_REFERENCE = re.compile(r"[IVXLCDM]+[a-c]?")
-_ROMAN_NOT_WORDS = frozenset({"da", "ia", "in", "im", "mi"})
+_ROMAN_NOT_WORDS = frozenset({"im", "in", "da", "ia", "mi", "di", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"})
 
 
 def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> bool:

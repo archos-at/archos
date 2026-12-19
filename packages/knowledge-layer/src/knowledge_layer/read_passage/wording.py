@@ -422,7 +422,7 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
         best = max(candidates, key=lambda other: _share(words, other[2]), default=None)
         if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
-        conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words, cut, everywhere)]
         valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
         kept_text = (old, f"{new}\n{below}")
         told_here = any(start < told_end and told_start < end for told_start, told_end in told)
@@ -577,21 +577,23 @@ def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int
     return cuts
 
 
-def _is_year(run: Sequence[str], at: int) -> bool:
-    word = run[at]
+def _is_year(words: Sequence[str], at: int) -> bool:
+    word = words[at]
     if not _YEAR.match(word):
         return False
-    before = run[at - 1].casefold() if at else ""
+    before = words[at - 1].casefold() if at else ""
     if before.startswith("jahr") or before in _YEAR_CUES:
         return True
-    after = run[at + 1].casefold() if at + 1 < len(run) else ""
+    after = words[at + 1].casefold() if at + 1 < len(words) else ""
     if after and after not in _YEAR_AFTER and after not in _CONDITION_WORDS and after not in _NOT_CONTENT:
         return False
     return 1900 <= int(word) <= 2099
 
 
-def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
-    years = {at for at in range(len(run)) if _is_year(run, at)}
+def _is_condition(words: Sequence[str], cut: tuple[int, int, int, int], everywhere: set[str]) -> bool:
+    start, end = cut[0], cut[1]
+    run = words[start:end]
+    years = {at - start for at in range(start, end) if _is_year(words, at)}
     numbered = [bool(_NUMBER.search(word)) and at not in years for at, word in enumerate(run)]
     long = [
         word
