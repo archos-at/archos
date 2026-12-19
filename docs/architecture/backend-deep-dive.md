@@ -1101,8 +1101,8 @@ mehr als 50 kW" after …“): a run of three words or more with a number or a w
 before it in the new wording; or a noun or modal verb swapped for another in a sentence that
 stays („"Sole/Wasser-Wärmepumpe" → "Luft/Wasser-Wärmepumpe"“, „"dürfen" → "müssen"“), quoted as
 the whole term. A sentence that now stands in a sub-clause or a table cell is not
-gone; a dropped condition is kept only when a sub-clause holds it as its own sentence or about the
-same subject. A table is compared cell by cell (`read_passage/cells.py`,
+gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
+short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
 `read_passage/table_changes.py`, `read_passage/cell_changes.py`). Each table of a clause is read on its
 own, and a head repeated on the next page continues it. Columns are paired by their head, rows by
 their label (the cells before the first value column), group by group: a row whose first label
@@ -1111,9 +1111,9 @@ rows with the same label first; a row number has at most two digits per level, s
 „1.600 m²“ is not one. Footnote rows are left out. When fewer than half the rows pair, the table
 is said to be rewritten („table: rewritten; its rows no longer line up one to one with the old
 table“), and only the values of the rows that pair are named, a renamed row only when it keeps its
-row number or at least half its values („table row "Biogene Brennstoffe fest" (in the place of
+row number or at least half its values in the same table under the same heads („table row "Biogene Brennstoffe fest" (in the place of
 "Biomasse")“), never by its position alone. Rows of the same name say which one they are: by the
-cell that names them when that cell differs between them, else by position („(2 of 2)“). It names
+cell that names them when that cell, as shown, differs between them, else by position („(2 of 2)“). It names
 an added or removed row or column only when the
 other edition lacks its words, a row whose label changed („table row "4.3 Konstruktionen unter
 der Rohdecke …" now reads "4.3 Deckenbekleidungen …"“), and each changed cell by row and column:

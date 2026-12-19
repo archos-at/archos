@@ -176,3 +176,41 @@ def test_a_swapped_noun_or_modal_verb_is_reported_and_a_swapped_pronoun_is_not()
         '"dürfen" → "müssen" after "… 4.6 Werden Gebäude beheizt"',
         '"Fallhöhe" → "Absturzhöhe" after "… Gebäude beheizt, müssen Stellen mit einer"',
     ]
+
+
+def test_a_renamed_row_is_not_paired_with_a_row_of_another_table():
+    second = "\n\n| Material | Dichte | Festigkeit |\n|---|---|---|\n"
+    old = "| Gegenstand | Höhe | Breite |\n|---|---|---|\n| Wände | 10 | 20 |\n| Decken | 30 | 40 |"
+    old += second + "| Beton | 50 | 60 |"
+    new = "| Gegenstand | Höhe | Breite |\n|---|---|---|\n| Trennflächen | 10 | 20 |"
+    new += second + "| Mauerwerk | 50 | 60 |\n| Stahl | 70 | 80 |"
+
+    assert _said(old, new) == ["table: rewritten; its rows no longer line up one to one with the old table"]
+
+
+def test_rows_whose_naming_cells_read_the_same_when_shortened_are_told_apart_by_position():
+    start = "Die tragenden Wände und Decken müssen mindestens die Klasse "
+    old = _table(f"| Wände | {start}REI 60 erfüllen | A |", f"| Wände | {start}REI 90 erfüllen | B |")
+    new = _table(f"| Wände | {start}REI 60 erfüllen | A |", f"| Wände | {start}REI 90 erfüllen | C |")
+
+    assert _said(old, new) == ['table row "Wände" (2 of 2), "GK 5": "B" → "C"']
+
+
+def test_a_condition_kept_as_a_short_sentence_below_is_not_dropped():
+    old = "Die Aufstellung der Geräte ist nur im Freien unter Beachtung der Sicherheitsabstände zulässig."
+    new = "Die Aufstellung der Geräte ist unter Beachtung der Sicherheitsabstände zulässig."
+
+    assert _said(old, new, "Nur im Freien.") == []
+
+
+def test_a_condition_kept_below_for_another_subject_is_still_dropped():
+    old = (
+        "Die Türen in allgemein zugänglichen Bereichen sind jederzeit ohne besondere Hilfsmittel nur bei mehr "
+        "als 50 Personen in Fluchtrichtung zu öffnen."
+    )
+    new = old.replace(" nur bei mehr als 50 Personen", "")
+
+    assert _said(old, new, old.replace("Türen", "Fenster")) == [
+        'drops "nur bei mehr als 50 Personen" after "… Bereichen sind jederzeit ohne besondere Hilfsmittel"'
+    ]
+    assert _said(old, new, old) == []

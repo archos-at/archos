@@ -381,11 +381,11 @@ def _removed(words: Sequence[str], kept: Sequence[str]) -> list[Span]:
     return [(start, end) for kind, start, end, _from, _to in steps if kind in ("delete", "replace")]
 
 
-def _sentences(text: str) -> list[tuple[Span, str]]:
+def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str]]:
     found, at = [], 0
     for cut in [*_SENTENCE.finditer(text), None]:
         end = cut.start() if cut else len(text)
-        if len(_words(text[at:end])) >= _SENTENCE_WORDS:
+        if len(_words(text[at:end])) >= fewest:
             found.append(((at, end), text[at:end].strip()))
         at = cut.end() if cut else end
     return found
@@ -407,7 +407,7 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [(sentence, _words(sentence)) for _span, sentence in _sentences(new)]
-    everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below)]
+    everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
@@ -423,8 +423,10 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
 def _carried(words: Sequence[str], cut: tuple[int, int, int, int], beneath: Sequence[Sequence[str]]) -> bool:
     run = words[cut[0] : cut[1]]
     rest = [word for word in [*words[: cut[0]], *words[cut[1] :]] if len(word) >= _LONG_WORD]
+    subject = [word for word in words[: cut[0]] if len(word) >= _LONG_WORD]
     alone = [other for other in beneath if " ".join(run) in " ".join(other)]
-    return any(_share(rest, other) >= _KEPT_OF_OLD or _share(other, run) >= _KEPT_SENTENCE for other in alone)
+    same = [other for other in alone if _share(subject, other) == 1 and _share(rest, other) >= _KEPT_OF_OLD]
+    return bool(same) or any(_share(other, run) >= _KEPT_SENTENCE for other in alone)
 
 
 def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int, int]]:

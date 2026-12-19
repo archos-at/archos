@@ -31,6 +31,7 @@ _LOOSE = 0.3
 _LONG_LABEL = 80
 _NAMING = re.compile(r"[^\W\d_]{3,}")
 _NAMING_WORDS = 2
+_NAME_CHARS = 60
 _ROW_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})*[a-z]?$")
 
 Pairs = list[tuple[int | None, int | None]]
@@ -81,8 +82,18 @@ def _rewritten(old: Sequence[Row], new: Sequence[Row], pairs: Pairs, sides: _Sid
     return found
 
 
+def _naming(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= _NAME_CHARS else line[:_NAME_CHARS].rsplit(" ", 1)[0]
+
+
 def _evident(old: Sequence[Row], new: Sequence[Row], left: Sequence[int], right: Sequence[int]) -> Pairs:
-    scores = {(at, other): _evidence(old[at], new[other]) for at in left for other in right}
+    tables = _tables(old), _tables(new)
+    scores = {
+        (at, other): _evidence(old[at], new[other]) if tables[0][at] == tables[1][other] else 0.0
+        for at in left
+        for other in right
+    }
     pairs: Pairs = []
     for (at, other), score in scores.items():
         rivals = [value for (one, two), value in scores.items() if (one == at) != (two == other) and value >= score]
@@ -92,12 +103,23 @@ def _evident(old: Sequence[Row], new: Sequence[Row], left: Sequence[int], right:
 
 
 def _evidence(was: Row, now: Row) -> float:
+    if _heads(was.layout) != _heads(now.layout):
+        return 0.0
     numbers = [_row_number(row.label) for row in (was, now)]
     if numbers[0] and numbers[1]:
         return 1.0 if numbers[0] == numbers[1] else 0.0
     values = list(zip((key(cell.text) for cell in was.cells), (key(cell.text) for cell in now.cells), strict=False))
     same = sum(1 for one, other in values if one and one == other)
     return same / len(values) if values and 2 * same >= len(values) else 0.0
+
+
+def _tables(rows: Sequence[Row]) -> list[int]:
+    order: dict[int, int] = {}
+    return [order.setdefault(id(row.layout), len(order)) for row in rows]
+
+
+def _heads(layout: Layout) -> list[str]:
+    return [key(cell.text) for cell in layout.columns]
 
 
 def _row_number(label: str) -> str:
@@ -115,9 +137,10 @@ def _names(rows: Sequence[Row]) -> dict[int, tuple[str, str]]:
         seen[row.label] += 1
         texts = firsts[row.label]
         first = texts[seen[row.label] - 1]
+        shown = [_naming(text) for text in texts]
         if len(texts) < 2:
             names[id(row)] = (row.label, "")
-        elif len(_NAMING.findall(first)) >= _NAMING_WORDS and texts.count(first) == 1:
+        elif len(_NAMING.findall(first)) >= _NAMING_WORDS and shown.count(_naming(first)) == 1:
             names[id(row)] = (row.label, first)
         else:
             names[id(row)] = (row.label, f"{seen[row.label]} of {len(texts)}")
