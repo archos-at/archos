@@ -4712,6 +4712,10 @@
     "de": "Große Plansätze mit vielen Zeichnungen lassen sich jetzt hochladen und werden durchsuchbar, ohne dass der Upload mittendrin abbricht. Auch umfangreiche Dokumente werden verarbeitet, ohne dass dem System der Arbeitsspeicher ausgeht."
   },
   {
+    "en": "Law lookups and edition readings now take the state, edition and provisions you name explicitly, and refuse an unknown or ambiguous state with the names it accepts. A comparison returns both editions' passages side by side with their citations, so what changed is judged from the wording itself.",
+    "de": "Gesetzesabfragen und das Abrufen von Fassungen berücksichtigen jetzt das von Ihnen ausdrücklich angegebene Bundesland, die Fassung und die Bestimmungen. Unbekannte oder mehrdeutige Bundesländer werden zurückgewiesen, wobei die akzeptierten Bezeichnungen genannt werden. Ein Vergleich stellt die Textstellen beider Fassungen samt Fundstellen nebeneinander, sodass sich Änderungen direkt anhand des Wortlauts beurteilen lassen."
+  },
+  {
     "en": "Law questions in the chat look up the law again instead of failing at the first step; since the move to the shared door every lookup from the chat was refused.",
     "de": "Bei Rechtsfragen im Chat wird das Gesetz erneut nachgeschlagen, statt bereits beim ersten Schritt abzubrechen. Seit der Umstellung auf das gemeinsame Gateway wurden alle Abfragen aus dem Chat abgelehnt."
   },
