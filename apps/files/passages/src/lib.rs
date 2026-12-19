@@ -1,12 +1,15 @@
 mod clause;
 mod header;
 mod leaf;
+mod marks;
 mod section;
 mod split;
 mod table;
 
 use leaf::{Flow, Leaf};
-use reader::Page;
+use marks::Legend;
+pub use marks::{Changes, Kind, Mark};
+use reader::{Page, Tint};
 use serde::{Serialize, Serializer};
 use std::ops::Range;
 pub use table::Home;
@@ -241,6 +244,7 @@ pub struct Passage {
     pub text: String,
     pub page: u32,
     pub place: Place,
+    pub changes: Option<Changes>,
 }
 
 impl Passage {
@@ -255,16 +259,22 @@ struct Draft {
     text: String,
     place: Place,
     starts: Vec<(usize, u32)>,
+    tints: Option<Vec<Tint>>,
 }
 
 impl Draft {
     fn new(text: String, place: Place) -> Self {
-        Self { text, place, starts: Vec::new() }
+        Self { text, place, starts: Vec::new(), tints: None }
     }
 
     fn flowing(lead: &str, flow: &Flow, span: Range<usize>, place: Place) -> Self {
-        let (text, starts) = flow.under(lead, span, place.pages().first);
-        Self { text, place, starts }
+        let under = flow.under(lead, span, place.pages().first);
+        Self { text: under.text, place, starts: under.starts, tints: Some(under.tints) }
+    }
+
+    fn flowed(flow: Flow, place: Place) -> Self {
+        let whole = flow.whole();
+        Self { text: whole.text, place, starts: Vec::new(), tints: Some(whole.tints) }
     }
 
     fn page_at(&self, at: usize) -> Option<u32> {
@@ -307,7 +317,7 @@ pub fn cut_named(pages: &[Page], source: Source, label: Label<'_>) -> Vec<Passag
         let after_its_clause = drafts.iter().rposition(|draft| found.place.belongs_with(&draft.place)).map_or(drafts.len(), |last| last + 1);
         drafts.insert(after_its_clause, found);
     }
-    parted(drafts, label)
+    parted(drafts, label, Legend::of(pages).as_ref())
 }
 
 pub fn drawings(drawn: Vec<Drawn>, label: Label<'_>) -> Vec<Passage> {
@@ -319,17 +329,18 @@ pub fn drawings(drawn: Vec<Drawn>, label: Label<'_>) -> Vec<Passage> {
         *index += 1;
         Draft::new(format!("[DRAWING from page {}]\n\n{}", one.page, one.text), Place::Drawing { page: one.page, region })
     });
-    parted(drafts.collect(), label)
+    parted(drafts.collect(), label, None)
 }
 
-fn parted(drafts: Vec<Draft>, label: Label<'_>) -> Vec<Passage> {
+fn parted(drafts: Vec<Draft>, label: Label<'_>, legend: Option<&Legend>) -> Vec<Passage> {
     let mut passages = Vec::with_capacity(drafts.len());
     for draft in drafts {
         let room = split::LIMIT.saturating_sub(header::tokens(&draft.place, label.file_name, label.doc_class));
         for written in split::spans(&draft.text, room).into_iter().flat_map(|span| draft.within_page_bound(span)) {
             let Some(text) = draft.text.get(written.clone()) else { continue };
             let place = draft.pages_of(&written).map_or_else(|| draft.place.clone(), |pages| draft.place.spanning(pages));
-            passages.push(Passage { text: text.to_owned(), page: place.pages().first, place });
+            let changes = legend.zip(draft.tints.as_deref()).map(|(legend, tints)| legend.changes(text, &marks::within(tints, &written, 0)));
+            passages.push(Passage { text: text.to_owned(), page: place.pages().first, place, changes });
         }
     }
     passages

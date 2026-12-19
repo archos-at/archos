@@ -8,6 +8,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 
 from agent.common.change_documents import change_list_note
+from agent.common.change_marks import marks_note
 from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
@@ -234,7 +235,9 @@ def _inline_status(hit: GroundingHit) -> str:
     edition, _site = _edition(hit)
     if edition:
         return edition if _inline(edition) else ""
-    return change_list_note(hit.file_name) if hit.shelf == Shelf.BASE and _is_change_list(hit) else ""
+    if hit.shelf != Shelf.BASE or (hit.marked_against is None and not _is_change_list(hit)):
+        return ""
+    return change_list_note(hit.file_name, hit.marked_against)
 
 
 def _facts(hit: GroundingHit) -> Iterator[str]:
@@ -242,7 +245,7 @@ def _facts(hit: GroundingHit) -> Iterator[str]:
 
     edition, _site = _edition(hit)
     if hit.shelf == Shelf.BASE:
-        if not edition and hit.document_id and not _is_change_list(hit):
+        if not edition and hit.document_id and hit.marked_against is None and not _is_change_list(hit):
             yield UNMARKED_EDITION_NOTE
         if hit.document_id is None and hit.file_name not in (hit.display_title, hit.citation_key):
             yield f"file {named(hit.file_name, None)}"
@@ -284,6 +287,9 @@ def _long_notes(hit: GroundingHit) -> Iterator[str]:
     edition, _site = _edition(hit)
     if edition and not _inline(edition):
         yield edition
+    if hit.marked_against is not None:
+        changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if hit.document_id else None
+        yield marks_note(hit.marked_against) + (f" Only the marked changes: {changes}" if changes else "")
     if licence := licence_line(hit.licence):
         yield f"Licence: {licence}"
     if hit.provenance is not None:

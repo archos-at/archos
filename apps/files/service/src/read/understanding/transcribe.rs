@@ -54,7 +54,7 @@ pub(crate) fn as_page(own: &Page, transcript: &str) -> Page {
                 for line in run {
                     let (level, text) = heading(line);
                     let size = BODY + HEADING_STEP * level.map_or(0.0, |level| (HEADING_LEVELS + 1).saturating_sub(level).max(1) as f32);
-                    written.push(Line { text: text.to_owned(), bounds: placed(top, size), size, bold: level.is_some() });
+                    written.push(Line { text: text.to_owned(), bounds: placed(top, size), size, bold: level.is_some(), tints: Vec::new() });
                     top += height(size);
                 }
                 blocks.push(Block::Text(TextBlock { bounds: Rect { x0: 0.0, y0: start, x1: own.width, y1: top }, turn: 0, lines: written }));

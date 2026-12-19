@@ -18,7 +18,7 @@ fn text(top: f32, lines: &[(&str, bool)]) -> Block {
         .enumerate()
         .map(|(at, (text, bold))| {
             let y0 = top + at as f32 * LINE_HEIGHT;
-            Line { text: (*text).to_owned(), bounds: Rect { x0: 50.0, y0, x1: 500.0, y1: y0 + BODY }, size: BODY, bold: *bold }
+            Line { text: (*text).to_owned(), bounds: Rect { x0: 50.0, y0, x1: 500.0, y1: y0 + BODY }, size: BODY, bold: *bold, tints: Vec::new() }
         })
         .collect();
     let bounds = Rect { x0: 50.0, y0: top, x1: 500.0, y1: top + lines.len() as f32 * LINE_HEIGHT };

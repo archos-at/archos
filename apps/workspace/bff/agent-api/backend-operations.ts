@@ -143,7 +143,9 @@ const ENTRIES = [
       '`3.5`, a table caption, or the label a hit printed) it returns that clause with its subclauses as far as the answer budget ' +
       'reaches, and names those it left out. `pages` (a range such as `4-6`, at most 30 pages) ' +
       'returns those pages in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that ' +
-      'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. With the page count from ' +
+      'stopped early ends with a `cursor`, which you pass back with the same `document` to continue. `changes: true` on a change ' +
+      'list (the publisher\'s list of what changed in a guideline since its edition before) returns only its marked changes against the edition before, content as `[+…+]` and ' +
+      'editorial as `[~…~]`, each with its clause and page: the whole list, or with `clause` that clause and its subclauses. With the page count from ' +
       'files-browse, request every range you need in one round. A deterministic lookup, not a search. Pass ' +
       '`document` exactly as files-browse or a previous hit printed it (its id, a file name or a display title; a title with an edition ' +
       'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). Call it when you know which ' +

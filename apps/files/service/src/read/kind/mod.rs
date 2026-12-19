@@ -110,7 +110,7 @@ pub(crate) fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) ->
         let mut top = 0.0;
         if let Some(heading) = heading {
             let bounds = Rect { x0: 0.0, y0: top, x1: page.width, y1: top + HEADING_SIZE };
-            let lines = vec![Line { text: heading.to_owned(), bounds, size: HEADING_SIZE, bold: true }];
+            let lines = vec![Line { text: heading.to_owned(), bounds, size: HEADING_SIZE, bold: true, tints: Vec::new() }];
             page.blocks.push(Block::Text(TextBlock { bounds, turn: 0, lines }));
             top += HEADING_SIZE * 2.0;
         }
@@ -131,7 +131,7 @@ pub(crate) fn with_notes(pages: &mut [Page], notes: Vec<(u32, String)>) {
         let mut written = Vec::with_capacity(lines.len());
         for line in lines {
             let bounds = Rect { x0: 0.0, y0: top, x1: page.width, y1: top + NOTES_SIZE };
-            written.push(Line { text: line.to_owned(), bounds, size: NOTES_SIZE, bold: false });
+            written.push(Line { text: line.to_owned(), bounds, size: NOTES_SIZE, bold: false, tints: Vec::new() });
             top += NOTES_LEADING;
         }
         if !written.is_empty() {

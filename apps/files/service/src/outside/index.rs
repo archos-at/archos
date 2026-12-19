@@ -760,6 +760,10 @@ fn passage_fields(passage: &Passage, ordinal: usize, id: Uuid, content_hash: Opt
     fields.insert("reading_order".to_owned(), json!(passage.page));
     fields.insert("chunk_ordinal".to_owned(), json!(ordinal));
     fields.insert("paragraph_refs".to_owned(), json!(paragraph_refs(&passage.text)));
+    if let Some(changes) = &passage.changes {
+        fields.insert("change_marks".to_owned(), json!(changes.marks));
+        fields.insert("changes_against".to_owned(), json!(changes.against));
+    }
     fields
 }
 
@@ -878,8 +882,8 @@ mod index_rules {
             passages::Place::Drawing { page: 4, region },
         ];
         for place in places {
-            let embedded =
-                Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place }.embedded("Plan.pdf", Some("plan"));
+            let embedded = Passage { text: "Die Löschwasserversorgung erfolgt über den Hydranten.".to_owned(), page: 1, place, changes: None }
+                .embedded("Plan.pdf", Some("plan"));
             let header = embedded.split("\n\n").next().unwrap_or_default();
             for field in header.lines().filter_map(|line| line.split_once(": ").map(|(field, _)| field)) {
                 assert!(EMBEDDED_FROM.contains(&field), "{field} is part of what a passage is embedded from, so a vector kept for it is compared on it");
@@ -902,12 +906,25 @@ mod index_rules {
             facts: &facts,
             learned: None,
         };
-        let passage = Passage { text: "Der erste Rettungsweg fuehrt ins Freie.".to_owned(), page: 1, place: passages::Place::Page { page: 1 } };
+        let passage = Passage { text: "Der erste Rettungsweg fuehrt ins Freie.".to_owned(), page: 1, place: passages::Place::Page { page: 1 }, changes: None };
         let content_hash = format!("sha256:{}", hex::encode(&sha256.0));
         let fields = passage_fields(&passage, 0, Uuid::nil(), Some(content_hash.as_str()), &written(document_fields(entry, 0)));
         assert_eq!(fields.get(CONTENT_HASH_FIELD), Some(&json!(content_hash)));
         assert!(!document_fields(entry, 0).contains_key(CONTENT_HASH_FIELD), "a declaration restamps document fields onto passages read from an older version");
         Ok(())
+    }
+
+    #[test]
+    fn a_passage_of_a_change_list_carries_its_marks_and_the_edition_they_are_against() {
+        let mark = passages::Mark { start: 4, end: 9, kind: passages::Kind::Content };
+        let changes = passages::Changes { against: Some("Ausgabe April 2019".to_owned()), marks: vec![mark] };
+        let marked = Passage { text: "Die Module.".to_owned(), page: 1, place: passages::Place::Page { page: 1 }, changes: Some(changes) };
+        let fields = passage_fields(&marked, 0, Uuid::nil(), None, &Map::new());
+        assert_eq!(fields.get("change_marks"), Some(&json!([{"start": 4, "end": 9, "kind": "content"}])));
+        assert_eq!(fields.get("changes_against"), Some(&json!("Ausgabe April 2019")));
+        let plain = Passage { changes: None, ..marked };
+        let fields = passage_fields(&plain, 0, Uuid::nil(), None, &Map::new());
+        assert!(!fields.contains_key("change_marks") && !fields.contains_key("changes_against"));
     }
 
     #[test]

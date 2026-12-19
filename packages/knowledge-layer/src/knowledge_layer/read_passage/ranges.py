@@ -4,6 +4,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.change_marks import stored_marks
+from agent.common.change_marks import trimmed
 from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
@@ -101,11 +103,19 @@ def _without_overlap(chunks: Sequence[Any]) -> list[Any]:
             start = split_prefix(chunk)[0]
             cut = repeated_head(body(previous), chunk.content[start:])
             if cut:
-                content = chunk.content[:start] + chunk.content[start + cut :].lstrip()
-                trimmed = chunk.model_copy(update={"content": content})
+                trimmed = _trimmed(chunk, start, cut)
         result.append(trimmed)
         previous = chunk
     return result
+
+
+def _trimmed(chunk: Any, start: int, cut: int) -> Any:
+    rest = chunk.content[start + cut :]
+    removed = cut + len(rest) - len(rest.lstrip())
+    update: dict[str, Any] = {"content": chunk.content[:start] + rest.lstrip()}
+    if (marks := stored_marks(chunk.metadata)) is not None:
+        update["metadata"] = {**chunk.metadata, "change_marks": trimmed(marks, start, removed)}
+    return chunk.model_copy(update=update)
 
 
 def _is_text(chunk: Any) -> bool:

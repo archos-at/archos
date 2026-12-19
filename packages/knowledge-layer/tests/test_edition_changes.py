@@ -52,8 +52,8 @@ def test_the_guidelines_a_question_names_are_read_with_their_parts():
     assert guideline_numbers("Welche Begriffsbestimmungen wurden geändert?") == frozenset()
 
 
-def _chunk(file_name: str, doc_class: str | None) -> SimpleNamespace:
-    return SimpleNamespace(file_name=file_name, metadata={"doc_class": doc_class})
+def _chunk(file_name: str, doc_class: str | None, **metadata) -> SimpleNamespace:
+    return SimpleNamespace(file_name=file_name, metadata={"doc_class": doc_class, **metadata})
 
 
 RULE = _chunk("oib-rl-2-2023.pdf", "oib_guideline")
@@ -92,6 +92,21 @@ def test_a_change_question_leads_with_what_the_change_list_is_and_the_call_that_
     assert lead.startswith('What changed: "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023" is the change list; ')
     assert "marks are not in this text" in lead
     assert lead.endswith('call-operation {"name":"knowledge-search","input":{"query":"OIB-Richtlinie 2"}}\n\n')
+
+
+def test_a_change_question_about_a_marked_change_list_says_what_the_marks_mean_and_reads_only_its_changes():
+    marked = _chunk(
+        CHANGES_2.file_name,
+        "oib_amendment",
+        document_id="doc-2",
+        change_marks=[{"start": 0, "end": 4, "kind": "content"}],
+        changes_against="Ausgabe April 2019",
+    )
+    lead = edition_changes.changes_lead([marked, GUIDE_2, RULE], SINCE_2019)
+
+    assert "the passages mark each change against Ausgabe April 2019: [+…+] in content, [~…~] editorial;" in lead
+    assert "marks are not in this text" not in lead
+    assert lead.endswith('call-operation {"name":"passage-read","input":{"document":"doc-2","changes":true}}\n\n')
 
 
 def test_a_change_question_naming_no_guideline_names_the_lists_and_the_call_to_narrow():

@@ -8,6 +8,7 @@ mod render;
 pub mod rooms;
 mod tables;
 mod text;
+mod tint;
 
 use hayro::hayro_interpret::InterpreterCache;
 use hayro::hayro_syntax::object::{Array, Stream};
@@ -28,6 +29,7 @@ pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
 pub use pdf::{Linework, Stroke};
 pub use render::Raster;
+pub use tint::{Colour, Tint, extend as extend_tints};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum OpenError {
@@ -80,6 +82,8 @@ pub struct Line {
     pub bounds: Rect,
     pub size: f32,
     pub bold: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tints: Vec<Tint>,
 }
 
 #[derive(Debug, Clone, Serialize)]

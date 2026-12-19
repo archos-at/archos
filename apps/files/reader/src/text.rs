@@ -1,5 +1,6 @@
 use crate::geometry::{Groups, Rect, Turned};
 use crate::pdf::Glyph;
+use crate::tint::{self, Tint};
 use crate::{Line, TextBlock};
 use std::collections::BTreeMap;
 
@@ -34,6 +35,7 @@ pub(crate) struct Fragment {
     pub(crate) size: f32,
     pub(crate) bold: bool,
     pub(crate) bounds: Rect,
+    pub(crate) tints: Vec<Tint>,
 }
 
 impl Fragment {
@@ -163,11 +165,24 @@ struct Piece {
     sizes: BTreeMap<i32, u32>,
     last: Option<(String, f32)>,
     line: f32,
+    tints: Vec<Tint>,
 }
 
 impl Piece {
     fn start(u: f32) -> Self {
-        Self { text: String::new(), u0: u, end: u, v_sum: 0.0, count: 0.0, tallest: 0.0, bold: 0.0, sizes: BTreeMap::new(), last: None, line: 0.0 }
+        Self {
+            text: String::new(),
+            u0: u,
+            end: u,
+            v_sum: 0.0,
+            count: 0.0,
+            tallest: 0.0,
+            bold: 0.0,
+            sizes: BTreeMap::new(),
+            last: None,
+            line: 0.0,
+            tints: Vec::new(),
+        }
     }
 
     fn ends_a_number(&self) -> bool {
@@ -186,6 +201,7 @@ impl Piece {
     fn finish(mut self, turn: i16, out: &mut Vec<Fragment>) {
         let kept = self.text.trim_end().len();
         self.text.truncate(kept);
+        tint::cut_to(&mut self.tints, kept);
         if self.text.is_empty() || self.count == 0.0 {
             return;
         }
@@ -203,6 +219,7 @@ impl Piece {
             size,
             bold: self.bold / self.count >= BOLD_SHARE,
             bounds: Rect::around(corners.map(|(u, v)| turned.page(u, v))),
+            tints: self.tints,
         });
     }
 }
@@ -246,14 +263,17 @@ fn pieces(turn: i16, row: Vec<Local>, into: Cut, out: &mut Vec<Fragment>) {
             continue;
         }
         let open = piece.get_or_insert_with(|| Piece::start(u));
+        let from = open.text.len();
         if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten() {
             open.text.push(raised);
+            tint::extend(&mut open.tints, &open.text, from..open.text.len(), glyph.colour);
             open.end = open.end.max(u + glyph.advance);
             open.last = Some((glyph.text, u));
             continue;
         }
         open.line = v;
         open.text.push_str(&glyph.text);
+        tint::extend(&mut open.tints, &open.text, from..open.text.len(), glyph.colour);
         open.end = open.end.max(u + glyph.advance.max(glyph.size * 0.2));
         open.v_sum += v;
         open.count += 1.0;
@@ -279,15 +299,31 @@ pub(crate) fn lines_of(mut fragments: Vec<Fragment>) -> Vec<Line> {
     rows.into_iter()
         .map(|(_, mut row)| {
             row.sort_by(|a, b| a.u0.total_cmp(&b.u0));
-            let words: Vec<&str> = row.iter().map(|fragment| fragment.text.as_str()).collect();
+            let (text, tints) = joined(&row);
             Line {
-                text: words.join(" "),
+                text,
                 bounds: row.iter().fold(Rect::EMPTY, |all, one| all.union(one.bounds)),
                 size: row.iter().map(|fragment| fragment.size).fold(0.0, f32::max),
                 bold: row.iter().all(|fragment| fragment.bold),
+                tints,
             }
         })
         .collect()
+}
+
+fn joined(row: &[Fragment]) -> (String, Vec<Tint>) {
+    let (mut text, mut tints) = (String::new(), Vec::new());
+    for fragment in row {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        let at = text.len();
+        text.push_str(&fragment.text);
+        for one in &fragment.tints {
+            tint::extend(&mut tints, &text, at + one.start..at + one.end, Some(one.colour));
+        }
+    }
+    (text, tints)
 }
 
 pub(crate) fn blocks(mut fragments: Vec<Fragment>, labelled: bool) -> Vec<TextBlock> {
@@ -327,8 +363,16 @@ mod tests {
     use super::*;
 
     fn word(text: &str, x: f32, y: f32) -> Vec<Glyph> {
-        let letter =
-            |(letter, place): (char, u8)| Glyph { text: letter.to_string(), x: x + 5.0 * f32::from(place), y, advance: 5.0, size: 10.0, turn: 0, bold: false };
+        let letter = |(letter, place): (char, u8)| Glyph {
+            text: letter.to_string(),
+            x: x + 5.0 * f32::from(place),
+            y,
+            advance: 5.0,
+            size: 10.0,
+            turn: 0,
+            bold: false,
+            colour: None,
+        };
         text.chars().zip(0u8..).map(letter).collect()
     }
 
@@ -346,7 +390,7 @@ mod tests {
     }
 
     fn small(digit: &str, x: f32, y: f32) -> Vec<Glyph> {
-        vec![Glyph { text: digit.to_owned(), x, y, advance: 3.0, size: 6.0, turn: 0, bold: false }]
+        vec![Glyph { text: digit.to_owned(), x, y, advance: 3.0, size: 6.0, turn: 0, bold: false, colour: None }]
     }
 
     #[test]
@@ -379,9 +423,19 @@ mod tests {
 
     #[test]
     fn a_far_larger_glyph_leaves_the_lines_beside_it_apart() {
-        let mark = Glyph { text: "W".to_owned(), x: 300.0, y: 102.0, advance: 30.0, size: 40.0, turn: 0, bold: false };
+        let mark = Glyph { text: "W".to_owned(), x: 300.0, y: 102.0, advance: 30.0, size: 40.0, turn: 0, bold: false, colour: None };
         let glyphs = [word("name", 50.0, 100.0), vec![mark], word("0.08", 52.0, 108.0)].concat();
         assert_eq!(read(glyphs, false), [vec!["W"], vec!["name", "0.08"]]);
+    }
+
+    #[test]
+    fn a_coloured_run_keeps_its_place_in_the_line_across_the_words_it_spans() {
+        let blue = Some(crate::Colour([0, 0, 255]));
+        let painted = |glyphs: Vec<Glyph>| glyphs.into_iter().map(|glyph| Glyph { colour: blue, ..glyph }).collect::<Vec<_>>();
+        let glyphs = [word("Wert", 50.0, 100.0), painted(word("neu", 75.0, 100.0)), painted(word("ist", 95.0, 100.0)), word("gut", 115.0, 100.0)].concat();
+        let lines = blocks(fragments(glyphs), false).into_iter().flat_map(|block| block.lines).collect::<Vec<_>>();
+        let line = lines.first().map(|line| (line.text.as_str(), line.tints.iter().map(|tint| &line.text[tint.start..tint.end]).collect::<Vec<_>>()));
+        assert_eq!(line, Some(("Wert neu ist gut", vec!["neu ist"])));
     }
 
     #[test]

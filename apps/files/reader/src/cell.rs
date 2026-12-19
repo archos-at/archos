@@ -58,7 +58,7 @@ mod tests {
     use crate::geometry::Rect;
 
     fn line(text: &str, x0: f32) -> Line {
-        Line { text: text.to_owned(), bounds: Rect { x0, y0: 0.0, x1: x0 + 100.0, y1: 10.0 }, size: 10.0, bold: false }
+        Line { text: text.to_owned(), bounds: Rect { x0, y0: 0.0, x1: x0 + 100.0, y1: 10.0 }, size: 10.0, bold: false, tints: Vec::new() }
     }
 
     fn cell(lines: &[&str]) -> Cell {

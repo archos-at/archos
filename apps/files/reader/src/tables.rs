@@ -248,7 +248,7 @@ mod tests {
     use super::*;
 
     fn glyph(text: &str, x: f32, y: f32) -> Glyph {
-        Glyph { text: text.to_owned(), x, y, advance: 6.0, size: 10.0, turn: 0, bold: false }
+        Glyph { text: text.to_owned(), x, y, advance: 6.0, size: 10.0, turn: 0, bold: false, colour: None }
     }
 
     fn ruled(lines: &[f32], lo: f32, hi: f32) -> Vec<Edge> {

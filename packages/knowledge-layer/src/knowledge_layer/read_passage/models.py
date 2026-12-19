@@ -22,6 +22,7 @@ class ReadPassageInput(BaseModel):
     pages: str | int | None = None
     cursor: str | None = None
     shelf: str | None = None
+    changes: bool = False
     conclusion: str = ""
 
     @model_validator(mode="after")
