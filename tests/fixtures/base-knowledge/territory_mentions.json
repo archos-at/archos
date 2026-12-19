@@ -512,5 +512,47 @@
       "Wien"
     ],
     "place": "Wien"
+  },
+  {
+    "text": "Fluchtweglänge Kärnten & Co. GmbH?",
+    "named": [],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Fluchtweglänge Stmk. GmbH?",
+    "named": [],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Fluchtweglänge Kärnten\t&\tPartner\tGmbH?",
+    "named": [],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Fluchtweglänge anders als in der Stadt Wien?",
+    "named": [
+      "Wien"
+    ],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Fluchtweglänge anders als nach der Wiener Bauordnung?",
+    "named": [
+      "Wien"
+    ],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Fluchtweglänge anders als gemäß der Wiener Bauordnung?",
+    "named": [
+      "Wien"
+    ],
+    "asked": [],
+    "place": null
   }
 ]

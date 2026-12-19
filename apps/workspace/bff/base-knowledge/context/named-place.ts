@@ -130,7 +130,7 @@ function shortBeforeName(read: Read, end: number, known: ReadonlySet<string>): b
 function plainGap(read: Read, end: number, at: number): boolean {
   const plain = new Set<string>([...PLACE_WORDS.list_words, ...PLACE_WORDS.placing_words, ...PLACE_WORDS.article_words].map(folded))
   if (read.words.slice(end, at).some((word) => /\d/.test(word) || plain.has(word))) return false
-  return [...Array(at - end + 1).keys()].every((offset) => !read.folded.slice(read.spans[end + offset - 1]![1], read.spans[end + offset]![0]).replace(/[\s\-–—&()]/g, ''))
+  return [...Array(at - end + 1).keys()].every((offset) => !read.folded.slice(read.spans[end + offset - 1]![1], read.spans[end + offset]![0]).replace(/[\s\-–—&().]/g, ''))
 }
 
 function firm(read: Read, end: number): boolean {
@@ -163,7 +163,7 @@ function found(read: Read, territory: Territory): Mention[] {
 }
 
 function afterModifiers(read: Read, index: number): number {
-  const articles = new Set<string>(PLACE_WORDS.article_words.map(folded))
+  const articles = new Set<string>([...PLACE_WORDS.article_words, ...PLACE_WORDS.comparing_modifiers].map(folded))
   const placing = phrases(PLACE_WORDS.placing_words)
   let at = index
   let changed = true

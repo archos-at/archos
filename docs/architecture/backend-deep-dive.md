@@ -1721,9 +1721,10 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    (`Stmk.`, `Wr.`) or its adjective before a law (`Kärntner BTV`), wherever
    it stands (`Fluchtweglänge Kärnten`, `im Bundesland Kärnten`, `Graz
    (Steiermark)`), and is not compared: a Land after a comparing word
-   (`anders als in Wien`, also with an article such as `anders als die
-   Wiener Bauordnung`), and the Länder joined to it by a list word (`und`,
-   `oder`, `sowie`, `bzw`) in the same sentence, are mentioned, not asked, so
+   (`anders als in Wien`, also with articles or modifiers such as `anders
+   als die Wiener Bauordnung` or `anders als in der Stadt Wien`), and the
+   Länder joined to it by a list word (`und`, `oder`, `sowie`, `bzw`) in the
+   same sentence, are mentioned, not asked, so
    `Was gilt in Kärnten, anders als in Wien?` searches Kärnten. The binding editions rank first, the head says
    `Place: Steiermark, named in the question.`, and a hit of another edition
    is marked `not the edition that binds` there, with one line that what
@@ -1737,12 +1738,12 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    turn's context, its filing day included. A name inside another word or
    name (`Wiener Neustadt`, `Kärntner Straße`, `Südtirol`) or right before a
    company form (`Burgenland Bau GmbH`, `Tirol AG`: no number, comma or
-   placing word between; `&`, dashes and parentheses keep it a company name)
-   is no mention; `OG` and `KG` are a storey and a cadastral district, so
+   placing word between; `&`, periods, dashes, parentheses and whitespace
+   keep it a company name) is no mention; `OG` and `KG` are a storey and a cadastral district, so
    `Büro in Wien 3. OG` and `in Kärnten, KG Villach` ask the Land. The Land
    names and aliases come from the source's `lookup.territory`; the short
-   forms (`Wr.`), adjectives, law nouns and placing, article, comparing, list
-   and company words are language, shipped with the code in
+   forms (`Wr.`), adjectives, law nouns and placing, article, comparing,
+   comparing-modifier, list and company words are language, shipped with the code in
    `configs/places/place-words.json` (the BFF's copy is generated:
    `scripts/generate_place_words.py`), and an alias that is an adjective form
    is read as an adjective. Both readers match word lists, never a pattern

@@ -18,6 +18,7 @@ _WORD = re.compile(r"[^\W_]+")
 _SHORT_NOUN = 5
 _COMPANY_REACH = 3
 _SENTENCE_BREAK = re.compile(r"[.!?;:\n\r]")
+_COMPANY_GAP = re.compile(r"[\s\-–—&().]*")
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class PlaceWords:
     placing_words: tuple[str, ...] = ()
     article_words: tuple[str, ...] = ()
     comparing_words: tuple[str, ...] = ()
+    comparing_modifiers: tuple[str, ...] = ()
     company_words: tuple[str, ...] = ()
 
 
@@ -142,7 +144,7 @@ def _plain_gap(text: _Text, end: int, at: int, place: PlaceWords) -> bool:
     plain = {folded(word) for word in (*place.list_words, *place.placing_words, *place.article_words)}
     if any(not word.isalpha() or word in plain for word in text.words[end:at]):
         return False
-    return all(not text.folded[text.spans[i - 1][1] : text.spans[i][0]].strip(" -–—&()") for i in range(end, at + 1))
+    return all(_COMPANY_GAP.fullmatch(text.folded[text.spans[i - 1][1] : text.spans[i][0]]) for i in range(end, at + 1))
 
 
 def _firm(text: _Text, end: int, place: PlaceWords) -> bool:
@@ -180,7 +182,7 @@ def _found(text: _Text, territory: Territory, place: PlaceWords) -> list[Mention
 
 
 def _after_modifiers(words: Sequence[str], index: int, place: PlaceWords) -> int:
-    articles = {folded(word) for word in place.article_words}
+    articles = {folded(word) for word in (*place.article_words, *place.comparing_modifiers)}
     placing = _phrases(place.placing_words)
     at, changed = index, True
     while at > 0 and changed:

@@ -12,9 +12,9 @@ fixes:
     Asked about a pending application, or one filed on a day you name, such as
     "Bauansuchen anhängig seit 1.3.2026" or "im Herbst 24", ARCHOS answers
     with the edition in force then, the change after it and what happens to
-    pending procedures. A period across a change gets both editions, and a
-    date it did not take as the filing day is named with why and leaves
-    today's editions when no day is left.
+    pending procedures. A date it did not take as the filing day, such as an
+    impossible one or a year in "Baujahr 24", is named with why, and without
+    a day the editions are today's.
   - >
     Asked whether an OIB-Richtlinie binds in a Land with deviations, ARCHOS
     reads the ordinance's own provisos for the day asked where its data

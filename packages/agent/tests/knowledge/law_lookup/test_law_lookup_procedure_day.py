@@ -112,6 +112,29 @@ _NOW = date(2026, 12, 19)
         ("Bauansuchen vom 3/26.", ProcedureDay("2026-03-01", "3/26", "2026-03-31")),
         ("Bauansuchen im Winter 25/26 eingereicht.", ProcedureDay("2025-12-01", "Winter 25/26", "2026-02-28")),
         ("Bauansuchen im Jahr 24 eingereicht.", ProcedureDay("2024-01-01", "Jahr 24", "2024-12-31")),
+        (
+            "Bauansuchen Baujahr 24, eingereicht am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Ein Bauansuchen ist seit 1.3.2026 wirksam anhängig.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Das Bauansuchen gilt seit 1.3.2026 als eingereicht.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen zwecks Erlangung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf Erteilung der erforderlichen Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Antrag auf positive Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Baubewilligungsantrag vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Baubewilligungsansuchen vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -175,6 +198,13 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
         ("Bauansuchen im Nov. eingereicht.", (Unread("im Nov.", NO_YEAR),)),
         ("Bauansuchen vor 2025 eingereicht.", (Unread("vor 2025", NO_DAY),)),
         ("Bauansuchen nach 2025 eingereicht.", (Unread("nach 2025", NO_DAY),)),
+        ("Bauansuchen vor dem Jahr 24 eingereicht.", (Unread("vor dem Jahr 24", NO_DAY),)),
+        ("Bauansuchen vor dem Jahr 2024 eingereicht.", (Unread("vor dem Jahr 2024", NO_DAY),)),
+        ("Bauansuchen nach OIB-RL 2.1, welche Ausgabe?", ()),
+        ("Bauansuchen um 10.30 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen am 10.11 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen nach Punkt 3.1.2 vom 1.3.2026.", ()),
+        ("Bauansuchen nach Abs. 4.2 vom 1.3.2026.", ()),
     ],
 )
 def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, unread):
@@ -185,6 +215,13 @@ def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, 
 
 def test_a_question_without_a_procedure_reads_no_day_and_names_no_date():
     assert read_procedure("Welche Ausgabe gilt im November 2024 in Kärnten?", _NOW) is None
+
+
+def test_a_construction_year_is_no_filing_date():
+    reading = read_procedure("Bauansuchen Baujahr 24", _NOW)
+    assert reading is not None
+    assert reading.day is None
+    assert reading.unread == ()
 
 
 def test_a_pending_procedure_or_a_transitional_rule_asks_for_the_changes():

@@ -45,29 +45,37 @@ _DAYS = re.compile(
     rf"|(?:(?P<nd>\d{{1,2}})\.?\s*|(?P<mpart>{_PART})\s+)?(?P<month>{_MONTH})\s*(?P<ny>\d{{4}}|\d{{2}})"
     rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}}|\d{{2}})"
     rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})(?:/(?:\d{{2}}|\d{{4}}))?"
-    rf"|(?:jahre?)\s+(?P<jy>\d{{2}})"
+    rf"|\b(?:jahr|jahre)\s+(?P<jy>\d{{2}})"
     rf"|(?P<mm>\d{{1,2}})/(?P<my>\d{{4}}|\d{{2}})"
     rf"|(?P<year>(?:19|20)\d{{2}}))(?![\d/])"
 )
+_DAY_MONTH = r"(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])"
 _NO_YEAR = re.compile(
-    rf"(?<![\w.])(?:\d{{1,2}}\.?\s*{_MONTH}|\d{{1,2}}\.\s?\d{{1,2}}\.?|"
+    rf"(?<![\w./])(?:(?P<numeric>{_DAY_MONTH}\.?)|"
+    rf"(?P<named>(?:0?[1-9]|[12]\d|3[01])\.?\s*{_MONTH})|"
     rf"(?:im|vom|seit|ab|bis|anfang|mitte|ende|since|until)\s+{_MONTH})"
-    r"(?![a-zäöü])(?!\s*\d)"
+    r"(?![a-zäöü])(?![\d.])(?!\s*\d)"
 )
+_PRE_DATE = re.compile(
+    r"\b(?:am|an|im|in|vom|von|zum|zur|seit|ab|bis|vor|nach|aus|für|fuer|per|on|by|since|until|after|before|"
+    r"from|of|eingereicht\w*|einreich\w*|eingebracht\w*|gestellt|beantragt|filed|submitted|lodged|"
+    r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)(?:\s+(?:dem|der|den|die|das|the))?\s*$"
+)
+_TIME_AFTER = re.compile(r"^\s*uhr\b")
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
 _YEAR_BEFORE = re.compile(r"\b(?:aus|vom|von|am|im|in|jahre?|from|of|on|year|seit|since|ab|bis|until|by)\s*$")
 _FILING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|bauansuchen\w*|bauantr\w*|antr(?:a|ä)g\w*"
-    r"|ansuchen\w*|baubewilligungsverfahren\w*|filed|submitted|lodged|pending|application\w*)"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|\w*antr(?:a|ä)g\w*"
+    r"|baubewilligungsverfahren\w*|filed|submitted|lodged|pending|application\w*)"
 )
 _EVENT = re.compile(
     r"\b(?:bescheid\w*|kundmachung\w*|kundgemacht\w*|verhandlung\w*|verhandelt\w*|baubeginn\w*|fertigstellung\w*"
-    r"|fertiggestellt\w*|inkrafttreten\w*|bewilligt\w*|baubewilligung(?!sverfahren)\w*|genehmigt\w*|zugestellt\w*"
-    r"|decision\w*|decided|hearing\w*|published|completion|completed)"
+    r"|fertiggestellt\w*|inkrafttreten\w*|bewilligt\w*|baubewilligung(?!s(?:verfahren|antr(?:a|ä)g|ansuchen))\w*"
+    r"|genehmigt\w*|zugestellt\w*|decision\w*|decided|hearing\w*|published|completion|completed)"
 )
 _PENDING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|bauansuchen\w*|bauantr\w*"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|\w*antr(?:a|ä)g\w*"
     r"|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
 )
 _TRANSITION = re.compile(r"\b(?:(?:ü|ue)bergang\w*|transitional|transition)\b")
@@ -85,9 +93,11 @@ _SHIFTS = (
     (re.compile(r"\b(?:(?:bis|spätestens)(?:\s+(?:zum|am|spätestens))?|until|by|no\s+later\s+than)\s*$"), 0, ""),
 )
 _EFFECT = re.compile(r"\b(?:gelt\w*|gilt|gelten|galt|wirksam|in\s+kraft|effective|valid|applies|apply)\b")
-_CONNECTORS = re.compile(
-    r"^\s*(?:(?:auf|um|zur|zu|für|fuer|die|der|das|den|dem|eine|einer|einen|einem|eines|von|[a-zäöüß]+ung)\s*)+$"
+_PENDING_VERB = re.compile(
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|filed|submitted|lodged|pending)\b"
 )
+_CONNECTORS = re.compile(r"^\s*(?:[a-zäöüß]+(?:[\s-]+[a-zäöüß]+)*)?\s*$")
+_OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
 _CLAUSE_END = re.compile(rf"[;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
 _SEGMENT_END = re.compile(rf"[,;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
@@ -197,7 +207,7 @@ def _shifted(text: str, match: re.Match[str], first: date, last: date) -> _Candi
 
 
 def _silent(match: re.Match[str], before: str) -> bool:
-    return (match["year"] or match["mm"]) is not None and _YEAR_BEFORE.search(before) is None
+    return (match["year"] or match["mm"] or match["jy"]) is not None and _YEAR_BEFORE.search(before) is None
 
 
 def _segment_of(text: str, at: int) -> tuple[int, int]:
@@ -217,9 +227,12 @@ def _took_effect(text: str, match: re.Match[str]) -> bool:
         return False
     start, end = _segment_of(text, match.start())
     local = text[start:end]
-    if _EFFECT.search(local):
+    if _FILING.search(local) is None:
         return True
-    return _FILING.search(local) is None
+    effect = _EFFECT.search(local)
+    if effect is None:
+        return False
+    return _PENDING_VERB.search(local) is None
 
 
 def _shift_of(before: str) -> re.Match[str] | None:
@@ -230,6 +243,9 @@ def _shift_of(before: str) -> re.Match[str] | None:
 
 
 def _silent_dates(match: re.Match[str], before: str, said: str) -> tuple[Unread, ...] | None:
+    open_shift = _OPEN_SHIFT.search(before)
+    if open_shift is not None and (match["year"] or match["jy"]):
+        return (Unread(said[open_shift.start() : match.end()], NO_DAY, open_shift.start()),)
     if not _silent(match, before):
         return None
     shift = _shift_of(before)
@@ -266,6 +282,12 @@ def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
         yield _shifted(text, match, *span)
 
 
+def _yearless_date(text: str, hit: re.Match[str]) -> bool:
+    if hit.group("numeric") is None:
+        return True
+    return _PRE_DATE.search(text[: hit.start()]) is not None and _TIME_AFTER.match(text[hit.end() :]) is None
+
+
 def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> list[Unread]:
     taken = [
         (item.start, item.end) if isinstance(item, _Candidate) else (item.at, item.at + len(item.said))
@@ -274,7 +296,8 @@ def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> lis
     return [
         Unread(said[hit.start() : hit.end()], NO_YEAR, hit.start())
         for hit in _NO_YEAR.finditer(text)
-        if not any(start <= hit.start() < end or hit.start() <= start < hit.end() for start, end in taken)
+        if _yearless_date(text, hit)
+        and not any(start <= hit.start() < end or hit.start() <= start < hit.end() for start, end in taken)
     ]
 
 
