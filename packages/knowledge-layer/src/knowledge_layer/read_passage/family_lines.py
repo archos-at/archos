@@ -14,6 +14,7 @@ from agent.common.edition_notes import edition_fact
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 
+from .marked_clauses import MarkedClauses
 from .outline import OutlineEntry
 from .outline import _outline_lines
 from .outline import contents_note
@@ -60,6 +61,10 @@ class Companion:
 def _year(*texts: str) -> int:
     found = _YEAR_RE.findall(" ".join(texts))
     return int(found[0]) if found else 0
+
+
+def edition_year(member: FamilyMember) -> int:
+    return _year(member.title, member.file_name)
 
 
 def _number_key(number: str) -> tuple[int, ...]:
@@ -167,14 +172,14 @@ def _edition_of(member: FamilyMember) -> str:
     return one_line(member.title.rpartition(", ")[2]) if ", " in member.title else "this edition"
 
 
-def _heading_changes(member: FamilyMember, other: FamilyMember) -> list[str]:
+def _heading_changes(member: FamilyMember, other: FamilyMember, marked: bool) -> list[str]:
     top = outline_changes(member.entries, other.entries)
     if top.none:
         return [_alike(member, other)]
     new, gone = top.new, top.gone
     first = (new or gone)[0].title if new or gone else ""
     shared = _shared_words([entry.title for entry in (*new, *gone)])
-    changes = [f"New in {_edition_of(member)}: {_titled(new, first, shared)}"] if new else []
+    changes = [f"New in {_edition_of(member)}: {_titled(new, first, shared)}"] if new and not marked else []
     if gone:
         verb = "is" if len(gone) == 1 else "are"
         changes.append(f"{_edition_of(other)}'s {_titled(gone, first, shared)} {verb} gone or renamed")
@@ -215,9 +220,10 @@ def _sub_named(entries: Sequence[OutlineEntry]) -> str:
     return _listed(items)
 
 
-def _sub_lines(member: FamilyMember, other: FamilyMember) -> list[str]:
+def _sub_lines(member: FamilyMember, other: FamilyMember, marked: bool) -> list[str]:
     sub = _sub_changes(member, other)
-    lines = [f"Among the sub-Punkte, new in {_edition_of(member)}: {_sub_named(sub.new)}"] if sub.new else []
+    new = sub.new and not marked
+    lines = [f"Among the sub-Punkte, new in {_edition_of(member)}: {_sub_named(sub.new)}"] if new else []
     if sub.gone:
         verb = "is" if len(sub.gone) == 1 else "are"
         lines.append(f"{_edition_of(other)}'s {_sub_named(sub.gone)} {verb} gone or renamed")
@@ -239,12 +245,42 @@ def _zero_line(member: FamilyMember, other: FamilyMember) -> str | None:
     return f"Punkt 0 in other words, its text there: {call}"
 
 
-def _difference(member: FamilyMember, other: FamilyMember, stated: dict[str, str]) -> str:
-    changes = [*_heading_changes(member, other), *_sub_lines(member, other)]
+def _marked_title(clause: str, titles: dict[str, str], within: dict[str, int]) -> str:
+    title = f"{clause} {named(_cut(titles[clause]))}" if clause in titles else clause
+    count = within.get(clause, 0)
+    if not count:
+        return title
+    return f"{title} with {count} sub-Punkte" if count > 1 else f"{title} with 1 sub-Punkt"
+
+
+def _marks_line(member: FamilyMember, marks: MarkedClauses) -> str:
+    titles = {entry.clause_id: entry.title for entry in (*member.entries, *member.subentries) if entry.headed}
+    within = dict(marks.within_new)
+    parts = [f"new {_marks_named([_marked_title(c, titles, within) for c in marks.new])}"] if marks.new else []
+    parts += [f"changed in content {_marks_named(list(marks.changed))}"] if marks.changed else []
+    parts += [f"only editorially {len(marks.editorial)} more"] if marks.editorial else []
+    verb = "is" if marks.unread == 1 else "are"
+    parts += [f"{marks.unread} of its passages {verb} not read for marks"] if marks.unread else []
+    call = door_call(PASSAGE_READ, document=marks.document, changes=True)
+    reach = "at every depth" if marks.complete else f"in the first {marks.read} of its passages, as far as was read"
+    head = f"Its change list {named(marks.title)} marks against {marks.against}, {reach}"
+    return f"{head}: {'; '.join(parts)}. Every marked change: {call}"
+
+
+def _marks_named(items: Sequence[str]) -> str:
+    return f"Punkt {items[0]}" if len(items) == 1 else f"Punkte {_listed(items)}"
+
+
+def _difference(member: FamilyMember, other: FamilyMember, stated: dict[str, str], marks: MarkedClauses | None) -> str:
+    marks = marks if marks is not None and marks.compares(other.title) else None
+    full = marks is not None and marks.complete
+    changes = [*_heading_changes(member, other, full), *_sub_lines(member, other, full)]
     if zero := _zero_line(member, other):
         changes.append(zero)
     if member.page_count and other.page_count:
         changes.append(f"{member.page_count} pages against {other.page_count}")
+    if marks is not None:
+        changes.append(_marks_line(member, marks))
     fact = edition_fact(other.title, other.file_name)
     said = SAME_PLACES.format(edition=named(stated[fact])) if fact and fact in stated else fact
     stated.setdefault(fact, other.title)
@@ -293,6 +329,7 @@ def family_trailer(
     others: Sequence[FamilyMember],
     companions: Sequence[Companion],
     parts: Sequence[str],
+    marked: dict[str, MarkedClauses] | None = None,
 ) -> str:
     lines: list[str] = []
     stated: dict[str, str] = {}
@@ -300,7 +337,11 @@ def family_trailer(
         lines += [
             _contents_head(member),
             *_outline_lines(member.entries, _MAX_MEMBER_OUTLINE_LINES, excerpts=False),
-            *(_difference(member, other, stated) for other in others if other.number == member.number),
+            *(
+                _difference(member, other, stated, (marked or {}).get(member.number))
+                for other in others
+                if other.number == member.number
+            ),
             "",
         ]
     first = next((member for member in shown if member.entries), None)

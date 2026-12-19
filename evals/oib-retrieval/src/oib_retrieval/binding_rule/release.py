@@ -38,6 +38,7 @@ class LawText:
     file_name: str
     edition: str
     doc_class: str
+    display_title: str | None = None
 
 
 def _edition_id(key: str) -> str:
@@ -55,7 +56,12 @@ def _bundle() -> tuple[dict[str, Any], dict[str, Any]]:
 def law_texts() -> list[LawText]:
     entry, release = _bundle()
     return [
-        LawText(record["corpusFile"], record["editionKey"], entry["texts"][record["corpusFile"]]["docClass"])
+        LawText(
+            record["corpusFile"],
+            record["editionKey"],
+            entry["texts"][record["corpusFile"]]["docClass"],
+            entry["texts"][record["corpusFile"]].get("displayTitle"),
+        )
         for record in release["records"]
         if record["type"] == "manifestation" and record["corpusFile"] in entry["texts"]
     ]

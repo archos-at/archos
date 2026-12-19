@@ -21,6 +21,7 @@ RERANK_TIMEOUT_SECONDS = 60.0
 class Ranking:
     pool: list[str] = field(default_factory=list)
     answer: list[str] = field(default_factory=list)
+    answer_ids: list[str] = field(default_factory=list)
 
 
 class _Watched:
@@ -77,6 +78,7 @@ async def _ask(search: Any, question: Question, on: date) -> Ranking:
 
     def listed(chunks: Sequence[Any]) -> None:
         watched.ranking.answer = [watched.keys[chunk.chunk_id] for chunk in chunks]
+        watched.ranking.answer_ids = [chunk.chunk_id for chunk in chunks]
         record(chunks)
 
     outcome.record_chunks = listed

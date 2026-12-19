@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from knowledge_layer.search import binding_editions_first
 from knowledge_layer.search import each_part_kept
+from knowledge_layer.search import named_editions
 from knowledge_layer.search import parts_out_of_scope
 from knowledge_layer.search import site_editions
 
@@ -231,3 +232,75 @@ def test_a_question_asking_for_the_notes_keeps_them_first():
 
 def test_notes_on_a_part_the_question_names_keep_their_place():
     assert _with_notes("Fluchtweglänge OIB-RL 2.3")[:3] == ["rule 5.1.1", "note on 5.1.1", "note on the high building"]
+
+
+VIENNA = (
+    EditionUse(
+        "work:rl2", RULE_NEW, "binding", "territory", designation="OIB-Richtlinie 2", edition_label="Ausgabe Mai 2023"
+    ),
+    EditionUse(
+        "work:rl2-notes",
+        NOTES_NEW,
+        "interpretation",
+        "none",
+        designation="OIB-Richtlinie 2 - Erläuterungen",
+        edition_label="Ausgabe Mai 2023",
+    ),
+    EditionUse(
+        "work:rl2-notes",
+        NOTES_OLD,
+        "information",
+        "none",
+        designation="OIB-Richtlinie 2 - Erläuterungen",
+        edition_label="Ausgabe April 2019",
+    ),
+    EditionUse(
+        "work:rl1-notes",
+        "edition:rl1-notes-2019",
+        "information",
+        "none",
+        designation="OIB-Richtlinie 1 - Erläuterungen",
+        edition_label="Ausgabe April 2019",
+    ),
+)
+NAMED_RANKED = [
+    _hit("notes 5.1.1 of 2023", NOTES_NEW),
+    _hit("rule 5 of 2023", RULE_NEW),
+    _hit("notes of RL 1, 2019", "edition:rl1-notes-2019"),
+    _hit("notes 5.1.1 of 2019", NOTES_OLD),
+]
+NAMED_QUESTION = "OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019 Fluchtweg"
+
+
+def test_a_named_edition_of_a_named_work_goes_first():
+    _site(*VIENNA)
+    assert named_editions(NAMED_QUESTION) == [NOTES_OLD]
+    assert [hit.name for hit in binding_editions_first(NAMED_RANKED, NAMED_QUESTION)][:2] == [
+        "notes 5.1.1 of 2019",
+        "notes 5.1.1 of 2023",
+    ]
+
+
+def test_a_year_alone_or_a_change_question_names_no_edition():
+    _site(*VIENNA)
+    assert named_editions("Fluchtweg 2019") == []
+    assert named_editions("Was hat sich in OIB-Richtlinie 2 gegenüber 2019 geändert?") == []
+    assert [hit.name for hit in binding_editions_first(NAMED_RANKED, "Fluchtweg OIB-Richtlinie 2")][0] == (
+        "notes 5.1.1 of 2023"
+    )
+
+
+def test_a_measurement_and_a_year_name_no_work_and_so_no_edition():
+    _site(*VIENNA)
+    assert named_editions("Fluchtweg 2 m im Jahr 2019") == []
+    assert named_editions("OIB-RL 2.1 Ausgabe 2019") == []
+    assert [hit.name for hit in binding_editions_first(NAMED_RANKED, "Fluchtweg 2 m im Jahr 2019")][0] == (
+        "notes 5.1.1 of 2023"
+    )
+
+
+def test_a_work_without_a_number_is_named_by_its_title():
+    terms = EditionUse("work:terms", TERMS, "information", "none", title="Begriffsbestimmungen", edition_label="2023")
+    _site(*VIENNA, terms)
+    assert named_editions("Begriffsbestimmungen Ausgabe 2023 Aufenthaltsraum") == [TERMS]
+    assert named_editions("Aufenthaltsraum 2023") == []

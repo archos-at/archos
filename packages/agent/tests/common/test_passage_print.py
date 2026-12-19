@@ -151,6 +151,15 @@ class TestADocumentIsStatedOnce:
         assert text.count("x" * 300) == 1
         assert "\nLegal status: as at [1]\n" in text
 
+    def test_a_long_binding_status_is_printed_once_and_then_only_referred_to(self):
+        status = "binding in Wien through WBTV since 2024-02-23; also binding in " + ", ".join(
+            f"Land {number} through Verordnung {number} since 2025-0{number}-01" for number in range(1, 7)
+        )
+        texts = [_hit(None, display_title=f"OIB-Richtlinie {part}", status_note=status) for part in ("2", "2.1", "2.2")]
+        text = _text(*texts)
+        assert text.count(status) == 1
+        assert text.count("\nstatus as at [1]\n") == 2
+
     def test_an_office_file_states_its_path_kind_version_and_project(self):
         project = SourceProject(id="p1", name="Haus A", status="active")
         version = SourceVersion(id="v-9", number=2)

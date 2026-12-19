@@ -185,7 +185,8 @@ no ranked tail and no folders. The trailer (`read_passage.family_lines`) gives e
 part's contents to the last Punkt, one `Other edition:` line per other edition
 (the Punkte it adds, drops or renumbers by title, then the sub-Punkte under the Punkte
 both keep, new, gone, renamed or renumbered, Punkt 0 in the words that differ or else the
-call that reads it, the page count against the shown one, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
+call that reads it, the page count against the shown one, what its change list marks new
+and changed at every depth when it has one read for marks, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
 under `Read with it`, each by id and title. One dotted number ("OIB 2.2") narrows it to
 that part (`family_query_part`), with its own companions, the family's Leitfaden only
 when that part's Punkt 0 names one, and a call for the other parts. Every place a note calls an edition binding names its law

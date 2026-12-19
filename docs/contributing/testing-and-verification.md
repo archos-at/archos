@@ -732,8 +732,10 @@ scopes of `configs/knowledge-packs/at-scopes.json` run on each question's
 building, and scores whether the clause that binds there comes back: hit@3,
 hit@6 and MRR per kind of question (rules, named special parts, definitions,
 Erläuterungen, other editions, project documents), whether a question about
-what changed between editions gets the OIB change document first, and how often
-a change document ranks above any other answer. Run it
+what changed between editions gets the OIB change document first, how many of
+its first six hits are passages the change list marks as changed and how many
+are unchanged ones, how often a change document ranks above any other answer,
+and how often a question naming one OIB-Richtlinie gets another's passages. Run it
 before and after a change to query building, fusion, reranking or the order
 after the rerank, and quote both tables in the PR. It needs the released texts
 as the file service cuts them, a Qdrant 1.19 server and `OPENROUTER_API_KEY`;

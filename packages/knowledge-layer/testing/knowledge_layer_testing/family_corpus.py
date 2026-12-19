@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -42,6 +43,19 @@ def clause_chunk(file_name: str, clause: str, depth: int, title: str, page: int,
     )
 
 
+def marked_chunk(file_name: str, clause: str, page: int, marked: str, against: str = "Ausgabe April 2019") -> Chunk:
+    content, marks = "", []
+    for piece in re.split(r"(\[[+~].*?[+~]\])", marked, flags=re.DOTALL):
+        if piece[:2] in ("[+", "[~"):
+            kind = "content" if piece[1] == "+" else "editorial"
+            marks.append({"start": len(content), "end": len(content) + len(piece) - 4, "kind": kind})
+            piece = piece[2:-2]
+        content += piece
+    chunk = clause_chunk(file_name, clause, clause.count(".") + 1, "", page, content=content)
+    chunk.metadata.update(change_marks=marks, changes_against=against, doc_class="oib_amendment")
+    return chunk
+
+
 def outline_of(number: str, file_name: str) -> list[Chunk]:
     return [
         clause_chunk(file_name, "0", 1, "Vorbemerkungen", 2, content=f"Teil {number} gilt für …"),
@@ -65,12 +79,25 @@ def outline_file(filters) -> str | None:
     return names[0] if names and depths else None
 
 
+def selected_file(filters: Any) -> str | None:
+    if isinstance(filters, dict):
+        named = filters.get("file_name")
+        if isinstance(named, dict) and "$eq" in named:
+            return named["$eq"]
+        found = (selected_file(value) for value in filters.values() if isinstance(value, (dict, list)))
+        return next((name for name in found if name), None)
+    if isinstance(filters, list):
+        return next((name for name in map(selected_file, filters) if name), None)
+    return None
+
+
 class FamilyStore:
     backend_name = "fake"
     embed_model_name = "fake-embedder"
 
     def __init__(self, outlines: dict[str, list[Chunk]], ranked: list[Chunk]):
         self.outlines = outlines
+        self.documents: dict[str, list[Chunk]] = {}
         self.ranked = ranked
         self.calls: list[dict] = []
         self.search_error: str | None = None
@@ -81,6 +108,7 @@ class FamilyStore:
         if self.search_error and not file_name:
             raise RuntimeError(self.search_error)
         chunks = self.outlines.get(file_name, []) if file_name else self.ranked
+        chunks = self.documents.get(selected_file(filters), chunks)
         return RetrievalResult(
             chunks=[chunk.model_copy(deep=True) for chunk in chunks],
             query=query,

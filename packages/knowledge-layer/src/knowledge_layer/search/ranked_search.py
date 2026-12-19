@@ -13,6 +13,7 @@ from knowledge_layer.search import superseded as revisions
 
 from .binding_edition import binding_editions_first
 from .binding_edition import each_part_kept
+from .binding_edition import named_editions
 from .binding_edition import parts_out_of_scope
 from .binding_edition import site_editions
 from .chunk_noise import drawings_after_text
@@ -26,10 +27,14 @@ from .edition_changes import asks_for_changes
 from .edition_changes import change_documents_of
 from .edition_changes import changes_first
 from .edition_changes import changes_lead
+from .edition_changes import marked_passages
 from .edition_changes import only_change_documents
 from .edition_changes import reads_changes
 from .edition_changes import stored_change_classes
+from .edition_changes import without_unchanged
 from .focus import turn_focus
+from .guideline_scope import other_guidelines
+from .guideline_scope import other_guidelines_notice
 from .page_furniture import page_furniture
 
 logger = logging.getLogger(__name__)
@@ -68,6 +73,7 @@ class RankedSearch:
         self.requery_queries: list[str] = []
         self.requery_fired = False
         self.noise_left_out: frozenset[str] = frozenset()
+        self.guidelines_left_out: frozenset[str] = frozenset()
         self.dropped_by_cap = 0
         self.dropped_by_floor = 0
         self.dropped_by_family = 0
@@ -227,7 +233,10 @@ class RankedSearch:
         _tag_with_collection(result, entry)
         if coll == self.base_collection:
             if search_query is None:
-                self.part_chunks = await self._parts_out_of_scope(entry, coll_filters)
+                parts, marked = await asyncio.gather(
+                    self._parts_out_of_scope(entry, coll_filters), self._marked_changes(entry, coll_filters)
+                )
+                self.part_chunks = [*parts, *marked]
             return [result, *await self._base_channels(entry, search_query, coll_filters)]
         named = await self._named_file(entry)
         return [result] if named is None else [result, named]
@@ -240,13 +249,14 @@ class RankedSearch:
         )
 
     async def _base_narrowings(self, collection: str) -> list[dict]:
-        editions = site_editions(self.query)
+        editions, asked = site_editions(self.query), named_editions(self.query)
         changed = asks_for_changes(self.query)
         named = await self._named_changes(collection) if changed else []
         return [
             clause
             for clause in (
                 {"knowledge_edition_id": {"$in": editions}} if editions else None,
+                {"knowledge_edition_id": {"$in": asked}} if asked else None,
                 {"doc_class": {"$in": stored_change_classes()}} if changed else None,
                 {"file_name": {"$in": named}} if named else None,
                 {"file_name": {"$eq": self.args.file_name}} if only_change_documents([self.args.file_name]) else None,
@@ -282,6 +292,14 @@ class RankedSearch:
         result = self._without_hidden(entry.collection, result)
         _tag_with_collection(result, entry)
         return result
+
+    async def _marked_changes(self, entry, filters: dict | None) -> list:
+        if not asks_for_changes(self.query):
+            return []
+        names = await self._named_changes(entry.collection)
+        found = await marked_passages(self.engine.retriever, entry.collection, filters, names)
+        _tag_chunks(found, entry)
+        return found
 
     async def _parts_out_of_scope(self, entry, filters: dict | None) -> list:
         editions = parts_out_of_scope(self.query)
@@ -329,7 +347,10 @@ class RankedSearch:
         merged = fusion.merge_results(
             channels, self.query, self.candidate_k, self.engine.retriever.backend_name, max_per_document=0
         )
-        merged = merged.model_copy(update={"chunks": _with_parts(merged.chunks, self.part_chunks)})
+        chunks = without_unchanged(_with_parts(merged.chunks, self.part_chunks), self.query)
+        chunks, left_out = other_guidelines(chunks, self.query)
+        self.guidelines_left_out |= left_out
+        merged = merged.model_copy(update={"chunks": chunks})
         args = self.args
         if args.doc_class or args.title_contains or args.file_name or args.folder:
             narrowed = hit_metadata.apply_agent_filters(
@@ -488,12 +509,15 @@ class RankedSearch:
         from agent.common.binding_table import binding_lead
         from knowledge_layer.search.requery import requery_notice
 
+        lead = binding_lead(self.query)
+        self.table_answers = bool(lead)
         notice = (
-            binding_lead(self.query)
+            lead
             + revisions.hidden_revisions_notice(self.hidden_revisions)
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)
+            + other_guidelines_notice(self.guidelines_left_out, self.query)
             + ("" if branch.overview is not None else changes_lead(merged.chunks, self.query))
         )
         if branch.failed and merged.chunks:
@@ -501,6 +525,7 @@ class RankedSearch:
         return notice
 
     async def _rendered(self, merged, branch, overview, coverage, groups_trailer: str) -> str:
+        from agent.common.passage_excerpts import places_only_unless_asked
         from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
         from agent.common.turn_status import lane_tool_scope
 
@@ -526,7 +551,7 @@ class RankedSearch:
         trailer = "\n\n".join(
             part for part in (overview.trailer if overview is not None else "", groups_trailer, folders) if part
         )
-        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
+        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(self.table_answers):
             formatted = await asyncio.to_thread(
                 search_results.format_results,
                 merged,
@@ -562,7 +587,11 @@ def _cross_lingual_query(query: str) -> str:
 
 
 def _tag_with_collection(result, entry) -> None:
-    for chunk in getattr(result, "chunks", []) or []:
+    _tag_chunks(getattr(result, "chunks", []) or [], entry)
+
+
+def _tag_chunks(chunks: list, entry) -> None:
+    for chunk in chunks:
         chunk.metadata.setdefault("collection", entry.collection)
         if entry.shelf is not None:
             chunk.metadata.setdefault("shelf", str(entry.shelf))
