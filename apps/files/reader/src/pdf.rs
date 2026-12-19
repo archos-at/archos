@@ -43,15 +43,15 @@ impl Glyph {
     }
 
     pub(crate) fn leads_into(&self, next: &Self) -> bool {
+        let word = |glyph: &Self| glyph.text.chars().any(char::is_alphanumeric);
+        word(self) && word(next) && self.touches(next)
+    }
+
+    pub(crate) fn touches(&self, next: &Self) -> bool {
         let turned = Turned::by(self.turn);
         let (u, v) = turned.local(self.x, self.y);
         let (next_u, next_v) = turned.local(next.x, next.y);
-        let word = |glyph: &Self| glyph.text.chars().any(char::is_alphanumeric);
-        word(self)
-            && word(next)
-            && self.turn == next.turn
-            && (next_u - u - self.advance).abs() < WORD_GAP * self.size
-            && (next_v - v).abs() < WORD_GAP * self.size
+        self.turn == next.turn && (next_u - u - self.advance).abs() < WORD_GAP * self.size && (next_v - v).abs() < WORD_GAP * self.size
     }
 }
 

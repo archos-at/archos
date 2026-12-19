@@ -69,22 +69,55 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
             flow.extend(held.into_iter().flatten());
             continue;
         }
-        let read: Vec<Vec<Tinted>> = held.iter().map(|glyphs| cell::written(text::lines_of(text::fragments(glyphs.clone())))).collect();
+        let parts: Vec<(Option<usize>, Option<usize>, Vec<Glyph>)> = grid
+            .cells
+            .iter()
+            .zip(&held)
+            .flat_map(|(cell, glyphs)| {
+                let row = grid.rows.iter().position(|top| *top == cell.y0);
+                parted(&grid, cell, glyphs.clone()).into_iter().map(move |(column, glyphs)| (row, column, glyphs))
+            })
+            .collect();
+        let read: Vec<Vec<cell::Placed>> = parts.iter().map(|(_, _, glyphs)| cell::written(text::lines_of(text::fragments(glyphs.clone())))).collect();
         if read.iter().any(|lines| lines.len() > MAX_CELL_LINES) {
             flow.extend(held.into_iter().flatten());
             continue;
         }
-        let mut rows: Vec<Vec<Option<Vec<Tinted>>>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
-        for (cell, lines) in grid.cells.iter().zip(read) {
-            let row = grid.rows.iter().position(|top| *top == cell.y0);
-            let column = grid.columns.iter().position(|edges| edges.contains(&cell.x0));
-            if let Some(slot) = row.zip(column).and_then(|(row, column)| rows.get_mut(row).and_then(|cells| cells.get_mut(column))) {
+        let mut rows: Vec<Vec<cell::Cell>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
+        for ((row, column, _), lines) in parts.iter().zip(read) {
+            if let Some(slot) = row.zip(*column).and_then(|(row, column)| rows.get_mut(row).and_then(|cells| cells.get_mut(column))) {
                 *slot = Some(lines);
             }
         }
         tables.push(table(grid.bounds, rows.into_iter().flat_map(cell::rows).collect()));
     }
     (tables, flow)
+}
+
+fn parted(grid: &Grid, cell: &Rect, glyphs: Vec<Glyph>) -> Vec<(Option<usize>, Vec<Glyph>)> {
+    let Some(first) = grid.columns.iter().position(|edges| edges.contains(&cell.x0)) else { return vec![(None, glyphs)] };
+    let starts: Vec<(usize, f32)> = grid
+        .columns
+        .iter()
+        .enumerate()
+        .skip(first + 1)
+        .map(|(at, edges)| (at, edges.iter().copied().fold(f32::MAX, f32::min)))
+        .take_while(|(_, x)| *x < cell.x1 - SNAP)
+        .collect();
+    let column_of = |glyph: &Glyph| starts.iter().rev().find(|(_, x)| glyph.middle().0 >= *x).map_or(first, |(at, _)| *at);
+    let crosses = glyphs.iter().zip(glyphs.iter().skip(1)).any(|(one, next)| one.touches(next) && column_of(one) != column_of(next));
+    let whole_row = first == 0 && starts.len() + 1 == grid.columns.len();
+    if !whole_row || crosses {
+        return vec![(Some(first), glyphs)];
+    }
+    let mut parts: BTreeMap<usize, Vec<Glyph>> = BTreeMap::new();
+    for glyph in &glyphs {
+        parts.entry(column_of(glyph)).or_default().push(glyph.clone());
+    }
+    if parts.len() < 2 {
+        return vec![(Some(first), glyphs)];
+    }
+    parts.into_iter().map(|(at, glyphs)| (Some(at), glyphs)).collect()
 }
 
 fn table(bounds: Rect, cells: Vec<Vec<Option<Tinted>>>) -> Table {
@@ -337,6 +370,22 @@ mod tests {
         let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &pieces);
         let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
         assert_eq!(read, [row(&["h", "i", "j"]), row(&["a\nd\ne", "b\nf", "c\ng"])]);
+    }
+
+    #[test]
+    fn a_row_drawn_without_its_column_rules_parts_its_values_by_the_columns_above() {
+        let across = ruled(&[0.0, 20.0, 60.0], 0.0, 300.0);
+        let down = [ruled(&[0.0, 300.0], 0.0, 60.0), ruled(&[100.0, 200.0], 0.0, 20.0)].concat();
+        let lines = [("h", 10.0, 10.0), ("i", 150.0, 10.0), ("j", 250.0, 10.0), ("a", 10.0, 30.0), ("1", 150.0, 30.0), ("2", 250.0, 30.0)];
+        let values = [("b", 10.0, 50.0), ("3", 150.0, 50.0), ("4", 250.0, 50.0)];
+        let glyphs: Vec<Glyph> = lines.iter().chain(&values).map(|(text, x, y)| glyph(text, *x, *y)).collect();
+        let (tables, _) = split(glyphs, &across, &down);
+        let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
+        assert_eq!(read, [row(&["h", "i", "j"]), row(&["a\nb", "1\n3", "2\n4"])]);
+        let sentence = [("h", 10.0, 10.0), ("i", 150.0, 10.0), ("j", 250.0, 10.0), ("w", 95.0, 30.0), ("o", 101.0, 30.0), ("x", 150.0, 50.0)];
+        let (tables, _) = split(sentence.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &down);
+        let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
+        assert_eq!(read, [row(&["h", "i", "j"]), vec![Some("wo\nx".to_owned()), None, None]]);
     }
 
     #[test]
