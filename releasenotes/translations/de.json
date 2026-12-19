@@ -932,6 +932,10 @@
     "de": "Eine Richtlinie, die nur für bestimmte Gebäude wie Garagen oder Hochhäuser gilt, kann das jetzt angeben und wird dann sowohl in der Einrichtung als auch im Chat nur für die Gebäude angezeigt, für die sie gilt. Fehlt noch eine entscheidende Angabe, steht dort „zu prüfen“ und die fehlende Angabe wird genannt; gilt die Richtlinie, wird erklärt, warum, und ihr Text geöffnet."
   },
   {
+    "en": "A heading with no text under it, such as \"10 Zusätzliche Anforderungen an Ladestationen\", or a note that only names its Punkt, no longer takes one of the passages shown with text. It moves to the end of the list.",
+    "de": "Eine Überschrift ohne Text darunter, etwa „10 Zusätzliche Anforderungen an Ladestationen“, oder eine Anmerkung, die nur ihren Punkt nennt, wird nicht mehr unter den Passagen mit Text angezeigt, sondern ans Ende der Liste verschoben."
+  },
+  {
     "en": "A kept count and its findings now match the marks you see, including the places you counted, instead of a box around the whole page.",
     "de": "Eine gespeicherte Zählung und ihre Ergebnisse stimmen jetzt mit den sichtbaren Markierungen überein – einschließlich der gezählten Stellen, statt eines Rahmens um die ganze Seite."
   },
@@ -1418,6 +1422,10 @@
   {
     "en": "A question in the chat no longer keeps showing „Denkt nach“ when no answer comes. It ends with an error that you can retry.",
     "de": "Eine Frage im Chat zeigt nicht mehr dauerhaft „Denkt nach“, wenn keine Antwort kommt. Sie endet mit einer Fehlermeldung, die Sie wiederholen können."
+  },
+  {
+    "en": "A question like \"Fluchtweglänge Gebäudeklasse 4\" now finds the rule itself, OIB-Richtlinie 2 Punkt 5.1.1, and not only the Erläuterungen about it. When the search finds notes on a rule, it also fetches the rule they explain, and the first sub-Punkt of a Punkt comes right after the best-ranked sub-Punkt that qualifies it.",
+    "de": "Eine Frage wie „Fluchtweglänge Gebäudeklasse 4“ findet jetzt die Regel selbst, OIB-Richtlinie 2 Punkt 5.1.1, und nicht nur die Erläuterungen dazu. Wenn die Suche Anmerkungen zu einer Regel findet, ruft sie auch die darin erläuterte Regel ab, und der erste Unterpunkt eines Punkts erscheint direkt nach dem am besten gereihten Unterpunkt, der ihn präzisiert."
   },
   {
     "en": "A question sent again after a short connection drop is no longer answered twice. The chat picks up the answer already being written.",
@@ -7238,6 +7246,10 @@
   {
     "en": "The list of subprocessors now names Google Workspace and Attio. They handle enquiries sent through the contact and demo forms on our website, and they receive none of your office's project data.",
     "de": "Die Liste der Unterauftragsverarbeiter führt jetzt Google Workspace und Attio auf. Sie bearbeiten Anfragen über die Kontakt- und Demoformulare auf unserer Website und erhalten keine Projektdaten Ihres Büros."
+  },
+  {
+    "en": "The list of table captions after the last Punkt of a guideline is no longer shown as the text of that Punkt. It moves to the end of the list.",
+    "de": "Die Liste der Tabellenüberschriften wird nach dem letzten Punkt einer Richtlinie nicht mehr im Text dieses Punkts angezeigt, sondern ans Ende der Liste verschoben."
   },
   {
     "en": "The list of what changed each week is back on the website, under \"What's new\" in the footer, in German and English. The newest week opens with its new features, and every section of every week is one click away.",
