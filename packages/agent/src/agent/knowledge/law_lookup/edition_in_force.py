@@ -20,8 +20,10 @@ from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import editions_in_reach
 from agent.knowledge.law_lookup.address import TERRITORY_FROM_BRIEF
 from agent.knowledge.law_lookup.address import Address
+from agent.knowledge.law_lookup.procedure_day import ProcedureReading
 from agent.knowledge.law_lookup.procedure_day import asks_pending
 from agent.knowledge.law_lookup.procedure_day import read_procedure
+from agent.knowledge.law_lookup.procedure_lines import headline
 from agent.knowledge.law_lookup.procedure_lines import procedure_lines
 
 _ASKS_EDITION = re.compile(
@@ -83,8 +85,7 @@ def asks_edition(question: str) -> bool:
     return _ASKS_EDITION.search(question or "") is not None
 
 
-def _one_land(territory: str, binding: list[EditionBindings], day: str, question: str) -> list[str]:
-    when = f"On {day} the edition in force in {territory} was" if day else f"In {territory} the edition in force is"
+def _one_land(territory: str, binding: list[EditionBindings], day: str, question: str, when: str) -> list[str]:
     if len(binding) > 1:
         readings = [
             f"- {edition.name}: {bound_by(law)}" for edition in binding for law in _bindings_in(edition, territory)
@@ -126,12 +127,15 @@ def _every_land(own: Family, family: Family, land: str, assumed: str, day: str) 
     return [f"{why} {_NO_SEARCH}", *table, *deviation_calls(own, day), *gap]
 
 
-def _named_lands(own: Family, family: Family, lands: tuple[str, ...], day: str, question: str) -> list[str]:
+def _named_lands(
+    own: Family, family: Family, lands: tuple[str, ...], day: str, question: str, reading: ProcedureReading | None
+) -> list[str]:
     lines: list[str] = []
     for land in lands:
         binding = [edition for edition in own if land in edition.binding_in]
         unrecorded = [f"{_unrecorded_in(family, land, day)} {_NO_SEARCH}"]
-        lines += _one_land(land, binding, day, question) if binding else unrecorded
+        when = headline(family, land, day, reading)
+        lines += _one_land(land, binding, day, question, when) if binding else unrecorded
     return lines
 
 
@@ -165,13 +169,13 @@ def edition_in_force_answer(question: str, address: Address, *, as_of: str = "")
     lands = address.territories or ((territory,) if territory else ())
     read_day = procedure_lines(reading, family, lands)
     if len(lands) > 1:
-        lines = _named_lands(own, family, lands, as_of, question)
+        lines = _named_lands(own, family, lands, as_of, question, reading)
         laws = tuple(law for land in lands for law in _laws(own, land))
     else:
         land = lands[0] if lands else ""
         binding = [edition for edition in own if land and land in edition.binding_in]
         if binding:
-            lines = _one_land(land, binding, as_of, question)
+            lines = _one_land(land, binding, as_of, question, headline(family, land, as_of, reading))
         else:
             lines = _every_land(own, family, land, address.territory, as_of)
         laws = _laws(binding, land) if binding else _laws(own, "")

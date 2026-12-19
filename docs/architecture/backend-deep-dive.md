@@ -1714,25 +1714,31 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    project states no site), `stated` (a place asked about by name) or
    `question` (a Land the `knowledge-search` query names). Only
    `project` is ever called this project's site.
-   A `knowledge-search` query that asks about one Land as its place, and
-   names no other, is searched with the context resolved for that Land
-   (`context/question-place.ts`, the operation's `placeNamedIn`), for a chat
-   turn and an outside client alike. It asks when the Land starts the query
-   (`Steiermark: …`), follows a placing word (`in Kärnten`, `für die
-   Steiermark`) or a town and a comma (`in St. Pölten, Niederösterreich`);
-   Länder joined by `und` or `oder` share that reading. The binding editions
-   rank first, the head says `Place: Steiermark, named in the question.`, and
-   a hit of another edition is marked `not the edition that binds` there, with
-   one line that what only such a passage holds is not the law at that place
+   A `knowledge-search` query that asks about exactly one Land is searched
+   with the context resolved for that Land (`context/question-place.ts`, the
+   operation's `placeNamedIn`), for a chat turn and an outside client alike.
+   A Land is asked when the query names it by its whole name, its short form
+   (`Stmk.`, `Wr.`) or its adjective before a law (`Kärntner BTV`), wherever
+   it stands (`Fluchtweglänge Kärnten`, `im Bundesland Kärnten`, `Graz
+   (Steiermark)`), and is not compared: a Land after a comparing word
+   (`anders als in Wien`), and the Länder joined to it by `und`, are
+   mentioned, not asked, so `Was gilt in Kärnten, anders als in Wien?`
+   searches Kärnten. The binding editions rank first, the head says
+   `Place: Steiermark, named in the question.`, and a hit of another edition
+   is marked `not the edition that binds` there, with one line that what
+   only such a passage holds is not the law at that place
    (`passage_print.OTHER_EDITION_NOTE`). Each read call it prints carries
-   `place`, so a `passage-read` marks the same editions. Two Länder asked, a
-   comparison (`anders als in Wien`) or an adjective before a law keep the
-   turn's place, and the head names them (`placesMentioned`,
-   `edition_notes.mentioned_places_note`). A Land on the site's own chain (a
-   Wien project placed at a municipality) keeps the turn's context, its filing
-   day included. A name inside another word or name (`Wiener Neustadt`,
-   `Kärntner Straße`, `Südtirol`) or before a company form (`Burgenland Bau
-   GmbH`) is no mention. The Land names and aliases come from the source's
+   `place`, so a `passage-read` marks the same editions. Two Länder asked
+   keep the turn's place, and the head names every Land mentioned but not
+   searched (`placesMentioned`, `edition_notes.mentioned_places_note`).
+   `law-lookup` reads every Land asked (`territories_asked`). A Land on the
+   site's own chain (a Wien project placed at a municipality) keeps the
+   turn's context, its filing day included. A name inside another word or
+   name (`Wiener Neustadt`, `Kärntner Straße`, `Südtirol`) or right before a
+   company form (`Burgenland Bau GmbH`, `Tirol AG`: no number, comma or
+   placing word between) is no mention; `OG` and `KG` are a storey and a
+   cadastral district, so `Büro in Wien 3. OG` and `in Kärnten, KG Villach`
+   ask the Land. The Land names and aliases come from the source's
    `lookup.territory`; the adjectives, law nouns and placing, comparing, list
    and company words are language, shipped with the code in
    `configs/places/place-words.json` (the BFF's copy is generated:

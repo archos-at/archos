@@ -15,13 +15,16 @@ const sourceTerritorySchema = z.object({ lookup: z.object({ territory: territory
 const WORD = /[\p{L}\p{N}]+/gu
 const SHORT_NOUN = 5
 const COMPANY_REACH = 3
-const TOWN_REACH = 3
 
 interface Mention {
   choice: string
   index: number
   end: number
   adjective: boolean
+}
+
+interface Placed extends Mention {
+  compared: boolean
 }
 
 interface Read {
@@ -91,9 +94,18 @@ function beforeNoun(words: readonly string[], index: number, forms: ReadonlyMap<
   return nouns.some((noun) => word === noun || (noun.length > SHORT_NOUN && word.startsWith(noun)))
 }
 
-function firm(words: readonly string[], end: number): boolean {
-  const offsets = [...Array(COMPANY_REACH).keys()]
-  return phrases(PLACE_WORDS.company_words).some((phrase) => offsets.some((offset) => startsAt(words, end + offset, phrase)))
+function plainGap(read: Read, end: number, at: number): boolean {
+  const plain = new Set<string>([...PLACE_WORDS.list_words, ...PLACE_WORDS.placing_words].map(folded))
+  if (read.words.slice(end, at).some((word) => /\d/.test(word) || plain.has(word))) return false
+  return [...Array(at - end + 1).keys()].every((offset) => !read.folded.slice(read.spans[end + offset - 1]![1], read.spans[end + offset]![0]).replace(/[ -]/g, ''))
+}
+
+function firm(read: Read, end: number): boolean {
+  const forms = phrases(PLACE_WORDS.company_words)
+  for (let at = end; at < Math.min(end + COMPANY_REACH, read.words.length); at += 1) {
+    if (forms.some((form) => startsAt(read.words, at, form))) return plainGap(read, end, at)
+  }
+  return false
 }
 
 function found(read: Read, territory: Territory): Mention[] {
@@ -105,7 +117,7 @@ function found(read: Read, territory: Territory): Mention[] {
     const name = names.find((item) => startsAt(read.words, index, item.words))
     if (name) {
       const end = index + name.words.length
-      if (!firm(read.words, end)) mentions.push({ choice: name.choice, index, end, adjective: false })
+      if (!firm(read, end)) mentions.push({ choice: name.choice, index, end, adjective: false })
       index = end
       continue
     }
@@ -116,18 +128,9 @@ function found(read: Read, territory: Territory): Mention[] {
   return mentions
 }
 
-function askedHere(read: Read, index: number): boolean {
+function comparedHere(read: Read, index: number): boolean {
   const placing = endsBefore(read.words, index, phrases(PLACE_WORDS.placing_words))
-  return placing !== undefined && endsBefore(read.words, index - placing.length, phrases(PLACE_WORDS.comparing_words)) === undefined
-}
-
-function afterTown(read: Read, index: number, taken: ReadonlySet<number>): boolean {
-  if (index === 0 || read.folded.slice(read.spans[index - 1]![1], read.spans[index]![0]).trim() !== ',') return false
-  for (let start = Math.max(index - TOWN_REACH, 1); start < index; start += 1) {
-    const between = [...Array(index - start).keys()].map((offset) => start + offset)
-    if (askedHere(read, start) && !between.some((at) => taken.has(at))) return true
-  }
-  return false
+  return endsBefore(read.words, index - (placing?.length ?? 0), phrases(PLACE_WORDS.comparing_words)) !== undefined
 }
 
 function groupsOf(read: Read, names: readonly Mention[]): Mention[][] {
@@ -141,15 +144,11 @@ function groupsOf(read: Read, names: readonly Mention[]): Mention[][] {
   return groups
 }
 
-function groupPlaced(read: Read, group: readonly Mention[], taken: ReadonlySet<number>): boolean {
-  if (group[0]!.index === 0 && read.folded.slice(read.spans[group.at(-1)!.end - 1]![1]).trimStart().startsWith(':')) return true
-  return group.some((mention) => askedHere(read, mention.index) || afterTown(read, mention.index, taken))
-}
-
-function placedIn(read: Read, mentions: readonly Mention[]): Set<number> {
-  const names = mentions.filter((mention) => !mention.adjective)
-  const taken = new Set(names.flatMap((mention) => [...Array(mention.end - mention.index).keys()].map((offset) => mention.index + offset)))
-  return new Set(groupsOf(read, names).filter((group) => groupPlaced(read, group, taken)).flatMap((group) => group.map((mention) => mention.index)))
+function withComparisons(read: Read, mentions: readonly Mention[]): Placed[] {
+  const groups = groupsOf(read, mentions.filter((mention) => !mention.adjective))
+  const compared = new Set(groups.filter((group) => group.some((mention) => comparedHere(read, mention.index))).flat().map((mention) => mention.index))
+  for (const mention of mentions) if (mention.adjective && comparedHere(read, mention.index)) compared.add(mention.index)
+  return mentions.map((mention) => ({ ...mention, compared: compared.has(mention.index) }))
 }
 
 export function namedPlaces(question: string, sources: readonly ContextSource[], whole = false): NamedPlaces {
@@ -160,16 +159,14 @@ export function namedPlaces(question: string, sources: readonly ContextSource[],
     const parsed = sourceTerritorySchema.safeParse(source.config)
     if (!parsed.success) continue
     const territoryOf = new Map(Object.entries(parsed.data.lookup.territory.names).map(([territoryId, name]) => [name, territoryId]))
-    const mentions = found(read, parsed.data.lookup.territory)
-    const placed = placedIn(read, mentions)
-    for (const mention of mentions) {
+    for (const mention of withComparisons(read, found(read, parsed.data.lookup.territory))) {
       const territoryId = territoryOf.get(mention.choice)
       if (!territoryId) continue
       mentioned.set(territoryId, mention.choice)
-      if (whole || placed.has(mention.index)) asked.set(territoryId, mention.choice)
+      if (whole || !mention.compared) asked.set(territoryId, mention.choice)
     }
   }
-  const place = asked.size === 1 && mentioned.size === 1 ? [...asked.keys()][0]! : null
+  const place = asked.size === 1 ? [...asked.keys()][0]! : null
   const listed = (places: Map<string, string>) => [...places].map(([territoryId, choice]) => ({ territoryId, choice }))
   return { place, mentioned: listed(mentioned), asked: listed(asked) }
 }

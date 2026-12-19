@@ -276,7 +276,7 @@ async def test_a_filing_day_in_the_question_reads_the_edition_then_the_change_af
 
     assert "The procedure's day, read from the question (March 2026), is a period, 2026-03-01 to 2026-03-31" in output
     assert "Within that period" not in output
-    assert "On 2026-03-01 the edition in force in Southmark was Code 4, Edition April 2019" in output
+    assert "From 2026-03-01 to 2026-03-31, the edition in force in Southmark was Code 4, Edition April 2019" in output
     assert "- Edition May 2023: since 2026-07-16, by § 43 BTO\n" in output
     assert "- 2026-07-16: the binding data holds no transitional provision for this change; " in output
     assert '"question":"Schlussbestimmungen, Inkrafttreten und Übergangsbestimmungen für anhängige Verfahren"' in output
@@ -297,6 +297,8 @@ async def test_a_period_that_holds_a_change_of_edition_names_both_editions_and_a
         "Edition May 2023."
     ) in output
     assert "Procedures pending at each change:" in output
+    assert "From 2026-07-01 to the change on 2026-07-16, the edition in force in Southmark was Code 4" in output
+    assert "On 2026-07-01 the edition in force" not in output
 
 
 async def test_a_date_of_another_event_is_named_as_not_read_and_the_answer_says_it_is_today_s():

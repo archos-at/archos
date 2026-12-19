@@ -8,8 +8,8 @@ import pytest
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.address import territories_in
 from agent.knowledge.law_lookup.source import law_source
+from agent.knowledge.law_lookup.territory_mentions import territories_asked
 from agent.knowledge.law_lookup.territory_mentions import territories_named
-from agent.knowledge.law_lookup.territory_mentions import territories_placed
 
 _LAW = law_source("at-ris")
 _CASES = json.loads(
@@ -18,9 +18,9 @@ _CASES = json.loads(
 
 
 @pytest.mark.parametrize("case", _CASES, ids=[case["text"] for case in _CASES])
-def test_a_land_is_named_as_a_word_and_by_its_adjective_before_a_law_and_placed_only_when_asked_as_one(case):
+def test_a_land_is_named_as_a_word_or_by_its_adjective_before_a_law_and_asked_unless_compared_with(case):
     assert list(territories_named(case["text"], _LAW.lookup.territory)) == case["named"]
-    assert list(territories_placed(case["text"], _LAW.lookup.territory)) == case["places"]
+    assert list(territories_asked(case["text"], _LAW.lookup.territory)) == case["asked"]
 
 
 @pytest.mark.parametrize(
