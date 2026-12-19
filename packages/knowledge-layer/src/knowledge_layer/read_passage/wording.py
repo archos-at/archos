@@ -19,6 +19,7 @@ from .cells import without_tables
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
+from .sentence_breaks import period_continues
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
 from .table_changes import CELL
@@ -452,11 +453,22 @@ def _removed(words: Sequence[str], kept: Sequence[str]) -> list[Span]:
 def _sentences(text: str) -> list[tuple[Span, str]]:
     found, at = [], 0
     for cut in [*_SENTENCE.finditer(text), None]:
+        if cut is not None and _soft_break(text, cut):
+            continue
         end = cut.start() if cut else len(text)
         if len(_words(text[at:end])) >= _SENTENCE_WORDS:
             found.append(((at, end), text[at:end].strip()))
         at = cut.end() if cut else end
     return found
+
+
+def _soft_break(text: str, cut: re.Match[str]) -> bool:
+    return (
+        cut.start() > 0
+        and text[cut.start()].isspace()
+        and text[cut.start() - 1] == "."
+        and period_continues(text, cut.start() - 1)
+    )
 
 
 def _table_row(text: str, start: int, end: int) -> bool:

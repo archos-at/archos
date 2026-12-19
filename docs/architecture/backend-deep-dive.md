@@ -1126,11 +1126,11 @@ legal prose is named and a sentence only stands elsewhere word for word when the
 comparison signs only come from a prose line before a number, so a short readable line such as
 „Tür ≤ 90 cm“ or „Gangbreite ≤ 1,20 m“ counts while page-scan and diagram symbols do not; a
 leading quantity (including abbreviated and area or volume units such as `m`, `cm`, `kg`, `l`,
-`m2`, `m3`, `qm`, `ha`, `m²` and `m²a`), thousand figure or date is not a clause label, and an
-actual clause label such as `8` or `4.2` is stripped
-once from the clause's own first sentence, even before a digit, quote or parenthesis, not from a
-later sentence or an edition without a prepended label; only a reference such as „Punkt 4.5“
-follows a renumbering, not a value
+`m2`, `cm²`, `cm³`, `mm²`, `dm²`, `km²`, `Stk`, `lfm`, `W`, `MWh`, `m²` and `m²a`), thousand
+figure or date is not a clause label, and an actual clause label such as `8` or `4.2` is stripped
+once from the clause's own first sentence, even before a digit, quoted text in `„…“`, `«…»` or
+`‚…‘` or a parenthesis, not from a later sentence or an edition without a prepended label; only
+a reference such as „Punkt 4.5“ follows a renumbering, not a value
 that happens to equal the old or new number, and a value is named as a standalone number, even
 one equal to a clause number, never only as part of a decimal or a word. The comparison names the
 pairing („was 2.8.4 in the edition before“) and the runs of words changed against it („drops
@@ -1146,11 +1146,12 @@ heading does not name the heading carried over from the same number as added, bu
 insertion elsewhere is still named even if its word occurs in that heading. A
 sentence the clause no longer has is named where it now stands when its words appear word for
 word in another clause, even inside a longer prose sentence that did not have them before („…
-now stands in 3.9.8“), within one prose sentence or one sentence inside one table cell, with
-cells split at sentence punctuation, bullets and semicolons even without following space and not
-inside decimals, ellipses or abbreviations such as `z.B.` and `i.d.R.`, never across sentences,
-cells or table-cell fragments, while a prose sentence moved whole into a table cell
-cell still counts, also when the clause was renumbered, and as a renamed term only when one run
+now stands in 3.9.8“), within one prose sentence or one sentence inside one table cell. Prose
+sentences and table cells both keep decimals, ellipses, spaced dates and abbreviations such as
+`z.B.` and `i.d.R.` inside one sentence; cells also split on `•`, `–`, `-`, `▪` and semicolons
+even without following space, and moves never cross sentences, cells or table-cell fragments,
+while a prose sentence moved whole into a table cell still counts, also when the clause was
+renumbered, and as a renamed term only when one run
 of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
 Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The

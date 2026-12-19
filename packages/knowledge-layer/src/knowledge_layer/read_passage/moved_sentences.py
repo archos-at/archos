@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from knowledge_layer.chunk_positions import BREADCRUMB_SEP
 
+from .sentence_breaks import period_continues
 from .wording import _sentences
 
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)*\s*[%‰]|[<>≤≥]|\d+(?:[.,]\d+)*|\w+")
@@ -51,6 +52,20 @@ _MEASURE_WORDS = frozenset(
         "m³",
         "m2",
         "m3",
+        "cm²",
+        "cm³",
+        "mm²",
+        "mm³",
+        "dm²",
+        "dm³",
+        "km²",
+        "km³",
+        "mm2",
+        "mm3",
+        "dm2",
+        "dm3",
+        "km2",
+        "km3",
         "cm2",
         "cm3",
         "qm",
@@ -62,48 +77,16 @@ _MEASURE_WORDS = frozenset(
         "m²a",
         "m²k",
         "kwh",
+        "mwh",
         "kw",
         "kwp",
+        "w",
         "db",
         "lx",
+        "stk",
+        "lfm",
     }
 )
-_ABBREVIATIONS = frozenset(
-    {
-        "z.b",
-        "i.d.r",
-        "u.a",
-        "d.h",
-        "z.t",
-        "bzw",
-        "vgl",
-        "ca",
-        "nr",
-        "abs",
-        "ggf",
-        "evtl",
-        "max",
-        "min",
-        "sog",
-        "usw",
-        "etc",
-        "inkl",
-        "exkl",
-        "lt",
-        "st",
-        "rd",
-        "mio",
-        "mill",
-        "str",
-        "tel",
-        "fax",
-        "art",
-        "ziff",
-        "anm",
-        "zzgl",
-    }
-)
-
 Token = tuple[str, int, int]
 
 
@@ -147,7 +130,8 @@ def _base_start(sentence: str) -> int:
 
 def _label_match(sentence: str, start: int, label: str) -> int | None:
     found = re.match(
-        rf"\s*{re.escape(label)}(?![\w,.])\s+([0-9„“\"'(\[]|[A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)", sentence[start:]
+        rf"\s*{re.escape(label)}(?![\w,.])\s+([0-9„“‚‘’«»\"'(\[]|[A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)",
+        sentence[start:],
     )
     if not found:
         return None
@@ -203,7 +187,8 @@ def _display_sentence(sentence: str, label: str = "") -> str:
     if found is None:
         return sentence
     rest = sentence[found:]
-    if re.match(rf"\s*{re.escape(label)}(?![\w,.])", rest):
+    stripped = rest.lstrip()
+    if re.match(rf"{re.escape(label)}(?![\w,.])", stripped) or stripped and not stripped[0].isalpha():
         return rest
     return sentence
 
@@ -271,22 +256,16 @@ def _cell_cuts(cell: str) -> list[int]:
 
 
 def _cell_cut(cell: str, index: int, char: str) -> bool:
-    if char in ";•":
+    if char in ";•▪":
         return True
+    if char in "-−–":
+        return _standalone(cell, index)
     if char != ".":
         return False
-    if index and cell[index - 1] == "." or index + 1 < len(cell) and cell[index + 1] == ".":
-        return False
-    if index + 1 < len(cell) and cell[index + 1].isdigit():
-        return False
-    return not _abbreviation(cell, index)
+    return not period_continues(cell, index)
 
 
-def _abbreviation(cell: str, index: int) -> bool:
-    token = re.search(r"[A-Za-zÄÖÜäöüß.]+$", cell[:index])
-    if token is None:
-        return False
-    word = token.group(0).casefold()
-    if word in _ABBREVIATIONS:
-        return True
-    return len(word.split(".")[-1]) == 1
+def _standalone(cell: str, index: int) -> bool:
+    before = index == 0 or cell[index - 1].isspace()
+    after = index + 1 == len(cell) or cell[index + 1].isspace()
+    return before and after

@@ -839,12 +839,12 @@ def test_a_prefixed_label_before_digit_quote_or_paren_is_stripped_once():
         (
             "4.2",
             "(1) Türen müssen jederzeit leicht geöffnet werden können.",
-            '"4.2 (1) Türen müssen jederzeit leicht geöffnet werden können"',
+            '"(1) Türen müssen jederzeit leicht geöffnet werden können"',
         ),
         (
             "4.2",
             "„Türen müssen jederzeit leicht geöffnet werden können.“",
-            '"4.2 „Türen müssen jederzeit leicht geöffnet werden können.“"',
+            '"„Türen müssen jederzeit leicht geöffnet werden können.“"',
         ),
     ):
         target = "9" if label == "8" else "4.3"
@@ -923,3 +923,66 @@ def test_a_table_cell_does_not_split_inside_ellipses_or_abbreviations():
             _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
         )
         assert any("now stands in 4.5" in line for line in found.get("4.1", []))
+
+
+def test_old_prose_sentences_keep_abbreviations_ellipses_and_dates_whole():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    for sentence in (
+        "Türen müssen z.B. jederzeit leicht geöffnet werden können.",
+        "Türen müssen z.B. jederzeit i.d.R. leicht geöffnet werden können.",
+        "Türen müssen ... jederzeit leicht geöffnet werden können.",
+        "Türen müssen ab 1. 1. 2021 jederzeit leicht geöffnet werden können.",
+    ):
+        table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {sentence} |"
+        found = compared(
+            _edition("old", {"4.1": f"{A} {sentence}", "4.5": C}),
+            _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+        )
+        assert any(f'"{sentence[:-1]}" now stands in 4.5' in line for line in found.get("4.1", []))
+
+
+def test_superscript_and_trade_units_are_not_clause_labels_without_labels():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    for unit in ("cm²", "cm³", "mm²", "dm²", "km²", "mm3", "dm3", "Stk", "lfm", "W", "MWh"):
+        old = f"8 {unit} Fluchtweg müssen überall vorhanden sein."
+        found = compared(
+            _edition("old", {"8": old}, label=False),
+            _edition("new", {"8": A, "9": f"{H} 9 {unit} Fluchtweg müssen überall vorhanden sein."}, label=False),
+        )
+        assert not [line for line in _others(found) if f'"8 {unit} Fluchtweg' in line and "now stands in 9" in line]
+
+
+def test_table_cell_bullet_markers_split_fragments():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    for marker in ("–", "-", "▪"):
+        cell = f"Türen müssen jederzeit {marker} leicht geöffnet werden können."
+        table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {cell} |"
+        found = compared(
+            _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+            _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+        )
+        assert not [line for line in _others(found) if "now stands in 4.5" in line]
+
+
+def test_a_prefixed_label_before_guillemets_or_single_quotes_is_stripped_once():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    for text, shown in (
+        (
+            "«Türen müssen jederzeit leicht geöffnet werden können.»",
+            '"«Türen müssen jederzeit leicht geöffnet werden können.»"',
+        ),
+        (
+            "‚Türen müssen jederzeit leicht geöffnet werden können.‘",
+            '"‚Türen müssen jederzeit leicht geöffnet werden können.‘"',
+        ),
+    ):
+        found = compared(
+            _edition("old", {"4.2": text}),
+            _edition("new", {"4.2": A, "4.3": f"{H} {text}"}),
+        )
+        assert any(f"{shown} now stands in 4.3" in line for line in _others(found))
