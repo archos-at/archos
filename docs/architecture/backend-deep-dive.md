@@ -934,8 +934,10 @@ The cutter drops them from clause and section cuts already; a page cut kept them
 „Seite 2 von 3" stood inside the quote. A page that is nothing else keeps its text.
 
 **How much text.** `excerpts` in the body of `POST /v1/internal/tools/{name}` says how many
-hits carry their text; the others are listed by place. A caller that sends nothing gets
-every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
+hits carry their text; the others are listed by place. The last hit with text that ends
+mid-sentence („… gilt“) and is followed by a hit of the same clause and document brings that
+hit with text too, so a lead into its table is never printed without the table
+(`passage_print._with_lead`). A caller that sends nothing gets every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
 the longest are cut first, and a cut one says how much is shown. A search prints at most
 2,500 characters of one passage (`PASSAGE_MAX_CHARS`), cut after the last whole word
 (`search.cut_at_word`); a longer one ends in the exact
@@ -1065,12 +1067,22 @@ reading order without the overlap, each cut down to the whole lines its marks to
 between lines that do not follow each other, and with its clause and page. A marked line keeps
 its whole sentence, up to four lines either way, and a marked list item keeps the lines that
 lead it: the lettered item above an indent („b) Versammlungsstätten“) and the sentence ending in
-a colon that opens the list („… ist ein Brandschutzkonzept erforderlich:“). Under the passages
+a colon that opens the list („… ist ein Brandschutzkonzept erforderlich:“), or any line above
+a first item `a)` („… als Brennstofflagerraum auszuführen, wenn“). A table part whose only cut
+line is the header row an earlier part of the clause already shows is left out. Under the passages
 stands our own comparison of the edition's wording with the edition before
 (`read_passage/wording.py`), listing per clause what the content marks do not show: a number with
 a unit or a building class that changed („50 m² → 250 m²“), a list item that moved under another
-(„d) … now stands under c) (…)“), and a sentence the edition before had and this one no longer
-has; a deletion never shows in a change list. It is said to be ours, not the publisher's, and
+(„d) … now stands under c) (…)“), a sentence the edition before had and this one no longer
+has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
+mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
+`wenn`, `nur` or `mehr`, most of whose long words the new wording lacks. A table is compared
+cell by cell (`read_passage/cells.py`): columns are paired by their head, rows by their label
+(the cells before the first value column; a row with an empty label takes the one above), and
+footnote rows are left out. It names added and removed rows and columns and each changed cell
+by row and column, as items when the cell is a list („• …“ or „;“), else as the changed run of
+words („"bei ≤ 3 oberirdischen Geschoßen" → "Gebäude der GK 1 bis GK 3"“). A deletion never
+shows in a change list. It is said to be ours, not the publisher's, and
 compares a clause only with the clause of the same number whose wording is mostly the same, so a
 renumbered clause is not compared. A value is paired with the value of the same unit whose words
 around it match, the same value first, so a value standing elsewhere in the clause hides no
@@ -1106,7 +1118,9 @@ most, and editorial marks are counted, not quoted (`read_passage/change_summary.
 footnote (4)`. A Punkt the list marks as new content nearly whole says `Is new since Ausgabe
 April 2019`. Where the edition before is held, the line adds our comparison of the two wordings
 (`read_passage/wording.py`, as above, here every difference, marked or not), names that edition
-by its title and says it is not the publisher's. A clause the list does not mark and whose wording compares the same, a list not
+by its title and says it is not the publisher's. When the list marks only editorial changes but
+the comparison finds a difference, the line never says `editorial changes only`: it says the
+list marks only editorial changes, yet the wording differs. A clause the list does not mark and whose wording compares the same, a list not
 read for marks and a read by page get no line. A search does the same for the base passages it
 shows with text, one line each with one quoted run (`edition_changes.changed_excerpts`),
 except for a question about what changed, which the change list itself answers.
