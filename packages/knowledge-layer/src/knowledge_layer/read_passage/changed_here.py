@@ -19,12 +19,12 @@ from .change_summary import is_new
 from .change_summary import what_changed
 from .fetch import _fetch_all
 from .models import PassageTarget
+from .moved_text import compared
 from .outline import _addresses
 from .outline import _whole_document_filters
 from .ranges import _passage_filters
 from .targets import _document_id
 from .targets import _documents_in
-from .wording import compared
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
@@ -144,27 +144,39 @@ async def changed_among(chunks: Sequence[Any], shown: int) -> str:
             wanted.setdefault((collection, str(getattr(chunk, "file_name", "") or ""), clause))
     collections = list(dict.fromkeys(collection for collection, _file, _clause in wanted))
     listings = dict(zip(collections, await asyncio.gather(*map(_documents_in, collections)), strict=True))
-    lines = await asyncio.gather(*(_changed_hit(listings[at[0]], *at) for at in wanted))
+    editions: dict[str, asyncio.Future[list[Any]]] = {}
+    lines = await asyncio.gather(*(_changed_hit(listings[at[0]], *at, editions) for at in wanted))
     return "\n".join(line for line in lines if line)
 
 
-async def _changed_hit(rows: Sequence[Any], collection: str, file_name: str, clause: str) -> str:
+async def _changed_hit(
+    rows: Sequence[Any], collection: str, file_name: str, clause: str, editions: dict[str, asyncio.Future[list[Any]]]
+) -> str:
     from agent.common.quoted_lines import named
 
     row = next((row for row in rows if getattr(row, "file_name", None) == file_name), None)
     title = _title(file_name, getattr(row, "display_title", None))
     target = PassageTarget(collection, file_name, None, title=title)
     listed = change_list_of(target, rows)
-    marked = await _marked(listed, clause, 1, earlier_edition(target, rows)) if listed is not None else None
+    earlier = earlier_edition(target, rows)
+    marked = await _marked(listed, clause, 1, earlier, editions) if listed is not None else None
     if marked is None:
         return ""
     return f"{shown_clause(clause)} of {named(title)} {marked.worded()} Marked: {marked.call}"
 
 
-async def _marked(listed: PassageTarget, clause: str, quoted: int, earlier: PassageTarget | None) -> _Marked | None:
-    chunks, before = await asyncio.gather(_clause_chunks(listed, clause), _clause_chunks(earlier, clause))
+async def _marked(
+    listed: PassageTarget,
+    clause: str,
+    quoted: int,
+    earlier: PassageTarget | None,
+    editions: dict[str, asyncio.Future[list[Any]]] | None = None,
+) -> _Marked | None:
+    editions = {} if editions is None else editions
+    reads = _clause_chunks(listed, clause), _edition(earlier, editions), _edition(listed, editions)
+    chunks, before, edition = await asyncio.gather(*reads)
     said = what_changed(chunks, quoted)
-    ours = compared(before, chunks).get(clause, [])
+    ours = compared(before, chunks, edition=edition).get(clause, [])
     if not said and not ours:
         return None
     read = [chunk for chunk in chunks if stored_marks(chunk.metadata) is not None]
@@ -175,9 +187,21 @@ async def _marked(listed: PassageTarget, clause: str, quoted: int, earlier: Pass
     return _Marked(against, said or "", call, tuple(ours), is_new(chunks), compared_against)
 
 
-async def _clause_chunks(target: PassageTarget | None, clause: str) -> list[Any]:
+def _edition(target: PassageTarget | None, editions: dict[str, asyncio.Future[list[Any]]]) -> asyncio.Future[list[Any]]:
+    key = f"{target.collection}/{target.file_name}" if target is not None else ""
+    if key not in editions:
+        editions[key] = asyncio.ensure_future(_whole_edition(target))
+    return editions[key]
+
+
+async def _whole_edition(target: PassageTarget | None) -> list[Any]:
     if target is None:
         return []
+    fetched = await _fetch_all([target], _whole_document_filters, f"wording of {target.title}", _MAX_EDITION_CHUNKS)
+    return list(fetched.chunks)
+
+
+async def _clause_chunks(target: PassageTarget, clause: str) -> list[Any]:
     fetched = await _fetch_all(
         [target], lambda each: _passage_filters(each, clause, None), f"changes in {clause}", _MAX_CLAUSE_CHUNKS
     )
@@ -195,8 +219,8 @@ async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[An
     earlier = earlier_edition(listed, await _documents_in(listed.collection))
     if earlier is None or not same_edition(against or "", earlier):
         return ""
-    fetched = await _fetch_all([earlier], _whole_document_filters, f"wording of {earlier.title}", _MAX_EDITION_CHUNKS)
-    found = compared(fetched.chunks, changed, missed_only=True)
+    before, edition = await asyncio.gather(_whole_edition(earlier), _whole_edition(listed))
+    found = compared(before, changed, missed_only=True, edition=edition)
     if not found:
         return ""
     listed_lines = "\n".join(f"- {shown_clause(clause)}: {'; '.join(said)}" for clause, said in found.items())

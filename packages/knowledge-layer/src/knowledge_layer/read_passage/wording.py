@@ -66,6 +66,7 @@ class Difference:
     said: str
     spans: tuple[Span, ...]
     told: tuple[Span, ...] = ()
+    sentence: str = ""
 
 
 @dataclass(frozen=True)
@@ -84,21 +85,6 @@ class _Item:
     start: int
     end: int
     under: _Item | None
-
-
-def compared(old: Sequence[Any], new: Sequence[Any], missed_only: bool = False) -> dict[str, list[str]]:
-    before, after = _by_clause(old), _by_clause(new)
-    found: dict[str, list[str]] = {}
-    for clause, (text, marks, unread) in after.items():
-        was = before.get(clause)
-        if was is None or (missed_only and unread):
-            continue
-        below = "\n".join(other for name, (other, _marks, _unread) in after.items() if name.startswith(f"{clause}."))
-        listed = differences(was[0], text, below)
-        listed = missed(listed, marks, text) if missed_only else listed
-        if listed:
-            found[clause] = [item.said for item in listed]
-    return found
 
 
 def _by_clause(chunks: Sequence[Any]) -> dict[str, tuple[str, list[ChangeMark], bool]]:
@@ -361,7 +347,7 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
             continue
         kept = _share(words, everywhere) >= _REARRANGED or any(_share(words, other) >= _KEPT_SENTENCE for other in now)
         if not kept:
-            found.append(Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", ()))
+            found.append(Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", (), sentence=sentence))
     return found
 
 
