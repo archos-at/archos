@@ -2,6 +2,8 @@ import asyncio
 import logging
 from typing import Any
 
+from .table_rows import fitted_table
+
 logger = logging.getLogger(__name__)
 
 PARTS_REACH = 12
@@ -19,12 +21,13 @@ def _split_table(chunk: Any) -> tuple[str, str, str] | None:
     return collection, str(chunk.file_name or ""), clause
 
 
-async def whole_tables(retriever: Any, chunks: list) -> list:
+async def whole_tables(retriever: Any, chunks: list, query: str | None = None) -> list:
     best = {key: chunk for chunk in reversed(chunks) if (key := _split_table(chunk))}
     if not best or getattr(retriever, "fetch", None) is None:
         return chunks
     joined = await asyncio.gather(*(_joined(retriever, chunk) for chunk in best.values()))
-    whole = {key: table for key, table in zip(best, joined, strict=True) if table is not None}
+    fitted = [fitted_table(table, query) if table is not None else None for table in joined]
+    whole = {key: table for key, table in zip(best, fitted, strict=True) if table is not None}
     shown, placed = [], set()
     for chunk in chunks:
         key = _split_table(chunk)

@@ -1,0 +1,11 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Comparing two editions now reads tables cell by cell and notices a
+    condition dropped from a sentence, so a changed table is no longer called
+    "editorial changes only".
+  - >
+    A changed clause keeps the sentence that leads into its list or its table,
+    and a part holding only a repeated table header is left out.

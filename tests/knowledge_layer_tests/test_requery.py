@@ -466,6 +466,7 @@ class TestTheCoverageGate:
     def test_the_real_renderer_states_the_gap_and_stops_calling_the_hits_relevant(self):
         from knowledge_layer.search import format_results
 
+        from agent.common.passage_print import PDF_PAGES_NOTE
         from agent.common.quoted_lines import QUOTE_NOTE
 
         result = SimpleNamespace(success=True, error_message=None, chunks=[_chunk("nah", "a")])
@@ -475,7 +476,7 @@ class TestTheCoverageGate:
             "Coverage: insufficient — kein Beleg. No passage here states what was asked"
         )
         assert format_results(result, "q").startswith(
-            f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n\ndocument "
+            f"1 passage in 1 document, best first.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument "
         )
 
 

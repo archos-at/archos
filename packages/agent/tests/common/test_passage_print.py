@@ -21,6 +21,7 @@ from agent.common.passage_excerpts import TEXT_BUDGET_CHARS
 from agent.common.passage_excerpts import printing_excerpts
 from agent.common.passage_print import LAW_GOES_ON_NOTE
 from agent.common.passage_print import LETTERING_NOTE
+from agent.common.passage_print import PDF_PAGES_NOTE
 from agent.common.passage_print import UNKNOWN_PLACE_NOTE
 from agent.common.passage_print import UNMARKED_EDITION_NOTE
 from agent.common.quoted_lines import QUOTE_NOTE
@@ -90,7 +91,7 @@ class TestADocumentIsStatedOnce:
 
     def test_the_site_stands_in_the_head_once(self):
         assert _text(_hit(3), _hit(4)).startswith(
-            f"Found.\nPlace: Wien, this project's site.\n{QUOTE_NOTE}\n\ndocument"
+            f"Found.\nPlace: Wien, this project's site.\n{QUOTE_NOTE}\n{PDF_PAGES_NOTE}\n\ndocument"
         )
 
     def test_a_guideline_without_a_curated_edition_says_so(self):
@@ -243,6 +244,24 @@ class TestTheRestIsListedByPlace:
             '\nalso [2] p.4 drawing, [3] p.5 table "Abbildung 26: gemeinsame Fluchtwege bei Wohnungen"'
         )
 
+    def test_a_clause_that_leads_into_its_table_brings_the_table_with_text(self):
+        lead = _hit(3, clause="7.1.4", body="7.1.4 Für Brandabschnitte von Ställen gilt")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        read = passages(_text(lead, table, _hit(5), excerpts=1))
+        assert [(p.label, p.body is not None) for p in read] == [("1", True), ("2", True), ("3", False)]
+
+    def test_the_pieces_before_a_lead_in_bring_it_and_its_table_with_text(self):
+        start = _hit(3, clause="7.1.4", body="7.1.4 Für Ställe gelten die folgenden Bestimmungen.")
+        lead = _hit(3, clause="7.1.4", body="Für die Größe der Brandabschnitte gilt")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        read = passages(_text(start, lead, table, _hit(5), excerpts=1))
+        assert [p.body is not None for p in read] == [True, True, True, False]
+
+    def test_a_clause_that_ends_its_sentence_brings_nothing(self):
+        done = _hit(3, clause="7.1.4", body="7.1.4 Es gilt Tabelle 2.")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        assert [p.body is not None for p in passages(_text(done, table, excerpts=1))] == [True, False]
+
     def test_a_caller_that_asks_nothing_gets_every_text_and_no_call(self):
         text = _text(*self.HITS)
         assert all(p.body for p in passages(text)) and "call-operation" not in text
@@ -383,3 +402,13 @@ class TestALineQuotedBeforeIsNotQuotedAgain:
         text = _text(_hit(3, status_note=status), other)
         first, second = _document_lines(text)
         assert status in first and second.endswith(", status as at [1]")
+
+
+class TestPagesAreTheSheetsOfThePdf:
+    def test_a_pdf_hit_says_its_page_is_the_pdf_page(self):
+        assert f"\n{PDF_PAGES_NOTE}\n" in _text(_hit(5))
+
+    def test_a_hit_from_another_format_says_nothing_of_pdf_pages(self):
+        assert PDF_PAGES_NOTE not in _text(
+            _hit(5, file_name="Baubeschreibung.docx", citation_key="Baubeschreibung.docx")
+        )

@@ -101,3 +101,59 @@ async def test_a_joined_table_longer_than_a_passage_prints_whole(monkeypatch):
 
     assert len(hit.body) > 2500 and not hit.body_truncated
     assert hit.body.rstrip().endswith("(1) Für Außenwände aus Baustoffen A2 nicht erforderlich;")
+
+
+CARE = "Tabelle 5: Anforderungen an Pflegeheime und bettenführende Stationen von Krankenhäusern"
+CARE_ROWS = {
+    1: "| 1 Brandmeldeanlage | Vollschutz |\n| 2 Sicherheitsbeleuchtung | erforderlich (1) |",
+    2: "| 3 Brandabschnitte | max. 1.600 m² (2) |\n| 3.1 je Geschoß | mindestens zwei |",
+    3: "| 4 Rauchabschnitte | max. 800 m² |\n\n(1) Gilt auch für Gänge.\n(2) Gilt nicht für Technikräume.",
+}
+
+
+def _care_part(number: int, score: float = 0.5) -> Chunk:
+    chunk = Chunk(
+        chunk_id=f"Tabelle 5:{number}",
+        content=f"{CARE} (Teil {number} von 3)\n\n| Gegenstand | Anforderung |\n|---|---|\n{CARE_ROWS[number]}",
+        score=score,
+        file_name=OIB,
+        page_number=24,
+        display_citation=f"{OIB}, p.24",
+        content_type=ContentType.TABLE,
+        metadata={"clause_id": "Tabelle 5", "clause_path": CARE, "page_label": "24", "document_id": "doc-2"},
+    )
+    return chunk
+
+
+def _care_store() -> SimpleNamespace:
+    async def fetch(collection_name, filters, limit, order_by=None):
+        return [_care_part(number) for number in (1, 2, 3)]
+
+    return SimpleNamespace(fetch=fetch)
+
+
+async def test_a_table_too_long_to_print_whole_serves_only_the_rows_the_question_names(monkeypatch):
+    for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f, **_k: {})
+    monkeypatch.setattr(vector_store, "document_page_texts", lambda *_a: [])
+    filler = "\n".join(f"| 5.{row} Löschwasserversorgung | nach Abstimmung mit der Feuerwehr |" for row in range(150))
+    monkeypatch.setitem(CARE_ROWS, 3, CARE_ROWS[3].replace("\n\n", f"\n{filler}\n\n"))
+    from agent.common.passage_print import printed_passages
+
+    asked = "Wie groß darf ein Brandabschnitt sein?"
+    [table] = await whole_tables(_care_store(), [_ranked(_care_part(2, score=0.9))], asked)
+    text = "\n".join(printed_passages(grounding_hits([table])))
+
+    assert "| 3 Brandabschnitte | max. 1.600 m² (2) |" in text and "| 3.1 je Geschoß |" in text
+    assert "Brandmeldeanlage" not in text and "Rauchabschnitte" not in text
+    assert "(2) Gilt nicht für Technikräume." in text and "(1) Gilt auch" not in text
+    assert '(more rows; the whole table: call-operation {"name":"passage-read"' in text
+    assert '"clause":"Tabelle 5"' in text
+
+
+async def test_a_table_short_enough_to_print_comes_whole_whatever_the_question_names():
+    asked = "Wie groß darf ein Brandabschnitt sein?"
+
+    [table] = await whole_tables(_care_store(), [_ranked(_care_part(2, score=0.9))], asked)
+
+    assert "Brandmeldeanlage" in table.content and "Rauchabschnitte" in table.content

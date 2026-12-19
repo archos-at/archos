@@ -45,6 +45,7 @@ TRUNCATION_MARKER = "... [truncated]"
 LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
 LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
+PDF_PAGES_NOTE = "p. is the page of the PDF file, which passage-read takes; the page number printed on it may differ."
 REPEATED_STATUS_NOTE = "status as at [{at}]"
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
@@ -61,6 +62,8 @@ _SHELF_WORDS = {Shelf.PROJECT: "project file", Shelf.OFFICE_SHELF: "office libra
 
 _PLAIN_CONTENT_TYPES = frozenset({"text", "pdf"})
 _FIGURE_CONTENT_TYPES = frozenset({"drawing", "image", "chart"})
+_TABLE_CONTENT_TYPES = frozenset({"table"})
+_SENTENCE_ENDS = (".", "!", "?", ";", "|")
 _SLUG_RE = re.compile(r"[a-z0-9]+(?:[_-][a-z0-9]+)*")
 _PLACE_RE = re.compile(
     r"(?:§§? ?|Art\.? ?|Punkt |Tabelle |Anhang )?\d{1,4}(?:\.\d{1,3})*[a-z]?"
@@ -80,7 +83,7 @@ class _Document:
 
 def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
     hits, unread = _one_header(hits)
-    with_text = excerpts_of(len(hits))
+    with_text = _with_lead(hits, excerpts_of(len(hits)))
     yield from _head(hits, with_text)
     quotes = dict(enumerate(_quotes(hits[:with_text], unread), 1))
     stated: dict[str, int] = {}
@@ -98,6 +101,23 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
             listed = ", ".join(f"[{number}] {_listed(hit, number in unread)}" for number, hit in document.places)
             yield f"{ALSO if document.texts else AT}{listed}"
     yield from _call_for_text(hits, with_text)
+
+
+def _with_lead(hits: Sequence[GroundingHit], with_text: int) -> int:
+    while 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text]):
+        with_text += 1
+    return with_text
+
+
+def _leads_into(lead: GroundingHit, hit: GroundingHit) -> bool:
+    same_clause = bool(lead.document_id and lead.clause) and (hit.document_id, hit.clause) == (
+        lead.document_id,
+        lead.clause,
+    )
+    if not same_clause or lead.content_type in _TABLE_CONTENT_TYPES:
+        return False
+    open_end = not lead.body.rstrip().endswith(_SENTENCE_ENDS) and not lead.body_truncated
+    return hit.content_type == lead.content_type or open_end
 
 
 def _one_header(hits: Sequence[GroundingHit]) -> tuple[list[GroundingHit], frozenset[int]]:
@@ -139,6 +159,12 @@ def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
         yield f"Text for {with_text}, the rest by place (excerpts sets how many). {QUOTE_NOTE}"
     else:
         yield QUOTE_NOTE
+    if any(hit.page is not None and _from_a_pdf(hit) for hit in hits):
+        yield PDF_PAGES_NOTE
+
+
+def _from_a_pdf(hit: GroundingHit) -> bool:
+    return (hit.source_format or "").lower() == "pdf" or (hit.file_name or "").lower().endswith(".pdf")
 
 
 def _states_binding(hit: GroundingHit) -> bool:
@@ -170,7 +196,10 @@ def _read_call(document: str | None, page: int | None) -> str | None:
 def _goes_on(hit: GroundingHit) -> list[str]:
     if not hit.body_truncated:
         return []
-    call = _read_call(hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name), hit.page)
+    document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
+    if hit.content_type == "table" and hit.clause and document:
+        return [f"(more rows; the whole table: {door_call(PASSAGE_READ, document=document, clause=hit.clause)})"]
+    call = _read_call(document, hit.page)
     return [f"(the passage goes on, all of it: {call})" if call else LAW_GOES_ON_NOTE]
 
 
