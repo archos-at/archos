@@ -381,12 +381,12 @@ consolidations: re-check each on RIS before quoting it.
 | Land | Binding edition | In force since | Instrument |
 |---|---|---|---|
 | Wien | RL 1–5: 2023, RL 6: 2025 | 2024-02-23; RL 6 2026-07-15 | WBTV 2023 (LGBl. 14/2024), RL 6 by LGBl. 26/2026 |
-| Niederösterreich | RL 1–6: 2023 | 2025-03-20 | NÖ BTV 2014 as amended by LGBl. 41/2025 |
+| Niederösterreich | RL 1–5: 2023; RL 6: 2023, 2025 from 2026-12-18 | 2025-03-20 | § 3 Abs. 1 NÖ BTV 2014 as amended by LGBl. 41/2025, from 2026-12-18 by LGBl. 73/2026 |
 | Oberösterreich | RL 1–5: 2023, RL 6: 2019 | 2025-10-01; RL 6 2020-09-01 | Oö. BauTV-Novelle 2025 (LGBl. 70/2025) |
 | Steiermark | RL 1–6: 2019 | 2020-09-01 | StBTV 2020 |
 | Kärnten | RL 1–6: 2023 | 2024-12-31 | K-BTV 2024 (LGBl. 105/2024) |
 | Salzburg | RL 1–5: 2023; RL 6: März 2015 | 2026-09-01 | Sbg. BTV, LGBl. 83/2026 |
-| Tirol | RL 1–5: 2023, RL 6: 2025 without Pkt 2.2 and 2.3.1 | 2026-07-16 | TBV 2026 § 43 (LGBl. 59/2026) |
+| Tirol | RL 1–5: 2023, RL 6: 2025 without Pkt 2.2 and 2.3.1 | 2026-07-16 | TBV 2026 § 43 (LGBl. 59/2026); RL 2 to 2.3 2019 before, 2020-06-01 to 2026-07-15, by § 38 Abs. 1 lit. b TBV 2016 (LGBl. 61/2020, from 2022-12-21 102/2022); pending procedures keep it (§ 46 Abs. 4) |
 | Vorarlberg | RL 1–6: 2019 | 2022-01-01 | BTV § 11 Abs. 1 as amended by LGBl. 67/2021; Abs. 2–8 deviate from RL 2, Abs. 9–10 from RL 2.2 |
 | Burgenland | RL 1–5: 2019, RL 6: 2025 | 2021-04-10; RL 6 2026-11-05 | Bgld. BauVO 2008 as amended by LGBl. 22/2021; RL 6 by LGBl. 75/2026 |
 

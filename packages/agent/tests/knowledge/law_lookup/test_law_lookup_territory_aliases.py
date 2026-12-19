@@ -55,7 +55,7 @@ def test_which_edition_of_oib_2_applies_in_vienna_is_answered_from_the_bindings(
     question = "Which edition of OIB-Richtlinie 2 applies in Vienna?"
     with door_editions(_EDITIONS):
         address = parse_address(question, "", "", _LAW)
-        answer = edition_in_force_answer(question, address, reads_past_day=False)
+        answer = edition_in_force_answer(question, address, as_of="")
 
     assert address.territory == "Wien"
     assert "In Wien the edition in force is Ausgabe Mai 2023, binding by Bautechnikverordnung." in answer.text

@@ -39,6 +39,7 @@ from .cursor import _next_cursor  # noqa: F401
 from .cursor import _parse_pages  # noqa: F401
 from .cursor import decode_cursor  # noqa: F401
 from .cursor import encode_cursor  # noqa: F401
+from .designation import edition_of_title
 from .family import _MAX_FAMILY_SCOPE_CHUNKS  # noqa: F401
 from .family import FamilyMember  # noqa: F401
 from .family import FamilyOverview  # noqa: F401
@@ -122,8 +123,10 @@ from .suggestions import _read_row_fields  # noqa: F401
 from .suggestions import _store_silent_message  # noqa: F401
 from .suggestions import _suggestion_names  # noqa: F401
 from .suggestions import _unknown_document_message  # noqa: F401
+from .tables import elsewhere_lines
 from .tables import joined_tables
 from .tables import openable_tables
+from .tables import tables_elsewhere
 from .tables import tables_line
 from .tables import tables_named
 from .targets import _document_names  # noqa: F401
@@ -339,13 +342,16 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         subtree = await with_subclauses(targets, document, clause, chunks, query)
         merged = _passage_result(joined_tables(subtree.chunks), query)
         _count(outcome, len(merged.chunks), targets)
-        tables = await openable_tables(targets, tables_named(merged.chunks), query)
+        work = (edition_of_title(document) or (document, ""))[0]
+        edition = document.removeprefix(work).strip(" ,")
+        tables = await openable_tables(targets, tables_named(merged.chunks, work), query)
+        elsewhere = await elsewhere_lines(tables_elsewhere(merged.chunks, work), edition, query, _resolve_or_refuse)
         formatted = await asyncio.to_thread(
             format_results,
             merged,
             query,
             notice=_target_notices(targets),
-            trailer="\n".join(line for line in (subtree.trailer, tables_line(document, tables)) if line),
+            trailer="\n".join(line for line in (subtree.trailer, tables_line(document, tables), *elsewhere) if line),
             reading_of=_locus_label(document, clause, page),
         )
         logger.info("read_passage: %s returned %d chunk(s)", query, len(merged.chunks))

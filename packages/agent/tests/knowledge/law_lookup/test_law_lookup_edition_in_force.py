@@ -164,6 +164,47 @@ async def test_a_land_that_deviates_says_by_which_provision_and_how_to_read_it()
     ) in output
 
 
+_DATED = (
+    EditionBindings(
+        "edition:code-4-2019",
+        "Edition April 2019",
+        periods=(_bound("Southmark", address="§ 38 BTO", since="2020-06-01", until="2026-07-15"),),
+        designation="Code 4",
+    ),
+    EditionBindings(
+        "edition:code-4-2023",
+        "Edition May 2023",
+        (_bound("Southmark", address="§ 43 BTO", since="2026-07-16"),),
+        designation="Code 4",
+    ),
+)
+
+
+async def test_a_past_day_is_answered_from_the_binding_data_without_a_search():
+    output, portal = await _ask(
+        "Which edition of Code 4 bound in Southmark?", editions=_DATED, jurisdiction="Southmark", as_of="2026-03-01"
+    )
+
+    assert (
+        "On 2026-03-01 the edition in force in Southmark was Code 4, Edition April 2019, binding from 2020-06-01 to "
+        f"2026-07-15 by § 38 BTO ({_ORDINANCE}). No search was made."
+    ) in output
+    assert (
+        "\nEditions in Southmark by period:\n- Edition April 2019: from 2020-06-01 to 2026-07-15, by § 38 BTO\n"
+        in output
+    )
+    assert "- Edition May 2023: since 2026-07-16, by § 43 BTO\n" in output
+    assert portal.searches == []
+
+
+async def test_what_bound_before_is_answered_only_when_asked():
+    asked, _ = await _ask("Which edition of Code 4 binds in Southmark, and which one before?", editions=_DATED)
+    plain, _ = await _ask("Which edition of Code 4 binds in Southmark?", editions=_DATED)
+
+    assert "Edition April 2019: from 2020-06-01 to 2026-07-15" in asked
+    assert "by period" not in plain
+
+
 @pytest.mark.parametrize(
     "question",
     [

@@ -43,8 +43,14 @@ def asks_which_edition_binds(question: str) -> bool:
     return _ASKS_WHICH_BINDS.search(question or "") is not None
 
 
+def _when(binding: EditionBinding) -> str:
+    if binding.until:
+        return f" from {binding.since or 'an unknown day'} to {binding.until}"
+    return f" since {binding.since}" if binding.since else ""
+
+
 def bound_by(binding: EditionBinding, *, with_title: bool = True) -> str:
-    since = f" since {binding.since}" if binding.since else ""
+    since = _when(binding)
     if not binding.address or binding.title in binding.address or not with_title:
         return f"binding{since} by {binding.address or binding.title}{deviating(binding)}"
     return f"binding{since} by {binding.address} ({binding.title}){deviating(binding)}"

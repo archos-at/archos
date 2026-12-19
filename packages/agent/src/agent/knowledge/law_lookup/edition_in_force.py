@@ -4,6 +4,9 @@ import re
 from dataclasses import dataclass
 from dataclasses import replace
 
+from agent.common.binding_periods import history_lines
+from agent.common.binding_periods import on_day
+from agent.common.binding_periods import span
 from agent.common.binding_table import BINDING_SOURCE
 from agent.common.binding_table import bound_by
 from agent.common.binding_table import by_land
@@ -19,6 +22,10 @@ from agent.knowledge.law_lookup.address import Address
 _ASKS_EDITION = re.compile(
     r"\b(ausgabe|ausgaben|edition|editions|fassung|version|gilt|gelten|verbindlich|bindend|massgeblich|"
     r"anzuwenden|binds|binding|in force|applies|apply)\b",
+    re.IGNORECASE,
+)
+_ASKS_HISTORY = re.compile(
+    r"\b(davor|vorher|bisher|frueher|früher|frühere[nmrs]?|bis wann|history|before|previous|earlier|until when)\b",
     re.IGNORECASE,
 )
 _NO_SEARCH = "No search was made."
@@ -48,8 +55,8 @@ def _laws(editions: list[EditionBindings] | tuple[EditionBindings, ...], territo
     stated: dict[EditionBinding, list[str]] = {}
     for edition in editions:
         for binding in _bindings_in(edition, territory):
-            stated.setdefault(replace(binding, since=None, deviations=()), []).append(
-                f"{edition.name}{f' since {binding.since}' if binding.since else ''}"
+            stated.setdefault(replace(binding, since=None, until=None, deviations=()), []).append(
+                f"{edition.name} {span(binding)}"
             )
     return tuple(
         BindingLaw(
@@ -68,38 +75,51 @@ def asks_edition(question: str) -> bool:
     return _ASKS_EDITION.search(question or "") is not None
 
 
-def _one_land(territory: str, binding: list[EditionBindings]) -> list[str]:
+def _one_land(territory: str, binding: list[EditionBindings], day: str) -> list[str]:
+    when = f"On {day} the edition in force in {territory} was" if day else f"In {territory} the edition in force is"
     if len(binding) > 1:
         readings = [
             f"- {edition.name}: {bound_by(law)}" for edition in binding for law in _bindings_in(edition, territory)
         ]
-        return [f"More than one edition binds in {territory}. {_NO_SEARCH}", *readings]
+        return [f"More than one edition binds in {territory}{f' on {day}' if day else ''}. {_NO_SEARCH}", *readings]
     laws = _bindings_in(binding[0], territory)
     by = " and ".join(bound_by(law) for law in laws)
-    return [f"In {territory} the edition in force is {binding[0].name}, {by}. {_NO_SEARCH}", *deviation_calls(laws)]
+    return [f"{when} {binding[0].name}, {by}. {_NO_SEARCH}", *deviation_calls(laws)]
 
 
-def _every_land(own: tuple[EditionBindings, ...], address: Address) -> list[str]:
+def _every_land(own: tuple[EditionBindings, ...], address: Address, day: str) -> list[str]:
     territory = address.territory
+    on = f" on {day}" if day else ""
     if territory and address.territory_source != TERRITORY_FROM_BRIEF:
-        why = f"No edition binds in {territory}."
+        why = f"No edition binds in {territory}{on}."
     elif territory:
-        why = f"No Land was named, so every Land is listed; the place this turn assumes is {territory}."
+        why = f"No Land was named, so every Land is listed{on}; the place this turn assumes is {territory}."
     else:
-        why = "No Land was named, so every Land is listed."
+        why = f"No Land was named, so every Land is listed{on}."
     rows = by_land(own)
-    table = [f"{family_name(own)}:", *rows] if rows else [f"{family_name(own)} binds in no Land."]
+    table = [f"{family_name(own)}:", *rows] if rows else [f"{family_name(own)} binds in no Land{on}."]
     return [f"{why} {_NO_SEARCH}", *table]
 
 
-def edition_in_force_answer(question: str, address: Address, *, reads_past_day: bool) -> EditionAnswer | None:
-    if address.has_section or reads_past_day or not asks_edition(question):
+def _histories(family: tuple[EditionBindings, ...], question: str, territory: str, as_of: str) -> list[str]:
+    if not as_of and not _ASKS_HISTORY.search(question):
+        return []
+    if territory:
+        return history_lines(family, territory)
+    lands = sorted({binding.territory for edition in family for binding in (*edition.bindings, *edition.periods)})
+    return [line for land in lands for line in history_lines(family, land)]
+
+
+def edition_in_force_answer(question: str, address: Address, *, as_of: str = "") -> EditionAnswer | None:
+    if address.has_section or not asks_edition(question):
         return None
-    own = family_in(question, editions_in_reach())
-    if not own:
+    family = family_in(question, editions_in_reach())
+    if not family:
         return None
+    own = tuple(on_day(edition, as_of) for edition in family) if as_of else family
     territory = address.territory if address.territory_source != TERRITORY_FROM_BRIEF else ""
     binding = [edition for edition in own if territory and territory in edition.binding_in]
-    lines = _one_land(territory, binding) if binding else _every_land(own, address)
+    lines = _one_land(territory, binding, as_of) if binding else _every_land(own, address, as_of)
     laws = _laws(binding, territory) if binding else _laws(own, "")
-    return EditionAnswer(text="\n".join([BINDING_SOURCE, *lines]), laws=laws)
+    text = [BINDING_SOURCE, *lines, *_histories(family, question, territory, as_of)]
+    return EditionAnswer(text="\n".join(text), laws=laws)
