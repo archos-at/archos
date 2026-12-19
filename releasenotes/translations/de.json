@@ -2808,6 +2808,10 @@
     "de": "Auf die Frage, welche Ausgabe einer OIB-Richtlinie verbindlich ist, antwortet ARCHOS jetzt mit einer Zeile pro Bundesland: Ausgabe, Verordnung und Datum, ab dem sie gilt. Wenn Sie nach allen Bundesländern fragen, beschränkt sich die Antwort nicht mehr auf das Bundesland Ihres Büros. Bei einer Wissenssuche zur selben Frage wird diese Tabelle statt irrelevanter Textstellen zuerst angezeigt."
   },
   {
+    "en": "Asked which edition of an OIB-Richtlinie bound in a Land on a given day, ARCHOS now answers from the binding data instead of searching RIS: the edition, the ordinance and its first and last day. Asked what applied before, it lists the Land's editions by period and points to the transitional provisions for procedures that were pending.",
+    "de": "Auf die Frage, welche Ausgabe einer OIB-Richtlinie an einem bestimmten Tag in einem Land verbindlich war, antwortet ARCHOS jetzt anhand der verbindlichen Daten statt durch eine Suche im RIS: mit der Ausgabe, der Verordnung sowie dem ersten und letzten Geltungstag. Fragen Sie, was zuvor galt, listet ARCHOS die Ausgaben des Landes nach Zeitraum auf und verweist auf die Übergangsbestimmungen für anhängige Verfahren."
+  },
+  {
     "en": "Asking Piloti about a file from Dateien no longer blinks: the file stays on screen while the chat loads beside it.",
     "de": "„Piloti dazu fragen“ aus den Dateien blinkt nicht mehr: Die Datei bleibt sichtbar, während der Chat daneben lädt."
   },
@@ -4798,6 +4802,10 @@
   {
     "en": "New tasks always deliver a researched report, filed in the project, and setting one up takes three steps instead of four. Existing tasks keep the kind of result they already deliver.",
     "de": "Neue Aufgaben liefern immer einen recherchierten Bericht, der im Projekt abgelegt wird, und Sie richten eine Aufgabe in drei statt vier Schritten ein. Bestehende Aufgaben behalten die Art ihres Ergebnisses."
+  },
+  {
+    "en": "Niederösterreich's OIB records cite § 3 NÖ BTV 2014 as amended by LGBl. 73/2026 from 18 December 2026, and Tirol's 2019 editions name § 38 TBV 2016 until 15 July 2026.",
+    "de": "Die OIB-Unterlagen in Niederösterreich verweisen auf § 3 NÖ BTV 2014 in der Fassung des LGBl. 73/2026 vom 18. Dezember 2026, und die Tiroler Ausgaben von 2019 nennen bis zum 15. Juli 2026 § 38 TBV 2016."
   },
   {
     "en": "No agent reads the text or attachments of mail that is held for your review any more, the agents you connect included. You read held mail in ARCHOS and release it yourself.",
@@ -8238,6 +8246,10 @@
   {
     "en": "When a page cannot be found, you lack access to it, or something goes wrong on our side, the screen now says so with a small drawing and offers a way on. An error screen also shows a reference you can quote, and \"Report the error\" opens an email to us with the address and that reference filled in.",
     "de": "Wenn eine Seite nicht gefunden werden kann, Ihnen der Zugriff darauf fehlt oder bei uns etwas schiefgeht, zeigt der Bildschirm das jetzt mit einer kleinen Illustration an und bietet Ihnen eine Möglichkeit, fortzufahren. Auf einem Fehlerbildschirm wird außerdem eine Referenz angezeigt, die Sie angeben können. Über „Fehler melden“ öffnen Sie eine E-Mail an uns, in der die Adresse und die Referenz bereits eingetragen sind."
+  },
+  {
+    "en": "When a passage names a table of another guideline, such as \"Tabelle 3 der OIB-Richtlinie 2\" in OIB-Richtlinie 2.2, the offered call opens that guideline's table, not the table with the same number in the document you are reading.",
+    "de": "Wenn in einer Passage eine Tabelle einer anderen Richtlinie genannt wird, etwa „Tabelle 3 der OIB-Richtlinie 2“ in OIB-Richtlinie 2.2, öffnet der angebotene Link die Tabelle dieser Richtlinie – nicht die Tabelle mit derselben Nummer im gerade gelesenen Dokument."
   },
   {
     "en": "When a project admin takes ownership of a chat or file you own, you now get a notice in your inbox that names who took it; you remain an owner.",
