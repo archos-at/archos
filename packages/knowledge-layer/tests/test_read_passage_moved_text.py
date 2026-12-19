@@ -632,6 +632,18 @@ def test_leading_quantities_and_dates_are_not_clause_labels():
         ),
         ("10 Personen müssen einen Ausgang erreichen.", "12 Personen müssen einen Ausgang erreichen."),
         ("1.1.2021 ist die Übergangsfrist beendet.", "1.1.2022 ist die Übergangsfrist beendet."),
+        (
+            "1.500 Personen müssen einen Ausgang erreichen.",
+            "2.000 Personen müssen einen Ausgang erreichen.",
+        ),
+        (
+            "2.5 Meter Breite müssen überall vorhanden sein.",
+            "3.5 Meter Breite müssen überall vorhanden sein.",
+        ),
+        (
+            "1.1.21 Die Übergangsfrist beginnt für alle Gebäude.",
+            "1.1.22 Die Übergangsfrist beginnt für alle Gebäude.",
+        ),
     ]
     for was, now in cases:
         found = compared(
@@ -678,12 +690,16 @@ def test_a_table_cell_fragment_is_not_moved_but_a_prose_sentence_in_a_new_table_
 
 def test_a_short_real_sign_line_is_named_and_a_diagram_label_is_not():
     short = compared(_edition("old", {"4.2": "Tür < 90 cm"}), _edition("new", {"4.2": "Tür ≤ 90 cm"}))
-    diagram = compared(
-        _edition("old", {"4.2": "~; /\\1 OKFFB < 12 m"}), _edition("new", {"4.2": "~; /\\1 OKFFB > 12 m"})
-    )
 
     assert any('"<" → "≤"' in line for line in short["4.2"])
-    assert diagram == {}
+    for old_sign, new_sign in (
+        ("~; /\\1 OKFFB < 12 m", "~; /\\1 OKFFB > 12 m"),
+        ("OKFrB < 12 m", "OKFrB > 12 m"),
+        ("Neigung < 60°", "Neigung ≤ 60°"),
+        ("Bodenplatte < 12 m", "Bodenplatte > 12 m"),
+    ):
+        diagram = compared(_edition("old", {"4.2": old_sign}), _edition("new", {"4.2": new_sign}))
+        assert diagram == {}
 
 
 def test_a_number_is_not_kept_inside_an_alphanumeric_word():
@@ -692,3 +708,30 @@ def test_a_number_is_not_kept_inside_an_alphanumeric_word():
     for tail in ("Bei Rampen im Freien ist die Klasse A10 maßgeblich.", "Bei Rampen im Freien gilt 10kg als zulässig."):
         found = _others(compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": f"{shared} {tail}"})))
         assert not [line for line in found if 'drops "10 %"' in line]
+
+
+def test_a_standalone_number_keeps_its_clause_label_for_moved_sentences():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    S = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    found = compared(_edition("old", {"8": f"{S} {A}", "9": H}), _edition("new", {"8": A, "9": f"{H} {S}"}))
+
+    assert any('"8 Zusätzliche Anforderungen' in line and "now stands in 9" in line for line in found["8"])
+
+
+def test_a_sentence_split_across_table_cells_or_sentences_is_not_moved():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    split_table = "| Merkmal | Wert |\n| --- | --- |\n| Türen müssen | jederzeit leicht geöffnet | werden können |"
+    table = compared(
+        _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+        _edition("new", {"4.1": A, "4.5": f"{C}\n{split_table}"}),
+    )
+    sentences = compared(
+        _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+        _edition("new", {"4.1": A, "4.5": f"{C} Türen müssen jederzeit. Leicht geöffnet werden können."}),
+    )
+
+    assert not [line for line in _others(table) if "now stands in 4.5" in line]
+    assert not [line for line in _others(sentences) if "now stands in 4.5" in line]

@@ -274,7 +274,7 @@ def _meaningful_sign(text: str, found: re.Match[str]) -> bool:
         return False
     words = re.findall(r"[A-Za-zÄÖÜäöüß]{2,}", line)
     lower = [word for word in words if any(char.islower() for char in word)]
-    return len(lower) >= 2 or any(len(word) >= 5 for word in lower)
+    return len(lower) >= 2
 
 
 def _changed_signs(old: str, new: str) -> list[Difference]:

@@ -105,7 +105,6 @@ _STOPWORDS = frozenset(
     }
 )
 _LEADING_NUMBER = re.compile(r"\s*\d+(?:\.\d+)*[a-z]?(?![\w,])")
-_CLAUSE_NUMBER = re.compile(r"\s*\d{1,3}(?:\.\d{1,3}){1,4}[a-z]?(?![\w,])(?=\s+[A-ZÄÖÜ])")
 _LABEL = re.compile(r"\s*(?:[a-z]\)|[-−–•])\s")
 _LABEL_LINE = re.compile(r"[ \t]*(?:\S+[ \t]+){0,5}\d+(?:\.\d+)+:?[ \t]*\n")
 _NUMBER = re.compile(r"\d")
@@ -147,30 +146,32 @@ class Pairing:
     new: dict[str, str]
     said: dict[str, frozenset[str]]
     everything_old: str
+    units: dict[str, tuple[str, ...]]
 
-    def holds(self, clause: str, sentence: str) -> bool:
-        return _joined(_sentence_words(sentence)) in self.new.get(clause, "")
+    def holds(self, clause: str, sentence: str, label: str = "") -> bool:
+        key = _joined(_sentence_words(sentence, label))
+        return any(key in unit for unit in self.units.get(clause, ()))
 
-    def placed(self, sentence: str, clause: str) -> str | None:
-        key = _joined(_sentence_words(sentence))
+    def placed(self, sentence: str, clause: str, label: str = "") -> str | None:
+        key = _joined(_sentence_words(sentence, label))
         if key.count(" ") <= _WORDS:
             return None
-        for other, text in self.new.items():
-            if self._elsewhere(key, other, text, clause):
+        for other in self.units:
+            if self._elsewhere(key, other, clause):
                 return other
         return None
 
-    def _elsewhere(self, key: str, other: str, text: str, clause: str) -> bool:
-        if other == clause or key not in text:
+    def _elsewhere(self, key: str, other: str, clause: str) -> bool:
+        if other == clause or not any(key in unit for unit in self.units.get(other, ())):
             return False
         return key not in self.old.get(self.sources.get(other, other), "")
 
-    def reworded(self, sentence: str, sentences: Sequence[str]) -> Reworded | None:
-        words = tokens(sentence, _sentence_start(sentence))
+    def reworded(self, sentence: str, sentences: Sequence[str], label: str = "") -> Reworded | None:
+        words = tokens(sentence, _sentence_start(sentence, label))
         for other in sentences:
-            if _joined(_sentence_words(other)) in self.everything_old:
+            if _joined(_sentence_words(other, label)) in self.everything_old:
                 continue
-            found = _one_replacement(sentence, words, other)
+            found = _one_replacement(sentence, words, other, label)
             if found is not None:
                 return found
         return None
@@ -203,11 +204,29 @@ def _build_paired(before: Mapping[str, str], after: Mapping[str, str], split: Ca
         joined_old,
         {clause: _joined(found) for clause, found in new.items()},
         {
-            clause: frozenset(_joined(_sentence_words(sentence)) for sentence in split(text))
+            clause: frozenset(_joined(_sentence_words(sentence, clause)) for sentence in split(text))
             for clause, text in after.items()
         },
         _APART.join(joined_old.values()),
+        {clause: _target_units(text, clause) for clause, text in after.items()},
     )
+
+
+def _target_units(text: str, label: str) -> tuple[str, ...]:
+    units = [_joined(_sentence_words(sentence, label)) for _span, sentence in _prose_sentences(text)]
+    for line in text.splitlines():
+        if "|" in line:
+            units.extend(_table_cells(line))
+    return tuple(dict.fromkeys(units))
+
+
+def _table_cells(line: str) -> list[str]:
+    found = []
+    for cell in line.split("|"):
+        parts = [word for word, _start, _end in tokens(cell)]
+        if parts:
+            found.append(_joined(parts))
+    return found
 
 
 def edits(old: str, new: str, away: Mapping[str, str], source: str, skip: Sequence[tuple[int, int]] = ()) -> list[Edit]:
@@ -317,8 +336,8 @@ def _edit(old: str, new: str, was: list[Token], now: list[Token], step: tuple[st
     return Edit(said, put, lead, (now[first][1], now[last - 1][2]) if last > first else None, at)
 
 
-def _one_replacement(sentence: str, found: list[Token], other: str) -> Reworded | None:
-    spans = tokens(other, _sentence_start(other))
+def _one_replacement(sentence: str, found: list[Token], other: str, label: str = "") -> Reworded | None:
+    spans = tokens(other, _sentence_start(other, label))
     keys = [word for word, _start, _end in found], [word for word, _start, _end in spans]
     steps = [step for step in SequenceMatcher(None, *keys, autojunk=False).get_opcodes() if step[0] != "equal"]
     kept = len(keys[0]) - sum(end - start for _kind, start, end, _first, _last in steps)
@@ -335,21 +354,24 @@ def _numbers(run: Sequence[str]) -> list[str]:
     return sorted(word for word in run if _NUMBER.search(word))
 
 
-def _sentence_start(sentence: str) -> int:
-    label = _LABEL.match(sentence)
-    if label:
-        return label.end()
+def _sentence_start(sentence: str, label: str = "") -> int:
+    bullet = _LABEL.match(sentence)
+    if bullet:
+        return bullet.end()
     head, separator, _rest = sentence.partition("\n\n")
     heading = separator and BREADCRUMB_SEP in head and head.count("\n") < _HEADING_LINES
     start = len(head) + len(separator) if heading else 0
     line = _LABEL_LINE.match(sentence, start) if heading else None
     start = line.end() if line else start
-    number = _CLAUSE_NUMBER.match(sentence, start)
-    return number.end() if number else start
+    if label:
+        found = re.match(rf"\s*{re.escape(label)}(?![\w,.])", sentence[start:])
+        if found:
+            return start + found.end()
+    return start
 
 
-def _sentence_words(sentence: str) -> list[str]:
-    return [word for word, _start, _end in tokens(sentence, _sentence_start(sentence))]
+def _sentence_words(sentence: str, label: str = "") -> list[str]:
+    return [word for word, _start, _end in tokens(sentence, _sentence_start(sentence, label))]
 
 
 def _joined(found: Sequence[str]) -> str:
@@ -510,7 +532,7 @@ def _was(
     listed = [Difference(f"was {source} in the edition before", ())]
     if read_rows(was) and read_rows(text):
         return listed + differences(was, text)
-    moved = _moved_out(was, text, clause, pairing)
+    moved = _moved_out(was, text, source, clause, pairing)
     changes = edits(was, text, pairing.away, source, tuple(span for span, _item in moved))
     prefix = _carried_prefix(text, inherited)
     changes = [change for change in changes if not _carried(change, prefix)]
@@ -538,17 +560,18 @@ def _carried(change: Edit, prefix_end: int) -> bool:
     return not change.was and bool(change.now) and change.span is not None and change.span[1] <= prefix_end
 
 
-def _moved_out(was: str, text: str, clause: str | None, pairing: Pairing) -> list[tuple[tuple[int, int], Difference]]:
+def _moved_out(
+    was: str, text: str, source: str, clause: str | None, pairing: Pairing
+) -> list[tuple[tuple[int, int], Difference]]:
     if clause is None:
         return []
-    held = _joined(words(text))
     moved = []
     seen: set[str] = set()
     for span, sentence in _prose_sentences(was):
-        key = _joined(_sentence_words(sentence))
-        if key in held or key in seen:
+        key = _joined(_sentence_words(sentence, source))
+        if key in seen or pairing.holds(clause, sentence, source):
             continue
-        target = pairing.placed(sentence, clause)
+        target = pairing.placed(sentence, clause, source)
         if target:
             seen.add(key)
             moved.append((span, Difference(f"{quoted(sentence, _LEAD_CHARS)} now stands in {target}", ())))
@@ -563,9 +586,9 @@ def _edited(change: Edit) -> Difference:
 
 
 def _left(sentence: str, clause: str, pairing: Pairing) -> list[Difference]:
-    if pairing.holds(clause, sentence):
+    if pairing.holds(clause, sentence, clause):
         return []
-    moved = pairing.placed(sentence, clause)
+    moved = pairing.placed(sentence, clause, clause)
     if moved:
         return [Difference(f"{quoted(sentence, _LEAD_CHARS)} now stands in {moved}", ())]
     return [Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", (), sentence=sentence)]
@@ -574,8 +597,8 @@ def _left(sentence: str, clause: str, pairing: Pairing) -> list[Difference]:
 def _settled(found: Sequence[Difference], clause: str, text: str, pairing: Pairing) -> list[Difference]:
     settled = []
     for item in found:
-        moved = pairing.placed(item.sentence, clause) if item.sentence else None
-        changed = pairing.reworded(item.sentence, _said_in(text)) if item.sentence and not moved else None
+        moved = pairing.placed(item.sentence, clause, clause) if item.sentence else None
+        changed = pairing.reworded(item.sentence, _said_in(text), clause) if item.sentence and not moved else None
         if moved:
             item = Difference(f"{quoted(item.sentence, _LEAD_CHARS)} now stands in {moved}", ())
         settled.append(_reworded(changed) if changed else item)
