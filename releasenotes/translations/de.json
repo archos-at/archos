@@ -220,6 +220,10 @@
     "de": "Das Änderungslabel verschiebt sich beim Öffnen einer Änderung nicht mehr um ein Pixel und reagiert bei Mausbedienung nur noch auf Klicks direkt darauf. Das rote Label einer Brandschutz-Änderung und die Zahl auf einem „△“-Symbol sind im Dunkelmodus jetzt genauso gut lesbar wie im Hellmodus."
   },
   {
+    "en": "A changed clause keeps the sentence that leads into its list or its table, and a part holding only a repeated table header is left out.",
+    "de": "Eine geänderte Klausel enthält weiterhin den Satz, der ihre Liste oder Tabelle einleitet; ein Abschnitt, der nur eine wiederholte Tabellenüberschrift enthält, wird ausgelassen."
+  },
+  {
     "en": "A chart ARCHOS puts in a Word file is now always a real chart, with its axis, the office's series colours and faces, even when it compares only two values; before, a short comparison could come out as plain dark bars without an axis.",
     "de": "Ein Diagramm, das ARCHOS in ein Word-Dokument einfügt, ist jetzt immer ein echtes Diagramm – mit Achse sowie den Farben und Füllungen der Datenreihen des Büros, auch wenn es nur zwei Werte vergleicht; zuvor konnte ein kurzer Vergleich als einfache dunkle Balken ohne Achse erscheinen."
   },
@@ -1036,6 +1040,10 @@
     "de": "Eine lange Recherche, die eine Weile nichts meldet, wird nicht mehr getrennt, als wäre sie abgestürzt."
   },
   {
+    "en": "A long table now shows only the rows that answer the question, with their footnotes and their change marks and a way to read it whole; a table the question names by its number comes whole.",
+    "de": "Eine lange Tabelle zeigt jetzt nur noch die Zeilen an, die die Frage beantworten, samt Fußnoten und Änderungsmarkierungen sowie einer Option, die gesamte Tabelle anzuzeigen; wird eine Tabelle in der Frage anhand ihrer Nummer genannt, wird sie vollständig angezeigt."
+  },
+  {
     "en": "A mail carrying your address that could not be filed directly (your domain did not confirm it, it is your Bcc copy, it reads as re-sent or misdated, or it was sent automatically) waits for you alone, and the Postfach asks whether you sent it. If your domain rejected it outright, the E-Mail-Eingang says so in your own words.",
     "de": "Eine E-Mail mit Ihrer Adresse, die nicht direkt abgelegt werden konnte (Ihre Domain hat sie nicht bestätigt, es handelt sich um Ihre Bcc-Kopie, sie wirkt weitergeleitet oder falsch datiert oder wurde automatisch versendet), wartet nur auf Sie, und das Postfach fragt, ob Sie sie gesendet haben. Wenn Ihre Domain sie direkt abgelehnt hat, sagt der E-Mail-Eingang das in Ihren eigenen Worten."
   },
@@ -1622,6 +1630,10 @@
   {
     "en": "A room's name on the Grundriss, and in a saved floor plan, now steps aside when a door swing crosses the middle of the room, so neither covers the other.",
     "de": "Der Raumname weicht im Grundriss und in einem gespeicherten Grundriss jetzt aus, wenn der Türschwenk durch die Raummitte verläuft, damit er den Türschwenk nicht überdeckt und umgekehrt."
+  },
+  {
+    "en": "A rule from the special provisions of a guideline, such as those for Altersheime or Schutzhütten, now shows the use it is for, and comes after the general rules when the question is about another use. A question that names the use in other words, such as a hotel or a Seniorenwohnheim, or names the rule by its number, keeps it in its place.",
+    "de": "Eine Regel aus den Sonderbestimmungen einer Richtlinie, etwa für Altersheime oder Schutzhütten, zeigt jetzt, für welche Nutzung sie gilt, und wird bei Fragen zu einer anderen Nutzung nach den allgemeinen Regeln eingeordnet. Nennt eine Frage die Nutzung mit einem anderen Begriff, etwa Hotel oder Seniorenwohnheim, oder die Regel anhand ihrer Nummer, bleibt sie an ihrer Stelle."
   },
   {
     "en": "A run that never finished no longer shows as starting or running forever. After a day it is marked failed, so you can start it again.",
@@ -2322,6 +2334,10 @@
   {
     "en": "An answer now names a rule binding only where the reviewed building-law records say it binds at the project's site, in the edition they name. When the site's law cannot be read, the answer says so instead of assuming Austrian law.",
     "de": "Eine Antwort nennt eine Vorschrift nun nur dann als verbindlich, wenn aus den geprüften baurechtlichen Unterlagen hervorgeht, dass sie am Projektstandort in der dort genannten Fassung gilt. Lässt sich das dort geltende Baurecht nicht feststellen, weist die Antwort darauf hin, statt österreichisches Recht vorauszusetzen."
+  },
+  {
+    "en": "An answer now says that its page numbers are the pages of the PDF file, which can differ from the page number printed on the sheet.",
+    "de": "Eine Antwort weist jetzt darauf hin, dass sich ihre Seitenzahlen auf die PDF-Seiten beziehen und von der auf dem Blatt aufgedruckten Seitenzahl abweichen können."
   },
   {
     "en": "An answer on which OIB edition binds in a Land now keeps the building-technology ordinance it cites as a source, where it used to drop it when the answer wrote the ordinance's name or section a little differently.",
@@ -3244,6 +3260,14 @@
     "de": "Beim Vergleich zweier Fassungen am Smartphone öffnet sich die Swipe-Ansicht, während die Änderungsliste in einem Sheet bleibt. Markierungen und ihre Liste lassen sich per Touch bedienen, ohne die Navigation in der Zeichnung zu beeinträchtigen."
   },
   {
+    "en": "Comparing two editions now reads tables cell by cell and notices a condition dropped from a sentence, so a changed table is no longer called \"editorial changes only\".",
+    "de": "Beim Vergleich zweier Ausgaben werden Tabellen jetzt Zelle für Zelle geprüft und auch eine aus einem Satz entfernte Bedingung erkannt, sodass eine geänderte Tabelle nicht mehr als „nur redaktionelle Änderungen“ eingestuft wird."
+  },
+  {
+    "en": "Comparing two editions now reads tables cell by cell and notices a condition dropped from a sentence, so a changed table is no longer called \"editorial changes only\". It keeps decimals and classes such as A2-s1,d0 whole, pairs rows within their group, and does not count notation, an empty cell or a renumbered row as a change; a table rewritten beyond pairing is said to be rewritten.",
+    "de": "Der Vergleich zweier Ausgaben liest Tabellen jetzt Zelle für Zelle und erkennt, wenn eine Bedingung aus einem Satz gestrichen wurde. Eine geänderte Tabelle gilt daher nicht mehr als „nur redaktionell geändert“. Dezimalzahlen und Klassen wie A2-s1,d0 bleiben unverändert, Zeilen werden innerhalb ihrer Gruppe einander zugeordnet und Schreibweisen, leere Zellen oder neu nummerierte Zeilen nicht als Änderungen gewertet; lässt sich eine Tabelle nicht mehr zuordnen, gilt sie als umgeschrieben."
+  },
+  {
     "en": "Comparing two plans now lists each opening a consultant's plan names, such as „WD 05 · 100/210“, with whether your plan has an opening there or the wall drawn through, the mismatches first. You see at a glance which opening is missing, and choosing one rings it on the plan.",
     "de": "Beim Vergleich zweier Pläne werden jetzt alle Öffnungen mit den Bezeichnungen aus dem Plan des Fachplaners aufgelistet, etwa „WD 05 · 100/210“. Dabei sehen Sie, ob Ihr Plan dort eine Öffnung oder eine durchgehende Wand zeigt – Abweichungen werden zuerst angezeigt. So sehen Sie auf einen Blick, welche Öffnung fehlt. Wenn Sie eine auswählen, wird sie im Plan eingekreist."
   },
@@ -3290,6 +3314,10 @@
   {
     "en": "Connected agents now name a shelf the same way in every request: a project, the office shelf or their own shelf. A request with a missing or wrong shelf now says which three choices exist and where to look up the projects.",
     "de": "Verbundene Agents geben in jeder Anfrage einheitlich eine Ablage an: eine Projektablage, die Büroablage oder ihre eigene Ablage. Bei einer Anfrage ohne oder mit falscher Ablage wird jetzt angezeigt, welche drei Optionen es gibt und wo Sie die Projekte nachschlagen können."
+  },
+  {
+    "en": "Consecutive passages of the Erläuterungen now come in the order of the document without losing words between them, a sentence that leads into a table brings the table, and letters from inside a figure no longer show as text.",
+    "de": "Aufeinanderfolgende Passagen der Erläuterungen werden nun in der Reihenfolge des Dokuments angezeigt, ohne dass Wörter dazwischen verloren gehen; ein Satz, der eine Tabelle einleitet, wird zusammen mit der Tabelle angezeigt, und Buchstaben innerhalb einer Abbildung werden nicht mehr als Text angezeigt."
   },
   {
     "en": "Copied answers keep their formatting: pasted into Word, Outlook or Notion, they arrive with real tables, headings and emphasis instead of stray symbols.",
