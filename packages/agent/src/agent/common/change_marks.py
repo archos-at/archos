@@ -29,6 +29,11 @@ class ChangeMark:
     kind: str
 
 
+def unread_for_marks(chunk: Any) -> bool:
+    pictured = str(getattr(chunk, "content_type", "") or "") in PICTURED
+    return stored_marks(getattr(chunk, "metadata", None)) is None and not pictured
+
+
 def stored_marks(metadata: Mapping[str, Any] | None) -> tuple[ChangeMark, ...] | None:
     raw = (metadata or {}).get("change_marks")
     if not isinstance(raw, list):

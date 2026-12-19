@@ -1088,7 +1088,8 @@ and it was read for marks, the line takes what is new from
 its content marks instead of from the headings, at every depth: the Punkte
 whose number lies in a content mark (one under a new Punkt is folded into it
 and counted), the ones changed in content, how many only editorially, how many
-of its passages were read without marks, and the `passage-read` call with
+of its passages were read without marks (a drawing, image or chart never counts,
+`change_marks.unread_for_marks`), and the `passage-read` call with
 `changes: true` that lists every marked change
 (`read_passage/marked_clauses.py`). The headings miss what a list marks: OIB-RL
 2, Ausgabe Mai 2023, adds 3.5.12 to 3.5.14 and 7.1.7 under Punkte both editions
