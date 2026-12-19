@@ -52,6 +52,12 @@ class Territory(_Strict):
     names: dict[str, str] = Field(default_factory=dict)
     choices: tuple[str, ...] = ()
     aliases: dict[str, str] = Field(default_factory=dict)
+    adjectives: dict[str, str] = Field(default_factory=dict)
+    adjective_endings: tuple[str, ...] = ("",)
+    adjective_nouns: tuple[str, ...] = ()
+    adjective_joiners: tuple[str, ...] = ()
+    placing_words: tuple[str, ...] = ()
+    comparing_words: tuple[str, ...] = ()
     fact_keys: tuple[str, ...] = ()
     fact_values: dict[str, str] = Field(default_factory=dict)
 

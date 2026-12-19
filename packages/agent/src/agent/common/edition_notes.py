@@ -95,6 +95,24 @@ def _elsewhere(use: EditionUse, edition: EditionBindings | None, context: Knowle
     return f"; {also}binding in {_through(edition, elsewhere)}" if edition is not None and elsewhere else ""
 
 
+def mentioned_places_note() -> str | None:
+    context = get_turn_knowledge_context()
+    if context is None or not context.places_mentioned:
+        return None
+    named = ", ".join(context.places_mentioned)
+    return (
+        f"The query mentions {named} without asking about it as its place, so the place stays this call's; "
+        f"a query that asks `in {context.places_mentioned[0]}` searches there."
+    )
+
+
+def question_place() -> str | None:
+    context = get_turn_knowledge_context()
+    if context is None or context.site_basis != "question" or not context.site_places:
+        return None
+    return context.site_places[0]
+
+
 def no_edition_marked() -> bool:
     context = get_turn_knowledge_context()
     return context is None or not context.uses or not gate_policy(context.gate).may_bind

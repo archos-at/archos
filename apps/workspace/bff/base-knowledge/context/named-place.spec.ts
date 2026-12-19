@@ -1,36 +1,36 @@
-// @disk-inputs: ../../configs/sources/at/ris/source.yml
+// @disk-inputs: ../../configs/sources/at/ris/source.yml, ../../tests/fixtures/base-knowledge/territory_mentions.json
 /**
  * @vitest-environment node
  *
- * A Land the question names, read with the names and aliases of the released source law-lookup reads
- * (`context/named-place.ts`), so knowledge-search places the question where law-lookup does.
+ * A Land a knowledge-search query names, read with the released source's names, aliases and adjectives, the same
+ * cases law-lookup's matcher holds (`tests/fixtures/base-knowledge/territory_mentions.json`); the query is placed
+ * there only when it asks about the Land as its place.
  */
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { territoriesNamedIn } from './named-place'
+import { namedPlaces } from './named-place'
 
-const RECORD = join(__dirname, '..', '..', '..', '..', '..', 'configs', 'sources', 'at', 'ris', 'source.yml')
+const ROOT = join(__dirname, '..', '..', '..', '..', '..')
+const RECORD = join(ROOT, 'configs', 'sources', 'at', 'ris', 'source.yml')
+const CASES = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'base-knowledge', 'territory_mentions.json'), 'utf8')) as { text: string; named: string[]; place: string | null }[]
 const ris = { key: 'at-ris', revisionId: 'r1', country: 'AT', config: parse(readFileSync(RECORD, 'utf8')) as Record<string, unknown> }
+const NAMES = (ris.config.lookup as { territory: { names: Record<string, string> } }).territory.names
 
-describe('the Land a question names', () => {
-  it('is the Land by its name', () => {
-    expect(territoriesNamedIn('Steiermark: darf ich die Variante mit abgeschlossenem Gang (Tabelle 2b) verwenden?', [ris])).toEqual(['AT-6'])
+describe('the Land a knowledge-search query names', () => {
+  it.each(CASES)('$text', ({ text, named, place }) => {
+    const read = namedPlaces(text, [ris])
+    expect(read.mentioned.map((mention) => mention.choice)).toEqual(named)
+    expect(read.place ? NAMES[read.place] : null).toEqual(place)
   })
 
-  it('is the Land by an abbreviation or an adjective law-lookup reads', () => {
-    expect(territoriesNamedIn('Brandschutz in Ktn.', [ris])).toEqual(['AT-2'])
-    expect(territoriesNamedIn('nach der steiermärkischen Bautechnikverordnung', [ris])).toEqual(['AT-6'])
+  it('places a read whose place argument is a Land’s name, as a search printed it', () => {
+    expect(namedPlaces('Steiermark', [ris], true).place).toBe('AT-6')
   })
 
-  it('is every Land named, in the order the question names them', () => {
-    expect(territoriesNamedIn('Wien und Ktn.', [ris])).toEqual(['AT-9', 'AT-2'])
-  })
-
-  it('is none when the question names no Land or no source reads one', () => {
-    expect(territoriesNamedIn('Fluchtweglänge Gebäudeklasse 4', [ris])).toEqual([])
-    expect(territoriesNamedIn('Steiermark', [{ ...ris, config: { lookup: {} } }])).toEqual([])
+  it('reads nothing where no source carries a territory', () => {
+    expect(namedPlaces('in Steiermark', [{ ...ris, config: { lookup: {} } }])).toEqual({ place: null, mentioned: [] })
   })
 })

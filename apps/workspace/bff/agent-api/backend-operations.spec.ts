@@ -292,7 +292,7 @@ describe('callBackendOperation', () => {
     await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { kind: 'external', projectId: PROJECT })
 
     const [search, read] = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))
-    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', null, 'Fluchtweg')
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', null, 'Fluchtweg', false)
     expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
     expect(search.knowledge_editions).toEqual(editions)
     expect(read.knowledge_editions).toEqual(editions)
@@ -532,9 +532,17 @@ describe('callBackendOperation', () => {
     expect(knowledgeContextForQuestion).not.toHaveBeenCalled()
 
     await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'Steiermark: Tabelle 2b' }, session, { projectId: PROJECT, kind: 'external' })
-    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', PROJECT, 'Steiermark: Tabelle 2b')
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', PROJECT, 'Steiermark: Tabelle 2b', false)
     const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('reads a passage for the place its search named, so the read marks the same editions as binding as the search did', async () => {
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB-Richtlinie 2', place: 'Steiermark' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', PROJECT, 'Steiermark', true)
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    expect(JSON.parse(init.body as string).arguments).toEqual({ document: 'OIB-Richtlinie 2' })
   })
 
   it('hands a read the project’s law, so a guideline named without its edition opens the one binding there', async () => {

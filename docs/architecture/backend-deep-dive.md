@@ -1660,16 +1660,25 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    project states no site), `stated` (a place asked about by name) or
    `question` (a Land the `knowledge-search` query names). Only
    `project` is ever called this project's site.
-   A `knowledge-search` query that names one Land, by its name, short form or
-   adjective as `law-lookup` reads them (the released source's
-   `lookup.territory` names and aliases, `context/named-place.ts`), is searched
-   with the context resolved for that Land (`knowledgeContextForQuestion`, the
-   operation's `placeNamedIn`), for a chat turn and an outside client alike:
-   its binding editions rank first, the head says `Place: Steiermark, named in
-   the question.`, and a hit of another edition is marked `not the edition that
-   binds` there, with one line that what only such a passage holds is not the
-   law at that place (`passage_print.OTHER_EDITION_NOTE`). A query naming two
-   Länder, or the site's own, keeps the turn's place.
+   A `knowledge-search` query that asks about one Land as its place
+   (`Steiermark: …`, `in Kärnten`, `für Ktn.`, by the released source's
+   `lookup.territory` names, aliases and `placing_words`,
+   `context/named-place.ts`) is searched with the context resolved for that
+   Land (`knowledgeContextForQuestion`, the operation's `placeNamedIn`), for a
+   chat turn and an outside client alike: its binding editions rank first, the
+   head says `Place: Steiermark, named in the question.`, and a hit of another
+   edition is marked `not the edition that binds` there, with one line that
+   what only such a passage holds is not the law at that place
+   (`passage_print.OTHER_EDITION_NOTE`). Each read call it prints carries
+   `place`, so a `passage-read` marks the same editions. A Land only mentioned
+   (an adjective before a law, a comparison such as `anders als in Wien`, two
+   Länder) keeps the turn's place, and the head names it
+   (`placesMentioned`, `edition_notes.mentioned_places_note`). A Land on the
+   site's own chain (a Wien project placed at a municipality) keeps the turn's
+   context, its filing day included. A name inside another word or name
+   (`Wiener Neustadt`, `Kärntner Straße`, `Südtirol`) is no mention; the
+   cases are `tests/fixtures/base-knowledge/territory_mentions.json`, which
+   `law-lookup` reads too.
    The summary per Land is in
    [`country-extensibility.md`](country-extensibility.md#oib-editions-per-land).
 - **Bundesland** — `resolve_federal_state`: the validated envelope token wins

@@ -256,26 +256,23 @@ lookup:
       vbg: Vorarlberg
       sbg: Salzburg
       ktn: Kärnten
-      kärntner: Kärnten
       vlbg: Vorarlberg
+    adjectives:
+      wiener: Wien
+      niederösterreichisch: Niederösterreich
+      oberösterreichisch: Oberösterreich
       steirisch: Steiermark
-      steirische: Steiermark
-      steirischen: Steiermark
-      steirischer: Steiermark
-      steirisches: Steiermark
-      steirischem: Steiermark
       steiermärkisch: Steiermark
-      steiermärkische: Steiermark
-      steiermärkischen: Steiermark
-      steiermärkischer: Steiermark
-      steiermärkisches: Steiermark
-      steiermärkischem: Steiermark
+      kärntner: Kärnten
+      salzburger: Salzburg
+      tiroler: Tirol
+      vorarlberger: Vorarlberg
       burgenländisch: Burgenland
-      burgenländische: Burgenland
-      burgenländischen: Burgenland
-      burgenländischer: Burgenland
-      burgenländisches: Burgenland
-      burgenländischem: Burgenland
+    adjective_endings: ["", e, en, er, es, em]
+    adjective_nouns: [bauordnung, bautechnik, bauvorschrift, baugesetz, bauvo, bautv, baubehörde, btv, bo, verordnung, gesetz, recht, landesregierung, landesverwaltungsgericht, lvwg, landesgesetz, lgbl, raumordnung, garagengesetz, magistrat]
+    adjective_joiners: [und, oder, sowie, der, die, das, dem, den]
+    placing_words: [in, im, in der, für, fuer]
+    comparing_words: [als, wie, statt, anders]
     fact_keys: [federal_state]
     fact_values:
       vienna: Wien

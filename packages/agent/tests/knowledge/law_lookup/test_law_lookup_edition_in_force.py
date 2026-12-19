@@ -274,7 +274,7 @@ async def test_a_filing_day_in_the_question_reads_the_edition_then_the_change_af
         jurisdiction="Southmark",
     )
 
-    assert "The procedure's day, read from the question (march 2026, its first day): 2026-03-01." in output
+    assert "The procedure's day, read from the question (March 2026, its first day): 2026-03-01." in output
     assert "On 2026-03-01 the edition in force in Southmark was Code 4, Edition April 2019" in output
     assert "- Edition May 2023: since 2026-07-16, by § 43 BTO\n" in output
     assert "- 2026-07-16: the binding data holds no transitional provision for this change; " in output
@@ -307,6 +307,16 @@ async def test_deviations_asked_where_the_data_records_none_print_the_call_that_
         f'"Abweichungen und Maßgaben zur Code 4","instrument":"{_ORDINANCE}","jurisdiction":"Southmark"}}}}'
     ) in output
     assert portal.searches == []
+
+
+async def test_deviations_asked_for_a_past_day_read_the_law_of_that_day_while_its_binding_still_holds():
+    question = "Which edition of Code 4 bound in Southmark, with deviations?"
+    output, _ = await _ask(question, jurisdiction="Southmark", as_of="2021-06-01")
+
+    assert (
+        f'"Abweichungen und Maßgaben zur Code 4","instrument":"{_ORDINANCE}","jurisdiction":"Southmark",'
+        '"as_of":"2021-06-01"}}'
+    ) in output
 
 
 async def test_recorded_deviations_print_no_unrecorded_line():

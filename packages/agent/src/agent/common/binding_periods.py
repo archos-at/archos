@@ -95,7 +95,7 @@ def _where(binding: EditionBinding) -> str:
 def _pending(earlier: Period, later: Period) -> str:
     binding, rule = later.binding, later.binding.transition
     if rule is None:
-        call = law_text_call(TRANSITION_QUESTION, binding, binding.since)
+        call = law_text_call(TRANSITION_QUESTION, binding, binding.since if binding.until else None)
         return (
             f"- {binding.since}: the binding data holds no transitional provision for this change; "
             f"{binding.title} states it: {call}"

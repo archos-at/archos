@@ -80,7 +80,7 @@ def law_text_call(question: str, binding: EditionBinding, as_of: str | None) -> 
         question=question,
         instrument=binding.title,
         jurisdiction=binding.territory,
-        as_of=as_of if binding.until else None,
+        as_of=as_of,
     )
 
 

@@ -36,6 +36,11 @@ export interface JsonSchemaObject {
 
 export type BackendAnnotations = Omit<ToolAnnotations, 'openWorldHint'> & { readonly openWorldHint: boolean }
 
+interface PlaceNamedIn {
+  readonly argument: string
+  readonly whole?: true
+}
+
 export interface BackendOperation {
   readonly name: string
   readonly domain: Extract<AgentDomain, 'knowledge' | 'bim' | 'documents'>
@@ -51,7 +56,7 @@ export interface BackendOperation {
   readonly carriesEditions?: true
   readonly doorArguments?: readonly string[]
   readonly readsKnowledgeContext?: true
-  readonly placeNamedIn?: string
+  readonly placeNamedIn?: PlaceNamedIn
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
@@ -78,7 +83,7 @@ interface Entry {
   readonly carriesEditions?: true
   readonly doorArguments?: Readonly<Record<string, unknown>>
   readonly readsKnowledgeContext?: true
-  readonly placeNamedIn?: string
+  readonly placeNamedIn?: PlaceNamedIn
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
@@ -121,7 +126,7 @@ const ENTRIES = [
       'citation or a file name; an empty result says how to retry.',
     reads: 'documents',
     shelfWord: true,
-    carriesEditions: true, readsKnowledgeContext: true, placeNamedIn: 'query',
+    carriesEditions: true, readsKnowledgeContext: true, placeNamedIn: { argument: 'query' },
     answersWithSources: true,
     answersWithRecords: true,
     doorArguments: {
@@ -161,9 +166,12 @@ const ENTRIES = [
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     reads: 'documents',
     shelfWord: true,
-    carriesEditions: true, readsKnowledgeContext: true,
+    carriesEditions: true, readsKnowledgeContext: true, placeNamedIn: { argument: 'place', whole: true },
     answersWithSources: true,
     answersWithRecords: true,
+    doorArguments: {
+      place: { type: 'string', maxLength: 80, description: 'The state a knowledge-search read its editions for, as its read call prints it.' },
+    },
   },
   {
     name: 'files-browse',
@@ -555,10 +563,10 @@ export async function callBackendOperation(
         ? forwardedHeaders(turn.signed)
         : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
       if (!op.readsKnowledgeContext) return { envelope }
-      const question = op.placeNamedIn ? args[op.placeNamedIn] : undefined
+      const question = op.placeNamedIn ? args[op.placeNamedIn.argument] : undefined
       const knowledgeContext =
         typeof question === 'string'
-          ? await knowledgeContextForQuestion(session.organizationId, projectId ?? null, question)
+          ? await knowledgeContextForQuestion(session.organizationId, projectId ?? null, question, op.placeNamedIn?.whole ?? false)
           : await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
       return { envelope, knowledgeContext }
     })

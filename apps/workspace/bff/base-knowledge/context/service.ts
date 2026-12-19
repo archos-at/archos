@@ -22,8 +22,8 @@ import { lastAnswerPackSeqs, packsUpdatedSince } from './last-answer'
 import { rememberTurnContext } from './turn-snapshot'
 import { siteLeaves } from './site'
 import { lookupSourcesFor } from './sources'
-import { territoriesNamedIn } from './named-place'
-import { knowledgeContextSchema, type KnowledgeContext, type ProcedureContext } from './wire'
+import { namedPlaces } from './named-place'
+import { MAX_SITE_PLACES, knowledgeContextSchema, type KnowledgeContext, type ProcedureContext } from './wire'
 
 type ReferenceDate = ProcedureContext['referenceDates'][string]
 
@@ -259,15 +259,19 @@ export async function knowledgeContextForTurn(
   })
 }
 
-export async function knowledgeContextForQuestion(organizationId: string, projectId: string | null, question: string): Promise<KnowledgeContext> {
+export async function knowledgeContextForQuestion(organizationId: string, projectId: string | null, question: string, whole = false): Promise<KnowledgeContext> {
   const context = await knowledgeContextForTurn(organizationId, projectId, untimed, null, 'operation')
-  const named = territoriesNamedIn(question, context.sources ?? [])
-  const territoryId = named.length === 1 ? named[0] : null
-  if (!territoryId || territoryId === context.gate.leaves[0]?.territoryId) return context
+  const { place, mentioned } = namedPlaces(question, context.sources ?? [], whole)
+  const leaf = context.gate.leaves[0]
+  const site = new Set(leaf ? (context.chains[leaf.territoryId] ?? [leaf.territoryId]) : [])
+  const elsewhere = mentioned.filter((mention) => !site.has(mention.territoryId)).map((mention) => mention.choice)
+  if (!place || site.has(place)) return elsewhere.length > 0 ? { ...context, placesMentioned: elsewhere.slice(0, MAX_SITE_PLACES) } : context
   try {
     const read = await readContextInputs(organizationId, projectId)
-    const inputs = { ...read, sites: [{ territoryId, certainty: 'verified' as const, basis: 'question' as const }], procedures: [] }
-    return await getCached(contextCacheKey(organizationId, projectId, contextDigest(inputs)), CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, untimed))
+    const inputs = { ...read, sites: [{ territoryId: place, certainty: 'verified' as const, basis: 'question' as const }], procedures: [] }
+    const placed = await getCached(contextCacheKey(organizationId, projectId, contextDigest(inputs)), CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, untimed))
+    const others = mentioned.filter((mention) => mention.territoryId !== place).map((mention) => mention.choice)
+    return others.length > 0 ? { ...placed, placesMentioned: others.slice(0, MAX_SITE_PLACES) } : placed
   } catch (error) {
     console.error('[knowledge_context_page_read=false] the knowledge context could not be read for a place named in the question', { organizationId, error })
     return context

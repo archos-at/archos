@@ -15,7 +15,9 @@ from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from agent.common.edition_notes import NOT_BINDING_HERE
+from agent.common.edition_notes import mentioned_places_note
 from agent.common.edition_notes import no_edition_marked
+from agent.common.edition_notes import question_place
 from agent.common.edition_notes import unlabelled
 from agent.common.edition_notes import without_site
 from agent.common.figure_lettering import without_lettering
@@ -140,6 +142,8 @@ def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
     yield from (f"Place: {site}." for site in sites)
     if any(NOT_BINDING_HERE in _edition(hit)[0] for hit in hits):
         yield OTHER_EDITION_NOTE
+    if mentioned := mentioned_places_note():
+        yield mentioned
     if not sites and no_edition_marked() and any(_states_binding(hit) for hit in hits):
         yield UNKNOWN_PLACE_NOTE
     if with_text < len(hits):
@@ -171,7 +175,9 @@ def _reads_on(best: GroundingHit, hit: GroundingHit) -> bool:
 
 
 def _read_call(document: str | None, page: int | None) -> str | None:
-    return door_call(PASSAGE_READ, document=document, page=page) if document and page is not None else None
+    if not document or page is None:
+        return None
+    return door_call(PASSAGE_READ, document=document, page=page, place=question_place())
 
 
 def _goes_on(hit: GroundingHit) -> list[str]:

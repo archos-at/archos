@@ -916,6 +916,13 @@
             ],
             "additionalProperties": false
           }
+        },
+        "placesMentioned": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

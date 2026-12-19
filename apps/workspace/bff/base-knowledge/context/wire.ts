@@ -167,6 +167,7 @@ export const knowledgeContextSchema = z
     sources: z.array(contextSourceSchema).max(MAX_CONTEXT_SOURCES).optional(),
     sourcesDropped: z.array(z.string().max(80)).max(MAX_CONTEXT_SOURCES).optional(),
     editions: z.array(contextEditionSchema).max(MAX_CONTEXT_EDITIONS).optional(),
+    placesMentioned: z.array(z.string()).max(MAX_SITE_PLACES).optional(),
   })
   .strict()
 

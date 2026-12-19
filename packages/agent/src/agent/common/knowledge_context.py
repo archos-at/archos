@@ -139,6 +139,7 @@ class KnowledgeContext:
     sources: tuple[LawSource, ...] = ()
     sources_dropped: tuple[str, ...] = ()
     editions: tuple[EditionBindings, ...] = ()
+    places_mentioned: tuple[str, ...] = ()
 
     @property
     def withholds_law(self) -> bool:
@@ -300,6 +301,7 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
         sources=_sources(raw.get("sources")),
         sources_dropped=strings_of(raw.get("sourcesDropped"))[:MAX_SOURCES],
         editions=parse_editions(raw.get("editions")),
+        places_mentioned=strings_of(raw.get("placesMentioned"))[:MAX_LEAVES],
     )
 
 

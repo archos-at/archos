@@ -322,6 +322,33 @@ describe('a knowledge search whose query names a Land', () => {
     expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2019'])
   })
 
+  it('keeps a filed Wien project’s filing day when its site is a municipality and the query names Wien', async () => {
+    const municipality = { type: 'territory', id: 'AT:gkz:90101', kind: 'municipality', name: 'Wien', parents: [{ id: 'AT-9' }] }
+    loadGraph.mockResolvedValue({ graph: graphFromProposals(proposedRecordSchema.array().parse([...records('eu.json'), ...records('at.json'), municipality])), truncated: false })
+    const facts = { country: { value: 'at' }, federal_state: { value: 'vienna' }, site_territory: { value: 'AT:gkz:90101' }, 'filed_on@p1': { value: '2023-10-01' } }
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts, assumptions: {}, goals: {}, unknowns: [] } })
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', 'Fluchtweglänge in Wien')
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT:gkz:90101', basis: 'project' })
+    expect(context.date).toBe('2023-10-01')
+    expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2019'])
+  })
+
+  it.each([
+    ['mentions a Land as a comparison', 'Fluchtweglänge, anders als in Kärnten?', ['Kärnten']],
+    ['names a Land only by its adjective before a law', 'Gilt die Kärntner Bautechnikverordnung auch hier?', ['Kärnten']],
+    ['names a street or a firm', 'Kärntner Straße 12, Wienerberger Porotherm, Tiroler Holzbau', []],
+  ])('keeps the turn’s place when it %s, and says which Land it mentioned', async (_case, query, mentioned) => {
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', query)
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-9', basis: 'project' })
+    expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2023'])
+    expect(context.placesMentioned ?? []).toEqual(mentioned)
+  })
+
+  it('reads the place a read names whole, as its search printed it', async () => {
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', 'Steiermark', true)
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-6', basis: 'question' })
+  })
+
   it.each([
     ['names no Land', 'Fluchtweglänge Gebäudeklasse 4'],
     ['names the site’s own Land', 'Fluchtweglänge in Wien'],

@@ -8,6 +8,7 @@ from public_sources.engines.base import ProvisionLink
 
 from agent.knowledge.law_lookup.locus import Grammar
 from agent.knowledge.law_lookup.source import LawSource
+from agent.knowledge.law_lookup.territory_mentions import territories_named
 
 logger = logging.getLogger(__name__)
 
@@ -174,22 +175,11 @@ def territory_in(text: str, law: LawSource) -> str:
     if fact is not None:
         return fact
     named = next((choice for choice in territory.choices if _normalize(choice) in normalized), "")
-    return named or _alias_in(normalized, territory)
+    return named or _alias_in(normalized, territory) or next(iter(territories_named(text, territory)), "")
 
 
 def territories_in(text: str, law: LawSource) -> tuple[str, ...]:
-    territory = law.lookup.territory
-    if not text or territory is None:
-        return ()
-    normalized = _normalize(text)
-    found: dict[str, int] = {}
-    for choice in territory.choices:
-        if (at := normalized.find(_normalize(choice))) >= 0:
-            found[choice] = at
-    for alias, choice in territory.aliases.items():
-        if match := re.search(rf"(?<![a-z0-9]){re.escape(_normalize(alias))}(?![a-z0-9])", normalized):
-            found[choice] = min(found.get(choice, match.start()), match.start())
-    return tuple(sorted(found, key=lambda choice: found[choice]))
+    return territories_named(text, law.lookup.territory)
 
 
 def _alias_in(normalized: str, territory) -> str:
@@ -212,14 +202,13 @@ def _territory_fact(normalized: str, territory) -> str | None:
 
 
 def assumed_territory(jurisdiction: str, instrument: str, question: str, law: LawSource) -> tuple[str, str]:
-    for value, origin in (
-        (jurisdiction, TERRITORY_FROM_ARGUMENT),
-        (instrument, TERRITORY_FROM_INSTRUMENT),
-        (question, TERRITORY_FROM_QUESTION),
-    ):
+    for value, origin in ((jurisdiction, TERRITORY_FROM_ARGUMENT), (instrument, TERRITORY_FROM_INSTRUMENT)):
         territory = territory_in(value, law)
         if territory:
             return territory, origin
+    named = territories_in(question, law)
+    if named:
+        return named[0], TERRITORY_FROM_QUESTION
     return _territory_of_site(law)
 
 
