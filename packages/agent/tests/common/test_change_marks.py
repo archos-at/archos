@@ -115,3 +115,15 @@ def test_a_drawing_of_a_change_list_gets_no_note_that_its_colours_were_not_read(
     printed = "\n".join(printed_passages([marked, drawing]))
     assert printed.count('document doc-9 "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"') == 1
     assert "not read for marks" not in printed
+
+
+def test_change_lists_of_one_answer_say_what_their_marks_mean_once():
+    other = {
+        "display_title": "Änderungen zu OIB-Richtlinie 2 – Leitfaden, Ausgabe Mai 2023",
+        "file_name": "aenderungen_oib-rl_2_leitfaden_ausgabe_mai_2023.pdf",
+        "document_id": "doc-8",
+    }
+    hits = [_hit(marked_against="Ausgabe April 2019"), _hit(marked_against="Ausgabe April 2019", **other)]
+    printed = "\n".join(printed_passages(hits))
+    assert printed.count("[+…+] in content") == 1
+    assert 'call-operation {"name":"passage-read","input":{"document":"doc-8","changes":true}}' in printed
