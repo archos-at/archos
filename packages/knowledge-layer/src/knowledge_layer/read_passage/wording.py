@@ -429,23 +429,24 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
         if overlaps or best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
         conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
+        kept_text = (old, f"{new}\n{below}")
         if conditions:
             spans = list(_WORD.finditer(sentence))
             removed = [(spans[low].start(), spans[high - 1].end()) for low, high, _first, _last in conditions]
             reduced = _without_ranges(sentence, removed)
-            pair = reworded(reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS, bounds=False)
+            pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS, bounds=False)
+            pair = reworded(sentence if valid else reduced, best[1], kept_text, _CONTEXT_WORDS) if pair else pair
         else:
-            reduced, pair = sentence, reworded(sentence, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
-        valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
-        if pair:
-            pair = reworded(sentence if valid else reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+            reduced, pair = sentence, reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
+        if pair is None and valid:
+            found += [_drop(sentence, best[1], cut) for cut in valid]
+            pair = reworded(reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
         if pair:
             said, now_said, changed = pair
             offset = best[0][0]
             spans_out = tuple((offset + low, offset + high) for low, high in changed)
             found.append(Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans_out))
-        else:
-            found += [_drop(sentence, best[1], cut) for cut in valid]
     return found
 
 

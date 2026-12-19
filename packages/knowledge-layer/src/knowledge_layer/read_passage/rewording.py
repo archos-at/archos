@@ -12,8 +12,18 @@ _TERM = re.compile(r"\w+")
 _BROKEN = re.compile(r"(\w)-\s+(?!(?:und|oder|bzw|sowie)\b)(?=[a-zäöüß])")
 _FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
 _DETERMINER = re.compile(
-    r"^(?:d(?:er|ie|as|en|em|es|ies\w*)|jed\w*|solch\w*|ein\w*|kein\w*|all\w*|welch\w*|jen\w*|manch\w*"
-    r"|sein\w*|ihr\w*|es|sie|er|wir)$"
+    r"^(?:"
+    r"d(?:er|ie|as|en|em|es)|dies(?:er|e|es|en|em)?"
+    r"|jeder|jede|jedes|jeden|jedem|jener|jene|jenes|jenen|jenem|jener"
+    r"|solcher|solche|solches|solchen|solchem"
+    r"|mancher|manche|manches|manchem|manchen"
+    r"|welcher|welche|welches|welchen|welchem"
+    r"|ein|eine|einen|einem|einer|eines"
+    r"|kein|keine|keinen|keinem|keiner|keines"
+    r"|all|alle|allen|allem|aller|alles"
+    r"|sein|seine|seinen|seinem|seiner|seines"
+    r"|ihr|ihre|ihren|ihrem|ihrer|ihres|es|sie|er|wir"
+    r")$"
 )
 _MEANING = {
     "muss": "müssen",
@@ -31,11 +41,19 @@ _MEANING = {
     "keiner": "nicht",
     "keines": "nicht",
     "keinem": "nicht",
+    "ohne": "nicht",
+    "niemals": "nicht",
+    "nie": "nicht",
+    "weder": "nicht",
     "mindestens": "at least",
+    "minimal": "at least",
     "höchstens": "at most",
+    "maximal": "at most",
     "unterschreiten": "less than",
+    "unter": "less than",
     "überschreiten": "more than",
     "übersteigen": "more than",
+    "über": "more than",
 }
 _PHRASES = {
     ("nicht", "weniger", "als"): "at least",
@@ -51,31 +69,24 @@ _NOUN = 4
 _STEM = 3
 _ENDING = 3
 _NUMBER = re.compile(r"\d")
-_NUMBER_WORDS = frozenset(
-    {
-        "zwei",
-        "drei",
-        "vier",
-        "fünf",
-        "sechs",
-        "sieben",
-        "acht",
-        "neun",
-        "zehn",
-        "elf",
-        "zwölf",
-        "zwanzig",
-        "dreißig",
-        "vierzig",
-        "fünfzig",
-        "sechzig",
-        "siebzig",
-        "achtzig",
-        "neunzig",
-        "hundert",
-        "tausend",
-    }
+_CARDINAL_UNIT = (
+    r"null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn"
+    r"|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
 )
+_CARDINAL_PREFIX = r"ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun"
+_CARDINAL_TENS = r"zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
+_CARDINAL_BETWEEN = rf"(?:{_CARDINAL_PREFIX})und(?:{_CARDINAL_TENS})"
+_CARDINAL_REST = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN})"
+_CARDINAL_HUNDRED = rf"(?:(?:{_CARDINAL_PREFIX})?hundert(?:{_CARDINAL_REST})?)"
+_CARDINAL_THOUSAND = rf"(?:(?:{_CARDINAL_PREFIX})?tausend(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
+_ORDINAL = (
+    r"erst|zweit|dritt|viert|fünft|sechst|siebt|acht|neunt|zehnt|elft|zwölft|dreizehnt|vierzehnt"
+    r"|fünfzehnt|sechzehnt|siebzehnt|achtzehnt|neunzehnt|zwanzigst|dreißigst|vierzigst|fünfzigst"
+    r"|sechzigst|siebzigst|achtzigst|neunzigst"
+)
+_CARDINAL = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED}|{_CARDINAL_THOUSAND})"
+_NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|(?:{_ORDINAL})(?:e|er|es|en|em|te|ter|tes|ten|tem)?)$")
+_ROMAN = re.compile(r"^[IVXLCDM]+$")
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
 
@@ -99,8 +110,7 @@ def _changed(
     was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str], bounds: bool = True
 ) -> tuple[bool, set[int]]:
     before, after = _terms(was), _terms(now)
-    counts = _overlap(before, 0, len(was)), _overlap(after, 0, len(now))
-    changed_labels = {label for label in counts[0] | counts[1] if counts[0][label] != counts[1][label]}
+    changed_labels = _changed_labels([label for label, _low, _high in before], [label for label, _low, _high in after])
     if not bounds:
         changed_labels -= _BOUNDS
     contexts = _Contexts(was, now, olds, news)
@@ -150,6 +160,12 @@ def _term_at(folded: Sequence[str], at: int) -> tuple[str, int] | None:
     return None
 
 
+def _changed_labels(before: Sequence[str], after: Sequence[str]) -> set[str]:
+    if list(before) == list(after):
+        return set()
+    return set(before) | set(after)
+
+
 def _overlap(terms: Sequence[tuple[str, int, int]], start: int, end: int) -> Counter[str]:
     return Counter(label for label, low, high in terms if low < end and high > start)
 
@@ -176,14 +192,15 @@ class _Contexts:
         self.now = [word for word in now if _is_noun(word)]
         self.olds = [word for word in olds if _is_noun(word)]
         self.news = [word for word in news if _is_noun(word)]
+        self.swapped = _swapped_nouns(self.was, self.now)
 
     def telling(self, run: Sequence[str], put: Sequence[str], first: int) -> tuple[bool, set[int]]:
-        told = False
+        told = bool(self.swapped)
         for word in dict.fromkeys(run):
             if _is_noun(word) and _noun_count(word, self.was) > _noun_count(word, self.news):
                 told = True
                 break
-        marked = set()
+        marked = _swapped_flags(put, first, self.swapped)
         for at, word in enumerate(put):
             if _is_noun(word) and _noun_count(word, self.now) > _noun_count(word, self.olds):
                 marked.add(first + at)
@@ -191,6 +208,16 @@ class _Contexts:
             told = True
             marked |= _number_flags(run, put, first)
         return told or bool(marked), marked
+
+
+def _swapped_nouns(old: Sequence[str], new: Sequence[str]) -> set[str]:
+    if len(old) != len(new):
+        return set()
+    return {after for before, after in zip(old, new, strict=True) if not _same_stem(before, after)}
+
+
+def _swapped_flags(put: Sequence[str], first: int, swapped: set[str]) -> set[int]:
+    return {first + at for at, word in enumerate(put) if word in swapped}
 
 
 def _number_flags(run: Sequence[str], put: Sequence[str], first: int) -> set[int]:
@@ -219,7 +246,9 @@ def _number_key(word: str) -> str:
     folded = word.casefold()
     if _NUMBER.search(folded):
         return folded
-    return folded if folded in _NUMBER_WORDS else ""
+    if _ROMAN.match(word):
+        return f"roman:{folded}"
+    return folded if _NUMBER_WORD.match(folded) else ""
 
 
 def _numbers(words: Sequence[str]) -> Counter[str]:

@@ -341,6 +341,86 @@ def test_a_rewording_in_a_bullet_item_spans_the_changed_word():
     assert [new[start:end] for start, end in found.spans] == ["dürfen"]
 
 
+def test_swapped_bounds_modals_or_negations_are_quoted():
+    cases = [
+        (
+            "3.1 Die Breite muss mindestens 35 cm und darf höchstens 50 cm betragen.",
+            "3.1 Die Breite muss höchstens 35 cm und darf mindestens 50 cm betragen.",
+            ["höchstens", "mindestens"],
+        ),
+        (
+            "3.1 Die Türen müssen nicht öffnen, die Fenster dürfen öffnen.",
+            "3.1 Die Türen müssen öffnen, die Fenster dürfen nicht öffnen.",
+            ["nicht"],
+        ),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert sorted(new[start:end] for start, end in found.spans) == sorted(changed)
+
+
+def test_swapped_nouns_and_nouns_starting_with_ein_are_quoted():
+    [found] = differences(
+        "3.1 Die Wand ist neben der Decke zu schützen.",
+        "3.1 Die Decke ist neben der Wand zu schützen.",
+    )
+    assert '"3.1 Die Wand' in found.said and " → " in found.said
+
+    [found] = differences(
+        "3.1 Die Einrichtung ist zu schützen.",
+        "3.1 Die Einbauten sind zu schützen.",
+    )
+    assert '"3.1 Die Einrichtung' in found.said and "Einbauten" in found.said
+
+
+def test_number_words_ordinals_and_roman_numerals_are_quoted():
+    cases = [
+        (
+            "3.1 Es sind sechzehn Stellplätze herzustellen.",
+            "3.1 Es sind siebzehn Stellplätze herzustellen.",
+            "siebzehn",
+        ),
+        (
+            "3.1 Die Türen sind in der ersten Spalte anzuordnen.",
+            "3.1 Die Türen sind in der zweiten Spalte anzuordnen.",
+            "zweiten",
+        ),
+        (
+            "3.1 Es sind zweihundert Stellplätze herzustellen.",
+            "3.1 Es sind dreihundert Stellplätze herzustellen.",
+            "dreihundert",
+        ),
+        ("3.1 Abschnitt II ist anzuwenden.", "3.1 Abschnitt III ist anzuwenden.", "III"),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert [new[start:end] for start, end in found.spans] == [changed]
+
+
+def test_other_negation_and_bound_words_are_quoted():
+    [found] = differences(
+        "3.1 Türen sind öffnend auszuführen.",
+        "3.1 Türen sind ohne jede weitere Einschränkung öffnend auszuführen.",
+    )
+    assert "ohne jede weitere" in found.said and found.spans
+
+    [found] = differences(
+        "3.1 Die Breite muss maximal 35 cm betragen.",
+        "3.1 Die Breite muss minimal 35 cm betragen.",
+    )
+    assert "maximal" in found.said and "minimal" in found.said
+
+
+def test_a_bound_changed_beside_a_dropped_condition_is_also_quoted():
+    old = "3.1 Die Breite ist mit einer Tiefe von mindestens 35 cm bis 45 cm zu wählen."
+    new = "3.1 Die Breite ist mit einer Tiefe von höchstens 35 cm zu wählen."
+    said = _said(old, new)
+
+    assert any(line.startswith("drops ") for line in said)
+    assert any("mindestens" in line and "höchstens" in line and " → " in line for line in said)
+
+
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
     old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
     new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."

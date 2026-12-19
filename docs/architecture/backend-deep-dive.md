@@ -1098,11 +1098,13 @@ a unit or a building class that changed („50 m² → 250 m²“), a list item 
 has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
 mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
 `wenn`, `nur` or `mehr`, most of whose long words the new wording lacks, placed by the words
-before it in the new wording. A sentence that stays but names a noun the other edition's clause has
-one of fewer, whose modal verb or negation changed („müssen nicht“ → „dürfen nicht“), whose bound
-changed („mehr als 50“ → „nicht mehr als 50“, „mindestens 35“ → „mehr als 35“), or whose number
-(marked by a digit, a reference such as „Punkt 2.8.4“, or a number word such as „zwei“ → „drei“)
-changed, is quoted in both editions from its first to its last difference
+before it in the new wording. A sentence that stays but names a noun of which the other edition's
+clause has one fewer, or swaps two nouns, whose modal verb or negation changed („müssen nicht“ →
+„dürfen nicht“) or moved to another clause part, whose bound
+changed („mehr als 50“ → „nicht mehr als 50“, „mindestens 35“ → „mehr als 35“) or was swapped with
+another bound, or whose number
+(marked by a digit, a reference such as „Punkt 2.8.4“, a number word such as „zwei“ → „drei“, an
+ordinal or a Roman numeral) changed, is quoted in both editions from its first to its last difference
 (`read_passage/rewording.py`), so every change of that sentence shows and nothing is called a
 swap, whether the changed run is one word or longer; an inflection („Wand“ → „Wände“, „müssen“ →
 „muss“), a determiner („Diese“ → „Solche“), the same bound worded as a threshold word or a
