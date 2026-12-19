@@ -57,11 +57,13 @@ _NO_YEAR = re.compile(
     r"(?![a-zäöü])(?![\d.])(?!\s*\d)"
 )
 _PRE_DATE = re.compile(
-    r"\b(?:am|an|im|in|vom|von|zum|zur|seit|ab|bis|vor|nach|aus|für|fuer|per|on|by|since|until|after|before|"
-    r"from|of|eingereicht\w*|einreich\w*|eingebracht\w*|gestellt|beantragt|filed|submitted|lodged|"
-    r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)(?:\s+(?:dem|der|den|die|das|the))?\s*$"
+    r"(?:^|[\s,;:(/])(?:am|an|im|in|vom|zum|zur|seit|ab|bis|aus|für|fuer|per|on|by|since|until|after|before|"
+    r"from|of|nach\s+(?:dem|der|den|die|das|the)|vor\s+(?:dem|der|den|die|das|the)|"
+    r"eingereicht\w*|einreich\w*|eingebracht\w*|gestellt|beantragt|filed|submitted|lodged|"
+    r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)[\s,;:(/]*$"
 )
-_TIME_AFTER = re.compile(r"^\s*uhr\b")
+_TIME_AFTER = re.compile(r"^\s*(?:uhr\b|(?:bis|[-–])\s*\d{1,2}[.:]\d{2}\s*uhr\b)")
+_UNIT_AFTER = re.compile(r"^\s*(?:%|°|(?:m|cm|mm|km|dm|kg|g|mg|t|h|min|s|m²|m2|prozent)(?![a-zäöüß]))")
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
 _YEAR_BEFORE = re.compile(r"\b(?:aus|vom|von|am|im|in|jahre?|from|of|on|year|seit|since|ab|bis|until|by)\s*$")
@@ -96,7 +98,10 @@ _EFFECT = re.compile(r"\b(?:gelt\w*|gilt|gelten|galt|wirksam|in\s+kraft|effectiv
 _PENDING_VERB = re.compile(
     r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|filed|submitted|lodged|pending)\b"
 )
-_CONNECTORS = re.compile(r"^\s*(?:[a-zäöüß]+(?:[\s-]+[a-zäöüß]+)*)?\s*$")
+_SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|gegenüber|gegenueber|von|unter)\b")
+_CONNECTORS = re.compile(
+    r"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b(?:[\s-]+[a-zäöüß]+)*\s*$"
+)
 _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
 _CLAUSE_END = re.compile(rf"[;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
@@ -232,7 +237,13 @@ def _took_effect(text: str, match: re.Match[str]) -> bool:
     effect = _EFFECT.search(local)
     if effect is None:
         return False
-    return _PENDING_VERB.search(local) is None
+    if _PENDING_VERB.search(local) is None:
+        return True
+    if effect.group(0).startswith("gelt") and effect.start() > match.start() - start and local[effect.end() :].strip():
+        return True
+    if _FILING.search(local[: effect.start()]) is not None:
+        return False
+    return _SCOPE.search(local[effect.end() :]) is not None
 
 
 def _shift_of(before: str) -> re.Match[str] | None:
@@ -285,7 +296,10 @@ def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
 def _yearless_date(text: str, hit: re.Match[str]) -> bool:
     if hit.group("numeric") is None:
         return True
-    return _PRE_DATE.search(text[: hit.start()]) is not None and _TIME_AFTER.match(text[hit.end() :]) is None
+    if _PRE_DATE.search(text[: hit.start()]) is None:
+        return False
+    after = text[hit.end() :]
+    return _TIME_AFTER.match(after) is None and _UNIT_AFTER.match(after) is None
 
 
 def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> list[Unread]:
