@@ -8,6 +8,7 @@ from public_sources.engines.base import ProvisionLink
 
 from agent.knowledge.law_lookup.locus import Grammar
 from agent.knowledge.law_lookup.source import LawSource
+from agent.knowledge.law_lookup.territory_mentions import territories_asked
 from agent.knowledge.law_lookup.territory_mentions import territories_named
 
 logger = logging.getLogger(__name__)
@@ -179,7 +180,7 @@ def territory_in(text: str, law: LawSource) -> str:
 
 
 def territories_in(text: str, law: LawSource) -> tuple[str, ...]:
-    return territories_named(text, law.lookup.territory)
+    return territories_asked(text, law.lookup.territory)
 
 
 def _alias_in(normalized: str, territory) -> str:

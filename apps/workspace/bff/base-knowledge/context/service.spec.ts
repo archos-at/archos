@@ -337,11 +337,19 @@ describe('a knowledge search whose query names a Land', () => {
     ['mentions a Land as a comparison', 'Fluchtweglänge, anders als in Kärnten?', ['Kärnten']],
     ['names a Land only by its adjective before a law', 'Gilt die Kärntner Bautechnikverordnung auch hier?', ['Kärnten']],
     ['names a street or a firm', 'Kärntner Straße 12, Wienerberger Porotherm, Tiroler Holzbau', []],
+    ['asks about two Länder', 'Fluchtweglänge in Tirol und Vorarlberg?', ['Tirol', 'Vorarlberg']],
+    ['asks about a Land and mentions another', 'Steiermark: gilt dort auch die Kärntner BTV?', ['Steiermark', 'Kärnten']],
   ])('keeps the turn’s place when it %s, and says which Land it mentioned', async (_case, query, mentioned) => {
     const context = await knowledgeContextForQuestion('org_a', 'project_1', query)
     expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-9', basis: 'project' })
     expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2023'])
     expect(context.placesMentioned ?? []).toEqual(mentioned)
+  })
+
+  it.each(['Fluchtweglänge für die Steiermark', 'Bauvorhaben in Graz, Steiermark: Fluchtweglänge'])('is resolved for the Land %s asks about', async (query) => {
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', query)
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-6', basis: 'question' })
+    expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2019'])
   })
 
   it('reads the place a read names whole, as its search printed it', async () => {

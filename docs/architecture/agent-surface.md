@@ -1887,11 +1887,14 @@ knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search)
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 With no Land in the question it lists every Land, one line each with its edition, the law, the day since and
 any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
-not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
-whole name, its short form ("Ktn.", "Vlbg.") or its adjective before a law or authority ("Kärntner BTV", "steirischen
-Bauordnung"), never inside another word or name ("Wiener Neustadt", "Wienerberger", "Südtirol", "Kärntner Straße",
-"Tiroler Holzbau"); the words are the source's `lookup.territory` (`law_lookup/territory_mentions.py`, the cases in
-`tests/fixtures/base-knowledge/territory_mentions.json`, shared with the BFF). One the binding data holds no
+not narrow that list, it is named beside it. Each Land the question asks about gets its edition, in the order asked:
+one asked as the place ("in Kärnten", "für die Steiermark", "Steiermark: …", "in St. Pölten, Niederösterreich", with
+Länder joined by "und" sharing it), else one whose law it names by adjective ("Kärntner BTV", "Wiener Bauordnung");
+a comparison ("anders als in Wien"), a name inside another word or name ("Wiener Neustadt", "Südtirol", "Kärntner
+Straße") or before a company form ("Burgenland Bau GmbH") leaves the site's Land. The names and aliases are the
+source's `lookup.territory`, the other words `configs/places/place-words.json`, read the same way as the search
+(`law_lookup/territory_mentions.py`, the cases in `tests/fixtures/base-knowledge/territory_mentions.json`). One the
+binding data holds no
 record for on that day says so for that Land; the `jurisdiction` argument counts only when the question names no Land
 (`Address.territories`). Every binding line says "with deviations (…)"
 when a `deviates_from` record holds one, and each deviating provision that is a § of consolidated law comes with the
@@ -1902,9 +1905,13 @@ With `as_of` the same answer is read for that day. Without it, a question about 
 anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2025", "3.3.2025", "15.01.25", "Mitte
 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
 (`law_lookup/procedure_day.py`). The day is the one nearest a procedure word in the same clause ("Bauansuchen vom …",
-"am … eingereicht"); "vor dem X" is the day before X; a day after "seit" or "ab" is when a law took effect, never the
-procedure's; a month alone is its first day; a date after "Ausgabe", "Fassung vom" or a guideline's number ("OIB-Richtlinie
-2 Mai 2023"), and every date listed after one ("Ausgabe April 2019 oder Mai 2023"), is an edition. With `as_of`, a procedure day, a pending procedure or a transitional
+"am … eingereicht", "seit … anhängig"); a date nearer another event ("Bescheid vom …", "Kundmachung am …") is that
+event's; "vor dem X" is the day before X; any other day after "seit" or "ab" is when a law took effect; a two-digit year
+is the latest that has come; a date after "Ausgabe", "Fassung vom", a guideline ("OIB-RL 2 (April 2019)", "Richtlinie
+vom April 2019") or listed after one ("Ausgabe April 2019 oder Mai 2023") is an edition. A month or "Mitte 2024" is a
+period, read on its first day, and a change of edition within it is named with both editions and the rule for pending
+procedures (`law_lookup/procedure_lines.py`). Every date not read as the day is named with why, impossible dates
+included, and without a day the answer says it is today's. With `as_of`, a procedure day, a pending procedure or a transitional
 rule asked, or a question about what bound before it lists the
 Land's editions by period, first and last day each, then one line per change of edition on procedures pending at it
 (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started the new edition

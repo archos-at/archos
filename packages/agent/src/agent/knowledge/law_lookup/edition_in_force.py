@@ -21,7 +21,8 @@ from agent.common.knowledge_context import editions_in_reach
 from agent.knowledge.law_lookup.address import TERRITORY_FROM_BRIEF
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.procedure_day import asks_pending
-from agent.knowledge.law_lookup.procedure_day import procedure_day
+from agent.knowledge.law_lookup.procedure_day import read_procedure
+from agent.knowledge.law_lookup.procedure_lines import procedure_lines
 
 _ASKS_EDITION = re.compile(
     r"\b(ausgabe|ausgaben|edition|editions|fassung|version|gilt|gelten|verbindlich|bindend|massgeblich|"
@@ -157,12 +158,12 @@ def edition_in_force_answer(question: str, address: Address, *, as_of: str = "")
     family = family_in(question, editions_in_reach())
     if not family:
         return None
-    asked_day = None if as_of else procedure_day(question)
-    as_of = asked_day.day if asked_day else as_of
-    read_day = [f"The procedure's day, read from the question ({asked_day.said}): {as_of}."] if asked_day else []
+    reading = None if as_of else read_procedure(question)
+    as_of = reading.day.day if reading and reading.day else as_of
     own = tuple(on_day(edition, as_of) for edition in family) if as_of else family
     territory = address.territory if address.territory_source != TERRITORY_FROM_BRIEF else ""
     lands = address.territories or ((territory,) if territory else ())
+    read_day = procedure_lines(reading, family, lands)
     if len(lands) > 1:
         lines = _named_lands(own, family, lands, as_of, question)
         laws = tuple(law for land in lands for law in _laws(own, land))

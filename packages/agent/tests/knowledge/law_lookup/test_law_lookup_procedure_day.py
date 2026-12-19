@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
+from agent.knowledge.law_lookup.procedure_day import AN_EDITION
+from agent.knowledge.law_lookup.procedure_day import ANOTHER_DAY
+from agent.knowledge.law_lookup.procedure_day import NOT_A_DAY
+from agent.knowledge.law_lookup.procedure_day import TOOK_EFFECT
 from agent.knowledge.law_lookup.procedure_day import ProcedureDay
+from agent.knowledge.law_lookup.procedure_day import Unread
 from agent.knowledge.law_lookup.procedure_day import asks_pending
 from agent.knowledge.law_lookup.procedure_day import procedure_day
+from agent.knowledge.law_lookup.procedure_day import read_procedure
+
+_NOW = date(2026, 12, 19)
 
 
 @pytest.mark.parametrize(
@@ -12,7 +22,7 @@ from agent.knowledge.law_lookup.procedure_day import procedure_day
     [
         (
             "Ein Bauansuchen wurde im November 2024 in Kärnten eingereicht und ist noch anhängig.",
-            ProcedureDay("2024-11-01", "November 2024, its first day"),
+            ProcedureDay("2024-11-01", "November 2024", "2024-11-30"),
         ),
         ("Eingereicht am 15. Jänner 2025, welche Ausgabe gilt?", ProcedureDay("2025-01-15", "15. Jänner 2025")),
         ("Antrag eingebracht am 3.3.2025", ProcedureDay("2025-03-03", "3.3.2025")),
@@ -27,18 +37,22 @@ from agent.knowledge.law_lookup.procedure_day import procedure_day
         ),
         ("Unser Bauansuchen vom 15. Oktober 2024 ist anhängig.", ProcedureDay("2024-10-15", "15. Oktober 2024")),
         ("Antrag vom 3.3.2025, welche OIB-Richtlinie 2 gilt?", ProcedureDay("2025-03-03", "3.3.2025")),
-        ("Eingereicht im Nov. 2024 in Kärnten.", ProcedureDay("2024-11-01", "Nov. 2024, its first day")),
+        ("Eingereicht im Nov. 2024 in Kärnten.", ProcedureDay("2024-11-01", "Nov. 2024", "2024-11-30")),
         ("Eingereicht am 15. Jän. 2025.", ProcedureDay("2025-01-15", "15. Jän. 2025")),
         ("Bauansuchen eingereicht am 15.01.25.", ProcedureDay("2025-01-15", "15.01.25")),
-        ("Das Bauansuchen wurde Mitte 2024 eingereicht.", ProcedureDay("2024-07-01", "Mitte 2024, its middle")),
+        ("Bauansuchen eingereicht am 15.01.99.", ProcedureDay("1999-01-15", "15.01.99")),
+        ("Bauansuchen eingereicht am 15. Mai 23.", ProcedureDay("2023-05-15", "15. Mai 23")),
+        ("Das Bauansuchen wurde Mitte 2024 eingereicht.", ProcedureDay("2024-04-01", "Mitte 2024", "2024-09-30")),
         (
             "Gilt die Ausgabe April 2019 für unser am 1. März 2023 eingereichtes Bauansuchen?",
             ProcedureDay("2023-03-01", "1. März 2023"),
         ),
+        ("Das Ansuchen ist seit 1.3.2026 anhängig.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Seit 1.3.2026 anhängiges Bauansuchen: welche Ausgabe?", ProcedureDay("2026-03-01", "1.3.2026")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
-    assert procedure_day(question) == day
+    assert procedure_day(question, _NOW) == day
 
 
 @pytest.mark.parametrize(
@@ -51,10 +65,43 @@ def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
         "Gilt die OIB-Richtlinie 2 Mai 2023 für ein eingereichtes Bauansuchen?",
         "Welche Ausgabe gilt für ein anhängiges Verfahren, Ausgabe April 2019 oder Mai 2023?",
         "Die Novelle gilt seit 1.10.2025, ein Bauansuchen ist anhängig.",
+        "Bauansuchen, OIB-RL 2 (April 2019)?",
+        "Bauansuchen nach OIB-RL 2 vom Mai 2023?",
+        "Ein Bauansuchen gemäß der Richtlinie vom April 2019?",
+        "Bauansuchen, Bescheid vom 1.12.2026.",
+        "Ansuchen, Kundmachung am 1.12.2026.",
     ],
 )
-def test_no_procedure_day_without_a_procedure_or_from_an_edition_or_an_impossible_date(question):
-    assert procedure_day(question) is None
+def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_impossible_date(question):
+    assert procedure_day(question, _NOW) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "unread"),
+    [
+        ("Bauansuchen, OIB-RL 2 (April 2019)?", (Unread("April 2019", AN_EDITION),)),
+        ("Bauansuchen, Bescheid vom 1.12.2026.", (Unread("1.12.2026", "the day of the Bescheid"),)),
+        ("Ansuchen, Kundmachung am 1.12.2026.", (Unread("1.12.2026", "the day of the Kundmachung"),)),
+        ("Ein Antrag wurde am 31.2.2025 eingereicht.", (Unread("31.2.2025", NOT_A_DAY),)),
+        ("Die Novelle gilt seit 1.10.2025, ein Bauansuchen ist anhängig.", (Unread("1.10.2025", TOOK_EFFECT),)),
+        (
+            "Bauansuchen vom 15.9.2025, Bescheid vom 1.12.2025, Verhandlung am 3.11.2025",
+            (Unread("1.12.2025", "the day of the Bescheid"), Unread("3.11.2025", "the day of the Verhandlung")),
+        ),
+        (
+            "Eingereicht am 15.9.2025 oder doch am 1.10.2025?",
+            (Unread("1.10.2025", ANOTHER_DAY),),
+        ),
+    ],
+)
+def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, unread):
+    reading = read_procedure(question, _NOW)
+    assert reading is not None
+    assert reading.unread == unread
+
+
+def test_a_question_without_a_procedure_reads_no_day_and_names_no_date():
+    assert read_procedure("Welche Ausgabe gilt im November 2024 in Kärnten?", _NOW) is None
 
 
 def test_a_pending_procedure_or_a_transitional_rule_asks_for_the_changes():

@@ -100,9 +100,10 @@ def mentioned_places_note() -> str | None:
     if context is None or not context.places_mentioned:
         return None
     named = ", ".join(context.places_mentioned)
+    which = "it" if len(context.places_mentioned) == 1 else "one of them"
     return (
-        f"The query mentions {named} without asking about it as its place, so the place stays this call's; "
-        f"a query that asks `in {context.places_mentioned[0]}` searches there."
+        f"The query names {named} without asking about {which} alone as its place, so the place stays this call's; "
+        f"a query that asks `in {context.places_mentioned[0]}` alone searches there."
     )
 
 

@@ -5,14 +5,15 @@ fixes:
   - >
     A knowledge search that asks about a Bundesland, such as "Steiermark: …"
     or "in Ktn.", now searches the editions binding there and marks passages
-    of other editions as not binding there. A Land only mentioned, as in
-    "Wiener Neustadt" or "anders als in Wien", keeps the project's place.
+    of other editions as not binding there. A town such as Wiener Neustadt,
+    a comparison such as "anders als in Wien" or two Länder keep the
+    project's place.
   - >
     Asked about a pending application, or one filed on a day you name, such as
     "Bauansuchen vom 15.9.2025", ARCHOS answers with the edition in force that
-    day, the change after it and what happens to pending procedures. Where
-    that rule is not in its data, it reads the ordinance's transitional
-    provision.
+    day, the change after it and what happens to pending procedures. A month
+    that holds a change of edition gets both editions, and a date it did not
+    take as the filing day, such as a Bescheid's, is named.
   - >
     Asked whether an OIB-Richtlinie binds in a Land with deviations, ARCHOS
     reads the ordinance's own provisos for the day asked where its data

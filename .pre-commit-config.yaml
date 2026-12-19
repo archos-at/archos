@@ -80,6 +80,14 @@ repos:
         pass_filenames: false
         files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/agent/src/agent/knowledge/(doc_class_vocabulary|document_classification)\.py|packages/agent/src/agent/skills/legacy_(brand_)?names\.py|packages/agent/src/agent/observability/(score_definition|[a-z_]+_scores)\.py|packages/public-sources/src/public_sources/(access|engines)/[^/]+\.py|scripts/generate_vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts|apps/workspace/bff/skills/legacy-brand-names\.generated\.ts)$
 
+      - id: place-words
+        priority: 10
+        name: the BFF's place words are generated from configs/places/place-words.json
+        entry: .venv/bin/python scripts/generate_place_words.py
+        language: system
+        pass_filenames: false
+        files: ^(configs/places/place-words\.json|scripts/generate_place_words\.py|apps/workspace/bff/base-knowledge/context/place-words\.generated\.ts)$
+
       - id: agent-host-contract
         priority: 10
         name: the agent host limits the BFF relies on are generated from their Python sources

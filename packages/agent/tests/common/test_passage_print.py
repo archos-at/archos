@@ -393,7 +393,7 @@ class TestThePlaceOfTheQuestion:
             )
         )
         text = _text(_hit(status_note=edition_note("e2", None, base=True), document_id="doc-2"))
-        assert "The query mentions Kärnten without asking about it as its place" in text
+        assert "The query names Kärnten without asking about it alone as its place" in text
         assert '"place"' not in text
 
     def test_no_edition_of_another_place_prints_no_lacking_note(self, bound):

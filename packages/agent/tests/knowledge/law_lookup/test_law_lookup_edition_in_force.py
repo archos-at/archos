@@ -274,12 +274,39 @@ async def test_a_filing_day_in_the_question_reads_the_edition_then_the_change_af
         jurisdiction="Southmark",
     )
 
-    assert "The procedure's day, read from the question (March 2026, its first day): 2026-03-01." in output
+    assert "The procedure's day, read from the question (March 2026), is a period, 2026-03-01 to 2026-03-31" in output
+    assert "Within that period" not in output
     assert "On 2026-03-01 the edition in force in Southmark was Code 4, Edition April 2019" in output
     assert "- Edition May 2023: since 2026-07-16, by § 43 BTO\n" in output
     assert "- 2026-07-16: the binding data holds no transitional provision for this change; " in output
     assert '"question":"Schlussbestimmungen, Inkrafttreten und Übergangsbestimmungen für anhängige Verfahren"' in output
     assert portal.searches == []
+
+
+async def test_a_period_that_holds_a_change_of_edition_names_both_editions_and_asks_for_the_day():
+    output, _ = await _ask(
+        "An application filed in July 2026 in Southmark is still pending: which edition of Code 4?",
+        editions=_DATED,
+        jurisdiction="Southmark",
+    )
+
+    assert "is a period, 2026-07-01 to 2026-07-31, read on 2026-07-01." in output
+    assert (
+        "Within that period the edition changed in Southmark on 2026-07-16, to Edition May 2023: a procedure filed "
+        "before 2026-07-16 falls under the edition in force on 2026-07-01 below, one filed from 2026-07-16 on under "
+        "Edition May 2023."
+    ) in output
+    assert "Procedures pending at each change:" in output
+
+
+async def test_a_date_of_another_event_is_named_as_not_read_and_the_answer_says_it_is_today_s():
+    output, _ = await _ask(
+        "An application in Southmark, decision of 1.12.2026: which edition of Code 4?", editions=_DATED
+    )
+
+    assert "The procedure's day, read" not in output
+    assert 'Not read as the procedure\'s day: "1.12.2026" (the day of the decision).' in output
+    assert "No date in the question is the procedure's day, so the editions below are today's." in output
 
 
 async def test_a_pending_procedure_without_a_day_lists_every_change_and_its_rule():
