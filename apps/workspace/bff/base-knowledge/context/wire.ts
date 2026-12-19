@@ -111,6 +111,7 @@ export const contextSourceSchema = z
 export const MAX_CONTEXT_EDITIONS = 200
 export const MAX_BINDING_TERRITORIES = 32
 export const MAX_DEVIATIONS = 8
+export const MAX_BINDING_PERIODS = 64
 
 export const editionBindingSchema = z
   .object({
@@ -121,6 +122,7 @@ export const editionBindingSchema = z
     address: z.string().nullable(),
     since: z.iso.date().nullable(),
     sourceUrl: z.string().max(2000).nullable(),
+    until: z.iso.date().optional(),
     deviations: z.array(z.string().max(400)).max(MAX_DEVIATIONS).optional(),
   })
   .strict()
@@ -134,6 +136,7 @@ export const contextEditionSchema = z
     bindings: z.array(editionBindingSchema).max(MAX_BINDING_TERRITORIES),
     corpusFiles: z.array(z.string()).max(16),
     interprets: z.string().optional(),
+    periods: z.array(editionBindingSchema).max(MAX_BINDING_PERIODS).optional(),
   })
   .strict()
 

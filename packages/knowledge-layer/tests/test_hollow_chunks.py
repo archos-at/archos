@@ -55,6 +55,57 @@ VALUE_LIST = _chunk(
     "\n".join(f"U{part},zul = 0,{part} W/m²K Bauteil {part} gegen Außenluft" for part in range(30, 60)),
     chunking=None,
 )
+
+
+def _clause(chunk_id: str, content: str, clause: str, title: str, **metadata) -> Chunk:
+    chunk = _chunk(chunk_id, content)
+    return chunk.model_copy(
+        update={"metadata": {**chunk.metadata, "clause_id": clause, "clause_title": title, **metadata}}
+    )
+
+
+GUIDE = "Richtlinie 2.2 — Brandschutz bei Garagen"
+SECTION = _clause(
+    "section", f"{GUIDE}\n\n10 Ladestationen für Elektrofahrzeuge", "10", "Ladestationen für Elektrofahrzeuge"
+)
+NOTE_HEADING = _clause(
+    "note-heading",
+    f"{GUIDE}\n10 Ladestationen\n\nZu Punkt 10.2: Garagen und Parkdecks",
+    "10.2",
+    "Garagen und Parkdecks",
+)
+NOTE = _clause(
+    "note",
+    f"{GUIDE}\n\nZu Punkt 10: Ladestationen\nIm Zuge der Zielvorgaben ist eine Regelung notwendig geworden.",
+    "10",
+    "Ladestationen",
+)
+ONE_SENTENCE_RULE = _clause(
+    "one-rule",
+    f"{GUIDE}\n5 Fluchtwege\n\n5.1.3 Zwischen Treppenhäusern und Gängen sind Türen gemäß Tabelle 2a anzuordnen.",
+    "5.1.3",
+    "Zwischen Treppenhäusern und Gängen sind Türen gemäß Tabelle 2a anzuordnen.",
+)
+MARKED_HEADING = _clause(
+    "marked",
+    f"{GUIDE}\n\n3.13 Photovoltaikanlagen auf Dächern",
+    "3.13",
+    "Photovoltaikanlagen auf Dächern",
+    change_marks=[{"kind": "content", "start": 0, "end": 10}],
+)
+CAPTIONS = _clause(
+    "captions",
+    "Tabelle 2a: Anforderungen an Treppenhäuser im Verlauf\ndes einzigen Fluchtweges in Gebäuden der\n"
+    "Gebäudeklassen 2, 3 und 4\nTabelle 3: Anforderungen an Treppenhäuser gemäß Punkt 5.1.1 c)",
+    "12",
+    "Bauführungen im Bestand",
+)
+CAPTIONS_AFTER_TEXT = _clause(
+    "rule-and-captions",
+    f"{GUIDE}\n\n12 Bauführungen im Bestand\nAbweichungen sind zulässig.\nTabelle 1a: Brandverhalten",
+    "12",
+    "Bauführungen im Bestand",
+)
 OFFICE_COVER = _chunk("office", "BRANDSCHUTZKONZEPT\nNeubau Wohnanlage\nMärz 2024", chunking=None, shelf="project")
 
 
@@ -79,6 +130,29 @@ class TestWhatIsHollow:
 
     def test_a_chunk_that_is_not_clause_cut_is_not(self):
         assert not is_hollow_chunk(PLAIN)
+
+
+class TestWhatIsAHeadingOnly:
+    def test_a_section_heading_with_nothing_under_it_is_hollow(self):
+        assert is_hollow_chunk(SECTION)
+
+    def test_a_note_that_only_names_the_clause_it_is_on_is_hollow(self):
+        assert is_hollow_chunk(NOTE_HEADING)
+
+    def test_a_note_with_text_under_its_heading_is_not(self):
+        assert not is_hollow_chunk(NOTE)
+
+    def test_a_rule_of_one_sentence_is_not(self):
+        assert not is_hollow_chunk(ONE_SENTENCE_RULE)
+
+    def test_a_heading_a_change_list_marks_is_not(self):
+        assert not is_hollow_chunk(MARKED_HEADING)
+
+    def test_a_list_of_table_captions_is_hollow(self):
+        assert is_hollow_chunk(CAPTIONS)
+
+    def test_captions_after_the_text_of_a_clause_are_not(self):
+        assert not is_hollow_chunk(CAPTIONS_AFTER_TEXT)
 
 
 class TestWhatIsABarePage:

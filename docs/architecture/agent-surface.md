@@ -1890,6 +1890,9 @@ any provision that deviates from it; a place the turn only assumes (the office's
 not narrow that list, it is named beside it. A Land asked by name gets its edition, and each deviating provision comes
 with the `law-lookup` call that reads its wording. `knowledge-search` asked the same question leads with the same table
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
+With `as_of` the same answer is read for that day, and with `as_of` or a question about what bound before it lists the
+Land's editions by period, first and last day each, then a `law-lookup` call for the transitional provisions of the
+newest law, which the binding data does not hold (`common/binding_periods.py`).
 Beside the table its passages are listed by place, without text, unless the call sets `excerpts`: the hits of such a
 question are Punkt 0 or an impressum, and their text read as if it bore on which edition binds.
 A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by

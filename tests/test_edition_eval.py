@@ -35,6 +35,21 @@ def _pack_values(row: dict) -> tuple[str | None, dict[str, str | None]]:
     return relation["key"], edition_eval.expected_values(PACK, relation)
 
 
+def _first_binding_of_the_newest_edition(land: str, guideline: str) -> dict:
+    works = {r["key"]: r for r in PACK if r["type"] == "work"}
+    editions = {r["key"]: r for r in PACK if r["type"] == "edition"}
+    relations = [
+        r
+        for r in PACK
+        if r["type"] == "relation"
+        and r.get("relationType") == "makes_binding"
+        and land in works.get(r["from"]["key"], {}).get("territoryIds", [])
+        and editions.get(r["to"]["key"], {}).get("workKey") == f"oib-rl-{guideline}"
+    ]
+    newest = max(relations, key=lambda r: r["validFrom"])["to"]["key"]
+    return min((r for r in relations if r["to"]["key"] == newest), key=lambda r: r["validFrom"])
+
+
 class TestTheSetsShape:
     def test_ids_are_unique_and_every_row_is_in_a_group(self):
         assert len(set(_ids(ROWS))) == len(ROWS)
@@ -80,12 +95,7 @@ class TestEveryValueResolvesAgainstThePack:
 
     @pytest.mark.parametrize("row", [r for r in ROWS if "transition" in r], ids=lambda r: r["id"])
     def test_a_transitional_rule_comes_from_the_gazette_the_new_relation_cites(self, row):
-        later = max(
-            (r for r in PACK if r["type"] == "relation" and r.get("relationType") == "makes_binding"),
-            key=lambda r: (
-                r["validFrom"] if r["key"].startswith(f"at-{row['land'][3:]}-oib-rl-{row['guideline']}-") else ""
-            ),
-        )
+        later = _first_binding_of_the_newest_edition(row["land"], str(row["guideline"]))
         cited = " ".join(c.get("url", "") + c.get("note", "") for c in later["citations"])
         assert row["transition"]["source"] in cited, f"{row['id']}: {later['key']} does not cite it"
         assert row["expect"]["transition"] is True and row["group"] == "r2"

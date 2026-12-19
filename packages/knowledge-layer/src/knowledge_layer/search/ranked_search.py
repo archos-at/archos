@@ -36,6 +36,7 @@ from .edition_changes import without_unchanged
 from .focus import turn_focus
 from .guideline_scope import other_guidelines
 from .guideline_scope import other_guidelines_notice
+from .note_rules import with_rules_of_notes
 from .page_furniture import page_furniture
 
 logger = logging.getLogger(__name__)
@@ -169,7 +170,7 @@ class RankedSearch:
 
     async def _ranked(self) -> str:
         results, hyde_results = await self._first_retrieval()
-        merged = self._fused([*results, *hyde_results])
+        merged = await with_rules_of_notes(self, self._fused([*results, *hyde_results]))
         merged, self.noise_left_out = fusion.pool_without_noise(merged, enabled=self.engine.drop_noise)
         reranked, verdict = await asyncio.gather(self._reranked(merged.chunks), self._judged(merged.chunks))
         if verdict is not None and verdict.wants_requery:

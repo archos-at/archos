@@ -40,6 +40,7 @@ from .cursor import _next_cursor  # noqa: F401
 from .cursor import _parse_pages  # noqa: F401
 from .cursor import decode_cursor  # noqa: F401
 from .cursor import encode_cursor  # noqa: F401
+from .designation import edition_of_title
 from .family import _MAX_FAMILY_SCOPE_CHUNKS  # noqa: F401
 from .family import FamilyMember  # noqa: F401
 from .family import FamilyOverview  # noqa: F401
@@ -123,8 +124,10 @@ from .suggestions import _read_row_fields  # noqa: F401
 from .suggestions import _store_silent_message  # noqa: F401
 from .suggestions import _suggestion_names  # noqa: F401
 from .suggestions import _unknown_document_message  # noqa: F401
+from .tables import elsewhere_lines
 from .tables import joined_tables
 from .tables import openable_tables
+from .tables import tables_elsewhere
 from .tables import tables_line
 from .tables import tables_named
 from .targets import _document_names  # noqa: F401
@@ -340,10 +343,14 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         subtree = await with_subclauses(targets, document, clause, chunks, query)
         merged = _passage_result(joined_tables(subtree.chunks), query)
         _count(outcome, len(merged.chunks), targets)
-        tables, changes = await asyncio.gather(
-            openable_tables(targets, tables_named(merged.chunks), query), changed_here(targets, clause)
+        work = (edition_of_title(document) or (document, ""))[0]
+        edition = document.removeprefix(work).strip(" ,")
+        tables, changes, elsewhere = await asyncio.gather(
+            openable_tables(targets, tables_named(merged.chunks, work), query),
+            changed_here(targets, clause),
+            elsewhere_lines(tables_elsewhere(merged.chunks, work), edition, query, _resolve_or_refuse),
         )
-        lines = (changes, subtree.trailer, tables_line(document, tables))
+        lines = (changes, subtree.trailer, tables_line(document, tables), *elsewhere)
         formatted = await asyncio.to_thread(
             format_results,
             merged,

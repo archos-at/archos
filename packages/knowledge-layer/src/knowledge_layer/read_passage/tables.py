@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Awaitable
+from collections.abc import Callable
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
@@ -27,11 +29,16 @@ _CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 
 _FOOTNOTE_RE = re.compile(r"^(?:\(\d+\)|\d+\)|\*+)\s")
 
-_NAMED_RE = re.compile(rf"\b{TABLE_WORD}n?\s+(\d+[a-z]?(?:\s*(?:,|bzw\.|und|oder|sowie)\s*\d+[a-z]?\b)*)")
+_NAMED_RE = re.compile(
+    rf"\b{TABLE_WORD}n?\s+(\d+[a-z]?(?:\s*(?:,|bzw\.|und|oder|sowie)\s*\d+[a-z]?\b)*)"
+    r"(?:\s+(?:der|des)\s+(?P<of>[A-ZÄÖÜ][\w\-]*(?:\s+(?:[A-Z]{1,2}|\d+(?:\.\d+)*[a-z]?))*))?"
+)
 
 _NUMBER_RE = re.compile(r"\d+[a-z]?")
 
 _MAX_TABLES_CHECKED = 40
+
+_MAX_ELSEWHERE = 4
 
 
 _Marks = list[tuple[int, int, str]]
@@ -178,14 +185,31 @@ def joined_tables(chunks: Sequence[Any]) -> list[Any]:
     return shown
 
 
-def tables_named(chunks: Sequence[Any]) -> list[str]:
-    read = {_clause_of(chunk) for chunk in chunks if _is_table(chunk)}
+@dataclass(frozen=True)
+class ElsewhereTable:
+    work: str
+    name: str
+
+
+def _mentions(chunks: Sequence[Any], work: str) -> list[tuple[str, str]]:
     texts = [str(chunk.content or "") for chunk in chunks if not _is_table(chunk)]
-    numbers = [
-        number for text in texts for found in _NAMED_RE.finditer(text) for number in _NUMBER_RE.findall(found[1])
-    ]
-    names = (f"{TABLE_WORD} {number}" for number in numbers)
+    found = [match for text in texts for match in _NAMED_RE.finditer(text)]
+    mentions = []
+    for match in found:
+        of = match["of"] or ""
+        elsewhere = any(char.isdigit() for char in of) and of.casefold() != work.casefold()
+        mentions += [(f"{TABLE_WORD} {number}", of if elsewhere else "") for number in _NUMBER_RE.findall(match[1])]
+    return list(dict.fromkeys(mentions))
+
+
+def tables_named(chunks: Sequence[Any], work: str = "") -> list[str]:
+    read = {_clause_of(chunk) for chunk in chunks if _is_table(chunk)}
+    names = (name for name, of in _mentions(chunks, work) if not of)
     return [name for name in dict.fromkeys(names) if name not in read][:_MAX_TABLES_CHECKED]
+
+
+def tables_elsewhere(chunks: Sequence[Any], work: str) -> list[ElsewhereTable]:
+    return [ElsewhereTable(of, name) for name, of in _mentions(chunks, work) if of][:_MAX_ELSEWHERE]
 
 
 def _caption_filters(names: Sequence[str]):
@@ -211,3 +235,20 @@ def tables_line(document: str, names: Sequence[str]) -> str:
     word = TABLE_WORD if len(names) == 1 else f"{TABLE_WORD}n"
     call = door_call(PASSAGE_READ, document=document, clause=names[0])
     return f"The text names {word} {listed} of this document; each opens by its caption: {call}"
+
+
+async def elsewhere_lines(
+    found: Sequence[ElsewhereTable],
+    edition: str,
+    query: str,
+    resolve: Callable[[str], Awaitable[tuple[list[PassageTarget], str]]],
+) -> list[str]:
+    lines = []
+    for table in found:
+        document = f"{table.work}, {edition}" if edition else table.work
+        targets, _refusal = await resolve(document)
+        held = await openable_tables(targets, [table.name], query) if targets else []
+        where = f"{table.name} named with {table.work} is that document's, not this one's"
+        call = door_call(PASSAGE_READ, document=document, clause=table.name)
+        lines.append(f"{where}: {call}" if held else f"{where}, and {document} is not held here.")
+    return lines

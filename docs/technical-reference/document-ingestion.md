@@ -382,7 +382,13 @@ with „[TABLE from page n]“. A word broken at a line end inside a cell is joi
 table („(6) Laubhölzer … sind zulässig;“, a row whose other cells are empty) stand under it as lines, in every
 part they fall in. Values stacked in two or more cells of one row, one of them a placeholder („1“ over „--“
 beside „--“ over „je ≤ 400“), are rows of their own; stacked values without a placeholder („REI 30“ over
-„EI 30“) stay one row (`reader/src/cell.rs`). A column rule the PDF draws in pieces, with a gap beside a
+„EI 30“) stay one row (`reader/src/cell.rs`). A label cell that stacks sub-items, each opening with
+its number or a dash („1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „- Außenschicht“), is a row per
+sub-item: each value line goes to the sub-item whose lines it stands beside, so „B-d1 (1)“ and „A2-d1 (2)“
+land in the rows of Gesamtsystem and Außenschicht; a value line between two sub-items keeps the row whole
+(`cell::banded`). A row the PDF draws without the column rules of the rows above it, one cell from the first
+column to the last, takes its text apart at those columns when no word crosses a column edge (`tables::parted`:
+Tabelle 1a 1.3 Vorhangfassaden); a sentence or a heading across the row stays in its first cell. A column rule the PDF draws in pieces, with a gap beside a
 line that spans the row and no rule across at either end, is one rule (`tables::bridged`), so the values
 under it stay in their columns. A lowered run („fl“ in „Cfl-s1“, „ROOF“ in „BROOF“) reads in its line even
 when a raised footnote number („(6)“) stands beside it (`text::risen`). An explanatory note with

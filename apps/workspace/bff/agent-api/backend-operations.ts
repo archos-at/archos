@@ -332,7 +332,7 @@ const ENTRIES = [
       'One call reads the address out of the question (the section, the named law, the state), finds the law in the verified catalogue or searches the database ' +
       'live, reads at most two laws and cuts out the provisions that answer; no document number is needed. A law named ' +
       'with its state in the title, or by a name the base knowledge’s binding data knows, is found by its own title. ' +
-      'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, without a search. ' +
+      'A question of which edition of a guideline binds in a state is answered first from the base knowledge’s binding data, without a search, on `as_of` too, with each edition’s period when it asks what came before. ' +
       '`question`: as the person means it, in the law’s language, not search terms. ' +
       '`instrument`: a law’s name, with a section (`§ 63` and the law’s name; up to six a call, and past six it names those ' +
       'it did not read), a document number or a source URL; a section named is cut out by its number, and one not found is ' +

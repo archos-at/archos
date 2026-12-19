@@ -1064,7 +1064,10 @@ drawing, image or chart never is, as it has no text to mark (`change_marks.PICTU
 passage with or without the markers (`quote_matching.normalize_for_quote_match` drops them). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one
-call that opens the first by its caption.
+call that opens the first by its caption. A table named with another work (`gemäß Tabelle 3 der
+OIB-Richtlinie 2`) is that work's: the read opens that work in the same edition and prints a call to its
+table when it holds one, or says the work is not held, never a call to this document's table of the same
+number (`read_passage/tables.py`, `tables_elsewhere`).
 
 A read of a Punkt or table of an edition that has a change list says under it what the list
 marks there (`read_passage/changed_here.py`): the list is the change document titled
@@ -1287,8 +1290,22 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    0.80. "Fluchtweglänge Hochhaus" finds 2.3 at rank 1 and 2 with its scope
    word, and at rank 11 and 12 without it.
 
+   A note can reach the pool when its rule does not ("Fluchtweglänge
+   Gebäudeklasse 4" finds the Erläuterungen to 5.1.3 to 5.1.5, never 5.1.1). So
+   after fusion, before the rerank, the pool gets the binding sub-clause each
+   note in it explains (a note on a whole Punkt, `9`, brings nothing), and the opening sub-clause (`5.1.1`) of a Punkt when two of
+   its sub-clauses are there: the first passage of each in reading order,
+   at most eight (`note_rules.with_rules_of_notes`, `binding_edition.rules_missing`),
+   none for a scoped-out part or a search the caller narrowed. In the order, an
+   opening sub-clause comes just after the first of its siblings, so the
+   passage the reranker put first keeps its place.
+
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
-   text a chunk that is only a breadcrumb or a heading, and a page of the shared
+   text a chunk that is only a breadcrumb or a heading (a clause whose last
+   paragraph is one line ending in its `clause_title`, "Zu Punkt 10.2: Garagen
+   und Parkdecks" included, unless a change list marks it), a clause passage
+   that only lists table captions (the captions after Punkt 12 that the cutter
+   files under 12), and a page of the shared
    law cut by page that holds no sentence once its running head and footer are
    left out: no line of two words ending in `.:;!?)` or of eight words, and at most
    400 characters (`is_hollow_chunk`; the furniture of a base document is read once
@@ -1560,9 +1577,13 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    Ausgabe Mai 2023: binding in Wien (this project's site) through WBTV since
    2024-02-23; also binding in Kärnten through K-BTV since 2024-12-31, …`), for every client: the context's `editions` (`{editionId, designation, title, label,
    bindings, corpusFiles, interprets}`; a binding is `{territory, workId, title, address,
-   since, sourceUrl, deviations}`, the law that makes the edition binding there, null where
+   since, until, sourceUrl, deviations}`, the law that makes the edition binding there, null where
    the record holds nothing, and the provisions of the same law that deviate from it that day (`deviates_from`
-   relations between the same law and edition); `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
+   relations between the same law and edition). `since` and `until` are the first and last day of the unbroken run
+   in which the edition binds in that Land, whichever law carries each part of it, and `until` is the day before the
+   record's exclusive end. `periods` holds the edition's other periods, ended or still to come, each with its own
+   law and days, so `law-lookup` answers `as_of` and what bound before from the same data (`context/periods.ts`);
+   `knowledge-get` `view: edition-as-of` dates its answer by the same run, `inForceTo` exclusive (`runOf`); `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
    `makes_binding` relations valid that day, read for the site's country, or
    for the office's entitled countries when no site is stated (`site_unknown`).
    A commentary edition joins the list with `interprets`, the edition of the work it explains that was current

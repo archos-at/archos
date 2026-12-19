@@ -204,7 +204,7 @@ class _Lookup:
         address = parse_address(question, instrument, jurisdiction, law)
         now = today()
         current = bool(as_of) and reads_today(as_of, now)
-        if edition := edition_in_force_answer(question, address, reads_past_day=bool(as_of) and not current):
+        if edition := edition_in_force_answer(question, address, as_of=as_of):
             outcome.hits = len(edition.laws)
             return format_edition_answer(edition, law, tool, [note] if note else [])
         trace = LookupTrace(
