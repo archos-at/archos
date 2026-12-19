@@ -31,7 +31,83 @@ _REFERENCE_WORDS = frozenset(
 _REFERENCE_LINKS = frozenset({"bis", "und", "oder", "sowie", "bzw", "beziehungsweise"})
 _CLAUSE_LABEL = re.compile(r"^(?:\d+(?:\.\d+)*[a-z]?|Tabelle\b|Anhang\b)", re.IGNORECASE)
 _REWRITE = 0.2
+_REWRITE_LOW = 0.15
+_REWRITE_SHARED = 10
+_STOPWORDS = frozenset(
+    {
+        "aber",
+        "alle",
+        "als",
+        "auch",
+        "auf",
+        "aus",
+        "bei",
+        "bis",
+        "bzw",
+        "das",
+        "dass",
+        "dem",
+        "den",
+        "der",
+        "des",
+        "die",
+        "diese",
+        "diesem",
+        "diesen",
+        "dieser",
+        "dieses",
+        "durch",
+        "ein",
+        "eine",
+        "einem",
+        "einen",
+        "einer",
+        "eines",
+        "für",
+        "gegen",
+        "gilt",
+        "haben",
+        "hat",
+        "hier",
+        "im",
+        "in",
+        "ist",
+        "kann",
+        "kein",
+        "keine",
+        "können",
+        "mehr",
+        "mit",
+        "muss",
+        "müssen",
+        "nach",
+        "nicht",
+        "nur",
+        "oder",
+        "ohne",
+        "sein",
+        "sich",
+        "sind",
+        "sowie",
+        "über",
+        "und",
+        "unter",
+        "vom",
+        "von",
+        "vor",
+        "wenn",
+        "werden",
+        "wird",
+        "wurde",
+        "wurden",
+        "zu",
+        "zum",
+        "zur",
+        "zwischen",
+    }
+)
 _LEADING_NUMBER = re.compile(r"\s*\d+(?:\.\d+)*[a-z]?(?![\w,])")
+_CLAUSE_NUMBER = re.compile(r"\s*(?:\d+(?:\.\d+)+[a-z]?|\d+[a-z]?(?=\s+[A-ZÄÖÜ]))(?![\w,])")
 _LABEL = re.compile(r"\s*(?:[a-z]\)|[-−–•])\s")
 _LABEL_LINE = re.compile(r"[ \t]*(?:\S+[ \t]+){0,5}\d+(?:\.\d+)+:?[ \t]*\n")
 _NUMBER = re.compile(r"\d")
@@ -75,16 +151,22 @@ class Pairing:
     everything_old: str
 
     def holds(self, clause: str, sentence: str) -> bool:
-        return _joined(_sentence_words(sentence)) in self.new.get(clause, "")
+        key = _joined(_sentence_words(sentence))
+        return any(key in text for text in self.said.get(clause, ()))
 
     def placed(self, sentence: str, clause: str) -> str | None:
         key = _joined(_sentence_words(sentence))
         if key.count(" ") <= _WORDS:
             return None
-        for other, text in self.new.items():
-            if other != clause and key in text and key not in self.old.get(self.sources.get(other, other), ""):
+        for other in self.said:
+            if self._elsewhere(key, other, clause):
                 return other
         return None
+
+    def _elsewhere(self, key: str, other: str, clause: str) -> bool:
+        if other == clause or not any(key in text for text in self.said[other]):
+            return False
+        return key not in self.old.get(self.sources.get(other, other), "")
 
     def reworded(self, sentence: str, sentences: Sequence[str]) -> Reworded | None:
         words = tokens(sentence, _sentence_start(sentence))
@@ -258,7 +340,15 @@ def _numbers(run: Sequence[str]) -> list[str]:
 
 def _sentence_start(sentence: str) -> int:
     label = _LABEL.match(sentence)
-    return label.end() if label else body(sentence)
+    if label:
+        return label.end()
+    head, separator, _rest = sentence.partition("\n\n")
+    heading = separator and BREADCRUMB_SEP in head and head.count("\n") < _HEADING_LINES
+    start = len(head) + len(separator) if heading else 0
+    line = _LABEL_LINE.match(sentence, start) if heading else None
+    start = line.end() if line else start
+    number = _CLAUSE_NUMBER.match(sentence, start)
+    return number.end() if number else start
 
 
 def _sentence_words(sentence: str) -> list[str]:
@@ -342,42 +432,67 @@ def _compared_clause(
         changed = ", changed," if away in pairing.changed else ""
         listed.append(Difference(f"what {clause} said in the edition before now stands{changed} in {away}", ()))
     elif source and clause in before:
-        listed += [
-            item for _span, sentence in _sentences(before[clause][0]) for item in _left(sentence, clause, pairing)
-        ]
+        old_same = before[clause][0]
+        listed += _left_sentences(old_same, clause, pairing, 1)
     if source or away or clause not in before:
         return listed
     old = before[clause][0]
     if not _same_clause(_prose_words(old), _prose_words(text)):
         if not _CLAUSE_LABEL.match(clause):
             return listed
-        limit = _gone_limit(old, text)
-        return listed + _left_sentences(old, clause, pairing, limit)
+        items = _left_sentences(old, clause, pairing)
+        return listed + _limited(items, _gone_limit(old, text, items))
     below = "\n".join(other for name, (other, _marks, _unread) in whole.items() if name.startswith(f"{clause}."))
-    return listed + _settled(differences(old, text, below), clause, text, pairing)
+    items = _settled(differences(old, text, below), clause, text, pairing)
+    return listed + _limited(items, _gone_limit(old, text, items))
 
 
-def _gone_limit(old: str, new: str) -> int:
-    sentences = len(_sentences(old))
-    if sentences > 2 and _overlap(old, new) >= _REWRITE:
+def _gone_limit(old: str, new: str, items: Sequence[Difference]) -> int:
+    sentences = len(_prose_sentences(old))
+    gone = sum(1 for item in items if item.said.startswith("no longer says"))
+    if sentences <= 2 or gone * 2 <= sentences:
+        return 1
+    before, after = _content(words(old)), _content(words(new))
+    shared = before & after
+    overlap = 2 * len(shared) / (len(before) + len(after)) if before or after else 0.0
+    if overlap >= _REWRITE or overlap >= _REWRITE_LOW and len(shared) >= _REWRITE_SHARED:
         return 0
     return 1
 
 
+def _content(found: Sequence[str]) -> set[str]:
+    return {word for word in found if len(word) > 2 and not _NUMBER.search(word) and word not in _STOPWORDS}
+
+
 def _overlap(old: str, new: str) -> float:
-    before, after = set(words(old)), set(words(new))
+    before, after = _content(words(old)), _content(words(new))
     return 2 * len(before & after) / (len(before) + len(after)) if before or after else 0.0
 
 
-def _left_sentences(text: str, clause: str, pairing: Pairing, limit: int | None) -> list[Difference]:
-    items = [item for _span, sentence in _sentences(text) for item in _left(sentence, clause, pairing)]
+def _prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
+    found = []
+    for span, sentence in _sentences(text):
+        start = text.rfind("\n", 0, span[0]) + 1
+        end = text.find("\n", span[1])
+        line = text[start : len(text) if end < 0 else end]
+        if "|" not in line:
+            found.append((span, sentence))
+    return found
+
+
+def _left_sentences(text: str, clause: str, pairing: Pairing, limit: int | None = None) -> list[Difference]:
+    items = [item for _span, sentence in _prose_sentences(text) for item in _left(sentence, clause, pairing)]
     return _limited(items, limit)
 
 
 def _limited(items: Sequence[Difference], limit: int | None) -> list[Difference]:
     gone = 0
     kept = []
+    seen: set[str] = set()
     for item in items:
+        if item.said in seen:
+            continue
+        seen.add(item.said)
         gone, keep = _kept_left(item, gone, limit)
         if keep:
             kept.append(item)
@@ -400,7 +515,8 @@ def _was(
         return listed + differences(was, text)
     moved = _moved_out(was, text, clause, pairing)
     changes = edits(was, text, pairing.away, source, tuple(span for span, _item in moved))
-    changes = [change for change in changes if not _carried(change, inherited)]
+    prefix = _carried_prefix(text, inherited)
+    changes = [change for change in changes if not _carried(change, prefix)]
     more = len(changes) - _PIECES
     pieces = [(change.at, _edited(change)) for change in changes[:_PIECES]]
     pieces += [(span[0], item) for span, item in moved]
@@ -408,11 +524,21 @@ def _was(
     return listed + ([Difference(f"and {more} more in its wording", ())] if more > 0 else [])
 
 
-def _carried(change: Edit, inherited: str) -> bool:
-    if change.was or not change.now or not inherited:
-        return False
-    added = _joined([word for word, _start, _end in tokens(change.now)])
-    return added in _joined(words(inherited))
+def _carried_prefix(text: str, inherited: str) -> int:
+    if not inherited:
+        return -1
+    old = words(inherited)
+    new = tokens(text, body(text))
+    count = 0
+    for index, word in enumerate(old):
+        if index >= len(new) or new[index][0] != word:
+            break
+        count += 1
+    return new[count - 1][2] if count else -1
+
+
+def _carried(change: Edit, prefix_end: int) -> bool:
+    return not change.was and bool(change.now) and change.span is not None and change.span[1] <= prefix_end
 
 
 def _moved_out(was: str, text: str, clause: str | None, pairing: Pairing) -> list[tuple[tuple[int, int], Difference]]:
@@ -420,11 +546,14 @@ def _moved_out(was: str, text: str, clause: str | None, pairing: Pairing) -> lis
         return []
     held = _joined(words(text))
     moved = []
-    for span, sentence in _sentences(was):
-        if _joined(_sentence_words(sentence)) in held:
+    seen: set[str] = set()
+    for span, sentence in _prose_sentences(was):
+        key = _joined(_sentence_words(sentence))
+        if key in held or key in seen:
             continue
         target = pairing.placed(sentence, clause)
         if target:
+            seen.add(key)
             moved.append((span, Difference(f"{quoted(sentence, _LEAD_CHARS)} now stands in {target}", ())))
     return moved
 
@@ -457,7 +586,7 @@ def _settled(found: Sequence[Difference], clause: str, text: str, pairing: Pairi
 
 
 def _said_in(text: str) -> list[str]:
-    return [sentence for _span, sentence in _sentences(text)]
+    return [sentence for _span, sentence in _prose_sentences(text)]
 
 
 def _reworded(changed: Reworded) -> Difference:

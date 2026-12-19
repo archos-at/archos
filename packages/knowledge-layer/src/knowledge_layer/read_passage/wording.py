@@ -221,7 +221,7 @@ def _changed_values(old: str, new: str) -> list[Difference]:
 
 
 def _number_kept(value: _Value, text: str) -> bool:
-    return value.value in _words(text)
+    return re.search(rf"(?<![\d.,]){re.escape(value.value)}(?!\d|[.,]\d)", text) is not None
 
 
 def _value_dropped(old: str, was: _Value) -> Difference:
@@ -261,8 +261,18 @@ def _matches(was: _Value, now: _Value, equal: bool) -> bool:
     return not equal and was.unit in _SYMBOL_UNITS and now.unit in _SYMBOL_UNITS
 
 
+def _meaningful_sign(text: str, found: re.Match[str]) -> bool:
+    if not re.match(r"\s*\d", text[found.end() : found.end() + 10]):
+        return False
+    start = text.rfind("\n", 0, found.start()) + 1
+    end = text.find("\n", found.start())
+    line = text[start : len(text) if end < 0 else end]
+    return len(re.findall(r"[A-Za-zÄÖÜäöüß]", line)) >= 6
+
+
 def _changed_signs(old: str, new: str) -> list[Difference]:
-    before, after = list(_SIGN.finditer(old)), list(_SIGN.finditer(new))
+    before = [found for found in _SIGN.finditer(old) if _meaningful_sign(old, found)]
+    after = [found for found in _SIGN.finditer(new) if _meaningful_sign(new, found)]
     if not before and not after:
         return []
     matcher = SequenceMatcher(None, [found[0] for found in before], [found[0] for found in after], autojunk=False)

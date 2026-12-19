@@ -1121,23 +1121,27 @@ read (`read_passage/moved_text.py`). A clause pairs with another number when its
 are at least 85 % those of the clause there, that clause did not keep its own number, and no
 other clause pairs with it, so a split clause pairs with neither half; a short heading of the
 same number inside a merged clause does not keep the substantive body from pairing. Signs and
-percentage units are tokens, so a changed, added or dropped sign or unit is named and a sentence
-only stands elsewhere word for word when they match too; only a reference such as „Punkt 4.5“ follows a
-renumbering, not a value that happens to equal the old or new number, and a value, even one
-equal to a clause number, is still named. The comparison names the
+percentage units are tokens, so a changed, added or dropped sign or unit in readable
+legal prose is named and a sentence only stands elsewhere word for word when they match too;
+comparison signs only come from a line of real text before a number, so page-scan and diagram
+symbols are left out; a leading quantity is not a clause label, and only a reference such as
+„Punkt 4.5“ follows a renumbering, not a value that happens to equal the old or new number, and
+a value, even one equal to a clause number or part of a decimal, is still named. The comparison names the
 pairing („was 2.8.4 in the edition before“) and the runs of words changed against it („drops
 "nicht" after …“; three, then how many more), and says where the text of the number now stands („what 2.8.5 said in the edition before now
 stands in 2.8.6“, „… now stands, changed, in 2.4.8“). When a number holds another clause's text,
 a sentence it held is named as gone unless it still stands there or stands word for word
-elsewhere, and a deleted or reused number names at most one gone sentence per clause so a
-heavily rewritten clause is not dumped sentence by sentence; a clause of more than two sentences
-that shares at least a fifth of its words with the new clause names none, while fresh unrelated
-text or a clause with no new number still names the removed sentence. A clause merged with its
-old heading does not name the heading carried over from the same number as added. A
+elsewhere, and every deleted or reused path names at most one gone sentence per clause so a
+heavily rewritten clause is not dumped sentence by sentence; a still-existing clause of more
+than two sentences names none when most of its sentences went and the new clause shares at
+least a fifth of its content words, boilerplate stop words left out, while fresh unrelated text
+or a clause with no new number still names a removed sentence. A clause merged with its old
+heading does not name the heading carried over from the same number as added, but a genuine
+insertion elsewhere is still named even if its word occurs in that heading. A
 sentence the clause no longer has is named where it now stands when its words appear word for
-word in another clause, even inside a longer sentence that did not have them before („… now
-stands in 3.9.8“), also when the clause was renumbered, and as a renamed term only when one run
-of it changed, with the
+word in another clause, even inside a longer prose sentence that did not have them before („…
+now stands in 3.9.8“), never from a table-cell fragment, also when the clause was renumbered,
+and as a renamed term only when one run of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
 Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The
 pairing is cached by the content of both whole editions, so a search over many clauses pays for

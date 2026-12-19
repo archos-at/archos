@@ -80,9 +80,6 @@ def test_a_clause_that_took_over_a_number_is_compared_with_the_clause_it_was_and
         "3.1.2": [
             "was 3.1.3 in the edition before",
             'no longer says "3.1.2 Die Fluchtwege gemäß Punkt 3.1.1 dürfen bei Wohnungen"',
-            'no longer says "a) auf eine Länge von höchstens 25 m gemeinsam mit dem Fluchtweg gemäß Punkt 3.1.1, oder"',
-            'no longer says "b) auf eine Länge von höchstens 15 m, gemessen ab der Wohnungseingangstüre, gemeinsam '
-            'verlaufen (z.B"',
         ]
     }
 
@@ -527,3 +524,99 @@ def test_a_merged_heading_from_the_same_number_is_not_named_as_added():
 
     assert found[0] == "was 4.5.1 in the edition before"
     assert not [line for line in found if line.startswith("adds")]
+
+
+def test_a_genuine_insertion_is_not_hidden_by_the_same_word_in_the_old_heading():
+    heading = "Anforderungen an leicht zu öffnende Türen und Tore"
+    body_old = (
+        "Bei der Renovierung eines Gebäudes oder Gebäudeteiles mittels Einzelmaßnahmen dürfen bei konditionierten "
+        "Räumen maximale Wärmedurchgangskoeffizienten nicht überschritten werden. Vor der Erneuerung eines Bauteiles "
+        "ist ein Sanierungskonzept zu erstellen, dessen Ziel die Erreichung der Anforderungen gemäß Punkt 4.3.1 ist. "
+        "Türen müssen jederzeit geöffnet werden können."
+    )
+    body_new = body_old.replace("Türen müssen jederzeit geöffnet", "Türen müssen jederzeit leicht geöffnet")
+    found = compared(
+        _edition("old", {"4.5": heading, "4.5.1": body_old}), _edition("new", {"4.5": f"{heading}\n{body_new}"})
+    )
+
+    assert found["4.5"][0] == "was 4.5.1 in the edition before"
+    assert any('adds "leicht"' in line for line in found["4.5"])
+    assert not [line for line in found["4.5"] if line.startswith("adds") and "Anforderungen" in line]
+
+
+def test_gone_sentences_are_capped_on_the_same_clause_path():
+    kept = (
+        "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden und leicht erkennbar "
+        "sein sowie jederzeit geöffnet werden können."
+    )
+    old = (
+        f"{kept} Bei Gebäuden mit mehr als drei oberirdischen Geschoßen sind Wände in EI 30 auszuführen und Decken in "
+        "REI 30. Für Treppenhäuser gelten die Anforderungen der Tabelle 1 und der Tabelle 2. Für Rampen gilt ein "
+        "Längsgefälle von höchstens 10 % und eine Breite von 1,20 m."
+    )
+    found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": kept}))
+
+    assert len([line for line in _others(found) if line.startswith("no longer says")]) <= 1
+
+
+def test_unrelated_fresh_text_overlapping_in_stopwords_still_names_a_removed_sentence():
+    old = (
+        "Bei Gebäuden mit mehr als drei oberirdischen Geschoßen sind Wände in EI 30 auszuführen und Decken in REI 30. "
+        "Die Fluchtwege müssen in jedem Geschoß zu mindestens zwei voneinander entfernten Ausgängen führen. "
+        "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden und leicht erkennbar sein."
+    )
+    new = (
+        "Die Errichtung von Photovoltaikanlagen auf Dächern ist bei Gebäuden grundsätzlich zulässig. "
+        "Die Anlagen müssen nach den anerkannten Regeln der Technik errichtet und betrieben werden. "
+        "Die Statik ist durch einen befugten Ingenieur zu überprüfen und zu bestätigen."
+    )
+    found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": new}))
+
+    assert any(line.startswith("no longer says") for line in found["4.2"])
+
+
+def test_a_decimal_does_not_keep_a_dropped_percentage_unit():
+    shared = "Fluchtwege müssen zu zwei voneinander entfernten Ausgängen führen."
+    old = f"{shared} Für Rampen gilt ein Längsgefälle von höchstens 10 %."
+    new = f"{shared} Bei Rampen im Freien ist ein Quergefälle bis 10,5 % einzuhalten."
+    found = _others(compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": new})))
+
+    assert not [line for line in found if 'drops "10 %"' in line]
+
+
+def test_a_sentence_starting_with_a_quantity_is_not_stripped_before_matching():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    s10 = "10 % der Wandfläche müssen als Fensterfläche ausgebildet werden."
+    s15 = "15 % der Wandfläche müssen als Fensterfläche ausgebildet werden."
+    found = compared(
+        _edition("old", {"4.1": f"{A} {s10}", "4.5": H}),
+        _edition("new", {"4.1": A, "4.5": f"{H} {s15}"}),
+    )
+
+    assert not [line for line in _others(found) if "now stands in 4.5" in line]
+    assert any(line.startswith("no longer says") and "10 %" in line for line in found["4.1"])
+
+
+def test_a_table_cell_fragment_is_not_reported_as_a_moved_sentence():
+    table = "| Erneuerbarer Anteil | ########## | Punkt 5.2.3 a, b oder c | entspricht |"
+    old = _edition("old", {"3.1.1": STAIRS, "3.1.2": f"{EMBED_B}\n{table}", "3.1.3": EMBED_C})
+    new = _edition(
+        "new",
+        {"3.1.1": STAIRS, "3.1.3": f"{EMBED_C} Punkt 5.2.3 a, b oder c ist zu beachten."},
+    )
+    found = _others(compared(old, new))
+
+    assert not [line for line in found if "now stands in 3.1.3" and "Punkt 5.2.3" in line]
+
+
+def test_sign_reporting_ignores_ocr_artifacts_but_names_comparison_signs():
+    noisy = "L------ / / / / ~(::-//"
+    artifact = compared(_edition("old", {"4.2": noisy}), _edition("new", {"4.2": f"{noisy} < 1"}))
+    prose = compared(
+        _edition("old", {"4.2": "Die Neigung beträgt 20 Grad und ist zu begrenzen."}),
+        _edition("new", {"4.2": "Die Neigung ≤ 20 Grad und ist zu begrenzen."}),
+    )
+
+    assert not artifact
+    assert any('adds "≤"' in line for line in prose["4.2"])
