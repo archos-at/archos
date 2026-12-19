@@ -1471,8 +1471,9 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   was read), and puts those first after the rerank: the own list's passages
   with content marks, then its editorial ones, then the Leitfaden's, each in
   reading order. A change question that names tables (`Tabelle`, `Tabellen`,
-  `table`) puts a list's table passages before its other ones, and a table only
-  changed editorially stays with them. A change document's passage read for
+  `table`) puts a list's marked tables before its other marked passages, in
+  reading order, and a table only changed editorially stays with them; a
+  passage without marks, a table included, never stands ahead of a marked one. A change document's passage read for
   marks and holding none leaves the answer (`without_unchanged`): it is the
   new text, unchanged, and filled the answer before. A list read before the
   marks were kept stays in. A question that names an OIB-Richtlinie, or joins

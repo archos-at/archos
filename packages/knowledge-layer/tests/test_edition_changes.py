@@ -266,3 +266,15 @@ def test_a_change_question_about_the_tables_puts_the_marked_table_passages_first
     tables_first = [clauses[2], fifth, sixth, clauses[0], clauses[1]]
     assert edition_changes.changes_first([*clauses, sixth, fifth], query) == tables_first
     assert edition_changes.changes_first([*clauses, sixth, fifth], SINCE_2019) == [*clauses, sixth, fifth]
+
+
+def test_a_table_read_without_marks_never_stands_ahead_of_a_marked_passage():
+    unread = _chunk(CHANGES_2.file_name, "oib_amendment", clause_id="Tabelle 2a")
+    unread.content, unread.page_number, unread.content_type = "Tabelle 2a: Treppenhäuser", 27, "table"
+    content, editorial = _marked_at(28, "Tabelle 2b", "table"), _marked_at(32, "Tabelle 5", "table", "editorial")
+    clause = _marked_at(6, "3.4.5")
+    query = "Änderungen in den Tabellen OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019"
+
+    ranked = edition_changes.changes_first([unread, clause, editorial, content], query)
+
+    assert ranked == [content, editorial, clause, unread]

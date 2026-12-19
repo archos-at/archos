@@ -93,16 +93,24 @@ def changes_first(chunks, query: str) -> list:
     for at, chunk in enumerate(chunks):
         first.setdefault((tiers[at], chunk.file_name or ""), at)
 
-    def place(at: int) -> tuple[int, int, bool, int, int]:
+    def place(at: int) -> tuple[int, int, int, int, int]:
         chunk, tier = chunks[at], tiers[at]
         if tier == _OTHER_TIER:
             return tier, at, False, 0, 0
         ordinal = (getattr(chunk, "metadata", None) or {}).get("chunk_ordinal")
         page = getattr(chunk, "page_number", None) or 0
-        later = tables and not is_table(chunk)
-        return tier, first[(tier, chunk.file_name or "")], later, page, ordinal if isinstance(ordinal, int) else 0
+        order = _table_order(chunk, tables)
+        return tier, first[(tier, chunk.file_name or "")], order, page, ordinal if isinstance(ordinal, int) else 0
 
     return [chunks[at] for at in sorted(range(len(chunks)), key=place)]
+
+
+def _table_order(chunk, tables: bool) -> int:
+    if not tables:
+        return 0
+    if not marked_kinds(chunk):
+        return 2
+    return 0 if is_table(chunk) else 1
 
 
 def is_table(chunk) -> bool:
