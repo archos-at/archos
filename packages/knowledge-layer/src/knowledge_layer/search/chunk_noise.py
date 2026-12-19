@@ -4,6 +4,7 @@ import os
 import re
 from dataclasses import dataclass
 
+from agent.common.change_marks import stored_marks
 from agent.common.page_text import without_furniture
 
 from .garbled_text import MIN_JUDGEABLE_CHARS
@@ -89,6 +90,8 @@ _PAGE_CHUNKINGS = (None, "page")
 MAX_HOLLOW_PAGE_CHARS = 400
 MIN_PROSE_WORDS = 8
 _SENTENCE_END = re.compile(r"[.:;!?)]$")
+_STATEMENT_END = re.compile(r"[.;!?]$")
+_CAPTION = re.compile(r"(?:Tabelle|Table)\s+\d+[a-z]?\s*:", re.IGNORECASE)
 _ADDRESS = re.compile(r"^(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}/?$", re.IGNORECASE)
 
 
@@ -119,8 +122,23 @@ def is_hollow_chunk(chunk, furniture: frozenset[str] = frozenset()) -> bool:
     metadata = getattr(chunk, "metadata", None) or {}
     if _is_bare_page(text, lines, metadata, furniture):
         return True
-    clause = metadata.get("chunking") == _CLAUSE_CHUNKING
-    return clause and "\n\n" not in text and len(lines) <= _MAX_LEAD_LINES and _BREADCRUMB_MARK in lines[-1]
+    if metadata.get("chunking") != _CLAUSE_CHUNKING:
+        return False
+    last = [line.strip() for line in text.rsplit("\n\n", 1)[-1].splitlines() if line.strip()]
+    lead_only = "\n\n" not in text and len(lines) <= _MAX_LEAD_LINES and _BREADCRUMB_MARK in lines[-1]
+    return lead_only or not stored_marks(metadata) and (_bare_heading(last, metadata) or _captions_only(last))
+
+
+def _bare_heading(last: list[str], metadata: dict) -> bool:
+    title = str(metadata.get("clause_title") or "").strip()
+    clause = str(metadata.get("clause_id") or "")
+    if len(last) != 1 or not title or not clause or not last[0].endswith(title) or _STATEMENT_END.search(title):
+        return False
+    return clause in last[0][: len(last[0]) - len(title)]
+
+
+def _captions_only(last: list[str]) -> bool:
+    return bool(last) and bool(_CAPTION.match(last[0])) and not any(_STATEMENT_END.search(line) for line in last)
 
 
 _DRAWING_CONTENT_TYPE = "drawing"

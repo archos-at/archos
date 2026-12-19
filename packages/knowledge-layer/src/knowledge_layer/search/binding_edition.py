@@ -8,6 +8,9 @@ YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 SITE_ROLES = frozenset({"binding", "interpretation"})
 SCOPE_WORD_MIN = 5
 CLAUSE_FIELD = "clause_id"
+RULES_OF_NOTES = 8
+SIBLINGS_FOR_OPENING = 2
+SUB_CLAUSE = re.compile(r"\d+(?:\.\d+)+")
 
 
 def _context_uses() -> tuple:
@@ -117,6 +120,14 @@ class _Site:
         interpreted = self.interpreted(use)
         return (interpreted.edition_id, clause) if interpreted is not None and interpreted.role == "binding" else None
 
+    def opening_of(self, place: tuple[str | None, str | None]) -> tuple[str, str] | None:
+        edition, clause = place
+        use = self.by_edition.get(edition)
+        if use is None or use.role != "binding" or not clause or not SUB_CLAUSE.fullmatch(clause):
+            return None
+        parent, _, number = clause.rpartition(".")
+        return (edition, f"{parent}.1") if number != "1" else None
+
 
 def site_editions(query: str = "") -> list[str]:
     site = _Site(query)
@@ -149,6 +160,30 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     return head + _best_of_each_part(later, site)
 
 
+def rules_missing(chunks: list, query: str) -> dict[str, list[str]]:
+    site = _Site(query)
+    held = list(dict.fromkeys(map(_place, chunks)))
+    notes = [
+        rule
+        for rule in dict.fromkeys(map(site.rule_of, chunks))
+        if rule and SUB_CLAUSE.fullmatch(rule[1]) and not site.out_of_place(rule[0])
+    ]
+    rules = [rule for rule in dict.fromkeys([*_openings([*held, *notes], site), *notes]) if rule not in held]
+    missing: dict[str, list[str]] = {}
+    for edition, clause in rules[:RULES_OF_NOTES]:
+        missing.setdefault(edition, []).append(clause)
+    return missing
+
+
+def _openings(places: list, site: _Site) -> list[tuple[str, str]]:
+    siblings: dict[tuple[str, str], set[str]] = {}
+    for place in places:
+        opening = site.opening_of(place)
+        if opening is not None and not site.out_of_place(opening[0]):
+            siblings.setdefault(opening, set()).add(place[1])
+    return [opening for opening, clauses in siblings.items() if len(clauses) >= SIBLINGS_FOR_OPENING]
+
+
 def binds_here(edition_id: str | None, file_name: str | None) -> bool:
     name = (file_name or "").rsplit("/", 1)[-1].lower()
     return any(
@@ -169,12 +204,18 @@ def _place(chunk) -> tuple[str | None, str | None]:
     return metadata.get(KNOWLEDGE_EDITION_FIELD), metadata.get(CLAUSE_FIELD)
 
 
-def _rules_before_their_notes(chunks: list, site: _Site) -> list:
+def _leads_first(chunks: list, site: _Site) -> list:
+    rules_first = _lifted(chunks, site.rule_of, ahead=True)
+    return _lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False)
+
+
+def _lifted(chunks: list, lead, *, ahead: bool) -> list:
     placed: dict[int, object] = {}
     for chunk in chunks:
-        rule = site.rule_of(chunk)
-        lifted = next((other for other in chunks if rule and _place(other) == rule and id(other) not in placed), None)
-        placed |= {id(each): each for each in (lifted, chunk) if each is not None and id(each) not in placed}
+        place = lead(chunk)
+        lifted = next((other for other in chunks if place and _place(other) == place and id(other) not in placed), None)
+        pair = (lifted, chunk) if ahead else (chunk, lifted)
+        placed |= {id(each): each for each in pair if each is not None and id(each) not in placed}
     return list(placed.values())
 
 
@@ -191,7 +232,7 @@ def _best_of_each_part(behind: list, site: _Site) -> list:
 def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     site = _Site(query)
     last = [site.out_of_place(_place(chunk)[0]) for chunk in chunks]
-    ahead = _rules_before_their_notes([chunk for chunk, out in zip(chunks, last, strict=True) if not out], site)
+    ahead = _leads_first([chunk for chunk, out in zip(chunks, last, strict=True) if not out], site)
     behind = [chunk for chunk, out in zip(chunks, last, strict=True) if out]
     kept = _best_of_each_part(behind, site)
     slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)

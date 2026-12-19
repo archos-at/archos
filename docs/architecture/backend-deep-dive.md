@@ -1285,8 +1285,22 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    0.80. "Fluchtweglänge Hochhaus" finds 2.3 at rank 1 and 2 with its scope
    word, and at rank 11 and 12 without it.
 
+   A note can reach the pool when its rule does not ("Fluchtweglänge
+   Gebäudeklasse 4" finds the Erläuterungen to 5.1.3 to 5.1.5, never 5.1.1). So
+   after fusion, before the rerank, the pool gets the binding sub-clause each
+   note in it explains (a note on a whole Punkt, `9`, brings nothing), and the opening sub-clause (`5.1.1`) of a Punkt when two of
+   its sub-clauses are there: the first passage of each in reading order,
+   at most eight (`note_rules.with_rules_of_notes`, `binding_edition.rules_missing`),
+   none for a scoped-out part or a search the caller narrowed. In the order, an
+   opening sub-clause comes just after the first of its siblings, so the
+   passage the reranker put first keeps its place.
+
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
-   text a chunk that is only a breadcrumb or a heading, and a page of the shared
+   text a chunk that is only a breadcrumb or a heading (a clause whose last
+   paragraph is one line ending in its `clause_title`, "Zu Punkt 10.2: Garagen
+   und Parkdecks" included, unless a change list marks it), a clause passage
+   that only lists table captions (the captions after Punkt 12 that the cutter
+   files under 12), and a page of the shared
    law cut by page that holds no sentence once its running head and footer are
    left out: no line of two words ending in `.:;!?)` or of eight words, and at most
    400 characters (`is_hollow_chunk`; the furniture of a base document is read once
