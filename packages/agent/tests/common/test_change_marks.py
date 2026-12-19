@@ -5,6 +5,7 @@ from agent.common.change_marks import marked_text
 from agent.common.change_marks import stored_marks
 from agent.common.change_marks import trimmed
 from agent.common.change_marks import without_markers
+from agent.common.figure_lettering import without_lettering
 from agent.common.grounding_block import GroundingHit
 from agent.common.passage_print import printed_passages
 from agent.common.source_kinds import Shelf
@@ -21,6 +22,11 @@ def test_a_marked_run_is_bracketed_by_its_kind_and_the_brackets_come_off_again()
     marked = marked_text(TEXT, marks)
     assert marked == "Die Anforderungen gelten für Gebäude[+, wobei Wechselwirkungen zählen+]. [~Neu~]."
     assert without_markers(marked) == TEXT
+
+
+def test_a_marked_run_that_prints_no_text_is_dropped():
+    blank = ChangeMark(TEXT.index(" Neu"), TEXT.index(" Neu") + 1, "content")
+    assert marked_text(TEXT, (blank, ChangeMark(len(TEXT), len(TEXT) + 4, "editorial"))) == TEXT
 
 
 def test_stored_marks_say_whether_the_passage_was_read_for_them():
@@ -77,3 +83,18 @@ def test_a_change_list_read_without_marks_says_its_marks_are_not_in_the_text():
     printed = "\n".join(printed_passages([_hit(body="Gebäude, wobei Wechselwirkungen zählen.")]))
     assert "marks are not in this text" in printed
     assert "are marked:" not in printed and '"changes":true' not in printed
+
+
+def test_a_change_list_prints_one_header_and_names_the_passage_whose_colours_were_not_read():
+    marked = _hit(marked_against="Ausgabe April 2019")
+    table = _hit(body="| GK 5 | REI 90 |", page=28, clause="Tabelle 2b", citation_key="t, p.28")
+    printed = "\n".join(printed_passages([marked, table]))
+    assert printed.count('document doc-9 "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"') == 1
+    assert "marks are not in this text" not in printed
+    assert "(not read for marks: the colours of this passage could not be read" in printed
+
+
+def test_change_markers_in_short_lines_are_not_figure_lettering():
+    runs = ["[~Versammlungsstätten~]", "[+bei Bereichen+]", "[~In Versammlungsräumen darf die~]", "[~In~]", "[~darf~]"]
+    body = "\n[…]\n".join([*runs, "[~nicht unterschreiten~]", "[~Stühle~]", "[~müssen~]"])
+    assert without_lettering(body) == (body, False)

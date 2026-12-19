@@ -26,6 +26,7 @@ from nat.plugin_api import register_function
 
 from .changes import changed
 from .changes import changes_trailer
+from .changes import slight_line
 from .changes import unmarked_message
 from .cursor import _PAGES_PATTERN  # noqa: F401
 from .cursor import RangeRefused  # noqa: F401
@@ -251,15 +252,16 @@ async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome
         logger.warning("read_passage: every fetch failed for %r", query, exc_info=found.failures[0])
         return await shelves.miss(document, targets, _store_silent_message(query), outcome)
     _count(outcome, len(found.chunks), targets)
+    trailer = "\n\n".join(line for line in (slight_line(found.slight), changes_trailer(found.unread)) if line)
     if not found.chunks:
-        lines = (unmarked_message(document, clause, found.against), changes_trailer(found.unread))
+        lines = ("" if found.slight else unmarked_message(document, clause, found.against), trailer)
         return "\n\n".join(line for line in lines if line)
     formatted = await asyncio.to_thread(
         format_results,
         _passage_result(found.chunks, query),
         query,
         notice=_target_notices(targets),
-        trailer=changes_trailer(found.unread),
+        trailer=trailer,
         reading_of=query,
     )
     logger.info("read_passage: %s returned %d changed chunk(s)", query, len(found.chunks))

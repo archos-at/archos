@@ -45,7 +45,7 @@ pub(crate) fn as_page(own: &Page, transcript: &str) -> Page {
             Some(Kind::Row) => {
                 let rows: Vec<Vec<Option<String>>> = run.iter().filter(|row| !rules(row)).map(|row| cells(row)).collect();
                 let tall = height(BODY) * rows.len() as f32;
-                blocks.push(Block::Table(Table { bounds: Rect { x0: 0.0, y0: top, x1: own.width, y1: top + tall }, rows }));
+                blocks.push(Block::Table(Table { bounds: Rect { x0: 0.0, y0: top, x1: own.width, y1: top + tall }, rows, tints: Vec::new() }));
                 top += tall;
             }
             Some(Kind::Text) => {

@@ -117,7 +117,7 @@ pub(crate) fn table_pages(heading: Option<&str>, rows: &Rows, next: &mut u32) ->
         let table: Rows = std::iter::once(cut(head)).chain(chunk.iter().map(|row| cut(row))).collect();
         let bounds = Rect { x0: 0.0, y0: top, x1: page.width, y1: top + NOTES_LEADING * table.len() as f32 };
         page.height = page.height.max(bounds.y1);
-        page.blocks.push(Block::Table(Table { bounds, rows: table }));
+        page.blocks.push(Block::Table(Table { bounds, rows: table, tints: Vec::new() }));
         pages.push(page);
     }
     pages

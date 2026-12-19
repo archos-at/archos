@@ -11,6 +11,11 @@ EDITORIAL = "editorial"
 _BRACKETS = {CONTENT: ("[+", "+]"), EDITORIAL: ("[~", "~]")}
 MARKERS_RE = re.compile(r"\[[+~]|[+~]\]")
 EARLIER_EDITION = "the edition before"
+CHANGES_ONLY = "changes_only"
+UNREAD_NOTE = (
+    "(not read for marks: the colours of this passage could not be read, as on a page read from its picture; "
+    "compare it with the edition before)"
+)
 MARKS_MEANING = (
     "[+…+] in content, [~…~] editorial; text outside the marks is unchanged, and text deleted since does not show"
 )
@@ -49,7 +54,7 @@ def marked_text(text: str, marks: Iterable[ChangeMark]) -> str:
     at = 0
     for mark in sorted(marks, key=lambda mark: mark.start):
         start, end = max(mark.start, at), min(mark.end, len(text))
-        if start >= end:
+        if not text[start:end].strip():
             continue
         opening, closing = _BRACKETS[mark.kind]
         pieces.extend((text[at:start], opening, text[start:end], closing))

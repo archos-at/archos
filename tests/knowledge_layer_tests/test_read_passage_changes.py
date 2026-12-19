@@ -108,13 +108,51 @@ async def test_a_quoted_passage_of_a_change_list_shows_its_marked_text_and_says_
     assert "marks are not in this text" not in text
 
 
-async def test_the_changes_of_a_change_list_come_in_one_call_with_their_clause_and_nothing_unmarked(chunks):
+async def test_the_changes_of_a_change_list_come_in_one_call_as_their_marked_lines(chunks):
     text = await _read(document=CHANGES, changes=True)
-    assert f"[+{HALF_SENTENCE.strip()}+]" in text
-    assert "[+3.13 Photovoltaikanlagen auf Dächern\n> Die Module müssen BROOF entsprechen.+]" in text
-    assert "[~Tabelle~]" in text
-    assert "Sie gelten weiter" not in text and "Die Anforderungen gelten" not in text
-    assert "Not read for marks: 1 table passage(s) (p.5)" in text
+    assert f"> Die Anforderungen gelten für Gebäude[+{HALF_SENTENCE}+]." in text
+    assert "> [+3.13 Photovoltaikanlagen auf Dächern+]\n> [+Die Module müssen BROOF entsprechen.+]" in text
+    assert "> Baustoffe müssen der [~Tabelle~] entsprechen." in text
+    assert "Sie gelten weiter" not in text and "0 Vorbemerkungen" not in text
+    assert "Not read for marks: 1 passage(s) (p.5); their colours could not be read" in text
+    assert '"changes":true' not in text
+
+
+STANDS = (
+    "7.8.4 Für die Bestuhlung in Versammlungsstätten gilt:\n"
+    "a) In Versammlungsräumen dürfen in einer Sitzplatzreihe, welche von zwei Seiten zugänglich ist,\n"
+    "höchstens 30 Sitzplätze angeordnet werden.\n"
+    "b) In Stadien und bei Bereichen im Freien dürfen in einer Sitzplatzreihe, welche von zwei Seiten\n"
+    "zugänglich ist, höchstens 40 Sitzplätze angeordnet werden.\n"
+    "d) In Versammlungsräumen darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen 40 cm\n"
+    "nicht unterschreiten. In Stadien und bei Bereichen im Freien darf die lichte Durchgangsbreite"
+)
+
+
+async def test_a_short_blue_run_in_body_text_shows_on_its_line_and_is_not_figure_lettering(chunks):
+    runs = (
+        ("Versammlungsstätten", "editorial"),
+        ("bei Bereichen", "content"),
+        ("In Versammlungsräumen darf die", "editorial"),
+    )
+    chunks[:] = [_chunk("p784", "7.8.4", 20, STANDS, _marks(STANDS, *runs))]
+    text = await _read(document=CHANGES, changes=True)
+    assert "> b) In Stadien und [+bei Bereichen+] im Freien dürfen in einer Sitzplatzreihe" in text
+    assert "> 7.8.4 Für die Bestuhlung in [~Versammlungsstätten~] gilt:" in text
+    assert "(no text)" not in text and "figure lettering" not in text
+    assert "> […]" in text and "höchstens 30 Sitzplätze" not in text
+
+
+async def test_a_passage_changed_only_in_its_number_or_punctuation_is_one_line_not_a_quote(chunks):
+    renumbered, stop = "7.1.8 Garagen sind zu lüften.", "7.1.9 Stellplätze sind zu kennzeichnen."
+    chunks[:] = [
+        _chunk("p718", "7.1.8", 15, renumbered, _marks(renumbered, ("7.1.8", "editorial"))),
+        _chunk("p719", "7.1.9", 15, stop, [{"start": len(stop) - 1, "end": len(stop), "kind": "editorial"}]),
+    ]
+    text = await _read(document=CHANGES, changes=True)
+    assert (
+        text == "Changed in number or punctuation only, not quoted: 7.1.8 p.15 (renumbered), 7.1.9 p.15 (punctuation)."
+    )
 
 
 async def test_the_changes_of_one_clause_take_its_sub_clauses_and_leave_the_rest(chunks):
@@ -140,3 +178,15 @@ def test_a_quote_matches_its_passage_with_or_without_the_marks():
     marked = f"Die Anforderungen gelten für Gebäude[+{HALF_SENTENCE}+]."
     plain = f"Die Anforderungen gelten für Gebäude{HALF_SENTENCE}."
     assert normalize_for_quote_match(marked) == normalize_for_quote_match(plain)
+
+
+async def test_a_passage_whose_marks_print_no_text_is_not_listed(chunks):
+    blank, kept = "7.8.4 Für die Bestuhlung gilt:", "7.8.5 Stühle sind zu verbinden."
+    gap = blank.index(" gilt")
+    chunks[:] = [
+        _chunk("p784", "7.8.4", 20, blank, [{"start": gap, "end": gap + 1, "kind": "content"}]),
+        _chunk("p785", "7.8.5", 20, kept, _marks(kept, ("verbinden", "content"))),
+    ]
+    text = await _read(document=CHANGES, changes=True)
+    assert "7.8.5, p.20" in text and "[+verbinden+]" in text
+    assert "7.8.4" not in text and "[+ +]" not in text

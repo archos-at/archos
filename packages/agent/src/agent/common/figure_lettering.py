@@ -4,6 +4,8 @@ import re
 from collections.abc import Iterator
 from collections.abc import Sequence
 
+from agent.common.change_marks import without_markers
+
 MAX_LABEL_CHARS = 75
 MIN_STATEMENT_WORDS = 6
 MAX_LABEL_WORDS = 3
@@ -27,7 +29,7 @@ _WORD_RE = re.compile(r"[^\W\d_]{2,}")
 
 
 def without_lettering(text: str) -> tuple[str, bool]:
-    lines = [line.strip() for line in text.splitlines()]
+    lines = [without_markers(line).strip() for line in text.splitlines()]
     dropped = {at for run in _runs(lines) for at in _lettering(lines, run)}
     if not dropped:
         return text, False

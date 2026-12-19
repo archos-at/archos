@@ -335,7 +335,7 @@ question decides. Its word list reads every question of the set the way
 their kind says (`test_binding_rule_set.py`). The change documents print their
 changes in colour. The file service keeps those colours as `change_marks` on each
 passage, and a quote shows them as `[+…+]` (content) and `[~…~]` (editorial);
-a table's cells keep none, and deleted text is not in the list at all
+a table keeps them cell by cell, and deleted text is not in the list at all
 ([how](../../docs/technical-reference/document-ingestion.md#how-a-read-is-cut-into-passages)).
 A change answer leads with a line that says what the change list is
 (`edition_changes.changes_lead`): for a named Richtlinie its own change list

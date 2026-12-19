@@ -9,8 +9,9 @@ mod table;
 use leaf::{Flow, Leaf};
 use marks::Legend;
 pub use marks::{Changes, Kind, Mark};
-use reader::{Page, Tint};
+use reader::{Page, Tint, Tinted};
 use serde::{Serialize, Serializer};
+use std::collections::HashSet;
 use std::ops::Range;
 pub use table::Home;
 use table::Stretch;
@@ -272,6 +273,17 @@ impl Draft {
         Self { text: under.text, place, starts: under.starts, tints: Some(under.tints) }
     }
 
+    fn tinted(text: Tinted, place: Place) -> Self {
+        Self { text: text.text, place, starts: Vec::new(), tints: Some(text.tints) }
+    }
+
+    fn changes(&self, legend: Option<&Legend>, written: &Range<usize>, place: &Place) -> Option<Changes> {
+        let (legend, tints) = legend.zip(self.tints.as_deref()).filter(|(legend, _)| legend.reads(place.pages()))?;
+        let page_of = |at: usize| self.page_at(at).unwrap_or(place.pages().first);
+        let kept: Vec<Tint> = tints.iter().filter(|tint| page_of(tint.start) != legend.stated_on).copied().collect();
+        Some(legend.changes(self.text.get(written.clone())?, &reader::tints_within(&kept, written, 0)))
+    }
+
     fn flowed(flow: Flow, place: Place) -> Self {
         let whole = flow.whole();
         Self { text: whole.text, place, starts: Vec::new(), tints: Some(whole.tints) }
@@ -339,7 +351,7 @@ fn parted(drafts: Vec<Draft>, label: Label<'_>, legend: Option<&Legend>) -> Vec<
         for written in split::spans(&draft.text, room).into_iter().flat_map(|span| draft.within_page_bound(span)) {
             let Some(text) = draft.text.get(written.clone()) else { continue };
             let place = draft.pages_of(&written).map_or_else(|| draft.place.clone(), |pages| draft.place.spanning(pages));
-            let changes = legend.zip(draft.tints.as_deref()).map(|(legend, tints)| legend.changes(text, &marks::within(tints, &written, 0)));
+            let changes = draft.changes(legend, &written, &place);
             passages.push(Passage { text: text.to_owned(), page: place.pages().first, place, changes });
         }
     }
@@ -359,11 +371,14 @@ fn structured(leaves: &[&Leaf<'_>], source: Source, file_name: &str) -> Cut {
         Source::Law => by_clause().or_else(by_section),
         Source::Office => by_section().or_else(by_clause),
     };
-    found.unwrap_or_else(|| Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf)).collect(), stretches: Vec::new() })
+    found.unwrap_or_else(|| {
+        let margins = clause::repeated_margins(leaves);
+        Cut { drafts: leaves.iter().filter_map(|leaf| whole_page(leaf, &margins)).collect(), stretches: Vec::new() }
+    })
 }
 
-fn whole_page(leaf: &Leaf<'_>) -> Option<Draft> {
-    let text = table::page_text(leaf);
-    let filled = !text.trim().is_empty();
-    filled.then_some(Draft::new(text, Place::Page { page: leaf.number }))
+fn whole_page(leaf: &Leaf<'_>, margins: &HashSet<(u32, usize)>) -> Option<Draft> {
+    let text = table::page_text(leaf, margins);
+    let filled = !text.text.trim().is_empty();
+    filled.then_some(Draft::tinted(text, Place::Page { page: leaf.number }))
 }

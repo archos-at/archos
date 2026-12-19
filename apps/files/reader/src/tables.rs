@@ -1,8 +1,8 @@
-use crate::Table;
 use crate::cell;
 use crate::geometry::{Groups, Rect};
 use crate::pdf::{Edge, Glyph};
 use crate::text;
+use crate::{Table, Tint, Tinted};
 use std::collections::{BTreeMap, HashMap};
 
 const SNAP: f32 = 3.0;
@@ -67,12 +67,12 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
             flow.extend(held.into_iter().flatten());
             continue;
         }
-        let read: Vec<Vec<String>> = held.iter().map(|glyphs| cell::written(text::lines_of(text::fragments(glyphs.clone())))).collect();
+        let read: Vec<Vec<Tinted>> = held.iter().map(|glyphs| cell::written(text::lines_of(text::fragments(glyphs.clone())))).collect();
         if read.iter().any(|lines| lines.len() > MAX_CELL_LINES) {
             flow.extend(held.into_iter().flatten());
             continue;
         }
-        let mut rows: Vec<Vec<Option<Vec<String>>>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
+        let mut rows: Vec<Vec<Option<Vec<Tinted>>>> = vec![vec![None; grid.columns.len()]; grid.rows.len()];
         for (cell, lines) in grid.cells.iter().zip(read) {
             let row = grid.rows.iter().position(|top| *top == cell.y0);
             let column = grid.columns.iter().position(|edges| edges.contains(&cell.x0));
@@ -80,9 +80,20 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
                 *slot = Some(lines);
             }
         }
-        tables.push(Table { bounds: grid.bounds, rows: rows.into_iter().flat_map(cell::rows).collect() });
+        tables.push(table(grid.bounds, rows.into_iter().flat_map(cell::rows).collect()));
     }
     (tables, flow)
+}
+
+fn table(bounds: Rect, cells: Vec<Vec<Option<Tinted>>>) -> Table {
+    let painted = cells.iter().flatten().flatten().any(|cell| !cell.tints.is_empty());
+    let tints: Vec<Vec<Vec<Tint>>> = if painted {
+        cells.iter().map(|row| row.iter().map(|cell| cell.as_ref().map_or_else(Vec::new, |cell| cell.tints.clone())).collect()).collect()
+    } else {
+        Vec::new()
+    };
+    let rows = cells.into_iter().map(|row| row.into_iter().map(|cell| cell.map(|cell| cell.text)).collect()).collect();
+    Table { bounds, rows, tints }
 }
 
 fn merged(edges: &[Edge]) -> Vec<Edge> {

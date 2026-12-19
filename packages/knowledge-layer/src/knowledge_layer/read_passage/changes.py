@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
+from agent.common.change_marks import CHANGES_ONLY
 from agent.common.change_marks import EARLIER_EDITION
 from agent.common.change_marks import stored_against
 from agent.common.change_marks import stored_marks
@@ -18,7 +20,9 @@ from .ranges import _without_overlap
 
 _MAX_CHANGE_CHUNKS = 600
 
-_GAP = "\n[…]\n"
+_GAP = "[…]"
+_RENUMBERED = "renumbered"
+_PUNCTUATION = "punctuation"
 
 
 @dataclass(frozen=True)
@@ -27,6 +31,7 @@ class Changed:
     against: str | None
     unread: list[Any]
     failures: list[BaseException]
+    slight: list[tuple[Any, str]] = field(default_factory=list)
 
 
 async def changed(targets: list[PassageTarget], clause: str | None, query: str) -> Changed:
@@ -35,9 +40,11 @@ async def changed(targets: list[PassageTarget], clause: str | None, query: str) 
     read = [chunk for chunk in scope if stored_marks(chunk.metadata) is not None]
     marked = [chunk for chunk in fetched.chunks if stored_marks(chunk.metadata) is not None]
     against = stored_against(marked[0].metadata) if marked else None
-    runs = [only for chunk in _without_overlap(_range_order(read)) if (only := _runs_only(chunk)) is not None]
+    ordered = _without_overlap(_range_order(read))
+    slight = [(chunk, kind) for chunk in ordered if (kind := _slight(chunk))]
+    lines = [only for chunk in ordered if not _slight(chunk) and (only := _marked_lines(chunk)) is not None]
     unread = [chunk for chunk in scope if stored_marks(chunk.metadata) is None] if marked else []
-    return Changed(chunks=runs, against=against, unread=unread, failures=fetched.failures)
+    return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight)
 
 
 def _within(chunk: Any, clause: str | None) -> bool:
@@ -47,19 +54,59 @@ def _within(chunk: Any, clause: str | None) -> bool:
     return any(name == clause or name.startswith(f"{clause}.") for name in names)
 
 
-def _runs_only(chunk: Any) -> Any | None:
+def _runs(chunk: Any) -> list[str]:
     text = chunk.content or ""
-    content, marks = "", []
-    for mark in sorted(stored_marks(chunk.metadata) or (), key=lambda mark: mark.start):
-        run = text[mark.start : mark.end].strip()
-        if not run:
-            continue
-        content += _GAP if content else ""
-        marks.append({"start": len(content), "end": len(content) + len(run), "kind": mark.kind})
-        content += run
-    if not marks:
+    return [run for mark in stored_marks(chunk.metadata) or () if (run := text[mark.start : mark.end].strip())]
+
+
+def _slight(chunk: Any) -> str | None:
+    runs = _runs(chunk)
+    own = str(_clause_of(chunk) or "").strip()
+    numbers = [run for run in runs if own and run.rstrip(".") == own]
+    if not runs or any(run not in numbers and any(char.isalnum() for char in run) for run in runs):
         return None
-    return chunk.model_copy(update={"content": content, "metadata": {**chunk.metadata, "change_marks": marks}})
+    return _RENUMBERED if numbers else _PUNCTUATION
+
+
+def _line_spans(text: str) -> list[tuple[int, int]]:
+    spans, at = [], 0
+    for line in text.split("\n"):
+        spans.append((at, at + len(line)))
+        at += len(line) + 1
+    return spans
+
+
+def _marked_lines(chunk: Any) -> Any | None:
+    text = chunk.content or ""
+    marks = [mark for mark in stored_marks(chunk.metadata) or () if text[mark.start : mark.end].strip()]
+    kept = [(at, span) for at, span in enumerate(_line_spans(text)) if any(_meets(mark, span) for mark in marks)]
+    if not kept:
+        return None
+    content, moved, last = "", [], None
+    for at, (start, end) in kept:
+        gap = "" if last is None else ("\n" if at == last + 1 else f"\n{_GAP}\n")
+        content += gap
+        shift = len(content) - start
+        moved += [_moved(mark, start, end, shift) for mark in marks if _meets(mark, (start, end))]
+        content += text[start:end]
+        last = at
+    metadata = {**chunk.metadata, "change_marks": moved, CHANGES_ONLY: True}
+    return chunk.model_copy(update={"content": content, "metadata": metadata})
+
+
+def _meets(mark: Any, span: tuple[int, int]) -> bool:
+    return mark.start < span[1] and mark.end > span[0]
+
+
+def _moved(mark: Any, start: int, end: int, shift: int) -> dict[str, Any]:
+    return {"start": max(mark.start, start) + shift, "end": min(mark.end, end) + shift, "kind": mark.kind}
+
+
+def slight_line(slight: Sequence[tuple[Any, str]]) -> str:
+    if not slight:
+        return ""
+    listed = ", ".join(f"{_clause_of(chunk) or '-'} p.{chunk.page_number} ({kind})" for chunk, kind in slight)
+    return f"Changed in number or punctuation only, not quoted: {listed}."
 
 
 def unmarked_message(document: str, clause: str | None, against: str | None) -> str:
@@ -79,6 +126,6 @@ def changes_trailer(unread: Sequence[Any]) -> str:
     pages = sorted({chunk.page_number for chunk in unread if chunk.page_number})
     listed = ", ".join(f"p.{page}" for page in pages)
     return (
-        f"Not read for marks: {len(unread)} table passage(s) ({listed}); the colours in a table are not kept, "
-        "so read those tables and compare them with the edition before."
+        f"Not read for marks: {len(unread)} passage(s) ({listed}); their colours could not be read, as on a page "
+        "read from its picture, so compare them with the edition before."
     )
