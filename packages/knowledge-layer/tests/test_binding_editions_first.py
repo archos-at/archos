@@ -11,6 +11,7 @@ from knowledge_layer.search import parts_out_of_scope
 from knowledge_layer.search import rules_missing
 from knowledge_layer.search import site_editions
 
+from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
@@ -342,3 +343,33 @@ def test_a_work_without_a_number_is_named_by_its_title():
     _site(*VIENNA, terms)
     assert named_editions("Begriffsbestimmungen Ausgabe 2023 Aufenthaltsraum") == [TERMS]
     assert named_editions("Aufenthaltsraum 2023") == []
+
+
+def test_two_works_without_a_number_named_in_one_question_are_both_kept():
+    terms = EditionUse("work:terms", TERMS, "information", "none", title="Begriffsbestimmungen", edition_label="2023")
+    norms = EditionUse(
+        "work:norms", "edition:norms-2023", "information", "none", title="Zitierte Normen", edition_label="2023"
+    )
+    _site(*VIENNA, terms, norms)
+
+    assert named_editions("Begriffsbestimmungen und Zitierte Normen Ausgabe 2023") == ["edition:norms-2023", TERMS]
+
+
+def test_a_named_commentary_without_a_use_here_is_found_in_the_editions_in_reach_over_its_guideline():
+    rule = {"designation": "OIB-Richtlinie 2", "title": "Brandschutz"}
+    notes = {"designation": "OIB-Richtlinie 2 - Erläuterungen", "title": "Erläuternde Bemerkungen zu OIB-Richtlinie 2"}
+    uses = (
+        EditionUse("work:rl2", RULE_NEW, "binding", "territory", edition_label="Ausgabe Mai 2023", **rule),
+        EditionUse("work:rl2", RULE_OLD, "information", "territory", edition_label="Ausgabe April 2019", **rule),
+        EditionUse("work:rl2-notes", NOTES_NEW, "interpretation", "none", edition_label="Ausgabe Mai 2023", **notes),
+    )
+    held = (
+        EditionBindings(RULE_OLD, "Ausgabe April 2019", **rule),
+        EditionBindings(NOTES_OLD, "Ausgabe April 2019", interprets=RULE_OLD, **notes),
+    )
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=uses, editions=held))
+
+    assert named_editions(NAMED_QUESTION) == [NOTES_OLD]
+    assert named_editions("Erläuterungen zur OIB-RL 2 von 2019 Fluchtweg") == [NOTES_OLD]
+    assert named_editions("OIB-Richtlinie 2 Ausgabe April 2019 Fluchtweg") == [RULE_OLD]
+    assert [hit.name for hit in binding_editions_first(NAMED_RANKED, NAMED_QUESTION)][0] == "notes 5.1.1 of 2019"

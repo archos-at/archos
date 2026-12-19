@@ -79,7 +79,8 @@ def _tier(chunk, asked: frozenset[str], guides: bool, tables: bool) -> int:
         return _OTHER_TIER
     kinds = marked_kinds(chunk)
     editorial_only = kinds is not None and CONTENT not in kinds and not (tables and is_table(chunk))
-    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only)
+    unmarked_in_tables = tables and not kinds
+    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only or unmarked_in_tables)
 
 
 def changes_first(chunks, query: str) -> list:
@@ -93,16 +94,29 @@ def changes_first(chunks, query: str) -> list:
     for at, chunk in enumerate(chunks):
         first.setdefault((tiers[at], chunk.file_name or ""), at)
 
-    def place(at: int) -> tuple[int, int, bool, int, int]:
+    def place(at: int) -> tuple[int, int, int, int, int]:
         chunk, tier = chunks[at], tiers[at]
         if tier == _OTHER_TIER:
             return tier, at, False, 0, 0
         ordinal = (getattr(chunk, "metadata", None) or {}).get("chunk_ordinal")
         page = getattr(chunk, "page_number", None) or 0
-        later = tables and not is_table(chunk)
-        return tier, first[(tier, chunk.file_name or "")], later, page, ordinal if isinstance(ordinal, int) else 0
+        order = _table_order(chunk, tables)
+        return tier, first[(tier, chunk.file_name or "")], order, page, ordinal if isinstance(ordinal, int) else 0
 
     return [chunks[at] for at in sorted(range(len(chunks)), key=place)]
+
+
+def _table_order(chunk, tables: bool) -> int:
+    from agent.common.change_marks import CONTENT
+
+    if not tables:
+        return 0
+    kinds = marked_kinds(chunk)
+    if not kinds:
+        return 3
+    if not is_table(chunk):
+        return 2
+    return 0 if CONTENT in kinds else 1
 
 
 def is_table(chunk) -> bool:

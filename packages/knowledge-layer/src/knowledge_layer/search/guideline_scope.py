@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 
 
 def guideline_families(text: str | None) -> frozenset[str]:
@@ -9,42 +9,71 @@ def guideline_families(text: str | None) -> frozenset[str]:
     return frozenset(number.split(".")[0] for number in listed_guideline_numbers(text or ""))
 
 
-def _on_the_base_shelf(chunk) -> bool:
+def _shelf(chunk) -> str:
+    return str((getattr(chunk, "metadata", None) or {}).get("shelf") or "")
+
+
+def _a_knowledge_entry(chunk, classes: dict) -> bool:
+    from agent.knowledge.doc_class_vocabulary import DEFAULT_DOC_CLASS
+    from agent.knowledge.doc_class_vocabulary import canonical_doc_class
+
+    from .hit_metadata import hit_doc_class
+
+    return canonical_doc_class(hit_doc_class(chunk, classes)) not in (None, DEFAULT_DOC_CLASS)
+
+
+def _bears_on(chunk, title: str | None, asked: frozenset[str], classes: dict) -> bool:
+    from agent.knowledge.schema import ContentType
+
+    if _a_knowledge_entry(chunk, classes) or guideline_families(f"{title or ''} {chunk.file_name or ''}") & asked:
+        return True
+    named = guideline_families(getattr(chunk, "content", None))
+    drawing = str(getattr(chunk, "content_type", "") or "") == ContentType.DRAWING
+    return not drawing and bool(named) and named <= asked
+
+
+def _narrowed_by_the_caller(args) -> bool:
+    return bool(args is not None and (args.file_name or args.folder or args.title_contains))
+
+
+def other_guidelines(chunks, query: str, args=None) -> tuple[list, dict[str, tuple]]:
     from agent.common.source_kinds import Shelf
 
-    return str((getattr(chunk, "metadata", None) or {}).get("shelf") or "") == str(Shelf.BASE)
-
-
-def other_guidelines(chunks, query: str) -> tuple[list, frozenset[str]]:
     asked = guideline_families(query)
-    if not asked:
-        return list(chunks), frozenset()
+    if not asked or _narrowed_by_the_caller(args):
+        return list(chunks), {}
+    from .document_groups import document_key
     from .hit_metadata import hit_display_title
     from .hit_metadata import resolve_display_titles
+    from .hit_metadata import resolve_doc_classes
 
-    base = [chunk for chunk in chunks if _on_the_base_shelf(chunk)]
-    titles = resolve_display_titles(base) if base else {}
-    kept, left_out = [], set()
-    for chunk in chunks:
-        title = hit_display_title(chunk, titles) if _on_the_base_shelf(chunk) else None
+    shelves = (Shelf.BASE, Shelf.OFFICE_SHELF)
+    scoped = [chunk for chunk in chunks if _shelf(chunk) in shelves]
+    office = [chunk for chunk in scoped if _shelf(chunk) == Shelf.OFFICE_SHELF]
+    titles = resolve_display_titles(scoped) if scoped else {}
+    classes = resolve_doc_classes(office) if office else {}
+    kept, left_out = [], {}
+    for at, chunk in enumerate(chunks):
+        shelf = _shelf(chunk)
+        title = hit_display_title(chunk, titles) if shelf in shelves else None
         named = guideline_families(title)
-        if named and not named & asked:
-            left_out.add(title)
+        another = shelf == Shelf.BASE and bool(named) and not named & asked
+        if another or shelf == Shelf.OFFICE_SHELF and not _bears_on(chunk, title, asked, classes):
+            left_out[getattr(chunk, "chunk_id", None) or f"{chunk.file_name}#{at}"] = document_key(chunk)
         else:
             kept.append(chunk)
-    return kept, frozenset(left_out)
+    return kept, left_out
 
 
-NAMED_TITLES = 4
-
-
-def other_guidelines_notice(left_out: Iterable[str], query: str) -> str:
-    titles = sorted(left_out)
-    if not titles or not guideline_families(query):
+def other_guidelines_notice(left_out: Mapping[str, object], query: str) -> str:
+    if not left_out or not guideline_families(query):
         return ""
-    named = ", ".join(f'"{title}"' for title in titles[:NAMED_TITLES])
-    more = f" and {len(titles) - NAMED_TITLES} more" if len(titles) > NAMED_TITLES else ""
-    return f"Left out passages of {named}{more}: each names a guideline the question does not.\n\n"
+    passages, documents = len(left_out), len(set(left_out.values()))
+    return (
+        f"Left out {passages} passage{'s' * (passages != 1)} of {documents} document{'s' * (documents != 1)} "
+        "that name another guideline, or office files that name none of those asked. "
+        "To search them too, name their guideline in the question, or pass file_name or folder."
+    )
 
 
 def names_an_asked_guideline(text: str, query: str) -> bool:

@@ -9,6 +9,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from agent.common.edition_bindings import EditionBinding
+from agent.common.edition_bindings import EditionBindings
 from agent.common.knowledge_context import EditionUse
 from agent.common.knowledge_context import KnowledgeContext
 
@@ -186,7 +188,55 @@ def site_context(territory: str, on: date, building: dict[str, Any] | None = Non
         for key, role in sorted(edition_roles(territory, on).items())
         if verdicts.get(key, True) is not False
     )
-    return KnowledgeContext(gate="core", site_country=COUNTRY, retrieval_countries=frozenset({COUNTRY}), uses=uses)
+    return KnowledgeContext(
+        gate="core",
+        site_country=COUNTRY,
+        retrieval_countries=frozenset({COUNTRY}),
+        uses=uses,
+        editions=editions_held(on),
+    )
+
+
+def _bindings_on(on: date) -> dict[str, list[EditionBinding]]:
+    works, held = _works(), {}
+    for record in _bundle()[1]["records"]:
+        if record["type"] != "relation" or record["relationType"] != "makes_binding":
+            continue
+        law = works[record["from"]["key"]]
+        if _in_force(record, on.isoformat()):
+            stated = [
+                EditionBinding(territory, f"work:{law['key']}", law["title"], since=record["validFrom"])
+                for territory in law["territoryIds"]
+            ]
+            held.setdefault(record["to"]["key"], []).extend(stated)
+    return held
+
+
+def editions_held(on: date) -> tuple[EditionBindings, ...]:
+    records = _bundle()[1]["records"]
+    editions, works, interpreted = _editions(), _works(), _works_interpreted()
+    bound = {
+        editions[record["to"]["key"]]["workKey"]
+        for record in records
+        if record["type"] == "relation" and record["relationType"] == "makes_binding"
+    }
+    bindings = _bindings_on(on)
+    held = []
+    for key, edition in sorted(editions.items()):
+        work, target = works[edition["workKey"]], interpreted.get(edition["workKey"])
+        interprets = _current_edition(target, edition["issuedOn"]) if target in bound else None
+        if edition["workKey"] in bound or interprets:
+            held.append(
+                EditionBindings(
+                    _edition_id(key),
+                    edition.get("label") or key,
+                    tuple(bindings.get(key, ())),
+                    designation=work.get("designation"),
+                    title=work.get("title") or "",
+                    interprets=_edition_id(interprets) if interprets else None,
+                )
+            )
+    return tuple(held)
 
 
 def release_mark(text: LawText) -> dict[str, Any]:

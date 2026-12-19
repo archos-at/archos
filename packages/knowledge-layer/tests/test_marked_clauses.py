@@ -54,6 +54,18 @@ class TestTheChangeListSaysWhatIsNew:
         assert found.new == ("3.5.12", "3.13")
         assert dict(found.within_new) == {"3.5.12": 0, "3.13": 2}
 
+    def test_new_clauses_are_named_in_clause_order_not_in_the_order_read(self):
+        read = [
+            marked_chunk(CHANGES, number, 9, f"[+{number} Neu.+]")
+            for number in ("3.8.1", "3.9.8", "3.9.9", "3.9.7", "3.11")
+        ]
+        read.insert(0, marked_chunk(CHANGES, "3.10", 9, "3.10 Text [~geändert~]"))
+
+        found = marked_clauses(read, "doc-2", "Änderungen zu OIB-Richtlinie 2.1")
+
+        assert found.new == ("3.8.1", "3.9.7", "3.9.8", "3.9.9", "3.11")
+        assert found.editorial == ("3.10",)
+
     def test_a_clause_with_a_content_mark_in_its_text_is_changed_and_one_with_only_editorial_marks_apart(self):
         found = marked_clauses(_change_list(), "doc-2", "Änderungen zu OIB-Richtlinie 2")
 

@@ -91,4 +91,26 @@ async def test_a_change_question_naming_a_guideline_leaves_out_the_others_and_sa
     out = await _search(QUESTION)
 
     assert RL_6 not in out
-    assert 'Left out passages of "OIB-Richtlinie 6, Ausgabe September 2025": each names a guideline' in out
+    assert out.rstrip().endswith(
+        "Left out 1 passage of 1 document that name another guideline, or office files that name none of those "
+        "asked. To search them too, name their guideline in the question, or pass file_name or folder."
+    )
+
+
+async def test_a_degraded_search_the_guideline_scope_left_empty_still_says_what_it_left_out():
+    from knowledge_layer.search.ranked_search import RankedSearch
+
+    from agent.knowledge.schema import RetrievalResult
+
+    search = SimpleNamespace(
+        query=QUESTION,
+        guidelines_left_out={RL_6: ("file", BASE, RL_6)},
+        folder_task=None,
+        outcome=SimpleNamespace(record_chunks=lambda _chunks: None, failed=False),
+        _notice=lambda _merged, _branch: "",
+    )
+    merged = RetrievalResult(chunks=[], query=QUESTION, backend="qdrant", success=True, error_message="org_x: mismatch")
+
+    out = await RankedSearch._rendered(search, merged, None, None, None, "")
+
+    assert out.endswith("To search them too, name their guideline in the question, or pass file_name or folder.")
