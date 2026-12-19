@@ -1,0 +1,17 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A question like "Fluchtweglänge Gebäudeklasse 4" now finds the rule
+    itself, OIB-Richtlinie 2 Punkt 5.1.1, and not only the Erläuterungen
+    about it. When the search finds notes on a rule, it also fetches the
+    rule they explain, and the first sub-Punkt of a Punkt comes right after
+    the best-ranked sub-Punkt that qualifies it.
+  - >
+    A heading with no text under it, such as "10 Zusätzliche Anforderungen
+    an Ladestationen", or a note that only names its Punkt, no longer takes
+    one of the passages shown with text. It moves to the end of the list.
+  - >
+    The list of table captions after the last Punkt of a guideline is no
+    longer shown as the text of that Punkt. It moves to the end of the list.

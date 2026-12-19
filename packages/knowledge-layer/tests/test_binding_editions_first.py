@@ -8,6 +8,7 @@ from knowledge_layer.search import binding_editions_first
 from knowledge_layer.search import each_part_kept
 from knowledge_layer.search import named_editions
 from knowledge_layer.search import parts_out_of_scope
+from knowledge_layer.search import rules_missing
 from knowledge_layer.search import site_editions
 
 from agent.common.knowledge_context import EditionUse
@@ -228,6 +229,43 @@ def test_the_binding_rule_comes_just_before_its_own_note_and_a_scoped_out_part_s
 
 def test_a_question_asking_for_the_notes_keeps_them_first():
     assert _with_notes("Was sagen die Erläuterungen zur Fluchtweglänge?")[:2] == ["note on 5.1.1", "rule 5.1.5"]
+
+
+def test_the_opening_clause_of_a_section_follows_the_first_clause_that_qualifies_it():
+    _site(*SCOPED_SITE[:2], RULE_NOTES)
+    ranked = [
+        _at("rule 5.1.4", RULE_OLD, "5.1.4"),
+        _at("rule 3.2", RULE_OLD, "3.2"),
+        _at("rule 5.1.1", RULE_OLD, "5.1.1"),
+    ]
+    assert [hit.name for hit in binding_editions_first(ranked, "Fluchtweglänge")] == [
+        "rule 5.1.4",
+        "rule 5.1.1",
+        "rule 3.2",
+    ]
+
+
+def test_a_note_brings_the_binding_rule_it_explains_and_the_opening_of_its_section():
+    _site(*SCOPED_SITE[:2], RULE_NOTES, HIGH_NOTES)
+    pool = [
+        _at("note on 5.1.4", NOTES_OLD, "5.1.4"),
+        _at("note on 5.1.5", NOTES_OLD, "5.1.5"),
+        _at("rule 5.1.5", RULE_OLD, "5.1.5"),
+        _at("note on the high building", "edition:rl2-3-notes-2019", "4.1.1"),
+    ]
+    assert rules_missing(pool, "Fluchtweglänge Gebäudeklasse 4") == {RULE_OLD: ["5.1.1", "5.1.4"]}
+    assert rules_missing(pool, "Was sagen die Erläuterungen zur Fluchtweglänge?") == {}
+
+
+def test_a_single_clause_brings_no_opening_and_a_pool_with_its_rules_fetches_nothing():
+    _site(*SCOPED_SITE[:2], RULE_NOTES)
+    alone = [_at("note on 5.1.4", NOTES_OLD, "5.1.4"), _at("rule 5.1.4", RULE_OLD, "5.1.4")]
+    assert rules_missing(alone, "Fluchtweglänge") == {}
+
+
+def test_a_note_on_a_whole_section_fetches_no_rule():
+    _site(*SCOPED_SITE[:2], RULE_NOTES)
+    assert rules_missing([_at("note on section 9", NOTES_OLD, "9")], "Geländer Kinder hochklettern") == {}
 
 
 def test_notes_on_a_part_the_question_names_keep_their_place():

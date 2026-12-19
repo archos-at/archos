@@ -293,8 +293,34 @@ editions' `scopeTerms` (quoted from the Erläuterungen zu OIB-RL 4, 2023: "Bei
 Hochhäusern …"), measured 2026-12-18 with the change questions in the run, it is
 at rank 1 and 2, special part hit@3 is 0.70 and MRR 0.590, and every other row
 keeps its hit@3 and hit@6. "Fluchtweglänge
-Gebäudeklasse 4" does not bring OIB-RL 2 Punkt 5.1.1 into the pool here at all,
-before or after.
+Gebäudeklasse 4" did not bring OIB-RL 2 Punkt 5.1.1 into the pool at all.
+
+Measured on 2026-12-19 with the scopes and the change questions, `top_k` 16,
+before and after the pool got the binding sub-clause each note in it explains
+and the opening sub-clause of a Punkt two of whose sub-clauses are there
+(`search/note_rules.py`), and a heading or a list of table captions with no
+text went behind every passage with text:
+
+| questions | n | returned | hit@3 | hit@6 | MRR |
+|---|---|---|---|---|---|
+| rule | 62 | 0.97 → 1.00 | 0.82 → 0.97 | 0.97 → 1.00 | 0.670 → 0.718 |
+| special part | 10 | 0.80 → 0.90 | 0.70 → 0.70 | 0.70 → 0.80 | 0.590 → 0.625 |
+| definition | 8 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.938 → 0.938 |
+| notes | 10 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.800 → 0.800 |
+| reason | 6 | 1.00 → 1.00 | 0.83 → 0.67 | 1.00 → 1.00 | 0.431 → 0.333 |
+| other edition | 2 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 1.000 → 1.000 |
+| project | 16 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 0.938 → 0.938 |
+| change | 26 | 1.00 → 1.00 | 1.00 → 1.00 | 1.00 → 1.00 | 1.000 → 1.000 |
+
+"Fluchtweglänge Gebäudeklasse 4" went from absent to rank 3 at both sites,
+behind 5.1.4 and with 5.1.1 to 5.1.5 in the top 8. The other escape-route
+questions moved from rank 3 to 6 to rank 2. What it costs: an opening or a
+fetched rule stands between the first hit and the next answer, so "lichte
+Breite Wohnungseingangstür", two "why" questions and "Fluchtweglänge Hochhaus"
+(2023) lose one or two ranks, and "Fluchtweglänge" asked for a building whose
+escape level puts it under OIB-RL 2.3 (2019) drops from rank 16 out of the hits. Without the scopes, as on a deployment where they
+are not published, the question still finds OIB-RL 2.3 4.1.x first, with 5.1.1
+at rank 9 instead of absent.
 
 With the change questions below in the same run (2026-12-18), every one of these
 rows keeps its rank, the three rule questions about "Änderungen an bestehenden
