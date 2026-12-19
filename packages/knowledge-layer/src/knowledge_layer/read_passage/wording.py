@@ -46,6 +46,17 @@ _SAME_CLAUSE = 0.5
 _KEPT_SENTENCE = 0.7
 _REARRANGED = 0.9
 _SENTENCE_WORDS = 5
+_SENTENCE_STARTERS = frozenset(
+    (
+        "Die Der Das Den Dem Des Ein Eine Einen Einem Einer Eines Es Er Sie Wir Man Ist Sind War Waren"
+        " Wird Werden Wurde Wurden Hat Haben Muss Müssen Darf Dürfen Kann Können Soll Sollen"
+        " Gilt Gelten Galt Galten Bleibt Bleiben Tritt Treten Und Oder Aber Doch Jedoch Sowie"
+        " Bei Beim Im In Am An Auf Aus Außer Mit Nach Von Vom Vor Über Unter Durch Für Gegen Ohne Um Bis"
+        " Seit Ab Zum Zur Wenn Falls Sofern Soweit Weil Da Dass Damit Dabei Dafür Dazu Davon Deshalb"
+        " Deswegen Daher Außerdem Zusätzlich Weiters Ferner Diese Dieser Dieses Diesem Diesen Jede Jeder"
+        " Jedes Jeden Keine Kein Keinen Alle Allen Nur Auch Dann Dort Hier Nun So"
+    ).split()
+)
 _SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
@@ -394,7 +405,7 @@ def _removed(words: Sequence[str], kept: Sequence[str]) -> list[Span]:
 
 def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str]]:
     found, at = [], 0
-    for cut in [*_SENTENCE.finditer(text), None]:
+    for cut in [*_boundaries(text), None]:
         end = cut.start() if cut else len(text)
         segment = text[at:end]
         sentence = segment.strip()
@@ -403,6 +414,22 @@ def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str
             found.append(((first, first + len(sentence)), sentence))
         at = cut.end() if cut else end
     return found
+
+
+def _boundaries(text: str) -> list[re.Match[str]]:
+    return [cut for cut in _SENTENCE.finditer(text) if _is_boundary(text, cut)]
+
+
+def _is_boundary(text: str, cut: re.Match[str]) -> bool:
+    if cut.start() == 0 or text[cut.start() - 1] != ".":
+        return True
+    left = text[: cut.start()]
+    if re.search(r"\b(?:Punkt|Punkten|Abs\.?|Ziffer|lit\.?|§)\s*\d+(?:\.\d+)*\.?$", left):
+        return True
+    if re.search(r"(?<!\d)\d{1,2}\.$", left) is None:
+        return True
+    right = re.match(r"[A-Za-zÄÖÜäöüß]+", text[cut.end() :])
+    return bool(right and right.group(0) in _SENTENCE_STARTERS)
 
 
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
@@ -420,7 +447,7 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new)]
+    now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new, 1)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
     runs = _word_runs(now)
     found = []

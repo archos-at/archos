@@ -582,6 +582,48 @@ def test_passive_threshold_verb_is_the_same_bound():
     )
 
 
+def test_dates_and_decimal_ordinals_stay_inside_their_sentence():
+    [found] = differences(
+        "3.1 Am 1. Jänner 2021 gilt die Regel.",
+        "3.1 Am 2. Jänner 2021 gilt die Regel.",
+    )
+    assert "1" in found.said and "2" in found.said and "Jänner 2021" in found.said
+
+    [found] = differences(
+        "3.1 Die Türen sind in der 1. Spalte der Tabelle anzuwenden.",
+        "3.1 Die Türen sind in der 1. Spalte der Tabelle nicht anzuwenden.",
+    )
+    assert "nicht anzuwenden" in found.said and "Spalte der Tabelle" in found.said
+
+
+def test_eintausend_and_eintausendste_are_numbers():
+    [found] = differences(
+        "3.1 Es sind eintausend Stellplätze herzustellen.",
+        "3.1 Es sind zweitausend Stellplätze herzustellen.",
+    )
+    assert "eintausend" in found.said and "zweitausend" in found.said
+
+    [found] = differences(
+        "3.1 Es ist die eintausendste Spalte anzuwenden.",
+        "3.1 Es ist die zweitausendste Spalte anzuwenden.",
+    )
+    assert "eintausendste" in found.said and "zweitausendste" in found.said
+
+
+def test_a_sentence_split_into_a_short_trailing_sentence_is_no_change():
+    assert (
+        differences(
+            "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen und nicht 50 blockieren.",
+            "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen. Und nicht 50 blockieren.",
+        )
+        == []
+    )
+
+
+def test_ordinary_words_with_roman_letters_are_no_numbers():
+    assert differences("3.1 Das Klima ist mild.", "3.1 Das Klima ist milde.") == []
+
+
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
     old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
     new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."

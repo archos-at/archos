@@ -90,11 +90,14 @@ _CARDINAL_UNIT = (
     r"|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
 )
 _CARDINAL_PREFIX = r"ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun"
+_CARDINAL_TEENS = r"zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn"
 _CARDINAL_TENS = r"zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
 _CARDINAL_BETWEEN = rf"(?:{_CARDINAL_PREFIX})und(?:{_CARDINAL_TENS})"
 _CARDINAL_REST = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN})"
 _CARDINAL_HUNDRED = rf"(?:(?:{_CARDINAL_PREFIX})?hundert(?:{_CARDINAL_REST})?)"
-_CARDINAL_THOUSAND_PREFIX = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED})"
+_CARDINAL_THOUSAND_PREFIX = (
+    rf"(?:{_CARDINAL_PREFIX}|{_CARDINAL_TEENS}|{_CARDINAL_TENS}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED})"
+)
 _CARDINAL_THOUSAND = rf"(?:(?:{_CARDINAL_THOUSAND_PREFIX})?tausend(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
 _ORDINAL = (
     r"erst|zweit|dritt|viert|fünft|sechst|siebt|acht|neunt|zehnt|elft|zwölft|dreizehnt|vierzehnt"
@@ -110,7 +113,9 @@ _ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL_SMALL}|{_ORDINAL_HUNDRED}|{_ORDINAL_THOU
 _ORDINAL_WORD = re.compile(rf"^(?P<stem>{_ORDINAL_WORD_PATTERN}){_ORDINAL_SUFFIX}$")
 _NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|{_ORDINAL_WORD_PATTERN}{_ORDINAL_SUFFIX})$")
 _ROMAN = re.compile(r"^[IVXLCDM]+$", re.IGNORECASE)
-_ROMAN_NOT = frozenset({"im", "mix", "cd", "dvd", "ci", "dm"})
+_ROMAN_NOT = frozenset({"im", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"})
+_ROMAN_STRICT = re.compile(r"^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
+_ROMAN_LOWER = frozenset({"i", "v"})
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
 
@@ -276,11 +281,21 @@ def _noun_count(word: str, nouns: Sequence[str]) -> int:
     return sum(1 for other in nouns if _same_stem(word, other))
 
 
+def _is_roman(word: str) -> bool:
+    if not _ROMAN.match(word) or word.casefold() in _ROMAN_NOT:
+        return False
+    if word.isupper():
+        return True
+    if len(word) == 1:
+        return word.casefold() in _ROMAN_LOWER
+    return bool(_ROMAN_STRICT.match(word.upper()))
+
+
 def _number_key(word: str) -> str:
     folded = word.casefold()
     if _NUMBER.search(folded):
         return folded
-    if _ROMAN.match(word) and folded not in _ROMAN_NOT:
+    if _is_roman(word):
         return f"roman:{word.upper()}"
     ordinal = _ORDINAL_WORD.match(folded)
     if ordinal:
