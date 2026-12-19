@@ -238,6 +238,16 @@ def test_inflection_and_pronouns_and_split_words_are_no_change():
     )
 
 
+def test_a_negated_threshold_verb_is_the_same_rule_as_a_bound():
+    same = "Im Freien darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen"
+    pair = _said(
+        f"{same} mindestens 35 cm betragen.",
+        f"{same} 35 cm nicht unterschreiten.",
+    )
+
+    assert pair == []
+
+
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
     old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
     new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."

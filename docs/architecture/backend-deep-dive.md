@@ -1102,8 +1102,9 @@ before it in the new wording. A sentence that stays but names a noun the other e
 lacks, or whose modal verb or negation changed („müssen nicht“ → „dürfen nicht“), is quoted in both
 editions from its first to its last difference (`read_passage/rewording.py`), so every change of
 that sentence shows and nothing is called a swap; an inflection („Wand“ → „Wände“, „müssen“ →
-„muss“), a determiner („Diese“ → „Solche“), a word broken at a line end or by a space and an
-apostrophe variant are no change. A sentence that now stands in a sub-clause or a table cell is not
+„muss“), a determiner („Diese“ → „Solche“), a bound reworded as a negated threshold verb
+(„mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“), a word broken at a line end or by a
+space and an apostrophe variant are no change. A sentence that now stands in a sub-clause or a table cell is not
 gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
 short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
 `read_passage/table_changes.py`, `read_passage/cell_changes.py`). Each table of a clause is read on its

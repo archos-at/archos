@@ -397,21 +397,24 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [(sentence, _words(sentence)) for _span, sentence in _sentences(new)]
+    now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
-        best = max(now, key=lambda other: _share(words, other[1]), default=None)
+        best = max(now, key=lambda other: _share(words, other[2]), default=None)
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
-        if overlaps or best is None or _share(words, best[1]) < _KEPT_SENTENCE:
+        if overlaps or best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
-        pair = reworded(sentence, best[0], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+        pair = reworded(sentence, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
         if pair:
-            found.append(Difference(f"{quoted(pair[0], _LEAD_CHARS)} → {quoted(pair[1], _LEAD_CHARS)}", ()))
+            said, now_said, changed = pair
+            offset = best[0][0]
+            spans = tuple((offset + low, offset + high) for low, high in changed)
+            found.append(Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans))
             continue
-        cuts = [cut for cut in _cuts(words, best[1]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
-        found += [_drop(sentence, best[0], cut) for cut in cuts if not _carried(words, cut, beneath)]
+        cuts = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        found += [_drop(sentence, best[1], cut) for cut in cuts if not _carried(words, cut, beneath)]
     return found
 
 
