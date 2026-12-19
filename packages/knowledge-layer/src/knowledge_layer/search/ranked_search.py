@@ -32,6 +32,8 @@ from .guideline_scope import other_guidelines
 from .guideline_scope import other_guidelines_notice
 from .note_rules import with_rules_of_notes
 from .page_furniture import page_furniture
+from .passage_pieces import in_reading_order
+from .special_uses import special_uses_last
 from .table_parts import whole_tables
 
 logger = logging.getLogger(__name__)
@@ -166,10 +168,11 @@ class RankedSearch:
         pool = list(merged.chunks)
         reranked = changes_first(binding_editions_first(reranked, self.query, self.top_k), self.query)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
-        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
-        merged, groups_trailer = self._answer_budget(merged, pool)
+        ordered = special_uses_last(hollow_last(drawings_after_text(reranked), furniture), self.query)
+        merged, groups_trailer = self._answer_budget(merged.model_copy(update={"chunks": ordered}), pool)
         merged = self._relevance_floor(merged)
-        merged = merged.model_copy(update={"chunks": await whole_tables(self.engine.retriever, merged.chunks)})
+        tables = await whole_tables(self.engine.retriever, merged.chunks, self.query)
+        merged = merged.model_copy(update={"chunks": in_reading_order(tables)})
         coverage = await search_results.coverage_gap(
             self.query, merged, verdict, self.engine.config, widened=self.requery_fired
         )

@@ -55,3 +55,23 @@ def test_a_caption_keeps_its_second_line_and_lettering_between_captions_goes() -
         _body(PROSE, first, "GK 5 mit Steildach", second, "GK 5 mit Attika/Flachdach", third),
         True,
     )
+
+
+def test_bare_letters_before_a_caption_are_lettering():
+    text = "Die Türschließfunktion bleibt im Brandfall erhalten.\nC,\nC, C,\nAbbildung 24: zu Punkt 5.1.3 – Treppenhaus"
+
+    kept, lettered = without_lettering(text)
+
+    assert lettered and "C," not in kept and kept.endswith("Abbildung 24: zu Punkt 5.1.3 – Treppenhaus")
+
+
+def test_every_line_between_two_captions_is_lettering():
+    text = (
+        "Abbildung 25: zu den Punkten 5.1.4 und 5.1.5 – gemeinsame Fluchtwege bei Wohnungen\n"
+        "gemeinsam 1. Fluchtweg mit Fluchtweg in der Wohnung\nund\n"
+        "Abbildung 26: zu den Punkten 5.1.4 und 5.1.5 – gemeinsame Fluchtwege bei Wohnungen"
+    )
+
+    kept, lettered = without_lettering(text)
+
+    assert lettered and kept.splitlines() == [text.splitlines()[0], text.splitlines()[-1]]

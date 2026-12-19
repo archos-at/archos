@@ -45,6 +45,7 @@ TRUNCATION_MARKER = "... [truncated]"
 LETTERING_NOTE = "(figure lettering left out: document-look shows the page)"
 LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
+PDF_PAGES_NOTE = "p. is the page of the PDF file, which passage-read takes; the page number printed on it may differ."
 REPEATED_STATUS_NOTE = "status as at [{at}]"
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
@@ -139,6 +140,12 @@ def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
         yield f"Text for {with_text}, the rest by place (excerpts sets how many). {QUOTE_NOTE}"
     else:
         yield QUOTE_NOTE
+    if any(hit.page is not None and _from_a_pdf(hit) for hit in hits):
+        yield PDF_PAGES_NOTE
+
+
+def _from_a_pdf(hit: GroundingHit) -> bool:
+    return (hit.source_format or "").lower() == "pdf" or (hit.file_name or "").lower().endswith(".pdf")
 
 
 def _states_binding(hit: GroundingHit) -> bool:
@@ -170,7 +177,10 @@ def _read_call(document: str | None, page: int | None) -> str | None:
 def _goes_on(hit: GroundingHit) -> list[str]:
     if not hit.body_truncated:
         return []
-    call = _read_call(hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name), hit.page)
+    document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
+    if hit.content_type == "table" and hit.clause and document:
+        return [f"(more rows; the whole table: {door_call(PASSAGE_READ, document=document, clause=hit.clause)})"]
+    call = _read_call(document, hit.page)
     return [f"(the passage goes on, all of it: {call})" if call else LAW_GOES_ON_NOTE]
 
 

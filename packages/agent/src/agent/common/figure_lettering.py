@@ -101,20 +101,23 @@ def _labels(lines: Sequence[str], run: range) -> Iterator[int]:
     stated = False
     for at in run:
         line = lines[at]
-        statement = not _debris(line) and (_words(line) >= MIN_STATEMENT_WORDS or line.endswith(","))
+        wrapped = line.endswith(",") and _words(line) > 1
+        statement = not _debris(line) and (_words(line) >= MIN_STATEMENT_WORDS or wrapped)
         stated = statement or (stated and line[:1].islower() and not _debris(line))
         if not stated:
             yield at
 
 
 def _lettering(lines: Sequence[str], run: range, after_caption: bool) -> list[int]:
+    captioned = run.stop < len(lines) and bool(_CAPTION_RE.match(lines[run.stop]))
+    if captioned and after_caption:
+        return list(run)
     labels = list(_labels(lines, run))
     if not labels:
         return []
     debris = sum(_debris(lines[at]) > 0 for at in labels)
     plain = sorted(_words(lines[at]) for at in labels)[len(labels) // 2] <= MAX_LABEL_WORDS
-    captioned = run.stop < len(lines) and bool(_CAPTION_RE.match(lines[run.stop]))
     if captioned:
-        enough = after_caption and len(labels) == len(run) or len(labels) >= MIN_CAPTIONED_LABELS
-        return labels if plain and enough else []
+        wordless = all(_words(lines[at]) == 0 for at in labels)
+        return labels if plain and (wordless or len(labels) >= MIN_CAPTIONED_LABELS) else []
     return labels if plain and len(labels) >= MIN_UNCAPTIONED_LABELS and debris >= MIN_DEBRIS_LINES else []
