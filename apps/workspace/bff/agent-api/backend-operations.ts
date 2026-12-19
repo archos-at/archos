@@ -16,6 +16,7 @@ import type { AgentDomain, ToolAnnotations } from './operation'
 import { type OperationResult, readResponseBody } from './dispatch'
 import { DEFAULT_EXCERPTS, MAX_EXCERPTS, excerptsOf, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
+import { knowledgeContextForQuestion } from '@/lib/base-knowledge/context/question-place'
 import { knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
@@ -36,6 +37,11 @@ export interface JsonSchemaObject {
 
 export type BackendAnnotations = Omit<ToolAnnotations, 'openWorldHint'> & { readonly openWorldHint: boolean }
 
+interface PlaceNamedIn {
+  readonly argument: string
+  readonly whole?: true
+}
+
 export interface BackendOperation {
   readonly name: string
   readonly domain: Extract<AgentDomain, 'knowledge' | 'bim' | 'documents'>
@@ -51,6 +57,7 @@ export interface BackendOperation {
   readonly carriesEditions?: true
   readonly doorArguments?: readonly string[]
   readonly readsKnowledgeContext?: true
+  readonly placeNamedIn?: PlaceNamedIn
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
@@ -77,6 +84,7 @@ interface Entry {
   readonly carriesEditions?: true
   readonly doorArguments?: Readonly<Record<string, unknown>>
   readonly readsKnowledgeContext?: true
+  readonly placeNamedIn?: PlaceNamedIn
   readonly answersWithSources?: true
   readonly answersWithRecords?: true
   readonly countsLooks?: true
@@ -110,6 +118,7 @@ const ENTRIES = [
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
       'A query that names only a guideline (`OIB 2`) returns every part of it with its ' +
       'scope and outline. ' +
+      'A query that names exactly one state, not in a comparison or a firm’s name, is searched where that state’s editions bind, whatever the project’s site. ' +
       'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
       `In a ranked search the first ${DEFAULT_EXCERPTS} carry their text and the rest are listed by clause and page; \`excerpts\` sets how many carry it. ` +
       'A `folder` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
@@ -118,7 +127,7 @@ const ENTRIES = [
       'citation or a file name; an empty result says how to retry.',
     reads: 'documents',
     shelfWord: true,
-    carriesEditions: true, readsKnowledgeContext: true,
+    carriesEditions: true, readsKnowledgeContext: true, placeNamedIn: { argument: 'query' },
     answersWithSources: true,
     answersWithRecords: true,
     doorArguments: {
@@ -158,9 +167,12 @@ const ENTRIES = [
       'corpus without a project; a project id, `office_shelf` or `personal` reads that shelf only.',
     reads: 'documents',
     shelfWord: true,
-    carriesEditions: true, readsKnowledgeContext: true,
+    carriesEditions: true, readsKnowledgeContext: true, placeNamedIn: { argument: 'place', whole: true },
     answersWithSources: true,
     answersWithRecords: true,
+    doorArguments: {
+      place: { type: 'string', maxLength: 80, description: 'The state a knowledge-search read its editions for, as its read call prints it.' },
+    },
   },
   {
     name: 'files-browse',
@@ -434,6 +446,7 @@ function build(entry: Entry): BackendOperation {
     ...(entry.carriesEditions ? { carriesEditions: true as const } : {}),
     ...(entry.doorArguments ? { doorArguments: Object.keys(entry.doorArguments) } : {}),
     ...(entry.readsKnowledgeContext ? { readsKnowledgeContext: true as const } : {}),
+    ...('placeNamedIn' in entry ? { placeNamedIn: entry.placeNamedIn } : {}),
     ...(entry.answersWithSources ? { answersWithSources: true as const } : {}),
     ...(entry.answersWithRecords ? { answersWithRecords: true as const } : {}),
     ...(entry.countsLooks ? { countsLooks: true as const } : {}),
@@ -551,7 +564,12 @@ export async function callBackendOperation(
         ? forwardedHeaders(turn.signed)
         : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
       if (!op.readsKnowledgeContext) return { envelope }
-      return { envelope, knowledgeContext: await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation') }
+      const question = op.placeNamedIn ? args[op.placeNamedIn.argument] : undefined
+      const knowledgeContext =
+        typeof question === 'string'
+          ? await knowledgeContextForQuestion(session.organizationId, projectId ?? null, question, op.placeNamedIn?.whole ?? false)
+          : await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
+      return { envelope, knowledgeContext }
     })
   } catch (error) {
     if (error instanceof TurnBudgetExhaustedError)

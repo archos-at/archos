@@ -1888,21 +1888,45 @@ knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search)
 With no Land in the question it lists every Land, one line each with its edition, the law, the day since and
 any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
 not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
-name, its short form ("Ktn.", "Vlbg.") or its adjective ("Kärntner", "steirisch"), and one the binding data holds no
+whole name, its short form ("Ktn.", "Wr.") or its adjective before a law ("Kärntner BTV", "Wiener Bauordnung"); one in a
+comparison ("anders als in Wien", with the Länder joined to it by "und"), a name inside another word or name ("Wiener
+Neustadt", "Südtirol", "Kärntner Straße") or right before a company form ("Burgenland Bau GmbH", nothing between)
+leaves the site's Land; "3. OG" and "KG Villach" are a storey and a cadastral district, no company form. The names and aliases are the
+source's `lookup.territory`, the other words `configs/places/place-words.json`, read the same way as the search
+(`law_lookup/territory_mentions.py`, the cases in `tests/fixtures/base-knowledge/territory_mentions.json`). One the
+binding data holds no
 record for on that day says so for that Land; the `jurisdiction` argument counts only when the question names no Land
 (`Address.territories`). Every binding line says "with deviations (…)"
 when a `deviates_from` record holds one, and each deviating provision that is a § of consolidated law comes with the
 `law-lookup` call that reads its wording as of the day asked, or else the last day of the law version that line names
 (`EditionBindings.law_until`, from the run's other periods); one that stands in an annex is named as one `law-lookup` does not read. `knowledge-search` asked the same question leads with the same table
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
-With `as_of` the same answer is read for that day, and with `as_of` or a question about what bound before it lists the
+With `as_of` the same answer is read for that day. Without it, a question about a procedure (filed, eingereicht,
+anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2025", "3.3.2025", "15.01.25", "Mitte
+2024", "Herbst 2024", "Mai 23", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
+(`law_lookup/procedure_day.py`). The day is the one nearest a procedure word in the same clause ("Bauansuchen vom …",
+"am … eingereicht", "seit … anhängig", "anhängig seit …"); a date nearer another event ("Bescheid vom …", "Kundmachung am
+…") is that event's; "vor dem X" is the day before X; "bis X" is X, said to be the latest day it can be; any other day
+after "seit" or "ab" is when a law took effect; a year or a month number alone ("2024", "3/2026") counts only after
+"aus", "vom", "im" and the like, so a law's year ("K-BTV 2024") and a gazette number ("LGBl. Nr. 3/2026") are no date; a two-digit year
+is the latest that has come; a date after "Ausgabe", "Fassung vom", a guideline ("OIB-RL 2 (April 2019)", "Richtlinie
+vom April 2019") or listed after one ("Ausgabe April 2019 oder Mai 2023") is an edition. A month, a season (Herbst:
+September to November, Winter: December to February), a year or "Mitte 2024" is a period, read on its first day; the
+answer leads with the period, and with a change of edition within it names both editions, the edition up to the
+change and the rule for pending procedures (`law_lookup/procedure_lines.py`). Every date not read as the day is named
+with why, impossible dates and dates without a year ("vom 1. März", "im Mai") included, and without a day the answer says it is today's. With `as_of`, a procedure day, a pending procedure or a transitional
+rule asked, or a question about what bound before it lists the
 Land's editions by period, first and last day each, then one line per change of edition on procedures pending at it
 (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started the new edition
 holds (`keep_earlier`, `take_new`, or `no_rule` when the amending act sets none), the provision that says so, and the
 `law-lookup` call that reads it as of the new edition's first day, when it is a § of consolidated law (the day
 procedures are counted on can come before the provision is in force: Tirol's § 46 Abs. 4 counts 2026-07-07 and
 holds from 2026-07-16). A change whose relation holds no `transition` says
-the binding data holds none; no generic search for transitional provisions is printed, as one finds nothing in an amending act.
+the binding data holds none and prints the `law-lookup` call that reads the final and transitional provisions in the
+law that made the new edition binding, by its title (`binding_table.TRANSITION_QUESTION`): today's text while that law
+is in force, as of the change once it is not. A question about deviations in a Land whose binding data records none
+prints, beside the binding, the call that reads the binding law for its deviations and provisos as of the day asked
+(`binding_table.unrecorded_deviations`), so the answer reads the law instead of stopping at the binding record.
 A Land the binding data holds no record for on that day is named as unrecorded, never as one where no edition
 binds, and a question about what bound before that finds one edition says no earlier one is recorded.
 Beside the table its passages are listed by place, without text, unless the call sets `excerpts`: the hits of such a

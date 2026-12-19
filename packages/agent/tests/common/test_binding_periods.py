@@ -51,7 +51,7 @@ def test_a_binding_on_the_day_keeps_its_run_and_an_earlier_period_of_it_takes_it
     assert on_day(renewed, "2026-12-19").bindings[0].address == "§ 3 idF 73/2026"
 
 
-def test_the_history_lists_each_edition_once_with_its_span_and_a_change_without_a_rule_says_so():
+def test_the_history_lists_each_edition_once_with_its_span_and_a_change_without_a_rule_reads_it_in_the_law():
     lines = history_lines((OLD, NEW), "West")
 
     assert lines == [
@@ -59,9 +59,16 @@ def test_the_history_lists_each_edition_once_with_its_span_and_a_change_without_
         "- Edition April 2019: from 2020-06-01 to 2026-07-15, by § 38 idF 102/2022",
         "- Edition May 2023: since 2026-07-16, by § 43",
         "Procedures pending at each change:",
-        "- 2026-07-16: the binding data holds no transitional provision for this change",
+        "- 2026-07-16: the binding data holds no transitional provision for this change; Building Ordinance "
+        'states it: call-operation {"name":"law-lookup","input":{"question":"Schlussbestimmungen, Inkrafttreten '
+        'und Übergangsbestimmungen für anhängige Verfahren","instrument":"Building Ordinance","jurisdiction":"West"}}',
     ]
-    assert not any("call-operation" in line for line in lines)
+
+
+def test_a_change_by_a_law_no_longer_in_force_reads_its_transitional_rule_as_of_the_change():
+    later = replace(NEW, bindings=(replace(NEW.bindings[0], until="2027-12-31"),))
+
+    assert history_lines((OLD, later), "West")[-1].endswith('"jurisdiction":"West","as_of":"2026-07-16"}}')
 
 
 def _started(rule: Transition) -> EditionBindings:

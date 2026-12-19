@@ -13,7 +13,11 @@ from agent.common.quoted_lines import one_line
 _BASES = {
     "project": "this project's site",
     "office": "the office's default place, no project site is stated",
+    "question": "named in the question",
 }
+
+
+NOT_BINDING_HERE = "not the edition that binds"
 
 
 def site_phrase(context: KnowledgeContext) -> str:
@@ -35,8 +39,8 @@ def edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -
         return _site_note(use, edition, context)
     if edition is None or not gate_policy(context.gate).settled:
         return _bindings_note(edition)
-    which = "interpretation" if _interpreted(edition) is not None else "edition that binds"
-    return f"{_bindings_note(edition)}; not the {which} {site_phrase(context)}"
+    which = "not the interpretation" if _interpreted(edition) is not None else NOT_BINDING_HERE
+    return f"{_bindings_note(edition)}; {which} {site_phrase(context)}"
 
 
 def _is_hit(item: EditionUse | EditionBindings, edition_id: str | None, corpus_name: str) -> bool:
@@ -89,6 +93,25 @@ def _elsewhere(use: EditionUse, edition: EditionBindings | None, context: Knowle
     elsewhere = [name for name in (edition.binding_in if edition else ()) if name not in context.site_places]
     also = "also " if use.role == "binding" else ""
     return f"; {also}binding in {_through(edition, elsewhere)}" if edition is not None and elsewhere else ""
+
+
+def mentioned_places_note() -> str | None:
+    context = get_turn_knowledge_context()
+    if context is None or not context.places_mentioned:
+        return None
+    named = ", ".join(context.places_mentioned)
+    which = "it" if len(context.places_mentioned) == 1 else "one of them"
+    return (
+        f"The query names {named} without asking about {which} alone as its place, so the place stays this call's; "
+        f"a query that asks `in {context.places_mentioned[0]}` alone searches there."
+    )
+
+
+def question_place() -> str | None:
+    context = get_turn_knowledge_context()
+    if context is None or context.site_basis != "question" or not context.site_places:
+        return None
+    return context.site_places[0]
 
 
 def no_edition_marked() -> bool:

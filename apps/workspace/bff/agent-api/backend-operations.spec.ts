@@ -23,10 +23,12 @@ import { DEFAULT_EXCERPTS } from './door-text'
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
 const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
+const knowledgeContextForQuestion = vi.hoisted(() => vi.fn())
 const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
+vi.mock('@/lib/base-knowledge/context/question-place', () => ({ knowledgeContextForQuestion }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,
@@ -75,6 +77,7 @@ beforeEach(() => {
     memoryReflectionEnabled: false,
   })
   knowledgeContextForTurn.mockResolvedValue(KNOWLEDGE_CONTEXT)
+  knowledgeContextForQuestion.mockResolvedValue(KNOWLEDGE_CONTEXT)
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
 
@@ -284,12 +287,14 @@ describe('callBackendOperation', () => {
   it('hands a search and a read the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
     const editions = [{ editionId: 'edition:code-4-2023', designation: 'Code 4', title: 'Escape', label: 'Edition May 2023', bindings: [], corpusFiles: ['code-4-2023.pdf'] }]
     knowledgeContextForTurn.mockResolvedValue({ editions })
+    knowledgeContextForQuestion.mockResolvedValue({ editions })
 
     await callBackendOperation('knowledge-search', { query: 'Fluchtweg', shelf: 'base' }, session, { kind: 'external' })
     await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, { kind: 'external', projectId: PROJECT })
 
     const [search, read] = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string))
-    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', null, undefined, null, 'operation')
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', null, 'Fluchtweg', false)
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
     expect(search.knowledge_editions).toEqual(editions)
     expect(read.knowledge_editions).toEqual(editions)
   })
@@ -525,11 +530,20 @@ describe('callBackendOperation', () => {
   it('reads the knowledge context only for an operation that needs it, a search among them so it can put the edition binding at the project first', async () => {
     await callBackendOperation('files-browse', { projectId: PROJECT }, session, { projectId: PROJECT, kind: 'external' })
     expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+    expect(knowledgeContextForQuestion).not.toHaveBeenCalled()
 
-    await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'x' }, session, { projectId: PROJECT, kind: 'external' })
-    expect(knowledgeContextForTurn).toHaveBeenCalledTimes(1)
+    await callBackendOperation('knowledge-search', { projectId: PROJECT, query: 'Steiermark: Tabelle 2b' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', PROJECT, 'Steiermark: Tabelle 2b', false)
     const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('reads a passage for the place its search named, so the read marks the same editions as binding as the search did', async () => {
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB-Richtlinie 2', place: 'Steiermark' }, session, { projectId: PROJECT, kind: 'external' })
+    expect(knowledgeContextForQuestion).toHaveBeenCalledWith('org_1', PROJECT, 'Steiermark', true)
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    expect(JSON.parse(init.body as string).arguments).toEqual({ document: 'OIB-Richtlinie 2' })
   })
 
   it('hands a read the project’s law, so a guideline named without its edition opens the one binding there', async () => {

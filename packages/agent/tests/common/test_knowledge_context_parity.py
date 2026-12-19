@@ -73,6 +73,7 @@ READ_KEYS: dict[str, str] = {
     "undetermined": "undetermined",
     "sources": "sources",
     "sourcesDropped": "sources_dropped",
+    "placesMentioned": "places_mentioned",
     "editions": "editions",
 }
 

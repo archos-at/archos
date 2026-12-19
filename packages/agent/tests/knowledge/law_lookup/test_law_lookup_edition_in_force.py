@@ -265,3 +265,91 @@ async def test_no_internal_id_is_printed(question):
 
     assert "edition:" not in output
     assert "work:" not in output
+
+
+async def test_a_filing_day_in_the_question_reads_the_edition_then_the_change_after_it_and_the_pending_rule():
+    output, portal = await _ask(
+        "An application filed in March 2026 in Southmark is still pending: which edition of Code 4, 2019 or 2023?",
+        editions=_DATED,
+        jurisdiction="Southmark",
+    )
+
+    assert "The procedure's day, read from the question (March 2026), is a period, 2026-03-01 to 2026-03-31" in output
+    assert "Within that period" not in output
+    assert "From 2026-03-01 to 2026-03-31, the edition in force in Southmark was Code 4, Edition April 2019" in output
+    assert "- Edition May 2023: since 2026-07-16, by § 43 BTO\n" in output
+    assert "- 2026-07-16: the binding data holds no transitional provision for this change; " in output
+    assert '"question":"Schlussbestimmungen, Inkrafttreten und Übergangsbestimmungen für anhängige Verfahren"' in output
+    assert portal.searches == []
+
+
+async def test_a_period_that_holds_a_change_of_edition_names_both_editions_and_asks_for_the_day():
+    output, _ = await _ask(
+        "An application filed in July 2026 in Southmark is still pending: which edition of Code 4?",
+        editions=_DATED,
+        jurisdiction="Southmark",
+    )
+
+    assert "is a period, 2026-07-01 to 2026-07-31, read on 2026-07-01." in output
+    assert (
+        "Within that period the edition changed in Southmark on 2026-07-16, to Edition May 2023: a procedure filed "
+        "before 2026-07-16 falls under the edition in force on 2026-07-01 below, one filed from 2026-07-16 on under "
+        "Edition May 2023."
+    ) in output
+    assert "Procedures pending at each change:" in output
+    assert "From 2026-07-01 to the change on 2026-07-16, the edition in force in Southmark was Code 4" in output
+    assert "On 2026-07-01 the edition in force" not in output
+
+
+async def test_a_date_of_another_event_is_named_as_not_read_and_the_answer_says_it_is_today_s():
+    output, _ = await _ask(
+        "An application in Southmark, decision of 1.12.2026: which edition of Code 4?", editions=_DATED
+    )
+
+    assert "The procedure's day, read" not in output
+    assert 'Not read as the procedure\'s day: "1.12.2026" (the day of the decision).' in output
+    assert "No date in the question is the procedure's day, so the editions below are today's." in output
+
+
+async def test_a_pending_procedure_without_a_day_lists_every_change_and_its_rule():
+    output, _ = await _ask("Which edition of Code 4 binds a pending application in Southmark?", editions=_DATED)
+
+    assert "The procedure's day" not in output
+    assert "Procedures pending at each change:" in output
+
+
+async def test_an_edition_named_by_its_month_is_no_procedure_day():
+    output, _ = await _ask(
+        "Does the Edition May 2023 of Code 4 bind a pending application in Southmark?", editions=_DATED
+    )
+
+    assert "The procedure's day" not in output
+
+
+async def test_deviations_asked_where_the_data_records_none_print_the_call_that_reads_the_law():
+    question = "Which edition of Code 4 binds in Southmark, with deviations?"
+    output, portal = await _ask(question, jurisdiction="Southmark")
+
+    assert (
+        f"The binding data records no deviation of {_ORDINANCE} from Code 4 in Southmark; whether it makes Code 4 "
+        'binding with deviations stands in its text: call-operation {"name":"law-lookup","input":{"question":'
+        f'"Abweichungen und Maßgaben zur Code 4","instrument":"{_ORDINANCE}","jurisdiction":"Southmark"}}}}'
+    ) in output
+    assert portal.searches == []
+
+
+async def test_deviations_asked_for_a_past_day_read_the_law_of_that_day_while_its_binding_still_holds():
+    question = "Which edition of Code 4 bound in Southmark, with deviations?"
+    output, _ = await _ask(question, jurisdiction="Southmark", as_of="2021-06-01")
+
+    assert (
+        f'"Abweichungen und Maßgaben zur Code 4","instrument":"{_ORDINANCE}","jurisdiction":"Southmark",'
+        '"as_of":"2021-06-01"}}'
+    ) in output
+
+
+async def test_recorded_deviations_print_no_unrecorded_line():
+    output, _ = await _ask("Which edition of Code 4 binds in Northmark, with deviations?", editions=_DEVIATING)
+
+    assert "The deviations' wording" in output
+    assert "records no deviation" not in output

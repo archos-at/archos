@@ -8,6 +8,7 @@ from agent_testing.passages import passages
 
 from agent.common.door_calls import door_call
 from agent.common.edition_bindings import EditionBindings
+from agent.common.edition_notes import edition_note
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceProject
@@ -21,6 +22,7 @@ from agent.common.passage_excerpts import TEXT_BUDGET_CHARS
 from agent.common.passage_excerpts import printing_excerpts
 from agent.common.passage_print import LAW_GOES_ON_NOTE
 from agent.common.passage_print import LETTERING_NOTE
+from agent.common.passage_print import OTHER_EDITION_NOTE
 from agent.common.passage_print import PDF_PAGES_NOTE
 from agent.common.passage_print import UNKNOWN_PLACE_NOTE
 from agent.common.passage_print import UNMARKED_EDITION_NOTE
@@ -351,6 +353,53 @@ class TestThePlaceOfTheQuestion:
         use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
         bound(KnowledgeContext(gate="full", site_places=("Wien",), uses=(use,)))
         assert UNKNOWN_PLACE_NOTE not in _text(_hit(status_note=self.NOTE))
+
+    def test_a_land_named_in_the_question_is_the_place_and_another_edition_is_marked_as_lacking(self, bound):
+        editions = (
+            EditionBindings(edition_id="rl-2-2019", label="Ausgabe April 2019", corpus_files=("rl-2-2019.pdf",)),
+            EditionBindings(edition_id="rl-2-2023", label="Ausgabe Mai 2023", corpus_files=("rl-2-2023.pdf",)),
+        )
+        use = EditionUse(
+            work_id="rl-2", edition_id="rl-2-2019", role="binding", via="territory", edition_label="Ausgabe April 2019"
+        )
+        bound(
+            KnowledgeContext(
+                gate="full", site_places=("Steiermark",), site_basis="question", uses=(use,), editions=editions
+            )
+        )
+        binding = _hit(3, status_note=edition_note("rl-2-2019", None, base=True), document_id="doc-2019")
+        other = _hit(4, status_note=edition_note("rl-2-2023", None, base=True), document_id="doc-2023")
+        text = _text(other, binding)
+        assert text.startswith(f"Found.\nPlace: Steiermark, named in the question.\n{OTHER_EDITION_NOTE}\n")
+        assert "not the edition that binds in Steiermark" in text
+
+    def test_a_read_of_a_passage_found_for_a_named_land_reads_for_that_land(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(KnowledgeContext(gate="full", site_places=("Steiermark",), site_basis="question", uses=(use,)))
+        hit = _hit(status_note=edition_note("e2", None, base=True), document_id="doc-2", body_truncated=True)
+        assert '{"document":"doc-2","page":3,"place":"Steiermark"}' in _text(hit)
+
+    def test_a_read_at_the_project_s_own_place_names_no_place(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(KnowledgeContext(gate="full", site_places=("Wien",), site_basis="project", uses=(use,)))
+        hit = _hit(status_note=edition_note("e2", None, base=True), document_id="doc-2", body_truncated=True)
+        assert '{"document":"doc-2","page":3}' in _text(hit)
+
+    def test_a_land_mentioned_without_asking_keeps_the_place_and_is_named(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(
+            KnowledgeContext(
+                gate="full", site_places=("Wien",), site_basis="project", uses=(use,), places_mentioned=("Kärnten",)
+            )
+        )
+        text = _text(_hit(status_note=edition_note("e2", None, base=True), document_id="doc-2"))
+        assert "The query names Kärnten without asking about it alone as its place" in text
+        assert '"place"' not in text
+
+    def test_no_edition_of_another_place_prints_no_lacking_note(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(KnowledgeContext(gate="full", site_places=("Wien",), site_basis="project", uses=(use,)))
+        assert OTHER_EDITION_NOTE not in _text(_hit(status_note=edition_note("e2", None, base=True)))
 
 
 def _long(name: str) -> str:

@@ -103,6 +103,14 @@ def test_reads_the_sources_a_lookup_may_read_and_drops_one_not_of_their_shape():
     assert parse_knowledge_context(WIRE).sources == ()
 
 
+def test_reads_the_lands_a_query_mentioned_without_asking_about_them():
+    assert parse_knowledge_context({**WIRE, "placesMentioned": ["Kärnten", "Tirol"]}).places_mentioned == (
+        "Kärnten",
+        "Tirol",
+    )
+    assert parse_knowledge_context(WIRE).places_mentioned == ()
+
+
 def test_a_source_the_turn_could_not_carry_is_named_in_the_trace():
     context = parse_knowledge_context({**WIRE, "sourcesDropped": ["xa-huge-portal"]})
 

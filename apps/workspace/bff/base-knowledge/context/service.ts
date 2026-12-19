@@ -257,3 +257,9 @@ export async function knowledgeContextForTurn(
     }
   })
 }
+
+export async function knowledgeContextAtPlace(organizationId: string, projectId: string | null, territoryId: string): Promise<KnowledgeContext> {
+  const read = await readContextInputs(organizationId, projectId)
+  const inputs = { ...read, sites: [{ territoryId, certainty: 'verified' as const, basis: 'question' as const }], procedures: [] }
+  return getCached(contextCacheKey(organizationId, projectId, contextDigest(inputs)), CONTEXT_TTL_MS, () => resolveFor(organizationId, inputs, untimed))
+}

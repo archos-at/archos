@@ -1,0 +1,90 @@
+{
+  "adjectives": {
+    "wr": "Wien",
+    "wiener": "Wien",
+    "niederösterreichisch": "Niederösterreich",
+    "oberösterreichisch": "Oberösterreich",
+    "steirisch": "Steiermark",
+    "steiermärkisch": "Steiermark",
+    "kärntner": "Kärnten",
+    "salzburger": "Salzburg",
+    "tiroler": "Tirol",
+    "vorarlberger": "Vorarlberg",
+    "burgenländisch": "Burgenland"
+  },
+  "adjective_endings": [
+    "",
+    "e",
+    "en",
+    "er",
+    "es",
+    "em"
+  ],
+  "adjective_nouns": [
+    "bauordnung",
+    "bautechnik",
+    "bauvorschrift",
+    "baugesetz",
+    "bauvo",
+    "bautv",
+    "baubehörde",
+    "btv",
+    "bo",
+    "verordnung",
+    "gesetz",
+    "recht",
+    "landesregierung",
+    "landesverwaltungsgericht",
+    "lvwg",
+    "landesgesetz",
+    "lgbl",
+    "raumordnung",
+    "garagengesetz",
+    "magistrat"
+  ],
+  "adjective_joiners": [
+    "und",
+    "oder",
+    "sowie",
+    "der",
+    "die",
+    "das",
+    "dem",
+    "den"
+  ],
+  "list_words": [
+    "und",
+    "oder",
+    "sowie",
+    "bzw",
+    "in",
+    "im",
+    "für",
+    "der",
+    "die",
+    "das"
+  ],
+  "placing_words": [
+    "in",
+    "im",
+    "in der",
+    "für",
+    "für die",
+    "für das",
+    "für den",
+    "fuer"
+  ],
+  "comparing_words": [
+    "als",
+    "wie",
+    "statt",
+    "anders"
+  ],
+  "company_words": [
+    "gmbh",
+    "gesmbh",
+    "ag",
+    "e.u.",
+    "gmbh & co kg"
+  ]
+}

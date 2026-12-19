@@ -61,7 +61,8 @@
                     "enum": [
                       "project",
                       "office",
-                      "stated"
+                      "stated",
+                      "question"
                     ]
                   },
                   "places": {
@@ -914,6 +915,13 @@
               "corpusFiles"
             ],
             "additionalProperties": false
+          }
+        },
+        "placesMentioned": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       },

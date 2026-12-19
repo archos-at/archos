@@ -15,7 +15,7 @@ export { SITE_UNKNOWN_REASONS } from '../wire/vocab'
 
 export const SITE_CERTAINTY = ['verified', 'unverified'] as const
 
-export const SITE_BASES = ['project', 'office', 'stated'] as const
+export const SITE_BASES = ['project', 'office', 'stated', 'question'] as const
 
 export const USE_LABELS = ['uncurated_source', 'check_overdue', 'unchecked_since', 'depends_on_connecting_factor'] as const
 
@@ -167,6 +167,7 @@ export const knowledgeContextSchema = z
     sources: z.array(contextSourceSchema).max(MAX_CONTEXT_SOURCES).optional(),
     sourcesDropped: z.array(z.string().max(80)).max(MAX_CONTEXT_SOURCES).optional(),
     editions: z.array(contextEditionSchema).max(MAX_CONTEXT_EDITIONS).optional(),
+    placesMentioned: z.array(z.string()).max(MAX_SITE_PLACES).optional(),
   })
   .strict()
 
