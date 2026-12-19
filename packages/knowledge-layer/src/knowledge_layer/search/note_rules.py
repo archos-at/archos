@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
 
 from .binding_edition import CLAUSE_FIELD
+from .binding_edition import held_clauses
 from .binding_edition import rules_missing
 
 logger = logging.getLogger(__name__)
@@ -33,31 +35,57 @@ def _filters(search) -> dict | None:
 
 async def rules_of_notes(retriever, collection: str, filters: dict | None, chunks: list, query: str) -> list:
     fetch = getattr(retriever, "fetch", None)
-    missing = rules_missing(chunks, query)
-    if fetch is None or not missing:
+    held = held_clauses(chunks, query)
+    rules = rules_missing(chunks, query)
+    places = [
+        *((edition, clause, False) for edition, clauses in held.items() for clause in clauses),
+        *((edition, clause, True) for edition, clauses in rules.items() for clause in clauses),
+    ]
+    if fetch is None or not places:
         return []
+    pooled = Counter((_edition(chunk), _clause(chunk)) for chunk in chunks)
     found = await asyncio.gather(
-        *(_rule_passages(fetch, collection, filters, edition, clauses) for edition, clauses in missing.items())
+        *(
+            _passages_of(fetch, collection, filters, (edition, clause), pooled[edition, clause], any_table=rule)
+            for edition, clause, rule in places
+        )
     )
-    return [chunk for passages in found for chunk in passages]
+    known = {chunk.chunk_id for chunk in chunks}
+    fetched = {chunk.chunk_id: chunk for passages in found for chunk in passages if chunk.chunk_id not in known}
+    return list(fetched.values())
 
 
-async def _rule_passages(fetch, collection: str, filters: dict | None, edition: str, clauses: list[str]) -> list:
+async def _passages_of(fetch, collection: str, filters: dict | None, place, pooled: int, *, any_table: bool) -> list:
+    texts = await _fetched(fetch, collection, filters, place, {"$ne": "table"}, PASSAGES_PER_RULE + pooled)
+    if texts or not any_table:
+        return texts
+    return (await _fetched(fetch, collection, filters, place, {"$eq": "table"}, 1 + pooled))[pooled:][:1]
+
+
+async def _fetched(fetch, collection: str, filters: dict | None, place, kind: dict, limit: int) -> list:
     from agent.knowledge.base import READING_ORDER
     from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
-    within = [{KNOWLEDGE_EDITION_FIELD: {"$eq": edition}}, {CLAUSE_FIELD: {"$in": clauses}}]
+    edition, clause = place
+    within = [{KNOWLEDGE_EDITION_FIELD: {"$eq": edition}}, {CLAUSE_FIELD: {"$eq": clause}}, {"content_type": kind}]
     try:
         passages = await fetch(
             collection_name=collection,
             filters={"$and": [*([filters] if filters else []), *within]},
-            limit=PASSAGES_PER_RULE * len(clauses),
+            limit=limit,
             order_by=READING_ORDER,
         )
     except Exception:  # noqa: BLE001 - the ranked passages are still the answer
-        logger.warning("The rules %s of edition %s were not fetched", clauses, edition, exc_info=True)
+        logger.warning("The rule %s of edition %s was not fetched", clause, edition, exc_info=True)
         return []
-    first: dict[str, object] = {}
-    for chunk in passages or ():
-        first.setdefault(str((chunk.metadata or {}).get(CLAUSE_FIELD)), chunk)
-    return list(first.values())
+    return list(passages or ())
+
+
+def _edition(chunk) -> str:
+    from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
+
+    return str((chunk.metadata or {}).get(KNOWLEDGE_EDITION_FIELD))
+
+
+def _clause(chunk) -> str:
+    return str((chunk.metadata or {}).get(CLAUSE_FIELD))

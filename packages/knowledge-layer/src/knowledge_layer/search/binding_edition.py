@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from dataclasses import field
 
+from .clause_numbers import named_clauses
+
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 SITE_ROLES = frozenset({"binding", "interpretation"})
 SCOPE_WORD_MIN = 5
@@ -11,6 +13,7 @@ CLAUSE_FIELD = "clause_id"
 RULES_OF_NOTES = 8
 SIBLINGS_FOR_OPENING = 2
 SUB_CLAUSE = re.compile(r"\d+(?:\.\d+)+")
+CLAUSES_WITH_PARTS = 24
 
 
 def _context_uses() -> tuple:
@@ -133,6 +136,13 @@ class _Site:
         parent, _, number = clause.rpartition(".")
         return (edition, f"{parent}.1") if number != "1" else None
 
+    def whole_place(self, chunk) -> tuple[str, str] | None:
+        edition, clause = _place(chunk)
+        use = self.by_edition.get(edition)
+        if use is None or use.role != "binding" or not clause or not SUB_CLAUSE.fullmatch(clause):
+            return None
+        return edition, clause
+
 
 def site_editions(query: str = "") -> list[str]:
     site = _Site(query)
@@ -188,8 +198,80 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     site = _Site(query)
     head = ranked[:reach]
     held = {_place(chunk)[0] for chunk in head}
-    later = [chunk for chunk in ranked[reach:] if _place(chunk)[0] not in held and site.out_of_place(_place(chunk)[0])]
-    return head + _best_of_each_part(later, site)
+    wanted = {place for chunk in head for place in (site.whole_place(chunk), site.rule_of(chunk)) if place}
+    texts = [chunk for chunk in ranked[reach:] if _place(chunk) in wanted and not is_table(chunk)]
+    rules = {site.rule_of(chunk) for chunk in head} - {None} - {_place(chunk) for chunk in [*head, *texts]}
+    tables = {id(chunk) for chunk in _stand_ins(ranked[reach:], rules)}
+    kept = [chunk for chunk in ranked[reach:] if any(chunk is each for each in texts) or id(chunk) in tables]
+    later = [
+        chunk
+        for chunk in ranked[reach:]
+        if _place(chunk) not in wanted and _place(chunk)[0] not in held and site.out_of_place(_place(chunk)[0])
+    ]
+    return head + kept + _best_of_each_part(later, site)
+
+
+def _stand_ins(chunks: list, rules: set) -> list:
+    return list(
+        {_place(chunk): chunk for chunk in reversed(chunks) if _place(chunk) in rules and is_table(chunk)}.values()
+    )
+
+
+def kept_together(capped: list, ordered: list, query: str) -> list:
+    from .chunk_noise import is_hollow_chunk
+
+    site = _Site(query)
+    left = [chunk for chunk in ordered if all(chunk is not each for each in capped) and not is_hollow_chunk(chunk)]
+    together: list = []
+    groups: dict[int, int] = {}
+    present = {_place(chunk) for chunk in capped}
+    for rank, chunk in enumerate(capped):
+        rule = site.rule_of(chunk)
+        rule, whole = rule if rule and not site.out_of_place(rule[0]) else None, site.whole_place(chunk)
+        joined = _joined([o for o in left if id(o) not in groups], rule, whole, present)
+        present |= {_place(each) for each in joined}
+        groups |= {id(each): rank for each in (chunk, *joined)} if joined else {}
+        together += [*(o for o in joined if _place(o) == rule), chunk, *(o for o in joined if _place(o) != rule)]
+    held = {id(chunk) for chunk in _best_of_each_part([c for c in capped if site.out_of_place(_place(c)[0])], site)}
+    return _within(_parts_together(together, site), _pairs_in_cap(capped, site, groups), held, len(capped))
+
+
+def _pairs_in_cap(capped: list, site: _Site, groups: dict[int, int]) -> dict[int, int]:
+    paired = dict(groups)
+    for rank, chunk in enumerate(capped):
+        rule = site.rule_of(chunk) if id(chunk) not in paired else None
+        found = [each for each in capped if rule and _place(each) == rule and id(each) not in paired]
+        paired |= {id(each): rank for each in (chunk, *found)} if found else {}
+    return paired
+
+
+def _joined(left: list, rule, whole, present: set) -> list:
+    texts = [chunk for chunk in left if _place(chunk) in (rule, whole) and not is_table(chunk)]
+    if rule is None or rule in present or any(_place(chunk) == rule for chunk in texts):
+        return texts
+    return [*_stand_ins(left, {rule}), *texts]
+
+
+def _within(chunks: list, groups: dict[int, int], held: set[int], size: int) -> list:
+    keep = {id(chunk) for chunk in chunks if id(chunk) in held}
+    for rank in dict.fromkeys(sorted(groups.values())):
+        members = {id(chunk) for chunk in chunks if groups.get(id(chunk)) == rank}
+        keep |= members if len(keep) + len(members) <= size else set()
+    dropped = {_place(chunk) for chunk in chunks if id(chunk) in groups and id(chunk) not in keep}
+    rest = [id(chunk) for chunk in chunks if id(chunk) not in keep | groups.keys() and _place(chunk) not in dropped]
+    keep |= set(rest[: max(0, size - len(keep))])
+    return [chunk for chunk in chunks if id(chunk) in keep]
+
+
+def held_clauses(chunks: list, query: str) -> dict[str, list[str]]:
+    site = _Site(query)
+    places = [
+        place for place in dict.fromkeys(map(site.whole_place, chunks)) if place and not site.out_of_place(place[0])
+    ]
+    held: dict[str, list[str]] = {}
+    for edition, clause in places[:CLAUSES_WITH_PARTS]:
+        held.setdefault(edition, []).append(clause)
+    return held
 
 
 def rules_missing(chunks: list, query: str) -> dict[str, list[str]]:
@@ -238,7 +320,27 @@ def _place(chunk) -> tuple[str | None, str | None]:
 
 def _leads_first(chunks: list, site: _Site) -> list:
     rules_first = _lifted(chunks, site.rule_of, ahead=True)
-    return _lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False)
+    return _parts_together(_lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False), site)
+
+
+def _parts_together(chunks: list, site: _Site) -> list:
+    parts: dict[object, list] = {}
+    for chunk in chunks:
+        place = site.whole_place(chunk)
+        parts.setdefault(place if place and (place not in parts or not is_table(chunk)) else id(chunk), []).append(
+            chunk
+        )
+    return [part for group in parts.values() for part in (sorted(group, key=_reading_order) if group[1:] else group)]
+
+
+def is_table(chunk) -> bool:
+    return (chunk.metadata or {}).get("content_type") == "table"
+
+
+def _reading_order(chunk) -> tuple:
+    from agent.knowledge.base import document_position
+
+    return document_position(chunk.metadata, chunk.chunk_id)
 
 
 def _lifted(chunks: list, lead, *, ahead: bool) -> list:
@@ -269,9 +371,24 @@ def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     kept = _best_of_each_part(behind, site)
     slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)
     rest = [chunk for chunk in behind if all(chunk is not each for each in kept)]
-    return _named_first(ahead[:slot] + kept + ahead[slot:] + rest, frozenset(named_editions(query)))
+    editions = frozenset(named_editions(query))
+    ordered = _named_first(ahead[:slot] + kept + ahead[slot:] + rest, editions)
+    return _named_clauses_first(ordered, named_clauses(query), editions or _guideline_asked(ordered, site))
 
 
 def _named_first(chunks: list, named: frozenset[str]) -> list:
     first = [chunk for chunk in chunks if _place(chunk)[0] in named]
     return first + [chunk for chunk in chunks if _place(chunk)[0] not in named]
+
+
+def _guideline_asked(chunks: list, site: _Site) -> frozenset[str]:
+    binding = [use for use in site.uses if use.role == "binding" and use.edition_id and not site.scoped_out(use)]
+    named = {use.work_id for use in binding if site.names_work(use)}
+    leading = next((place[0] for place in map(site.whole_place, chunks) if place), None)
+    works = named or {use.work_id for use in binding if use.edition_id == leading}
+    return frozenset(use.edition_id for use in binding if use.work_id in works)
+
+
+def _named_clauses_first(chunks: list, named: frozenset[str], editions: frozenset[str]) -> list:
+    first = [chunk for chunk in chunks if _place(chunk)[0] in editions and _place(chunk)[1] in named]
+    return first + [chunk for chunk in chunks if all(chunk is not each for each in first)]
