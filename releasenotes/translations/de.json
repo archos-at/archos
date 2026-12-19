@@ -1788,6 +1788,10 @@
     "de": "Eine Tabelle in einer Antwort behält ihre Spalten bei, während die Zeilen eintreffen, sodass die gerade gelesenen Zeilen nicht mehr springen, wenn weitere dazukommen."
   },
   {
+    "en": "A table of an OIB change list that spans several pages now shows its changes in the right cells when it is opened whole, and a marked change never runs over into the next cell or row.",
+    "de": "Eine Tabelle einer OIB-Änderungsliste, die sich über mehrere Seiten erstreckt, zeigt ihre Änderungen nun in den richtigen Zellen an, wenn sie vollständig geöffnet wird. Eine markierte Änderung läuft nie in die nächste Zelle oder Zeile über."
+  },
+  {
     "en": "A task Piloti starts in a conversation, and a connection message, now appear in that conversation even if you have opened another one in the meantime.",
     "de": "Ein Auftrag, den Piloti in einer Unterhaltung startet, und eine Verbindungsmeldung erscheinen jetzt in dieser Unterhaltung, auch wenn Sie inzwischen eine andere geöffnet haben."
   },
@@ -7182,6 +7186,10 @@
   {
     "en": "The list of applicable law in a project's setup names every law by its title or designation, never by an internal code, and no longer repeats a name like \"Verordnung (EU) Nr. 305/2011\" twice. Long names wrap instead of running out of the card.",
     "de": "Die Liste der anwendbaren Rechtsvorschriften in den Projekteinstellungen nennt jede Rechtsvorschrift mit ihrem Titel oder ihrer Bezeichnung, nie mit einem internen Code, und führt Namen wie „Verordnung (EU) Nr. 305/2011“ nicht mehr doppelt an. Lange Namen werden umgebrochen, statt über den Kartenrand hinauszulaufen."
+  },
+  {
+    "en": "The list of changes no longer names the drawings of a change list as pages whose colours were not read.",
+    "de": "Die Liste der Änderungen führt die Zeichnungen einer Änderungsliste nicht mehr als Seiten auf, deren Farben nicht ausgelesen wurden."
   },
   {
     "en": "The list of names a folder upload asks about shows every file with its whole path, wraps long names instead of cutting them, and „Kopieren“ copies all the paths at once.",
