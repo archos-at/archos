@@ -263,6 +263,57 @@ _NOW = date(2026, 12, 19)
             "Bauansuchen längstens 15.05.2026 eingereicht.",
             ProcedureDay("2026-05-15", f"längstens 15.05.2026, {LATEST}"),
         ),
+        (
+            "Bauansuchen spätestens am 15.05.2026 eingereicht.",
+            ProcedureDay("2026-05-15", f"spätestens am 15.05.2026, {LATEST}"),
+        ),
+        (
+            "Bauansuchen spätestens zum 15.05.2026 eingereicht.",
+            ProcedureDay("2026-05-15", f"spätestens zum 15.05.2026, {LATEST}"),
+        ),
+        (
+            "Bauansuchen spätestens am Mai 2026 eingereicht.",
+            ProcedureDay("2026-05-31", f"spätestens am Mai 2026, {LATEST}"),
+        ),
+        (
+            "Bauansuchen längstens am 15.05.2026 eingereicht.",
+            ProcedureDay("2026-05-15", f"längstens am 15.05.2026, {LATEST}"),
+        ),
+        (
+            "Bauansuchen höchstens am 15.05.2026 eingereicht.",
+            ProcedureDay("2026-05-15", f"höchstens am 15.05.2026, {LATEST}"),
+        ),
+        (
+            "Bauansuchen maximal am 15.05.2026 eingereicht.",
+            ProcedureDay("2026-05-15", f"maximal am 15.05.2026, {LATEST}"),
+        ),
+        (
+            "Antrag auf rechtzeitig beantragte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf nachträglich erteilte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf ursprünglich beantragte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf zuletzt beantragte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf rechtskräftig erteilte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf ordnungsgemäß erteilte Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Bauansuchen nach Pkt. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen nach § 1.2.34 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen nach Paragraph 1.2.34 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -293,6 +344,8 @@ def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
         "Für eingereichte Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
         "Für anhängige Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
         "Bei eingereichten Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
+        "Bauansuchen nach GZ 15.01.25 eingereicht.",
+        "Bauansuchen nach Zahl 15.01.25 eingereicht.",
     ],
 )
 def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_impossible_date(question):
@@ -516,6 +569,7 @@ def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, 
 
 def test_a_question_without_a_procedure_reads_no_day_and_names_no_date():
     assert read_procedure("Welche Ausgabe gilt im November 2024 in Kärnten?", _NOW) is None
+    assert read_procedure("Die Baubewilligung wurde beantragt.", _NOW) is None
 
 
 def test_a_construction_year_is_no_filing_date():
@@ -531,3 +585,5 @@ def test_a_pending_procedure_or_a_transitional_rule_asks_for_the_changes():
     assert not asks_pending("Welche Ausgabe gilt in Kärnten?")
     assert not asks_pending("Wurde eine Frage gestellt?")
     assert not asks_pending("Welche OIB-RL 2 gilt, wenn eine Sicherheit gestellt wurde?")
+    assert not asks_pending("Die Baubewilligung wurde beantragt.")
+    assert not asks_pending("Welche OIB-RL 2 gilt, wenn die Baubewilligung beantragt wurde?")

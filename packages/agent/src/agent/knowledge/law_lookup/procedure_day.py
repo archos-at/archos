@@ -140,15 +140,19 @@ _UNIT_AFTER = re.compile(
     r")"
 )
 _REFERENCE_BEFORE = re.compile(
-    r"\b(?:punkt|abschnitt|unterabschnitt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
-    r"aktenzahl|aktenzeichen|geschäftszahl|geschaeftszahl|breite|version|fassung|richtlinie|rl|gemäß|gemass|laut)"
-    r"(?:\s+von)?\b\.?[\s,:-]*$"
+    r"(?:"
+    r"\b(?:punkt|pkt|abschnitt|unterabschnitt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
+    r"paragraph|art|artikel|aktenzahl|aktenzeichen|geschäftszahl|geschaeftszahl|gz|zahl|breite|version|fassung|"
+    r"richtlinie|rl|gemäß|gemass|laut)\b\.?"
+    r"|§+(?:\s*§+)*"
+    r")(?:\s+von)?[\s,:-]*$"
 )
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
 _YEAR_BEFORE = re.compile(r"\b(?:aus|vom|von|am|im|in|jahre?|from|of|on|year|seit|since|ab|bis|until|by)\s*$")
+_APPLICATION_NOUN = r"\w*(?<!be)antr(?:a|ä)g\w*"
 _FILING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|\w*antr(?:a|ä)g\w*"
+    rf"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|{_APPLICATION_NOUN}"
     r"|baubewilligungsverfahren\w*|filed|submitted|lodged|pending|application\w*)"
 )
 _EVENT = re.compile(
@@ -157,9 +161,9 @@ _EVENT = re.compile(
     r"|genehmigt\w*|zugestellt\w*|decision\w*|decided|hearing\w*|published|completion|completed)"
 )
 _PENDING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*(?=\s+(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)\b)|"
-    r"gestellt\w*(?=\s+(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)\b)|anh(?:ä|ae)ngig\w*|"
-    r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
+    rf"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*(?=\s+(?:\w*ansuchen\w*|{_APPLICATION_NOUN})\b)|"
+    rf"gestellt\w*(?=\s+(?:\w*ansuchen\w*|{_APPLICATION_NOUN})\b)|anh(?:ä|ae)ngig\w*|"
+    rf"\w*ansuchen\w*|{_APPLICATION_NOUN}|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
 )
 _TRANSITION = re.compile(r"\b(?:(?:ü|ue)bergang\w*|transitional|transition)\b")
 _EDITION_BEFORE = re.compile(
@@ -171,21 +175,18 @@ _VALID_FROM_BEFORE = re.compile(
     r"\b(?:seit|ab|since|from|effective|wirksam|in\s+kraft(?:\s+(?:seit|ab))?)(?:\s+(?:dem|der|the))?\s*$"
 )
 _DEADLINE = r"(?:spätestens|spaetestens|längstens|laengstens|höchstens|hoechstens|maximal)"
+_DEADLINE_LEAD = rf"(?:(?:bis(?:\s+{_DEADLINE})?|{_DEADLINE})(?:\s+(?:am|zum))?)"
 _SHIFTS = (
     (re.compile(r"\b(?:vor(?:\s+dem)?|before)\s*$"), -1, "the day before"),
     (re.compile(r"\b(?:nach(?:\s+dem)?|after)\s*$"), 1, "the day after"),
-    (
-        re.compile(rf"\b(?:(?:bis(?:\s+(?:zum|am|{_DEADLINE}))?)|{_DEADLINE}|until|by|no\s+later\s+than)\s*$"),
-        0,
-        "",
-    ),
+    (re.compile(rf"\b(?:{_DEADLINE_LEAD}|until|by|no\s+later\s+than)\s*$"), 0, ""),
 )
 _EFFECT = re.compile(
     r"\b(?:gelt\w*|gilt|gelten|galt|gültig\w*|gueltig\w*|anwendbar\w*|anzuwend\w*|maßgeblich\w*|"
     r"massgeblich\w*|wirksam|in\s+kraft|effective|valid|applies|apply)\b"
 )
 _ADJECTIVAL_EFFECT = re.compile(r"^(?:geltend|gültig|gueltig)\w+$")
-_PROCEDURE_NOUN = r"(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)"
+_PROCEDURE_NOUN = rf"(?:\w*ansuchen\w*|{_APPLICATION_NOUN})"
 _PENDING_VERB = re.compile(
     r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|"
     rf"(?:beantragt|gestellt)\w*(?=\s+{_PROCEDURE_NOUN}\b)|anh(?:ä|ae)ngig\w*|"
@@ -195,14 +196,12 @@ _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|u
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
 _OBJECT_ACTION = r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung)"
 _OBJECT_WORD = rf"(?!(?:{_OBJECT_DET})\b)[a-zäöüß]+"
-_OBJECT_ADJECTIVE = r"(?!(?:der|die|das|den|dem|des|ein|eine|einer|eines|einem|einen)\b)[a-zäöüß]+(?:e|en|er|es|em)"
 _OBJECT_PHRASE = re.compile(
     rf"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
-    rf"(?:"
-    rf"\s+{_OBJECT_DET}(?:\s+{_OBJECT_ACTION})?(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*"
-    rf"|\s+{_OBJECT_ACTION}(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*"
-    rf"|\s+{_OBJECT_ADJECTIVE}"
-    rf")?\s*$"
+    rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_ACTION})?"
+    rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_WORD})*\s*$"
 )
 _OBJECT_BLOCKED = re.compile(
     r"\b(?:widerruf\w*|nichtigerklärung\w*|nichtigerklaerung\w*|nichtigkeitserklärung\w*|"
