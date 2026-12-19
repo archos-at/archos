@@ -1039,7 +1039,10 @@ caption with „(Teil n von m)" and the head rows. A read joins the parts of one
 into one passage when all of them are there: the running title once (the printer cuts it by
 `title_chars`, as for any table), the caption without the part, the head once, the rows,
 and the footnote rows (`| (1) Gilt nicht für … |  |  |`) as lines under the table
-(`read_passage/tables.py`). The door prints this text as the agent host answers it, so an
+(`read_passage/tables.py`). Each part's change marks move with its rows to where they land
+in the joined text, and each is cut at the cell walls and row ends it would cross, so a
+mark never runs over a `|` or into the next row; one part read without marks leaves the
+whole table without them. The door prints this text as the agent host answers it, so an
 outside client gets the same one table (`apps/agent-host/tests/test_internal_tools_tables.py`).
 A passage of a change list prints its marked text in its quote, `[+…+]` around a content change
 and `[~…~]` around an editorial one (`agent.common.change_marks`, put in where the grounding hit
@@ -1054,7 +1057,8 @@ only marks are its own heading number or punctuation is folded into one line (`7
 clause number is not a heading. A mark that covers no text is dropped, and a passage left with none is not
 listed. The answer prints no call to itself, and a short marked line is never taken for figure
 lettering (`figure_lettering.without_lettering` reads a line without its markers). A passage
-whose colours could not be read, licensed or not, is named as not read for marks, with why. A quote matches its
+whose colours could not be read, licensed or not, is named as not read for marks, with why; a
+drawing, image or chart never is, as it has no text to mark (`change_marks.PICTURED`). A quote matches its
 passage with or without the markers (`quote_matching.normalize_for_quote_match` drops them). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one

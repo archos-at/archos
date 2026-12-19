@@ -9,6 +9,7 @@ from typing import Any
 
 from agent.common.change_marks import CHANGES_ONLY
 from agent.common.change_marks import EARLIER_EDITION
+from agent.common.change_marks import PICTURED
 from agent.common.change_marks import stored_against
 from agent.common.change_marks import stored_marks
 from agent.common.quoted_lines import named
@@ -45,8 +46,12 @@ async def changed(targets: list[PassageTarget], clause: str | None, query: str) 
     ordered = _without_overlap(_range_order(read))
     slight = [(chunk, kind) for chunk in ordered if (kind := _slight(chunk))]
     lines = [only for chunk in ordered if not _slight(chunk) and (only := _marked_lines(chunk)) is not None]
-    unread = [chunk for chunk in scope if stored_marks(chunk.metadata) is None] if marked else []
+    unread = [chunk for chunk in scope if _unread(chunk)] if marked else []
     return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight)
+
+
+def _unread(chunk: Any) -> bool:
+    return stored_marks(chunk.metadata) is None and str(getattr(chunk, "content_type", "") or "") not in PICTURED
 
 
 def _within(chunk: Any, clause: str | None) -> bool:

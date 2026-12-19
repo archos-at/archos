@@ -5,8 +5,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from functools import partial
 from typing import Any
 
+from agent.common.change_marks import stored_marks
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 from knowledge_layer.chunk_positions import title_chars
@@ -32,13 +34,18 @@ _NUMBER_RE = re.compile(r"\d+[a-z]?")
 _MAX_TABLES_CHECKED = 40
 
 
+_Marks = list[tuple[int, int, str]]
+_Piece = tuple[str, _Marks]
+
+
 @dataclass
 class _Table:
-    caption: str = ""
-    header: list[str] = field(default_factory=list)
-    rows: list[str] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
+    caption: _Piece | None = None
+    header: list[_Piece] = field(default_factory=list)
+    rows: list[_Piece] = field(default_factory=list)
+    notes: list[_Piece] = field(default_factory=list)
     parts: list[tuple[int, int]] = field(default_factory=list)
+    unread: bool = False
 
     @property
     def whole(self) -> bool:
@@ -46,10 +53,19 @@ class _Table:
         return len(counts) == 1 and [part for part, _count in self.parts] == list(range(1, max(counts) + 1))
 
     @property
-    def content(self) -> str:
-        body = "\n".join([*self.header, *self.rows])
-        notes = "\n".join(self.notes)
-        return "\n\n".join(piece for piece in (self.caption, body, notes) if piece)
+    def marked(self) -> _Piece:
+        caption = [self.caption] if self.caption and self.caption[0] else []
+        blocks = [caption, [*self.header, *self.rows], self.notes]
+        return _laid([_laid(block, "\n") for block in blocks if block], "\n\n")
+
+
+def _laid(pieces: Sequence[_Piece], separator: str) -> _Piece:
+    text, marks = "", []
+    for at, (piece, inside) in enumerate(pieces):
+        text += separator if at else ""
+        marks += [(start + len(text), end + len(text), kind) for start, end, kind in inside]
+        text += piece
+    return text, marks
 
 
 def _is_table(chunk: Any) -> bool:
@@ -76,18 +92,51 @@ def _part_of(chunk: Any) -> tuple[int, int]:
     return (int(found.group(1)), int(found.group(2))) if found else (1, 1)
 
 
-def _read_part(table: _Table, content: str) -> None:
+def _part_marks(chunk: Any) -> _Marks | None:
+    marks = stored_marks(chunk.metadata)
+    cut = title_chars(chunk)
+    return None if marks is None else [(mark.start - cut, mark.end - cut, mark.kind) for mark in marks]
+
+
+def _cut(content: str, marks: _Marks, at: int, length: int) -> _Piece:
+    piece = content[at : at + length]
+    inside = [(max(start, at) - at, min(end, at + length) - at, kind) for start, end, kind in marks]
+    return piece, [(start, end, kind) for start, end, kind in inside if piece[start:end].strip()]
+
+
+def _in_cells(piece: _Piece) -> _Piece:
+    text, marks = piece
+    walls = [at for at, char in enumerate(text) if char == "|" and text[at - 1 : at] != "\\"]
+    edges = [-1, *walls, len(text)]
+    cells = list(zip(edges, edges[1:], strict=False))
+    kept = [(max(start, left + 1), min(end, right), kind) for start, end, kind in marks for left, right in cells]
+    return text, [_trimmed(text, start, end, kind) for start, end, kind in kept if text[start:end].strip()]
+
+
+def _trimmed(text: str, start: int, end: int, kind: str) -> tuple[int, int, str]:
+    run = text[start:end]
+    return start + len(run) - len(run.lstrip()), end - len(run) + len(run.rstrip()), kind
+
+
+def _read_part(table: _Table, content: str, marks: _Marks | None) -> None:
     lines = content.split("\n")
+    starts = list(itertools.accumulate((len(line) + 1 for line in lines), initial=0))
+    piece = partial(_cut, content, marks or [])
     start = next((index for index, line in enumerate(lines) if line.startswith("|")), len(lines))
     end = next((index for index in range(start, len(lines)) if not lines[index].startswith("|")), len(lines))
-    rows = lines[start:end]
-    table.caption = table.caption or _PART_RE.sub("", "\n".join(lines[:start]).strip())
-    head = 2 if len(rows) > 1 and _SEPARATOR_RE.match(rows[1].replace(" ", "")) else 1
+    above = "\n".join(lines[:start])
+    lead = len(above) - len(above.lstrip())
+    if not (table.caption and table.caption[0]):
+        table.caption = piece(lead, len(_PART_RE.sub("", above.strip())))
+    rows = [_in_cells(piece(starts[at], len(lines[at]))) for at in range(start, end)]
+    head = 2 if len(rows) > 1 and _SEPARATOR_RE.match(rows[1][0].replace(" ", "")) else 1
     table.header = table.header or rows[:head]
-    for line in rows[head:]:
-        note = _footnote(line)
-        (table.notes if note else table.rows).append(note or line)
-    table.notes += [line for line in lines[end:] if line.strip()]
+    for at, row in zip(range(start + head, end), rows[head:], strict=True):
+        note = _footnote(row[0])
+        noted = note and piece(starts[at] + lines[at].index(note), len(note))
+        (table.notes if noted else table.rows).append(noted or row)
+    table.notes += [piece(starts[at], len(lines[at])) for at in range(end, len(lines)) if lines[at].strip()]
+    table.unread = table.unread or marks is None
 
 
 def _joined(group: Sequence[Any]) -> Any:
@@ -95,7 +144,7 @@ def _joined(group: Sequence[Any]) -> Any:
     ordered = sorted(group, key=_part_of)
     for chunk in ordered:
         table.parts.append(_part_of(chunk))
-        _read_part(table, _split_title(chunk)[1])
+        _read_part(table, _split_title(chunk)[1], _part_marks(chunk))
     if not table.whole or not table.header:
         return None
     first = ordered[0]
@@ -104,7 +153,13 @@ def _joined(group: Sequence[Any]) -> Any:
     if numbers := [int(end) for end in ends if end.isdigit()]:
         metadata["page_end"] = str(max(numbers))
     title, _text = _split_title(first)
-    return first.model_copy(update={"content": title + table.content, "metadata": metadata})
+    text, marks = table.marked
+    metadata.pop("change_marks", None)
+    if not table.unread:
+        metadata["change_marks"] = [
+            {"start": start + len(title), "end": end + len(title), "kind": kind} for start, end, kind in marks
+        ]
+    return first.model_copy(update={"content": title + text, "metadata": metadata})
 
 
 def joined_tables(chunks: Sequence[Any]) -> list[Any]:

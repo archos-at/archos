@@ -12,6 +12,7 @@ _BRACKETS = {CONTENT: ("[+", "+]"), EDITORIAL: ("[~", "~]")}
 MARKERS_RE = re.compile(r"\[[+~]|[+~]\]")
 EARLIER_EDITION = "the edition before"
 CHANGES_ONLY = "changes_only"
+PICTURED = frozenset({"drawing", "image", "chart"})
 UNREAD_NOTE = (
     "(not read for marks: the colours of this passage could not be read, as on a page read from its picture; "
     "compare it with the edition before)"

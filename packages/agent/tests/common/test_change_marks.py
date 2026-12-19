@@ -107,3 +107,11 @@ def test_a_licensed_passage_not_read_for_marks_says_so_like_any_other():
     table = _hit(body="| GK 5 | REI 90 |", page=28, clause="Tabelle 2b", citation_key="t, p.28", licence=terms)
     printed = "\n".join(printed_passages([marked, table]))
     assert "(not read for marks: the colours of this passage could not be read" in printed
+
+
+def test_a_drawing_of_a_change_list_gets_no_note_that_its_colours_were_not_read():
+    marked = _hit(marked_against="Ausgabe April 2019")
+    drawing = _hit(body="[DRAWING from page 18] Linienzeichnung", page=18, clause=None, content_type="drawing")
+    printed = "\n".join(printed_passages([marked, drawing]))
+    assert printed.count('document doc-9 "Änderungen zu OIB-Richtlinie 2, Ausgabe Mai 2023"') == 1
+    assert "not read for marks" not in printed

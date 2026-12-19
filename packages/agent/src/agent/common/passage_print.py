@@ -8,6 +8,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 
 from agent.common.change_documents import change_list_note
+from agent.common.change_marks import PICTURED
 from agent.common.change_marks import UNREAD_NOTE
 from agent.common.change_marks import marks_note
 from agent.common.clause_labels import shown_clause
@@ -100,8 +101,9 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
 
 def _one_header(hits: Sequence[GroundingHit]) -> tuple[list[GroundingHit], frozenset[int]]:
     against = {hit.document_id: hit.marked_against for hit in hits if hit.document_id and hit.marked_against}
-    unread = frozenset(at for at, hit in enumerate(hits, 1) if not hit.marked_against and hit.document_id in against)
-    shared = [_marked_as(hit, against.get(hit.document_id)) if at in unread else hit for at, hit in enumerate(hits, 1)]
+    lacking = {at for at, hit in enumerate(hits, 1) if not hit.marked_against and hit.document_id in against}
+    unread = frozenset(at for at in lacking if hits[at - 1].content_type not in PICTURED)
+    shared = [_marked_as(hit, against.get(hit.document_id)) if at in lacking else hit for at, hit in enumerate(hits, 1)]
     return shared, unread
 
 
