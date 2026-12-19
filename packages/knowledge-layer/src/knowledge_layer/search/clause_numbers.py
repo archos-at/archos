@@ -5,12 +5,16 @@ import re
 NUMBER = re.compile(r"(?<!\d)(?<!\d\.)\d{1,2}(?:\.\d{1,2})+(?!\d|\.\d|,\d{1,2}(?!\.\d))")
 CLAUSE_WORD = re.compile(r"(?:punkte?|pkt\.?|abschnitte?|ziffer|kapitel|clause|section)\s*$", re.IGNORECASE)
 NOT_A_CLAUSE_BEFORE = re.compile(
-    r"(?:\brl|richtlinie|\boib|leitfaden|ausgabe|version|\bteil|\bam|\bvom|\bbis|\bab|\bseit|stand|\bzum|\bper)"
+    r"(?:\brl|richtlinie|\boib|leitfaden|ausgabe|version|\bteil|\bam|\bvom|\bbis|\bab|\bseit|stand|\bzum|\bper"
+    r"|stichtag|datum|termin|frist|gültig)"
     r"[\s.:-]*$",
     re.IGNORECASE,
 )
 UNIT_AFTER = re.compile(
-    r"\s*(?:m²|m³|m2|m3|mm|cm|dm|km|m|%|‰|kwh|kw|w|db|kg|kn|t|l|h|min|s|pa|°)(?![\w²³])", re.IGNORECASE
+    r"\s*(?:(?:m²|m³|m2|m3|mm|cm|dm|km|m|%|‰|kwh|kw|w|db|kg|kn|t|l|h|min|s|pa|°)(?![\w²³])"
+    r"|(?:quadrat|kubik|milli|zenti|dezi|kilo|lauf)?meter|meters|prozent|percent|grad"
+    r"|stunde|minute|sekunde|tonne|liter|kilo|dezibel|pascal|newton|watt)",
+    re.IGNORECASE,
 )
 LOOK_BACK = 20
 

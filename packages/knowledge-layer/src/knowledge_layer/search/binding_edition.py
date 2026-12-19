@@ -199,7 +199,10 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     head = ranked[:reach]
     held = {_place(chunk)[0] for chunk in head}
     wanted = {place for chunk in head for place in (site.whole_place(chunk), site.rule_of(chunk)) if place}
-    kept = [chunk for chunk in ranked[reach:] if _place(chunk) in wanted and not is_table(chunk)]
+    texts = [chunk for chunk in ranked[reach:] if _place(chunk) in wanted and not is_table(chunk)]
+    rules = {site.rule_of(chunk) for chunk in head} - {None} - {_place(chunk) for chunk in [*head, *texts]}
+    tables = {id(chunk) for chunk in _stand_ins(ranked[reach:], rules)}
+    kept = [chunk for chunk in ranked[reach:] if any(chunk is each for each in texts) or id(chunk) in tables]
     later = [
         chunk
         for chunk in ranked[reach:]
@@ -208,25 +211,56 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     return head + kept + _best_of_each_part(later, site)
 
 
+def _stand_ins(chunks: list, rules: set) -> list:
+    return list(
+        {_place(chunk): chunk for chunk in reversed(chunks) if _place(chunk) in rules and is_table(chunk)}.values()
+    )
+
+
 def kept_together(capped: list, ordered: list, query: str) -> list:
     from .chunk_noise import is_hollow_chunk
 
     site = _Site(query)
     left = [chunk for chunk in ordered if all(chunk is not each for each in capped) and not is_hollow_chunk(chunk)]
     together: list = []
-    pulled: set[int] = set()
-    for chunk in capped:
+    groups: dict[int, int] = {}
+    present = {_place(chunk) for chunk in capped}
+    for rank, chunk in enumerate(capped):
         rule = site.rule_of(chunk)
         rule, whole = rule if rule and not site.out_of_place(rule[0]) else None, site.whole_place(chunk)
-        joined = [o for o in left if _place(o) in (rule, whole) and not is_table(o) and id(o) not in pulled]
-        pulled |= {id(each) for each in (chunk, *joined)} if joined else set()
+        joined = _joined([o for o in left if id(o) not in groups], rule, whole, present)
+        present |= {_place(each) for each in joined}
+        groups |= {id(each): rank for each in (chunk, *joined)} if joined else {}
         together += [*(o for o in joined if _place(o) == rule), chunk, *(o for o in joined if _place(o) != rule)]
-    return _within(_parts_together(together, site), pulled, len(capped))
+    held = {id(chunk) for chunk in _best_of_each_part([c for c in capped if site.out_of_place(_place(c)[0])], site)}
+    return _within(_parts_together(together, site), _pairs_in_cap(capped, site, groups), held, len(capped))
 
 
-def _within(chunks: list, pulled: set[int], size: int) -> list:
-    spare = [id(chunk) for chunk in reversed(chunks) if id(chunk) not in pulled][: max(0, len(chunks) - size)]
-    return [chunk for chunk in chunks if id(chunk) not in spare][:size]
+def _pairs_in_cap(capped: list, site: _Site, groups: dict[int, int]) -> dict[int, int]:
+    paired = dict(groups)
+    for rank, chunk in enumerate(capped):
+        rule = site.rule_of(chunk) if id(chunk) not in paired else None
+        found = [each for each in capped if rule and _place(each) == rule and id(each) not in paired]
+        paired |= {id(each): rank for each in (chunk, *found)} if found else {}
+    return paired
+
+
+def _joined(left: list, rule, whole, present: set) -> list:
+    texts = [chunk for chunk in left if _place(chunk) in (rule, whole) and not is_table(chunk)]
+    if rule is None or rule in present or any(_place(chunk) == rule for chunk in texts):
+        return texts
+    return [*_stand_ins(left, {rule}), *texts]
+
+
+def _within(chunks: list, groups: dict[int, int], held: set[int], size: int) -> list:
+    keep = {id(chunk) for chunk in chunks if id(chunk) in held}
+    for rank in dict.fromkeys(sorted(groups.values())):
+        members = {id(chunk) for chunk in chunks if groups.get(id(chunk)) == rank}
+        keep |= members if len(keep) + len(members) <= size else set()
+    dropped = {_place(chunk) for chunk in chunks if id(chunk) in groups and id(chunk) not in keep}
+    rest = [id(chunk) for chunk in chunks if id(chunk) not in keep | groups.keys() and _place(chunk) not in dropped]
+    keep |= set(rest[: max(0, size - len(keep))])
+    return [chunk for chunk in chunks if id(chunk) in keep]
 
 
 def held_clauses(chunks: list, query: str) -> dict[str, list[str]]:

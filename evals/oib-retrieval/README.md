@@ -336,7 +336,7 @@ question, so what the change is for is counted apart, over the 131 questions
 that do not ask for the notes: a note in the hits with the text of its rule
 nowhere above it (a rule that is only a bare heading, such as RL 4 4.2, is
 not counted), 105 times in 64 questions before and 13 times in 8 after (top
-6: 7 in 2, then 6 in 1); without the scopes 83 in 48, then 17 in 9 (top 6: 7
+6: 7 in 2, then 6 in 1); without the scopes 83 in 48, then 15 in 7 (top 6: 7
 in 2, then 8 in 2). Without the scopes every row keeps its hit@3 and hit@6
 too, and the scopes alone take rule hit@3 from 0.74 to 0.97 and MRR from
 0.626 to 0.718, on develop and on this change alike.

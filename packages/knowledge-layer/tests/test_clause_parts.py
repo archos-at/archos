@@ -107,6 +107,8 @@ def test_a_clause_named_by_its_number_comes_first_unless_its_part_is_out_of_scop
         ("Raumhöhe 2.5 m, lichte Höhe 2.10 m, am 1.1.24, Leitfaden 2.3", set()),
         ("Pkt.3.1.5 und 3.1.5,3.1.6", {"3.1.5", "3.1.6"}),
         ("OIB-RL 2.3 Punkt 2.3", {"2.3"}),
+        ("Stichtag 1.1.24, Raumhöhe 2.5 Meter, Brüstung 1.10 Meter hoch", set()),
+        ("Punkt 1.1.24", {"1.1.24"}),
     ],
 )
 def test_a_clause_number_is_told_from_a_guideline_number_an_area_and_a_date(query, named):
@@ -132,6 +134,58 @@ def test_the_cap_brings_back_no_bare_heading_and_keeps_every_real_hit():
     heading = _at("3.1.1 heading", RULES, "3.1.1")
     heading.content_type, heading.content = "text", "Brandschutz \u203a 3.1.1 Brandabschnitte"
     assert kept_together(capped, [*capped, heading], "Brandabschnitte") == capped
+
+
+def test_the_cap_keeps_a_rule_that_is_only_a_table_beside_its_note():
+    fillers = [_at(f"filler {number}", RULES, f"7.{number}.1") for number in range(1, 5)]
+    capped = [_at("note on 5.1.1", NOTES, "5.1.1"), *fillers]
+    ordered = [*capped, _at("rule 5.1.1 table", RULES, "5.1.1", table_part=1)]
+    assert _names(kept_together(capped, ordered, "Fluchtweglänge"))[:2] == ["rule 5.1.1 table", "note on 5.1.1"]
+
+
+def test_the_rerank_cut_keeps_a_rule_that_is_only_a_table():
+    ranked = [_at("note on 5.1.1", NOTES, "5.1.1"), _at("rule 7.3.2", RULES, "7.3.2")]
+    ranked += [
+        _at("rule 5.1.1 table", RULES, "5.1.1", table_part=1),
+        _at("rule 5.1.1 table 2", RULES, "5.1.1", table_part=2),
+    ]
+    assert _names(each_part_kept(ranked, 2, "Fluchtweglänge")) == ["note on 5.1.1", "rule 7.3.2", "rule 5.1.1 table"]
+
+
+def test_a_full_cap_drops_a_rule_and_its_note_together_never_one_of_them():
+    capped = [TABLE, _at("filler", RULES, "7.1.1"), _at("note on 5.1.1", NOTES, "5.1.1")]
+    ordered = [*capped, SENTENCE, _at("rule 5.1.1", RULES, "5.1.1")]
+    assert _names(kept_together(capped, ordered, "Brandabschnitte")) == ["3.1.1 sentence", "3.1.1 table", "filler"]
+
+
+def test_a_bundle_the_cap_drops_leaves_no_other_passage_of_its_note_behind():
+    capped = [TABLE, _at("note on 5.1.1", NOTES, "5.1.1"), _at("more of the note on 5.1.1", NOTES, "5.1.1")]
+    ordered = [*capped, SENTENCE, _at("rule 5.1.1", RULES, "5.1.1")]
+    assert _names(kept_together(capped, ordered, "Brandabschnitte")) == ["3.1.1 sentence", "3.1.1 table"]
+
+
+def test_a_full_cap_keeps_a_rule_its_note_found_in_the_cap_already():
+    capped = [
+        TABLE,
+        _at("note on 5.1.1", NOTES, "5.1.1"),
+        _at("filler", RULES, "7.1.1"),
+        _at("rule 5.1.1", RULES, "5.1.1"),
+    ]
+    names = _names(kept_together(capped, [*capped, SENTENCE], "Brandabschnitte"))
+    assert names == ["3.1.1 sentence", "3.1.1 table", "note on 5.1.1", "rule 5.1.1"]
+
+
+def test_the_cap_keeps_the_place_held_for_a_part_out_of_scope():
+    capped = [_at("rule 5.1.4", RULES, "5.1.4"), _at("note on 5.1.1", NOTES, "5.1.1"), _at("high 4.1.1", HIGH, "4.1.1")]
+    ordered = [*capped, _at("rule 5.1.1", RULES, "5.1.1")]
+    assert _names(kept_together(capped, ordered, "Fluchtweglänge")) == ["rule 5.1.1", "note on 5.1.1", "high 4.1.1"]
+
+
+def test_the_cap_holds_one_place_per_part_out_of_scope_not_every_passage_of_it():
+    capped = [_at("rule 5.1.4", RULES, "5.1.4"), _at("note on 5.1.1", NOTES, "5.1.1")]
+    capped += [_at("high 4.1.1", HIGH, "4.1.1"), _at("high 4.1.2", HIGH, "4.1.2")]
+    names = _names(kept_together(capped, [*capped, _at("rule 5.1.1", RULES, "5.1.1")], "Fluchtweglänge"))
+    assert names == ["rule 5.1.4", "rule 5.1.1", "note on 5.1.1", "high 4.1.1"]
 
 
 def test_the_cap_brings_no_rule_of_a_part_out_of_scope_and_nothing_when_nothing_was_cut():

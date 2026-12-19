@@ -1322,11 +1322,15 @@ passages, and the special parts out of scope), all
    in reading order (`document_position`); the other parts of a cut table keep
    their own rank. The rerank cut keeps them and the rule of a note in the head
    (`each_part_kept`), and after the per-document cap (`max_chunks_per_document`)
-   `kept_together` puts back a rule the cap dropped just before its note, and a
-   dropped text part beside its clause (never a bare heading), giving up the
-   lowest-ranked hits that brought nothing in, so `top_k` holds. A clause the
-   question names by number ("Punkt 3.1.5", "Pkt.3.1.5"; not a guideline
-   number, a measure such as "2.5 m" or a date) comes first, only in the
+   `kept_together` puts back a rule the cap dropped just before its note (its
+   table when the rule has no text), and a dropped text part beside its clause
+   (never a bare heading), giving up the lowest-ranked hits that brought
+   nothing in, so `top_k` holds. When the bundles do not all fit, a bundle goes
+   whole, never a rule without its note (also when both made the cap on their
+   own), no other passage of its clauses fills its room, and the one place
+   held for each part out of scope stays. A clause the question names by number ("Punkt 3.1.5",
+   "Pkt.3.1.5"; not a guideline number, a measure such as "2.5 m" or
+   "2.5 Meter", or a date such as "Stichtag 1.1.24") comes first, only in the
    edition the question names, else in the guideline it names, else in the
    guideline that leads, and never in a part out of scope
    (`clause_numbers.named_clauses`).
