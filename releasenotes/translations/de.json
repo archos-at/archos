@@ -2768,6 +2768,10 @@
     "de": "Das Archivieren im Posteingang läuft reibungsloser: Die Zeilen darunter rücken nach, eine wiederhergestellte Zeile blendet sich wieder ein und der Tastaturfokus wechselt zum nächsten Eintrag."
   },
   {
+    "en": "Areas and volumes now read \"1.200 m²\" and \"15 m³\" where the PDF raises the 2 or 3, instead of \"m2\" and \"m3\".",
+    "de": "Flächen und Volumen werden jetzt als „1.200 m²“ und „15 m³“ statt als „m2“ und „m3“ angezeigt, wobei das PDF die 2 bzw. 3 hochstellt."
+  },
+  {
     "en": "Ask Piloti for a Skizze, such as rooms by how they connect, a site with its access or two options side by side, and it draws one in Excalidraw right in the chat, never to scale. Inside a project you can file the sketch, or open it in Excalidraw, change it and file your version.",
     "de": "Bitten Sie Piloti um eine Skizze, etwa von Räumen und ihren Verbindungen, einem Grundstück mit seiner Zufahrt oder zwei Optionen nebeneinander. Piloti erstellt sie direkt im Chat in Excalidraw, nie maßstabsgetreu. In einem Projekt können Sie die Skizze ablegen oder in Excalidraw öffnen, bearbeiten und Ihre Version ablegen."
   },
@@ -4602,6 +4606,10 @@
   {
     "en": "In the side panel of an open document, labels and values line up again, document types read as types instead of raw codes such as „floor_plan“, and the stages of a Fassung are no longer cut off in German.",
     "de": "In der Seitenleiste eines geöffneten Dokuments sind Bezeichnungen und Werte wieder korrekt ausgerichtet, Dokumenttypen werden als solche statt als Rohcodes wie „floor_plan“ angezeigt, und die Phasen einer Fassung werden auf Deutsch nicht mehr abgeschnitten."
+  },
+  {
+    "en": "In the tables of the OIB guidelines, a group heading such as \"Wände und Türen\" in Tabelle 5 now stands once instead of being repeated into every value column.",
+    "de": "In den Tabellen der OIB-Richtlinien erscheint eine Gruppenüberschrift wie „Wände und Türen“ in Tabelle 5 nun nur einmal, statt in jeder Wertespalte wiederholt zu werden."
   },
   {
     "en": "In the tables of the OIB guidelines, two values set one under the other in a cell now read apart, as \"REI 60 / EI 60\" or \"≤ 2 Wohnungen / 1 Betriebseinheit\", instead of run together. A requirement that spans several columns, such as Außentreppen across all four GK 5 variants of Tabelle 2b, now stands in each of them.",
