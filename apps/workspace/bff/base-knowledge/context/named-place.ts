@@ -192,7 +192,7 @@ function joined(read: Read, previous: Mention, mention: Mention): boolean {
   const between = read.words.slice(previous.end, mention.index)
   if (between.length === 0) return true
   const joining = new Set<string>(PLACE_WORDS.list_words.map(folded))
-  const allowed = new Set<string>(PLACE_WORDS.article_words.map(folded))
+  const allowed = new Set<string>([...PLACE_WORDS.article_words, ...PLACE_WORDS.adjective_nouns].map(folded))
   for (const phrase of PLACE_WORDS.placing_words) for (const word of wordsOf(phrase)) allowed.add(folded(word))
   return between.every((word) => joining.has(word) || allowed.has(word)) && between.some((word) => joining.has(word))
 }
@@ -208,9 +208,8 @@ function groupsOf(read: Read, names: readonly Mention[]): Mention[][] {
 }
 
 function withComparisons(read: Read, mentions: readonly Mention[]): Placed[] {
-  const groups = groupsOf(read, mentions.filter((mention) => !mention.adjective))
+  const groups = groupsOf(read, mentions)
   const compared = new Set(groups.filter((group) => group.some((mention) => comparedHere(read, mention.index))).flat().map((mention) => mention.index))
-  for (const mention of mentions) if (mention.adjective && comparedHere(read, mention.index)) compared.add(mention.index)
   return mentions.map((mention) => ({ ...mention, compared: compared.has(mention.index) }))
 }
 

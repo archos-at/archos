@@ -8,6 +8,7 @@ from agent.knowledge.law_lookup.procedure_day import AN_EDITION
 from agent.knowledge.law_lookup.procedure_day import ANOTHER_DAY
 from agent.knowledge.law_lookup.procedure_day import LATEST
 from agent.knowledge.law_lookup.procedure_day import NO_DAY
+from agent.knowledge.law_lookup.procedure_day import NO_PROCEDURE
 from agent.knowledge.law_lookup.procedure_day import NO_YEAR
 from agent.knowledge.law_lookup.procedure_day import NOT_A_DAY
 from agent.knowledge.law_lookup.procedure_day import TOOK_EFFECT
@@ -391,6 +392,23 @@ _NOW = date(2026, 12, 19)
             "Beantragung der nachträglichen Erteilung der Baubewilligung vom 1.3.2026.",
             ProcedureDay("2026-03-01", "1.3.2026"),
         ),
+        (
+            "Antrag auf erstmalige Erteilung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen nach BGBl. II Nr. 3/2026 vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Bauansuchen nach LGBl. vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Application filed on May 15, 2026 in Vienna.",
+            ProcedureDay("2026-05-15", "May 15, 2026"),
+        ),
+        (
+            "Application filed on June 3, 2024.",
+            ProcedureDay("2024-06-03", "June 3, 2024"),
+        ),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -647,6 +665,42 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
         (
             "Antrag auf Verlängerung gültiger Baubewilligung vom 1.3.2026.",
             (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Das Bauansuchen wurde eingereicht. 1.3.2026 beginnt die Frist.",
+            (Unread("1.3.2026", NO_PROCEDURE),),
+        ),
+        (
+            "Das Bauansuchen ist anhängig. 1.3.2026 tritt die Bauordnung in Kraft.",
+            (Unread("1.3.2026", NO_PROCEDURE),),
+        ),
+        (
+            "Antrag auf Vorlage der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Einsicht in die Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Bauansuchen zu dem Zweck des Verkaufs der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Beantragung der Vorlage der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Nachweis der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Bau der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Application filed on May 15 in Vienna.",
+            (Unread("May 15", NO_YEAR),),
         ),
     ],
 )

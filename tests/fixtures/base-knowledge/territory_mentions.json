@@ -554,5 +554,26 @@
     ],
     "asked": [],
     "place": null
+  },
+  {
+    "text": "Fluchtweglänge anders als die Wiener Bauordnung und Kärntner Bauordnung?",
+    "named": [
+      "Wien",
+      "Kärnten"
+    ],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Was gilt in Kärnten, anders als die Wiener Bauordnung und die Tiroler Bauordnung?",
+    "named": [
+      "Kärnten",
+      "Wien",
+      "Tirol"
+    ],
+    "asked": [
+      "Kärnten"
+    ],
+    "place": "Kärnten"
   }
 ]

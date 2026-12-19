@@ -207,7 +207,7 @@ def _joined(text: _Text, previous: Mention, mention: Mention, place: PlaceWords)
     if not between:
         return True
     joining = {folded(word) for word in place.list_words}
-    allowed = {folded(word) for word in place.article_words}
+    allowed = {folded(word) for word in (*place.article_words, *place.adjective_nouns)}
     allowed |= {word for phrase in place.placing_words for word in words_of(phrase)}
     return all(word in joining or word in allowed for word in between) and any(word in joining for word in between)
 
@@ -227,9 +227,8 @@ def mentions(text: str, territory: Territory | None, place: PlaceWords | None = 
         return ()
     words, read = place or place_words(), _text(text)
     found = _found(read, territory, words)
-    groups = _groups(read, [mention for mention in found if not mention.adjective], words)
+    groups = _groups(read, found, words)
     compared = {m.index for group in groups if any(_compared_here(read, n.index, words) for n in group) for m in group}
-    compared |= {m.index for m in found if m.adjective and _compared_here(read, m.index, words)}
     return tuple(Mention(m.choice, m.index, m.end, m.adjective, m.index in compared) for m in found)
 
 
