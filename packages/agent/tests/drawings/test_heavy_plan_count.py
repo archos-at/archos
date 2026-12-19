@@ -91,6 +91,7 @@ def test_a_pen_that_draws_almost_nothing_is_not_taken_for_the_symbols_pen(heavy)
 
 def test_reading_in_tiles_finds_exactly_what_one_read_finds(heavy, monkeypatch):
     page, _ = heavy
+    monkeypatch.setattr(sheet_symbols, "READ_BUDGET_S", math.inf)
     once = sheet_symbols.groups_in(sheet_of(page), _whole(sheet_of(page)))
     monkeypatch.setattr(sheet_symbols, "LINES_PER_TILE", 700)
     sheet = sheet_of(page)
