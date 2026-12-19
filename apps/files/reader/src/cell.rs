@@ -2,24 +2,38 @@ use crate::{Line, Tinted};
 
 const HANGS_BY: f32 = 0.5;
 
-pub(crate) type Cell = Option<Vec<Tinted>>;
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Placed {
+    pub(crate) line: Tinted,
+    top: f32,
+    bottom: f32,
+}
 
-pub(crate) fn written(lines: Vec<Line>) -> Vec<Tinted> {
-    let hanging = hanging_number(&lines);
-    let mut texts: Vec<Tinted> = lines.into_iter().map(|line| Tinted { text: line.text, tints: line.tints }).collect();
-    let Some((at, number, rest)) = hanging else { return texts };
-    if rest.text.is_empty() {
-        texts.remove(at);
-    } else if let Some(line) = texts.get_mut(at) {
-        *line = rest;
+impl Placed {
+    fn middle(&self) -> f32 {
+        (self.top + self.bottom) / 2.0
     }
-    if let Some(first) = texts.first_mut() {
+}
+
+pub(crate) type Cell = Option<Vec<Placed>>;
+
+pub(crate) fn written(lines: Vec<Line>) -> Vec<Placed> {
+    let hanging = hanging_number(&lines);
+    let mut placed: Vec<Placed> =
+        lines.into_iter().map(|line| Placed { top: line.bounds.y0, bottom: line.bounds.y1, line: Tinted { text: line.text, tints: line.tints } }).collect();
+    let Some((at, number, rest)) = hanging else { return placed };
+    if rest.text.is_empty() {
+        placed.remove(at);
+    } else if let Some(line) = placed.get_mut(at) {
+        line.line = rest;
+    }
+    if let Some(first) = placed.first_mut() {
         let mut opened = number;
         opened.push_str(" ");
-        opened.push(first);
-        *first = opened;
+        opened.push(&first.line);
+        first.line = opened;
     }
-    texts
+    placed
 }
 
 fn hanging_number(lines: &[Line]) -> Option<(usize, Tinted, Tinted)> {
@@ -39,29 +53,79 @@ fn is_number(text: &str) -> bool {
 }
 
 pub(crate) fn rows(row: Vec<Cell>) -> Vec<Vec<Option<Tinted>>> {
+    if let Some(banded) = banded(&row) {
+        return banded;
+    }
     let lists = lists(&row).max(stacked(&row));
     if lists == 0 {
-        return vec![row.into_iter().map(|cell| cell.map(|lines| Tinted::joined(&lines, "\n"))).collect()];
+        return vec![row.into_iter().map(|cell| cell.map(|lines| joined(&lines))).collect()];
     }
-    let entry = |at: usize| row.iter().map(|cell| cell.as_ref().map(|lines| lines.get(at).cloned().unwrap_or_default())).collect();
+    let entry = |at: usize| row.iter().map(|cell| cell.as_ref().map(|lines| lines.get(at).map(|placed| placed.line.clone()).unwrap_or_default())).collect();
     (0..lists).map(entry).collect()
+}
+
+fn joined<'a>(lines: impl IntoIterator<Item = &'a Placed>) -> Tinted {
+    let lines: Vec<&Tinted> = lines.into_iter().map(|placed| &placed.line).collect();
+    Tinted::joined(lines, "\n")
+}
+
+fn banded(row: &[Cell]) -> Option<Vec<Vec<Option<Tinted>>>> {
+    let (label_at, labels) = row.iter().enumerate().find_map(|(at, cell)| cell.as_ref().filter(|lines| !lines.is_empty()).map(|lines| (at, lines)))?;
+    let items = items(labels);
+    let tall = row.iter().enumerate().any(|(at, cell)| at != label_at && cell.as_ref().is_some_and(|lines| lines.len() > 1));
+    if items.len() < 2 || !tall {
+        return None;
+    }
+    let bands: Vec<(f32, f32)> = items.iter().filter_map(|item| Some((item.first()?.top, item.last()?.bottom))).collect();
+    let mut rows = vec![vec![None; row.len()]; items.len()];
+    for (at, cell) in row.iter().enumerate() {
+        let Some(lines) = cell else { continue };
+        let parts: Vec<Vec<&Placed>> = if at == label_at { items.iter().map(|item| item.iter().collect()).collect() } else { by_band(lines, &bands)? };
+        for (part, sub) in parts.into_iter().zip(rows.iter_mut()) {
+            *sub.get_mut(at)? = Some(joined(part));
+        }
+    }
+    Some(rows)
+}
+
+fn items(labels: &[Placed]) -> Vec<&[Placed]> {
+    let opens = |placed: &Placed| opens_an_item(&placed.line.text);
+    if !labels.first().is_some_and(opens) {
+        return Vec::new();
+    }
+    let starts: Vec<usize> = labels.iter().enumerate().filter(|(_, placed)| opens(placed)).map(|(at, _)| at).collect();
+    starts.iter().zip(starts.iter().skip(1).copied().chain([labels.len()])).filter_map(|(&start, end)| labels.get(start..end)).collect()
+}
+
+fn opens_an_item(text: &str) -> bool {
+    let first = text.split_whitespace().next().unwrap_or_default();
+    matches!(first, "-" | "–" | "•") || (first.contains('.') && is_number(first) && text.len() > first.len())
+}
+
+fn by_band<'a>(lines: &'a [Placed], bands: &[(f32, f32)]) -> Option<Vec<Vec<&'a Placed>>> {
+    let mut parts = vec![Vec::new(); bands.len()];
+    for placed in lines {
+        let band = bands.iter().position(|(top, bottom)| (*top..=*bottom).contains(&placed.middle()))?;
+        parts.get_mut(band)?.push(placed);
+    }
+    Some(parts)
 }
 
 fn lists(row: &[Cell]) -> usize {
     let mut filled = row.iter().flatten().filter(|lines| !lines.is_empty());
     let Some(labels) = filled.next().filter(|labels| labels.len() > 1) else { return 0 };
-    let opens_an_entry = |line: &Tinted| line.text.starts_with(|first: char| first.is_uppercase() || first.is_ascii_digit());
+    let opens_an_entry = |placed: &Placed| placed.line.text.starts_with(|first: char| first.is_uppercase() || first.is_ascii_digit());
     let mut beside = filled.peekable();
     let listed = beside.peek().is_some() && beside.all(|lines| lines.len() == labels.len()) && labels.iter().all(opens_an_entry);
     if listed { labels.len() } else { 0 }
 }
 
 fn stacked(row: &[Cell]) -> usize {
-    let filled: Vec<&Vec<Tinted>> = row.iter().flatten().filter(|lines| !lines.is_empty()).collect();
-    let tall: Vec<&Vec<Tinted>> = filled.iter().copied().filter(|lines| lines.len() > 1).collect();
+    let filled: Vec<&Vec<Placed>> = row.iter().flatten().filter(|lines| !lines.is_empty()).collect();
+    let tall: Vec<&Vec<Placed>> = filled.iter().copied().filter(|lines| lines.len() > 1).collect();
     let Some(count) = tall.first().map(|lines| lines.len()) else { return 0 };
     let even = tall.len() > 1 && tall.iter().all(|lines| lines.len() == count);
-    let holds_a_place = tall.iter().any(|lines| lines.iter().any(|line| is_placeholder(&line.text)));
+    let holds_a_place = tall.iter().any(|lines| lines.iter().any(|placed| is_placeholder(&placed.line.text)));
     if even && holds_a_place { count } else { 0 }
 }
 
@@ -79,12 +143,24 @@ mod tests {
         Line { text: text.to_owned(), bounds: Rect { x0, y0: 0.0, x1: x0 + 100.0, y1: 10.0 }, size: 10.0, bold: false, tints: Vec::new() }
     }
 
-    fn cell(lines: &[&str]) -> Cell {
-        Some(lines.iter().map(|line| Tinted::plain(line)).collect())
+    fn placed(text: &str, row: f32) -> Placed {
+        Placed { line: Tinted::plain(text), top: row * 12.0, bottom: row * 12.0 + 10.0 }
     }
 
-    fn texts(lines: Vec<Tinted>) -> Vec<String> {
-        lines.into_iter().map(|line| line.text).collect()
+    fn cell(lines: &[&str]) -> Cell {
+        Some(lines.iter().enumerate().map(|(row, line)| placed(line, row as f32)).collect())
+    }
+
+    fn at_rows(lines: &[(&str, f32)]) -> Cell {
+        Some(lines.iter().map(|(line, row)| placed(line, *row)).collect())
+    }
+
+    fn texts(lines: Vec<Placed>) -> Vec<String> {
+        lines.into_iter().map(|placed| placed.line.text).collect()
+    }
+
+    fn read(row: Vec<Cell>) -> Vec<Vec<String>> {
+        rows(row).into_iter().map(|row| row.into_iter().map(|cell| cell.map(|cell| cell.text).unwrap_or_default()).collect()).collect()
     }
 
     #[test]
@@ -121,6 +197,40 @@ mod tests {
     }
 
     #[test]
+    fn sub_items_stacked_in_one_cell_are_rows_and_each_value_stays_on_the_line_of_its_item() {
+        let label = at_rows(&[
+            ("1.2.1 Gesamtsystem oder", 0.0),
+            ("1.2.2 Einzelkomponenten", 1.0),
+            ("- Außenschicht", 2.0),
+            ("- Unterkonstruktion stabförmig /", 3.0),
+            ("punktförmig", 4.0),
+            ("- Dämmschicht bzw. Wärmedämmung", 5.0),
+        ]);
+        let first = at_rows(&[("E", 0.0), ("E", 2.0), ("E / E", 3.5), ("E", 5.0)]);
+        let fourth = at_rows(&[("B-d1 (1)", 0.0), ("A2-d1 (2)", 2.0), ("D / A2", 3.5), ("B (2)", 5.0)]);
+        let row = |cells: [&str; 3]| cells.map(str::to_owned).to_vec();
+        assert_eq!(
+            read(vec![label, first, fourth]),
+            [
+                row(["1.2.1 Gesamtsystem oder", "E", "B-d1 (1)"]),
+                row(["1.2.2 Einzelkomponenten", "", ""]),
+                row(["- Außenschicht", "E", "A2-d1 (2)"]),
+                row(["- Unterkonstruktion stabförmig /\npunktförmig", "E / E", "D / A2"]),
+                row(["- Dämmschicht bzw. Wärmedämmung", "E", "B (2)"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_value_between_the_items_keeps_the_row_whole() {
+        let label = at_rows(&[("1.2.1 Gesamtsystem", 0.0), ("1.2.2 Einzelkomponenten", 2.0)]);
+        let between = at_rows(&[("REI 30", 1.0), ("EI 30", 2.0), ("E 30", 3.0)]);
+        assert_eq!(rows(vec![label, between]).len(), 1);
+        let one_item = at_rows(&[("2.1 Wandbekleidungen", 0.0), ("im Treppenhaus", 1.0)]);
+        assert_eq!(rows(vec![one_item, cell(&["D", "C"])]).len(), 1);
+    }
+
+    #[test]
     fn lists_standing_side_by_side_are_rows() {
         let doors = vec![cell(&["T1", "T2"]), None, cell(&["90", "100"])];
         let read: Vec<Vec<Option<String>>> = rows(doors).into_iter().map(|row| row.into_iter().map(|cell| cell.map(|cell| cell.text)).collect()).collect();
@@ -133,7 +243,7 @@ mod tests {
         let mut wrapped = line("2.4 Betriebseinheiten", 50.0);
         wrapped.tints = vec![crate::Tint { start: 4, end: 21, colour: blue }];
         let cell = written(vec![line("zwischen Wohnungen bzw.", 80.0), wrapped]);
-        let joined = Tinted::joined(&cell, "\n");
+        let joined = joined(&cell);
         let run = joined.tints.iter().map(|tint| &joined.text[tint.start..tint.end]).collect::<Vec<_>>();
         assert_eq!(run, ["Betriebseinheiten"]);
     }
