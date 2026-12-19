@@ -1,0 +1,388 @@
+from __future__ import annotations
+
+from knowledge_layer.read_passage.wording import differences
+
+HEAD = "| Gegenstand | GK 4 | GK 5 |\n|---|---|---|\n"
+
+
+def _said(old: str, new: str, below: str = "") -> list[str]:
+    return [found.said for found in differences(old, new, below)]
+
+
+def _table(*rows: str) -> str:
+    return HEAD + "\n".join(rows)
+
+
+def test_a_row_named_by_an_area_with_a_thousands_separator_is_compared():
+    old = _table("| 1 > 1.600 m² und ≤ 4.800 m² | REI 60 | BMA |")
+    new = _table("| 1 > 1.600 m² und ≤ 4.800 m² | REI 90 | BMA |")
+
+    assert _said(old, new) == ['table row "1 > 1.600 m² und ≤ 4.800 m²", "GK 4": "REI 60" → "REI 90"']
+
+
+def test_a_value_in_brackets_is_compared():
+    old = _table("| 1 Wände | A2 (REI 60) | Abstand (4,00) |")
+    new = _table("| 1 Wände | A2 (REI 90) | Abstand (6,00) |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "A2 (REI 60)" → "A2 (REI 90)"',
+        'table row "1 Wände", "GK 5": "Abstand (4,00)" → "Abstand (6,00)"',
+    ]
+
+
+def test_a_digit_added_after_a_word_is_compared():
+    old = _table("| 1 Brandverhalten | Tab. 1a GK | A2 |")
+    new = _table("| 1 Brandverhalten | Tab. 1a GK 5 | A2 |")
+
+    assert _said(old, new) == ['table row "1 Brandverhalten", "GK 4": adds "5"']
+
+
+def test_swapped_values_are_compared():
+    old = _table("| 1 Wände | R 30 bzw. REI 60 | A2 |")
+    new = _table("| 1 Wände | R 60 bzw. REI 30 | A2 |")
+
+    assert _said(old, new) == ['table row "1 Wände", "GK 4": "R 30 bzw. REI 60" → "R 60 bzw. REI 30"']
+
+
+def test_a_long_rewritten_cell_shows_the_value_at_its_end():
+    old = _table(
+        "| 1 Wände | Ausführung der Wände und Decken als brandabschnittsbildende Bauteile mit einer "
+        "Feuerwiderstandsdauer gemäß Tabelle 1b mindestens jedoch REI 60 | A2 |"
+    )
+    new = _table(
+        "| 1 Wände | Ausführung sämtlicher Trennwände sowie Trenndecken als brandabschnittsbildende Bauteile in "
+        "Anlehnung an die Anforderungen der Tabelle 1b, mindestens jedoch REI 90 | A2 |"
+    )
+
+    [said] = _said(old, new)
+
+    assert said.split(" → ")[0].endswith('mindestens jedoch REI 60"')
+    assert said.endswith('Tabelle 1b, mindestens jedoch REI 90"')
+
+
+def test_a_table_whose_names_all_changed_still_names_its_changed_values_by_place():
+    head = "| Energieträger | fCO2 | fPE |\n|---|---|---|\n"
+    old = head + "| Kohle | 375 | 1,46 |\n| Heizöl | 310 | 1,20 |\n| Biomasse | 17 | 1,08 |"
+    new = head + "| Fossile Brennstoffe fest | 375 | 1,46 |\n| Fossile Brennstoffe flüssig | 310 | 1,20 |\n"
+    new += "| Biogene Brennstoffe fest | 9 | 1,08 |"
+
+    assert _said(old, new) == [
+        "table: rewritten; its rows no longer line up one to one with the old table",
+        'table row "Biogene Brennstoffe fest" (in the place of "Biomasse"), "fCO2": "17" → "9"',
+    ]
+
+
+def test_a_condition_found_in_a_sub_clause_about_something_else_is_still_dropped():
+    old = (
+        "3.9.7 Eine gemeinsame Aufstellung von Behältern und der Feuerstätte mit einer Nennwärmeleistung von "
+        "mehr als 50 kW ist in einem Heizraum zulässig."
+    )
+    new = "3.9.7 Eine gemeinsame Aufstellung von Behältern und der Feuerstätte ist in einem Heizraum zulässig."
+    below = "3.9.7.1 Feuerstätten mit einer Nennwärmeleistung von mehr als 50 kW sind in einem Heizraum aufzustellen."
+
+    assert _said(old, new, below) == [
+        'drops "mit einer Nennwärmeleistung von mehr als 50 kW" after "… Aufstellung von Behältern und der Feuerstätte"'
+    ]
+
+
+def test_a_sentence_with_a_swapped_term_is_quoted_with_all_its_changes():
+    old = (
+        "• Raumheizung-Wärmebereitstellung:\no Sole/Wasser-Wärmepumpe Flachkollektor ab 2005, nicht modulierend, "
+        "gleitender Betrieb, Soleumwälzpumpe Standard, Standort im nicht konditionierten Bereich, gebäudezentral"
+    )
+    new = (
+        "• Raumheizung-Wärmebereitstellung:\no Luft/Wasser-Wärmepumpe mit dem thermodynamischen Referenzgütegrad in "
+        "Punkt 8, nicht modulierend, gleitender Betrieb, Standort im nicht konditionierten Bereich, gebäudezentral"
+    )
+
+    assert _said(old, new) == [
+        '"Raumheizung-Wärmebereitstellung: o Sole/Wasser-Wärmepumpe Flachkollektor ab 2005, nicht modulierend, '
+        'gleitender Betrieb, Soleumwälzpumpe Standard, Standort im nicht konditionierten Bereich, gebäudezentral" → '
+        '"Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe mit dem thermodynamischen Referenzgütegrad in '
+        'Punkt 8, nicht modulierend, gleitender Betrieb, Standort im nicht konditionierten Bereich, gebäudezentral"'
+    ]
+
+
+def test_a_reordered_and_renamed_table_is_not_compared_row_by_position():
+    head = "| Energieträger | fCO2 | fPE |\n|---|---|---|\n"
+    old = head + "| Kohle | 375 | 1,46 |\n| Heizöl | 310 | 1,20 |\n| Erdgas | 247 | 1,10 |"
+    new = head + "| Gas, fossil | 247 | 1,10 |\n| Öl, fossil | 310 | 1,20 |\n| Feste Brennstoffe | 375 | 1,46 |"
+
+    assert _said(old, new) == ["table: rewritten; its rows no longer line up one to one with the old table"]
+
+
+def test_a_footnote_digit_after_a_value_is_not_a_change():
+    assert _said(_table("| 1 Wände | REI 60 1 | A2 |"), _table("| 1 Wände | REI 60 | A2 |")) == []
+    assert _said(_table("| 1 Wände | A2 | B |"), _table("| 1 Wände | A2 2 | B |")) == []
+
+
+def test_a_number_or_decimal_in_its_own_brackets_is_compared():
+    old = _table("| 1 Wände | EI 30 (60) | Abstand (4,50) |", "| 2 Decken | Höhe (1,5) | A2 |")
+    new = _table("| 1 Wände | EI 30 (90) | Abstand (6,50) |", "| 2 Decken | Höhe (2,5) | A2 |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "EI 30 (60)" → "EI 30 (90)"',
+        'table row "1 Wände", "GK 5": "Abstand (4,50)" → "Abstand (6,50)"',
+        'table row "2 Decken", "GK 4": "Höhe (1,5)" → "Höhe (2,5)"',
+    ]
+
+
+def test_values_swapped_inside_a_list_cell_are_compared():
+    old = _table("| 1 Wände | • R 30 • REI 60 | R 30; REI 60 |")
+    new = _table("| 1 Wände | • R 60 • REI 30 | R 60; REI 30 |")
+
+    assert _said(old, new) == ['table row "1 Wände", "GK 4" and "GK 5": "R 30" → "R 60"; "REI 60" → "REI 30"']
+
+
+def test_a_swap_in_a_long_cell_is_shown_beside_its_other_change():
+    old = (
+        "R 30 bzw. REI 60, Bauteile aus Baustoffen der Klasse A2, Dämmung mindestens Klasse B, "
+        "Abstand mindestens 3 m zur Grundgrenze"
+    )
+    new = old.replace("R 30 bzw. REI 60", "R 60 bzw. REI 30").replace("3 m", "4 m")
+
+    [said] = _said(_table(f"| 1 Wände | {old} | A2 |"), _table(f"| 1 Wände | {new} | A2 |"))
+
+    assert '"R 30 bzw. REI 60, Bauteile aus Baustoffen …" → "R 60 bzw. REI 30, Bauteile aus Baustoffen …"' in said
+    assert '"… B, Abstand mindestens 3 m zur Grundgrenze" → "… B, Abstand mindestens 4 m zur Grundgrenze"' in said
+
+
+def test_a_long_list_item_is_quoted_around_its_change():
+    item = (
+        "Ausführung der Trennwände als brandabschnittsbildende Bauteile mit einer Feuerwiderstandsdauer von "
+        "mindestens REI 60 sowie Türen in EI2 30-C und Decken in tragender Ausführung gemäß Tabelle 1b und "
+        "Dämmstoffe in Klasse A2"
+    )
+    old = _table(f"| 1 Wände | • {item} • A2 | A2 |")
+    new = _table(f"| 1 Wände | • {item.replace('REI 60', 'REI 90')} • A2 | A2 |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "… mit einer Feuerwiderstandsdauer von mindestens REI 60 sowie Türen in EI2 '
+        '30-C und …" → "… mit einer Feuerwiderstandsdauer von mindestens REI 90 sowie Türen in EI2 30-C und …"'
+    ]
+
+
+def test_rows_of_one_name_whose_first_cells_agree_are_told_apart_by_position():
+    old = _table("| 1 Wände | nicht erforderlich | REI 60 |", "| 1 Wände | nicht erforderlich | REI 90 |")
+    new = _table("| 1 Wände | nicht erforderlich | REI 60 |", "| 1 Wände | nicht erforderlich | REI 120 |")
+
+    assert _said(old, new) == ['table row "1 Wände" (2 of 2), "GK 5": "REI 90" → "REI 120"']
+
+
+def test_a_swapped_term_shows_every_other_change_of_its_sentence():
+    old = (
+        "3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Zähleinrichtungen von elektrischen "
+        "Leitungen/Anlagen von Trennbauteilen zu begrenzen."
+    )
+    new = (
+        "3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Messeinrichtungen von elektrischen "
+        "Anlagen sowie Wechselrichter von Photovoltaikanlagen von Trennbauteilen zu begrenzen."
+    )
+
+    assert _said(old, new) == [
+        '"3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Zähleinrichtungen von elektrischen '
+        'Leitungen/Anlagen von Trennbauteilen zu begrenzen" → "3.4.5 In Treppenhäusern sind Hauptverteiler, '
+        "Stockwerksverteiler, Messeinrichtungen von elektrischen Anlagen sowie Wechselrichter von "
+        'Photovoltaikanlagen von Trennbauteilen zu begrenzen"'
+    ]
+
+
+def test_a_term_added_to_a_hyphenated_list_is_not_called_a_swap():
+    old = "7.2.1 In jedem Sanitärraum sind die erforderlichen Halte- und Stützgriffe anzuordnen und zu befestigen."
+    new = old.replace("Halte- und Stützgriffe", "Halte-, Stütz- und Zuziehgriffe")
+
+    assert _said(old, new) == [
+        '"… In jedem Sanitärraum sind die erforderlichen Halte- und Stützgriffe anzuordnen und zu befestigen" → '
+        '"… In jedem Sanitärraum sind die erforderlichen Halte-, Stütz- und Zuziehgriffe anzuordnen und zu befestigen"'
+    ]
+
+
+def test_a_modal_is_quoted_with_its_negation():
+    must_not = "3.1 Türen in Fluchtwegen müssen nicht in Fluchtrichtung öffnend ausgeführt werden."
+    may = "3.1 Türen in Fluchtwegen dürfen in Fluchtrichtung öffnend ausgeführt werden."
+    may_not = "3.1 Türen in Fluchtwegen dürfen nicht in Fluchtrichtung öffnend ausgeführt werden."
+    must = "3.1 Türen in Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+
+    assert _said(must_not, may_not) == [f'"{must_not[:-1]}" → "{may_not[:-1]}"']
+    assert _said(may_not, must) == [f'"{may_not[:-1]}" → "{must[:-1]}"']
+    assert _said(may, may_not) == [f'"{may[:-1]}" → "{may_not[:-1]}"']
+
+
+def test_inflection_and_pronouns_and_split_words_are_no_change():
+    def same(old: str, new: str) -> None:
+        assert _said(f"3.1 {old}", f"3.1 {new}") == []
+
+    same(
+        "Jede tragende Wand muss in REI 60 ausgeführt werden, sofern nichts anderes bestimmt ist.",
+        "Jede tragende Wände müssen in REI 60 ausgeführt werden, sofern nichts anderes bestimmt ist.",
+    )
+    same(
+        "Fenster in Aufenthaltsräumen müssen eine Lichteintrittsfläche von mindestens 12 % haben.",
+        "Ein Fenster in Aufenthaltsräumen muss eine Lichteintrittsfläche von mindestens 12 % haben.",
+    )
+    same(
+        "Diese Räume sind mit einer Brandmeldeanlage auszustatten, wenn sie mehr als 200 m² haben.",
+        "Solche Räume sind mit einer Brandmeldeanlage auszustatten, wenn sie mehr als 200 m² haben.",
+    )
+    same(
+        "Bei einer Fallhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen.",
+        "Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen.",
+    )
+    same(
+        "Der Brandschutz der Lagergebäude ist durch eine Sprinkleranlage sicherzustellen.",
+        "Der Brand-schutz der Lager gebäude ist durch eine Sprinkleranlage sicherzustellen.",
+    )
+    same(
+        "Der bewertete Standard-Trittschallpegel L’nT,w in Räumen darf folgende Werte nicht überschreiten.",
+        "Der bewertete Standard-Trittschallpegel LʼnT,w in Räumen darf folgende Werte nicht überschreiten.",
+    )
+
+
+def test_a_negated_threshold_verb_is_the_same_rule_as_a_bound():
+    same = "Im Freien darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen"
+    pair = _said(
+        f"{same} mindestens 35 cm betragen.",
+        f"{same} 35 cm nicht unterschreiten.",
+    )
+
+    assert pair == []
+
+
+def test_a_threshold_word_reworded_with_the_same_bound_is_no_change():
+    assert (
+        _said(
+            "3.1 Die Breite darf nicht mehr als 35 cm betragen.",
+            "3.1 Die Breite darf höchstens 35 cm betragen.",
+        )
+        == []
+    )
+
+
+def test_a_bound_changed_to_another_bound_is_quoted():
+    cases = [
+        (
+            "3.1 Türen sind bei mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            "3.1 Türen sind bei nicht mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            ["nicht"],
+        ),
+        (
+            "3.1 Die Breite muss mindestens 35 cm betragen.",
+            "3.1 Die Breite muss mehr als 35 cm betragen.",
+            ["mehr", "als"],
+        ),
+        (
+            "3.1 Die Breite darf nicht mehr als 35 cm betragen.",
+            "3.1 Die Breite darf weniger als 35 cm betragen.",
+            ["weniger"],
+        ),
+        (
+            "3.1 Die Breite darf 35 cm nicht unterschreiten.",
+            "3.1 Die Breite darf 35 cm unterschreiten.",
+            [],
+        ),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert [new[start:end] for start, end in found.spans] == changed
+
+
+def test_a_long_insertion_with_a_negation_is_quoted():
+    old = "3.1 Für Gebäude gelten die Anforderungen nicht."
+    new = "3.1 Für eingeschoßige, nicht barrierefrei zu gestaltende Gebäude gelten die Anforderungen nicht."
+
+    [found] = differences(old, new)
+
+    assert [new[start:end] for start, end in found.spans] == ["nicht"]
+
+
+def test_deleting_one_of_two_repeated_nouns_is_quoted():
+    old = (
+        "3.1 Für Garagen, in denen flüssiggasbetriebene Kraftfahrzeuge (LPG) oder wasserstoffbetriebene "
+        "Kraftfahrzeuge abgestellt werden, gelten Anforderungen."
+    )
+    new = "3.1 Für Garagen, in denen flüssiggasbetriebene Kraftfahrzeuge (LPG) abgestellt werden, gelten Anforderungen."
+
+    [found] = differences(old, new)
+
+    assert "wasserstoffbetriebene" in found.said and " → " in found.said
+
+
+def test_bare_reference_and_word_numbers_are_quoted():
+    cases = [
+        (
+            "3.1 Türen sind bei mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            "3.1 Türen sind bei mehr als 60 Personen in Fluchtrichtung zu öffnen.",
+            ["60"],
+        ),
+        (
+            "3.1 Gebäude mit mehr als zwei oberirdischen Geschoßen sind zu trennen.",
+            "3.1 Gebäude mit mehr als drei oberirdischen Geschoßen sind zu trennen.",
+            ["drei"],
+        ),
+        (
+            "3.1 Abweichend zu Punkt 2.8.4 können Fluchttüren ins Freie öffnend ausgeführt werden.",
+            "3.1 Abweichend zu Punkt 2.8.5 können Fluchttüren ins Freie öffnend ausgeführt werden.",
+            ["5"],
+        ),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert [new[start:end] for start, end in found.spans] == changed
+
+
+def test_a_rewording_in_a_bullet_item_spans_the_changed_word():
+    old = "3.1 Intro.\n• Türen in Fluchtwegen müssen nicht öffnend ausgeführt werden."
+    new = "3.1 Intro.\n• Türen in Fluchtwegen dürfen nicht öffnend ausgeführt werden."
+
+    [found] = differences(old, new)
+
+    assert [new[start:end] for start, end in found.spans] == ["dürfen"]
+
+
+def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
+    old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
+    new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
+
+    assert _said(old, new) == [
+        '"3.1 Bei einer Fallhöhe von mehr als 1,00 m ist …" → "3.1 Bei einer Absturzhöhe von mehr als 1,00 m ist …"'
+    ]
+
+
+def test_a_renamed_row_is_not_paired_with_a_row_of_another_table():
+    second = "\n\n| Material | Dichte | Festigkeit |\n|---|---|---|\n"
+    old = "| Gegenstand | Höhe | Breite |\n|---|---|---|\n| Wände | 10 | 20 |\n| Decken | 30 | 40 |"
+    old += second + "| Beton | 50 | 60 |"
+    new = "| Gegenstand | Höhe | Breite |\n|---|---|---|\n| Trennflächen | 10 | 20 |"
+    new += second + "| Mauerwerk | 50 | 60 |\n| Stahl | 70 | 80 |"
+
+    assert _said(old, new) == ["table: rewritten; its rows no longer line up one to one with the old table"]
+
+
+def test_rows_whose_naming_cells_read_the_same_when_shortened_are_told_apart_by_position():
+    start = "Die tragenden Wände und Decken müssen mindestens die Klasse "
+    old = _table(f"| Wände | {start}REI 60 erfüllen | A |", f"| Wände | {start}REI 90 erfüllen | B |")
+    new = _table(f"| Wände | {start}REI 60 erfüllen | A |", f"| Wände | {start}REI 90 erfüllen | C |")
+
+    assert _said(old, new) == ['table row "Wände" (2 of 2), "GK 5": "B" → "C"']
+
+
+def test_a_condition_kept_as_a_short_sentence_below_is_not_dropped():
+    old = "Die Aufstellung der Geräte ist nur im Freien unter Beachtung der Sicherheitsabstände zulässig."
+    new = "Die Aufstellung der Geräte ist unter Beachtung der Sicherheitsabstände zulässig."
+
+    assert _said(old, new, "Nur im Freien.") == []
+
+
+def test_a_condition_kept_below_for_another_subject_is_still_dropped():
+    old = (
+        "Die Türen in allgemein zugänglichen Bereichen sind jederzeit ohne besondere Hilfsmittel nur bei mehr "
+        "als 50 Personen in Fluchtrichtung zu öffnen."
+    )
+    new = old.replace(" nur bei mehr als 50 Personen", "")
+
+    assert _said(old, new, old.replace("Türen", "Fenster")) == [
+        'drops "nur bei mehr als 50 Personen" after "… Bereichen sind jederzeit ohne besondere Hilfsmittel"'
+    ]
+    assert _said(old, new, old) == []

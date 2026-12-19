@@ -13,11 +13,11 @@ _LETTER = re.compile(r"[^\W\d_]")
 _PART = re.compile(r"[^•;]+")
 _EDGES = ",.;:()[]{}\"'„“”"
 _MARKS = str.maketrans({"’": "'", "ʼ": "'", "´": "'", "`": "'", "′": "'", "‘": "'", "²": "2", "³": "3"})
-_FOOTNOTE = re.compile(r"^(?:\(\d+(?:,\s?\d+)*\)|\d+\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]+)$")
+_FOOTNOTE = re.compile(r"^(?:\((?:1?\d|20)(?:,\s[1-9]\d?)*\)|\d{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]+)$")
 _SUPERSCRIPT = re.compile(r"[¹⁴⁵⁶⁷⁸⁹⁰]|(?<![mM])[²³]")
 _UNIT_AFTER = re.compile(r"^(\d[\d.,]*)(m2|m3|m|cm|mm|kw|kwh|%)$")
 _BROKEN = re.compile(r"^[^\W\d_]{2,}-$")
-_ROW_NUMBERS = re.compile(r"(?<![\w.,])\d+(?:\.\d+)+(?![\w.,])")
+_ROW_NUMBERS = re.compile(r"(?<![\w.,])\d{1,2}(?:\.\d{1,2})+(?![\w.,])")
 _HEADER_CELLS = 2
 
 
@@ -62,7 +62,7 @@ def tokens(text: str) -> list[tuple[str, Span]]:
     broken = False
     for match in _TOKEN.finditer(text):
         word = _key_of(match[0])
-        if not word or _FOOTNOTE.match(match[0]):
+        if not word or (_FOOTNOTE.match(match[0]) and not _bracketed(text, match.start())):
             continue
         glued = match[0][:1] == "-" and len(match[0]) > 1 and found and text[match.start() - 1 : match.start()] == " "
         if glued or (broken and match[0][:1].islower()):
@@ -72,6 +72,10 @@ def tokens(text: str) -> list[tuple[str, Span]]:
         broken = bool(_BROKEN.match(match[0]))
         found += _with_unit(word, match.span())
     return found
+
+
+def _bracketed(text: str, at: int) -> bool:
+    return text.count("(", 0, at) > text.count(")", 0, at)
 
 
 def key(text: str) -> str:

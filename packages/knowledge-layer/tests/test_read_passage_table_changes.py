@@ -109,7 +109,8 @@ def test_a_group_that_changed_number_and_wording_keeps_its_rows():
 
     said = _said(old, new)
 
-    assert 'table row "2 allgemein zugänglichen Treppenhäusern, Gängen u. dgl", "Rw [dB]": "33" → "32"' in said
+    row = 'table row "2 allgemein zugänglichen Treppenhäusern, Gängen u. dgl" ("Wohnungen mit Vorraum")'
+    assert f'{row}, "Rw [dB]": "33" → "32"' in said
     assert not [line for line in said if "no longer has row" in line or "adds row" in line]
 
 
@@ -177,7 +178,9 @@ def test_each_table_of_a_clause_is_compared_with_its_own_counterpart():
 
     said = _said(old, new)
 
-    assert 'table row "HWBRef,RK,zul in [kWh/m²a] ab Inkrafttreten", "Neubau": "16" → "14"; "3,0" → "2,8"' in said
+    assert (
+        'table row "HWBRef,RK,zul in [kWh/m²a] ab Inkrafttreten" (2 of 2), "Neubau": "16" → "14"; "3,0" → "2,8"' in said
+    )
     assert 'table row "fGEE,RK,zul ab Inkrafttreten", "Neubau": "0,80" → "0,75"' in said
     assert not [line for line in said if '"10" →' in line or '"17" →' in line]
 
@@ -201,7 +204,7 @@ def test_a_cut_range_names_the_words_that_went():
     new = "7.1.2 Es ist ein Handwaschbecken mit einer Tiefe von mindestens 35 cm anzuordnen, das höchstens 20 cm ragt."
 
     assert [line for line in _said(old, new) if "drops" in line] == [
-        'drops "bis 45 cm" after "… mit einer Tiefe von 35 cm"'
+        'drops "bis 45 cm" after "… einer Tiefe von mindestens 35 cm"'
     ]
 
 
@@ -214,7 +217,10 @@ def test_a_head_repeated_on_the_next_page_continues_the_table():
     )
     old, new = head + rows.format("nicht erforderlich"), head + rows.format("Sprinkleranlage")
 
-    assert _said(old, new) == ['table row "2 > 1.600 m²", "column 2": "nicht erforderlich" → "Sprinkleranlage"']
+    assert _said(old, new) == [
+        'table row "2 > 1.600 m²" ("Mechanische Rauch- und Wärmeabzugseinrichtung 3-facher …"), "column 2": '
+        '"nicht erforderlich" → "Sprinkleranlage"'
+    ]
 
 
 def test_a_space_before_a_bracket_is_no_difference():

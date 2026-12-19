@@ -1097,22 +1097,46 @@ a unit or a building class that changed („50 m² → 250 m²“), a list item 
 („d) … now stands under c) (…)“), a sentence the edition before had and this one no longer
 has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
 mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
-`wenn`, `nur` or `mehr`, most of whose long words the new wording lacks; a sentence or condition
-that now stands in a sub-clause or a table cell is not gone. A table is compared cell by cell
-(`read_passage/cells.py`, `read_passage/table_changes.py`). Each table of a clause is read on its
+`wenn`, `nur` or `mehr`, most of whose long words the new wording lacks, placed by the words
+before it in the new wording. A sentence that stays but names a noun the other edition's clause has
+one of fewer, whose modal verb or negation changed („müssen nicht“ → „dürfen nicht“), whose bound
+changed („mehr als 50“ → „nicht mehr als 50“, „mindestens 35“ → „mehr als 35“), or whose number
+(marked by a digit, a reference such as „Punkt 2.8.4“, or a number word such as „zwei“ → „drei“)
+changed, is quoted in both editions from its first to its last difference
+(`read_passage/rewording.py`), so every change of that sentence shows and nothing is called a
+swap, whether the changed run is one word or longer; an inflection („Wand“ → „Wände“, „müssen“ →
+„muss“), a determiner („Diese“ → „Solche“), the same bound worded as a threshold word or a
+negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“, „nicht mehr
+als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
+change. A sentence with a dropped condition is quoted for its other changes and the drop is named
+when the rest of the sentence only adds or loses that condition. A sentence that now stands in a sub-clause or a table cell is not
+gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
+short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
+`read_passage/table_changes.py`, `read_passage/cell_changes.py`). Each table of a clause is read on its
 own, and a head repeated on the next page continues it. Columns are paired by their head, rows by
 their label (the cells before the first value column), group by group: a row whose first label
 cell is empty belongs to the numbered row above and is paired only inside that row's partner,
-rows with the same label first. Footnote rows are left out. When fewer than half the rows pair,
-the table is said to be rewritten and nothing more („table: rewritten; its rows no longer line
-up one to one with the old table“). It names an added or removed row or column only when the
+rows with the same label first; a row number has at most two digits per level, so an area such as
+„1.600 m²“ is not one. Footnote rows are left out. When fewer than half the rows pair, the table
+is said to be rewritten („table: rewritten; its rows no longer line up one to one with the old
+table“), and only the values of the rows that pair are named, a renamed row only when it keeps its
+row number or at least half its values in the same table under the same heads („table row "Biogene Brennstoffe fest" (in the place of
+"Biomasse")“), never by its position alone. Rows of the same name say which one they are: by the
+cell that names them when that cell, as shown, differs between them, else by position („(2 of 2)“). It names
+an added or removed row or column only when the
 other edition lacks its words, a row whose label changed („table row "4.3 Konstruktionen unter
 der Rohdecke …" now reads "4.3 Deckenbekleidungen …"“), and each changed cell by row and column:
-as items when the cell is a list („• …“ or „;“), whole when the cell is short or mostly changed
-(„"50" → "48 / 50"“), else as the changed run of words. A decimal, a class such as `A2-s1,d0`
-and a number with its unit stay whole („"1,51" → "1,48"“); a row that only lost its number, a
-footnote marker or a lone footnote digit, an apostrophe variant, `m2` against `m²`, a word broken
-at a line end, a space before a bracket and an empty cell are no change. A deletion never shows
+as items when the cell is a list („• …“ or „;“), item by item when values swapped between items,
+whole when the cell is short, mostly changed or holds the same words in another order
+(„"R 30 bzw. REI 60" → "R 60 bzw. REI 30"“), else as the changed run of words. A long cell shows
+each changed run with three words either side, swapped values beside any other change, and a long
+quote is cut around the words that differ, so the changed value is never cut off and the two sides
+never read the same. A decimal, a class such as `A2-s1,d0`, a number with its unit and a value in
+brackets („A2 (REI 60)“, „(4,50)“, „(60)“) stay whole („"1,51" → "1,48"“); a row that only lost its
+number, a footnote marker (a bare number up to 20 in brackets such as „(3)“, a list such as
+„(1, 2)“, „1)“ outside brackets, „¹“), a lone digit before a value („1 45°“) or after a class or
+value („REI 60 1“, „A2 2“), an apostrophe variant, `m2` against
+`m²`, a word broken at a line end, a space before a bracket and an empty cell are no change. A deletion never shows
 in a change list. It is said to be ours, not the publisher's, and
 compares a clause only with the clause of the same number whose wording is mostly the same, so a
 renumbered clause is not compared. A value is paired with the value of the same unit whose words

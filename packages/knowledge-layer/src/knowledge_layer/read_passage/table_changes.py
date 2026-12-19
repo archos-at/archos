@@ -1,18 +1,21 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable
 from collections.abc import Sequence
 from dataclasses import dataclass
+from dataclasses import replace
 from difflib import SequenceMatcher
 
+from .cell_changes import cell_change
+from .cell_changes import differ
+from .cell_changes import spaceless
 from .cells import Cell
 from .cells import Layout
 from .cells import Row
 from .cells import Span
 from .cells import key
-from .cells import parts
-from .cells import tokens
 
 ADDED_ROW = "added row"
 GONE_ROW = "gone row"
@@ -24,13 +27,12 @@ REWRITTEN = "rewritten"
 
 _SAME_NAME = 0.6
 _OTHER_NUMBER = 0.2
-_BRIDGED = 2
-_SHORT = 3
 _LOOSE = 0.3
 _LONG_LABEL = 80
-_ROW_NUMBER = re.compile(r"^\d+(?:\.\d+)*[a-z]?$")
-_MARKER = re.compile(r"^\d$")
-_BRACKETS = re.compile(r"[\s()\[\]]")
+_NAMING = re.compile(r"[^\W\d_]{3,}")
+_NAMING_WORDS = 2
+_NAME_CHARS = 60
+_ROW_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})*[a-z]?$")
 
 Pairs = list[tuple[int | None, int | None]]
 
@@ -42,6 +44,8 @@ class Change:
     column: str
     pieces: tuple[tuple[str, str], ...] = ()
     spans: tuple[Span, ...] = ()
+    place: str = ""
+    which: str = ""
 
 
 @dataclass
@@ -49,20 +53,109 @@ class _Sides:
     old_words: set[str]
     new_words: set[str]
     columns: dict[tuple[int, int], Pairs]
+    names: dict[int, tuple[str, str]]
 
 
 def compared_rows(old: Sequence[Row], new: Sequence[Row]) -> list[Change]:
     if not old or not new:
         return []
-    sides = _Sides(_words_of(old), _words_of(new), {})
+    sides = _Sides(_words_of(old), _words_of(new), {}, _names(old) | _names(new))
     pairs = _paired(old, new)
     if 2 * sum(1 for at, other in pairs if at is not None and other is not None) < max(len(old), len(new)):
-        return [Change(REWRITTEN, "", "")]
+        return _rewritten(old, new, pairs, sides)
     found: list[Change] = []
     for at, other in pairs:
         was, now = (old[at] if at is not None else None), (new[other] if other is not None else None)
         found += _row_changes(was, now, sides)
     return found
+
+
+def _rewritten(old: Sequence[Row], new: Sequence[Row], pairs: Pairs, sides: _Sides) -> list[Change]:
+    matched = [(old[at], new[other], "") for at, other in pairs if at is not None and other is not None]
+    left = [at for at, other in pairs if other is None and at is not None]
+    right = [other for at, other in pairs if at is None and other is not None]
+    matched += [(old[at], new[other], old[at].label) for at, other in _evident(old, new, left, right)]
+    found = [Change(REWRITTEN, "", "")]
+    for was, now, place in matched:
+        _columns(was.layout, now.layout, sides)
+        found += [replace(change, place=place) for change in _cells_of(was, now, sides)]
+    return found
+
+
+def _naming(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= _NAME_CHARS else line[:_NAME_CHARS].rsplit(" ", 1)[0]
+
+
+def _evident(old: Sequence[Row], new: Sequence[Row], left: Sequence[int], right: Sequence[int]) -> Pairs:
+    tables = _tables(old), _tables(new)
+    scored: list[tuple[float, int, int]] = []
+    rows: dict[int, list[float | int]] = {}
+    columns: dict[int, list[float | int]] = {}
+    for at in left:
+        for other in right:
+            score = _evidence(old[at], new[other]) if tables[0][at] == tables[1][other] else 0.0
+            scored.append((score, at, other))
+            _best(rows, at, score)
+            _best(columns, other, score)
+    return [
+        (at, other)
+        for score, at, other in scored
+        if score > 0 and rows[at] == [score, 1] and columns[other] == [score, 1]
+    ]
+
+
+def _best(found: dict[int, list[float | int]], at: int, score: float) -> None:
+    best = found.get(at)
+    if best is None or score > best[0]:
+        found[at] = [score, 1]
+    elif score == best[0]:
+        best[1] += 1
+
+
+def _evidence(was: Row, now: Row) -> float:
+    if _heads(was.layout) != _heads(now.layout):
+        return 0.0
+    numbers = [_row_number(row.label) for row in (was, now)]
+    if numbers[0] and numbers[1]:
+        return 1.0 if numbers[0] == numbers[1] else 0.0
+    values = list(zip((key(cell.text) for cell in was.cells), (key(cell.text) for cell in now.cells), strict=False))
+    same = sum(1 for one, other in values if one and one == other)
+    return same / len(values) if values and 2 * same >= len(values) else 0.0
+
+
+def _tables(rows: Sequence[Row]) -> list[int]:
+    order: dict[int, int] = {}
+    return [order.setdefault(id(row.layout), len(order)) for row in rows]
+
+
+def _heads(layout: Layout) -> list[str]:
+    return [key(cell.text) for cell in layout.columns]
+
+
+def _row_number(label: str) -> str:
+    words = key(label).split()
+    return words[0] if words and _ROW_NUMBER.match(words[0]) else ""
+
+
+def _names(rows: Sequence[Row]) -> dict[int, tuple[str, str]]:
+    firsts: dict[str, list[str]] = {}
+    for row in rows:
+        firsts.setdefault(row.label, []).append(next((cell.text for cell in row.cells if cell.text), ""))
+    seen: Counter[str] = Counter()
+    names = {}
+    for row in rows:
+        seen[row.label] += 1
+        texts = firsts[row.label]
+        first = texts[seen[row.label] - 1]
+        shown = [_naming(text) for text in texts]
+        if len(texts) < 2:
+            names[id(row)] = (row.label, "")
+        elif len(_NAMING.findall(first)) >= _NAMING_WORDS and shown.count(_naming(first)) == 1:
+            names[id(row)] = (row.label, first)
+        else:
+            names[id(row)] = (row.label, f"{seen[row.label]} of {len(texts)}")
+    return names
 
 
 def aligned(
@@ -148,7 +241,7 @@ def _groups(rows: Sequence[Row]) -> list[list[int]]:
 
 def _row_score(old: str, new: str) -> float:
     before, after = key(old).split(), key(new).split()
-    numbers = [words[0] if words and _ROW_NUMBER.match(words[0]) else None for words in (before, after)]
+    numbers = [_row_number(old), _row_number(new)]
     likeness = _dice(set(before[1:] if numbers[0] else before), set(after[1:] if numbers[1] else after))
     if numbers[0] and numbers[1]:
         return max(likeness, _SAME_NAME) if numbers[0] == numbers[1] else likeness - _OTHER_NUMBER
@@ -166,10 +259,11 @@ def _dice(one: set[str], other: set[str]) -> float:
 def _row_changes(was: Row | None, now: Row | None, sides: _Sides) -> list[Change]:
     if now is None:
         known = was is None or was.joined or _known(was.label, sides.new_words)
-        return [] if known else [Change(GONE_ROW, was.label, "")]
+        return [] if known else [Change(GONE_ROW, was.label, "", which=sides.names[id(was)][1])]
     if was is None:
         known = now.joined or _known(now.label, sides.old_words)
-        return [] if known else [Change(ADDED_ROW, now.label, "", spans=_spans([*now.own, *now.cells]))]
+        spans = _spans([*now.own, *now.cells])
+        return [] if known else [Change(ADDED_ROW, now.label, "", spans=spans, which=sides.names[id(now)][1])]
     if was.joined or now.joined:
         return []
     return [*_columns(was.layout, now.layout, sides), *_label(was, now), *_cells_of(was, now, sides)]
@@ -198,7 +292,7 @@ def _label(was: Row, now: Row) -> list[Change]:
     before, after = _own(was), _own(now)
     whole = _whole(was), _whole(now)
     plain = _unnumbered(before), _unnumbered(after)
-    if _spaceless(plain[0]) == _spaceless(plain[1]) or not all(plain) or not _differ(before, after, *whole):
+    if spaceless(plain[0]) == spaceless(plain[1]) or not all(plain) or not differ(before, after, *whole):
         return []
     pieces, _spans_of = cell_change(Cell(before, 0, len(before)), Cell(after, 0, len(after)))
     partial = pieces if len(before) > _LONG_LABEL and pieces != ((before.strip(), after.strip()),) else ()
@@ -212,69 +306,14 @@ def _cells_of(was: Row, now: Row, sides: _Sides) -> list[Change]:
             continue
         pieces, spans = cell_change(was.cells[at], now.cells[other])
         if pieces:
-            found.append(Change(CELL, now.label, now.layout.columns[other].text, pieces, spans))
+            column = now.layout.columns[other].text
+            found.append(Change(CELL, now.label, column, pieces, spans, which=sides.names[id(now)][1]))
     return found
-
-
-def cell_change(old: Cell, new: Cell) -> tuple[tuple[tuple[str, str], ...], tuple[Span, ...]]:
-    if not key(old.text) or not key(new.text) or _spaceless(old.text) == _spaceless(new.text):
-        return (), ()
-    before, after = parts(old.text), parts(new.text)
-    parted = len(before) > 1 and len(after) > 1
-    if not parted:
-        before, after = tokens(old.text), tokens(new.text)
-    steps = SequenceMatcher(None, [word for word, _ in before], [word for word, _ in after], autojunk=False)
-    pieces, spans = [], []
-    for start, end, first, last in _runs(steps.get_opcodes(), 0 if parted else _BRIDGED):
-        was, now = _texts_of(old.text, before[start:end], parted), _texts_of(new.text, after[first:last], parted)
-        kept = [(one, other) for one, other in _zipped(was, now) if _claimed(one, other, old.text, new.text)]
-        pieces += kept
-        spans += [(new.start + span[0], new.start + span[1]) for _word, span in after[first:last]] if kept else []
-    same = sum(block.size for block in steps.get_matching_blocks())
-    whole = not parted and (max(len(before), len(after)) <= _SHORT or 2 * same < max(len(before), len(after)))
-    return (((old.text.strip(), new.text.strip()),) if whole and pieces else tuple(pieces)), tuple(spans)
-
-
-def _zipped(was: list[str], now: list[str]) -> list[tuple[str, str]]:
-    return list(zip(was, now, strict=True)) if len(was) == len(now) else [(" • ".join(was), " • ".join(now))]
-
-
-def _claimed(was: str, now: str, old: str, new: str) -> bool:
-    lone = key(now if not key(was) else was if not key(now) else "").split()
-    return not (lone and all(_MARKER.match(word) for word in lone)) and _differ(was, now, old, new)
-
-
-def _spaceless(text: str) -> str:
-    return _BRACKETS.sub("", key(text))
 
 
 def _unnumbered(text: str) -> str:
     words = key(text).split()
-    return " ".join(words[1:] if words and _ROW_NUMBER.match(words[0]) else words)
-
-
-def _differ(was: str, now: str, old: str = "", new: str = "") -> bool:
-    gone = set(key(was).split()) - set(key(new or now).split())
-    added = set(key(now).split()) - set(key(old or was).split())
-    return bool(gone or added)
-
-
-def _runs(opcodes: Sequence[tuple[str, int, int, int, int]], bridged: int) -> list[tuple[int, int, int, int]]:
-    runs: list[list[int]] = []
-    for kind, start, end, first, last in opcodes:
-        if kind == "equal":
-            continue
-        if runs and start - runs[-1][1] <= bridged and first - runs[-1][3] <= bridged:
-            runs[-1][1], runs[-1][3] = end, last
-        else:
-            runs.append([start, end, first, last])
-    return [(start, end, first, last) for start, end, first, last in runs]
-
-
-def _texts_of(text: str, run: Sequence[tuple[str, Span]], parted: bool) -> list[str]:
-    if parted or not run:
-        return [text[slice(*span)] for _word, span in run]
-    return [text[run[0][1][0] : run[-1][1][1]]]
+    return " ".join(words[1:] if _row_number(text) else words)
 
 
 def _whole(row: Row) -> str:

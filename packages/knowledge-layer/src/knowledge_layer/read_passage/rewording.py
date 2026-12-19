@@ -1,0 +1,308 @@
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Sequence
+from difflib import SequenceMatcher
+
+from agent.common.quoted_lines import one_line
+
+_TERM = re.compile(r"\w+")
+_BROKEN = re.compile(r"(\w)-\s+(?!(?:und|oder|bzw|sowie)\b)(?=[a-zäöüß])")
+_FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
+_DETERMINER = re.compile(
+    r"^(?:d(?:er|ie|as|en|em|es|ies\w*)|jed\w*|solch\w*|ein\w*|kein\w*|all\w*|welch\w*|jen\w*|manch\w*"
+    r"|sein\w*|ihr\w*|es|sie|er|wir)$"
+)
+_MEANING = {
+    "muss": "müssen",
+    "müssen": "müssen",
+    "darf": "dürfen",
+    "dürfen": "dürfen",
+    "kann": "können",
+    "können": "können",
+    "soll": "sollen",
+    "sollen": "sollen",
+    "nicht": "nicht",
+    "kein": "nicht",
+    "keine": "nicht",
+    "keinen": "nicht",
+    "keiner": "nicht",
+    "keines": "nicht",
+    "keinem": "nicht",
+    "mindestens": "at least",
+    "höchstens": "at most",
+    "unterschreiten": "less than",
+    "überschreiten": "more than",
+    "übersteigen": "more than",
+}
+_PHRASES = {
+    ("nicht", "weniger", "als"): "at least",
+    ("nicht", "mehr", "als"): "at most",
+    ("nicht", "unterschreiten"): "at least",
+    ("nicht", "überschreiten"): "at most",
+    ("nicht", "übersteigen"): "at most",
+    ("mehr", "als"): "more than",
+    ("weniger", "als"): "less than",
+}
+_LONGEST_PHRASE = max(map(len, _PHRASES))
+_NOUN = 4
+_STEM = 3
+_ENDING = 3
+_NUMBER = re.compile(r"\d")
+_NUMBER_WORDS = frozenset(
+    {
+        "zwei",
+        "drei",
+        "vier",
+        "fünf",
+        "sechs",
+        "sieben",
+        "acht",
+        "neun",
+        "zehn",
+        "elf",
+        "zwölf",
+        "zwanzig",
+        "dreißig",
+        "vierzig",
+        "fünfzig",
+        "sechzig",
+        "siebzig",
+        "achtzig",
+        "neunzig",
+        "hundert",
+        "tausend",
+    }
+)
+_MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
+_HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
+
+
+def reworded(
+    old: str, new: str, kept: tuple[str, str], context: int, bounds: bool = True
+) -> tuple[str, str, tuple[tuple[int, int], ...]] | None:
+    before, after = _plain(old), _plain(new)
+    was, now = _TERM.findall(before), _TERM.findall(after)
+    olds, news = _TERM.findall(_plain(kept[0])), _TERM.findall(_plain(kept[1]))
+    changed, flagged = _changed(was, now, olds, news, bounds)
+    if not changed:
+        return None
+    spans = _term_spans(new)
+    shown = tuple(spans[at] for at in sorted(flagged) if at < len(spans))
+    was_said, now_said = around(before, after, context)
+    return was_said, now_said, shown
+
+
+def _changed(
+    was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str], bounds: bool = True
+) -> tuple[bool, set[int]]:
+    before, after = _terms(was), _terms(now)
+    counts = _overlap(before, 0, len(was)), _overlap(after, 0, len(now))
+    changed_labels = {label for label in counts[0] | counts[1] if counts[0][label] != counts[1][label]}
+    if not bounds:
+        changed_labels -= _BOUNDS
+    contexts = _Contexts(was, now, olds, news)
+    steps = SequenceMatcher(None, [word.casefold() for word in was], [word.casefold() for word in now], autojunk=False)
+    changed, flagged = False, set()
+    for kind, start, end, first, last in steps.get_opcodes():
+        run, put = was[start:end], now[first:last]
+        if kind == "equal" or _spaced(run) == _spaced(put):
+            continue
+        old_here, new_here = _overlap(before, start, end), _overlap(after, first, last)
+        changed_here = (old_here - new_here) + (new_here - old_here)
+        labels = set(changed_here) & changed_labels
+        meaning = bool(labels)
+        telling, marked = contexts.telling(run, put, first)
+        if not (meaning or telling):
+            continue
+        changed = True
+        if meaning:
+            flagged |= _meaning_flags(after, first, last, labels)
+        flagged |= marked
+    return changed, flagged
+
+
+def _terms(words: Sequence[str]) -> list[tuple[str, int, int]]:
+    folded = [word.casefold() for word in words]
+    found: list[tuple[str, int, int]] = []
+    at = 0
+    while at < len(folded):
+        chosen = _term_at(folded, at)
+        if chosen is None:
+            at += 1
+            continue
+        label, length = chosen
+        found.append((label, at, at + length))
+        at += length
+    return found
+
+
+def _term_at(folded: Sequence[str], at: int) -> tuple[str, int] | None:
+    for length in range(min(_LONGEST_PHRASE, len(folded) - at), 0, -1):
+        piece = tuple(folded[at : at + length])
+        chosen = _PHRASES.get(piece)
+        if chosen is None and length == 1:
+            chosen = _MEANING.get(piece[0])
+        if chosen is not None:
+            return chosen, length
+    return None
+
+
+def _overlap(terms: Sequence[tuple[str, int, int]], start: int, end: int) -> Counter[str]:
+    return Counter(label for label, low, high in terms if low < end and high > start)
+
+
+def _meaning_flags(terms: Sequence[tuple[str, int, int]], start: int, end: int, labels: set[str]) -> set[int]:
+    return {
+        at
+        for label, low, high in terms
+        if label in labels and low < end and high > start
+        for at in range(max(low, start), min(high, end))
+    }
+
+
+_BOUNDS = frozenset({"at least", "at most", "more than", "less than"})
+
+
+def _spaced(words: Sequence[str]) -> str:
+    return "".join(words).casefold()
+
+
+class _Contexts:
+    def __init__(self, was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str]) -> None:
+        self.was = [word for word in was if _is_noun(word)]
+        self.now = [word for word in now if _is_noun(word)]
+        self.olds = [word for word in olds if _is_noun(word)]
+        self.news = [word for word in news if _is_noun(word)]
+
+    def telling(self, run: Sequence[str], put: Sequence[str], first: int) -> tuple[bool, set[int]]:
+        told = False
+        for word in dict.fromkeys(run):
+            if _is_noun(word) and _noun_count(word, self.was) > _noun_count(word, self.news):
+                told = True
+                break
+        marked = set()
+        for at, word in enumerate(put):
+            if _is_noun(word) and _noun_count(word, self.now) > _noun_count(word, self.olds):
+                marked.add(first + at)
+        if put and _numbers(put) != _numbers(run):
+            told = True
+            marked |= _number_flags(run, put, first)
+        return told or bool(marked), marked
+
+
+def _number_flags(run: Sequence[str], put: Sequence[str], first: int) -> set[int]:
+    shown = Counter(_number_key(word) for word in run if _number_key(word))
+    marked = set()
+    for at, word in enumerate(put):
+        key = _number_key(word)
+        if not key:
+            continue
+        if shown[key]:
+            shown[key] -= 1
+        else:
+            marked.add(first + at)
+    return marked
+
+
+def _is_noun(word: str) -> bool:
+    return word[:1].isupper() and word.isalpha() and len(word) >= _NOUN and not _DETERMINER.match(word.casefold())
+
+
+def _noun_count(word: str, nouns: Sequence[str]) -> int:
+    return sum(1 for other in nouns if _same_stem(word, other))
+
+
+def _number_key(word: str) -> str:
+    folded = word.casefold()
+    if _NUMBER.search(folded):
+        return folded
+    return folded if folded in _NUMBER_WORDS else ""
+
+
+def _numbers(words: Sequence[str]) -> Counter[str]:
+    return Counter(key for word in words if (key := _number_key(word)))
+
+
+def _plain(text: str) -> str:
+    return one_line(_BROKEN.sub(r"\1", text.translate(_MARKS)))
+
+
+def _term_spans(text: str) -> list[tuple[int, int]]:
+    plain, owners = _plain_mapping(text)
+    return [(owners[found.start()], owners[found.end() - 1] + 1) for found in _TERM.finditer(plain)]
+
+
+def _plain_mapping(text: str) -> tuple[str, list[int]]:
+    chars, owners = _broken(text.translate(_MARKS))
+    words = _words_of(chars, owners)
+    plain: list[str] = []
+    taken: list[int] = []
+    for number, word in enumerate(words):
+        if number:
+            plain.append(" ")
+            taken.append(word[0][1])
+        chars_out, owners_out = _visible(word)
+        plain.extend(chars_out)
+        taken.extend(owners_out)
+    return "".join(plain), taken
+
+
+def _broken(marked: str) -> tuple[list[str], list[int]]:
+    chars: list[str] = []
+    owners: list[int] = []
+    last = 0
+    for found in _BROKEN.finditer(marked):
+        _take(marked, last, found.start(), chars, owners)
+        _take(marked, found.start(1), found.end(1), chars, owners)
+        last = found.end()
+    _take(marked, last, len(marked), chars, owners)
+    return chars, owners
+
+
+def _take(source: str, start: int, end: int, chars: list[str], owners: list[int]) -> None:
+    chars.extend(source[start:end])
+    owners.extend(range(start, end))
+
+
+def _words_of(chars: Sequence[str], owners: Sequence[int]) -> list[list[tuple[str, int]]]:
+    words: list[list[tuple[str, int]]] = []
+    current: list[tuple[str, int]] = []
+    for char, at in zip(chars, owners, strict=True):
+        if not char.isspace():
+            current.append((char, at))
+            continue
+        if current:
+            words.append(current)
+            current = []
+    if current:
+        words.append(current)
+    return words
+
+
+def _visible(word: Sequence[tuple[str, int]]) -> tuple[list[str], list[int]]:
+    plain = [char for char, _at in word if unicodedata.category(char) not in _HIDDEN]
+    taken = [at for char, at in word if unicodedata.category(char) not in _HIDDEN]
+    return plain, taken
+
+
+def around(was: str, now: str, context: int) -> tuple[str, str]:
+    before, after = was.split(" "), now.split(" ")
+    head = next((at for at, pair in enumerate(zip(before, after, strict=False)) if pair[0] != pair[1]), 0)
+    ends = zip(reversed(before[head:]), reversed(after[head:]), strict=False)
+    tail = next((at for at, pair in enumerate(ends) if pair[0] != pair[1]), 0)
+    start, cut = max(0, head - context), max(0, tail - context)
+    return _kept(before, start, len(before) - cut), _kept(after, start, len(after) - cut)
+
+
+def _kept(words: Sequence[str], start: int, end: int) -> str:
+    return f"{'… ' if start else ''}{' '.join(words[start:end])}{' …' if end < len(words) else ''}"
+
+
+def _same_stem(one: str, other: str) -> bool:
+    first, second = one.casefold().translate(_FOLD), other.casefold().translate(_FOLD)
+    shared = next((at for at, pair in enumerate(zip(first, second, strict=False)) if pair[0] != pair[1]), None)
+    shared = min(len(first), len(second)) if shared is None else shared
+    return shared >= max(_STEM, max(len(first), len(second)) - _ENDING)

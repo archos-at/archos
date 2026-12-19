@@ -1,0 +1,22 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Comparing two editions no longer skips a table row named by an area such
+    as 1.600 m², and it notices a changed value in brackets, two values that
+    swapped places, also inside a list cell, and a change anywhere in a long
+    cell or list item. A footnote mark after a value is not taken for a change.
+  - >
+    A table rewritten beyond pairing still names the values that changed, but
+    pairs a renamed row only by its number or its values, never by its place.
+    Rows of the same name say which one they are, and a dropped condition is
+    placed by the new wording and is not hidden by a sub-clause about something
+    else.
+  - >
+    A sentence that stays but now names another thing, such as Luft/Wasser in
+    place of Sole/Wasser, or whose müssen/dürfen/nicht changed, is quoted
+    in both editions with all its changes. A bound worded as a threshold word
+    or negated threshold verb („mindestens“ ↔ „nicht unterschreiten“,
+    „nicht mehr als“ ↔ „höchstens“) is no change; a changed bound, number,
+    cross-reference or inserted phrase is quoted.
