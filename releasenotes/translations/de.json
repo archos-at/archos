@@ -1408,6 +1408,10 @@
     "de": "Bei einer Frage zur Rechtslage an einem bestimmten Tag, etwa am Einreichungstag eines Antrags, wird nun die von Ihnen genannte Vorschrift gefunden und in der an diesem Tag geltenden Fassung wiedergegeben; bisher konnte die Vorschrift übersehen werden, sogar bei Fragen zur heutigen Rechtslage. Für heute und spätere Tage wird der heutige Text herangezogen, und die Antwort weist darauf hin."
   },
   {
+    "en": "A question about what changed in the tables of a guideline shows the tables changed in content first, then those changed only editorially, and never puts a table without change marks ahead of them.",
+    "de": "Eine Frage dazu, was sich in den Tabellen einer Richtlinie geändert hat, zeigt zuerst die inhaltlich geänderten Tabellen und danach die nur redaktionell geänderten. Tabellen ohne Änderungsmarkierungen werden dabei nie davor angezeigt."
+  },
+  {
     "en": "A question about what changed in the tables of an OIB guideline now shows the changed tables first, and an answer that cites several change lists explains their change marks once instead of under every list.",
     "de": "Eine Frage zu Änderungen in den Tabellen einer OIB-Richtlinie zeigt jetzt zuerst die geänderten Tabellen. Eine Antwort, die mehrere Änderungslisten zitiert, erklärt deren Änderungsmarkierungen einmal statt unter jeder Liste."
   },
@@ -1440,8 +1444,16 @@
     "de": "Eine Frage, in der OIB-Richtlinien genannt werden – auch als „Richtlinien 2 und 4“ oder „RL 2.1 bis 2.3“ –, zeigt keine Passagen aus anderen Richtlinien mehr an und nennt die ausgelassenen Richtlinien. Sie endet nicht mehr mit einem Büroordner, der nichts mit der betreffenden Richtlinie zu tun hat."
   },
   {
+    "en": "A question that names an OIB guideline no longer ends with drawings, reports or screenshots from the office library that have nothing to do with that guideline.",
+    "de": "Eine Frage, in der eine OIB-Richtlinie genannt wird, führt nicht mehr zu Zeichnungen, Berichten oder Screenshots aus der Bürobibliothek, die mit dieser Richtlinie nichts zu tun haben."
+  },
+  {
     "en": "A question that names an edition, such as \"Erläuterungen Ausgabe April 2019\", now finds that edition and lists it first. A year alone, as in \"Fluchtweg 2 m im Jahr 2019\", picks no edition.",
     "de": "Eine Frage, die eine Ausgabe nennt, etwa „Erläuterungen Ausgabe April 2019“, findet diese Ausgabe jetzt und listet sie zuerst. Eine Jahreszahl allein, wie in „Fluchtweg 2 m im Jahr 2019“, wählt keine Ausgabe aus."
+  },
+  {
+    "en": "A question that names the Erläuterungen of an edition, such as \"OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019\", now answers from those Erläuterungen, not from the guideline of the same year.",
+    "de": "Eine Frage, die die Erläuterungen einer Ausgabe nennt, etwa „OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019“, wird jetzt anhand dieser Erläuterungen beantwortet und nicht anhand der Richtlinie desselben Jahres."
   },
   {
     "en": "A question that needs several lookups, such as the same rule in two states, is answered in one step instead of one lookup after another, and every passage it read is cited as before.",
@@ -7200,6 +7212,10 @@
     "de": "Die Zeile über jedem Ordner, die anzeigt, wie viel Piloti gelesen hat, klappt jetzt an Ort und Stelle auf: Sie bleibt dort, wo Sie sie angeklickt haben, und die Übersicht klappt darunter auf, statt dass die Zeile verschwindet und ein separates Feld erscheint."
   },
   {
+    "en": "The line saying what was left out now comes at the end of the answer, with how many passages it left out and how to include them.",
+    "de": "Die Zeile mit den ausgelassenen Inhalten steht jetzt am Ende der Antwort und nennt die Anzahl der ausgelassenen Passagen sowie, wie Sie diese einbeziehen können."
+  },
+  {
     "en": "The lines between the parts of the sidebar are gone, in the sidebar and in the tab bar on a phone.",
     "de": "Die Trennlinien zwischen den Bereichen der Seitenleiste fehlen nun sowohl in der Seitenleiste als auch in der Tab-Leiste auf dem Smartphone."
   },
@@ -7358,6 +7374,10 @@
   {
     "en": "The organization's audit log now shows what Piloti did and for whom: the Anmerkungen it set, changed or deleted, its proposals and who decided them, and every time it was woken and how that ended, with why when it gave up. Who undid one of Piloti's changes, and who took over or dismissed an Anmerkung it proposed, is in it too.",
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
+  },
+  {
+    "en": "The overview of a guideline lists the new Punkte of its change list in order of their number.",
+    "de": "Die Übersicht einer Richtlinie listet die neuen Punkte ihres Changelogs nach Nummer sortiert auf."
   },
   {
     "en": "The overview of a guideline now names every Punkt its change list marks as new, sub-Punkte included, and says how to list every marked change. It uses only the change list of the edition it shows, and says so when a long list was read only in part.",
