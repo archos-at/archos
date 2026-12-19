@@ -16,13 +16,6 @@ from knowledge_layer.chunk_positions import split_prefix
 
 from .cells import read_rows
 from .cells import without_tables
-from .moved_text import Others
-from .moved_text import Reworded
-from .moved_text import held
-from .moved_text import placed
-from .moved_text import renumbered
-from .moved_text import resembled
-from .moved_text import reworded
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
@@ -92,69 +85,6 @@ class _Item:
     start: int
     end: int
     under: _Item | None
-
-
-def compared(old: Sequence[Any], new: Sequence[Any], missed_only: bool = False) -> dict[str, list[str]]:
-    before, after = _by_clause(old), _by_clause(new)
-    sources = renumbered(*({clause: text for clause, (text, *_rest) in side.items()} for side in (before, after)))
-    elsewhere = [
-        (clause, _said_in(text), _said_in(before.get(clause, ("",))[0])) for clause, (text, *_r) in after.items()
-    ]
-    found: dict[str, list[str]] = {}
-    for clause, (text, marks, unread) in after.items():
-        if missed_only and unread:
-            continue
-        others = [other for other in elsewhere if other[0] != clause]
-        listed = _compared_clause(clause, text, before, after, sources, others)
-        listed = missed(listed, marks, text) if missed_only else listed
-        if listed:
-            found[clause] = [item.said for item in listed]
-    return found
-
-
-def _compared_clause(
-    clause: str, text: str, before: dict[str, Any], after: dict[str, Any], sources: dict[str, str], others: Others
-) -> list[Difference]:
-    away = {source: moved for moved, source in sources.items()}
-    source = sources.get(clause, None if clause in away else clause)
-    listed = [Difference(f"was {source} in the edition before", ())] if clause in sources else []
-    if clause in away:
-        listed.append(Difference(f"what {clause} said in the edition before now stands in {away[clause]}", ()))
-    elif source != clause and clause in before:
-        listed += _left(clause, before, after)
-    if source not in before:
-        return listed
-    below = "\n".join(other for name, (other, _marks, _unread) in after.items() if name.startswith(f"{clause}."))
-    return listed + _settled(differences(before[source][0], text, below), text, others)
-
-
-def _said_in(text: str) -> list[str]:
-    return [sentence for _span, sentence in _sentences(text)]
-
-
-def _left(clause: str, before: dict[str, Any], after: dict[str, Any]) -> list[Difference]:
-    news, olds = ({name: text for name, (text, *_r) in side.items()} for side in (after, before))
-    holder = held(olds[clause], news, olds)
-    return [Difference(f"what {clause} said in the edition before now stands in {holder}", ())] if holder else []
-
-
-def _settled(found: Sequence[Difference], text: str, others: Others) -> list[Difference]:
-    settled = []
-    for item in found:
-        moved = placed(item.sentence, others) if item.sentence else None
-        changed = reworded(item.sentence, _said_in(text)) if item.sentence else None
-        if changed is not None:
-            settled.append(_reworded(changed))
-        elif moved is not None:
-            settled.append(Difference(f"{quoted(item.sentence, _LEAD_CHARS)} now stands in {moved}", ()))
-        elif not item.sentence or not resembled(item.sentence, others):
-            settled.append(item)
-    return settled
-
-
-def _reworded(changed: Reworded) -> Difference:
-    where = quoted(changed.sentence, _LEAD_CHARS)
-    return Difference(f"{quoted(changed.was, _LEAD_CHARS)} → {quoted(changed.now, _LEAD_CHARS)} ({where})", ())
 
 
 def _by_clause(chunks: Sequence[Any]) -> dict[str, tuple[str, list[ChangeMark], bool]]:

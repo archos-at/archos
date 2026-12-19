@@ -1114,16 +1114,19 @@ and a number with its unit stay whole („"1,51" → "1,48"“); a row that only
 footnote marker or a lone footnote digit, an apostrophe variant, `m2` against `m²`, a word broken
 at a line end, a space before a bracket and an empty cell are no change. A deletion never shows
 in a change list. It is said to be ours, not the publisher's, and
-compares a clause with the clause it was: the clause of the same number, unless the edition before
-holds this clause's text near word for word under another number, which the comparison then names
-(„was 2.8.4 in the edition before“), as it names where the text of the clause that held this
-number now stands („what 2.8.5 said in the edition before now stands in 2.8.6“,
-`read_passage/moved_text.py`). A read of one clause takes the whole edition before for this, and a
-number that now holds other text is never compared with the text it held. A sentence the clause no
-longer has is named where it now stands when another clause holds it and did not before („… now
-stands in 3.9.8“), shown as a renamed term when one run of it changed and the rest stays
-(„"Konstruktionen unter der Rohdecke" → "Deckenbekleidungen" (…)“), and left out when another
-clause holds a sentence much like it. A value is paired with the value of the same unit whose words
+compares a clause with the clause it was, pairing both whole editions, even when one clause is
+read (`read_passage/moved_text.py`). A clause pairs with another number when its words, in order,
+are at least 85 % those of the clause there, that clause did not keep its own number, and no
+other clause pairs with it, so a split clause pairs with neither half. The comparison names the
+pairing („was 2.8.4 in the edition before“) and the runs of words changed against it („drops
+"nicht" after …“; three, then how many more), and says where the text of the number now stands („what 2.8.5 said in the edition before now
+stands in 2.8.6“, „… now stands, changed, in 2.4.8“). When a number holds another clause's text,
+each sentence it held is named as gone unless it still stands there or stands word for word
+elsewhere. A sentence the clause no longer has is named where it now stands only when another
+clause has the same sentence word for word and did not before („… now stands in 3.9.8“), and as
+a renamed term only when one run of it changed, with the same numbers, against a sentence the
+edition before did not have („"Konstruktionen unter der Rohdecke" → "Deckenbekleidungen" (…)“);
+the heading path above a passage never counts. A value is paired with the value of the same unit whose words
 around it match, the same value first, so a value standing elsewhere in the clause hides no
 change; it counts as shown when content marks cover the part of it that changed, a moved item
 when they cover the whole item. The comparison runs only when the list names the edition it

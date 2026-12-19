@@ -5,5 +5,5 @@ fixes:
   - >
     Comparing two editions now follows a clause to its new number: a rule
     that moved from 2.8.5 to 2.8.6 is said to stand in 2.8.6 instead of being
-    called gone, a renumbered clause is compared with the clause it was, and a
-    renamed term is named as such while the requirement around it stays.
+    called gone, with any changed words named; a clause deleted under a reused
+    number is still named as gone; and a renamed term is named as such.

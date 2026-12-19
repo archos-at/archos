@@ -19,12 +19,12 @@ from .change_summary import is_new
 from .change_summary import what_changed
 from .fetch import _fetch_all
 from .models import PassageTarget
+from .moved_text import compared
 from .outline import _addresses
 from .outline import _whole_document_filters
 from .ranges import _passage_filters
 from .targets import _document_id
 from .targets import _documents_in
-from .wording import compared
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
@@ -172,9 +172,11 @@ async def _marked(
     earlier: PassageTarget | None,
     editions: dict[str, asyncio.Future[list[Any]]] | None = None,
 ) -> _Marked | None:
-    chunks, before = await asyncio.gather(_clause_chunks(listed, clause), _edition(earlier, editions or {}))
+    editions = {} if editions is None else editions
+    reads = _clause_chunks(listed, clause), _edition(earlier, editions), _edition(listed, editions)
+    chunks, before, edition = await asyncio.gather(*reads)
     said = what_changed(chunks, quoted)
-    ours = compared(before, chunks).get(clause, [])
+    ours = compared(before, chunks, edition=edition).get(clause, [])
     if not said and not ours:
         return None
     read = [chunk for chunk in chunks if stored_marks(chunk.metadata) is not None]
@@ -217,7 +219,8 @@ async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[An
     earlier = earlier_edition(listed, await _documents_in(listed.collection))
     if earlier is None or not same_edition(against or "", earlier):
         return ""
-    found = compared(await _whole_edition(earlier), changed, missed_only=True)
+    before, edition = await asyncio.gather(_whole_edition(earlier), _whole_edition(listed))
+    found = compared(before, changed, missed_only=True, edition=edition)
     if not found:
         return ""
     listed_lines = "\n".join(f"- {shown_clause(clause)}: {'; '.join(said)}" for clause, said in found.items())
