@@ -10,6 +10,7 @@ from agent.common.wire_values import text_of
 MAX_EDITIONS = 200
 MAX_BINDING_TERRITORIES = 32
 MAX_DEVIATIONS = 8
+MAX_BINDING_PERIODS = 64
 
 
 @dataclass(frozen=True)
@@ -22,10 +23,14 @@ class EditionBinding:
     source_url: str | None = None
     designation: str | None = None
     deviations: tuple[str, ...] = ()
+    until: str | None = None
 
     @property
     def law(self) -> str:
         return self.designation or self.title
+
+    def holds_on(self, day: str) -> bool:
+        return (self.since or "") <= day and (self.until is None or day <= self.until)
 
 
 @dataclass(frozen=True)
@@ -37,6 +42,7 @@ class EditionBindings:
     designation: str | None = None
     title: str = ""
     interprets: str | None = None
+    periods: tuple[EditionBinding, ...] = ()
 
     @property
     def binding_in(self) -> tuple[str, ...]:
@@ -50,7 +56,7 @@ class EditionBindings:
         return ", ".join(part for part in (self.designation or self.title, self.label) if part)
 
 
-def _edition_bindings(value: object) -> tuple[EditionBinding, ...]:
+def _edition_bindings(value: object, limit: int = MAX_BINDING_TERRITORIES) -> tuple[EditionBinding, ...]:
     items = value if isinstance(value, list) else []
     return tuple(
         EditionBinding(
@@ -62,8 +68,9 @@ def _edition_bindings(value: object) -> tuple[EditionBinding, ...]:
             source_url=public_url_of(item.get("sourceUrl")),
             designation=text_of(item.get("designation")),
             deviations=strings_of(item.get("deviations"))[:MAX_DEVIATIONS],
+            until=day_of(item.get("until")),
         )
-        for item in items[:MAX_BINDING_TERRITORIES]
+        for item in items[:limit]
         if isinstance(item, dict) and all(text_of(item.get(name)) for name in ("territory", "workId", "title"))
     )
 
@@ -79,6 +86,7 @@ def parse_editions(value: object) -> tuple[EditionBindings, ...]:
             designation=text_of(item.get("designation")),
             title=text_of(item.get("title")) or "",
             interprets=text_of(item.get("interprets")),
+            periods=_edition_bindings(item.get("periods"), MAX_BINDING_PERIODS),
         )
         for item in items[:MAX_EDITIONS]
         if isinstance(item, dict) and text_of(item.get("editionId")) and text_of(item.get("label"))

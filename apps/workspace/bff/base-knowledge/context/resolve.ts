@@ -1,23 +1,21 @@
 import { chainAt, resolveChain, roleRank } from '../chain/resolve'
-import { countryOf, inInterval } from '../chain/territory-chain'
+import { countryOf } from '../chain/territory-chain'
 import { MAX_SOURCE_REFS } from '../chain/source-refs'
 import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
-import { nameOf, provisionAddressOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
+import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import { interpretedEditions } from './interpretations'
+import { periodsOf } from './periods'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
 import {
   GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
   MAX_CONTEXT_USES,
-  MAX_BINDING_TERRITORIES,
   MAX_CONTEXT_EDITIONS,
-  MAX_DEVIATIONS,
   MAX_ISSUER_CHARS,
   MAX_SITE_PLACES,
   type ContextEdition,
-  type ContextEditionBinding,
   type ContextUse,
   type Gate,
   type GateState,
@@ -93,41 +91,23 @@ export interface EditionBindings {
 export const NO_EDITION_BINDINGS: EditionBindings = { editions: [], bindings: [], territoryNames: new Map() }
 
 export function editionsOn(held: EditionBindings, date: string): ContextEdition[] {
-  const bindings = new Map<string, ContextEditionBinding[]>()
-  for (const { editionId, law, territoryIds, validFrom, validTo, deviations = [] } of held.bindings) {
-    if (!inInterval(date, validFrom, validTo)) continue
-    const deviating = deviationsOn(deviations, date)
-    const stated = territoryIds.map((id) => ({
-      territory: nameOf(held.territoryNames.get(id) ?? id),
-      workId: law.workId,
-      designation: law.designation ? nameOf(law.designation) : null,
-      title: nameOf(law.title),
-      address: nameOf(law.provision) ? provisionAddressOf(law, law.provision) : null,
-      since: validFrom,
-      sourceUrl: law.sourceUrl,
-      ...(deviating.length > 0 ? { deviations: deviating } : {}),
-    }))
-    bindings.set(editionId, [...(bindings.get(editionId) ?? []), ...stated])
-  }
+  const periods = periodsOf(held, date)
   return [...held.editions]
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, MAX_CONTEXT_EDITIONS)
-    .map((edition) => ({
-      editionId: edition.id,
-      designation: edition.designation ? nameOf(edition.designation) : null,
-      title: nameOf(edition.title),
-      label: nameOf(edition.label),
-      bindings: [...(bindings.get(edition.id) ?? [])]
-        .sort((a, b) => (a.territory < b.territory ? -1 : a.territory > b.territory ? 1 : 0))
-        .slice(0, MAX_BINDING_TERRITORIES),
-      corpusFiles: [...edition.corpusFiles].slice(0, 16),
-      ...(edition.interprets ? { interprets: edition.interprets } : {}),
-    }))
-}
-
-function deviationsOn(deviations: readonly Deviation[], date: string): string[] {
-  const named = deviations.filter((deviation) => inInterval(date, deviation.validFrom, deviation.validTo)).map((deviation) => nameOf(deviation.provision))
-  return [...new Set(named.filter((provision) => provision.length > 0))].slice(0, MAX_DEVIATIONS)
+    .map((edition) => {
+      const found = periods.get(edition.id)
+      return {
+        editionId: edition.id,
+        designation: edition.designation ? nameOf(edition.designation) : null,
+        title: nameOf(edition.title),
+        label: nameOf(edition.label),
+        bindings: found?.bindings ?? [],
+        corpusFiles: [...edition.corpusFiles].slice(0, 16),
+        ...(edition.interprets ? { interprets: edition.interprets } : {}),
+        ...(found && found.periods.length > 0 ? { periods: found.periods } : {}),
+      }
+    })
 }
 
 export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly string[]): EditionBindings {
