@@ -39,7 +39,7 @@ fn is_number(text: &str) -> bool {
 }
 
 pub(crate) fn rows(row: Vec<Cell>) -> Vec<Vec<Option<Tinted>>> {
-    let lists = lists(&row);
+    let lists = lists(&row).max(stacked(&row));
     if lists == 0 {
         return vec![row.into_iter().map(|cell| cell.map(|lines| Tinted::joined(&lines, "\n"))).collect()];
     }
@@ -54,6 +54,20 @@ fn lists(row: &[Cell]) -> usize {
     let mut beside = filled.peekable();
     let listed = beside.peek().is_some() && beside.all(|lines| lines.len() == labels.len()) && labels.iter().all(opens_an_entry);
     if listed { labels.len() } else { 0 }
+}
+
+fn stacked(row: &[Cell]) -> usize {
+    let filled: Vec<&Vec<Tinted>> = row.iter().flatten().filter(|lines| !lines.is_empty()).collect();
+    let tall: Vec<&Vec<Tinted>> = filled.iter().copied().filter(|lines| lines.len() > 1).collect();
+    let Some(count) = tall.first().map(|lines| lines.len()) else { return 0 };
+    let even = tall.len() > 1 && tall.iter().all(|lines| lines.len() == count);
+    let holds_a_place = tall.iter().any(|lines| lines.iter().any(|line| is_placeholder(&line.text)));
+    if even && holds_a_place { count } else { 0 }
+}
+
+fn is_placeholder(text: &str) -> bool {
+    let text = text.trim();
+    !text.is_empty() && text.chars().all(|dash| matches!(dash, '-' | '–' | '—'))
 }
 
 #[cfg(test)]
@@ -94,6 +108,16 @@ mod tests {
         assert_eq!(rows(two_values).len(), 1);
         let header = vec![cell(&["Elektrische Energie", "(Monatswerte)"]), cell(&["fPE", "[---]"])];
         assert_eq!(rows(header).len(), 1);
+    }
+
+    #[test]
+    fn values_stacked_beside_a_placeholder_are_rows() {
+        let class = vec![cell(&["4"]), cell(&["≤ 4"]), cell(&["≤ 11"]), cell(&["1", "--"]), cell(&["--", "je ≤ 400"])];
+        let read: Vec<Vec<Option<String>>> = rows(class).into_iter().map(|row| row.into_iter().map(|cell| cell.map(|cell| cell.text)).collect()).collect();
+        let text = |cells: [&str; 5]| cells.map(|cell| Some(cell.to_owned())).to_vec();
+        assert_eq!(read, [text(["4", "≤ 4", "≤ 11", "1", "--"]), text(["", "", "", "--", "je ≤ 400"])]);
+        let alone = vec![cell(&["1"]), cell(&["≤ 3"]), cell(&["≤ 2 Wohnungen", "1 Betriebseinheit"]), cell(&["--"])];
+        assert_eq!(rows(alone).len(), 1);
     }
 
     #[test]
