@@ -12,5 +12,9 @@ fixes:
     keep each value in its own row and column.
 operators:
   - >
-    Passages are cut anew: the file service's sweep cuts every document again
-    after the deploy, and 23 documents of the base corpus read differently.
+    Passages are cut anew: after the deploy the file service's sweep cuts
+    again every document whose page reads it kept, and 23 documents of the
+    base corpus read differently. A document without kept page reads keeps
+    its old passages and is marked skipped (recut_skipped_why
+    kept_reads_missing) until it is read again with "Erneut lesen"; on dev
+    no document lacks them.
