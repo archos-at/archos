@@ -150,6 +150,14 @@ repos:
         language: system
         types: [text]
 
+      - id: product-decisions
+        priority: 20
+        name: every question for the product owner is listed in the product decision log
+        entry: python3 scripts/check_product_decisions.py
+        language: system
+        pass_filenames: false
+        files: \.md$|^scripts/check_product_decisions\.py$
+
       - id: patched-dependencies
         priority: 20
         name: every patch in patchedDependencies is keyed to the version bun.lock installs
