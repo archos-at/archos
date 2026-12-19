@@ -701,10 +701,11 @@ def test_a_changed_short_trailing_sentence_is_quoted():
 
 
 def test_a_year_after_a_preposition_ends_its_sentence():
-    old = "3.1 Die Regel gilt seit 2020. Die Türen sind zu öffnen."
-    new = "3.1 Die Regel gilt seit 2020."
+    for year in ("1699", "1789", "2020", "2100"):
+        old = f"3.1 Die Regel gilt seit {year}. Die Türen sind zu öffnen."
+        new = f"3.1 Die Regel gilt seit {year}."
 
-    assert _said(old, new) == ['no longer says "Die Türen sind zu öffnen"']
+        assert _said(old, new) == ['no longer says "Die Türen sind zu öffnen"']
 
 
 def test_a_date_or_ordinal_wrapped_across_a_line_stays_in_its_sentence():
@@ -762,3 +763,35 @@ def test_a_merged_split_quote_spans_its_changed_word_and_a_full_mark_hides_it():
     start, end = found.spans[0]
     assert missed([found], [ChangeMark(start, end, CONTENT)], new) == []
     assert missed([found], [], new) == [found]
+
+
+def test_a_sentence_ending_abbreviation_ends_the_sentence():
+    for ending in ("usw.", "etc.", "Dez."):
+        old = f"3.1 Die Türen sind zu öffnen {ending} Die Fenster sind zu schließen."
+        new = f"3.1 Die Türen sind zu öffnen {ending}"
+        assert _said(old, new) == ['no longer says "Die Fenster sind zu schließen"']
+
+    old = "3.1 Die Türen sind zu öffnen usw.\nDie Fenster sind zu schließen."
+    assert _said(old, "3.1 Die Türen sind zu öffnen usw.") == ['no longer says "Die Fenster sind zu schließen"']
+    assert _said("Das ist die Art. Die Türen sind zu öffnen.", "Das ist die Art.") == [
+        'no longer says "Die Türen sind zu öffnen"'
+    ]
+
+
+def test_a_decimal_with_a_comma_or_slash_ends_its_sentence():
+    for number in ("0,7", "2020/21", "2020-21", "12:30"):
+        old = f"3.1 Der Wert beträgt {number}. Die Türen sind zu öffnen."
+        new = f"3.1 Der Wert beträgt {number}."
+        assert _said(old, new) == ['no longer says "Die Türen sind zu öffnen"']
+
+
+def test_a_split_sentence_does_not_borrow_a_following_sentence():
+    old = "3.1 Die Türen sind zu öffnen und die Fenster sind zu schließen."
+    new = "3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen. Und zu prüfen."
+
+    [found] = differences(old, new)
+    assert found.said == (
+        '"3.1 Die Türen sind zu öffnen und die Fenster sind zu schließen" → '
+        '"3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen"'
+    )
+    assert found.spans == ()

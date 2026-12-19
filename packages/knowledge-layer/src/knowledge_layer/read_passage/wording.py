@@ -87,6 +87,7 @@ _NUMBER = re.compile(r"\d")
 _YEAR = re.compile(r"^(?:19|20)\d{2}$")
 
 Span = tuple[int, int]
+_Sentence = tuple[Span, str, Sequence[str]]
 
 
 @dataclass(frozen=True)
@@ -424,13 +425,13 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new, 1)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
-    runs, joined = _word_runs(now), _merged_sentences(now, new)
+    runs = _word_runs(now)
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
         if tuple(words) in runs:
             continue
-        candidates = [*now, *(other for other in joined if _split_from(words, other[2]))]
+        candidates = [*now, *_split_candidates(words, now, new)]
         best = max(candidates, key=lambda other: _share(words, other[2]), default=None)
         if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
@@ -445,7 +446,7 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
 
 def _dropped_sentence(
     sentence: str,
-    best: tuple[Span, str, Sequence[str]],
+    best: _Sentence,
     conditions: Sequence[tuple[int, int, int, int]],
     valid: Sequence[tuple[int, int, int, int]],
     kept_text: tuple[str, str],
@@ -471,8 +472,37 @@ def _dropped_sentence(
     return [*drops, _quote_pair(pair, best)] if pair else drops
 
 
-def _split_from(words: Sequence[str], merged: Sequence[str]) -> bool:
-    return _token_share(words, merged) >= _KEPT_SENTENCE and _token_share(merged, words) >= _SPLIT_COVERAGE
+def _split_candidates(words: Sequence[str], now: Sequence[_Sentence], text: str) -> list[_Sentence]:
+    merged = []
+    kept = Counter(words)
+    for at in range(len(now)):
+        _extend_split(merged, words, kept, now, at, text)
+    return merged
+
+
+def _extend_split(
+    merged: list[_Sentence], words: Sequence[str], kept: Counter[str], now: Sequence[_Sentence], at: int, text: str
+) -> None:
+    remaining = kept.copy()
+    if not _take(remaining, now[at][2]):
+        return
+    for stop in range(at + 1, min(len(now), at + 4)):
+        if not _take(remaining, now[stop][2]):
+            break
+        low, high = now[at][0][0], now[stop][0][1]
+        sentence = text[low:high]
+        part = _words(sentence)
+        if _token_share(words, part) >= _KEPT_SENTENCE and _token_share(part, words) >= _SPLIT_COVERAGE:
+            merged.append(((low, high), sentence, part))
+
+
+def _take(remaining: Counter[str], part: Sequence[str]) -> bool:
+    counts = Counter(part)
+    shared = sum(min(max(remaining[word], 0), count) for word, count in counts.items())
+    if 2 * shared < len(part):
+        return False
+    remaining.subtract(counts)
+    return True
 
 
 def _token_share(part: Sequence[str], whole: Sequence[str]) -> float:
@@ -480,12 +510,12 @@ def _token_share(part: Sequence[str], whole: Sequence[str]) -> float:
     return sum(min(kept[word], count) for word, count in Counter(part).items()) / max(len(part), 1)
 
 
-def _merged_quote(sentence: str, best: tuple[Span, str, Sequence[str]]) -> list[Difference]:
+def _merged_quote(sentence: str, best: _Sentence) -> list[Difference]:
     was, now = around(sentence, best[1], _CONTEXT_WORDS)
     return [Difference(f"{quoted(was, _LEAD_CHARS)} → {quoted(now, _LEAD_CHARS)}", _changed_new(sentence, best))]
 
 
-def _changed_new(sentence: str, best: tuple[Span, str, Sequence[str]]) -> tuple[Span, ...]:
+def _changed_new(sentence: str, best: _Sentence) -> tuple[Span, ...]:
     words = list(_WORD.finditer(best[1]))
     steps = SequenceMatcher(None, _words(sentence), list(best[2]), autojunk=False).get_opcodes()
     offset = best[0][0]
@@ -498,7 +528,7 @@ def _changed_new(sentence: str, best: tuple[Span, str, Sequence[str]]) -> tuple[
 
 def _told_sentence(
     sentence: str,
-    best: tuple[Span, str, Sequence[str]],
+    best: _Sentence,
     valid: Sequence[tuple[int, int, int, int]],
     kept_text: tuple[str, str],
 ) -> list[Difference]:
@@ -509,26 +539,14 @@ def _told_sentence(
     return [*found, _quote_pair(pair, best)] if pair else found
 
 
-def _quote_pair(pair: tuple[str, str, tuple[Span, ...]], best: tuple[Span, str, Sequence[str]]) -> Difference:
+def _quote_pair(pair: tuple[str, str, tuple[Span, ...]], best: _Sentence) -> Difference:
     said, now_said, changed = pair
     offset = best[0][0]
     spans = tuple((offset + low, offset + high) for low, high in changed)
     return Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans)
 
 
-def _merged_sentences(
-    now: Sequence[tuple[Span, str, Sequence[str]]], text: str
-) -> list[tuple[Span, str, Sequence[str]]]:
-    merged: list[tuple[Span, str, Sequence[str]]] = []
-    for at in range(len(now)):
-        for stop in range(at + 1, min(len(now), at + 4)):
-            low, high = now[at][0][0], now[stop][0][1]
-            sentence = text[low:high]
-            merged.append(((low, high), sentence, _words(sentence)))
-    return merged
-
-
-def _word_runs(now: Sequence[tuple[Span, str, Sequence[str]]]) -> set[tuple[str, ...]]:
+def _word_runs(now: Sequence[_Sentence]) -> set[tuple[str, ...]]:
     runs: set[tuple[str, ...]] = set()
     for at in range(len(now)):
         joined: list[str] = []

@@ -38,6 +38,17 @@ _ORDINAL_LEAD = frozenset(
     " jedem dieser diese dieses diesem diesen jener jene jenes jenem jenen mancher manche manches manchem manchen"
     " welcher welche welches welchem welchen dieselbe dieselben derselbe dasselbe".split()
 )
+_SENTENCE_STARTERS = frozenset(
+    (
+        "Die Der Das Den Dem Des Ein Eine Einen Einem Einer Eines Es Er Sie Wir Man Ist Sind War Waren"
+        " Wird Werden Wurde Wurden Hat Haben Muss Müssen Darf Dürfen Kann Können Soll Sollen"
+        " Gilt Gelten Galt Galten Bleibt Bleiben Tritt Treten Und Oder Aber Doch Jedoch Sowie"
+        " Bei Beim Im In Am An Auf Aus Außer Mit Nach Von Vom Vor Über Unter Durch Für Gegen Ohne Um Bis"
+        " Seit Ab Zum Zur Wenn Falls Sofern Soweit Weil Da Dass Damit Dabei Dafür Dazu Davon Deshalb"
+        " Deswegen Daher Außerdem Zusätzlich Weiters Ferner Diese Dieser Dieses Diesem Diesen Jede Jeder"
+        " Jedes Jeden Keine Kein Keinen Alle Allen Nur Auch Dann Dort Hier Nun So"
+    ).split()
+)
 _ABBREVIATIONS = frozenset(
     {
         "abb",
@@ -110,8 +121,31 @@ _ABBREVIATIONS = frozenset(
         "dez",
     }
 )
+_SENTENCE_END_ABBREVIATIONS = frozenset(
+    {
+        "art",
+        "dez",
+        "etc",
+        "ff",
+        "jän",
+        "feb",
+        "mär",
+        "apr",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "sept",
+        "okt",
+        "nov",
+        "oä",
+        "uä",
+        "usw",
+        "uvm",
+    }
+)
 _DOTTED_ABBREVIATION = re.compile(r"(?<![\w.])(?:[a-zäöü]\.\s?){1,3}[A-Za-zÄÖÜäöüß]{1,3}\.$")
-_YEAR = re.compile(r"^(?:1[89]|20)\d{2}$")
+_YEAR = re.compile(r"^\d{4}$")
 SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 
 
@@ -125,16 +159,16 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     if "\n" in cut.group(0) and re.match(r"[ \t]*(?:[a-z]\)|[-−–])", text[cut.end() :]):
         return True
     window = text[max(0, cut.start() - 60) : cut.start()]
-    if _DOTTED_ABBREVIATION.search(window):
-        return False
+    dotted = _DOTTED_ABBREVIATION.search(window)
     abbreviated = re.search(r"([A-Za-zÄÖÜäöüß]+)\.$", window)
-    if abbreviated and abbreviated.group(1).casefold() in _ABBREVIATIONS:
-        return False
-    match = re.search(r"(?<![\w.])(\d{1,4})\.$", window)
+    name = abbreviated.group(1).casefold() if abbreviated else ""
+    if dotted or name in _ABBREVIATIONS:
+        return _abbreviation_ends_sentence(text, cut, name)
+    match = re.search(r"(?<![\w.,/\-−–:])(\d{1,4}(?:[,/\-−–:]\d+)*)\.$", window)
     if match is None:
         return True
     number = match.group(1)
-    if _YEAR.match(number):
+    if _YEAR.match(number) or re.search(r"[,/\-−–:]", number):
         return True
     before = window[: match.start()]
     if re.search(r"(?:Punkt|Punkten|Abs\.?|Absatz|Tabelle|Ziffer|lit\.?|§)\s*$", before):
@@ -147,3 +181,11 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     if previous is None:
         return not next_word
     return previous.group(1).casefold() not in _ORDINAL_LEAD
+
+
+def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> bool:
+    right = re.match(r"[„(\"']?\s*([A-Za-zÄÖÜäöüß]+)", text[cut.end() :])
+    next_word = right.group(1) if right else ""
+    if len(next_word) <= 1 or not next_word[:1].isupper():
+        return False
+    return next_word in _SENTENCE_STARTERS or name in _SENTENCE_END_ABBREVIATIONS
