@@ -1057,11 +1057,28 @@ outside client gets the same one table (`apps/agent-host/tests/test_internal_too
 A passage of a change list prints its marked text in its quote, `[+…+]` around a content change
 and `[~…~]` around an editorial one (`agent.common.change_marks`, put in where the grounding hit
 is built, so a search and a read print the same), and its document line says that text outside
-the marks is unchanged against the edition the list names and that deleted text does not show,
+the marks is not marked, which does not prove it unchanged against the edition the list names,
+and that deleted text does not show,
 with the call for its changes alone. `passage-read` with `changes: true` is that call
 (`read_passage/changes.py`): every passage of the document, or of `clause` and its sub-Punkte, in
 reading order without the overlap, each cut down to the whole lines its marks touch, with `[…]`
-between lines that do not follow each other, and with its clause and page. A passage whose
+between lines that do not follow each other, and with its clause and page. A marked line keeps
+its whole sentence, up to four lines either way, and a marked list item keeps the lines that
+lead it: the lettered item above an indent („b) Versammlungsstätten“) and the sentence ending in
+a colon that opens the list („… ist ein Brandschutzkonzept erforderlich:“). Under the passages
+stands our own comparison of the edition's wording with the edition before
+(`read_passage/wording.py`), listing per clause what the content marks do not show: a number with
+a unit or a building class that changed („50 m² → 250 m²“), a list item that moved under another
+(„d) … now stands under c) (…)“), and a sentence the edition before had and this one no longer
+has; a deletion never shows in a change list. It is said to be ours, not the publisher's, and
+compares a clause only with the clause of the same number whose wording is mostly the same, so a
+renumbered clause is not compared. A value is paired with the value of the same unit whose words
+around it match, the same value first, so a value standing elsewhere in the clause hides no
+change; it counts as shown when content marks cover the part of it that changed, a moved item
+when they cover the whole item. The comparison runs only when the list names the edition it
+compares with, or names none, and leaves out a clause with a passage not read for marks, whose
+text it cannot see whole. A clause without any mark reads `No change is marked in Punkt …`, never
+that its text is unchanged. A passage whose
 only marks are its own heading number or punctuation is folded into one line (`7.1.8 p.15
 (renumbered)`); a sign such as `≤` is not punctuation, and a table value equal to the
 clause number is not a heading. A mark that covers no text is dropped, and a passage left with none is not
@@ -1082,11 +1099,15 @@ marks there (`read_passage/changed_here.py`): the list is the change document ti
 „Änderungen zu“ and the edition's own title, its passages of the same clause are read, and
 one line says what is new against the edition the list names, with the `passage-read` call
 with `changes: true` for that clause. A table names a new column by its head, a new row by its
-first cell and new footnotes by their numbers; any other content run is quoted with three
-words on either side, three at most, and editorial marks are counted, not quoted
-(`read_passage/change_summary.py`): `Changed against Ausgabe April 2019: new column "GK 5 mit
-abgeschlossenem Gang, …", new footnote (4)`. A clause the list does not mark, a list not read
-for marks and a read by page get no line. A search does the same for the base passages it
+first cell and new footnotes by their numbers; any other content run is quoted cut at a word
+end and without markers, a run of three words or fewer with the words around it, three runs at
+most, and editorial marks are counted, not quoted (`read_passage/change_summary.py`):
+`Changed against Ausgabe April 2019: new column "GK 5 mit abgeschlossenem Gang …", new
+footnote (4)`. A Punkt the list marks as new content nearly whole says `Is new since Ausgabe
+April 2019`. Where the edition before is held, the line adds our comparison of the two wordings
+(`read_passage/wording.py`, as above, here every difference, marked or not), names that edition
+by its title and says it is not the publisher's. A clause the list does not mark and whose wording compares the same, a list not
+read for marks and a read by page get no line. A search does the same for the base passages it
 shows with text, one line each with one quoted run (`edition_changes.changed_excerpts`),
 except for a question about what changed, which the change list itself answers.
 

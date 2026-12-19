@@ -18,7 +18,8 @@ UNREAD_NOTE = (
     "compare it with the edition before)"
 )
 MARKS_MEANING = (
-    "[+…+] in content, [~…~] editorial; text outside the marks is unchanged, and text deleted since does not show"
+    "[+…+] in content, [~…~] editorial; text outside the marks is not marked, which does not prove it unchanged, "
+    "and text deleted since does not show"
 )
 
 

@@ -25,6 +25,7 @@ from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
 from .changed_here import changed_here
+from .changed_here import wording_trailer
 from .changes import changed
 from .changes import changes_trailer
 from .changes import slight_line
@@ -155,7 +156,8 @@ _READ_PASSAGE_DESCRIPTION = (
     "`changes=true` on a change list (the publisher's list of what changed in a guideline since its "
     "edition before) returns only its marked changes, "
     "content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt "
-    "and its sub-Punkte.\n"
+    "and its sub-Punkte. A missing mark is not proof that nothing changed: after the marks come, labelled as our "
+    "own comparison, the differences in wording against the edition before that the content marks do not show.\n"
     "`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring "
     "chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same "
     "`document=`.\n"
@@ -256,7 +258,9 @@ async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome
         logger.warning("read_passage: every fetch failed for %r", query, exc_info=found.failures[0])
         return await shelves.miss(document, targets, _store_silent_message(query), outcome)
     _count(outcome, len(found.chunks), targets)
-    trailer = "\n\n".join(line for line in (slight_line(found.slight), changes_trailer(found.unread)) if line)
+    wording = await wording_trailer(targets, found.scope, found.against)
+    lines = (slight_line(found.slight), wording, changes_trailer(found.unread))
+    trailer = "\n\n".join(line for line in lines if line)
     if not found.chunks:
         lines = ("" if found.slight else unmarked_message(document, clause, found.against), trailer)
         return "\n\n".join(line for line in lines if line)

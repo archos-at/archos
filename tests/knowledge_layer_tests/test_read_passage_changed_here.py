@@ -105,7 +105,10 @@ async def _read(**kwargs) -> str:
     ("clause", "said"),
     [
         ("Tabelle 2b", 'new column "GK 5 mit abgeschlossenem Gang (4)", new footnote (4).'),
-        ("7.8.4", 'added "In Stadien und [+bei Bereichen+] im Freien dürfen"; editorial changes besides.'),
+        (
+            "7.8.4",
+            'added "bei Bereichen" in "In Stadien und bei Bereichen im Freien dürfen"; editorial changes besides.',
+        ),
     ],
 )
 async def test_a_changed_passage_says_what_its_change_list_marks_and_how_to_read_the_marks(monkeypatch, clause, said):
@@ -153,7 +156,7 @@ async def test_search_excerpts_of_changed_passages_get_one_short_line_each(monke
     lines = (await changed_excerpts(hits, "Bestuhlung im Freien")).split("\n")
 
     assert lines[0].startswith(
-        f'7.8.4 of "{RULE_TITLE}" changed against Ausgabe April 2019: added "In Stadien und [+bei Bereichen+]'
+        f'7.8.4 of "{RULE_TITLE}" changed against Ausgabe April 2019: added "bei Bereichen" in "In Stadien'
     )
     assert (
         '"input":{"document":"aenderungen_oib-rl_2_ausgabe_mai_2023.pdf","clause":"7.8.4","changes":true}' in lines[0]
