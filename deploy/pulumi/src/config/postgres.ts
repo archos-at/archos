@@ -44,7 +44,7 @@ export function loadPostgres(cfg: pulumi.Config): PostgresConfig {
       poolSize: positiveInt(cfg, "pgPoolerPoolSize", 12),
       image:
         cfg.get("pgPoolerImage") ??
-        "ghcr.io/cloudnative-pg/pgbouncer:1.26.2-202612161030-trixie@sha256:8f0205cc5aa3d5ee98a28183f41459a4d47cf83c7fa1a9b93ee19734d5c3e18d",
+        "ghcr.io/cloudnative-pg/pgbouncer:1.26.2@sha256:8f0205cc5aa3d5ee98a28183f41459a4d47cf83c7fa1a9b93ee19734d5c3e18d",
     },
     storageSize: cfg.get("pgStorageSize") ?? "20Gi",
     appUser: cfg.get("pgAppUser") ?? "agent",
