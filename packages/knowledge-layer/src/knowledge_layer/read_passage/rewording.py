@@ -31,29 +31,62 @@ _MEANING = {
     "keiner": "nicht",
     "keines": "nicht",
     "keinem": "nicht",
+    "mindestens": "at least",
+    "höchstens": "at most",
+    "unterschreiten": "less than",
+    "überschreiten": "more than",
+    "übersteigen": "more than",
 }
-_THRESHOLDS = (
-    ("nicht", "weniger", "als"),
-    ("nicht", "mehr", "als"),
-    ("nicht", "unterschreiten"),
-    ("nicht", "überschreiten"),
-    ("nicht", "übersteigen"),
-)
-_SMALL = 3
+_PHRASES = {
+    ("nicht", "weniger", "als"): "at least",
+    ("nicht", "mehr", "als"): "at most",
+    ("nicht", "unterschreiten"): "at least",
+    ("nicht", "überschreiten"): "at most",
+    ("nicht", "übersteigen"): "at most",
+    ("mehr", "als"): "more than",
+    ("weniger", "als"): "less than",
+}
+_LONGEST_PHRASE = max(map(len, _PHRASES))
 _NOUN = 4
 _STEM = 3
 _ENDING = 3
+_NUMBER = re.compile(r"\d")
+_NUMBER_WORDS = frozenset(
+    {
+        "zwei",
+        "drei",
+        "vier",
+        "fünf",
+        "sechs",
+        "sieben",
+        "acht",
+        "neun",
+        "zehn",
+        "elf",
+        "zwölf",
+        "zwanzig",
+        "dreißig",
+        "vierzig",
+        "fünfzig",
+        "sechzig",
+        "siebzig",
+        "achtzig",
+        "neunzig",
+        "hundert",
+        "tausend",
+    }
+)
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
 
 
 def reworded(
-    old: str, new: str, kept: tuple[str, str], context: int
+    old: str, new: str, kept: tuple[str, str], context: int, bounds: bool = True
 ) -> tuple[str, str, tuple[tuple[int, int], ...]] | None:
     before, after = _plain(old), _plain(new)
     was, now = _TERM.findall(before), _TERM.findall(after)
     olds, news = _TERM.findall(_plain(kept[0])), _TERM.findall(_plain(kept[1]))
-    changed, flagged = _changed(was, now, olds, news)
+    changed, flagged = _changed(was, now, olds, news, bounds)
     if not changed:
         return None
     spans = _term_spans(new)
@@ -62,33 +95,135 @@ def reworded(
     return was_said, now_said, shown
 
 
-def _changed(was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str]) -> tuple[bool, set[int]]:
-    meant = _meaning(was) != _meaning(now)
+def _changed(
+    was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str], bounds: bool = True
+) -> tuple[bool, set[int]]:
+    before, after = _terms(was), _terms(now)
+    counts = _overlap(before, 0, len(was)), _overlap(after, 0, len(now))
+    changed_labels = {label for label in counts[0] | counts[1] if counts[0][label] != counts[1][label]}
+    if not bounds:
+        changed_labels -= _BOUNDS
+    contexts = _Contexts(was, now, olds, news)
     steps = SequenceMatcher(None, [word.casefold() for word in was], [word.casefold() for word in now], autojunk=False)
     changed, flagged = False, set()
     for kind, start, end, first, last in steps.get_opcodes():
         run, put = was[start:end], now[first:last]
-        if kind == "equal" or len(run) > _SMALL or len(put) > _SMALL or _spaced(run) == _spaced(put):
+        if kind == "equal" or _spaced(run) == _spaced(put):
             continue
-        meaning = meant and _meaning(run) != _meaning(put)
-        telling = _telling(run, put, olds, news)
+        old_here, new_here = _overlap(before, start, end), _overlap(after, first, last)
+        changed_here = (old_here - new_here) + (new_here - old_here)
+        labels = set(changed_here) & changed_labels
+        meaning = bool(labels)
+        telling, marked = contexts.telling(run, put, first)
         if not (meaning or telling):
             continue
         changed = True
-        flagged |= _flagged(put, first, meaning, telling, olds)
+        if meaning:
+            flagged |= _meaning_flags(after, first, last, labels)
+        flagged |= marked
     return changed, flagged
 
 
-def _flagged(put: Sequence[str], first: int, meaning: bool, telling: bool, olds: Sequence[str]) -> set[int]:
-    found = set()
-    for at, word in enumerate(put):
-        if (meaning and _meaning([word])) or (telling and _new_noun(word, olds)):
-            found.add(first + at)
+def _terms(words: Sequence[str]) -> list[tuple[str, int, int]]:
+    folded = [word.casefold() for word in words]
+    found: list[tuple[str, int, int]] = []
+    at = 0
+    while at < len(folded):
+        chosen = _term_at(folded, at)
+        if chosen is None:
+            at += 1
+            continue
+        label, length = chosen
+        found.append((label, at, at + length))
+        at += length
     return found
+
+
+def _term_at(folded: Sequence[str], at: int) -> tuple[str, int] | None:
+    for length in range(min(_LONGEST_PHRASE, len(folded) - at), 0, -1):
+        piece = tuple(folded[at : at + length])
+        chosen = _PHRASES.get(piece)
+        if chosen is None and length == 1:
+            chosen = _MEANING.get(piece[0])
+        if chosen is not None:
+            return chosen, length
+    return None
+
+
+def _overlap(terms: Sequence[tuple[str, int, int]], start: int, end: int) -> Counter[str]:
+    return Counter(label for label, low, high in terms if low < end and high > start)
+
+
+def _meaning_flags(terms: Sequence[tuple[str, int, int]], start: int, end: int, labels: set[str]) -> set[int]:
+    return {
+        at
+        for label, low, high in terms
+        if label in labels and low < end and high > start
+        for at in range(max(low, start), min(high, end))
+    }
+
+
+_BOUNDS = frozenset({"at least", "at most", "more than", "less than"})
 
 
 def _spaced(words: Sequence[str]) -> str:
     return "".join(words).casefold()
+
+
+class _Contexts:
+    def __init__(self, was: Sequence[str], now: Sequence[str], olds: Sequence[str], news: Sequence[str]) -> None:
+        self.was = [word for word in was if _is_noun(word)]
+        self.now = [word for word in now if _is_noun(word)]
+        self.olds = [word for word in olds if _is_noun(word)]
+        self.news = [word for word in news if _is_noun(word)]
+
+    def telling(self, run: Sequence[str], put: Sequence[str], first: int) -> tuple[bool, set[int]]:
+        told = False
+        for word in dict.fromkeys(run):
+            if _is_noun(word) and _noun_count(word, self.was) > _noun_count(word, self.news):
+                told = True
+                break
+        marked = set()
+        for at, word in enumerate(put):
+            if _is_noun(word) and _noun_count(word, self.now) > _noun_count(word, self.olds):
+                marked.add(first + at)
+        if put and _numbers(put) != _numbers(run):
+            told = True
+            marked |= _number_flags(run, put, first)
+        return told or bool(marked), marked
+
+
+def _number_flags(run: Sequence[str], put: Sequence[str], first: int) -> set[int]:
+    shown = Counter(_number_key(word) for word in run if _number_key(word))
+    marked = set()
+    for at, word in enumerate(put):
+        key = _number_key(word)
+        if not key:
+            continue
+        if shown[key]:
+            shown[key] -= 1
+        else:
+            marked.add(first + at)
+    return marked
+
+
+def _is_noun(word: str) -> bool:
+    return word[:1].isupper() and word.isalpha() and len(word) >= _NOUN and not _DETERMINER.match(word.casefold())
+
+
+def _noun_count(word: str, nouns: Sequence[str]) -> int:
+    return sum(1 for other in nouns if _same_stem(word, other))
+
+
+def _number_key(word: str) -> str:
+    folded = word.casefold()
+    if _NUMBER.search(folded):
+        return folded
+    return folded if folded in _NUMBER_WORDS else ""
+
+
+def _numbers(words: Sequence[str]) -> Counter[str]:
+    return Counter(key for word in words if (key := _number_key(word)))
 
 
 def _plain(text: str) -> str:
@@ -164,32 +299,6 @@ def around(was: str, now: str, context: int) -> tuple[str, str]:
 
 def _kept(words: Sequence[str], start: int, end: int) -> str:
     return f"{'… ' if start else ''}{' '.join(words[start:end])}{' …' if end < len(words) else ''}"
-
-
-def _telling(run: Sequence[str], put: Sequence[str], olds: Sequence[str], news: Sequence[str]) -> bool:
-    return any(_new_noun(word, news) for word in run) or any(_new_noun(word, olds) for word in put)
-
-
-def _meaning(words: Sequence[str]) -> Counter[str]:
-    folded = [word.casefold() for word in words]
-    found: list[str] = []
-    at = 0
-    while at < len(folded):
-        phrase = next((phrase for phrase in _THRESHOLDS if tuple(folded[at : at + len(phrase)]) == phrase), None)
-        if phrase is not None:
-            at += len(phrase)
-            continue
-        if folded[at] in _MEANING:
-            found.append(_MEANING[folded[at]])
-        at += 1
-    return Counter(found)
-
-
-def _new_noun(word: str, other: Sequence[str]) -> bool:
-    noun = word[:1].isupper() and word.isalpha() and len(word) >= _NOUN
-    if not noun or _DETERMINER.match(word.casefold()):
-        return False
-    return not any(_same_stem(word, each) for each in other)
 
 
 def _same_stem(one: str, other: str) -> bool:

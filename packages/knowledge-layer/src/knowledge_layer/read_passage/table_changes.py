@@ -89,17 +89,28 @@ def _naming(text: str) -> str:
 
 def _evident(old: Sequence[Row], new: Sequence[Row], left: Sequence[int], right: Sequence[int]) -> Pairs:
     tables = _tables(old), _tables(new)
-    scores = {
-        (at, other): _evidence(old[at], new[other]) if tables[0][at] == tables[1][other] else 0.0
-        for at in left
-        for other in right
-    }
-    pairs: Pairs = []
-    for (at, other), score in scores.items():
-        rivals = [value for (one, two), value in scores.items() if (one == at) != (two == other) and value >= score]
-        if score > 0 and not rivals:
-            pairs.append((at, other))
-    return pairs
+    scored: list[tuple[float, int, int]] = []
+    rows: dict[int, list[float | int]] = {}
+    columns: dict[int, list[float | int]] = {}
+    for at in left:
+        for other in right:
+            score = _evidence(old[at], new[other]) if tables[0][at] == tables[1][other] else 0.0
+            scored.append((score, at, other))
+            _best(rows, at, score)
+            _best(columns, other, score)
+    return [
+        (at, other)
+        for score, at, other in scored
+        if score > 0 and rows[at] == [score, 1] and columns[other] == [score, 1]
+    ]
+
+
+def _best(found: dict[int, list[float | int]], at: int, score: float) -> None:
+    best = found.get(at)
+    if best is None or score > best[0]:
+        found[at] = [score, 1]
+    elif score == best[0]:
+        best[1] += 1
 
 
 def _evidence(was: Row, now: Row) -> float:

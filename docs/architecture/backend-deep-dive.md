@@ -1098,13 +1098,18 @@ a unit or a building class that changed („50 m² → 250 m²“), a list item 
 has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
 mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
 `wenn`, `nur` or `mehr`, most of whose long words the new wording lacks, placed by the words
-before it in the new wording. A sentence that stays but names a noun the other edition's clause
-lacks, or whose modal verb or negation changed („müssen nicht“ → „dürfen nicht“), is quoted in both
-editions from its first to its last difference (`read_passage/rewording.py`), so every change of
-that sentence shows and nothing is called a swap; an inflection („Wand“ → „Wände“, „müssen“ →
-„muss“), a determiner („Diese“ → „Solche“), a bound reworded as a negated threshold verb
-(„mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“), a word broken at a line end or by a
-space and an apostrophe variant are no change. A sentence that now stands in a sub-clause or a table cell is not
+before it in the new wording. A sentence that stays but names a noun the other edition's clause has
+one of fewer, whose modal verb or negation changed („müssen nicht“ → „dürfen nicht“), whose bound
+changed („mehr als 50“ → „nicht mehr als 50“, „mindestens 35“ → „mehr als 35“), or whose number
+(marked by a digit, a reference such as „Punkt 2.8.4“, or a number word such as „zwei“ → „drei“)
+changed, is quoted in both editions from its first to its last difference
+(`read_passage/rewording.py`), so every change of that sentence shows and nothing is called a
+swap, whether the changed run is one word or longer; an inflection („Wand“ → „Wände“, „müssen“ →
+„muss“), a determiner („Diese“ → „Solche“), the same bound worded as a threshold word or a
+negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“, „nicht mehr
+als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
+change. A sentence with a dropped condition is quoted for its other changes and the drop is named
+when the rest of the sentence only adds or loses that condition. A sentence that now stands in a sub-clause or a table cell is not
 gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
 short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
 `read_passage/table_changes.py`, `read_passage/cell_changes.py`). Each table of a clause is read on its

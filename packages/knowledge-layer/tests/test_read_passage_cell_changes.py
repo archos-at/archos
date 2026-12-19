@@ -248,6 +248,99 @@ def test_a_negated_threshold_verb_is_the_same_rule_as_a_bound():
     assert pair == []
 
 
+def test_a_threshold_word_reworded_with_the_same_bound_is_no_change():
+    assert (
+        _said(
+            "3.1 Die Breite darf nicht mehr als 35 cm betragen.",
+            "3.1 Die Breite darf höchstens 35 cm betragen.",
+        )
+        == []
+    )
+
+
+def test_a_bound_changed_to_another_bound_is_quoted():
+    cases = [
+        (
+            "3.1 Türen sind bei mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            "3.1 Türen sind bei nicht mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            ["nicht"],
+        ),
+        (
+            "3.1 Die Breite muss mindestens 35 cm betragen.",
+            "3.1 Die Breite muss mehr als 35 cm betragen.",
+            ["mehr", "als"],
+        ),
+        (
+            "3.1 Die Breite darf nicht mehr als 35 cm betragen.",
+            "3.1 Die Breite darf weniger als 35 cm betragen.",
+            ["weniger"],
+        ),
+        (
+            "3.1 Die Breite darf 35 cm nicht unterschreiten.",
+            "3.1 Die Breite darf 35 cm unterschreiten.",
+            [],
+        ),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert [new[start:end] for start, end in found.spans] == changed
+
+
+def test_a_long_insertion_with_a_negation_is_quoted():
+    old = "3.1 Für Gebäude gelten die Anforderungen nicht."
+    new = "3.1 Für eingeschoßige, nicht barrierefrei zu gestaltende Gebäude gelten die Anforderungen nicht."
+
+    [found] = differences(old, new)
+
+    assert [new[start:end] for start, end in found.spans] == ["nicht"]
+
+
+def test_deleting_one_of_two_repeated_nouns_is_quoted():
+    old = (
+        "3.1 Für Garagen, in denen flüssiggasbetriebene Kraftfahrzeuge (LPG) oder wasserstoffbetriebene "
+        "Kraftfahrzeuge abgestellt werden, gelten Anforderungen."
+    )
+    new = "3.1 Für Garagen, in denen flüssiggasbetriebene Kraftfahrzeuge (LPG) abgestellt werden, gelten Anforderungen."
+
+    [found] = differences(old, new)
+
+    assert "wasserstoffbetriebene" in found.said and " → " in found.said
+
+
+def test_bare_reference_and_word_numbers_are_quoted():
+    cases = [
+        (
+            "3.1 Türen sind bei mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+            "3.1 Türen sind bei mehr als 60 Personen in Fluchtrichtung zu öffnen.",
+            ["60"],
+        ),
+        (
+            "3.1 Gebäude mit mehr als zwei oberirdischen Geschoßen sind zu trennen.",
+            "3.1 Gebäude mit mehr als drei oberirdischen Geschoßen sind zu trennen.",
+            ["drei"],
+        ),
+        (
+            "3.1 Abweichend zu Punkt 2.8.4 können Fluchttüren ins Freie öffnend ausgeführt werden.",
+            "3.1 Abweichend zu Punkt 2.8.5 können Fluchttüren ins Freie öffnend ausgeführt werden.",
+            ["5"],
+        ),
+    ]
+    for old, new, changed in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert [new[start:end] for start, end in found.spans] == changed
+
+
+def test_a_rewording_in_a_bullet_item_spans_the_changed_word():
+    old = "3.1 Intro.\n• Türen in Fluchtwegen müssen nicht öffnend ausgeführt werden."
+    new = "3.1 Intro.\n• Türen in Fluchtwegen dürfen nicht öffnend ausgeführt werden."
+
+    [found] = differences(old, new)
+
+    assert [new[start:end] for start, end in found.spans] == ["dürfen"]
+
+
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
     old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
     new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."

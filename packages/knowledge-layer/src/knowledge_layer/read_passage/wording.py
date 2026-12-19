@@ -62,6 +62,25 @@ _EDGE_WORDS = frozenset({"und", "oder", "sowie", "bzw"})
 _CONDITION_WORDS = frozenset(
     {"wenn", "sofern", "falls", "soweit", "ausgenommen", "außer", "nur", "bei", "mindestens", "höchstens", "mehr"}
 )
+_NOT_CONTENT = frozenset(
+    {
+        "nicht",
+        "kein",
+        "keine",
+        "keinen",
+        "keiner",
+        "keines",
+        "keinem",
+        "muss",
+        "müssen",
+        "darf",
+        "dürfen",
+        "kann",
+        "können",
+        "soll",
+        "sollen",
+    }
+)
 _NUMBER = re.compile(r"\d")
 
 Span = tuple[int, int]
@@ -376,8 +395,11 @@ def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str
     found, at = [], 0
     for cut in [*_SENTENCE.finditer(text), None]:
         end = cut.start() if cut else len(text)
-        if len(_words(text[at:end])) >= fewest:
-            found.append(((at, end), text[at:end].strip()))
+        segment = text[at:end]
+        sentence = segment.strip()
+        if len(_words(sentence)) >= fewest:
+            first = at + segment.find(sentence)
+            found.append(((first, first + len(sentence)), sentence))
         at = cut.end() if cut else end
     return found
 
@@ -406,16 +428,34 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
         if overlaps or best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
-        pair = reworded(sentence, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+        conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        if conditions:
+            spans = list(_WORD.finditer(sentence))
+            removed = [(spans[low].start(), spans[high - 1].end()) for low, high, _first, _last in conditions]
+            reduced = _without_ranges(sentence, removed)
+            pair = reworded(reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS, bounds=False)
+        else:
+            reduced, pair = sentence, reworded(sentence, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+        valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
+        if pair:
+            pair = reworded(sentence if valid else reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
         if pair:
             said, now_said, changed = pair
             offset = best[0][0]
-            spans = tuple((offset + low, offset + high) for low, high in changed)
-            found.append(Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans))
-            continue
-        cuts = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
-        found += [_drop(sentence, best[1], cut) for cut in cuts if not _carried(words, cut, beneath)]
+            spans_out = tuple((offset + low, offset + high) for low, high in changed)
+            found.append(Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans_out))
+        else:
+            found += [_drop(sentence, best[1], cut) for cut in valid]
     return found
+
+
+def _without_ranges(text: str, ranges: Sequence[Span]) -> str:
+    parts, last = [], 0
+    for start, end in sorted(ranges):
+        parts.append(text[last:start])
+        last = max(last, end)
+    parts.append(text[last:])
+    return "".join(parts)
 
 
 def _carried(words: Sequence[str], cut: tuple[int, int, int, int], beneath: Sequence[Sequence[str]]) -> bool:
@@ -439,7 +479,7 @@ def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int
 
 
 def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
-    long = [word for word in run if len(word) >= _LONG_WORD or _NUMBER.search(word)]
+    long = [word for word in run if (len(word) >= _LONG_WORD or _NUMBER.search(word)) and word not in _NOT_CONTENT]
     absent = [word for word in run if word not in everywhere]
     named = any(_NUMBER.search(word) or word in _CONDITION_WORDS for word in absent)
     gone = [word for word in long if word not in everywhere]
