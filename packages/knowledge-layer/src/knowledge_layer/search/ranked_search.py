@@ -25,6 +25,7 @@ from .document_groups import render_document_groups
 from .edition_changes import asked_guidelines
 from .edition_changes import asks_for_changes
 from .edition_changes import change_documents_of
+from .edition_changes import changed_excerpts
 from .edition_changes import changes_first
 from .edition_changes import changes_lead
 from .edition_changes import marked_passages
@@ -552,12 +553,13 @@ class RankedSearch:
             part for part in (overview.trailer if overview is not None else "", groups_trailer, folders) if part
         )
         with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(self.table_answers):
+            changed = "" if overview is not None else await changed_excerpts(merged.chunks, self.query)
             formatted = await asyncio.to_thread(
                 search_results.format_results,
                 merged,
                 self.query,
                 notice,
-                trailer,
+                "\n\n".join(part for part in (changed, trailer) if part),
                 overview.preamble if overview is not None else "",
                 overview.opened_files if overview is not None else frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,

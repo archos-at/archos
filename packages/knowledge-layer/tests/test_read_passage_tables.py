@@ -157,6 +157,26 @@ class TestATableReadIsOneTable:
         assert max(rows) < min(notes)
         assert notes[1] == notes[0] + 1
 
+    async def test_footnotes_cut_under_each_part_stand_once_under_the_joined_table(self, store):
+        store.chunks = [
+            ESCAPE,
+            TABLE_2A[0],
+            _part(2, 3, "| 7 Außentreppen | A2 | A2 | A2 |\n\n(1) Gilt nicht für Reihenhäuser;"),
+            _part(3, 3, "\n(2) Die Bauteile müssen treppenhausseitig aus Baustoffen A2 bestehen;"),
+        ]
+
+        out = await _read(document=TITLE, clause="Tabelle 2a")
+
+        lines = out.split("\n")
+        notes = [
+            lines.index("> (1) Gilt nicht für Reihenhäuser;"),
+            lines.index("> (2) Die Bauteile müssen treppenhausseitig aus Baustoffen A2 bestehen;"),
+        ]
+        rows = [index for index, line in enumerate(lines) if line.startswith("> |")]
+        assert "Teil 2 von 3" not in out
+        assert max(rows) < notes[0] and notes[1] == notes[0] + 1
+        assert out.count("| Gegenstand |") == 1
+
     async def test_a_table_missing_a_part_keeps_its_parts_as_they_are(self, store):
         store.chunks = [ESCAPE, TABLE_2A[0], TABLE_2A[2]]
 

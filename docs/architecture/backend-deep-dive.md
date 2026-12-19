@@ -886,7 +886,8 @@ document's line carries what is true of the whole file: its id, where its editio
 project. A change document (`oib_amendment`) says what it is instead: `a change list against
 Ausgabe April 2019, not law` (`change_documents.change_list_note`). A passage read for marks
 takes the edition from its `changes_against`, and the note under the document says what
-`[+…+]` and `[~…~]` mean; a list read before the marks were kept adds that the PDF marks
+`[+…+]` and `[~…~]` mean, once per answer: a later list compared against the same edition says
+`as at [1]` there, and keeps its own line with the call for its changes alone; a list read before the marks were kept adds that the PDF marks
 the changes in blue and green and that the marks are not in this text, the edition before
 read from the editions in reach. A document gets one such line: when some of its passages are
 read for marks, one passage whose colours could not be read, such as one from a page read from
@@ -1067,6 +1068,19 @@ call that opens the first by its caption. A table named with another work (`gem�
 OIB-Richtlinie 2`) is that work's: the read opens that work in the same edition and prints a call to its
 table when it holds one, or says the work is not held, never a call to this document's table of the same
 number (`read_passage/tables.py`, `tables_elsewhere`).
+
+A read of a Punkt or table of an edition that has a change list says under it what the list
+marks there (`read_passage/changed_here.py`): the list is the change document titled
+„Änderungen zu“ and the edition's own title, its passages of the same clause are read, and
+one line says what is new against the edition the list names, with the `passage-read` call
+with `changes: true` for that clause. A table names a new column by its head, a new row by its
+first cell and new footnotes by their numbers; any other content run is quoted with three
+words on either side, three at most, and editorial marks are counted, not quoted
+(`read_passage/change_summary.py`): `Changed against Ausgabe April 2019: new column "GK 5 mit
+abgeschlossenem Gang, …", new footnote (4)`. A clause the list does not mark, a list not read
+for marks and a read by page get no line. A search does the same for the base passages it
+shows with text, one line each with one quoted run (`edition_changes.changed_excerpts`),
+except for a question about what changed, which the change list itself answers.
 
 The same lookup one granularity up is a whole Richtlinie, and it is reached
 from the search rather than from here. "Was weißt du über die OIB 2?" names
@@ -1440,8 +1454,9 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   document (`oib_amendment`: the `aenderungen_*` files and the older
   `*-aenderungen-gegenueber-version-*` ones) prints the whole new text with
   its changes coloured; a passage read for marks shows them as `[+…+]` and
-  `[~…~]`, and `edition_changes.changes_lead` opens a change answer with what
-  they mean and the `passage-read` call with `changes: true`. A rule
+  `[~…~]`, and `edition_changes.changes_lead` opens a change answer with the
+  edition they compare against and the `passage-read` call with `changes: true`;
+  what the marks mean stands under the list's document line. A rule
   question leaves them out (`doc_class` not one of the vocabulary's
   `CHANGE_DOC_CLASSES`, the `*_amendment` classes, on the base collection
   only; session and project collections are never filtered). A
@@ -1453,7 +1468,9 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   `MARKED_REACH` passages; a longer one is logged and its lead says how far it
   was read), and puts those first after the rerank: the own list's passages
   with content marks, then its editorial ones, then the Leitfaden's, each in
-  reading order. A change document's passage read for
+  reading order. A change question that names tables (`Tabelle`, `Tabellen`,
+  `table`) puts a list's table passages before its other ones, and a table only
+  changed editorially stays with them. A change document's passage read for
   marks and holding none leaves the answer (`without_unchanged`): it is the
   new text, unchanged, and filled the answer before. A list read before the
   marks were kept stays in. A question that names an OIB-Richtlinie, or joins

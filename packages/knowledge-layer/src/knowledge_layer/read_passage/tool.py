@@ -24,6 +24,7 @@ from nat.plugin_api import FunctionInfo
 from nat.plugin_api import FunctionRef
 from nat.plugin_api import register_function
 
+from .changed_here import changed_here
 from .changes import changed
 from .changes import changes_trailer
 from .changes import slight_line
@@ -344,14 +345,18 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         _count(outcome, len(merged.chunks), targets)
         work = (edition_of_title(document) or (document, ""))[0]
         edition = document.removeprefix(work).strip(" ,")
-        tables = await openable_tables(targets, tables_named(merged.chunks, work), query)
-        elsewhere = await elsewhere_lines(tables_elsewhere(merged.chunks, work), edition, query, _resolve_or_refuse)
+        tables, changes, elsewhere = await asyncio.gather(
+            openable_tables(targets, tables_named(merged.chunks, work), query),
+            changed_here(targets, clause),
+            elsewhere_lines(tables_elsewhere(merged.chunks, work), edition, query, _resolve_or_refuse),
+        )
+        lines = (changes, subtree.trailer, tables_line(document, tables), *elsewhere)
         formatted = await asyncio.to_thread(
             format_results,
             merged,
             query,
             notice=_target_notices(targets),
-            trailer="\n".join(line for line in (subtree.trailer, tables_line(document, tables), *elsewhere) if line),
+            trailer="\n".join(line for line in lines if line),
             reading_of=_locus_label(document, clause, page),
         )
         logger.info("read_passage: %s returned %d chunk(s)", query, len(merged.chunks))

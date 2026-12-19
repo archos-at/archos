@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 const SNAP: f32 = 3.0;
 const JOIN: f32 = 3.0;
 const MEET: f32 = 3.0;
+const BRIDGE: f32 = 20.0;
 const MIN_EDGE: f32 = 3.0;
 const MAX_EDGES: usize = 40_000;
 const MIN_FILLED_SHARE: f32 = 0.4;
@@ -21,7 +22,8 @@ pub(crate) fn split(glyphs: Vec<Glyph>, horizontal: &[Edge], vertical: &[Edge]) 
     if glyphs.is_empty() || horizontal.len() + vertical.len() > MAX_EDGES {
         return (Vec::new(), glyphs);
     }
-    let (horizontal, vertical) = (merged(horizontal), merged(vertical));
+    let horizontal = merged(horizontal);
+    let vertical = bridged(merged(vertical), &horizontal);
     let grids = grids(cells(&crossings(&vertical, &horizontal)));
     if grids.is_empty() {
         return (Vec::new(), glyphs);
@@ -118,6 +120,20 @@ fn merged(edges: &[Edge]) -> Vec<Edge> {
         }
         if current.hi - current.lo >= MIN_EDGE {
             out.push(current);
+        }
+    }
+    out
+}
+
+fn bridged(vertical: Vec<Edge>, horizontal: &[Edge]) -> Vec<Edge> {
+    let dangles = |x: f32, y: f32| !horizontal.iter().any(|h| (h.at - y).abs() <= MEET && x >= h.lo - MEET && x <= h.hi + MEET);
+    let mut out: Vec<Edge> = Vec::with_capacity(vertical.len());
+    for edge in vertical {
+        match out.last_mut() {
+            Some(last) if last.at == edge.at && edge.lo - last.hi <= BRIDGE && dangles(edge.at, last.hi) && dangles(edge.at, edge.lo) => {
+                last.hi = last.hi.max(edge.hi)
+            }
+            _ => out.push(edge),
         }
     }
     out
@@ -298,6 +314,29 @@ mod tests {
         let glyphs = [("h", 50.0, 25.0), ("i", 160.0, 25.0), ("j", 260.0, 25.0), ("a", 50.0, 75.0), ("b", 150.0, 75.0), ("c", 250.0, 75.0)];
         let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &offset);
         assert_eq!(tables.into_iter().map(|table| table.rows).collect::<Vec<_>>(), [[row(&["h", "i", "j"]), row(&["a", "b", "c"])]]);
+    }
+
+    #[test]
+    fn a_column_rule_drawn_in_pieces_beside_an_unruled_line_still_parts_the_cells() {
+        let across = ruled(&[0.0, 20.0, 80.0], 0.0, 300.0);
+        let pieces =
+            [ruled(&[0.0, 300.0], 0.0, 80.0), ruled(&[100.0, 200.0], 0.0, 20.0), ruled(&[100.0, 200.0], 20.0, 35.0), ruled(&[100.0, 200.0], 47.0, 80.0)]
+                .concat();
+        let glyphs = [
+            ("h", 50.0, 10.0),
+            ("i", 150.0, 10.0),
+            ("j", 250.0, 10.0),
+            ("a", 50.0, 30.0),
+            ("b", 150.0, 30.0),
+            ("c", 250.0, 30.0),
+            ("d", 50.0, 41.0),
+            ("e", 50.0, 60.0),
+            ("f", 150.0, 60.0),
+            ("g", 250.0, 60.0),
+        ];
+        let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &pieces);
+        let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
+        assert_eq!(read, [row(&["h", "i", "j"]), row(&["a\nd\ne", "b\nf", "c\ng"])]);
     }
 
     #[test]

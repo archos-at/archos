@@ -104,7 +104,8 @@ def test_a_change_question_about_a_marked_change_list_says_what_the_marks_mean_a
     )
     lead = edition_changes.changes_lead([marked, GUIDE_2, RULE], SINCE_2019)
 
-    assert "the passages mark each change against Ausgabe April 2019: [+…+] in content, [~…~] editorial;" in lead
+    assert "the passages mark each change against Ausgabe April 2019, as said under the list below." in lead
+    assert "[+…+]" not in lead
     assert "marks are not in this text" not in lead
     assert lead.endswith('call-operation {"name":"passage-read","input":{"document":"doc-2","changes":true}}\n\n')
 
@@ -244,3 +245,24 @@ def test_the_marked_passages_read_in_page_order_within_content_and_editorial_mar
     ranked = edition_changes.changes_first([late, renumbered, RULE, early, middle], SINCE_2019)
 
     assert ranked == [early, middle, late, renumbered, RULE]
+
+
+def _marked_at(page: int, clause: str, content_type: str = "text", kind: str = "content") -> SimpleNamespace:
+    chunk = _chunk(
+        CHANGES_2.file_name,
+        "oib_amendment",
+        clause_id=clause,
+        change_marks=[{"start": 0, "end": 4, "kind": kind}],
+    )
+    chunk.content, chunk.page_number, chunk.content_type = "neu: Text", page, content_type
+    return chunk
+
+
+def test_a_change_question_about_the_tables_puts_the_marked_table_passages_first():
+    clauses = [_marked_at(6, "3.4.5"), _marked_at(20, "7.8.4"), _marked_at(28, "Tabelle 2b", "table")]
+    fifth, sixth = _marked_at(32, "Tabelle 5", "table", "editorial"), _marked_at(34, "Tabelle 6", "table")
+    query = "Änderungen in den Tabellen OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019"
+
+    tables_first = [clauses[2], fifth, sixth, clauses[0], clauses[1]]
+    assert edition_changes.changes_first([*clauses, sixth, fifth], query) == tables_first
+    assert edition_changes.changes_first([*clauses, sixth, fifth], SINCE_2019) == [*clauses, sixth, fifth]

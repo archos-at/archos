@@ -150,24 +150,65 @@ fn paged_parts(rows: &[Vec<Tinted>], header_rows: usize, max_chars: usize, row_p
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
     let head = [head_line(rows.get(..header_rows).unwrap_or_default(), width), Tinted::plain(&format!("|{}", "---|".repeat(width)))];
     let head_chars: usize = head.iter().map(|line| chars(&line.text) + 1).sum();
-    let mut groups: Vec<(Vec<Tinted>, Range<usize>)> = vec![(Vec::new(), header_rows..header_rows)];
+    let notes_from = rows.iter().rposition(|row| footnote(row).is_none()).map_or(0, |at| at + 1).max(header_rows);
+    let mut groups: Vec<Group> = vec![Group::from(header_rows)];
     let mut size = head_chars;
     for (at, row) in rows.iter().enumerate().skip(header_rows) {
-        let line = row_line(row, width);
+        let note = footnote(row).filter(|_| at >= notes_from);
+        let line = note.cloned().unwrap_or_else(|| row_line(row, width));
         let cost = chars(&line.text) + 1;
-        let opened = groups.last().and_then(|(_, taken)| row_pages.get(taken.start));
+        let opened = groups.last().and_then(|group| row_pages.get(group.taken.start));
         let beyond = opened.zip(row_pages.get(at)).is_some_and(|(first, page)| page.saturating_sub(*first) >= MAX_PASSAGE_PAGES);
-        if groups.last().is_some_and(|(group, _)| !group.is_empty()) && (size + cost > max_chars || beyond) {
-            groups.push((Vec::new(), at..at));
+        if groups.last().is_some_and(|group| !group.is_empty()) && (size + cost > max_chars || beyond) {
+            groups.push(Group::from(at));
             size = head_chars;
         }
-        if let Some((group, taken)) = groups.last_mut() {
-            group.push(line);
-            taken.end = at + 1;
+        if let Some(group) = groups.last_mut() {
+            group.take(at, line, note.is_some());
         }
         size += cost;
     }
-    groups.into_iter().filter(|(group, _)| !group.is_empty()).map(|(group, taken)| (Tinted::joined(head.iter().chain(&group), "\n"), taken)).collect()
+    groups.into_iter().filter(|group| !group.is_empty()).map(|group| group.written(&head)).collect()
+}
+
+struct Group {
+    body: Vec<Tinted>,
+    notes: Vec<Tinted>,
+    taken: Range<usize>,
+}
+
+impl Group {
+    fn from(at: usize) -> Self {
+        Self { body: Vec::new(), notes: Vec::new(), taken: at..at }
+    }
+
+    fn take(&mut self, at: usize, line: Tinted, note: bool) {
+        let lines = if note { &mut self.notes } else { &mut self.body };
+        lines.push(line);
+        self.taken.end = at + 1;
+    }
+
+    fn is_empty(&self) -> bool {
+        self.body.is_empty() && self.notes.is_empty()
+    }
+
+    fn written(self, head: &[Tinted]) -> (Tinted, Range<usize>) {
+        let table = Tinted::joined(head.iter().chain(&self.body), "\n");
+        let blocks: Vec<Tinted> = [table, Tinted::joined(&self.notes, "\n")].into_iter().filter(|block| !block.text.is_empty()).collect();
+        (Tinted::joined(&blocks, "\n\n"), self.taken)
+    }
+}
+
+fn footnote(row: &[Tinted]) -> Option<&Tinted> {
+    let (first, rest) = row.split_first()?;
+    let marked = first.text.split_once(' ').is_some_and(|(mark, _)| is_note_mark(mark));
+    (marked && rest.iter().all(|cell| cell.text.is_empty())).then_some(first)
+}
+
+fn is_note_mark(mark: &str) -> bool {
+    let number = mark.strip_prefix('(').unwrap_or(mark).strip_suffix(')');
+    let numbered = number.is_some_and(|number| !number.is_empty() && number.chars().all(|digit| digit.is_ascii_digit()));
+    numbered || !mark.is_empty() && mark.chars().all(|star| star == '*')
 }
 
 fn pages_of(row_pages: &[u32], taken: Range<usize>) -> Option<Pages> {
@@ -248,4 +289,46 @@ pub(super) fn page_text(leaf: &Leaf<'_>, margins: &HashSet<(u32, usize)>) -> Tin
         blocks.push(Tinted::joined(&pieces, "\n\n"));
     }
     Tinted::joined(&blocks, "\n\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rows(cells: &[&[&str]]) -> Vec<Vec<Tinted>> {
+        cells.iter().map(|row| row.iter().map(|cell| Tinted::plain(cell)).collect()).collect()
+    }
+
+    #[test]
+    fn the_footnotes_closing_a_table_stand_under_it_as_lines() {
+        let table = rows(&[
+            &["Bauteil", "GK 4", "GK 5"],
+            &["2.4 Bodenbeläge", "Cfl-s1 (6)", "Cfl-s1"],
+            &["(1) zählt nicht", "", ""],
+            &["4.1 Dächer", "BROOF (t1)", "BROOF (t1) (8)"],
+            &["(6) Laubhölzer sind zulässig;", "", ""],
+            &["(8) Bei Dächern mit einer Neigung ≥ 20° …", "", ""],
+        ]);
+        let written: Vec<String> = parts(&table, 1, usize::MAX).into_iter().map(|part| part.text).collect();
+        assert_eq!(
+            written,
+            [
+                "| Bauteil | GK 4 | GK 5 |\n|---|---|---|\n| 2.4 Bodenbeläge | Cfl-s1 (6) | Cfl-s1 |\n| (1) zählt nicht |  |  |\n| 4.1 Dächer | BROOF (t1) | BROOF (t1) (8) |\n\n(6) Laubhölzer sind zulässig;\n(8) Bei Dächern mit einer Neigung ≥ 20° …"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_part_cut_among_the_footnotes_keeps_them_under_its_head() {
+        let table =
+            rows(&[&["Bauteil", "GK 4"], &["2.4 Bodenbeläge", "Cfl-s1 (6)"], &["(6) Laubhölzer sind zulässig;", ""], &["(7) Bei Dächern genügt Kies;", ""]]);
+        let written: Vec<String> = parts(&table, 1, 90).into_iter().map(|part| part.text).collect();
+        assert_eq!(
+            written,
+            [
+                "| Bauteil | GK 4 |\n|---|---|\n| 2.4 Bodenbeläge | Cfl-s1 (6) |",
+                "| Bauteil | GK 4 |\n|---|---|\n\n(6) Laubhölzer sind zulässig;\n(7) Bei Dächern genügt Kies;"
+            ]
+        );
+    }
 }
