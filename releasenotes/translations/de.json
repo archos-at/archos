@@ -4580,6 +4580,10 @@
     "de": "In der Seitenleiste eines geöffneten Dokuments sind Bezeichnungen und Werte wieder korrekt ausgerichtet, Dokumenttypen werden als solche statt als Rohcodes wie „floor_plan“ angezeigt, und die Phasen einer Fassung werden auf Deutsch nicht mehr abgeschnitten."
   },
   {
+    "en": "In the tables of the OIB guidelines, two values set one under the other in a cell now read apart, as \"REI 60 / EI 60\" or \"≤ 2 Wohnungen / 1 Betriebseinheit\", instead of run together. A requirement that spans several columns, such as Außentreppen across all four GK 5 variants of Tabelle 2b, now stands in each of them.",
+    "de": "In den Tabellen der OIB-Richtlinien lassen sich zwei Werte, die in einer Zelle untereinander stehen, nun getrennt lesen, etwa „REI 60 / EI 60“ oder „≤ 2 Wohnungen / 1 Betriebseinheit“ statt zusammengezogen. Eine Anforderung, die sich über mehrere Spalten erstreckt, wie Außentreppen über alle vier GK-5-Varianten der Tabelle 2b, steht nun in jeder dieser Spalten."
+  },
+  {
     "en": "In the task list a running card shows in one line what the task is doing, such as „Recherchieren · 3 Runden · 9 Dokumente“.",
     "de": "In der Aufträge-Liste zeigt eine laufende Karte in einer Zeile, was der Auftrag gerade tut, etwa „Recherchieren · 3 Runden · 9 Dokumente“."
   },
