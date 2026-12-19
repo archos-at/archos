@@ -61,6 +61,7 @@ _ORDINAL = re.compile(r"^\d+ of \d+$")
 _NAME_CHARS = 60
 _LONG_WORD = 5
 _EDGE_WORDS = frozenset({"und", "oder", "sowie", "bzw"})
+_TAKE_STOPWORDS = frozenset("und oder zu die der das den dem des in mit von für ist sind".split())
 _CONDITION_WORDS = frozenset(
     {"wenn", "sofern", "falls", "soweit", "ausgenommen", "außer", "nur", "bei", "mindestens", "höchstens", "mehr"}
 )
@@ -84,7 +85,7 @@ _NOT_CONTENT = frozenset(
     }
 )
 _NUMBER = re.compile(r"\d")
-_YEAR = re.compile(r"^(?:19|20)\d{2}$")
+_YEAR = re.compile(r"^\d{4}$")
 
 Span = tuple[int, int]
 _Sentence = tuple[Span, str, Sequence[str]]
@@ -497,11 +498,11 @@ def _extend_split(
 
 
 def _take(remaining: Counter[str], part: Sequence[str]) -> bool:
-    counts = Counter(part)
-    shared = sum(min(max(remaining[word], 0), count) for word, count in counts.items())
-    if 2 * shared < len(part):
+    meaningful = [word for word in part if word not in _TAKE_STOPWORDS]
+    shared = sum(min(max(remaining[word], 0), count) for word, count in Counter(meaningful).items())
+    if not meaningful or 2 * shared < len(meaningful):
         return False
-    remaining.subtract(counts)
+    remaining.subtract(Counter(part))
     return True
 
 

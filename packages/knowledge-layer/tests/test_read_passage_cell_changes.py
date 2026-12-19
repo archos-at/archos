@@ -735,6 +735,12 @@ def test_abbreviated_months_and_references_stay_in_their_sentence():
         "3.1 Gemäß § 1 lit. 3 gilt die Regel.",
     )
     assert "lit. 3" in found.said
+    new = "3.1 Gemäß Art. V gilt die Regel."
+    [found] = differences("3.1 Gemäß Art. IV gilt die Regel.", new)
+    assert [new[start:end] for start, end in found.spans] == ["V"]
+    new = "3.1 Es gilt z.B. „Die Fenster öffnen“."
+    [found] = differences("3.1 Es gilt z.B. „Die Türen öffnen“.", new)
+    assert [new[start:end] for start, end in found.spans] == ["Fenster"]
     assert differences("3.1 Es gilt z.B. für Treppenhäuser.", "3.1 Es gilt z.B. für Gänge.") != []
 
 
@@ -795,3 +801,33 @@ def test_a_split_sentence_does_not_borrow_a_following_sentence():
         '"3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen"'
     )
     assert found.spans == ()
+
+
+def test_a_four_digit_ordinal_stays_in_its_sentence():
+    for number in ("1000", "2100"):
+        old = f"3.1 Die Türen sind in der {number}. Spalte der Tabelle anzuwenden."
+        new = old.replace(f"{number}.", f"{int(number) + 1}.")
+        [found] = differences(old, new)
+        assert "Spalte der Tabelle" in found.said
+        assert [new[start:end] for start, end in found.spans] == [str(int(number) + 1)]
+
+
+def test_a_four_digit_year_is_not_dropped_as_a_condition():
+    for year in ("1699", "1789", "2020", "2100"):
+        old = f"3.1 Die Regel gilt im Jahr {year} bei mehr als 50 Personen für Türen."
+        new = f"3.1 Die Regel gilt im Jahr {year} bei mehr als 50 Personen für Fenster."
+        [found] = differences(old, new)
+        assert "drops" not in found.said
+        assert [new[start:end] for start, end in found.spans] == ["Fenster"]
+
+
+def test_a_split_sentence_does_not_take_a_short_trailing_or_middle_sentence():
+    old = "3.1 Die Türen sind zu öffnen und die Fenster sind zu schließen."
+    new = "3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen. Und prüfen."
+    [found] = differences(old, new)
+    assert found.said.endswith('"3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen"')
+    assert "Und prüfen" not in found.said
+    assert found.spans == ()
+
+    middle = "3.1 Die Türen sind zu öffnen. Und zu prüfen. Die Fenster sind zu schließen."
+    assert all("Und zu prüfen" not in found.said for found in differences(old, middle))
