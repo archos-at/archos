@@ -421,6 +421,83 @@ def test_a_bound_changed_beside_a_dropped_condition_is_also_quoted():
     assert any("mindestens" in line and "höchstens" in line and " → " in line for line in said)
 
 
+def test_a_bound_changed_beside_a_condition_kept_below_is_quoted():
+    old = "3.1 Die Türen sind nur im Freien bei mindestens 50 Personen zu öffnen."
+    new = "3.1 Die Türen sind bei höchstens 50 Personen zu öffnen."
+
+    [found] = differences(old, new, "Nur im Freien.")
+
+    assert [new[start:end] for start, end in found.spans] == ["höchstens"]
+
+
+def test_a_decimal_ordinal_space_is_no_rewording():
+    old = (
+        "Hinsichtlich der Möglichkeit, auch ohne Anforderungen an die Feuerwiderstandsdauer (Tabelle 1 in der "
+        "1.Spalte) zu errichten, ist zu berücksichtigen, dass eine Begrenzung gilt."
+    )
+    new = old.replace("1.Spalte", "1. Spalte")
+
+    assert differences(old, new) == []
+
+
+def test_number_words_with_sharp_s_compounds_deletions_and_ordinal_inflections():
+    cases = [
+        (
+            "3.1 Es sind einunddreißig Stellplätze herzustellen.",
+            "3.1 Es sind zweiunddreißig Stellplätze herzustellen.",
+            "zweiunddreißig",
+        ),
+        (
+            "3.1 Es sind dreißig Stellplätze herzustellen.",
+            "3.1 Es sind dreißigtausend Stellplätze herzustellen.",
+            "",
+        ),
+        ("3.1 Es sind sechs Stellplätze herzustellen.", "3.1 Es sind Stellplätze herzustellen.", ""),
+        ("3.1 Es sind 50 Stellplätze herzustellen.", "3.1 Es sind Stellplätze herzustellen.", ""),
+        (
+            "3.1 Es sind zweihunderttausend Stellplätze herzustellen.",
+            "3.1 Es sind dreihunderttausend Stellplätze herzustellen.",
+            "dreihunderttausend",
+        ),
+        (
+            "3.1 Es sind einundzwanzigste Stellplätze herzustellen.",
+            "3.1 Es sind zweiundzwanzigste Stellplätze herzustellen.",
+            "zweiundzwanzigste",
+        ),
+        ("3.1 Abschnitt iv ist anzuwenden.", "3.1 Abschnitt vi ist anzuwenden.", "vi"),
+    ]
+    for old, new, span in cases:
+        [found] = differences(old, new)
+        assert " → " in found.said
+        assert [new[start:end] for start, end in found.spans] == ([span] if span else [])
+
+    assert (
+        differences(
+            "3.1 Die erste Spalte ist anzuwenden.",
+            "3.1 Die ersten Spalte ist anzuwenden.",
+        )
+        == []
+    )
+
+
+def test_a_swapped_noun_is_quoted_even_when_another_noun_is_added():
+    old = "Die Wand ist neben der Decke zu schützen."
+    new = "Die Decke ist neben der Wand und dem Boden zu schützen."
+
+    [found] = differences(old, new)
+
+    assert {"Decke", "Wand"} <= {new[start:end] for start, end in found.spans}
+
+
+def test_determiner_variants_are_no_change():
+    for old, new in [
+        ("3.1 Dieselbe Wand ist zu schützen.", "3.1 Diese Wand ist zu schützen."),
+        ("3.1 Dieselben Wände sind zu schützen.", "3.1 Diese Wände sind zu schützen."),
+        ("3.1 Jedwede Ausnahme ist zu melden.", "3.1 Jede Ausnahme ist zu melden."),
+    ]:
+        assert differences(old, new) == []
+
+
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
     old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
     new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."

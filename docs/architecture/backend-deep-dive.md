@@ -1111,7 +1111,7 @@ swap, whether the changed run is one word or longer; an inflection („Wand“ �
 negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“, „nicht mehr
 als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
 change. A sentence with a dropped condition is quoted for its other changes and the drop is named
-when the rest of the sentence only adds or loses that condition. A sentence that now stands in a sub-clause or a table cell is not
+as well. A sentence that now stands in a sub-clause or a table cell is not
 gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
 short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
 `read_passage/table_changes.py`, `read_passage/cell_changes.py`). Each table of a clause is read on its

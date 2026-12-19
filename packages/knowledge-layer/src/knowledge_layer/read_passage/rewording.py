@@ -13,14 +13,16 @@ _BROKEN = re.compile(r"(\w)-\s+(?!(?:und|oder|bzw|sowie)\b)(?=[a-zäöüß])")
 _FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
 _DETERMINER = re.compile(
     r"^(?:"
-    r"d(?:er|ie|as|en|em|es)|dies(?:er|e|es|en|em)?"
+    r"d(?:er|ie|as|en|em|es)|dies|dies(?:er|e|es|en|em)"
+    r"|dieselb(?:e|en|er|es|em)"
     r"|jeder|jede|jedes|jeden|jedem|jener|jene|jenes|jenen|jenem|jener"
+    r"|jedwed(?:e|er|es|en|em)|jedweder|jeglich(?:e|er|es|en|em)"
     r"|solcher|solche|solches|solchen|solchem"
     r"|mancher|manche|manches|manchem|manchen"
     r"|welcher|welche|welches|welchen|welchem"
-    r"|ein|eine|einen|einem|einer|eines"
+    r"|ein|eine|einen|einem|einer|eines|einerlei"
     r"|kein|keine|keinen|keinem|keiner|keines"
-    r"|all|alle|allen|allem|aller|alles"
+    r"|all|alle|allen|allem|aller|alles|allerlei"
     r"|sein|seine|seinen|seinem|seiner|seines"
     r"|ihr|ihre|ihren|ihrem|ihrer|ihres|es|sie|er|wir"
     r")$"
@@ -71,22 +73,28 @@ _ENDING = 3
 _NUMBER = re.compile(r"\d")
 _CARDINAL_UNIT = (
     r"null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn"
-    r"|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
+    r"|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
 )
 _CARDINAL_PREFIX = r"ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun"
-_CARDINAL_TENS = r"zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
+_CARDINAL_TENS = r"zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig"
 _CARDINAL_BETWEEN = rf"(?:{_CARDINAL_PREFIX})und(?:{_CARDINAL_TENS})"
 _CARDINAL_REST = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN})"
 _CARDINAL_HUNDRED = rf"(?:(?:{_CARDINAL_PREFIX})?hundert(?:{_CARDINAL_REST})?)"
-_CARDINAL_THOUSAND = rf"(?:(?:{_CARDINAL_PREFIX})?tausend(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
+_CARDINAL_THOUSAND = (
+    rf"(?:(?:(?:{_CARDINAL_PREFIX})?hundert)?(?:{_CARDINAL_PREFIX})?tausend"
+    rf"(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
+)
 _ORDINAL = (
     r"erst|zweit|dritt|viert|fünft|sechst|siebt|acht|neunt|zehnt|elft|zwölft|dreizehnt|vierzehnt"
-    r"|fünfzehnt|sechzehnt|siebzehnt|achtzehnt|neunzehnt|zwanzigst|dreißigst|vierzigst|fünfzigst"
+    r"|fünfzehnt|sechzehnt|siebzehnt|achtzehnt|neunzehnt|zwanzigst|drei(?:ß|ss)igst|vierzigst|fünfzigst"
     r"|sechzigst|siebzigst|achtzigst|neunzigst"
 )
 _CARDINAL = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED}|{_CARDINAL_THOUSAND})"
-_NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|(?:{_ORDINAL})(?:e|er|es|en|em|te|ter|tes|ten|tem)?)$")
-_ROMAN = re.compile(r"^[IVXLCDM]+$")
+_ORDINAL_SUFFIX = r"(?:e|er|es|en|em|te|ter|tes|ten|tem)?"
+_ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL}|{_CARDINAL_BETWEEN}st|(?:{_CARDINAL_PREFIX})?hundertst)"
+_ORDINAL_WORD = re.compile(rf"^(?P<stem>{_ORDINAL_WORD_PATTERN}){_ORDINAL_SUFFIX}$")
+_NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|{_ORDINAL_WORD_PATTERN}{_ORDINAL_SUFFIX})$")
+_ROMAN = re.compile(r"^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
 
@@ -204,16 +212,26 @@ class _Contexts:
         for at, word in enumerate(put):
             if _is_noun(word) and _noun_count(word, self.now) > _noun_count(word, self.olds):
                 marked.add(first + at)
-        if put and _numbers(put) != _numbers(run):
+        if _numbers(put) != _numbers(run):
             told = True
             marked |= _number_flags(run, put, first)
         return told or bool(marked), marked
 
 
 def _swapped_nouns(old: Sequence[str], new: Sequence[str]) -> set[str]:
-    if len(old) != len(new):
+    if len(old) < 2 or len(new) < 2:
         return set()
-    return {after for before, after in zip(old, new, strict=True) if not _same_stem(before, after)}
+    taken: set[int] = set()
+    matched: list[tuple[int, str]] = []
+    for word in new:
+        found = next((at for at, before in enumerate(old) if at not in taken and _same_stem(before, word)), None)
+        if found is not None:
+            taken.add(found)
+        matched.append((found if found is not None else -1, word))
+    positions = [pos for pos, _word in matched if pos >= 0]
+    if positions == sorted(positions):
+        return set()
+    return {word for pos, word in matched if pos >= 0}
 
 
 def _swapped_flags(put: Sequence[str], first: int, swapped: set[str]) -> set[int]:
@@ -246,8 +264,11 @@ def _number_key(word: str) -> str:
     folded = word.casefold()
     if _NUMBER.search(folded):
         return folded
-    if _ROMAN.match(word):
+    if _ROMAN.match(word.upper()) and (word.isupper() or (word.islower() and len(word) >= 2)):
         return f"roman:{folded}"
+    ordinal = _ORDINAL_WORD.match(folded)
+    if ordinal:
+        return f"ordinal:{ordinal.group('stem')}"
     return folded if _NUMBER_WORD.match(folded) else ""
 
 

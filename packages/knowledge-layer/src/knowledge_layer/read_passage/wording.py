@@ -46,7 +46,7 @@ _SAME_CLAUSE = 0.5
 _KEPT_SENTENCE = 0.7
 _REARRANGED = 0.9
 _SENTENCE_WORDS = 5
-_SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
+_SENTENCE = re.compile(r"(?<=;)\s+|(?<!\d\.)(?<=\.)\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
 _SAME_PLACE = 0.5
@@ -439,9 +439,9 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
             pair = reworded(sentence if valid else reduced, best[1], kept_text, _CONTEXT_WORDS) if pair else pair
         else:
             reduced, pair = sentence, reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
-        if pair is None and valid:
+        if pair is None and conditions:
             found += [_drop(sentence, best[1], cut) for cut in valid]
-            pair = reworded(reduced, best[1], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+            pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS)
         if pair:
             said, now_said, changed = pair
             offset = best[0][0]
