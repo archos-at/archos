@@ -40,7 +40,6 @@ def describe(law: LawSource) -> str:
     sign, plural, work = law.section_sign, law.section_plural, law.wording.example_work
     choices = law.lookup.territory.choices[:2] if law.lookup.territory else ()
     examples = ", ".join(f'"{choice}"' for choice in choices)
-    conjunction = law.lookup.locus.conjunctions[0] if law.lookup.locus.conjunctions else ","
     language = law.wording.language or law.lookup.language
     return (
         f"Reads {name} ({law.source.title}) at its official source by explicit citation; it never parses a question.\n"
@@ -50,7 +49,7 @@ def describe(law: LawSource) -> str:
         '"editions" the work\'s title or designation (e.g. a guideline family). Put sections in `provisions`, '
         "not here.\n"
         f'`provisions`: explicit citations in {language} ({units}), up to six, e.g. "{sign} 63", '
-        f'"{sign} 63 Abs 1" or "{plural} 75 {conjunction} 81 {work}"; each is cut out by its number and subsection. '
+        f'"{sign} 63 Abs 1" or "{plural} 75 and 81 {work}"; each is cut out by its number and subsection. '
         f"Omitted with a law that has "
         f"sections, returns its table of contents as an index, never a guess; a provision not printed is named "
         f"with the reason.\n"

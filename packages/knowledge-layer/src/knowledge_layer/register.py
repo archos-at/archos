@@ -25,7 +25,7 @@ MatchMode = Literal["meaning", "exact", "regex"]
 SCOPE_PARAGRAPH = (
     "Inputs: `query`, a search query in the documents' language (topic, year), not the raw user "
     "message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory "
-    "id from the binding data); omitted, the project's site or the office's default place. Narrow with "
+    "id from the binding data); omitted, the project's site or the office's default. Narrow with "
     "`file_name=` (a name from the inventory, a listing or the person; a name that is not "
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
