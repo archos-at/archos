@@ -1173,7 +1173,10 @@ countable in a trace.
 ### Agentic retrieval quality package (ADR-0039)
 
 Five retrieval-quality improvements sit in the knowledge layer's ranked search
-(`search/`: `knowledge_search.py`, `ranked_search.py`, `fusion.py`, the retriever), all
+(`search/`: `knowledge_search.py`, `ranked_search.py`, `fusion.py`, the retriever;
+`base_channels.py` holds the base collection's reads beside its plain retrieve:
+within the site's and the asked editions and the change lists, the marked change
+passages, and the special parts out of scope), all
 **fail-open** (any error degrades to the previous plain behavior, never raises):
 
 1. **Agentic filters** — `knowledge_search` is the evidence tool (read/cite).
@@ -1488,9 +1491,10 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   was read), and puts those first after the rerank: the own list's passages
   with content marks, then its editorial ones, then the Leitfaden's, each in
   reading order. A change question that names tables (`Tabelle`, `Tabellen`,
-  `table`) puts a list's marked tables before its other marked passages, in
-  reading order, and a table only changed editorially stays with them; a
-  passage without marks, a table included, never stands ahead of a marked one. A change document's passage read for
+  `table`) puts a list's tables with content marks first, then the tables
+  changed only editorially, then its other marked passages, each in reading
+  order; a passage without marks, a table included, never stands ahead of a
+  marked one. A change document's passage read for
   marks and holding none leaves the answer (`without_unchanged`): it is the
   new text, unchanged, and filled the answer before. A list read before the
   marks were kept stays in. A question that names an OIB-Richtlinie, or joins

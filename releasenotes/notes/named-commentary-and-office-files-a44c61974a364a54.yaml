@@ -17,5 +17,6 @@ fixes:
     The overview of a guideline lists the new Punkte of its change list in
     order of their number.
   - >
-    A question about what changed in the tables of a guideline no longer puts
-    a table without change marks ahead of the tables that changed.
+    A question about what changed in the tables of a guideline shows the
+    tables changed in content first, then those changed only editorially, and
+    never puts a table without change marks ahead of them.

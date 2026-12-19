@@ -258,12 +258,12 @@ def _marked_at(page: int, clause: str, content_type: str = "text", kind: str = "
     return chunk
 
 
-def test_a_change_question_about_the_tables_puts_the_marked_table_passages_first():
+def test_a_change_question_about_the_tables_puts_the_changed_tables_first_and_the_editorial_ones_next():
     clauses = [_marked_at(6, "3.4.5"), _marked_at(20, "7.8.4"), _marked_at(28, "Tabelle 2b", "table")]
     fifth, sixth = _marked_at(32, "Tabelle 5", "table", "editorial"), _marked_at(34, "Tabelle 6", "table")
     query = "Änderungen in den Tabellen OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019"
 
-    tables_first = [clauses[2], fifth, sixth, clauses[0], clauses[1]]
+    tables_first = [clauses[2], sixth, fifth, clauses[0], clauses[1]]
     assert edition_changes.changes_first([*clauses, sixth, fifth], query) == tables_first
     assert edition_changes.changes_first([*clauses, sixth, fifth], SINCE_2019) == [*clauses, sixth, fifth]
 

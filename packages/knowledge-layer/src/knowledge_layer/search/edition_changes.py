@@ -106,11 +106,16 @@ def changes_first(chunks, query: str) -> list:
 
 
 def _table_order(chunk, tables: bool) -> int:
+    from agent.common.change_marks import CONTENT
+
     if not tables:
         return 0
-    if not marked_kinds(chunk):
+    kinds = marked_kinds(chunk)
+    if not kinds:
+        return 3
+    if not is_table(chunk):
         return 2
-    return 0 if is_table(chunk) else 1
+    return 0 if CONTENT in kinds else 1
 
 
 def is_table(chunk) -> bool:

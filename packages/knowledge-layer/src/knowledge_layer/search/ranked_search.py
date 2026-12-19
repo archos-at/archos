@@ -11,27 +11,19 @@ from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
 from knowledge_layer.search import superseded as revisions
 
+from .base_channels import BaseChannels
 from .binding_edition import binding_editions_first
 from .binding_edition import each_part_kept
-from .binding_edition import named_editions
-from .binding_edition import parts_out_of_scope
-from .binding_edition import site_editions
 from .chunk_noise import drawings_after_text
 from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
-from .edition_changes import asked_guidelines
-from .edition_changes import asks_for_changes
-from .edition_changes import change_documents_of
 from .edition_changes import changed_excerpts
 from .edition_changes import changes_first
 from .edition_changes import changes_lead
-from .edition_changes import marked_passages
-from .edition_changes import only_change_documents
 from .edition_changes import reads_changes
-from .edition_changes import stored_change_classes
 from .edition_changes import without_unchanged
 from .focus import turn_focus
 from .guideline_scope import other_guidelines
@@ -42,7 +34,6 @@ from .page_furniture import page_furniture
 logger = logging.getLogger(__name__)
 
 AGENT_FILTER_OVERFETCH = 3
-PART_REACH = 3
 
 
 class RankedSearch:
@@ -67,7 +58,7 @@ class RankedSearch:
             qdrant_post_filtered(title_contains=args.title_contains, file_name=args.file_name)
         )
         self.reads_changes = reads_changes(args.query, doc_class=args.doc_class, file_name=args.file_name)
-        self.change_names_task = None
+        self.base = BaseChannels(self)
         self.family_key = None
         self.family_task = None
         self.folder_task = None
@@ -231,96 +222,24 @@ class RankedSearch:
             top_k=self.candidate_k,
             filters=coll_filters,
         )
-        result = self._without_hidden(coll, result)
-        _tag_with_collection(result, entry)
+        result = self.without_hidden(coll, result)
+        hit_metadata.tag_with_collection(result, entry)
         if coll == self.base_collection:
             if search_query is None:
                 parts, marked = await asyncio.gather(
-                    self._parts_out_of_scope(entry, coll_filters), self._marked_changes(entry, coll_filters)
+                    self.base.parts_out_of_scope(entry, coll_filters), self.base.marked_changes(entry, coll_filters)
                 )
                 self.part_chunks = [*parts, *marked]
-            return [result, *await self._base_channels(entry, search_query, coll_filters)]
+            return [result, *await self.base.within(entry, search_query, coll_filters)]
         named = await self._named_file(entry)
         return [result] if named is None else [result, named]
 
-    def _without_hidden(self, coll: str, result):
+    def without_hidden(self, coll: str, result):
         if not (self.hidden_revisions.get(coll) and getattr(result, "chunks", None)):
             return result
         return result.model_copy(
             update={"chunks": revisions.without_replaced(result.chunks, self.hidden_revisions[coll])}
         )
-
-    async def _base_narrowings(self, collection: str) -> list[dict]:
-        editions, asked = site_editions(self.query), named_editions(self.query)
-        changed = asks_for_changes(self.query)
-        named = await self._named_changes(collection) if changed else []
-        return [
-            clause
-            for clause in (
-                {"knowledge_edition_id": {"$in": editions}} if editions else None,
-                {"knowledge_edition_id": {"$in": asked}} if asked else None,
-                {"doc_class": {"$in": stored_change_classes()}} if changed else None,
-                {"file_name": {"$in": named}} if named else None,
-                {"file_name": {"$eq": self.args.file_name}} if only_change_documents([self.args.file_name]) else None,
-            )
-            if clause
-        ]
-
-    async def _named_changes(self, collection: str) -> list[str]:
-        if self.change_names_task is None:
-            self.change_names_task = asyncio.ensure_future(
-                change_documents_of(collection, asked_guidelines(self.query))
-            )
-        return await self.change_names_task
-
-    async def _base_channels(self, entry, search_query: str | None, filters: dict | None) -> list:
-        narrowings = await self._base_narrowings(entry.collection)
-        found = await asyncio.gather(
-            *(self._base_within(entry, search_query, filters, clause) for clause in narrowings)
-        )
-        return [result for result in found if result is not None]
-
-    async def _base_within(self, entry, search_query: str | None, filters: dict | None, clause: dict):
-        try:
-            result = await self.engine.retriever.retrieve(
-                query=search_query or self.retrieval_query,
-                collection_name=entry.collection,
-                top_k=self.candidate_k,
-                filters={"$and": [filters, clause]} if filters else clause,
-            )
-        except Exception:
-            logger.warning("Narrowed base retrieve %s skipped for %s", list(clause), entry.collection, exc_info=True)
-            return None
-        result = self._without_hidden(entry.collection, result)
-        _tag_with_collection(result, entry)
-        return result
-
-    async def _marked_changes(self, entry, filters: dict | None) -> list:
-        if not asks_for_changes(self.query):
-            return []
-        names = await self._named_changes(entry.collection)
-        found = await marked_passages(self.engine.retriever, entry.collection, filters, names)
-        _tag_chunks(found, entry)
-        return found
-
-    async def _parts_out_of_scope(self, entry, filters: dict | None) -> list:
-        editions = parts_out_of_scope(self.query)
-        if not editions:
-            return []
-        in_parts = {"knowledge_edition_id": {"$in": editions}}
-        try:
-            result = await self.engine.retriever.retrieve(
-                query=self.retrieval_query,
-                collection_name=entry.collection,
-                top_k=PART_REACH * len(editions),
-                filters={"$and": [filters, in_parts]} if filters else in_parts,
-            )
-        except Exception:
-            logger.warning("Out-of-scope parts retrieve skipped for %s", entry.collection, exc_info=True)
-            return []
-        result = self._without_hidden(entry.collection, result)
-        _tag_with_collection(result, entry)
-        return list(getattr(result, "chunks", None) or [])
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
@@ -342,7 +261,7 @@ class RankedSearch:
         except Exception:
             logger.debug("Named-file retrieve skipped for %s", entry.collection, exc_info=True)
             return None
-        _tag_with_collection(named, entry)
+        hit_metadata.tag_with_collection(named, entry)
         return named
 
     def _fused(self, channels: list):
@@ -586,14 +505,3 @@ def _cross_lingual_query(query: str) -> str:
     if retrieval_query != query:
         logger.info("Query expanded for retrieval: %r -> %r", query[:60], retrieval_query[:80])
     return retrieval_query
-
-
-def _tag_with_collection(result, entry) -> None:
-    _tag_chunks(getattr(result, "chunks", []) or [], entry)
-
-
-def _tag_chunks(chunks: list, entry) -> None:
-    for chunk in chunks:
-        chunk.metadata.setdefault("collection", entry.collection)
-        if entry.shelf is not None:
-            chunk.metadata.setdefault("shelf", str(entry.shelf))
