@@ -382,7 +382,14 @@ with „[TABLE from page n]“. A word broken at a line end inside a cell is joi
 table („(6) Laubhölzer … sind zulässig;“, a row whose other cells are empty) stand under it as lines, in every
 part they fall in. Values stacked in two or more cells of one row, one of them a placeholder („1“ over „--“
 beside „--“ over „je ≤ 400“), are rows of their own; stacked values without a placeholder („REI 30“ over
-„EI 30“) stay one row (`reader/src/cell.rs`). A label cell that stacks sub-items, each opening with
+„EI 30“) stay one row and read „REI 30 / EI 30“: a line under another is a value of its own when both open
+with a number, a comparison sign or a class („REI“, „A2“, „E 30-C“), the upper one does not run on („und“,
+„mit“, a comma, a lowercase word that is no unit), and the lower one would have fit beside the upper one or
+both are values alone (`reader/src/stack.rs`); a line set lower for want of room stays joined by a space. A
+value cell that spans several columns of a body row (Tabelle 2b 10 Außentreppen, across the four GK 5
+columns) stands in each of them, when the row has its label and the grid has one row with a value of its own
+in every column; a form drawn on a fine grid, a heading across the row and a row without a label keep it in
+the first column (`tables::spread`). A label cell that stacks sub-items, each opening with
 its number or a dash („1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „- Außenschicht“), is a row per
 sub-item: each value line goes to the sub-item whose lines it stands beside, so „B-d1 (1)“ and „A2-d1 (2)“
 land in the rows of Gesamtsystem and Außenschicht; a value line between two sub-items keeps the row whole

@@ -6,6 +6,7 @@ mod layout;
 mod pdf;
 mod render;
 pub mod rooms;
+mod stack;
 mod tables;
 mod text;
 mod tint;
