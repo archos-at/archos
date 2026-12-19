@@ -44,7 +44,8 @@ _DAYS = re.compile(
     rf"|(?P<d>\d{{1,2}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<y>\d{{4}}|\d{{2}})"
     rf"|(?:(?P<nd>\d{{1,2}})\.?\s*|(?P<mpart>{_PART})\s+)?(?P<month>{_MONTH})\s*(?P<ny>\d{{4}}|\d{{2}})"
     rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}}|\d{{2}})"
-    rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})"
+    rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})(?:/(?:\d{{2}}|\d{{4}}))?"
+    rf"|(?:jahre?)\s+(?P<jy>\d{{2}})"
     rf"|(?P<mm>\d{{1,2}})/(?P<my>\d{{4}}|\d{{2}})"
     rf"|(?P<year>(?:19|20)\d{{2}}))(?![\d/])"
 )
@@ -176,6 +177,9 @@ def _span(match: re.Match[str], now: date) -> tuple[date, date] | None:
         return date(year, first, 1), _month_end(year, last)
     if match["mm"]:
         return _whole_month(_year(match["my"], now), int(match["mm"]))
+    if match["jy"]:
+        year = _year(match["jy"], now)
+        return date(year, 1, 1), date(year, 12, 31)
     if match["year"]:
         return date(int(match["year"]), 1, 1), date(int(match["year"]), 12, 31)
     first, last = _YEAR_PARTS[match["part"]]

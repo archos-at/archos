@@ -110,6 +110,8 @@ _NOW = date(2026, 12, 19)
             ProcedureDay("2025-10-01", "Ende 25", "2025-12-31"),
         ),
         ("Bauansuchen vom 3/26.", ProcedureDay("2026-03-01", "3/26", "2026-03-31")),
+        ("Bauansuchen im Winter 25/26 eingereicht.", ProcedureDay("2025-12-01", "Winter 25/26", "2026-02-28")),
+        ("Bauansuchen im Jahr 24 eingereicht.", ProcedureDay("2024-01-01", "Jahr 24", "2024-12-31")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
