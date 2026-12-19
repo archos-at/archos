@@ -1440,6 +1440,10 @@
     "de": "Ein Zitat, bei dem ein „nicht“, „kein“ oder „un-“ aus der Quelle weggelassen wird, oder eine Absatznummer, die in der zitierten Passage nicht vorkommt, wird jetzt markiert."
   },
   {
+    "en": "A quote from an OIB change list now shows what changed against the earlier edition: content changes and editorial ones are marked in the text, and the agent can list only the changes of a whole guideline or of one Punkt.",
+    "de": "Ein Zitat aus einer OIB-Änderungsliste zeigt jetzt, was sich gegenüber der früheren Ausgabe geändert hat: Inhaltliche und redaktionelle Änderungen sind im Text gekennzeichnet, und der Agent kann nur die Änderungen einer ganzen Richtlinie oder eines einzelnen Punkts auflisten."
+  },
+  {
     "en": "A quote that is not word for word in its source is marked as soon as the answer is finished. A slightly misremembered quote is corrected to the source's wording, but only if the source the sentence names contains it.",
     "de": "Ein Zitat, das im Wortlaut nicht mit seiner Quelle übereinstimmt, wird markiert, sobald die Antwort fertig ist. Ein leicht falsch wiedergegebenes Zitat wird auf den Wortlaut der Quelle korrigiert, aber nur, wenn die im Satz genannte Quelle es enthält."
   },
