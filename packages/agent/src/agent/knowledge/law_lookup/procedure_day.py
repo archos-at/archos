@@ -92,31 +92,56 @@ _PRE_ARTICLE_HEADS = frozenset(
     ("nach", "vor", "seit", "ab", "von", "vom", "zu", "zum", "zur", "in", "im", "an", "am", "für", "fuer")
 )
 _PRE_SKIP = _PRE_ARTICLES | frozenset(
-    ("spätestens", "spaetestens", "etwa", "rund", "circa", "ca", "ungefähr", "ungefaehr", "und", "oder")
+    (
+        "spätestens",
+        "spaetestens",
+        "längstens",
+        "laengstens",
+        "höchstens",
+        "hoechstens",
+        "maximal",
+        "etwa",
+        "rund",
+        "circa",
+        "ca",
+        "ungefähr",
+        "ungefaehr",
+        "und",
+        "oder",
+        "wurde",
+        "wurden",
+        "worden",
+        "ist",
+        "sind",
+        "war",
+        "waren",
+        "wird",
+        "werden",
+    )
 )
 _PRE_FILING = re.compile(
     r"^(?:eingereicht\w*|einreich\w*|eingebracht\w*|gestellt|beantragt|filed|submitted|lodged|"
     r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)$"
 )
-_OPEN_BRACKET = re.compile(r"[(\[{][^()\[\]{}]*$")
+_OPEN_BRACKET = re.compile(r"[(\[{][\s\S]*$")
 _TIME_AFTER = re.compile(r"^\s*uhr\b")
 _TIME_HEAD = re.compile(
-    r"^\s*(?:bis|[-–—])\s*(?:(?:ca\.|circa|etwa|rund|ungefähr|ungefaehr)\s*)*"
+    r"^\s*(?:bis|[-–—])\s*(?:(?:ca\.?|zirka\.?|circa|etwa|rund|ungefähr|ungefaehr)\s*)*"
     r"(?P<hour>\d{1,2})(?P<clock>[:.](?P<minute>\d{2}))?\s*(?P<uhr>uhr\b)?"
 )
 _MONTHS_AS_TEXT = frozenset(f"{month:02d}" for month in range(1, 13))
 _UNIT_AFTER = re.compile(
     r"^\s*(?:"
     r"%|‰|°|"
-    r"(?:m|cm|mm|km|dm|qm|kg|g|mg|t|h|min|s|l|ml|ha|kw|mw|gw|kwh|mwh|gwh|kwp|m²|m2|m3|cbm)"
-    r"(?![a-zäöüß])|"
+    r"(?:m|cm|mm|km|dm|qm|kg|g|mg|t|h|min|s|l|ml|ha|kw|mw|gw|kwh|mwh|gwh|kwp|mwp|m²|m2|m3|cbm|"
+    r"std|sek|stk|stück|stueck)(?![a-zäöüß])|"
     r"[a-zäöüß0-9²³]*(?:meter|metern|liter|litern|gramm|tonne|tonnen|hektar|grad|prozent|promille|"
     r"stunde|stunden|minute|minuten|sekunde|sekunden|watt|wattstunde|wattstunden)(?![a-zäöüß])"
     r")"
 )
 _REFERENCE_BEFORE = re.compile(
-    r"\b(?:punkt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|version|fassung|"
-    r"richtlinie|rl)\b\.?[\s,:-]*$"
+    r"\b(?:punkt|abschnitt|unterabschnitt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
+    r"version|fassung|richtlinie|rl)\b\.?[\s,:-]*$"
 )
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
@@ -131,8 +156,8 @@ _EVENT = re.compile(
     r"|genehmigt\w*|zugestellt\w*|decision\w*|decided|hearing\w*|published|completion|completed)"
 )
 _PENDING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|\w*antr(?:a|ä)g\w*"
-    r"|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*|gestellt\w*|anh(?:ä|ae)ngig\w*|"
+    r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
 )
 _TRANSITION = re.compile(r"\b(?:(?:ü|ue)bergang\w*|transitional|transition)\b")
 _EDITION_BEFORE = re.compile(
@@ -154,14 +179,22 @@ _EFFECT = re.compile(
 )
 _ADJECTIVAL_EFFECT = re.compile(r"^(?:geltend|gültig|gueltig)\w+$")
 _PENDING_VERB = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|filed|submitted|lodged|pending)\b"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*|gestellt\w*|anh(?:ä|ae)ngig\w*|"
+    r"filed|submitted|lodged|pending)\b"
 )
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
+_OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
+_OBJECT_ACTION = r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung)"
+_OBJECT_MOD = (
+    r"(?!(?:der|die|das|den|dem|des|ein|eine|einer|eines|einem|einen)\b)"
+    r"(?:[a-zäöüß]+(?:e|en|er|es|em)|bereits|schon|noch|nicht|erst|neu|fristgerecht)"
+)
 _OBJECT_PHRASE = re.compile(
-    r"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
-    r"(?:\s+(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung))?"
-    r"(?:\s+(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)(?:\s+[a-zäöüß]+)*"
-    r"|\s+[a-zäöüß]+(?:e|en|er|es|em))?\s*$"
+    rf"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
+    rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_ACTION})?"
+    rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_MOD})*\s*$"
 )
 _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
@@ -308,7 +341,11 @@ def _took_effect(text: str, match: re.Match[str]) -> bool:
     if effect is None:
         return False
     date_end = match.end() - start
-    if any(date_end <= hit.start() < effect.start() for hit in _PENDING_VERB.finditer(local)):
+    later_effect = next((hit.start() for hit in _EFFECT.finditer(local) if hit.start() >= date_end), len(local))
+    if any(
+        date_end <= hit.start() < later_effect and _SCOPE.search(local[date_end : hit.start()]) is None
+        for hit in _PENDING_VERB.finditer(local)
+    ):
         return False
     indicators = [hit.start() for hit in _FILING.finditer(local)]
     return any(scope.end() <= min(indicators) for scope in _SCOPE.finditer(local))
@@ -405,7 +442,9 @@ def _dotted_reference(text: str, match: re.Match[str]) -> bool:
     if match["d"] is None or match["y"] is None or len(match["y"]) != 2:
         return False
     before, after = text[: match.start()], text[match.end() :]
-    return _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None
+    if _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None:
+        return True
+    return not _pre_date(before)
 
 
 def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> list[Unread]:
