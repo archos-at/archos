@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { metrics } from '@opentelemetry/api'
 import { sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getCached } from '@/lib/cache'
 import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
@@ -21,11 +22,17 @@ import { lastAnswerPackSeqs, packsUpdatedSince } from './last-answer'
 import { rememberTurnContext } from './turn-snapshot'
 import { siteLeaves } from './site'
 import { lookupSourcesFor } from './sources'
-import type { KnowledgeContext, ProcedureContext } from './wire'
+import { knowledgeContextSchema, type KnowledgeContext, type ProcedureContext } from './wire'
 
 type ReferenceDate = ProcedureContext['referenceDates'][string]
 
 export const CONTEXT_TTL_MS = 10 * 60 * 1000
+
+export function shapeOf(schema: z.ZodType): string {
+  return createHash('sha256').update(JSON.stringify(z.toJSONSchema(schema, { unrepresentable: 'any' }))).digest('hex').slice(0, 12)
+}
+
+const CONTEXT_SHAPE = shapeOf(knowledgeContextSchema)
 
 const PROCEDURE_IDS = PROFILE_PROCEDURE_IDS
 
@@ -65,7 +72,7 @@ export function contextDigest(inputs: ContextDigestInputs): string {
 }
 
 export function contextCacheKey(organizationId: string, projectId: string | null, digest: string): string {
-  return `knowledge-context-v7:${organizationId}:${projectId ?? '-'}:${digest}`
+  return `knowledge-context-${CONTEXT_SHAPE}:${organizationId}:${projectId ?? '-'}:${digest}`
 }
 
 export async function packSequences(countries: readonly string[]): Promise<Record<string, number>> {

@@ -1893,6 +1893,8 @@ before its passages (`common/binding_table.py`, `binding_lead`), so neither door
 With `as_of` the same answer is read for that day, and with `as_of` or a question about what bound before it lists the
 Land's editions by period, first and last day each, then a `law-lookup` call for the transitional provisions of the
 newest law, which the binding data does not hold (`common/binding_periods.py`).
+A Land the binding data holds no record for on that day is named as unrecorded, never as one where no edition
+binds, and a question about what bound before that finds one edition says no earlier one is recorded.
 Beside the table its passages are listed by place, without text, unless the call sets `excerpts`: the hits of such a
 question are Punkt 0 or an impressum, and their text read as if it bore on which edition binds.
 A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by

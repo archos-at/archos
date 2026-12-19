@@ -87,27 +87,43 @@ def _one_land(territory: str, binding: list[EditionBindings], day: str) -> list[
     return [f"{when} {binding[0].name}, {by}. {_NO_SEARCH}", *deviation_calls(laws)]
 
 
-def _every_land(own: tuple[EditionBindings, ...], address: Address, day: str) -> list[str]:
+Family = tuple[EditionBindings, ...]
+
+
+def _unrecorded(family: Family, own: Family, territory: str) -> list[str]:
+    recorded = {binding.territory for edition in family for binding in (*edition.bindings, *edition.periods)}
+    held = {binding.territory for edition in own for binding in edition.bindings}
+    return sorted(recorded - held - {territory})
+
+
+def _every_land(own: Family, family: Family, address: Address, day: str) -> list[str]:
     territory = address.territory
+    name = family_name(family)
     on = f" on {day}" if day else ""
     if territory and address.territory_source != TERRITORY_FROM_BRIEF:
-        why = f"No edition binds in {territory}{on}."
+        why = f"The binding data holds no record of {name} in {territory}{on}; that does not say none bound."
     elif territory:
         why = f"No Land was named, so every Land is listed{on}; the place this turn assumes is {territory}."
     else:
         why = f"No Land was named, so every Land is listed{on}."
     rows = by_land(own)
-    table = [f"{family_name(own)}:", *rows] if rows else [f"{family_name(own)} binds in no Land{on}."]
-    return [f"{why} {_NO_SEARCH}", *table]
+    table = [f"{name}:", *rows] if rows else [f"The binding data holds no record of {name} in any Land{on}."]
+    missing = _unrecorded(family, own, territory) if day else []
+    gap = [f"The binding data holds no record{on} for {', '.join(missing)}."] if missing else []
+    return [f"{why} {_NO_SEARCH}", *table, *gap]
 
 
-def _histories(family: tuple[EditionBindings, ...], question: str, territory: str, as_of: str) -> list[str]:
-    if not as_of and not _ASKS_HISTORY.search(question):
+def _histories(family: Family, question: str, territory: str, as_of: str) -> list[str]:
+    asked = _ASKS_HISTORY.search(question) is not None
+    if not as_of and not asked:
         return []
-    if territory:
-        return history_lines(family, territory)
-    lands = sorted({binding.territory for edition in family for binding in (*edition.bindings, *edition.periods)})
-    return [line for land in lands for line in history_lines(family, land)]
+    if not territory:
+        lands = sorted({binding.territory for edition in family for binding in (*edition.bindings, *edition.periods)})
+        return [line for land in lands for line in history_lines(family, land)]
+    lines = history_lines(family, territory)
+    if lines or not asked:
+        return lines
+    return [f"The binding data holds no earlier edition of {family_name(family)} in {territory}."]
 
 
 def edition_in_force_answer(question: str, address: Address, *, as_of: str = "") -> EditionAnswer | None:
@@ -119,7 +135,7 @@ def edition_in_force_answer(question: str, address: Address, *, as_of: str = "")
     own = tuple(on_day(edition, as_of) for edition in family) if as_of else family
     territory = address.territory if address.territory_source != TERRITORY_FROM_BRIEF else ""
     binding = [edition for edition in own if territory and territory in edition.binding_in]
-    lines = _one_land(territory, binding, as_of) if binding else _every_land(own, address, as_of)
+    lines = _one_land(territory, binding, as_of) if binding else _every_land(own, family, address, as_of)
     laws = _laws(binding, territory) if binding else _laws(own, "")
     text = [BINDING_SOURCE, *lines, *_histories(family, question, territory, as_of)]
     return EditionAnswer(text="\n".join(text), laws=laws)
