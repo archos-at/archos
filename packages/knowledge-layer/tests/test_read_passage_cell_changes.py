@@ -85,7 +85,7 @@ def test_a_condition_found_in_a_sub_clause_about_something_else_is_still_dropped
     ]
 
 
-def test_a_replaced_condition_is_placed_by_the_new_wording():
+def test_a_sentence_with_a_swapped_term_is_quoted_with_all_its_changes():
     old = (
         "• Raumheizung-Wärmebereitstellung:\no Sole/Wasser-Wärmepumpe Flachkollektor ab 2005, nicht modulierend, "
         "gleitender Betrieb, Soleumwälzpumpe Standard, Standort im nicht konditionierten Bereich, gebäudezentral"
@@ -95,10 +95,11 @@ def test_a_replaced_condition_is_placed_by_the_new_wording():
         "Punkt 8, nicht modulierend, gleitender Betrieb, Standort im nicht konditionierten Bereich, gebäudezentral"
     )
 
-    assert [line for line in _said(old, new) if "→" in line] == [
-        '"Sole/Wasser-Wärmepumpe" → "Luft/Wasser-Wärmepumpe" after "… Raumheizung-Wärmebereitstellung: o"',
-        '"Flachkollektor ab 2005" → "mit dem thermodynamischen Referenzgütegrad in Punkt 8" '
-        'after "… Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe"',
+    assert _said(old, new) == [
+        '"Raumheizung-Wärmebereitstellung: o Sole/Wasser-Wärmepumpe Flachkollektor ab 2005, nicht modulierend, '
+        'gleitender Betrieb, Soleumwälzpumpe Standard, Standort im nicht konditionierten Bereich, gebäudezentral" → '
+        '"Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe mit dem thermodynamischen Referenzgütegrad in '
+        'Punkt 8, nicht modulierend, gleitender Betrieb, Standort im nicht konditionierten Bereich, gebäudezentral"'
     ]
 
 
@@ -168,13 +169,81 @@ def test_rows_of_one_name_whose_first_cells_agree_are_told_apart_by_position():
     assert _said(old, new) == ['table row "1 Wände" (2 of 2), "GK 5": "REI 90" → "REI 120"']
 
 
-def test_a_swapped_noun_or_modal_verb_is_reported_and_a_swapped_pronoun_is_not():
-    old = "4.6 Werden Gebäude beheizt, dürfen Stellen mit einer Fallhöhe von 60 cm, deren Lage bekannt ist, entfallen."
-    new = old.replace("dürfen", "müssen").replace("Fallhöhe", "Absturzhöhe").replace("deren", "dessen")
+def test_a_swapped_term_shows_every_other_change_of_its_sentence():
+    old = (
+        "3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Zähleinrichtungen von elektrischen "
+        "Leitungen/Anlagen von Trennbauteilen zu begrenzen."
+    )
+    new = (
+        "3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Messeinrichtungen von elektrischen "
+        "Anlagen sowie Wechselrichter von Photovoltaikanlagen von Trennbauteilen zu begrenzen."
+    )
 
     assert _said(old, new) == [
-        '"dürfen" → "müssen" after "… 4.6 Werden Gebäude beheizt"',
-        '"Fallhöhe" → "Absturzhöhe" after "… Gebäude beheizt, müssen Stellen mit einer"',
+        '"3.4.5 In Treppenhäusern sind Hauptverteiler, Stockwerksverteiler, Zähleinrichtungen von elektrischen '
+        'Leitungen/Anlagen von Trennbauteilen zu begrenzen" → "3.4.5 In Treppenhäusern sind Hauptverteiler, '
+        "Stockwerksverteiler, Messeinrichtungen von elektrischen Anlagen sowie Wechselrichter von "
+        'Photovoltaikanlagen von Trennbauteilen zu begrenzen"'
+    ]
+
+
+def test_a_term_added_to_a_hyphenated_list_is_not_called_a_swap():
+    old = "7.2.1 In jedem Sanitärraum sind die erforderlichen Halte- und Stützgriffe anzuordnen und zu befestigen."
+    new = old.replace("Halte- und Stützgriffe", "Halte-, Stütz- und Zuziehgriffe")
+
+    assert _said(old, new) == [
+        '"… In jedem Sanitärraum sind die erforderlichen Halte- und Stützgriffe anzuordnen und zu befestigen" → '
+        '"… In jedem Sanitärraum sind die erforderlichen Halte-, Stütz- und Zuziehgriffe anzuordnen und zu befestigen"'
+    ]
+
+
+def test_a_modal_is_quoted_with_its_negation():
+    must_not = "3.1 Türen in Fluchtwegen müssen nicht in Fluchtrichtung öffnend ausgeführt werden."
+    may = "3.1 Türen in Fluchtwegen dürfen in Fluchtrichtung öffnend ausgeführt werden."
+    may_not = "3.1 Türen in Fluchtwegen dürfen nicht in Fluchtrichtung öffnend ausgeführt werden."
+    must = "3.1 Türen in Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+
+    assert _said(must_not, may_not) == [f'"{must_not[:-1]}" → "{may_not[:-1]}"']
+    assert _said(may_not, must) == [f'"{may_not[:-1]}" → "{must[:-1]}"']
+    assert _said(may, may_not) == [f'"{may[:-1]}" → "{may_not[:-1]}"']
+
+
+def test_inflection_and_pronouns_and_split_words_are_no_change():
+    def same(old: str, new: str) -> None:
+        assert _said(f"3.1 {old}", f"3.1 {new}") == []
+
+    same(
+        "Jede tragende Wand muss in REI 60 ausgeführt werden, sofern nichts anderes bestimmt ist.",
+        "Jede tragende Wände müssen in REI 60 ausgeführt werden, sofern nichts anderes bestimmt ist.",
+    )
+    same(
+        "Fenster in Aufenthaltsräumen müssen eine Lichteintrittsfläche von mindestens 12 % haben.",
+        "Ein Fenster in Aufenthaltsräumen muss eine Lichteintrittsfläche von mindestens 12 % haben.",
+    )
+    same(
+        "Diese Räume sind mit einer Brandmeldeanlage auszustatten, wenn sie mehr als 200 m² haben.",
+        "Solche Räume sind mit einer Brandmeldeanlage auszustatten, wenn sie mehr als 200 m² haben.",
+    )
+    same(
+        "Bei einer Fallhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen.",
+        "Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen.",
+    )
+    same(
+        "Der Brandschutz der Lagergebäude ist durch eine Sprinkleranlage sicherzustellen.",
+        "Der Brand-schutz der Lager gebäude ist durch eine Sprinkleranlage sicherzustellen.",
+    )
+    same(
+        "Der bewertete Standard-Trittschallpegel L’nT,w in Räumen darf folgende Werte nicht überschreiten.",
+        "Der bewertete Standard-Trittschallpegel LʼnT,w in Räumen darf folgende Werte nicht überschreiten.",
+    )
+
+
+def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
+    old = "3.1 Bei einer Fall-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
+    new = "3.1 Bei einer Absturz-\nhöhe von mehr als 1,00 m ist eine Absturzsicherung vorzusehen."
+
+    assert _said(old, new) == [
+        '"3.1 Bei einer Fallhöhe von mehr als 1,00 m ist …" → "3.1 Bei einer Absturzhöhe von mehr als 1,00 m ist …"'
     ]
 
 

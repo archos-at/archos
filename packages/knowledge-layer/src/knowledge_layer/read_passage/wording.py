@@ -19,6 +19,8 @@ from .cells import without_tables
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
+from .rewording import around
+from .rewording import reworded
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
 from .table_changes import CELL
@@ -47,8 +49,6 @@ _SENTENCE_WORDS = 5
 _SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
-_SWAPPED_WORDS = 2
-_MODALS = frozenset({"muss", "müssen", "darf", "dürfen", "kann", "können", "soll", "sollen"})
 _SAME_PLACE = 0.5
 _PIECES = 3
 _CELL_CHARS = 90
@@ -200,16 +200,7 @@ def _piece(was: str, now: str) -> str:
 def _narrowed(was: str, now: str) -> tuple[str, str]:
     if max(len(was), len(now)) <= _HEAD_CHARS + _TAIL_CHARS:
         return was, now
-    before, after = was.split(" "), now.split(" ")
-    head = next((at for at, pair in enumerate(zip(before, after, strict=False)) if pair[0] != pair[1]), 0)
-    ends = zip(reversed(before[head:]), reversed(after[head:]), strict=False)
-    tail = next((at for at, pair in enumerate(ends) if pair[0] != pair[1]), 0)
-    start, cut = max(0, head - _CONTEXT_WORDS), max(0, tail - _CONTEXT_WORDS)
-    return _kept(before, start, len(before) - cut), _kept(after, start, len(after) - cut)
-
-
-def _kept(words: Sequence[str], start: int, end: int) -> str:
-    return f"{'… ' if start else ''}{' '.join(words[start:end])}{' …' if end < len(words) else ''}"
+    return around(was, now, _CONTEXT_WORDS)
 
 
 def _clipped(text: str) -> str:
@@ -415,7 +406,11 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
         if overlaps or best is None or _share(words, best[1]) < _KEPT_SENTENCE:
             continue
-        cuts = [cut for cut in _cuts(words, best[1]) if _reported(sentence, best[0], cut, everywhere)]
+        pair = reworded(sentence, best[0], (old, f"{new}\n{below}"), _CONTEXT_WORDS)
+        if pair:
+            found.append(Difference(f"{quoted(pair[0], _LEAD_CHARS)} → {quoted(pair[1], _LEAD_CHARS)}", ()))
+            continue
+        cuts = [cut for cut in _cuts(words, best[1]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
         found += [_drop(sentence, best[0], cut) for cut in cuts if not _carried(words, cut, beneath)]
     return found
 
@@ -446,29 +441,6 @@ def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
     named = any(_NUMBER.search(word) or word in _CONDITION_WORDS for word in absent)
     gone = [word for word in long if word not in everywhere]
     return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
-
-
-def _reported(sentence: str, now: str, cut: tuple[int, int, int, int], everywhere: set[str]) -> bool:
-    was, put = _WORD.findall(sentence), _WORD.findall(now)
-    if _is_condition([word.casefold() for word in was[cut[0] : cut[1]]], everywhere):
-        return True
-    return _swapped(was[cut[0] : cut[1]], put[cut[2] : cut[3]], set(_words(sentence)), set(_words(now)))
-
-
-def _swapped(run: Sequence[str], put: Sequence[str], before: set[str], after: set[str]) -> bool:
-    olds, news = [word.casefold() for word in run], [word.casefold() for word in put]
-    if not 0 < len(run) == len(put) <= _SWAPPED_WORDS or set(olds) & after or set(news) & before:
-        return False
-    return all(
-        _named_word(one, other) or {one.casefold(), other.casefold()} <= _MODALS
-        for one, other in zip(run, put, strict=True)
-    )
-
-
-def _named_word(one: str, other: str) -> bool:
-    stem = _LONG_WORD - 1
-    nouns = one[:1].isupper() and other[:1].isupper() and one.isalpha() and other.isalpha()
-    return nouns and min(len(one), len(other)) >= stem and one.casefold()[:stem] != other.casefold()[:stem]
 
 
 def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference:
