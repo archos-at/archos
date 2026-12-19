@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -166,6 +167,10 @@ _READ_PASSAGE_DESCRIPTION = (
     "or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown "
     "document name is refused, with up to three labelled guesses from this turn's readable inventory when anything "
     "is close.\n"
+    "`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; "
+    "omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the "
+    "names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or "
+    "`page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
 )
 
@@ -244,6 +249,51 @@ class _Shelves:
         return await self.unknown(document)
 
 
+async def _compare(
+    shelves: _Shelves,
+    document: str,
+    against: str,
+    clause: str | None,
+    page: int | None,
+    outcome: ActionOutcome,
+) -> str:
+    from knowledge_layer.search import format_results
+
+    if clause is None and page is None:
+        return "Compare needs `clause` or `page` so both documents are read at the same place."
+    primary, refusal = await shelves.resolve_or_refuse(document)
+    if refusal:
+        return refusal
+    other, refusal = await shelves.resolve_or_refuse(against)
+    if refusal:
+        return refusal
+    left, right = reading_label(document, primary), reading_label(against, other)
+    query = _fetch_query(left, clause, page)
+    chunks: list[Any] = []
+    top_k = _MAX_PASSAGE_CHUNKS if page is None else _MAX_OUTLINE_CHUNKS
+    for label, targets in ((left, primary), (right, other)):
+        fetched, found = await _addressed(targets, clause, page, query, top_k)
+        if fetched.failures and not found:
+            logger.warning("read_passage: every compare fetch failed for %r", query, exc_info=fetched.failures[0])
+            return await shelves.miss(label, targets, _store_silent_message(query), outcome)
+        if not found:
+            return await shelves.miss(label, targets, _no_passage_message(label, clause, page), outcome)
+        chunks.extend(found)
+        _note_target(outcome, targets)
+    merged = _passage_result(chunks, query)
+    _count(outcome, len(merged.chunks), primary + other)
+    formatted = await asyncio.to_thread(
+        format_results,
+        merged,
+        query,
+        notice=_target_notices(primary + other),
+        trailer="",
+        reading_of=f"compare {left} with {right}",
+    )
+    logger.info("read_passage: compared %s with %s at %s", left, right, clause or page)
+    return formatted
+
+
 async def _changes(shelves: _Shelves, document: str, clause: str | None, outcome: ActionOutcome) -> str:
     from knowledge_layer.search import format_results
 
@@ -299,7 +349,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         from agent.common.tool_calls import READ_PASSAGE_TOOL
         from agent.common.turn_status import lane_tool_scope
 
-        document = (arguments.document or "").strip()
+        document = _document_with_edition((arguments.document or "").strip(), arguments.edition)
         clause = str(arguments.clause if arguments.clause is not None else "").strip().strip(".") or None
         pages_argument = arguments.pages
         page = _coerce_page(arguments.page)
@@ -314,6 +364,8 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
                 "fact, call `knowledge_search` instead."
             )
         with lane_tool_scope(READ_PASSAGE_TOOL):
+            if arguments.against and arguments.against.strip():
+                return await _compare(shelves, document, arguments.against.strip(), clause, page, outcome)
             if arguments.changes:
                 return await _changes(shelves, document, clause, outcome)
             if clause is None and (str(pages_argument or "").strip() or (arguments.cursor or "").strip()):
@@ -483,6 +535,14 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
         return formatted
 
     yield FunctionInfo.from_fn(_read, input_schema=ReadPassageInput, description=_READ_PASSAGE_DESCRIPTION)
+
+
+def _document_with_edition(document: str, edition: str | None) -> str:
+    chosen = (edition or "").strip()
+    if not chosen or not document or edition_of_title(document):
+        return document
+    prefix = "" if re.match(r"^(?:Ausgabe|Fassung|Stand)\b", chosen, re.IGNORECASE) else "Ausgabe "
+    return f"{document}, {prefix}{chosen}"
 
 
 def _session_collection() -> str | None:

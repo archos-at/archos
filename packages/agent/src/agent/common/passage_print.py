@@ -14,6 +14,8 @@ from agent.common.change_marks import marks_note
 from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
+from agent.common.edition_notes import NOT_BINDING_HERE
+from agent.common.edition_notes import jurisdiction_place
 from agent.common.edition_notes import no_edition_marked
 from agent.common.edition_notes import unlabelled
 from agent.common.edition_notes import without_site
@@ -52,6 +54,10 @@ AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative v
 
 UNKNOWN_PLACE_NOTE = "Place: not known, so no edition is marked as the one binding here."
 UNMARKED_EDITION_NOTE = "not marked where it binds"
+OTHER_EDITION_NOTE = (
+    f"A passage marked {NOT_BINDING_HERE} there is another edition's wording: what only it holds, and the binding "
+    "edition's passage does not, is not the law at this place, and the answer says the binding edition lacks it."
+)
 
 MAX_RENDERED_REGIONS = 3
 MAX_INLINE_NOTE_CHARS = 240
@@ -153,6 +159,8 @@ def _line(document: _Document, first: int, stated: dict[str, int]) -> str:
 def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
     sites = dict.fromkeys(site for hit in hits if (site := _edition(hit)[1]))
     yield from (f"Place: {site}." for site in sites)
+    if any(NOT_BINDING_HERE in _edition(hit)[0] for hit in hits):
+        yield OTHER_EDITION_NOTE
     if not sites and no_edition_marked() and any(_states_binding(hit) for hit in hits):
         yield UNKNOWN_PLACE_NOTE
     if with_text < len(hits):
@@ -190,7 +198,9 @@ def _reads_on(best: GroundingHit, hit: GroundingHit) -> bool:
 
 
 def _read_call(document: str | None, page: int | None) -> str | None:
-    return door_call(PASSAGE_READ, document=document, page=page) if document and page is not None else None
+    if not document or page is None:
+        return None
+    return door_call(PASSAGE_READ, document=document, page=page, jurisdiction=jurisdiction_place())
 
 
 def _goes_on(hit: GroundingHit) -> list[str]:
@@ -198,7 +208,10 @@ def _goes_on(hit: GroundingHit) -> list[str]:
         return []
     document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
     if hit.content_type == "table" and hit.clause and document:
-        return [f"(more rows; the whole table: {door_call(PASSAGE_READ, document=document, clause=hit.clause)})"]
+        return [
+            "(more rows; the whole table: "
+            f"{door_call(PASSAGE_READ, document=document, clause=hit.clause, jurisdiction=jurisdiction_place())})"
+        ]
     call = _read_call(document, hit.page)
     return [f"(the passage goes on, all of it: {call})" if call else LAW_GOES_ON_NOTE]
 
@@ -349,7 +362,11 @@ def _long_notes(hit: GroundingHit) -> Iterator[str]:
         yield edition
     if hit.marked_against is not None:
         listed = hit.document_id and not hit.changes_only
-        changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if listed else None
+        changes = (
+            door_call(PASSAGE_READ, document=hit.document_id, changes=True, jurisdiction=jurisdiction_place())
+            if listed
+            else None
+        )
         yield marks_note(hit.marked_against)
         if changes:
             yield f"Only the marked changes: {changes}"

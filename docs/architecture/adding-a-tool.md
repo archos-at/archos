@@ -11,6 +11,16 @@ twenty tools, and every one is paid for on every call: consolidate what a
 person thinks of as one act, and prefer extending an existing tool to adding a
 second one beside it.
 
+## A tool does not read intent
+
+The model owns intent, ambiguity and wording. A tool owns authoritative access and deterministic work the model cannot do itself. So a tool takes explicit, typed arguments and never parses a question:
+
+- **No natural-language understanding in a tool.** Never regex a query or instruction for a Land, date, section, year, intent or comparison, and never call a model inside a tool to plan a search or choose an answer. Put those fields in the schema, as enums, lists or canonical ids where the domain allows, and let the model fill them.
+- **One validated value, or a refusal naming the candidates.** Resolve a name, alias or id against its source record; an unknown or ambiguous value returns every accepted candidate. Never fall back to guessing from surrounding prose.
+- **Defaults come from signed context, not prose.** The project's site, office default, turn's edition binding and session shelf arrive with the call. An explicit argument overrides them; absence has one documented default.
+- **Return evidence and deterministic results, never prose conclusions.** Cite verbatim passages, structured records, spans, values and marked flags the model can open. The model judges equivalence, relevance and wording; a tool that says "rewritten" or "drops" has made a judgment it cannot ground.
+- **The answer says what the tool provides that the model does not.** If a proposed field or behaviour is only a second guess at the person's intent, leave it out; the model already has the intent in context.
+
 ## Where it lives
 
 | It | Put it in | Entry point in |

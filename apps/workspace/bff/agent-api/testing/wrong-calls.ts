@@ -105,10 +105,9 @@ const UNSURE: readonly WrongCall[] = [
 ]
 
 const READS: readonly WrongCall[] = [
-  healed('query for the question of a law look-up', 'law-lookup', { query: 'stair width' }, { question: 'stair width' }, ['"query"', '"question"']),
+  healed('a query field for a law look-up is named query', 'law-lookup', { question: 'stair width' }, { query: 'stair width' }, ['"question"', '"query"']),
   healed('question for the query of a knowledge search', 'knowledge-search', { question: 'stair width', shelf: 'base' }, { query: 'stair width', shelf: 'base' }),
   healed('a filename for the document of a passage', 'passage-read', { projectId: PROJECT, document_name: 'plan.pdf', page: 2 }, { projectId: PROJECT, document: 'plan.pdf', page: 2 }),
-  named('no question for a law look-up', 'law-lookup', { jurisdiction: 'AT' }, ['"question"']),
   named('a filter a model query does not have', 'bim-model-query', { modelId: DOC, op: 'elements', filters: { colour: 'red' } }, ['"filters"']),
 ]
 

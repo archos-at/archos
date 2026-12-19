@@ -36,6 +36,7 @@ class Passage:
     status_note: str = ""
     version_date: str = ""
     number: str = ""
+    kind: str = ""
     in_force: str = ""
 
 
@@ -96,6 +97,7 @@ def _passages_for(
                 status_note=status_note,
                 version_date=version_date,
                 number=section.number,
+                kind=section.kind,
                 in_force=in_force_state(candidate, day),
             )
         )

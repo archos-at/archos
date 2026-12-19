@@ -39,8 +39,8 @@ belongs in which: [`agent-onboarding-files.md`](docs/contributing/agent-onboardi
 
 The long form of each rule: [`working-style.md`](docs/contributing/working-style.md).
 
-- **Value driven.** Write down what the user expects to be true when this is
-  done; when the requested change would not produce it, say so before coding.
+- **Tools do not read intent.** A tool takes explicit, validated arguments and returns authoritative evidence or deterministic results; it never parses a question or calls a model to choose an answer ([the rule](docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
+- **Value driven.** Write down what the user expects to be true when this is done; say so before coding when the change would not produce it.
 - **Finish the task.** Carry reversible work to the end state, report at
   boundaries, and stop only for a one-way door or a real ambiguity.
 - **Code is memory; a comment is a liability.** The next agent copies what the

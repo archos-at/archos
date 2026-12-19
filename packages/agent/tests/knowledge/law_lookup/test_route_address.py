@@ -31,7 +31,7 @@ ADDRESSES = _route_addresses() + _proposed_addresses()
 
 @pytest.mark.parametrize("address", ADDRESSES)
 def test_a_route_address_is_an_instrument_law_lookup_reads_without_guessing(address: str) -> None:
-    parsed = parse_address("Welche Ausgabe ist hier verbindlich?", address, "", law_source("at-ris"))
+    parsed = parse_address(address, [], "", law_source("at-ris"))
 
     assert parsed.law, f"{address!r} names no law"
     section = SECTION.search(address)

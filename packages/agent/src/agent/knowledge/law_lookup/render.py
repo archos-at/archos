@@ -143,25 +143,41 @@ def unread_versions(trace, law: LawSource) -> list[str]:
 
 
 def unread_sentence(address: Address, law: LawSource) -> str:
-    sign = law.display_sign(address.kind)
     to = law.grammar.range_word
     runs = _runs(address.unread)
-    named = ", ".join(f"{sign} {r[0]}" if len(r) == 1 else f"{sign} {r[0]} {to} {sign} {r[-1]}" for r in runs)
+    named = ", ".join(_run_label(run, law, to) for run in runs)
     return (
-        f"[Only the first {len(address.sections)} of the listed sections were addressed; not read: {named}. "
+        f"[Only the first {len(address.provisions)} of the listed provisions were addressed; not read: {named}. "
         "Ask for them in a second call.]"
     )
 
 
-def _runs(numbers: tuple[str, ...]) -> list[list[str]]:
-    runs: list[list[str]] = []
-    for number in numbers:
+def _runs(provisions: tuple) -> list[list]:
+    runs: list[list] = []
+    for provision in provisions:
         last = runs[-1][-1] if runs else None
-        if last is not None and number.isdigit() and last.isdigit() and int(number) == int(last) + 1:
-            runs[-1].append(number)
+        consecutive = (
+            last is not None
+            and last.kind == provision.kind
+            and last.subsection == provision.subsection
+            and provision.number.isdigit()
+            and last.number.isdigit()
+            and int(provision.number) == int(last.number) + 1
+        )
+        if consecutive:
+            runs[-1].append(provision)
         else:
-            runs.append([number])
+            runs.append([provision])
     return runs
+
+
+def _run_label(run: list, law: LawSource, to: str) -> str:
+    first = run[0]
+    sign = law.display_sign(first.kind)
+    tail = f" {law.grammar.subsection_label} {first.subsection}" if first.subsection else ""
+    if len(run) == 1:
+        return f"{sign} {first.number}{tail}"
+    return f"{sign} {first.number}{tail} {to} {sign} {run[-1].number}{tail}"
 
 
 def _hit(passage: Passage, law: LawSource) -> GroundingHit:

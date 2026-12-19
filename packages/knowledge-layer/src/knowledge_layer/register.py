@@ -23,8 +23,10 @@ SearchShelf = Literal["project", "office", "office_shelf", "session", "base", "p
 MatchMode = Literal["meaning", "exact", "regex"]
 
 SCOPE_PARAGRAPH = (
-    "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
-    "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
+    "Inputs: `query`, a search query in the documents' language (topic, year), not the raw user "
+    "message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory "
+    "id from the binding data); omitted, the project's site or the office's default. Narrow with "
+    "`file_name=` (a name from the inventory, a listing or the person; a name that is not "
     "there matches nothing, so never invent one), "
     "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
     "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind "
@@ -418,6 +420,45 @@ async def _bound_retriever(config: KnowledgeRetrievalConfig, summary_llm_obj) ->
     return retriever
 
 
+def _search_fn(engine: KnowledgeSearch):
+    async def search(
+        query: str,
+        filters: dict | None = None,
+        doc_class: str | None = None,
+        title_contains: str | None = None,
+        file_name: str | None = None,
+        folder: str | None = None,
+        match: MatchMode = "meaning",
+        context: int | str | None = None,
+        group_by: Literal["document"] | None = None,
+        stemmed: bool = False,
+        shelf: SearchShelf | None = None,
+        document_type: str | None = None,
+        refers_to: str | None = None,
+        conclusion: str = "",
+        path: str | None = None,
+        jurisdiction: str | None = None,
+    ) -> str:
+        return await engine.search(
+            query,
+            filters=filters,
+            doc_class=doc_class,
+            title_contains=title_contains,
+            file_name=file_name,
+            folder=folder,
+            match=match,
+            context=context,
+            group_by=group_by,
+            stemmed=stemmed,
+            shelf=shelf,
+            document_type=document_type,
+            refers_to=refers_to,
+            path=path,
+        )
+
+    return search
+
+
 @register_function(config_type=KnowledgeRetrievalConfig)
 async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builder):
     summary_llm_obj = None
@@ -441,39 +482,7 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         "Knowledge retrieval initialized: backend=%s, collection=%s, top_k=%d", BACKEND, config.collection_name, top_k
     )
 
-    async def search(
-        query: str,
-        filters: dict | None = None,
-        doc_class: str | None = None,
-        title_contains: str | None = None,
-        file_name: str | None = None,
-        folder: str | None = None,
-        match: MatchMode = "meaning",
-        context: int | str | None = None,
-        group_by: Literal["document"] | None = None,
-        stemmed: bool = False,
-        shelf: SearchShelf | None = None,
-        document_type: str | None = None,
-        refers_to: str | None = None,
-        conclusion: str = "",
-        path: str | None = None,
-    ) -> str:
-        return await engine.search(
-            query,
-            filters=filters,
-            doc_class=doc_class,
-            title_contains=title_contains,
-            file_name=file_name,
-            folder=folder,
-            match=match,
-            context=context,
-            group_by=group_by,
-            stemmed=stemmed,
-            shelf=shelf,
-            document_type=document_type,
-            refers_to=refers_to,
-            path=path,
-        )
+    search = _search_fn(engine)
 
     try:
         yield FunctionInfo.from_fn(

@@ -6,7 +6,6 @@ from agent_testing import law_lookup_portal as xa
 pytestmark = pytest.mark.asyncio
 
 _TITLE = "Technical Ordinance"
-_QUESTION = "Which guidelines does the ordinance make binding?"
 
 
 def _url(number: str) -> str:
@@ -34,7 +33,7 @@ def _ordinance(*numbers: str) -> xa.Portal:
 
 async def _ask(portal: xa.Portal, instrument: str) -> str:
     async with xa.session(portal) as lookup:
-        return await lookup.call(question=_QUESTION, instrument=instrument, application="National")
+        return await lookup.call(instrument=instrument)
 
 
 async def test_every_asked_section_of_a_list_is_printed():
@@ -72,7 +71,7 @@ async def test_a_section_missing_from_a_whole_law_read_is_named():
     catalog = [xa.catalog_entry()]
 
     async with xa.session(portal, catalog=catalog) as lookup:
-        output = await lookup.call(question="What do they require?", instrument="§§ 63, 64 and 66 Building Code")
+        output = await lookup.call(instrument="§§ 63, 64 and 66 Building Code")
 
     assert "\n[2] § 64" in output
     assert '[Not printed: § 66, because the text of "Building Code" that was read has no § 66.]' in output

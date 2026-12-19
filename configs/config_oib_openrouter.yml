@@ -170,7 +170,6 @@ functions:
     _type: law_lookup
     source: at-ris
     tool_name: law_lookup
-    planner_llm: law_planner_llm
     ingest_into_knowledge: true
 
   ris_catalog_lookup_tool:
