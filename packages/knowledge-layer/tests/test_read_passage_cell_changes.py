@@ -450,7 +450,7 @@ def test_number_words_with_sharp_s_compounds_deletions_and_ordinal_inflections()
         (
             "3.1 Es sind dreißig Stellplätze herzustellen.",
             "3.1 Es sind dreißigtausend Stellplätze herzustellen.",
-            "",
+            "dreißigtausend",
         ),
         ("3.1 Es sind sechs Stellplätze herzustellen.", "3.1 Es sind Stellplätze herzustellen.", ""),
         ("3.1 Es sind 50 Stellplätze herzustellen.", "3.1 Es sind Stellplätze herzustellen.", ""),
@@ -494,8 +494,92 @@ def test_determiner_variants_are_no_change():
         ("3.1 Dieselbe Wand ist zu schützen.", "3.1 Diese Wand ist zu schützen."),
         ("3.1 Dieselben Wände sind zu schützen.", "3.1 Diese Wände sind zu schützen."),
         ("3.1 Jedwede Ausnahme ist zu melden.", "3.1 Jede Ausnahme ist zu melden."),
+        ("3.1 Derselbe Mangel ist zu beheben.", "3.1 Dieser Mangel ist zu beheben."),
+        ("3.1 Dasselbe Bauteil ist zu schützen.", "3.1 Dieses Bauteil ist zu schützen."),
+        ("3.1 Keinerlei Ausnahme ist zu melden.", "3.1 Keine Ausnahme ist zu melden."),
     ]:
         assert differences(old, new) == []
+
+
+def test_a_sentence_after_a_numbered_point_is_split_from_its_neighbour():
+    old = "3.1 Die Anforderungen ergeben sich aus Punkt 1. Die Türen sind in Fluchtrichtung zu öffnen."
+    new = "3.1 Die Anforderungen ergeben sich aus Punkt 1."
+
+    assert _said(old, new) == ['no longer says "Die Türen sind in Fluchtrichtung zu öffnen"']
+
+
+def test_a_dropped_condition_is_named_beside_a_changed_value_and_quote():
+    old = "3.1 Die Breite ist mit einer Tiefe von mindestens 35 cm bis 45 cm zu wählen."
+    new = "3.1 Die Breite ist mit einer Tiefe von höchstens 40 cm zu wählen."
+    said = _said(old, new)
+
+    assert any('"mindestens 35 cm bis 45" → "höchstens 40"' in line for line in said)
+    assert any(" → " in line and "mindestens 35 cm bis 45 cm" in line for line in said if line.startswith('"'))
+
+
+def test_a_carried_condition_quote_keeps_the_old_wording():
+    old = "3.1 Die Türen sind nur im Freien bei mindestens 50 Personen zu öffnen."
+    new = "3.1 Die Türen sind bei höchstens 50 Personen zu öffnen."
+    [found] = differences(old, new, "Nur im Freien.")
+
+    assert "nur im Freien" in found.said and "höchstens" in found.said
+    assert [new[start:end] for start, end in found.spans] == ["höchstens"]
+
+
+def test_thousand_number_words_and_compounds_are_quoted_with_their_spans():
+    cases = [
+        (
+            "3.1 Es sind dreißigtausend Stellplätze herzustellen.",
+            "3.1 Es sind siebenunddreißigtausend Stellplätze herzustellen.",
+            "siebenunddreißigtausend",
+        ),
+        (
+            "3.1 Es sind zehntausend Stellplätze herzustellen.",
+            "3.1 Es sind zwanzigtausend Stellplätze herzustellen.",
+            "zwanzigtausend",
+        ),
+        (
+            "3.1 Es ist die tausendste Spalte anzuwenden.",
+            "3.1 Es ist die zweitausendste Spalte anzuwenden.",
+            "zweitausendste",
+        ),
+        (
+            "3.1 Es sind acht Stellplätze herzustellen.",
+            "3.1 Es sind achte Stellplätze herzustellen.",
+            "achte",
+        ),
+        ("3.1 Abschnitt i ist anzuwenden.", "3.1 Abschnitt v ist anzuwenden.", "v"),
+        ("3.1 Abschnitt Iv ist anzuwenden.", "3.1 Abschnitt Vi ist anzuwenden.", "Vi"),
+        ("3.1 Abschnitt IIII ist anzuwenden.", "3.1 Abschnitt IIIII ist anzuwenden.", "IIIII"),
+    ]
+    for old, new, span in cases:
+        [found] = differences(old, new)
+        assert [new[start:end] for start, end in found.spans] == [span]
+
+
+def test_a_condition_below_only_carries_the_same_tokens():
+    old = "3.1 Die Türen sind im Freien zu öffnen und nur bei mindestens 50 zu blockieren."
+    new = "3.1 Die Türen sind im Freien zu öffnen und zu blockieren."
+
+    [found] = differences(old, new, "Nur bei mindestens 500.")
+    assert "nur bei mindestens 50" in found.said and found.said.startswith("drops ")
+
+
+def test_passive_threshold_verb_is_the_same_bound():
+    assert (
+        differences(
+            "3.1 Die Breite darf mindestens 35 cm betragen.",
+            "3.1 Die Breite darf 35 cm nicht unterschritten werden.",
+        )
+        == []
+    )
+    assert (
+        differences(
+            "3.1 Die Breite darf höchstens 35 cm betragen.",
+            "3.1 Die Breite darf 35 cm nicht überschritten werden.",
+        )
+        == []
+    )
 
 
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():

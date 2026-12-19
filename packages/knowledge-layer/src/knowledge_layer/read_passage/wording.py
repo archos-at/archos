@@ -46,7 +46,7 @@ _SAME_CLAUSE = 0.5
 _KEPT_SENTENCE = 0.7
 _REARRANGED = 0.9
 _SENTENCE_WORDS = 5
-_SENTENCE = re.compile(r"(?<=;)\s+|(?<!\d\.)(?<=\.)\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
+_SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
 _SAME_PLACE = 0.5
@@ -82,6 +82,7 @@ _NOT_CONTENT = frozenset(
     }
 )
 _NUMBER = re.compile(r"\d")
+_YEAR = re.compile(r"^(?:19|20)\d{2}$")
 
 Span = tuple[int, int]
 
@@ -421,33 +422,76 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
+    runs = _word_runs(now)
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
+        if tuple(words) in runs:
+            continue
         best = max(now, key=lambda other: _share(words, other[2]), default=None)
-        overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
-        if overlaps or best is None or _share(words, best[2]) < _KEPT_SENTENCE:
+        if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
         conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
         valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
         kept_text = (old, f"{new}\n{below}")
-        if conditions:
-            spans = list(_WORD.finditer(sentence))
-            removed = [(spans[low].start(), spans[high - 1].end()) for low, high, _first, _last in conditions]
-            reduced = _without_ranges(sentence, removed)
-            pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS, bounds=False)
-            pair = reworded(sentence if valid else reduced, best[1], kept_text, _CONTEXT_WORDS) if pair else pair
-        else:
-            reduced, pair = sentence, reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
-        if pair is None and conditions:
-            found += [_drop(sentence, best[1], cut) for cut in valid]
-            pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS)
-        if pair:
-            said, now_said, changed = pair
-            offset = best[0][0]
-            spans_out = tuple((offset + low, offset + high) for low, high in changed)
-            found.append(Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans_out))
+        told_here = any(start < told_end and told_start < end for told_start, told_end in told)
+        found += _dropped_sentence(sentence, best, conditions, valid, kept_text, told_here)
     return found
+
+
+def _dropped_sentence(
+    sentence: str,
+    best: tuple[Span, str, Sequence[str]],
+    conditions: Sequence[tuple[int, int, int, int]],
+    valid: Sequence[tuple[int, int, int, int]],
+    kept_text: tuple[str, str],
+    told_here: bool,
+) -> list[Difference]:
+    if told_here:
+        return _told_sentence(sentence, best, valid, kept_text)
+    if not conditions:
+        pair = reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
+        return [_quote_pair(pair, best)] if pair else []
+    spans = list(_WORD.finditer(sentence))
+    removed = [(spans[low].start(), spans[high - 1].end()) for low, high, _first, _last in conditions]
+    reduced = _without_ranges(sentence, removed)
+    pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS, bounds=False)
+    drops = [_drop(sentence, best[1], cut) for cut in valid]
+    if pair is None:
+        pair = reworded(reduced, best[1], kept_text, _CONTEXT_WORDS)
+    if pair:
+        pair = reworded(sentence, best[1], kept_text, _CONTEXT_WORDS) or pair
+    return [*drops, _quote_pair(pair, best)] if pair else drops
+
+
+def _told_sentence(
+    sentence: str,
+    best: tuple[Span, str, Sequence[str]],
+    valid: Sequence[tuple[int, int, int, int]],
+    kept_text: tuple[str, str],
+) -> list[Difference]:
+    if not valid:
+        return []
+    found = [_drop(sentence, best[1], cut) for cut in valid]
+    pair = reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
+    return [*found, _quote_pair(pair, best)] if pair else found
+
+
+def _quote_pair(pair: tuple[str, str, tuple[Span, ...]], best: tuple[Span, str, Sequence[str]]) -> Difference:
+    said, now_said, changed = pair
+    offset = best[0][0]
+    spans = tuple((offset + low, offset + high) for low, high in changed)
+    return Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans)
+
+
+def _word_runs(now: Sequence[tuple[Span, str, Sequence[str]]]) -> set[tuple[str, ...]]:
+    runs: set[tuple[str, ...]] = set()
+    for at in range(len(now)):
+        joined: list[str] = []
+        for entry in now[at:]:
+            joined.extend(entry[2])
+            runs.add(tuple(joined))
+    return runs
 
 
 def _without_ranges(text: str, ranges: Sequence[Span]) -> str:
@@ -463,9 +507,14 @@ def _carried(words: Sequence[str], cut: tuple[int, int, int, int], beneath: Sequ
     run = words[cut[0] : cut[1]]
     rest = [word for word in [*words[: cut[0]], *words[cut[1] :]] if len(word) >= _LONG_WORD]
     subject = [word for word in words[: cut[0]] if len(word) >= _LONG_WORD]
-    alone = [other for other in beneath if " ".join(run) in " ".join(other)]
+    alone = [other for other in beneath if _has_run(other, run)]
     same = [other for other in alone if _share(subject, other) == 1 and _share(rest, other) >= _KEPT_OF_OLD]
     return bool(same) or any(_share(other, run) >= _KEPT_SENTENCE for other in alone)
+
+
+def _has_run(words: Sequence[str], run: Sequence[str]) -> bool:
+    size = len(run)
+    return bool(size) and any(list(words[at : at + size]) == list(run) for at in range(len(words) - size + 1))
 
 
 def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int, int]]:
@@ -479,10 +528,18 @@ def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int
     return cuts
 
 
+def _counts_as_number(word: str) -> bool:
+    return bool(_NUMBER.search(word)) and not _YEAR.match(word)
+
+
 def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
-    long = [word for word in run if (len(word) >= _LONG_WORD or _NUMBER.search(word)) and word not in _NOT_CONTENT]
+    long = [
+        word
+        for word in run
+        if (len(word) >= _LONG_WORD or _counts_as_number(word)) and word not in _NOT_CONTENT and not _YEAR.match(word)
+    ]
     absent = [word for word in run if word not in everywhere]
-    named = any(_NUMBER.search(word) or word in _CONDITION_WORDS for word in absent)
+    named = any(_counts_as_number(word) or word in _CONDITION_WORDS for word in absent if not _YEAR.match(word))
     gone = [word for word in long if word not in everywhere]
     return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
 

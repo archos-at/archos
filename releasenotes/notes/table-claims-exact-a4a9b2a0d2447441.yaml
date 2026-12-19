@@ -16,7 +16,7 @@ fixes:
   - >
     A sentence that stays but names another thing (Luft/Wasser for
     Sole/Wasser), swaps nouns or bounds, changes or moves
-    müssen/dürfen/nicht, or changes a bound, number, ordinal or inserted
-    phrase is quoted in both editions with all its changes. The same bound as
-    a threshold word or negated verb („mindestens“ ↔ „nicht unterschreiten“,
-    „nicht mehr als“ ↔ „höchstens“) is no change.
+    müssen/dürfen/nicht, or changes a bound, number, ordinal, Roman numeral or
+    a negation phrase is quoted in both editions with all its changes.
+    The same bound as a threshold word or negated verb („mindestens“ ↔
+    „nicht unterschreiten“, „nicht mehr als“ ↔ „höchstens“) is no change.

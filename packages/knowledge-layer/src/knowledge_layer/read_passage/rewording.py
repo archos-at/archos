@@ -14,14 +14,15 @@ _FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
 _DETERMINER = re.compile(
     r"^(?:"
     r"d(?:er|ie|as|en|em|es)|dies|dies(?:er|e|es|en|em)"
-    r"|dieselb(?:e|en|er|es|em)"
+    r"|dieselb(?:e|en|er|es|em)|derselb(?:e|en|er|es|em)|dasselb(?:e|en|er|es|em)"
+    r"|denselb(?:e|en|er|es|em)|demselb(?:e|en|er|es|em)|desselb(?:e|en|er|es|em)"
     r"|jeder|jede|jedes|jeden|jedem|jener|jene|jenes|jenen|jenem|jener"
     r"|jedwed(?:e|er|es|en|em)|jedweder|jeglich(?:e|er|es|en|em)"
-    r"|solcher|solche|solches|solchen|solchem"
-    r"|mancher|manche|manches|manchem|manchen"
-    r"|welcher|welche|welches|welchen|welchem"
-    r"|ein|eine|einen|einem|einer|eines|einerlei"
-    r"|kein|keine|keinen|keinem|keiner|keines"
+    r"|solcher|solche|solches|solchen|solchem|solcherlei"
+    r"|mancher|manche|manches|manchem|manchen|mancherlei"
+    r"|welcher|welche|welches|welchen|welchem|welcherlei"
+    r"|ein|eine|einen|einem|einer|eines|einerlei|dieserlei|jederlei"
+    r"|kein|keine|keinen|keinem|keiner|keines|keinerlei"
     r"|all|alle|allen|allem|aller|alles|allerlei"
     r"|sein|seine|seinen|seinem|seiner|seines"
     r"|ihr|ihre|ihren|ihrem|ihrer|ihres|es|sie|er|wir"
@@ -43,6 +44,7 @@ _MEANING = {
     "keiner": "nicht",
     "keines": "nicht",
     "keinem": "nicht",
+    "keinerlei": "nicht",
     "ohne": "nicht",
     "niemals": "nicht",
     "nie": "nicht",
@@ -52,17 +54,29 @@ _MEANING = {
     "höchstens": "at most",
     "maximal": "at most",
     "unterschreiten": "less than",
+    "unterschreitet": "less than",
+    "unterschritten": "less than",
     "unter": "less than",
     "überschreiten": "more than",
+    "überschreitet": "more than",
+    "überschritten": "more than",
     "übersteigen": "more than",
+    "übersteigt": "more than",
+    "überstiegen": "more than",
     "über": "more than",
 }
 _PHRASES = {
     ("nicht", "weniger", "als"): "at least",
     ("nicht", "mehr", "als"): "at most",
     ("nicht", "unterschreiten"): "at least",
+    ("nicht", "unterschreitet"): "at least",
+    ("nicht", "unterschritten"): "at least",
     ("nicht", "überschreiten"): "at most",
+    ("nicht", "überschreitet"): "at most",
+    ("nicht", "überschritten"): "at most",
     ("nicht", "übersteigen"): "at most",
+    ("nicht", "übersteigt"): "at most",
+    ("nicht", "überstiegen"): "at most",
     ("mehr", "als"): "more than",
     ("weniger", "als"): "less than",
 }
@@ -80,21 +94,23 @@ _CARDINAL_TENS = r"zwanzig|drei(?:ß|ss)ig|vierzig|fünfzig|sechzig|siebzig|acht
 _CARDINAL_BETWEEN = rf"(?:{_CARDINAL_PREFIX})und(?:{_CARDINAL_TENS})"
 _CARDINAL_REST = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN})"
 _CARDINAL_HUNDRED = rf"(?:(?:{_CARDINAL_PREFIX})?hundert(?:{_CARDINAL_REST})?)"
-_CARDINAL_THOUSAND = (
-    rf"(?:(?:(?:{_CARDINAL_PREFIX})?hundert)?(?:{_CARDINAL_PREFIX})?tausend"
-    rf"(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
-)
+_CARDINAL_THOUSAND_PREFIX = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED})"
+_CARDINAL_THOUSAND = rf"(?:(?:{_CARDINAL_THOUSAND_PREFIX})?tausend(?:(?:{_CARDINAL_HUNDRED})|(?:{_CARDINAL_REST}))?)"
 _ORDINAL = (
     r"erst|zweit|dritt|viert|fünft|sechst|siebt|acht|neunt|zehnt|elft|zwölft|dreizehnt|vierzehnt"
     r"|fünfzehnt|sechzehnt|siebzehnt|achtzehnt|neunzehnt|zwanzigst|drei(?:ß|ss)igst|vierzigst|fünfzigst"
     r"|sechzigst|siebzigst|achtzigst|neunzigst"
 )
 _CARDINAL = rf"(?:{_CARDINAL_UNIT}|{_CARDINAL_BETWEEN}|{_CARDINAL_HUNDRED}|{_CARDINAL_THOUSAND})"
-_ORDINAL_SUFFIX = r"(?:e|er|es|en|em|te|ter|tes|ten|tem)?"
-_ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL}|{_CARDINAL_BETWEEN}st|(?:{_CARDINAL_PREFIX})?hundertst)"
+_ORDINAL_SMALL = rf"(?:{_ORDINAL}|{_CARDINAL_BETWEEN}st)"
+_ORDINAL_HUNDRED = rf"(?:(?:{_CARDINAL_PREFIX})?hundert(?:st|{_ORDINAL_SMALL}))"
+_ORDINAL_THOUSAND = rf"(?:(?:{_CARDINAL_THOUSAND_PREFIX})?tausend(?:st|{_ORDINAL_HUNDRED}|{_ORDINAL_SMALL}))"
+_ORDINAL_SUFFIX = r"(?:e|er|es|en|em|te|ter|tes|ten|tem)"
+_ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL_SMALL}|{_ORDINAL_HUNDRED}|{_ORDINAL_THOUSAND})"
 _ORDINAL_WORD = re.compile(rf"^(?P<stem>{_ORDINAL_WORD_PATTERN}){_ORDINAL_SUFFIX}$")
 _NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|{_ORDINAL_WORD_PATTERN}{_ORDINAL_SUFFIX})$")
-_ROMAN = re.compile(r"^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
+_ROMAN = re.compile(r"^[IVXLCDM]+$", re.IGNORECASE)
+_ROMAN_NOT = frozenset({"im", "mix", "cd", "dvd", "ci", "dm"})
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co"})
 
@@ -264,8 +280,8 @@ def _number_key(word: str) -> str:
     folded = word.casefold()
     if _NUMBER.search(folded):
         return folded
-    if _ROMAN.match(word.upper()) and (word.isupper() or (word.islower() and len(word) >= 2)):
-        return f"roman:{folded}"
+    if _ROMAN.match(word) and folded not in _ROMAN_NOT:
+        return f"roman:{word.upper()}"
     ordinal = _ORDINAL_WORD.match(folded)
     if ordinal:
         return f"ordinal:{ordinal.group('stem')}"
