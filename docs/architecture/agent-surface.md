@@ -1911,8 +1911,9 @@ anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2
 date nearer another event ("Bescheid vom …", "Kundmachung am …") is that event's; "vor dem X" is the day before X; "bis
 X" is X, said to be the latest day it can be; any other day after "seit" or "ab" is when a law took effect, while a
 clause saying the procedure itself is filed or pending ("… ist anhängig", "… gilt als eingereicht", also with
-"wirksam" beside it) makes it the filing day; a scope phrase such as "… gilt seit … für eingereichte Bauansuchen"
-stays a day of effect; a year or a month number alone ("2024", "3/2026") counts only after "aus", "vom", "im" and the
+"wirksam" beside it) makes it the filing day; a scope phrase such as "… gilt seit … für eingereichte Bauansuchen" or
+fronted "Für eingereichte Bauansuchen gilt … seit …" stays a day of effect, and an adjectival edition word ("… nach der
+geltenden OIB-RL 2") is no effect verb of the filing clause; a year or a month number alone ("2024", "3/2026") counts only after "aus", "vom", "im" and the
 like, so a law's year ("K-BTV 2024"), a construction year ("Baujahr 24") and a gazette number ("LGBl. Nr. 3/2026") are
 no date; a two-digit year is the latest that has come; a date after
 "Ausgabe", "Fassung vom", a guideline ("OIB-RL 2 (April 2019)", "Richtlinie vom April 2019") or listed after one

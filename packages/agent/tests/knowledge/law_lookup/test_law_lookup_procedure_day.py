@@ -136,6 +136,28 @@ _NOW = date(2026, 12, 19)
         ("Bauansuchen betreffend Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
         ("Baubewilligungsantrag vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
         ("Baubewilligungsansuchen vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Ein seit 1.3.2026 anhängiges Bauansuchen ist nach der geltenden OIB-RL 2 zu beurteilen.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Ein Bauansuchen ist seit 1.3.2026 eingereicht und nach der geltenden OIB-RL 2 zu beurteilen.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Seit 1.3.2026 gilt das Bauansuchen als eingereicht und ist bei der Baubehörde anhängig.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Seit 1.3.2026 gilt das Bauansuchen als eingereicht und ist für die OIB-RL 2 maßgeblich.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Bauansuchen nach Punkt 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen nach Abs. 4.2.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Bauansuchen Breite von 2.5.10 m eingereicht am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -163,6 +185,9 @@ def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
         "Bauansuchen vom 1. März, welche OIB-RL?",
         "Die OIB-RL 2 gilt seit 1.3.2026 für eingereichte Bauansuchen.",
         "Die Bauordnung gilt seit 1.3.2026 für Bauansuchen.",
+        "Für eingereichte Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
+        "Für anhängige Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
+        "Bei eingereichten Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
     ],
 )
 def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_impossible_date(question):
@@ -239,6 +264,45 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
         ("Bauansuchen nach 2.1 vom 1.3.2026.", ()),
         ("Bauansuchen am 1.3.2026 von 10.11 bis 11.00 Uhr eingereicht.", ()),
         ("Bauansuchen am 10.11 bis 11.00 Uhr eingereicht am 1.3.2026.", ()),
+        (
+            "Für eingereichte Bauansuchen gilt die OIB-RL 2 seit 1.3.2026.",
+            (Unread("1.3.2026", TOOK_EFFECT),),
+        ),
+        (
+            "Antrag auf Widerruf der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Nichtigerklärung der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Grundlage der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Basis der Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        ("Bauansuchen seit dem 1.3. eingereicht.", (Unread("1.3.", NO_YEAR),)),
+        ("Bauansuchen ab dem 15.05 eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen von 15.05 eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen von 1.3. eingereicht.", (Unread("1.3.", NO_YEAR),)),
+        ("Bauansuchen – 15.05 eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen [15.05] eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen „15.05“ eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen (Neubau) 15.05 eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen am 10.11 bis 11 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen am 10.11 bis 11:00 eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen am 10.11 bis ca. 11.00 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen am 10.11-11 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen am 10.11—11.00 Uhr eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit einer Breite bis 2.5 Meter eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit 2.5 Grad eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit 2.5 Liter eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit 2.5 ha eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit 2.5 kW eingereicht am 1.3.2026.", ()),
+        ("Bauansuchen mit 2.5 Promille eingereicht am 1.3.2026.", ()),
     ],
 )
 def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, unread):
