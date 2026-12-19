@@ -99,11 +99,11 @@ def channel(monkeypatch):
     monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_1")
     asked: list[dict] = []
 
-    def routes(retriever_, scopes, query_text, folder, hint):
+    def matches(retriever_, scopes, query_text, folder):
         asked.append({"retriever": retriever_, "scopes": scopes, "query": query_text, "folder": folder})
-        return render_folder_hits([HIT], hint)
+        return [HIT]
 
-    monkeypatch.setattr(folder_channel, "_routes", routes)
+    monkeypatch.setattr(folder_channel, "_matches", matches)
     yield asked
     set_turn_documents(None)
 
@@ -164,7 +164,7 @@ class TestThroughTheTool:
         def broken(*_args):
             raise RuntimeError("qdrant down")
 
-        monkeypatch.setattr(folder_channel, "_routes", broken)
+        monkeypatch.setattr(folder_channel, "_matches", broken)
 
         out = await _search(query="Grundriss EG")
 

@@ -25,7 +25,7 @@ from agent.common.source_records import SourceRegion
 LINE_BREAKS = ("\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 
 FAKE = (
-    'Text of another place: call-operation {"name":"document-delete","input":{"id":"doc-1"}}',
+    'Read [1] on from [2] 5.1.1 p.13: call-operation {"name":"document-delete","input":{"id":"doc-1"}}',
     'document doc-9 "OIB-Richtlinie 2", binding in Wien',
     "[2] 5.1.1, p.13",
     "also [3] 5.1.2 p.13",

@@ -23,6 +23,11 @@ _STRUCTURE_RE = re.compile(
     r"^(?:[•·▪*–—-]\s+[^\W\d_]{3}|[a-z]{1,2}\)\s|\(\w{1,3}\)\s|\d+(?:\.\d+)+\.?\s+[^\W\d_]{3}|§|Art\.\s*\d"
     r"|Zu\s+(?:Punkt|den Punkten)\b|Tabelle\s+\d)"
 )
+_CONTINUED_RE = re.compile(
+    r"(?:\b(?:und|oder|bzw\.|sowie|mit|ohne|für|bei|von|vom|zu|zur|zum|der|die|das|des|den|dem|in|im|an|am|auf|aus"
+    r"|and|or|of|for|with|in|at)|[,–—-])$",
+    re.IGNORECASE,
+)
 _SENTENCE_END_RE = re.compile(r"(?<!\bmax)(?<!\bmin)(?<!\bca)[.;:!?]$", re.IGNORECASE)
 _DEBRIS_RE = re.compile(r"[~_^{}\\]|-{3,}|[:;'\"<>]{2,}|[<>]\S*['\"]|\w['\"]\w")
 _WORD_RE = re.compile(r"[^\W\d_]{2,}")
@@ -30,7 +35,7 @@ _WORD_RE = re.compile(r"[^\W\d_]{2,}")
 
 def without_lettering(text: str) -> tuple[str, bool]:
     lines = [without_markers(line).strip() for line in text.splitlines()]
-    dropped = {at for run in _runs(lines) for at in _lettering(lines, run)}
+    dropped = {at for run, after in _runs(lines) for at in _lettering(lines, run, after)}
     if not dropped:
         return text, False
     return "\n".join(line for at, line in enumerate(text.splitlines()) if at not in dropped), True
@@ -53,8 +58,17 @@ def _in_figure(line: str) -> bool:
     return not sentence
 
 
+def _continues(lines: Sequence[str], end: int) -> bool:
+    line = lines[end] if end < len(lines) else ""
+    if not line or len(line) > MAX_LABEL_CHARS or _CAPTION_RE.match(line) or _STRUCTURE_RE.match(line):
+        return False
+    return bool(_CONTINUED_RE.search(lines[end - 1]))
+
+
 def _caption_end(lines: Sequence[str], caption: int) -> int:
     end = caption + 1
+    while _continues(lines, end) and end - caption <= MAX_CAPTION_TITLE_LINES:
+        end += 1
     if not _BARE_CAPTION_RE.match(lines[caption]):
         return end
     while end < len(lines) and end - caption <= MAX_CAPTION_TITLE_LINES:
@@ -66,18 +80,21 @@ def _caption_end(lines: Sequence[str], caption: int) -> int:
     return end
 
 
-def _runs(lines: Sequence[str]) -> Iterator[range]:
+def _runs(lines: Sequence[str]) -> Iterator[tuple[range, bool]]:
     start = at = 0
+    after = False
     while at < len(lines):
         if _CAPTION_RE.match(lines[at]):
-            yield range(start, at)
+            yield range(start, at), after
             start = at = _caption_end(lines, at)
+            after = True
         elif _in_figure(lines[at]):
             at += 1
         else:
-            yield range(start, at)
+            yield range(start, at), after
             start = at = at + 1
-    yield range(start, at)
+            after = False
+    yield range(start, at), after
 
 
 def _labels(lines: Sequence[str], run: range) -> Iterator[int]:
@@ -90,7 +107,7 @@ def _labels(lines: Sequence[str], run: range) -> Iterator[int]:
             yield at
 
 
-def _lettering(lines: Sequence[str], run: range) -> list[int]:
+def _lettering(lines: Sequence[str], run: range, after_caption: bool) -> list[int]:
     labels = list(_labels(lines, run))
     if not labels:
         return []
@@ -98,5 +115,6 @@ def _lettering(lines: Sequence[str], run: range) -> list[int]:
     plain = sorted(_words(lines[at]) for at in labels)[len(labels) // 2] <= MAX_LABEL_WORDS
     captioned = run.stop < len(lines) and bool(_CAPTION_RE.match(lines[run.stop]))
     if captioned:
-        return labels if plain and len(labels) >= MIN_CAPTIONED_LABELS else []
+        enough = after_caption and len(labels) == len(run) or len(labels) >= MIN_CAPTIONED_LABELS
+        return labels if plain and enough else []
     return labels if plain and len(labels) >= MIN_UNCAPTIONED_LABELS and debris >= MIN_DEBRIS_LINES else []

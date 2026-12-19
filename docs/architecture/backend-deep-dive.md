@@ -875,7 +875,7 @@ document 4fa70c30-… "OIB-Richtlinie 2, Ausgabe Mai 2023", binding in Wien thro
 > …
 also [17] 5.1.1 p.14, [20] 5.1.6 p.13, [22] p.15 drawing
 
-Text of another place: call-operation {"name":"passage-read","input":{"document":"4fa70c30-…","page":14}}
+Read [1] on from [17] 5.1.1 p.14: call-operation {"name":"passage-read","input":{"document":"4fa70c30-…","page":14}}
 ````
 
 `common/passage_print.py` writes it. All passages of one document stand together, also
@@ -897,8 +897,9 @@ and the next document with the same note says `as at [1]` after the note's label
 clause, the page or page range, a content type that is not plain text and the marked
 regions; a drawing, image or chart listed by place gives no caption. The one call under the
 list reads the best hit's own clause on, in its document, or opens the best hit when no text
-was printed; any other place gets no call, since a call to an unrelated page sent agents
-there. The place the answer is for stands in the head; without one the head says that no
+was printed, and names the hit and place it opens (`Read [1] on from [17] 5.1.1 p.14`,
+`Text of [1] Tabelle 2b p.28 table`); any other place gets no call, since a call to an
+unrelated page sent agents there. The place the answer is for stands in the head; without one the head says that no
 edition is marked. No score, no citation key and no collection is printed, except
 `collection …` for a collection with limited readers, by which
 `knowledge/restricted_use.py` withholds a passage that reaches it as text. The collections
@@ -917,7 +918,8 @@ quoted lines nor quoted names. `test_quoted_passages_hold.py` holds all of it.
 **What is left out of a passage.** The heading path the chunk repeats
 (`GroundingHit.repeated_head`), and lettering read from inside a figure
 (`common/figure_lettering.py`): runs of short labels in front of a caption, or of broken
-characters. A note under the passage says so, and the record keeps the whole text. Lines a passage of another
+characters. A caption line that ends mid-phrase („… bei Gebäuden der GK 4 und") keeps its next
+line, and every short line between two captions is lettering. A note under the passage says so, and the record keeps the whole text. Lines a passage of another
 document in the same answer already printed, 80 characters or more, print as `(as in [1],
 lines 1 to 3)` (`common/repeated_lines.QuotedOnce`). A reference covers only lines that
 stand together and in this order there, and counts the quoted lines printed there, so a
@@ -938,7 +940,10 @@ the longest are cut first, and a cut one says how much is shown. A search prints
 2,500 characters of one passage (`PASSAGE_MAX_CHARS`), cut after the last whole word
 (`search.cut_at_word`); a longer one ends in the exact
 `passage-read` call that prints it whole, by document and page (`passage_print._goes_on`),
-because a read (`format_results(reading_of=...)`) never cuts a passage on its own.
+because a read (`format_results(reading_of=...)`) never cuts a passage on its own. A hit
+followed in the answer by the next chunk of the same clause and document runs up to where
+that chunk opens instead (`grounding_hits._opening_of`), so the overlap is printed once and
+no words fall between the two.
 
 **Which heading.** A passage cut on unnumbered headings is stored under the two nearest
 headings (`apps/files/passages/src/section.rs`). Where the upper one is what a scan made of
@@ -1037,7 +1042,10 @@ is read. A document with no Punkte at all — most project uploads — returns i
 opening passages instead: the first chunks in document order, because `page_label` is not always a page number.
 
 A table is cut into parts at ingest, each stored as the document's running title, the
-caption with „(Teil n von m)" and the head rows. A read joins the parts of one table back
+caption with „(Teil n von m)" and the head rows. A ranked search serves such a table whole
+too: after the relevance floor it fetches the parts of each table a hit is part of and puts
+the joined table at the place of its best part, printed whole however long, so the header
+and footnotes of „Teil 4 von 4" never stand for the rows (`search/table_parts.py`). A read joins the parts of one table back
 into one passage when all of them are there: the running title once (the printer cuts it by
 `title_chars`, as for any table), the caption without the part, the head once, the rows,
 and the footnote rows (`| (1) Gilt nicht für … |  |  |`) as lines under the table
@@ -1508,7 +1516,9 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   The answer ends with how many passages of how many documents (by document id) were left out
   and how to widen: name their Richtlinie, or pass `file_name` or `folder`,
   which turns the scope off. The folder channel shows no folder whose
-  path and abstract name none of the Richtlinien asked about. A search narrowed to change documents only (`doc_class`, or a
+  path and abstract name none of the Richtlinien asked about, and when the question names
+  none but the answer leads with a passage of a Richtlinie, none whose path and abstract
+  miss that one (`folder_channel.folder_lines`). A search narrowed to change documents only (`doc_class`, or a
   `file_name` that is one) reads them too. The same base-collection
   filter always carries `chunking != "page"`
   (`_NON_EVIDENCE_CHUNKING` in the knowledge layer's `search/scope.py`): the Punkt
