@@ -108,13 +108,22 @@ fn laid_out(grid: &Grid, held: &[Vec<Glyph>]) -> Option<Vec<Vec<cell::Cell>>> {
 
 fn spread(rows: &mut [Vec<cell::Cell>], parts: &[(Option<usize>, Part)]) {
     let labelled = |cells: &&mut Vec<cell::Cell>| cells.first().is_some_and(|label| label.as_ref().is_some_and(|lines| !lines.is_empty()));
-    for (row, part) in parts.iter().filter(|(row, part)| part.columns.len() > 1 && part.columns.start > 0 && row.is_some_and(|row| row > 0)) {
+    let values = label_width(parts, rows.first().map_or(0, Vec::len));
+    for (row, part) in parts.iter().filter(|(row, part)| part.columns.len() > 1 && part.columns.start >= values && row.is_some_and(|row| row > 0)) {
         let Some(cells) = row.and_then(|row| rows.get_mut(row)).filter(labelled) else { continue };
         let Some(lines) = cells.get(part.columns.start).cloned().flatten() else { continue };
         for slot in cells.iter_mut().skip(part.columns.start + 1).take(part.columns.len() - 1).filter(|slot| slot.is_none()) {
             *slot = Some(lines.clone());
         }
     }
+}
+
+fn label_width(parts: &[(Option<usize>, Part)], columns: usize) -> usize {
+    let opens = |part: &Part| part.columns.start == 0 && part.columns.end < columns && !part.glyphs.is_empty();
+    let Some(header) = parts.iter().filter(|(_, part)| opens(part)).filter_map(|(row, _)| *row).min() else { return 1 };
+    let mut cells: Vec<&Part> = parts.iter().filter(|(row, _)| *row == Some(header)).map(|(_, part)| part).collect();
+    cells.sort_by_key(|part| part.columns.start);
+    cells.into_iter().take_while(|part| part.columns.start == 0 || part.glyphs.is_empty()).map(|part| part.columns.end).max().unwrap_or(1)
 }
 
 struct Part {
@@ -429,6 +438,40 @@ mod tests {
         let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &down);
         let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
         assert_eq!(read, [row(&["h", "i", "j"]), row(&["k", "A", "A"]), row(&["l", "1", "2"]), vec![Some("t".to_owned()), None, None]]);
+    }
+
+    #[test]
+    fn a_group_heading_in_the_label_columns_stands_once_and_a_value_beside_it_spreads() {
+        let across = ruled(&[0.0, 20.0, 40.0, 60.0, 80.0, 100.0], 0.0, 300.0);
+        let down = [
+            ruled(&[0.0, 300.0], 0.0, 100.0),
+            ruled(&[50.0], 40.0, 100.0),
+            ruled(&[100.0], 20.0, 40.0),
+            ruled(&[100.0], 60.0, 100.0),
+            ruled(&[200.0], 20.0, 40.0),
+            ruled(&[200.0], 60.0, 80.0),
+        ]
+        .concat();
+        let glyphs = [
+            ("T", 25.0, 10.0),
+            ("G", 25.0, 30.0),
+            ("i", 150.0, 30.0),
+            ("j", 250.0, 30.0),
+            ("4", 25.0, 50.0),
+            ("W", 150.0, 50.0),
+            ("6", 25.0, 70.0),
+            ("a", 75.0, 70.0),
+            ("1", 150.0, 70.0),
+            ("2", 250.0, 70.0),
+            ("5", 25.0, 90.0),
+            ("b", 75.0, 90.0),
+            ("V", 150.0, 90.0),
+        ];
+        let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &down);
+        let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
+        let only = |first: &str, second: Option<&str>| vec![Some(first.to_owned()), second.map(str::to_owned), None, None];
+        let header = vec![Some("G".to_owned()), None, Some("i".to_owned()), Some("j".to_owned())];
+        assert_eq!(read, [only("T", None), header, only("4", Some("W")), row(&["6", "a", "1", "2"]), row(&["5", "b", "V", "V"])]);
     }
 
     #[test]
