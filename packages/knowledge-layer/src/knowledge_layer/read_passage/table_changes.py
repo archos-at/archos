@@ -63,11 +63,26 @@ def compared_rows(old: Sequence[Row], new: Sequence[Row]) -> list[Change]:
     pairs = _paired(old, new)
     if 2 * sum(1 for at, other in pairs if at is not None and other is not None) < max(len(old), len(new)):
         return _rewritten(old, new, pairs, sides)
+    pairs = _collected(old, new, pairs)
     found: list[Change] = []
     for at, other in pairs:
         was, now = (old[at] if at is not None else None), (new[other] if other is not None else None)
         found += _row_changes(was, now, sides)
     return found
+
+
+def _collected(old: Sequence[Row], new: Sequence[Row], pairs: Pairs) -> Pairs:
+    left = [at for at, other in pairs if other is None and at is not None]
+    right = [other for at, other in pairs if at is None and other is not None]
+    replacements = dict(_evident(old, new, left, right))
+    if not replacements:
+        return pairs
+    used = set(replacements.values())
+    return [
+        (at, replacements[at]) if other is None and at in replacements else (at, other)
+        for at, other in pairs
+        if not (at is None and other in used)
+    ]
 
 
 def _rewritten(old: Sequence[Row], new: Sequence[Row], pairs: Pairs, sides: _Sides) -> list[Change]:

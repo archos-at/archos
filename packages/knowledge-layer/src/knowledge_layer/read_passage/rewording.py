@@ -26,6 +26,11 @@ _DETERMINER = re.compile(
     r"|all|alle|allen|allem|aller|alles|allerlei"
     r"|sein|seine|seinen|seinem|seiner|seines"
     r"|ihr|ihre|ihren|ihrem|ihrer|ihres|es|sie|er|wir"
+    r"|mein|meine|meinen|meinem|meiner|meines"
+    r"|dein|deine|deinen|deinem|deiner|deines"
+    r"|unser|unsere|unseren|unserem|unserer|unseres"
+    r"|euer|eure|euren|eurem|eurer|eueres"
+    r"|sämtlich|sämtliche|sämtlichen|sämtlichem|sämtlicher|sämtliches"
     r")$"
 )
 _MEANING = {
@@ -38,6 +43,8 @@ _MEANING = {
     "soll": "sollen",
     "sollen": "sollen",
     "nicht": "nicht",
+    "keinesfalls": "nicht",
+    "keineswegs": "nicht",
     "kein": "nicht",
     "keine": "nicht",
     "keinen": "nicht",
@@ -50,9 +57,14 @@ _MEANING = {
     "nie": "nicht",
     "weder": "nicht",
     "mindestens": "at least",
+    "zumindest": "at least",
+    "wenigstens": "at least",
     "minimal": "at least",
     "höchstens": "at most",
+    "allenfalls": "at most",
     "maximal": "at most",
+    "spätestens": "no later than",
+    "frühestens": "no earlier than",
     "unterschreiten": "less than",
     "unterschreitet": "less than",
     "unterschritten": "less than",
@@ -81,9 +93,12 @@ _PHRASES = {
     ("weniger", "als"): "less than",
 }
 _LONGEST_PHRASE = max(map(len, _PHRASES))
-_NOUN = 4
-_STEM = 3
-_ENDING = 3
+_NOUN = 3
+_NOUN_ENDINGS = ("innen", "ern", "en", "er", "em", "es", "e", "n", "s")
+_SHORT_WORDS = frozenset(
+    "und als wie wo wer was wem wen man mir dir ihm ihn ihr wir sie ich ist war hat tat sah gab kam mit bei aus auf"
+    " für von vom vor zum zur ins mag tut nie nur nun oft".split()
+)
 _NUMBER = re.compile(r"\d")
 _CARDINAL_UNIT = (
     r"null|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn"
@@ -112,8 +127,10 @@ _ORDINAL_SUFFIX = r"(?:e|er|es|en|em|te|ter|tes|ten|tem)"
 _ORDINAL_WORD_PATTERN = rf"(?:{_ORDINAL_SMALL}|{_ORDINAL_HUNDRED}|{_ORDINAL_THOUSAND})"
 _ORDINAL_WORD = re.compile(rf"^(?P<stem>{_ORDINAL_WORD_PATTERN}){_ORDINAL_SUFFIX}$")
 _NUMBER_WORD = re.compile(rf"^(?:{_CARDINAL}|{_ORDINAL_WORD_PATTERN}{_ORDINAL_SUFFIX})$")
-_ROMAN = re.compile(r"^([IVXLCDMivxlcdm]+?)([a-c]?)$")
-_ROMAN_NOT = frozenset({"im", "in", "da", "ia", "mi", "di", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"})
+_ROMAN = re.compile(r"^([IVXLCDMivxlcdm]+?)([a-e]?)$")
+_ROMAN_NOT = frozenset(
+    {"im", "in", "da", "ia", "mi", "di", "id", "de", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"}
+)
 _ROMAN_STRICT = re.compile(r"^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$")
 _ROMAN_LOWER = frozenset({"i", "v"})
 _MARKS = str.maketrans(dict.fromkeys("ʼ’´`′‘", "'"))
@@ -280,7 +297,10 @@ def _number_flags(run: Sequence[str], put: Sequence[str], first: int) -> set[int
 
 
 def _is_noun(word: str) -> bool:
-    return word[:1].isupper() and word.isalpha() and len(word) >= _NOUN and not _DETERMINER.match(word.casefold())
+    folded = word.casefold()
+    if not word[:1].isupper() or not word.isalpha() or len(word) < _NOUN or _DETERMINER.match(folded):
+        return False
+    return len(word) > _NOUN or folded not in _SHORT_WORDS
 
 
 def _noun_count(word: str, nouns: Sequence[str]) -> int:
@@ -293,7 +313,10 @@ def _is_roman(word: str) -> bool:
         return False
     base, suffix = match.groups()
     if suffix:
-        return base.isupper() and bool(_ROMAN_STRICT.match(base))
+        base_folded = base.casefold()
+        if not (base.isupper() or set(base_folded) <= _ROMAN_LOWER):
+            return False
+        return bool(_ROMAN_STRICT.match(base.upper()))
     if word.isupper():
         return True
     if len(word) == 1:
@@ -392,8 +415,13 @@ def _kept(words: Sequence[str], start: int, end: int) -> str:
     return f"{'… ' if start else ''}{' '.join(words[start:end])}{' …' if end < len(words) else ''}"
 
 
+def _fold_stem(word: str) -> str:
+    return re.sub(r"(.)\1+", r"\1", word.casefold().translate(_FOLD))
+
+
 def _same_stem(one: str, other: str) -> bool:
-    first, second = one.casefold().translate(_FOLD), other.casefold().translate(_FOLD)
-    shared = next((at for at, pair in enumerate(zip(first, second, strict=False)) if pair[0] != pair[1]), None)
-    shared = min(len(first), len(second)) if shared is None else shared
-    return shared >= max(_STEM, max(len(first), len(second)) - _ENDING)
+    first, second = _fold_stem(one), _fold_stem(other)
+    if first == second:
+        return True
+    longer, shorter = (first, second) if len(first) >= len(second) else (second, first)
+    return any(longer.endswith(ending) and _fold_stem(longer[: -len(ending)]) == shorter for ending in _NOUN_ENDINGS)

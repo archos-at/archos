@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 _MONTHS = frozenset(
     {
@@ -173,6 +174,8 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
         if dotted_name in _SENTENCE_END_ABBREVIATIONS:
             return _abbreviation_ends_sentence(text, cut, dotted_name)
         return False
+    if _SPACED_ABBREVIATION_START.search(window) and _SPACED_ABBREVIATION_END.match(text[cut.end() :]):
+        return False
     abbreviated = re.search(r"([A-Za-zÄÖÜäöüß]+)\.$", window)
     name = abbreviated.group(1).casefold() if abbreviated else ""
     if name in _ABBREVIATIONS:
@@ -204,8 +207,12 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     return prior not in _ORDINAL_LEAD
 
 
-_ROMAN_REFERENCE = re.compile(r"[IVXLCDM]+[a-c]?")
-_ROMAN_NOT_WORDS = frozenset({"im", "in", "da", "ia", "mi", "di", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"})
+_ROMAN_REFERENCE = re.compile(r"[IVXLCDM]+[a-e]?")
+_ROMAN_NOT_WORDS = frozenset(
+    {"im", "in", "da", "ia", "mi", "di", "id", "de", "mix", "cd", "dvd", "ci", "dm", "mild", "milde"}
+)
+_SPACED_ABBREVIATION_START = re.compile(r"(?<![\w.])[a-zäöü]\.$")
+_SPACED_ABBREVIATION_END = re.compile(r"\s*[A-Za-zÄÖÜäöüß]{1,3}\.")
 
 
 def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> bool:
@@ -216,3 +223,108 @@ def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> boo
     if _ROMAN_REFERENCE.fullmatch(next_word) and next_word.casefold() not in _ROMAN_NOT_WORDS:
         return False
     return next_word in _SENTENCE_STARTERS or name in _SENTENCE_END_ABBREVIATIONS
+
+
+_MATCH_WORD = re.compile(r"\w+")
+_LABEL = re.compile(r"^\d+(?:\.\d+)*[a-z]?[.):]?\s+")
+
+
+def _match_words(text: str) -> list[str]:
+    return [word.casefold() for word in _MATCH_WORD.findall(text)]
+
+
+def core_words(sentence: str) -> list[str]:
+    return _match_words(_LABEL.sub("", sentence, count=1))
+
+
+def skip_unchanged(
+    old_sentences: Sequence[tuple[tuple[int, int], str]],
+    now: Sequence[tuple[tuple[int, int], str, Sequence[str]]],
+) -> tuple[set[int], set[int]]:
+    old_cores = [core_words(sentence) for _span, sentence in old_sentences]
+    new_cores = [core_words(sentence) for _span, sentence, _words_ in now]
+    skipped, used = set(), set()
+    buckets: dict[tuple[str, ...], list[int]] = {}
+    for at, words in enumerate(new_cores):
+        buckets.setdefault(tuple(words), []).append(at)
+    for at, words in enumerate(old_cores):
+        bucket = buckets.get(tuple(words))
+        if bucket:
+            used.add(bucket.pop(0))
+            skipped.add(at)
+    for at, old_words in enumerate(old_cores):
+        if at in skipped:
+            continue
+        match = _split_new_match(old_words, new_cores, used)
+        if match:
+            skipped.add(at)
+            used.update(range(*match))
+    for at, old_words in enumerate(old_cores):
+        if at in skipped:
+            continue
+        other = _suffix_match(old_words, new_cores, used)
+        if other is not None:
+            skipped.add(at)
+            used.add(other)
+    max_new = max((len(words) for words in new_cores), default=0)
+    lookup: dict[tuple[str, ...], list[int]] = {}
+    for at, words in enumerate(new_cores):
+        lookup.setdefault(tuple(words), []).append(at)
+    for at, old_words in enumerate(old_cores):
+        if at in skipped:
+            continue
+        match = _merged_old(old_cores, at, lookup, max_new, used)
+        if match:
+            skipped.update(range(at, match[0]))
+            used.add(match[1])
+    return skipped, used
+
+
+def _split_new_match(
+    old_words: Sequence[str], new_cores: Sequence[Sequence[str]], used: set[int]
+) -> tuple[int, int] | None:
+    return next(
+        (found for other in range(len(new_cores)) if (found := _new_prefix(old_words, new_cores, other, used))),
+        None,
+    )
+
+
+def _new_prefix(
+    old_words: Sequence[str], new_cores: Sequence[Sequence[str]], other: int, used: set[int]
+) -> tuple[int, int] | None:
+    joined: list[str] = []
+    stop = other
+    while stop < len(new_cores) and stop not in used and len(joined) < len(old_words):
+        joined.extend(new_cores[stop])
+        stop += 1
+        if stop > other + 1 and joined == list(old_words):
+            return other, stop
+    return None
+
+
+def _suffix_match(old_words: Sequence[str], new_cores: Sequence[Sequence[str]], used: set[int]) -> int | None:
+    if len(old_words) < 3:
+        return None
+    for other, new_words in enumerate(new_cores):
+        if other not in used and len(new_words) > len(old_words) and new_words[-len(old_words) :] == list(old_words):
+            return other
+    return None
+
+
+def _merged_old(
+    old_cores: Sequence[Sequence[str]],
+    at: int,
+    lookup: dict[tuple[str, ...], list[int]],
+    max_new: int,
+    used: set[int],
+) -> tuple[int, int] | None:
+    joined: list[str] = []
+    stop = at
+    while stop < len(old_cores) and len(joined) < max_new:
+        joined.extend(old_cores[stop])
+        stop += 1
+        candidates = lookup.get(tuple(joined), ())
+        first = next((other for other in candidates if other not in used), None)
+        if stop > at + 1 and first is not None:
+            return stop, first
+    return None

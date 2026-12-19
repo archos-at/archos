@@ -11,18 +11,24 @@ from agent.common.change_marks import CONTENT
 from agent.common.change_marks import ChangeMark
 from agent.common.change_marks import stored_marks
 from agent.common.change_marks import unread_for_marks
-from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 from knowledge_layer.chunk_positions import split_prefix
 
 from .cells import read_rows
 from .cells import without_tables
+from .claims import Difference
+from .claims import Span
+from .claims import _changed_values
+from .claims import quoted
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
+from .rewording import _same_stem
 from .rewording import around
 from .rewording import reworded
 from .sentences import boundaries
+from .sentences import core_words
+from .sentences import skip_unchanged
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
 from .table_changes import CELL
@@ -33,11 +39,6 @@ from .table_changes import REWRITTEN
 from .table_changes import Change
 from .table_changes import compared_rows
 
-_UNITS = ("m²", "m³", "kWh", "kW", "cm", "mm", "km", "kg", "m", "t", "%", "°C", "Lux", "dB", "Minuten", "Stunden")
-_UNIT = "|".join(re.escape(unit) for unit in _UNITS)
-_QUANTITY = re.compile(rf"(?<![\w.,])(\d+(?:[.,]\d+)*)\s*({_UNIT})(?![\w²³])")
-_CLASSES = re.compile(r"\b(?:Gebäudeklassen?|GK)\s+(\d+(?:\s*(?:,|bis|und|oder|sowie)\s*\d+)*)")
-_CLASS_UNIT = "GK"
 _ITEM = re.compile(r"^[ \t]*(?:(?P<letter>[a-z]\))|(?P<dash>[-−–•]))[ \t]+", re.MULTILINE)
 _WORD = re.compile(r"\w+")
 _CONTEXT_WORDS = 6
@@ -62,6 +63,11 @@ _NAME_CHARS = 60
 _LONG_WORD = 5
 _EDGE_WORDS = frozenset({"und", "oder", "sowie", "bzw"})
 _TAKE_STOPWORDS = frozenset("und oder zu die der das den dem des in mit von für ist sind".split())
+_GONE_STOPWORDS = frozenset(
+    "der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner keines ist sind war waren"
+    " wird werden hat haben muss müssen darf dürfen kann können soll sollen und oder sowie bzw zu von vom zum zur für"
+    " mit bei aus auf an in im am um bis seit ab über unter durch gegen ohne".split()
+)
 _CONDITION_WORDS = frozenset(
     {"wenn", "sofern", "falls", "soweit", "ausgenommen", "außer", "nur", "bei", "mindestens", "höchstens", "mehr"}
 )
@@ -73,24 +79,7 @@ _YEAR = re.compile(r"^\d{4}$")
 _YEAR_CUES = frozenset({"jahr", "jahre", "jahren", "seit", "im"})
 _YEAR_AFTER = frozenset("und oder aber sowie gilt gelten galt galten ist sind war waren wird werden".split())
 
-Span = tuple[int, int]
 _Sentence = tuple[Span, str, Sequence[str]]
-
-
-@dataclass(frozen=True)
-class Difference:
-    said: str
-    spans: tuple[Span, ...]
-    told: tuple[Span, ...] = ()
-
-
-@dataclass(frozen=True)
-class _Value:
-    unit: str
-    value: str
-    start: int
-    end: int
-    number: Span
 
 
 @dataclass(frozen=True)
@@ -231,86 +220,6 @@ def _shown_by(text: str, span: Span, content: Sequence[ChangeMark]) -> bool:
     return all(any(mark.start <= at < mark.end for mark in content) for at in shown)
 
 
-def quoted(text: str, limit: int) -> str:
-    line = one_line(text)
-    line = line.rstrip(" ,;:.") or line.strip()
-    if len(line) > limit:
-        line = f"{line[:limit].rsplit(' ', 1)[0].rstrip(',;: ')} …"
-    return named(line, None)
-
-
-def _values(text: str) -> list[_Value]:
-    quantities = _QUANTITY.finditer(text)
-    values = [_Value(found[2], found[1], found.start(), found.end(), found.span(1)) for found in quantities]
-    named_classes = _CLASSES.finditer(text)
-    classes = [
-        _Value(_CLASS_UNIT, " ".join(found[1].split()), found.start(), found.end(), found.span(1))
-        for found in named_classes
-    ]
-    return sorted([*values, *classes], key=lambda value: value.start)
-
-
-def _changed_values(old: str, new: str) -> list[Difference]:
-    before, after = _values(old), _values(new)
-    used: set[tuple[str, int]] = set()
-    pairs = [*_paired(old, before, new, after, True, used), *_paired(old, before, new, after, False, used)]
-    left = [now for other, now in enumerate(after) if ("new", other) not in used]
-    return [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value]
-
-
-def _paired(
-    old: str, before: Sequence[_Value], new: str, after: Sequence[_Value], equal: bool, used: set[tuple[str, int]]
-) -> list[tuple[_Value, _Value]]:
-    candidates = [
-        (*_likeness(old, was, new, now), -abs(was.start - now.start), at, other)
-        for at, was in enumerate(before)
-        for other, now in enumerate(after)
-        if was.unit == now.unit and (was.value == now.value) == equal
-    ]
-    pairs = []
-    for _both, best, _near, at, other in sorted(candidates, reverse=True):
-        if (equal or best >= _SAME_PLACE) and not {("old", at), ("new", other)} & used:
-            used |= {("old", at), ("new", other)}
-            pairs.append((before[at], after[other]))
-    return pairs
-
-
-def _likeness(old: str, was: _Value, new: str, now: _Value) -> tuple[float, float]:
-    lead = _dice(_around(old[: was.start], -1), _around(new[: now.start], -1))
-    trail = _dice(_around(old[was.end :], 1), _around(new[now.end :], 1))
-    return lead + trail, max(lead, trail)
-
-
-def _around(text: str, side: int) -> set[str]:
-    words = [word for word in _words(text) if not _NUMBER.search(word) and len(word) > 1]
-    return set(words[-_CONTEXT_WORDS:] if side < 0 else words[:_CONTEXT_WORDS])
-
-
-def _dice(one: set[str], other: set[str]) -> float:
-    return 2 * len(one & other) / (len(one) + len(other)) if one or other else 0.0
-
-
-def _changed(old: str, new: str, was: _Value, now: _Value, left: Sequence[_Value]) -> Difference:
-    lead = " ".join(new[: now.start].split()[-_CONTEXT_WORDS:])
-    shown = f"{_shown(was.unit, was.value)} → {_shown(now.unit, now.value)}"
-    said = f"{shown} ({quoted(f'… {lead} {new[now.start : now.end]}', _LEAD_CHARS)})"
-    alike = [other for other in left if other.value == now.value and _likeness(old, was, new, other)[1] >= _SAME_PLACE]
-    spans = [span for value in (now, *alike) for span in _differing(new, value, was.value)]
-    return Difference(said, tuple(spans), ((was.start, was.end),))
-
-
-def _differing(text: str, value: _Value, was: str) -> list[Span]:
-    kept = set(was.split())
-    start = value.number[0]
-    parts = [(start + part.start(), start + part.end()) for part in re.finditer(r"\S+", text[slice(*value.number)])]
-    differing = [(low, high) for low, high in parts if text[low:high] not in kept]
-    return differing or [value.number]
-
-
-def _shown(unit: str, value: str) -> str:
-    return f"GK {value}" if unit == _CLASS_UNIT else f"{value} {unit}"
-
-
 def _items(text: str) -> list[_Item]:
     found = list(_ITEM.finditer(text))
     items: list[_Item] = []
@@ -395,6 +304,14 @@ def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str
     return found
 
 
+def _stem_share(part: Sequence[str], whole: Sequence[str]) -> float:
+    words = [word for word in part if word not in _GONE_STOPWORDS]
+    kept = [word for word in whole if word not in _GONE_STOPWORDS]
+    if not words or not kept:
+        return 0.0
+    return sum(any(_same_stem(word, other) for other in kept) for word in words) / len(words)
+
+
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [_words(sentence) for _span, sentence in [*_sentences(new), *_sentences(below)]]
     everywhere = [*_words(new), *_words(below)]
@@ -403,31 +320,57 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
         words = _words(sentence)
         if any(start < told_end and told_start < end for told_start, told_end in told):
             continue
-        kept = _share(words, everywhere) >= _REARRANGED or any(_share(words, other) >= _KEPT_SENTENCE for other in now)
+        kept = _share(words, everywhere) >= _REARRANGED or any(
+            _share(words, other) >= _KEPT_SENTENCE or _stem_share(words, other) >= _REARRANGED for other in now
+        )
         if not kept:
             found.append(Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", ()))
     return found
 
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
+    old_sentences = _sentences(old)
     now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new, 1)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
-    runs = _word_runs(now)
+    skipped, used = skip_unchanged(old_sentences, now)
     found = []
-    for (start, end), sentence in _sentences(old):
+    for at, ((start, end), sentence) in enumerate(old_sentences):
+        if at in skipped:
+            continue
         words = _words(sentence)
-        if tuple(words) in runs:
+        core = core_words(sentence)
+        candidates = _candidates(words, now, new, used)
+        if not candidates:
             continue
-        candidates = [*now, *_split_candidates(words, now, new)]
-        best = max(candidates, key=lambda other: _share(words, other[2]), default=None)
-        if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
+        first, last, best = max(
+            candidates,
+            key=lambda item: (_share(core, core_words(item[2][1])), -abs(at - item[0])),
+        )
+        best_share = _share(core, core_words(best[1]))
+        reverse_share = _share(core_words(best[1]), core)
+        if best_share < _KEPT_SENTENCE and not (
+            (best_share >= 0.6 and reverse_share >= 0.6) or (best_share >= 0.5 and reverse_share >= _REARRANGED)
+        ):
             continue
+        used.update(range(first, last + 1))
         conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words, cut, everywhere)]
         valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
         kept_text = (old, f"{new}\n{below}")
         told_here = any(start < told_end and told_start < end for told_start, told_end in told)
         merged = best not in now
         found += _dropped_sentence(sentence, best, conditions, valid, kept_text, told_here, merged)
+    return found
+
+
+def _candidates(
+    words: Sequence[str], now: Sequence[_Sentence], new: str, used: set[int]
+) -> list[tuple[int, int, _Sentence]]:
+    found = [(index, index, entry) for index, entry in enumerate(now) if index not in used]
+    for candidate in _split_candidates(words, now, new):
+        low, high = candidate[0]
+        indexes = [index for index, entry in enumerate(now) if low <= entry[0][0] and entry[0][1] <= high]
+        if indexes and all(index not in used for index in indexes):
+            found.append((indexes[0], indexes[-1], candidate))
     return found
 
 
@@ -474,13 +417,24 @@ def _extend_split(
     if not _take(remaining, now[at][2]):
         return
     for stop in range(at + 1, min(len(now), at + 4)):
-        if not _take(remaining, now[stop][2], stop == len(now) - 1):
+        part = now[stop][2]
+        if not _split_step(remaining, part, now, stop):
             break
         low, high = now[at][0][0], now[stop][0][1]
         sentence = text[low:high]
         part = _words(sentence)
         if _token_share(words, part) >= _KEPT_SENTENCE and _token_share(part, words) >= _SPLIT_COVERAGE:
             merged.append(((low, high), sentence, part))
+
+
+def _split_step(remaining: Counter[str], part: Sequence[str], now: Sequence[_Sentence], stop: int) -> bool:
+    final = stop == len(now) - 1
+    if _take(remaining, part, final):
+        return True
+    if final or not _changed_middle(remaining, part, now, stop):
+        return False
+    remaining.subtract(Counter(part))
+    return True
 
 
 def _take(remaining: Counter[str], part: Sequence[str], final: bool = False) -> bool:
@@ -490,6 +444,16 @@ def _take(remaining: Counter[str], part: Sequence[str], final: bool = False) -> 
         return False
     remaining.subtract(Counter(part))
     return True
+
+
+def _changed_middle(remaining: Counter[str], part: Sequence[str], now: Sequence[_Sentence], stop: int) -> bool:
+    meaningful = [word for word in part if word not in _TAKE_STOPWORDS]
+    shared = sum(min(max(remaining[word], 0), count) for word, count in Counter(meaningful).items())
+    if not meaningful or 2 * shared != len(meaningful) or stop + 1 >= len(now):
+        return False
+    after = remaining.copy()
+    after.subtract(Counter(part))
+    return _take(after, now[stop + 1][2])
 
 
 def _token_share(part: Sequence[str], whole: Sequence[str]) -> float:
@@ -531,16 +495,6 @@ def _quote_pair(pair: tuple[str, str, tuple[Span, ...]], best: _Sentence) -> Dif
     offset = best[0][0]
     spans = tuple((offset + low, offset + high) for low, high in changed)
     return Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans)
-
-
-def _word_runs(now: Sequence[_Sentence]) -> set[tuple[str, ...]]:
-    runs: set[tuple[str, ...]] = set()
-    for at in range(len(now)):
-        joined: list[str] = []
-        for entry in now[at:]:
-            joined.extend(entry[2])
-            runs.add(tuple(joined))
-    return runs
 
 
 def _without_ranges(text: str, ranges: Sequence[Span]) -> str:

@@ -1107,20 +1107,27 @@ another bound, or whose number
 (marked by a digit, a reference such as „Punkt 2.8.4“, a number word such as „zwei“ → „drei“, an
 ordinal or a Roman numeral) changed, is quoted in both editions from its first to its last difference
 (`read_passage/rewording.py`), so every change of that sentence shows and nothing is called a
-swap, whether the changed run is one word or longer; an inflection („Wand“ → „Wände“, „müssen“ →
-„muss“), a determiner („Diese“ → „Solche“), the same bound worded as a threshold word or a
-negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“, „nicht mehr
-als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
-change. A sentence with a dropped condition is quoted for its other changes and the drop is named
-as well. A sentence keeps dates, ordinals (including four-digit ones after a determiner, a
+swap, whether the changed run is one word or longer; an inflection („Wand“ → „Wände“, „Tür“ →
+„Türen“, „müssen“ → „muss“), a determiner („Diese“ → „Solche“, „Alle“ → „Sämtliche“, „Mein“ →
+„Dein“), the same bound worded as a threshold word or a negated threshold verb („mindestens 35 cm
+betragen“ → „35 cm nicht unterschreiten“, „mindestens“ ↔ „zumindest“/„wenigstens“,
+„höchstens“ ↔ „allenfalls“, „nicht“ ↔ „keinesfalls“/„keineswegs“, „nicht mehr als“ ↔
+„höchstens“), a word broken at a line end or by a space and an apostrophe variant are no change;
+„spätestens“ and „frühestens“ are opposite bounds and a changed compound („Fenstertür“ →
+„Fenster“) is a changed noun. A sentence with a dropped condition is quoted for its other changes
+and the drop is named as well, even when a sub-clause below repeats a quantity with another
+number. A sentence keeps dates, ordinals (including four-digit ones after a determiner, a
 contraction or an ordinal-leading preposition such as trotz, laut or gemäß, or at a sentence
-start) and abbreviation references such as „z.B.“ before a quoted start or „Art. IVa“ whole
-across wraps, while a sentence-ending abbreviation
-(dotted ones such as „u.s.w.“ included), a four-digit year and a formatted number such as „0,7“ or
-„2020/21“ end it. A sentence split into several new ones is matched across the split only by the
-sentences that take a strict majority of their content words from what remains of the old one,
-unless a last sentence splits the remaining words evenly, and is quoted without an unrelated
-neighbouring sentence. A sentence that
+start) and abbreviation references such as „z.B.“ before a quoted start, spaced forms such as
+„u. dgl.“, „z. B.“, „d. h.“ or „u. a.“, or „Art. IVa“/„Art. IVd“ whole across wraps, while a
+sentence-ending abbreviation (dotted ones such as „u.s.w.“ included), a four-digit year and a
+formatted number such as „0,7“ or „2020/21“ end it. A sentence split into several new ones is
+matched across the split only by the sentences that take a strict majority of their content words
+from what remains of the old one, unless a last sentence splits the remaining words evenly or a
+changed middle sentence is followed by a sentence that still takes the rest, and is quoted without
+an unrelated neighbouring sentence; reordered or merged sentences with the same words, or one
+unchanged under a running header, are not quoted, and boilerplate twins pair by position. A
+sentence that
 now stands in a sub-clause or a table cell is not
 gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
 short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,
@@ -1131,9 +1138,10 @@ cell is empty belongs to the numbered row above and is paired only inside that r
 rows with the same label first; a row number has at most two digits per level, so an area such as
 „1.600 m²“ is not one. Footnote rows are left out. When fewer than half the rows pair, the table
 is said to be rewritten („table: rewritten; its rows no longer line up one to one with the old
-table“), and only the values of the rows that pair are named, a renamed row only when it keeps its
-row number or at least half its values in the same table under the same heads („table row "Biogene Brennstoffe fest" (in the place of
-"Biomasse")“), never by its position alone. Rows of the same name say which one they are: by the
+table“), and only the values of the rows that pair are named. A renamed unnumbered row pairs, in a
+partially paired or rewritten table, only when at least half its values match in the same table
+under the same heads („table row "Biogene Brennstoffe fest" (in the place of "Biomasse")“),
+never by its position alone. Rows of the same name say which one they are: by the
 cell that names them when that cell, as shown, differs between them, else by position („(2 of 2)“). It names
 an added or removed row or column only when the
 other edition lacks its words, a row whose label changed („table row "4.3 Konstruktionen unter

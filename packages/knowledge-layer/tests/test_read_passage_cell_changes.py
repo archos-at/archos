@@ -961,3 +961,148 @@ def test_a_sentence_level_noun_change_is_quoted_even_when_the_noun_occurs_elsewh
     said = _said(old, new)
     assert any(line.startswith('"d) Die lichte Durchgangsbreite') for line in said)
     assert any(line.startswith('"e) In Versammlungsstätten') for line in said)
+
+
+def test_spaced_abbreviations_stay_inside_their_sentence():
+    for abbreviation in ("u. dgl.", "z. B.", "d. h.", "u. a."):
+        old = f"3.1 Die Türen sind für Wohnungen, Schulen {abbreviation} zu öffnen und die Fenster sind zu schließen."
+        new = old.replace("Fenster", "Gitter")
+        [found] = differences(old, new)
+        assert abbreviation in found.said
+        assert [new[start:end] for start, end in found.spans] == ["Gitter"]
+
+
+def test_reordered_identical_sentences_are_no_change():
+    old = "3.1 Die Wand ist neben der Decke zu schützen. Die Decke ist neben der Wand zu schützen."
+    new = "3.1 Die Decke ist neben der Wand zu schützen. Die Wand ist neben der Decke zu schützen."
+    assert differences(old, new) == []
+
+
+def test_boilerplate_twins_pair_by_position_and_surface_the_changed_one():
+    old = "3.1 Abschnitt 0 gilt für Türen. Abschnitt 1 gilt für Türen. Abschnitt 2 gilt für Türen."
+    new = "3.1 Abschnitt 0 gilt für Türen. Abschnitt 1 gilt für Türen. Abschnitt 999 gilt für Fenster."
+    [found] = differences(old, new)
+    assert found.said == '"Abschnitt 2 gilt für Türen" → "Abschnitt 999 gilt für Fenster"'
+    assert [new[start:end] for start, end in found.spans] == ["999", "Fenster"]
+
+
+def test_two_old_sentences_merged_into_one_identical_sentence_are_no_change():
+    old = "3.1 Die Türen sind zu öffnen. Die Fenster sind zu schließen."
+    new = "3.1 Die Türen sind zu öffnen, die Fenster sind zu schließen."
+    assert differences(old, new) == []
+
+
+def test_a_running_header_before_an_unchanged_sentence_is_no_change():
+    old = "Die Türen sind zu öffnen und die Fenster sind zu schließen."
+    new = (
+        "OIB-Richtlinie 2 – Erläuterungen — Brandschutz 5 Fluchtwege Zu Punkt 3.1 "
+        "Die Türen sind zu öffnen und die Fenster sind zu schließen."
+    )
+    assert differences(old, new) == []
+
+
+def test_a_split_sentence_with_a_changed_middle_is_quoted_whole():
+    old = "3.1 Die Türen sind zu öffnen und die Fenster sind zu schließen und die Tore sind zu öffnen."
+    new = "3.1 Die Türen sind zu öffnen. Die Fenster sind zu verlegen. Die Tore sind zu öffnen."
+    [found] = differences(old, new)
+    assert "Die Fenster sind zu verlegen" in found.said
+    assert [new[start:end] for start, end in found.spans] == ["verlegen"]
+
+
+def test_bound_synonyms_and_same_negation_are_no_change():
+    cases = [
+        ("mindestens", "zumindest"),
+        ("mindestens", "wenigstens"),
+        ("höchstens", "allenfalls"),
+    ]
+    for old_word, new_word in cases:
+        old = f"3.1 Es sind {old_word} 50 Personen zu öffnen."
+        new = f"3.1 Es sind {new_word} 50 Personen zu öffnen."
+        assert differences(old, new) == []
+    assert (
+        differences(
+            "3.1 Die Türen sind nicht zu öffnen.",
+            "3.1 Die Türen sind keinesfalls zu öffnen.",
+        )
+        == []
+    )
+    assert (
+        differences(
+            "3.1 Die Türen sind nicht zu öffnen.",
+            "3.1 Die Türen sind keineswegs zu öffnen.",
+        )
+        == []
+    )
+
+
+def test_inserted_negations_and_opposite_deadlines_are_quoted():
+    for word in ("keinesfalls", "keineswegs"):
+        old = "3.1 Die Türen öffnen."
+        new = f"3.1 Die Türen öffnen {word}."
+        [found] = differences(old, new)
+        assert [new[start:end] for start, end in found.spans] == [word]
+    old = "3.1 Die Türen sind spätestens am Montag zu öffnen."
+    new = "3.1 Die Türen sind frühestens am Montag zu öffnen."
+    [found] = differences(old, new)
+    assert [new[start:end] for start, end in found.spans] == ["frühestens"]
+
+
+def test_short_noun_inflections_and_possessive_determiners_are_no_change():
+    cases = [
+        ("Eine Tür ist zu öffnen.", "Türen sind zu öffnen."),
+        ("Ein Tor ist zu öffnen.", "Tore sind zu öffnen."),
+        ("Ein Bad ist zu öffnen.", "Bäder sind zu öffnen."),
+        ("Ein Saal ist zu öffnen.", "Säle sind zu öffnen."),
+        ("Alle Türen sind zu öffnen.", "Sämtliche Türen sind zu öffnen."),
+        ("Mein Tor ist zu öffnen.", "Dein Tor ist zu öffnen."),
+    ]
+    for old, new in cases:
+        assert differences(f"3.1 {old}", f"3.1 {new}") == []
+
+
+def test_a_compound_noun_changed_to_its_base_noun_is_quoted():
+    old = "3.1 Die Fenstertür ist zu schützen."
+    new = "3.1 Das Fenster ist zu schützen."
+    [found] = differences(old, new)
+    assert found.said
+    assert [new[start:end] for start, end in found.spans] == ["Fenster"]
+
+
+def test_roman_references_accept_suffixes_through_e():
+    for old_word, new_word in (("IVd", "Vd"), ("IVe", "Ve")):
+        old = f"3.1 Gemäß Art. {old_word} gilt die Regel."
+        new = f"3.1 Gemäß Art. {new_word} gilt die Regel."
+        [found] = differences(old, new)
+        assert [new[start:end] for start, end in found.spans] == [new_word]
+    old = "3.1 Abschnitt ic ist anzuwenden."
+    new = "3.1 Abschnitt iic ist anzuwenden."
+    [found] = differences(old, new)
+    assert [new[start:end] for start, end in found.spans] == ["iic"]
+
+
+def test_a_long_dropped_condition_is_reported_even_when_below_holds_a_variant():
+    old = "3.1 Die Türen sind nur bei mehr als 50 Personen in Fluchtrichtung zu öffnen."
+    new = "3.1 Die Türen sind in Fluchtrichtung zu öffnen."
+    for below in (
+        "Die Türen sind nur bei mehr als 500 Personen in Fluchtrichtung zu öffnen.",
+        "Die Fenster sind nur bei mehr als 50 Personen in Fluchtrichtung zu öffnen.",
+    ):
+        assert _said(old, new, below) == ['drops "nur bei mehr als 50 Personen" after "… 3.1 Die Türen sind"']
+
+
+def test_an_unnumbered_renamed_row_keeping_values_names_its_changed_value():
+    head = "| Gegenstand | GK 4 | GK 5 |\n|---|---|---|\n"
+    old = head + "| Wände | REI 60 | REI 60 |\n| Decken | REI 60 | REI 60 |\n| Böden | REI 60 | REI 60 |"
+    new = head + "| Trennwände | REI 61 | REI 60 |\n| Decken | REI 60 | REI 60 |\n| Böden | REI 60 | REI 60 |"
+    assert _said(old, new) == [
+        'table row "Wände" now reads "Trennwände"',
+        'table row "Trennwände", "GK 4": "REI 60" → "REI 61"',
+    ]
+
+
+def test_many_identical_sentences_and_quantities_compare_quickly():
+    same = " ".join(f"Abschnitt {at} gilt für Türen und Fenster." for at in range(300))
+    assert differences(same, same) == []
+    old = "3.1 " + " ".join(f"Die Türen in Raum {at} sind {at + 1} cm breit." for at in range(60))
+    new = old.replace(" cm breit", " m breit")
+    assert len(differences(old, new)) == 60
