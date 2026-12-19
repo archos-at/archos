@@ -119,8 +119,8 @@ fn spread(rows: &mut [Vec<cell::Cell>], parts: &[(Option<usize>, Part)]) {
 }
 
 fn label_width(parts: &[(Option<usize>, Part)], columns: usize) -> usize {
-    let opens = |part: &Part| part.columns.start == 0 && part.columns.end < columns && !part.glyphs.is_empty();
-    let Some(header) = parts.iter().filter(|(_, part)| opens(part)).filter_map(|(row, _)| *row).min() else { return 1 };
+    let heads = |part: &Part| part.columns.len() < columns && !part.glyphs.is_empty();
+    let Some(header) = parts.iter().filter(|(_, part)| heads(part)).filter_map(|(row, _)| *row).min() else { return 1 };
     let mut cells: Vec<&Part> = parts.iter().filter(|(row, _)| *row == Some(header)).map(|(_, part)| part).collect();
     cells.sort_by_key(|part| part.columns.start);
     cells.into_iter().take_while(|part| part.columns.start == 0 || part.glyphs.is_empty()).map(|part| part.columns.end).max().unwrap_or(1)
@@ -472,6 +472,31 @@ mod tests {
         let only = |first: &str, second: Option<&str>| vec![Some(first.to_owned()), second.map(str::to_owned), None, None];
         let header = vec![Some("G".to_owned()), None, Some("i".to_owned()), Some("j".to_owned())];
         assert_eq!(read, [only("T", None), header, only("4", Some("W")), row(&["6", "a", "1", "2"]), row(&["5", "b", "V", "V"])]);
+    }
+
+    #[test]
+    fn a_header_with_an_empty_corner_sets_the_label_width_before_any_heading_below_it() {
+        let across = ruled(&[0.0, 20.0, 40.0, 60.0, 80.0], 0.0, 300.0);
+        let down = [ruled(&[0.0, 300.0], 0.0, 80.0), ruled(&[50.0], 0.0, 20.0), ruled(&[50.0], 40.0, 80.0), ruled(&[100.0, 200.0], 0.0, 60.0)].concat();
+        let glyphs = [
+            ("h", 75.0, 10.0),
+            ("i", 150.0, 10.0),
+            ("j", 250.0, 10.0),
+            ("G", 25.0, 30.0),
+            ("p", 150.0, 30.0),
+            ("q", 250.0, 30.0),
+            ("6", 25.0, 50.0),
+            ("a", 75.0, 50.0),
+            ("1", 150.0, 50.0),
+            ("2", 250.0, 50.0),
+            ("L", 25.0, 70.0),
+            ("V", 150.0, 70.0),
+        ];
+        let (tables, _) = split(glyphs.map(|(text, x, y)| glyph(text, x, y)).to_vec(), &across, &down);
+        let read: Vec<Vec<Option<String>>> = tables.into_iter().flat_map(|table| table.rows).collect();
+        let header = vec![Some(String::new()), Some("h".to_owned()), Some("i".to_owned()), Some("j".to_owned())];
+        let heading = vec![Some("G".to_owned()), None, Some("p".to_owned()), Some("q".to_owned())];
+        assert_eq!(read, [header, heading, row(&["6", "a", "1", "2"]), row(&["L", "V", "V", "V"])]);
     }
 
     #[test]
