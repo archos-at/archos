@@ -21,6 +21,12 @@ def printing_excerpts(count: int | None) -> Iterator[None]:
         _asked.reset(token)
 
 
+@contextmanager
+def places_only_unless_asked(when: bool) -> Iterator[None]:
+    with printing_excerpts(0 if when and _asked.get() is None else _asked.get()):
+        yield
+
+
 def excerpts_of(hits: int) -> int:
     asked = _asked.get()
     return hits if asked is None else min(asked, hits)

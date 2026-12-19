@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 
@@ -22,6 +23,9 @@ _EDITION_WORDS = re.compile(
 )
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 _GUIDE_WORDS = re.compile(r"leitfaden|guide\b", re.IGNORECASE)
+MARKED_REACH = 600
+_OTHER_TIER = 4
+MARKS_READ_PARTLY = "marks_read_partly"
 
 
 def asks_for_changes(query: str | None) -> bool:
@@ -67,11 +71,14 @@ def asked_guidelines(query: str) -> frozenset[str]:
 def _tier(chunk, asked: frozenset[str], guides: bool) -> int:
     from agent.common.change_documents import is_guide
     from agent.common.change_documents import names_guideline
+    from agent.common.change_marks import CONTENT
 
     name = chunk.file_name or ""
     if not is_change_document(chunk) or (asked and not names_guideline(name, asked)):
-        return 2
-    return 1 if asked and is_guide(name) and not guides else 0
+        return _OTHER_TIER
+    kinds = marked_kinds(chunk)
+    editorial_only = kinds is not None and CONTENT not in kinds
+    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only)
 
 
 def changes_first(chunks, query: str) -> list:
@@ -79,7 +86,68 @@ def changes_first(chunks, query: str) -> list:
         return list(chunks)
     asked = asked_guidelines(query)
     guides = bool(_GUIDE_WORDS.search(query))
-    return sorted(chunks, key=lambda chunk: _tier(chunk, asked, guides))
+    tiers = [_tier(chunk, asked, guides) for chunk in chunks]
+    first: dict[tuple[int, str], int] = {}
+    for at, chunk in enumerate(chunks):
+        first.setdefault((tiers[at], chunk.file_name or ""), at)
+
+    def place(at: int) -> tuple[int, int, int, int]:
+        chunk, tier = chunks[at], tiers[at]
+        if tier == _OTHER_TIER:
+            return tier, at, 0, 0
+        ordinal = (getattr(chunk, "metadata", None) or {}).get("chunk_ordinal")
+        page = getattr(chunk, "page_number", None) or 0
+        return tier, first[(tier, chunk.file_name or "")], page, ordinal if isinstance(ordinal, int) else 0
+
+    return [chunks[at] for at in sorted(range(len(chunks)), key=place)]
+
+
+def marked_kinds(chunk) -> frozenset[str] | None:
+    from agent.common.change_marks import stored_marks
+
+    marks = stored_marks(getattr(chunk, "metadata", None))
+    if marks is None:
+        return None
+    text = getattr(chunk, "content", None) or ""
+    return frozenset(mark.kind for mark in marks if text[mark.start : mark.end].strip())
+
+
+def without_unchanged(chunks, query: str) -> list:
+    if not asks_for_changes(query):
+        return list(chunks)
+    return [chunk for chunk in chunks if not (is_change_document(chunk) and marked_kinds(chunk) == frozenset())]
+
+
+async def marked_passages(retriever, collection: str, filters: dict | None, names: list[str]) -> list:
+    from agent.knowledge.base import READING_ORDER
+
+    fetch = getattr(retriever, "fetch", None)
+    if not names or fetch is None:
+        return []
+
+    async def of(name: str) -> list:
+        within = {"file_name": {"$eq": name}}
+        try:
+            chunks = list(
+                await fetch(
+                    collection_name=collection,
+                    filters={"$and": [filters, within]} if filters else within,
+                    limit=MARKED_REACH,
+                    order_by=READING_ORDER,
+                )
+                or ()
+            )
+        except Exception:  # noqa: BLE001 - the ranked passages are still the answer
+            logger.warning("The marked passages of %s were not fetched", name, exc_info=True)
+            return []
+        marked = [chunk for chunk in chunks if marked_kinds(chunk)]
+        if len(chunks) >= MARKED_REACH:
+            logger.warning("Only the first %d passages of %s were read for marks", MARKED_REACH, name)
+            for chunk in marked:
+                chunk.metadata[MARKS_READ_PARTLY] = MARKED_REACH
+        return marked
+
+    return [chunk for found in await asyncio.gather(*(of(name) for name in names)) for chunk in found]
 
 
 def changes_lead(chunks, query: str) -> str:
@@ -116,7 +184,12 @@ def _named_list_lead(title: str, passages: list) -> str:
             f"Both editions' outlines side by side: {compare}\n\n"
         )
     changes = door_call(PASSAGE_READ, document=document, changes=True)
-    return f"What changed: {named(title)} is the change list; {_how_marked(passages)}. Only its changes: {changes}\n\n"
+    partly = next((read for chunk in passages if (read := (chunk.metadata or {}).get(MARKS_READ_PARTLY))), None)
+    reach = f" These hits hold the marks of its first {partly} passages only." if partly else ""
+    return (
+        f"What changed: {named(title)} is the change list; {_how_marked(passages)}.{reach} "
+        f"Only its changes: {changes}\n\n"
+    )
 
 
 def _how_marked(passages: list) -> str:

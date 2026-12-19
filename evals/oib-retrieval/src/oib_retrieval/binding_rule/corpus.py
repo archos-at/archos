@@ -32,6 +32,7 @@ class IndexedFile:
     document_type: str | None
     mark: dict[str, Any]
     passages: tuple[Passage, ...]
+    display_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,9 @@ def _law_file(directory: Path, text: release.LawText) -> IndexedFile:
         )
         for row in rows
     )
-    return IndexedFile(BASE, text.file_name, text.doc_class, None, release.release_mark(text), passages)
+    return IndexedFile(
+        BASE, text.file_name, text.doc_class, None, release.release_mark(text), passages, text.display_title
+    )
 
 
 def change_files(directory: Path, names: Sequence[str]) -> list[IndexedFile]:
@@ -76,7 +79,7 @@ def _change_file(directory: Path, file_name: str) -> IndexedFile:
             key=change_key(file_name),
             text=row["text"],
             embedded=row["embedded"].replace(UNKNOWN_CLASS, f"doc_class: {CHANGE_CLASS}", 1),
-            metadata={**row["place"], "file_name": file_name, "doc_class": CHANGE_CLASS},
+            metadata={**row["place"], **(row.get("changes") or {}), "file_name": file_name, "doc_class": CHANGE_CLASS},
         )
         for row in rows
     )
@@ -114,6 +117,7 @@ def _project_file(passages: Sequence[ProjectPassage]) -> IndexedFile:
 @contextmanager
 def known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
     from agent import knowledge
+    from agent.knowledge import factory
 
     by_name = {
         (file.scope, file.file_name): SimpleNamespace(
@@ -128,7 +132,13 @@ def known_documents(files: Sequence[IndexedFile]) -> Iterator[None]:
     async def available(scope: str) -> list[SimpleNamespace]:
         return [document for (held, _), document in by_name.items() if held == scope]
 
+    titles = {(file.scope, file.file_name): file.display_title for file in files if file.display_title}
+
+    def display_titles(scope: str, file_names: Sequence[str], **_: Any) -> dict[str, str]:
+        return {name: titles[(scope, name)] for name in file_names if (scope, name) in titles}
+
     with (
+        mock.patch.object(factory, "get_document_display_titles", display_titles),
         mock.patch.object(knowledge, "get_documents", documents),
         mock.patch.object(knowledge, "get_available_documents_async", available),
     ):
@@ -150,3 +160,28 @@ def write(files: Sequence[IndexedFile], vectors: dict[str, list[float]], identit
 
 def keys_by_chunk(files: Sequence[IndexedFile]) -> dict[str, str]:
     return {passage.chunk_id: passage.key for file in files for passage in file.passages}
+
+
+def marks_by_chunk(files: Sequence[IndexedFile]) -> dict[str, str]:
+    return {
+        passage.chunk_id: _marked(passage)
+        for file in files
+        for passage in file.passages
+        if "change_marks" in passage.metadata
+    }
+
+
+def _marked(passage: Passage) -> str:
+    kinds = {
+        mark["kind"] for mark in passage.metadata["change_marks"] if passage.text[mark["start"] : mark["end"]].strip()
+    }
+    return "content" if "content" in kinds else "editorial" if kinds else "unchanged"
+
+
+def titles_by_chunk(files: Sequence[IndexedFile]) -> dict[str, str]:
+    from agent.common.norm_registry import guess_display_title
+
+    titles = {file.file_name: file.display_title or guess_display_title(file.file_name) or "" for file in files}
+    return {
+        passage.chunk_id: titles[file.file_name] for file in files if file.scope == BASE for passage in file.passages
+    }

@@ -16,6 +16,9 @@ _FAMILY_JOINED_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 
+_FAMILY_RANGE_RE = re.compile(r"\s*(?:\bbis\b|–|-)\s*(\d{1,2}(?:\.\d+)?)(?!\d|\.\d)", re.IGNORECASE)
+_MAX_RANGE = 12
+
 _FAMILY_BLOCKER_RE = re.compile(
     "|".join(
         (
@@ -105,6 +108,27 @@ def _corpus_keys(families: Iterable[Any] | None) -> frozenset[str] | None:
 def guideline_numbers(query: str) -> frozenset[str]:
     text = _repair_anchor_typo((query or "").strip())
     return frozenset(match.group(1) for match in _FAMILY_ANCHOR_RE.finditer(text))
+
+
+def listed_guideline_numbers(text: str) -> frozenset[str]:
+    text = _repair_anchor_typo((text or "").strip())
+    numbers: set[str] = set()
+    for match in _FAMILY_ANCHOR_RE.finditer(text):
+        previous, cursor = match.group(1), match.end()
+        numbers.add(previous)
+        while (joined := _FAMILY_JOINED_KEY_RE.match(text, cursor) or _FAMILY_RANGE_RE.match(text, cursor)) is not None:
+            spanned = joined.re is _FAMILY_RANGE_RE
+            numbers |= _spanned(previous, joined.group(1)) if spanned else {joined.group(1)}
+            previous, cursor = joined.group(1), joined.end()
+    return frozenset(numbers)
+
+
+def _spanned(first: str, last: str) -> set[str]:
+    head, _, low = first.rpartition(".")
+    last_head, _, high = last.rpartition(".")
+    if head != last_head or not 0 < int(high) - int(low) <= _MAX_RANGE:
+        return {first, last}
+    return {f"{head}.{number}" if head else str(number) for number in range(int(low), int(high) + 1)}
 
 
 def _named_numbers(query: str, families: Iterable[Any] | None) -> tuple[str, frozenset[str]] | None:

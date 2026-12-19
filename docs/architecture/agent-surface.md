@@ -1890,6 +1890,8 @@ any provision that deviates from it; a place the turn only assumes (the office's
 not narrow that list, it is named beside it. A Land asked by name gets its edition, and each deviating provision comes
 with the `law-lookup` call that reads its wording. `knowledge-search` asked the same question leads with the same table
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
+Beside the table its passages are listed by place, without text, unless the call sets `excerpts`: the hits of such a
+question are Punkt 0 or an impressum, and their text read as if it bore on which edition binds.
 A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by
 id, narrowed by `territoryId` or `q`. `view: edition-as-of` refuses a work it does not read with the closest ids
 (`time/closest-ids.ts`) and that call, ready to copy in the flat form (`callText`, `call-text.ts`), and its schema says it is
