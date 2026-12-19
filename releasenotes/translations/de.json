@@ -1404,6 +1404,10 @@
     "de": "Bei einer Frage zur Rechtslage an einem bestimmten Tag, etwa am Einreichungstag eines Antrags, wird nun die von Ihnen genannte Vorschrift gefunden und in der an diesem Tag geltenden Fassung wiedergegeben; bisher konnte die Vorschrift übersehen werden, sogar bei Fragen zur heutigen Rechtslage. Für heute und spätere Tage wird der heutige Text herangezogen, und die Antwort weist darauf hin."
   },
   {
+    "en": "A question about what changed in the tables of an OIB guideline now shows the changed tables first, and an answer that cites several change lists explains their change marks once instead of under every list.",
+    "de": "Eine Frage zu Änderungen in den Tabellen einer OIB-Richtlinie zeigt jetzt zuerst die geänderten Tabellen. Eine Antwort, die mehrere Änderungslisten zitiert, erklärt deren Änderungsmarkierungen einmal statt unter jeder Liste."
+  },
+  {
     "en": "A question another agent puts to Piloti now always ends with an answer or a reason, also when Piloti restarts while answering it.",
     "de": "Eine Frage, die ein anderer Agent Piloti jetzt stellt, wird immer mit einer Antwort oder einer Begründung abgeschlossen – auch wenn Piloti während der Beantwortung neu startet."
   },
@@ -5794,6 +5798,10 @@
   {
     "en": "Reading a page range of a guideline prints the document's source, path and the Länder it binds in once instead of before every passage, so more pages fit into one answer.",
     "de": "Wenn Sie einen Seitenbereich einer Richtlinie lesen, werden Dokumentquelle, Pfad und die Länder, für die sie verbindlich ist, nur einmal statt vor jeder Passage ausgegeben, sodass mehr Seiten in eine Antwort passen."
+  },
+  {
+    "en": "Reading a section or table of the 2023 OIB guidelines now says under it what is new against the 2019 edition, such as a new column or footnote of a table, with the call that shows the marked change list there. Search excerpts of such passages get the same note in one short line.",
+    "de": "Beim Lesen eines Abschnitts oder einer Tabelle der OIB-Richtlinien 2023 wird nun darunter angezeigt, was im Vergleich zur Ausgabe 2019 neu ist, etwa eine neue Tabellenspalte oder Fußnote; ein Hinweis zeigt dort die Liste der markierten Änderungen an. Suchauszüge zu solchen Passagen enthalten denselben Hinweis in einer kurzen Zeile."
   },
   {
     "en": "Reading an uploaded document now counts toward your office's usage, booked to its project and to whoever uploaded it. Until now the office's spend left out everything an upload cost, and uploads in progress are not stopped by a budget.",
