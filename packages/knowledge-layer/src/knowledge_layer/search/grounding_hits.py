@@ -15,6 +15,7 @@ from knowledge_layer.search.hit_metadata import resolve_folder_paths
 from knowledge_layer.search.page_furniture import Furniture
 from knowledge_layer.search.page_furniture import page_furniture
 from knowledge_layer.search.page_furniture import quoted_text
+from knowledge_layer.search.table_parts import JOINED_PARTS
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,7 @@ def grounding_hit(
     shared_names: frozenset[tuple[str, object]] = frozenset(),
     whole: bool = False,
     furniture: Furniture | None = None,
+    until: str | None = None,
 ):
     from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
@@ -148,8 +150,7 @@ def grounding_hit(
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
     marked, marking = _with_marks(chunk, metadata)
-    content = quoted_text(marked, furniture or {})
-    truncated = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
+    content, truncated = _body(quoted_text(marked, furniture or {}), until, whole or bool(metadata.get(JOINED_PARTS)))
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
     edition_id = _metadata_text(metadata.get(EDITION_KEY))
@@ -215,6 +216,23 @@ def _page_end(chunk, page: int | None) -> int | None:
     return int(end) if page is not None and end.isdigit() and int(end) > page else None
 
 
+def _opening_of(chunk, following) -> str | None:
+    clause = (chunk.metadata or {}).get("clause_id")
+    if following is None or not clause or (following.metadata or {}).get("clause_id") != clause:
+        return None
+    if document_key(following) != document_key(chunk) or (following.page_number or 0) < (chunk.page_number or 0):
+        return None
+    text = str(following.content or "")[title_chars(following) :]
+    return next((line.strip() for line in text.splitlines() if line.strip()), None)
+
+
+def _body(content: str, until: str | None, whole: bool) -> tuple[str, bool]:
+    at = content.find(until) if until else -1
+    if at > 0:
+        return content[:at].rstrip(), False
+    return content, not whole and len(content) > _CHUNK_TRUNCATE_CHARS
+
+
 def grounding_hits(chunks, *, whole: bool = False) -> tuple:
     resolved = resolve_doc_classes(chunks)
     resolved_titles = resolve_display_titles(chunks)
@@ -232,6 +250,7 @@ def grounding_hits(chunks, *, whole: bool = False) -> tuple:
             shared_names=shared_names,
             whole=whole,
             furniture=furniture,
+            until=_opening_of(chunk, following),
         )
-        for chunk in chunks
+        for chunk, following in zip(chunks, [*chunks[1:], None], strict=True)
     )

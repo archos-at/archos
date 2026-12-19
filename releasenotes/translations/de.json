@@ -160,6 +160,10 @@
     "de": "Eine kurze Verbindungsunterbrechung beim Einlesen einer Datei führt nicht mehr dazu, dass Seitenvorschauen, Bilder oder Thumbnails fehlen. Bei großen Plänen und langen Dokumenten bleiben Dokumenttyp und wichtige Fakten erhalten, die {productName} daraus ausliest."
   },
   {
+    "en": "A building-law question that names no guideline no longer ends with an office folder of drawings when the answer comes from a guideline.",
+    "de": "Eine baurechtliche Frage ohne Angabe einer Richtlinie führt nicht mehr zu einem Büroordner voller Zeichnungen, wenn die Antwort aus einer Richtlinie stammt."
+  },
+  {
     "en": "A building-law search in a project no longer puts a special fire-safety guideline (OIB-RL 2.1, 2.2 or 2.3) first when nothing says your building falls under it; it is listed at the end, after the requirement itself and its Erläuterungen. Ask for it by its number or subject, such as \"2.3\", \"Fluchtniveau\", \"Garage\" or \"Betriebsbau\", and it comes first.",
     "de": "Eine baurechtliche Suche in einem Projekt zeigt eine spezielle Brandschutzrichtlinie (OIB-RL 2.1, 2.2 oder 2.3) nicht mehr an erster Stelle, wenn nichts darauf hindeutet, dass Ihr Gebäude darunter fällt; sie wird ans Ende gereiht, nach der Anforderung selbst und ihren Erläuterungen. Suchen Sie gezielt nach der Nummer oder dem Thema, etwa „2.3“, „Fluchtniveau“, „Garage“ oder „Betriebsbau“, erscheint sie an erster Stelle."
   },
@@ -1818,6 +1822,10 @@
   {
     "en": "A table row that stacks two alternatives, such as building class 4 in the explanations to OIB guideline 2, and the 2019 rows grouped under one rule keep each value in its own row and column.",
     "de": "Eine Tabellenzeile mit zwei übereinandergestellten Alternativen, etwa Gebäudeklasse 4 in den Erläuterungen zur OIB-Richtlinie 2, sowie die unter einer Regel gruppierten Zeilen von 2019 weisen jeden Wert in einer eigenen Zeile und Spalte aus."
+  },
+  {
+    "en": "A table split over several parts, such as Tabelle 2b of OIB-Richtlinie 2, now comes into a building-law answer whole, rows included. Before, the answer could lead with only its last part: the header and the footnotes.",
+    "de": "Eine über mehrere Teile verteilte Tabelle, etwa Tabelle 2b der OIB-Richtlinie 2, erscheint jetzt vollständig in einer baurechtlichen Antwort – einschließlich der Zeilen. Bisher konnte die Antwort nur mit dem letzten Teil beginnen: der Kopfzeile und den Fußnoten."
   },
   {
     "en": "A task Piloti starts in a conversation, and a connection message, now appear in that conversation even if you have opened another one in the meantime.",
@@ -6884,6 +6892,10 @@
     "de": "Die lichte Höhe eines Raums mit einer Treppe, Rampe oder einem Geländer wird jetzt bis zur Decke gemessen. Ein Bodenaufbau, in den der Raum hineinreicht, gilt nicht mehr als Decke. Ein Wohnzimmer mit Treppe wurde mit 1,53 m statt 2,50 m Höhe angegeben."
   },
   {
+    "en": "The closing line that offers to read on now says which passage and page it opens.",
+    "de": "Die abschließende Zeile zum Weiterlesen gibt jetzt an, zu welcher Passage und Seite sie führt."
+  },
+  {
     "en": "The collapsed sidebar lets you switch projects from it, and its tooltips name each area's keyboard shortcut.",
     "de": "Über die eingeklappte Seitenleiste wechseln Sie Projekte, und die Tooltips nennen die Tastenkombination des jeweiligen Bereichs."
   },
@@ -7894,6 +7906,10 @@
   {
     "en": "Two of the eight person colours, the orange and the green, become an indigo and a wine, so nobody's colour reads as a verdict. Everyone keeps their own colour slot, so the colour of the people in those two slots changes once, for everyone.",
     "de": "Zwei der acht Personenfarben – Orange und Grün – werden durch Indigo und Weinrot ersetzt, damit niemandes Farbe wie ein Urteil wirkt. Alle behalten ihren Farbslot; die Farbe der Personen in diesen beiden Slots ändert sich daher einmalig für alle."
+  },
+  {
+    "en": "Two passages that follow each other in a guideline's Erläuterungen no longer lose the words between them, figure captions keep their second line, and words lettered inside a figure no longer show as text.",
+    "de": "Zwei aufeinanderfolgende Textpassagen in den Erläuterungen einer Richtlinie verlieren keine dazwischenliegenden Wörter mehr, Bildunterschriften behalten ihre zweite Zeile, und Beschriftungen innerhalb einer Abbildung werden nicht mehr als Text angezeigt."
   },
   {
     "en": "Two revisions can be compared side by side, overlaid with the changes in colour, or with a swipe. On request Piloti marks what changed on the drawing and says it in words.",

@@ -43,3 +43,15 @@ def test_a_sentence_between_the_labels_stays() -> None:
 )
 def test_lists_tables_laws_and_short_office_lines_stay_whole(body: str) -> None:
     assert without_lettering(body) == (body, False)
+
+
+def test_a_caption_keeps_its_second_line_and_lettering_between_captions_goes() -> None:
+    first = "Abbildung 19: zu Punkt 3.5.13 Fassadenbegrünung – Maßnahmen bei Gebäuden der GK 4 und"
+    second = "Abbildung 20: zu Punkt 3.5.13 Fassadenbegrünung – Maßnahmen bei Gebäuden der GK 4 und"
+    body = _body(PROSE, *LABELS, first, "GK 5 mit Steildach", second, "GK 5 mit Attika/Flachdach", "im Deckenbereich")
+    third = "Abbildung 21: zu Punkt 3.5.13 Fassadenbegrünung"
+
+    assert without_lettering(_body(body, "im Deckenbereich", third)) == (
+        _body(PROSE, first, "GK 5 mit Steildach", second, "GK 5 mit Attika/Flachdach", third),
+        True,
+    )

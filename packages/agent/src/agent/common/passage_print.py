@@ -146,11 +146,13 @@ def _states_binding(hit: GroundingHit) -> bool:
 
 
 def _call_for_text(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
-    on = (hit for hit in hits[with_text:] if _reads_on(hits[0], hit))
-    call = next((call for hit in on if (call := _read_call(hit.document_id, hit.page))), None)
-    if call is not None:
-        yield ""
-        yield f"Text of another place: {call}"
+    for number, hit in enumerate(hits[with_text:], with_text + 1):
+        call = _read_call(hit.document_id, hit.page) if _reads_on(hits[0], hit) else None
+        if call is not None:
+            place = _listed(hit, False)
+            yield ""
+            yield f"Text of [1] {place}: {call}" if number == 1 else f"Read [1] on from [{number}] {place}: {call}"
+            return
 
 
 def _reads_on(best: GroundingHit, hit: GroundingHit) -> bool:

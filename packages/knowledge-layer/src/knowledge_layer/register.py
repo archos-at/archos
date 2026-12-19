@@ -329,7 +329,7 @@ def _warm_search_path_sync(retriever: Any) -> None:
     import agent.observability.retrieval_trace  # noqa: F401 - warm-up import
     from knowledge_layer.browse import list_files  # noqa: F401 - warm-up import
     from knowledge_layer.read_passage import read_passage  # noqa: F401 - warm-up import
-    from knowledge_layer.search import folder_routes  # noqa: F401 - warm-up import
+    from knowledge_layer.search import folder_matches  # noqa: F401 - warm-up import
     from knowledge_layer.search import judge_sufficiency  # noqa: F401 - warm-up import
 
 

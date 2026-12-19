@@ -175,3 +175,39 @@ class TestTheStoreRead:
         write(self.SCOPE, [record(text, "c.pdf") for text in PAGES.values()], {"document_id": "c"})
 
         assert len(document_page_texts(self.SCOPE, "c", 2)) == 2
+
+
+class TestConsecutiveHitsOfOnePassage:
+    def test_the_first_runs_to_where_the_next_begins_and_drops_no_words(self, stored_pages, monkeypatch):
+        for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
+            monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f, **_k: {})
+        document_id = str(uuid.uuid4())
+        long = "Zu Punkt 3.5.13\n" + "Die Regelung verlangt eine wirksame Brandbekämpfung. " * 60
+        opening = "In diesem Zusammenhang sollte auch berücksichtigt werden, dass Fenster frei bleiben."
+        first = _chunk(
+            f"{long}Feuerwehrzufahrten und Aufstellflächen zu berücksichtigen. {opening}",
+            document_id=document_id,
+            clause_id="3.5.13",
+        )
+        second = _chunk(
+            f"{opening}\nIm Hinblick auf den Pflanzenwuchs ist ein Monitoring erforderlich.",
+            document_id=document_id,
+            clause_id="3.5.13",
+        )
+
+        hits = grounding_hits([first, second])
+
+        assert hits[0].body.endswith("Feuerwehrzufahrten und Aufstellflächen zu berücksichtigen.")
+        assert not hits[0].body_truncated and hits[1].body.startswith(opening)
+        assert grounding_hits([first])[0].body_truncated
+
+    def test_a_hit_whose_follower_opens_elsewhere_is_still_cut(self, stored_pages, monkeypatch):
+        for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
+            monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f, **_k: {})
+        document_id = str(uuid.uuid4())
+        first = _chunk(
+            "Zu Punkt 3.5.13\n" + "Die Regelung verlangt Abstand. " * 120, document_id=document_id, clause_id="3.5.13"
+        )
+        second = _chunk("Abbildung 19: Fassadenbegrünung", document_id=document_id, clause_id="3.5.13")
+
+        assert grounding_hits([first, second])[0].body_truncated
