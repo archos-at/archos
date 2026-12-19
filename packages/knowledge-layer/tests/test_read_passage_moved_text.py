@@ -425,3 +425,105 @@ async def test_reading_many_clauses_fetches_each_whole_edition_once(monkeypatch)
     )
     assert all(item is not None for item in marked)
     assert len(whole) == 2
+
+
+SIGN_BLOCKS = (
+    "Bei Gebäuden mit ≤ 3 und < 5 oberirdischen Geschoßen sind Wände in EI 30 auszuführen und Decken in REI 30."
+)
+EMBED_B = (
+    "Bei Treppen darf die lichte Treppenlaufbreite die Mindestmaße der Tabelle 1 nicht unterschreiten und die Breite "
+    "der Gänge muss mindestens 1,20 m betragen."
+)
+EMBED_C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+EMBED_DOORS = "Türen müssen jederzeit leicht geöffnet werden können."
+EMBED_TARGET = (
+    "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude. Ferner gilt, dass "
+    "Türen müssen jederzeit leicht geöffnet werden können und nicht blockiert werden dürfen."
+)
+
+
+def test_a_sign_added_or_dropped_in_a_same_number_clause_is_named():
+    added = compared(_edition("old", {"4.2": STAIRS}), _edition("new", {"4.2": f"{STAIRS[:-1]} ≤ 3."}))
+    dropped = compared(_edition("old", {"4.2": f"{STAIRS[:-1]} ≤ 3."}), _edition("new", {"4.2": STAIRS}))
+
+    assert any('adds "≤"' in line for line in added["4.2"])
+    assert any('drops "≤"' in line for line in dropped["4.2"])
+
+
+def test_a_sign_replacement_block_with_different_lengths_names_both_sides():
+    changed = SIGN_BLOCKS.replace("≤ 3 und < 5", "≥ 3")
+    found = compared(_edition("old", {"4.2": SIGN_BLOCKS}), _edition("new", {"4.2": changed}))
+
+    lines = _others(found)
+    assert any('"≤" → "≥"' in line for line in lines)
+    assert any('drops "<"' in line for line in lines)
+
+
+def test_a_percentage_unit_added_or_dropped_in_a_same_number_clause_is_named():
+    plain = "Das Längsgefälle von Rampen im Verlauf von Fluchtwegen darf höchstens 10 betragen."
+    pct = plain.replace("10 betragen", "10 % betragen")
+    dropped = compared(_edition("old", {"4.2": pct}), _edition("new", {"4.2": plain}))
+    added = compared(_edition("old", {"4.2": plain}), _edition("new", {"4.2": pct}))
+
+    assert any('drops "10 %"' in line for line in dropped["4.2"])
+    assert any('adds "10 %"' in line for line in added["4.2"])
+
+
+def test_a_sentence_embedded_word_for_word_in_another_clause_stands_there():
+    old = _edition("old", {"4.1": STAIRS, "4.2": f"{EMBED_B} {EMBED_DOORS}", "4.4": GARAGES})
+    new = _edition("new", {"4.1": STAIRS, "4.3": EMBED_B, "4.4": EMBED_TARGET})
+    moved = compared(old, new)
+
+    assert any(
+        '"Türen müssen jederzeit leicht geöffnet werden können" now stands in 4.4' in line for line in moved["4.3"]
+    )
+    assert not [line for line in moved["4.3"] if line.startswith("drops") and "Türen" in line]
+
+
+def test_a_deleted_sentence_embedded_word_for_word_in_a_new_clause_stands_there():
+    old = _edition("old", {"3.1.1": STAIRS, "3.1.2": f"{EMBED_B} {EMBED_DOORS}", "3.1.3": EMBED_C})
+    new = _edition("new", {"3.1.1": STAIRS, "3.1.3": EMBED_TARGET})
+    found = compared(old, new)["3.1.2"]
+
+    assert any('"Türen müssen jederzeit leicht geöffnet werden können" now stands in 3.1.3' in line for line in found)
+
+
+def test_a_substantially_rewritten_clause_is_not_dumped_sentence_by_sentence():
+    long_old = (
+        "Bei Gebäuden mit mehr als drei oberirdischen Geschoßen sind Wände in EI 30 auszuführen und Decken in REI 30. "
+        "Die Fluchtwege müssen in jedem Geschoß zu mindestens zwei voneinander entfernten Ausgängen führen. "
+        "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden. "
+        "Treppen müssen über die gesamte Länge der Fluchtwege mindestens 1,20 m breit sein."
+    )
+    long_new = (
+        "Bei Gebäuden mit mehr als drei oberirdischen Geschoßen sind Wände in EI 60 auszuführen und Decken in REI 60. "
+        "Die Fluchtwege müssen in jedem Geschoß zu mindestens zwei voneinander entfernten Ausgängen führen und "
+        "ausreichend beleuchtet sein. "
+        "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt und leicht erkennbar sein. "
+        "Treppen müssen über die gesamte Länge der Fluchtwege mindestens 1,50 m breit sein."
+    )
+    found = compared(_edition("old", {"4.2": long_old}), _edition("new", {"4.2": long_new}))
+
+    assert not [line for line in _others(found) if line.startswith("no longer says")]
+
+
+def test_a_merged_heading_from_the_same_number_is_not_named_as_added():
+    heading = "Anforderungen an wärmeübertragende Bauteile bei Einzelmaßnahmen an der Gebäudehülle"
+    body = (
+        "Bei der Renovierung eines Gebäudes oder Gebäudeteiles mittels Einzelmaßnahmen sowie bei der Erneuerung "
+        "eines Bauteiles dürfen bei konditionierten Räumen maximale Wärmedurchgangskoeffizienten, die nach einer "
+        "der beiden folgenden Methoden ermittelt werden, nicht überschritten werden. Vor der Erneuerung eines "
+        "Bauteiles oder vor der größeren Renovierung eines Gebäudes oder Gebäudeteiles ist ein Sanierungskonzept "
+        "zu erstellen, dessen Ziel die Erreichung der Anforderungen gemäß Punkt 4.3.1 für die größere Renovierung "
+        "von Wohngebäuden bzw. Punkt 4.3.2 für die größere Renovierung von Nicht-Wohngebäuden ist. Auf ein "
+        "derartiges Sanierungskonzept kann verzichtet werden, wenn die maximalen Wärmedurchgangskoeffizienten für "
+        "Bauteile der thermischen Gebäudehülle um mindestens 18 % und ab 1.1.2021 um mindestens 24 % unterschritten "
+        "werden."
+    )
+    changed = body.replace("18 % und ab 1.1.2021 um mindestens ", "")
+    old = _edition("old", {"4.5": heading, "4.5.1": body})
+    new = _edition("new", {"4.5": f"{heading}\n{changed}"})
+    found = compared(old, new)["4.5"]
+
+    assert found[0] == "was 4.5.1 in the edition before"
+    assert not [line for line in found if line.startswith("adds")]

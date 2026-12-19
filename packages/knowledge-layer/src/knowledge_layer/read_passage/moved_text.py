@@ -30,6 +30,7 @@ _REFERENCE_WORDS = frozenset(
 )
 _REFERENCE_LINKS = frozenset({"bis", "und", "oder", "sowie", "bzw", "beziehungsweise"})
 _CLAUSE_LABEL = re.compile(r"^(?:\d+(?:\.\d+)*[a-z]?|Tabelle\b|Anhang\b)", re.IGNORECASE)
+_REWRITE = 0.2
 _LEADING_NUMBER = re.compile(r"\s*\d+(?:\.\d+)*[a-z]?(?![\w,])")
 _LABEL = re.compile(r"\s*(?:[a-z]\)|[-−–•])\s")
 _LABEL_LINE = re.compile(r"[ \t]*(?:\S+[ \t]+){0,5}\d+(?:\.\d+)+:?[ \t]*\n")
@@ -80,8 +81,8 @@ class Pairing:
         key = _joined(_sentence_words(sentence))
         if key.count(" ") <= _WORDS:
             return None
-        for other, said in self.said.items():
-            if other != clause and key in said and key not in self.old.get(self.sources.get(other, other), ""):
+        for other, text in self.new.items():
+            if other != clause and key in text and key not in self.old.get(self.sources.get(other, other), ""):
                 return other
         return None
 
@@ -322,7 +323,7 @@ def _removed(before: dict[str, Any], whole: dict[str, Any], pairing: Pairing, fo
     for clause, (text, _marks, _unread) in before.items():
         if clause in whole or clause in paired or clause in found or not _CLAUSE_LABEL.match(clause):
             continue
-        listed = [item.said for _span, sentence in _sentences(text) for item in _left(sentence, clause, pairing)]
+        listed = [item.said for item in _left_sentences(text, clause, pairing, 1)]
         if listed:
             found[clause] = listed
 
@@ -335,7 +336,8 @@ def _compared_clause(
     clause: str, text: str, before: dict[str, Any], whole: dict[str, Any], pairing: Pairing
 ) -> list[Difference]:
     source, away = pairing.sources.get(clause), pairing.away.get(clause)
-    listed = _was(text, before[source][0], source, pairing, clause) if source else []
+    inherited = before[clause][0] if source and clause in before else ""
+    listed = _was(text, before[source][0], source, pairing, clause, inherited) if source else []
     if away:
         changed = ", changed," if away in pairing.changed else ""
         listed.append(Difference(f"what {clause} said in the edition before now stands{changed} in {away}", ()))
@@ -349,22 +351,68 @@ def _compared_clause(
     if not _same_clause(_prose_words(old), _prose_words(text)):
         if not _CLAUSE_LABEL.match(clause):
             return listed
-        return listed + [item for _span, sentence in _sentences(old) for item in _left(sentence, clause, pairing)]
+        limit = _gone_limit(old, text)
+        return listed + _left_sentences(old, clause, pairing, limit)
     below = "\n".join(other for name, (other, _marks, _unread) in whole.items() if name.startswith(f"{clause}."))
     return listed + _settled(differences(old, text, below), clause, text, pairing)
 
 
-def _was(text: str, was: str, source: str, pairing: Pairing, clause: str | None = None) -> list[Difference]:
+def _gone_limit(old: str, new: str) -> int:
+    sentences = len(_sentences(old))
+    if sentences > 2 and _overlap(old, new) >= _REWRITE:
+        return 0
+    return 1
+
+
+def _overlap(old: str, new: str) -> float:
+    before, after = set(words(old)), set(words(new))
+    return 2 * len(before & after) / (len(before) + len(after)) if before or after else 0.0
+
+
+def _left_sentences(text: str, clause: str, pairing: Pairing, limit: int | None) -> list[Difference]:
+    items = [item for _span, sentence in _sentences(text) for item in _left(sentence, clause, pairing)]
+    return _limited(items, limit)
+
+
+def _limited(items: Sequence[Difference], limit: int | None) -> list[Difference]:
+    gone = 0
+    kept = []
+    for item in items:
+        gone, keep = _kept_left(item, gone, limit)
+        if keep:
+            kept.append(item)
+    return kept
+
+
+def _kept_left(item: Difference, gone: int, limit: int | None) -> tuple[int, bool]:
+    if not item.said.startswith("no longer says"):
+        return gone, True
+    if limit is None or gone < limit:
+        return gone + 1, True
+    return gone + 1, False
+
+
+def _was(
+    text: str, was: str, source: str, pairing: Pairing, clause: str | None = None, inherited: str = ""
+) -> list[Difference]:
     listed = [Difference(f"was {source} in the edition before", ())]
     if read_rows(was) and read_rows(text):
         return listed + differences(was, text)
     moved = _moved_out(was, text, clause, pairing)
     changes = edits(was, text, pairing.away, source, tuple(span for span, _item in moved))
+    changes = [change for change in changes if not _carried(change, inherited)]
     more = len(changes) - _PIECES
     pieces = [(change.at, _edited(change)) for change in changes[:_PIECES]]
     pieces += [(span[0], item) for span, item in moved]
     listed += [item for _at, item in sorted(pieces, key=lambda pair: pair[0])]
     return listed + ([Difference(f"and {more} more in its wording", ())] if more > 0 else [])
+
+
+def _carried(change: Edit, inherited: str) -> bool:
+    if change.was or not change.now or not inherited:
+        return False
+    added = _joined([word for word, _start, _end in tokens(change.now)])
+    return added in _joined(words(inherited))
 
 
 def _moved_out(was: str, text: str, clause: str | None, pairing: Pairing) -> list[tuple[tuple[int, int], Difference]]:

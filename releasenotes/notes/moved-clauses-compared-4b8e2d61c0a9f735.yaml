@@ -3,8 +3,9 @@
 # date: 2026-12-19
 fixes:
   - >
-    Comparing two editions now follows a clause to its new number: a rule
-    that moved is said to stand at its new number, with changed words, signs
-    and units named; a moved sentence is said to stand where it is only word
-    for word; a clause deleted under a reused or absent number is named as
-    gone; a merged heading does not hide its body; and a renamed term is named.
+    Comparing two editions now follows a clause to its new number, with
+    changed, added or dropped words, signs and units named. A moved sentence
+    is said to stand where it appears word for word, even inside a longer
+    sentence; a deleted or reused number names a removed sentence without
+    dumping a rewritten clause, a merged heading is not called added, and a
+    renamed term is named.

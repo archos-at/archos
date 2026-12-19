@@ -206,7 +206,36 @@ def _changed_values(old: str, new: str) -> list[Difference]:
     used: set[tuple[str, int]] = set()
     pairs = [*_paired(old, before, new, after, True, used), *_paired(old, before, new, after, False, used)]
     left = [now for other, now in enumerate(after) if ("new", other) not in used]
-    return [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value or was.unit != now.unit]
+    found = [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value or was.unit != now.unit]
+    found += [
+        _value_dropped(old, was)
+        for at, was in enumerate(before)
+        if ("old", at) not in used and was.unit in _SYMBOL_UNITS and _number_kept(was, new)
+    ]
+    found += [
+        _value_added(new, now)
+        for other, now in enumerate(after)
+        if ("new", other) not in used and now.unit in _SYMBOL_UNITS and _number_kept(now, old)
+    ]
+    return found
+
+
+def _number_kept(value: _Value, text: str) -> bool:
+    return value.value in _words(text)
+
+
+def _value_dropped(old: str, was: _Value) -> Difference:
+    lead = " ".join(old[: was.start].split()[-_CONTEXT_WORDS:])
+    shown = quoted(_shown(was.unit, was.value), _LEAD_CHARS)
+    context = quoted(f"… {lead} {old[was.start : was.end]}", _LEAD_CHARS)
+    return Difference(f"drops {shown} ({context})", ())
+
+
+def _value_added(new: str, now: _Value) -> Difference:
+    lead = " ".join(new[: now.start].split()[-_CONTEXT_WORDS:])
+    shown = quoted(_shown(now.unit, now.value), _LEAD_CHARS)
+    context = quoted(f"… {lead} {new[now.start : now.end]}", _LEAD_CHARS)
+    return Difference(f"adds {shown} ({context})", ((now.start, now.end),))
 
 
 def _paired(
@@ -237,20 +266,47 @@ def _changed_signs(old: str, new: str) -> list[Difference]:
     if not before and not after:
         return []
     matcher = SequenceMatcher(None, [found[0] for found in before], [found[0] for found in after], autojunk=False)
-    return [
-        _sign(old, new, before[at], after[other])
-        for kind, first, last, start, end in matcher.get_opcodes()
-        if kind == "replace"
-        for at, other in zip(range(first, last), range(start, end), strict=False)
-        if before[at][0] != after[other][0]
-    ]
+    found: list[Difference] = []
+    for kind, first, last, start, end in matcher.get_opcodes():
+        if kind == "equal":
+            continue
+        found += _sign_block(old, new, before[first:last], after[start:end], kind)
+    return found
+
+
+def _sign_block(
+    old: str, new: str, before: Sequence[re.Match[str]], after: Sequence[re.Match[str]], kind: str
+) -> list[Difference]:
+    if kind == "insert":
+        return [_sign_added(new, now) for now in after]
+    if kind == "delete":
+        return [_sign_dropped(old, was) for was in before]
+    paired = min(len(before), len(after))
+    found = [_sign(old, new, before[at], after[at]) for at in range(paired) if before[at][0] != after[at][0]]
+    found += [_sign_dropped(old, was) for was in before[paired:]]
+    found += [_sign_added(new, now) for now in after[paired:]]
+    return found
 
 
 def _sign(old: str, new: str, was: re.Match[str], now: re.Match[str]) -> Difference:
     lead = " ".join(new[: now.start()].split()[-_CONTEXT_WORDS:])
     shown = f"{quoted(was[0], _LEAD_CHARS)} → {quoted(now[0], _LEAD_CHARS)}"
     said = f"{shown} ({quoted(f'… {lead} {now[0]}', _LEAD_CHARS)})"
-    return Difference(said, ((now.start(), now.end()),), ((was.start(), was.end()),))
+    return Difference(said, ((now.start(), now.end()),))
+
+
+def _sign_added(new: str, now: re.Match[str]) -> Difference:
+    lead = " ".join(new[: now.start()].split()[-_CONTEXT_WORDS:])
+    shown = quoted(now[0], _LEAD_CHARS)
+    said = f"adds {shown} ({quoted(f'… {lead} {now[0]}', _LEAD_CHARS)})"
+    return Difference(said, ((now.start(), now.end()),))
+
+
+def _sign_dropped(old: str, was: re.Match[str]) -> Difference:
+    lead = " ".join(old[: was.start()].split()[-_CONTEXT_WORDS:])
+    shown = quoted(was[0], _LEAD_CHARS)
+    said = f"drops {shown} ({quoted(f'… {lead}', _LEAD_CHARS)})"
+    return Difference(said, ())
 
 
 def _likeness(old: str, was: _Value, new: str, now: _Value) -> tuple[float, float]:

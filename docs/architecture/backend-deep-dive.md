@@ -1093,8 +1093,9 @@ a first item `a)` („… als Brennstofflagerraum auszuführen, wenn“). A tabl
 line is the header row an earlier part of the clause already shows is left out. Under the passages
 stands our own comparison of the edition's wording with the edition before
 (`read_passage/wording.py`), listing per clause what the content marks do not show: a number with
-a unit or a building class that changed („50 m² → 250 m²“), a sign that changed („"≤" → "≥"“), a
-percentage unit that changed („"10 %" → "10 ‰"“), a list item that moved under another
+a unit or a building class that changed („50 m² → 250 m²“), a sign that changed, appeared or
+went („"≤" → "≥"“, „adds "≤"“, „drops "<"“), a percentage unit that changed or went („"10 %" →
+"10 ‰"“, „drops "10 %"“), a list item that moved under another
 („d) … now stands under c) (…)“), a sentence the edition before had and this one no longer
 has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
 mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
@@ -1120,19 +1121,23 @@ read (`read_passage/moved_text.py`). A clause pairs with another number when its
 are at least 85 % those of the clause there, that clause did not keep its own number, and no
 other clause pairs with it, so a split clause pairs with neither half; a short heading of the
 same number inside a merged clause does not keep the substantive body from pairing. Signs and
-percentage units are tokens, so a changed sign or unit is named and a sentence only stands
-elsewhere word for word when they match too; only a reference such as „Punkt 4.5“ follows a
+percentage units are tokens, so a changed, added or dropped sign or unit is named and a sentence
+only stands elsewhere word for word when they match too; only a reference such as „Punkt 4.5“ follows a
 renumbering, not a value that happens to equal the old or new number, and a value, even one
 equal to a clause number, is still named. The comparison names the
 pairing („was 2.8.4 in the edition before“) and the runs of words changed against it („drops
 "nicht" after …“; three, then how many more), and says where the text of the number now stands („what 2.8.5 said in the edition before now
 stands in 2.8.6“, „… now stands, changed, in 2.4.8“). When a number holds another clause's text,
-each sentence it held is named as gone unless it still stands there or stands word for word
-elsewhere; the same is said when the number holds fresh text or the old clause has no new number
-at all, while unrelated editions with no shared clause and no pairing are left alone. A
-sentence the clause no longer has is named where it now stands only when another
-clause has the same sentence word for word and did not before („… now stands in 3.9.8“), also
-when the clause was renumbered, and as a renamed term only when one run of it changed, with the
+a sentence it held is named as gone unless it still stands there or stands word for word
+elsewhere, and a deleted or reused number names at most one gone sentence per clause so a
+heavily rewritten clause is not dumped sentence by sentence; a clause of more than two sentences
+that shares at least a fifth of its words with the new clause names none, while fresh unrelated
+text or a clause with no new number still names the removed sentence. A clause merged with its
+old heading does not name the heading carried over from the same number as added. A
+sentence the clause no longer has is named where it now stands when its words appear word for
+word in another clause, even inside a longer sentence that did not have them before („… now
+stands in 3.9.8“), also when the clause was renumbered, and as a renamed term only when one run
+of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
 Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The
 pairing is cached by the content of both whole editions, so a search over many clauses pays for
