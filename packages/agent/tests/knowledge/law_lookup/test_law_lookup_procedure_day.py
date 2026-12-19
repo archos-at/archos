@@ -322,6 +322,35 @@ _NOW = date(2026, 12, 19)
             "Bauansuchen zum Zweck der Erlangung der Baubewilligung vom 1.3.2026.",
             ProcedureDay("2026-03-01", "1.3.2026"),
         ),
+        (
+            "Antrag auf Erteilung der grundsätzlich erforderlichen Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf Erteilung der grundstücksbezogenen Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Antrag auf Erteilung der grundbuchmäßigen Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Bauansuchen nach UAbs. 4.2.10 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen insb. nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen allg. nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen bspw. nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen zzgl. nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen einschl. nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Baubewilligungsbeantragung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Beantragung der Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Beantragung einer Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Beantragung der erforderlichen Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen zu dem Zweck der Erlangung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -609,3 +638,5 @@ def test_a_pending_procedure_or_a_transitional_rule_asks_for_the_changes():
     assert not asks_pending("Welche OIB-RL 2 gilt, wenn die Baubewilligung beantragt wurde?")
     assert asks_pending("Beantragung vom 1.3.2026.")
     assert asks_pending("Die Beantragung war am 1.3.2026.")
+    assert asks_pending("Baubewilligungsbeantragung vom 1.3.2026.")
+    assert asks_pending("Beantragung der Baubewilligung vom 1.3.2026.")
