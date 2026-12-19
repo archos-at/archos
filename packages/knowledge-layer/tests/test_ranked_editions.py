@@ -69,9 +69,11 @@ def test_a_question_about_which_edition_binds_is_led_by_the_binding_data() -> No
         superseded=(),
         requery_queries=(),
         dropped_as_noise=0,
+        guidelines_left_out=frozenset(),
     )
     with door_editions(editions):
         notice = RankedSearch._notice(search, SimpleNamespace(chunks=[]), SimpleNamespace(overview=None, failed=False))
 
     assert notice.startswith("Which edition of Code 4 binds, by Land. ")
     assert "\n- Southmark: Edition May 2023, binding since 2024-02-23 by BTO\n\n" in notice
+    assert search.table_answers

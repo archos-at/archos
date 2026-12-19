@@ -21,7 +21,16 @@ from oib_retrieval.qdrant_parity.vectors import Embedder
 CACHE = Path(__file__).resolve().parents[3] / ".cache" / "binding_rule"
 
 
-def report(asked: Sequence[Question], ranked: Sequence[Ranking], changes: frozenset[str]) -> list[dict[str, Any]]:
+SHOWN = 6
+
+
+def report(
+    asked: Sequence[Question],
+    ranked: Sequence[Ranking],
+    changes: frozenset[str],
+    marks: dict[str, str] | None = None,
+    titles: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
     return [
         {
             "id": question.id,
@@ -32,9 +41,35 @@ def report(asked: Sequence[Question], ranked: Sequence[Ranking], changes: frozen
             "rank": labelled.first_rank(ranking.answer, question.answers),
             "change_rank": labelled.first_rank(ranking.answer, changes),
             "answer": ranking.answer,
+            "shown_marks": [marks.get(chunk) for chunk in ranking.answer_ids[:SHOWN]] if marks else None,
+            "other_guideline": _other_guideline(question.query, ranking.answer_ids, titles or {}),
         }
         for question, ranking in zip(asked, ranked, strict=True)
     ]
+
+
+def _families(text: str) -> frozenset[str]:
+    from agent.common.family_query import listed_guideline_numbers
+
+    return frozenset(number.split(".")[0] for number in listed_guideline_numbers(text))
+
+
+def _other_guideline(query: str, chunks: Sequence[str], titles: dict[str, str]) -> bool | None:
+    asked = _families(query)
+    if not asked or not titles:
+        return None
+    named = (_families(titles[chunk]) for chunk in chunks if chunk in titles)
+    return any(families and not families & asked for families in named)
+
+
+def _shown_share(rows: Sequence[dict[str, Any]], state: str) -> float | None:
+    shares = [row["shown_marks"].count(state) / SHOWN for row in rows if row.get("shown_marks") is not None]
+    return metrics.mean(shares) if shares else None
+
+
+def _other_share(rows: Sequence[dict[str, Any]]) -> float | None:
+    naming = [float(row["other_guideline"]) for row in rows if row.get("other_guideline") is not None]
+    return metrics.mean(naming) if naming else None
 
 
 def _change_above(row: dict[str, Any]) -> bool:
@@ -42,7 +77,7 @@ def _change_above(row: dict[str, Any]) -> bool:
     return row["kind"] != "change" and change is not None and (rank is None or change < rank)
 
 
-def summary(rows: Sequence[dict[str, Any]]) -> dict[str, float]:
+def summary(rows: Sequence[dict[str, Any]]) -> dict[str, float | None]:
     ranks = [row["rank"] for row in rows]
     return {
         "questions": len(rows),
@@ -51,13 +86,21 @@ def summary(rows: Sequence[dict[str, Any]]) -> dict[str, float]:
         "hit@6": metrics.mean([float(rank is not None and rank <= 6) for rank in ranks]),
         "mrr": metrics.mean([1.0 / rank if rank else 0.0 for rank in ranks]),
         "change_above": metrics.mean([float(_change_above(row)) for row in rows]),
+        "content@6": _shown_share(rows, "content"),
+        "unchanged@6": _shown_share(rows, "unchanged"),
+        "other_guideline": _other_share(rows),
     }
+
+
+def _share(value: float | None) -> str:
+    return "–" if value is None else f"{value:.2f}"
 
 
 def render(rows: Sequence[dict[str, Any]]) -> str:
     lines = [
-        "| questions | n | in pool | hit@3 | hit@6 | MRR | change document above |",
-        "|---|---|---|---|---|---|---|",
+        "| questions | n | in pool | hit@3 | hit@6 | MRR | change document above "
+        "| content-marked in top 6 | unmarked in top 6 | another guideline |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for kind in labelled.KINDS:
         of_kind = [row for row in rows if row["kind"] == kind]
@@ -66,7 +109,9 @@ def render(rows: Sequence[dict[str, Any]]) -> str:
         numbers = summary(of_kind)
         lines.append(
             f"| {kind} | {numbers['questions']} | {numbers['in_pool']:.2f} | {numbers['hit@3']:.2f} "
-            f"| {numbers['hit@6']:.2f} | {numbers['mrr']:.3f} | {numbers['change_above']:.2f} |"
+            f"| {numbers['hit@6']:.2f} | {numbers['mrr']:.3f} | {numbers['change_above']:.2f} "
+            f"| {_share(numbers['content@6'])} | {_share(numbers['unchanged@6'])} "
+            f"| {_share(numbers['other_guideline'])} |"
         )
     return "\n".join(lines)
 
@@ -94,7 +139,8 @@ def run(arguments: argparse.Namespace) -> list[dict[str, Any]]:
         )
         changes = frozenset(labelled.change_key(name) for name in changed)
         with corpus.known_documents(files):
-            return report(asked, search.rankings(engine, asked, arguments.on), changes)
+            ranked = search.rankings(engine, asked, arguments.on)
+            return report(asked, ranked, changes, corpus.marks_by_chunk(files), corpus.titles_by_chunk(files))
 
 
 def _spellings(query: str) -> tuple[str, str]:

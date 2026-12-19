@@ -136,3 +136,66 @@ def test_the_high_buildings_part_carries_the_word_people_use_for_them():
     uses = {use.edition_id: use for use in release.site_context("AT-9", date(2026, 12, 17)).uses}
     assert uses["edition:oib-rl-2-3-2023"].scope_terms == ("Hochhaus",)
     assert uses["edition:oib-rl-2-2023"].scope_terms == ()
+
+
+def test_the_marks_shown_and_another_guideline_are_counted_per_question():
+    rows = [
+        {
+            "kind": "change",
+            "rank": 1,
+            "pool_rank": 1,
+            "shown_marks": ["content", "content", "unchanged", None, None, None],
+        },
+        {"kind": "change", "rank": 1, "pool_rank": 1, "shown_marks": ["editorial", "content"], "other_guideline": True},
+        {"kind": "rule", "rank": 1, "pool_rank": 1, "other_guideline": False},
+        {"kind": "rule", "rank": 1, "pool_rank": 1, "other_guideline": None},
+    ]
+    numbers = runner.summary(rows[:2])
+    assert numbers["content@6"] == pytest.approx((2 / 6 + 1 / 6) / 2)
+    assert numbers["unchanged@6"] == pytest.approx((1 / 6) / 2)
+    assert numbers["other_guideline"] == 1.0
+    assert runner.summary(rows[2:])["other_guideline"] == 0.0
+    assert runner.summary(rows[2:])["content@6"] is None
+    assert "| change | 2 |" in runner.render(rows)
+
+
+def test_a_question_naming_a_guideline_counts_a_hit_of_another_one():
+    titles = {"a": "OIB-Richtlinie 2, Ausgabe Mai 2023", "b": "OIB-Richtlinie 6, Ausgabe September 2025", "c": ""}
+    assert runner._other_guideline("Was ändert sich in OIB-RL 2?", ["a", "c"], titles) is False
+    assert runner._other_guideline("Was ändert sich in OIB-RL 2?", ["a", "b"], titles) is True
+    assert runner._other_guideline("Wie breit ist ein Fluchtweg?", ["b"], titles) is None
+
+
+def test_a_run_without_marks_or_titles_counts_nothing_rather_than_zero():
+    from oib_retrieval.binding_rule.search import Ranking
+
+    question = labelled.Question("q", "change", "Was ändert sich in OIB-RL 2?", "W", frozenset({"a"}))
+    ranking = Ranking(pool=["a"], answer=["a"], answer_ids=["c1", "c2"])
+    rows = runner.report([question], [ranking], frozenset(), marks={}, titles={})
+    assert rows[0]["shown_marks"] is None
+    assert rows[0]["other_guideline"] is None
+    numbers = runner.summary(rows)
+    assert numbers["content@6"] is None
+    assert numbers["unchanged@6"] is None
+    assert numbers["other_guideline"] is None
+    assert "| – |" in runner.render(rows)
+
+
+def test_a_change_list_passage_is_read_for_the_marks_it_shows():
+    from oib_retrieval.binding_rule import corpus
+
+    def passage(text, marks):
+        return corpus.Passage("k", text, text, {"change_marks": marks})
+
+    def file(*passages):
+        return corpus.IndexedFile(corpus.BASE, "f.pdf", None, None, {}, passages)
+
+    marked = passage("3.13 Photovoltaik", [{"start": 0, "end": 4, "kind": "content"}])
+    blank = passage("3.1  Allgemein", [{"start": 3, "end": 5, "kind": "content"}])
+    editorial = passage("4.1 Wände", [{"start": 4, "end": 9, "kind": "editorial"}])
+    unmarked = corpus.Passage("k", "table", "table", {})
+    assert corpus.marks_by_chunk([file(marked, blank, editorial, unmarked)]) == {
+        marked.chunk_id: "content",
+        blank.chunk_id: "unchanged",
+        editorial.chunk_id: "editorial",
+    }
