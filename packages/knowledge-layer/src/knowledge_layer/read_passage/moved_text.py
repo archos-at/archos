@@ -12,6 +12,7 @@ from typing import Any
 
 from .cells import read_rows
 from .moved_sentences import Token
+from .moved_sentences import _display_sentence
 from .moved_sentences import _joined
 from .moved_sentences import _old_label
 from .moved_sentences import _prose_sentences
@@ -195,8 +196,8 @@ def _paired_cached(before: tuple[tuple[str, str], ...], after: tuple[tuple[str, 
 
 
 def _build_paired(before: Mapping[str, str], after: Mapping[str, str], split: Callable[[str], list[str]]) -> Pairing:
-    old = {clause: words(text) for clause, text in before.items()}
-    new = {clause: words(text) for clause, text in after.items()}
+    old = {clause: words(text, clause) for clause, text in before.items()}
+    new = {clause: words(text, clause) for clause, text in after.items()}
     sources = _renumbered(old, new)
     away = {source: clause for clause, source in sources.items()}
     changed = frozenset(
@@ -215,10 +216,17 @@ def _build_paired(before: Mapping[str, str], after: Mapping[str, str], split: Ca
     )
 
 
-def edits(old: str, new: str, away: Mapping[str, str], source: str, skip: Sequence[tuple[int, int]] = ()) -> list[Edit]:
+def edits(
+    old: str,
+    new: str,
+    away: Mapping[str, str],
+    source: str,
+    skip: Sequence[tuple[int, int]] = (),
+    new_label: str = "",
+) -> list[Edit]:
     numbers = {was: now for was, now in away.items() if was == source or "." in was}
-    was = [token for token in tokens(old, body(old)) if not _within(token, skip)]
-    now = tokens(new, body(new))
+    was = [token for token in tokens(old, body(old, source)) if not _within(token, skip)]
+    now = tokens(new, body(new, new_label))
     keys = [word for word, _start, _end in was], [word for word, _start, _end in now]
     steps = SequenceMatcher(None, *keys, autojunk=False).get_opcodes()
     return [_edit(old, new, was, now, step) for step in steps if step[0] != "equal" and not _named(keys, step, numbers)]
@@ -470,7 +478,7 @@ def _was(
     if read_rows(was) and read_rows(text):
         return listed + differences(was, text)
     moved = _moved_out(was, text, source, clause, pairing)
-    changes = edits(was, text, pairing.away, source, tuple(span for span, _item in moved))
+    changes = edits(was, text, pairing.away, source, tuple(span for span, _item in moved), clause or "")
     prefix = _carried_prefix(text, inherited)
     changes = [change for change in changes if not _carried(change, prefix)]
     more = len(changes) - _PIECES
@@ -512,7 +520,8 @@ def _moved_out(
         target = pairing.placed(sentence, clause, active)
         if target:
             seen.add(key)
-            moved.append((span, Difference(f"{quoted(sentence, _LEAD_CHARS)} now stands in {target}", ())))
+            shown = _display_sentence(sentence, active)
+            moved.append((span, Difference(f"{quoted(shown, _LEAD_CHARS)} now stands in {target}", ())))
     return moved
 
 
@@ -526,10 +535,11 @@ def _edited(change: Edit) -> Difference:
 def _left(sentence: str, clause: str, pairing: Pairing, label: str = "") -> list[Difference]:
     if pairing.holds(clause, sentence, label):
         return []
+    shown = _display_sentence(sentence, label)
     moved = pairing.placed(sentence, clause, label)
     if moved:
-        return [Difference(f"{quoted(sentence, _LEAD_CHARS)} now stands in {moved}", ())]
-    return [Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", (), sentence=sentence)]
+        return [Difference(f"{quoted(shown, _LEAD_CHARS)} now stands in {moved}", ())]
+    return [Difference(f"no longer says {quoted(shown, _LEAD_CHARS)}", (), sentence=sentence)]
 
 
 def _settled(found: Sequence[Difference], clause: str, old: str, text: str, pairing: Pairing) -> list[Difference]:
@@ -544,7 +554,8 @@ def _settled(found: Sequence[Difference], clause: str, old: str, text: str, pair
             else None
         )
         if moved:
-            item = Difference(f"{quoted(item.sentence, _LEAD_CHARS)} now stands in {moved}", ())
+            shown = _display_sentence(item.sentence, old_label)
+            item = Difference(f"{quoted(shown, _LEAD_CHARS)} now stands in {moved}", ())
         settled.append(_reworded(changed) if changed else item)
     return settled
 

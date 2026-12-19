@@ -6,7 +6,6 @@ from collections.abc import Sequence
 
 from knowledge_layer.chunk_positions import BREADCRUMB_SEP
 
-from .wording import _SENTENCE
 from .wording import _sentences
 
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)*\s*[%‰]|[<>≤≥]|\d+(?:[.,]\d+)*|\w+")
@@ -37,19 +36,42 @@ _MEASURE_WORDS = frozenset(
         "liter",
         "stück",
         "stueck",
+        "m",
+        "cm",
+        "mm",
+        "km",
+        "kg",
+        "g",
+        "l",
+        "t",
+        "h",
+        "min",
+        "s",
+        "m²",
+        "m³",
+        "kwh",
+        "kw",
+        "kwp",
+        "db",
+        "lx",
     }
 )
+_CELL_CUT = re.compile(r";|\.(?![0-9])")
 
 Token = tuple[str, int, int]
 
 
-def body(text: str) -> int:
+def body(text: str, label: str = "") -> int:
     head, separator, _rest = text.partition("\n\n")
     heading = separator and BREADCRUMB_SEP in head and head.count("\n") < _HEADING_LINES
     start = len(head) + len(separator) if heading else 0
     line = _LABEL_LINE.match(text, start) if heading else None
-    number = _LEADING_NUMBER.match(text, line.end() if line else start)
-    return number.end() if number else line.end() if line else start
+    start = line.end() if line else start
+    if label:
+        found = _label_match(text, start, label)
+        return found if found is not None else start
+    number = _LEADING_NUMBER.match(text, start)
+    return number.end() if number else start
 
 
 def tokens(text: str, start: int = 0) -> list[Token]:
@@ -58,8 +80,8 @@ def tokens(text: str, start: int = 0) -> list[Token]:
     ]
 
 
-def words(text: str) -> list[str]:
-    return [word for word, _start, _end in tokens(text, body(text))]
+def words(text: str, label: str = "") -> list[str]:
+    return [word for word, _start, _end in tokens(text, body(text, label))]
 
 
 def _joined(found: Sequence[str]) -> str:
@@ -78,8 +100,13 @@ def _base_start(sentence: str) -> int:
 
 
 def _label_match(sentence: str, start: int, label: str) -> int | None:
-    found = re.match(rf"\s*{re.escape(label)}(?![\w,.])\s+([A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)", sentence[start:])
-    if not found or found.group(1).casefold() in _MEASURE_WORDS:
+    found = re.match(
+        rf"\s*{re.escape(label)}(?![\w,.])\s+([0-9„“\"'(\[]|[A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)", sentence[start:]
+    )
+    if not found:
+        return None
+    token = found.group(1)
+    if token[0].isalpha() and token.casefold() in _MEASURE_WORDS:
         return None
     return start + found.start(1)
 
@@ -120,6 +147,19 @@ def _old_label(old: str, sentence: str, label: str) -> str:
 
 def _sentence_words(sentence: str, label: str = "") -> list[str]:
     return [word for word, _start, _end in tokens(sentence, _sentence_start(sentence, label))]
+
+
+def _display_sentence(sentence: str, label: str = "") -> str:
+    if not label:
+        return sentence
+    start = _base_start(sentence)
+    found = _label_match(sentence, start, label)
+    if found is None:
+        return sentence
+    rest = sentence[found:]
+    if re.match(rf"\s*{re.escape(label)}(?![\w,.])", rest):
+        return rest
+    return sentence
 
 
 def _prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
@@ -172,10 +212,10 @@ def _cell_units(cell: str) -> list[str]:
 def _cell_pieces(cell: str) -> list[str]:
     pieces = []
     at = 0
-    for cut in [*_SENTENCE.finditer(cell), None]:
-        end = cut.start() if cut else len(cell)
+    for cut in [*_CELL_CUT.finditer(cell), None]:
+        end = cut.end() if cut else len(cell)
         piece = cell[at:end].strip()
         if piece:
             pieces.append(piece)
-        at = cut.end() if cut else end
+        at = end
     return pieces

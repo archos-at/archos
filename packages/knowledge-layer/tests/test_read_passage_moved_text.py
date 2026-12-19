@@ -813,3 +813,61 @@ def test_short_real_sign_lines_with_a_single_letter_unit_are_named():
     ):
         found = compared(_edition("old", {"4.2": old_sign}), _edition("new", {"4.2": new_sign}))
         assert any('"<" → "≤"' in line for line in found.get("4.2", []))
+
+
+def test_quantities_with_abbreviated_units_are_not_clause_labels():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    for unit in ("m", "cm", "kg", "l", "m²"):
+        old = f"8 {unit} Fluchtweg müssen überall vorhanden sein."
+        found = compared(
+            _edition("old", {"8": old}, label=False),
+            _edition("new", {"8": A, "9": f"9 {unit} Fluchtweg müssen überall vorhanden sein."}, label=False),
+        )
+        assert not [line for line in _others(found) if f'"8 {unit} Fluchtweg' in line and "now stands in 9" in line]
+
+
+def test_a_prefixed_label_before_digit_quote_or_paren_is_stripped_once():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    for label, text, shown in (
+        (
+            "4.2",
+            "4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden.",
+            '"4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden"',
+        ),
+        ("8", "8 Personen müssen einen Ausgang erreichen.", '"8 Personen müssen einen Ausgang erreichen"'),
+        (
+            "4.2",
+            "(1) Türen müssen jederzeit leicht geöffnet werden können.",
+            '"4.2 (1) Türen müssen jederzeit leicht geöffnet werden können"',
+        ),
+        (
+            "4.2",
+            "„Türen müssen jederzeit leicht geöffnet werden können.“",
+            '"4.2 „Türen müssen jederzeit leicht geöffnet werden können.“"',
+        ),
+    ):
+        target = "9" if label == "8" else "4.3"
+        new = (
+            _edition("new", {"8": A, "9": f"{H} {text}"})
+            if label == "8"
+            else _edition("new", {"4.2": A, "4.3": f"{H} {text}"})
+        )
+        old = compared(_edition("old", {label: text}), new)
+        assert any(f"{shown} now stands in {target}" in line for line in _others(old))
+
+
+def test_table_cell_punctuation_splits_without_following_space():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    for cell in (
+        "Türen müssen jederzeit;leicht geöffnet werden können.",
+        "Türen müssen jederzeit.Leicht geöffnet werden können.",
+    ):
+        table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {cell} |"
+        found = compared(
+            _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+            _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+        )
+        assert not [line for line in _others(found) if "now stands in 4.5" in line]
