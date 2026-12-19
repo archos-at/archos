@@ -116,7 +116,9 @@ def _before_noun(words: Sequence[str], index: int, forms: dict[str, str], place:
     while following < len(words) and (words[following] in joiners or words[following] in forms):
         following += 1
     word = words[following] if following < len(words) else ""
-    return any(word == noun or (len(noun) > _SHORT_NOUN and word.startswith(noun)) for noun in nouns)
+    return any(
+        word == noun or (len(noun) > _SHORT_NOUN and (word.startswith(noun) or word.endswith(noun))) for noun in nouns
+    )
 
 
 def _known_words(place: PlaceWords) -> set[str]:
@@ -181,22 +183,23 @@ def _found(text: _Text, territory: Territory, place: PlaceWords) -> list[Mention
     return found
 
 
-def _after_modifiers(words: Sequence[str], index: int, place: PlaceWords) -> int:
-    articles = {folded(word) for word in (*place.article_words, *place.comparing_modifiers)}
-    placing = _phrases(place.placing_words)
-    at, changed = index, True
-    while at > 0 and changed:
-        changed = False
-        while at > 0 and words[at - 1] in articles:
-            at, changed = at - 1, True
-        if phrase := _ends_before(words, at, placing):
-            at, changed = at - len(phrase), True
-    return at
-
-
 def _compared_here(text: _Text, index: int, place: PlaceWords) -> bool:
     comparing = _phrases(place.comparing_words)
-    return _ends_before(text.words, _after_modifiers(text.words, index, place), comparing) is not None
+    placing = _phrases(place.placing_words)
+    modifiers = {folded(word) for word in (*place.article_words, *place.comparing_modifiers)}
+    at = index
+    while True:
+        if _ends_before(text.words, at, comparing) is not None:
+            return True
+        if at <= 0:
+            return False
+        if text.words[at - 1] in modifiers:
+            at -= 1
+            continue
+        if phrase := _ends_before(text.words, at, placing):
+            at -= len(phrase)
+            continue
+        return False
 
 
 def _list_period(gap: str, at: int, joining: set[str]) -> bool:

@@ -596,5 +596,64 @@
     ],
     "asked": [],
     "place": null
+  },
+  {
+    "text": "Was gilt in Kärnten im Vergleich zu Wien?",
+    "named": [
+      "Kärnten",
+      "Wien"
+    ],
+    "asked": [
+      "Kärnten"
+    ],
+    "place": "Kärnten"
+  },
+  {
+    "text": "Fluchtweglänge im Gegensatz zu Wien?",
+    "named": [
+      "Wien"
+    ],
+    "asked": [],
+    "place": null
+  },
+  {
+    "text": "Kärntner Landesbauordnung § 5",
+    "named": [
+      "Kärnten"
+    ],
+    "asked": [
+      "Kärnten"
+    ],
+    "place": "Kärnten"
+  },
+  {
+    "text": "Wiener Baurecht",
+    "named": [
+      "Wien"
+    ],
+    "asked": [
+      "Wien"
+    ],
+    "place": "Wien"
+  },
+  {
+    "text": "Wiener Garagenverordnung",
+    "named": [
+      "Wien"
+    ],
+    "asked": [
+      "Wien"
+    ],
+    "place": "Wien"
+  },
+  {
+    "text": "Salzburger Landesbaugesetz",
+    "named": [
+      "Salzburg"
+    ],
+    "asked": [
+      "Salzburg"
+    ],
+    "place": "Salzburg"
   }
 ]

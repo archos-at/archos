@@ -43,7 +43,11 @@
     "lgbl",
     "raumordnung",
     "garagengesetz",
-    "magistrat"
+    "magistrat",
+    "landesbauordnung",
+    "baurecht",
+    "garagenverordnung",
+    "landesbaugesetz"
   ],
   "adjective_joiners": [
     "und",
@@ -82,7 +86,9 @@
     "als",
     "wie",
     "statt",
-    "anders"
+    "anders",
+    "im vergleich zu",
+    "im gegensatz zu"
   ],
   "comparing_modifiers": [
     "stadt",

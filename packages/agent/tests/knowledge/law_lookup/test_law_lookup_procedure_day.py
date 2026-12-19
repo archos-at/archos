@@ -420,6 +420,57 @@ _NOW = date(2026, 12, 19)
         ("Application filed on May 15 2026.", ProcedureDay("2026-05-15", "May 15 2026")),
         ("Application filed on June 3 2024.", ProcedureDay("2024-06-03", "June 3 2024")),
         ("Application filed on April 15 2026.", ProcedureDay("2026-04-15", "April 15 2026")),
+        ("Application filed on Sep 15, 2026.", ProcedureDay("2026-09-15", "Sep 15, 2026")),
+        ("Application filed on Jan 15, 2026.", ProcedureDay("2026-01-15", "Jan 15, 2026")),
+        ("Application filed on Jun 3, 2024.", ProcedureDay("2024-06-03", "Jun 3, 2024")),
+        ("Application filed on Sep 5, 2026.", ProcedureDay("2026-09-05", "Sep 5, 2026")),
+        (
+            "The OIB guideline applies since 1.3.2026 to applications filed on 15.9.2025.",
+            ProcedureDay("2025-09-15", "15.9.2025"),
+        ),
+        (
+            "Bauansuchen eingereicht im Febr. 2026.",
+            ProcedureDay("2026-02-01", "Febr. 2026", "2026-02-28"),
+        ),
+        ("Bauansuchen eingereicht am 15. Febr. 2026.", ProcedureDay("2026-02-15", "15. Febr. 2026")),
+        (
+            "Die Einreichung erfolgte bzgl. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte betr. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte lt. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte gem. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte z.B. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte u.a. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Die Einreichung erfolgte etc. der Bauordnung am 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        ("Application filed on 15 May, 2026.", ProcedureDay("2026-05-15", "15 May, 2026")),
+        ("Application filed on 15th May 2026.", ProcedureDay("2026-05-15", "15th May 2026")),
+        (
+            "Application filed on the 15th of May 2026.",
+            ProcedureDay("2026-05-15", "15th of May 2026"),
+        ),
+        ("Application filed on 15/05/2026.", ProcedureDay("2026-05-15", "15/05/2026")),
+        ("Application filed on 05/15/2026.", ProcedureDay("2026-05-15", "05/15/2026")),
+        ("Application filed on 15-05-2026.", ProcedureDay("2026-05-15", "15-05-2026")),
+        ("Bauansuchen am 15/05/2026 eingereicht.", ProcedureDay("2026-05-15", "15/05/2026")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -722,6 +773,19 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
         (
             "Das Bauansuchen betrifft OIB-RL 2. 1.3.2026 beginnt die Frist.",
             (Unread("1.3.2026", NO_PROCEDURE),),
+        ),
+        ("Application filed on Sep 15.", (Unread("Sep 15", NO_YEAR),)),
+        (
+            "The guideline applies since 2026-03-01 to applications filed before that.",
+            (Unread("2026-03-01", TOOK_EFFECT),),
+        ),
+        (
+            "The OIB guideline applies since 1.3.2026 to applications filed on 15.9.2025.",
+            (Unread("1.3.2026", TOOK_EFFECT),),
+        ),
+        (
+            "Unser Bauansuchen ist seit 1.3.2026 anhängig und die OIB-RL 2 gilt seit 1.10.2025.",
+            (Unread("1.10.2025", TOOK_EFFECT),),
         ),
     ],
 )

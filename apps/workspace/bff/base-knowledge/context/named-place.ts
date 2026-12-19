@@ -102,7 +102,7 @@ function beforeNoun(words: readonly string[], index: number, forms: ReadonlyMap<
   let following = index + 1
   while (following < words.length && (joiners.has(words[following]!) || forms.has(words[following]!))) following += 1
   const word = words[following] ?? ''
-  return nouns.some((noun) => word === noun || (noun.length > SHORT_NOUN && word.startsWith(noun)))
+  return nouns.some((noun) => word === noun || (noun.length > SHORT_NOUN && (word.startsWith(noun) || word.endsWith(noun))))
 }
 
 function knownWords(): Set<string> {
@@ -161,28 +161,25 @@ function found(read: Read, territory: Territory): Mention[] {
   return mentions
 }
 
-function afterModifiers(read: Read, index: number): number {
-  const articles = new Set<string>([...PLACE_WORDS.article_words, ...PLACE_WORDS.comparing_modifiers].map(folded))
+function comparedHere(read: Read, index: number): boolean {
+  const comparing = phrases(PLACE_WORDS.comparing_words)
   const placing = phrases(PLACE_WORDS.placing_words)
+  const modifiers = new Set<string>([...PLACE_WORDS.article_words, ...PLACE_WORDS.comparing_modifiers].map(folded))
   let at = index
-  let changed = true
-  while (at > 0 && changed) {
-    changed = false
-    while (at > 0 && articles.has(read.words[at - 1]!)) {
+  while (true) {
+    if (endsBefore(read.words, at, comparing) !== undefined) return true
+    if (at <= 0) return false
+    if (modifiers.has(read.words[at - 1]!)) {
       at -= 1
-      changed = true
+      continue
     }
     const phrase = endsBefore(read.words, at, placing)
     if (phrase) {
       at -= phrase.length
-      changed = true
+      continue
     }
+    return false
   }
-  return at
-}
-
-function comparedHere(read: Read, index: number): boolean {
-  return endsBefore(read.words, afterModifiers(read, index), phrases(PLACE_WORDS.comparing_words)) !== undefined
 }
 
 function listPeriod(gap: string, at: number, joining: ReadonlySet<string>): boolean {

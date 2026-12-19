@@ -1905,7 +1905,7 @@ when a `deviates_from` record holds one, and each deviating provision that is a 
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
 With `as_of` the same answer is read for that day. Without it, a question about a procedure (filed, eingereicht,
 anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2025", "3.3.2025", "15.01.25", "Mitte
-2024", "Herbst 2024", "Herbst 24", "Mai 23", "May 15, 2026", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
+2024", "Herbst 2024", "Herbst 24", "Mai 23", "May 15, 2026", "Sep 15, 2026", "15/05/2026", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
 (`law_lookup/procedure_day.py`). The day is the one nearest a procedure word in the same clause ("Bauansuchen vom …",
 "am … eingereicht", "seit … anhängig", "anhängig seit …", "seit … anhängig", "Antrag auf Baubewilligung", "Baubewilligungsantrag"); a
 date nearer another event ("Bescheid vom …", "Kundmachung am …") is that event's; "vor dem X" is the day before X; "bis",

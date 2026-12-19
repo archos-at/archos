@@ -9,58 +9,14 @@ from datetime import date
 from datetime import timedelta
 
 from agent.knowledge.law_lookup.as_of import today
+from agent.knowledge.law_lookup.procedure_dates import _DAYS
+from agent.knowledge.law_lookup.procedure_dates import _MONTH
+from agent.knowledge.law_lookup.procedure_dates import _MONTHS_AS_TEXT
+from agent.knowledge.law_lookup.procedure_dates import _NO_YEAR
+from agent.knowledge.law_lookup.procedure_dates import _english_month_day_number
+from agent.knowledge.law_lookup.procedure_dates import _span
 
 _WORD = re.compile(r"[^\W_]+")
-_MONTH_STEMS = {
-    "jän": 1,
-    "jae": 1,
-    "jan": 1,
-    "feb": 2,
-    "mär": 3,
-    "mae": 3,
-    "mrz": 3,
-    "mar": 3,
-    "apr": 4,
-    "mai": 5,
-    "may": 5,
-    "jun": 6,
-    "jul": 7,
-    "aug": 8,
-    "sep": 9,
-    "okt": 10,
-    "oct": 10,
-    "nov": 11,
-    "dez": 12,
-    "dec": 12,
-}
-_MONTH = (
-    r"(?:jänner|jaenner|januar|january|feber|februar|february|märz|maerz|march|april|mai|may|juni|june|juli|july"
-    r"|august|september|oktober|october|november|dezember|december"
-    r"|jän|jan|feb|mär|mrz|mar|apr|jun|jul|aug|sept|sep|okt|oct|nov|dez|dec)(?![a-zäöü])\.?"
-)
-_PART = r"(?:mitte|anfang|ende|mid|early|late|middle of|beginning of|end of)"
-_SEASON = r"(?:frühjahr|frühling|fruehjahr|fruehling|sommer|herbst|winter|spring|summer|autumn)"
-_ENGLISH_MONTH = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
-_ENGLISH_ONLY_MONTHS = frozenset(("january", "february", "march", "may", "june", "july", "october", "december"))
-_DAYS = re.compile(
-    rf"(?<![\d./])(?:(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})"
-    rf"|(?P<d>\d{{1,2}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<y>\d{{4}}|\d{{2}})"
-    rf"|(?P<emonth>{_ENGLISH_MONTH})\s+(?P<eday>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<ey>\d{{4}}|\d{{2}})"
-    rf"|(?:(?P<nd>\d{{1,2}})\.?\s*|(?P<mpart>{_PART})\s+)?(?P<month>{_MONTH})\s*(?P<ny>\d{{4}}|\d{{2}})"
-    rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}}|\d{{2}})"
-    rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})(?:/(?:\d{{2}}|\d{{4}}))?"
-    rf"|\b(?:jahr|jahre)\s+(?P<jy>\d{{2}})"
-    rf"|(?P<mm>\d{{1,2}})/(?P<my>\d{{4}}|\d{{2}})"
-    rf"|(?P<year>(?:19|20)\d{{2}}))(?![\d/])"
-)
-_DAY_MONTH = r"(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])"
-_NO_YEAR = re.compile(
-    rf"(?<![\w./])(?:(?P<numeric>{_DAY_MONTH}\.?)|"
-    rf"(?P<named>(?:0?[1-9]|[12]\d|3[01])\.?\s*{_MONTH})|"
-    rf"(?P<english>{_ENGLISH_MONTH}\s+(?:0?[1-9]|[12]\d|3[01]))|"
-    rf"(?:im|vom|seit|ab|bis|anfang|mitte|ende|since|until)\s+{_MONTH})"
-    r"(?=(?:st|nd|rd|th)?(?![a-zäöü]))(?!\d)(?!\.(?=[\d.]))(?!\s*\d)"
-)
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")
 _PRE_WORDS = frozenset(
     (
@@ -133,7 +89,6 @@ _TIME_HEAD = re.compile(
     r"^\s*(?:bis|[-–—])\s*(?:(?:ca\.?|zirka\.?|circa|etwa|rund|ungefähr|ungefaehr)\s*)*"
     r"(?P<hour>\d{1,2})(?P<clock>[:.](?P<minute>\d{2}))?\s*(?P<uhr>uhr\b)?"
 )
-_MONTHS_AS_TEXT = frozenset(f"{month:02d}" for month in range(1, 13))
 _UNIT_AFTER = re.compile(
     r"^\s*(?:"
     r"%|‰|°|"
@@ -151,8 +106,6 @@ _REFERENCE_BEFORE = re.compile(
     r"|§+(?:\s*§+)*"
     r")(?:\s+von)?[\s,:-]*$"
 )
-_SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
-_SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
 _YEAR_BEFORE = re.compile(r"\b(?:aus|vom|von|am|im|in|jahre?|from|of|on|year|seit|since|ab|bis|until|by)\s*$")
 _APPLICATION_NOUN = r"(?:\w*(?<!be)antr(?:a|ä)g\w*|\w*beantr(?:a|ä)g(?:ung|ens)\w*)"
 _FILING = re.compile(
@@ -196,7 +149,10 @@ _PENDING_VERB = re.compile(
     rf"(?:beantragt|gestellt)\w*(?=\s+{_PROCEDURE_NOUN}\b)|anh(?:ä|ae)ngig\w*|"
     r"filed|submitted|lodged|pending)\b"
 )
-_SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
+_SCOPE = re.compile(
+    r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter|to|for|under|in|on|at|of|with|"
+    r"regarding|concerning|from|by)\b"
+)
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
 _OBJECT_STEM = r"(?:erlang|erteil|erheb|erwirk|beantrag|ausstell|einhol|genehmig|erwerb|erhalt)"
 _OBJECT_ACTION = rf"{_OBJECT_STEM}(?:ung(?:s|en)?|ens|s|en)?"
@@ -228,18 +184,15 @@ _ABBREV_GUARD = (
     r"(?<!abgb)(?<!stgb)(?<!stpo)(?<!asvg)(?<!estg)(?<!ustg)(?<!eheg)"
     r"(?<!urhg)(?<!vwgh)(?<!eugh)(?<!vfgg)(?<!vwgg)(?<!egvg)(?<!aktg)(?<!gewo)(?<!gmbhg)"
     r"(?<!kschg)(?<!finstg)(?<!bl)(?<!sept)(?<!vfslg)(?<!idgf)(?<!aufl)(?<!hrsg)"
-    r"(?<!abs)(?<!pkt)(?<!nr)(?<!lit)(?<!art)(?<![a-zäöüß]z)(?<!ca)(?<!max)(?<!min)"
-    r"(?<!tel)(?<!str)(?<!rd)(?<!hr)(?<!dr)(?<!prof)(?<!jän)(?<!jan)(?<!feb)(?<!mär)(?<!mrz)"
+    r"(?<!abs)(?<!pkt)(?<!nr)(?<!lit)(?<!art)(?<![^a-zäöüß]z)(?<!ca)(?<!max)(?<!min)"
+    r"(?<!tel)(?<!str)(?<!rd)(?<!hr)(?<!dr)(?<!prof)(?<!jän)(?<!jan)(?<!febr)(?<!feb)(?<!mär)(?<!mrz)"
     r"(?<!mar)(?<!apr)(?<!jun)(?<!jul)(?<!aug)(?<!sep)(?<!okt)(?<!oct)(?<!nov)(?<!dez)(?<!dec)"
+    r"(?<!bzgl)(?<!betr)(?<!gem)(?<![^a-zäöüß]lt)(?<!etc)(?<!z\.b)(?<!u\.a)(?<!d\.h)(?<!o\.ä)"
 )
 _CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß])\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!{_MONTH})\S)")
-_SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß])\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!{_MONTH})\S)")
+_SEGMENT_END = re.compile(rf"[,;?!]|\bund\b|{_ABBREV_GUARD}(?<=[a-zäöüß])\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!{_MONTH})\S)")
 _BREAK = re.compile(r"[,:()]")
 _DETACHED = 1000
-_YEAR_PARTS = {"anfang": (1, 3), "early": (1, 3), "beginning of": (1, 3), "mitte": (4, 9), "mid": (4, 9)}
-_YEAR_PARTS |= {"middle of": (4, 9), "ende": (10, 12), "late": (10, 12), "end of": (10, 12)}
-_MONTH_PARTS = {"anfang": (1, 10), "early": (1, 10), "beginning of": (1, 10), "mitte": (11, 20), "mid": (11, 20)}
-_MONTH_PARTS |= {"middle of": (11, 20), "ende": (21, 31), "late": (21, 31), "end of": (21, 31)}
 
 AN_EDITION = "an edition"
 NOT_A_DAY = "not a valid date"
@@ -277,60 +230,6 @@ class _Candidate:
     first: date
     last: date
     shift: str = ""
-
-
-def _month_end(year: int, month: int) -> date:
-    return date(year + month // 12, month % 12 + 1, 1) - timedelta(days=1)
-
-
-def _year(text: str, now: date) -> int:
-    if len(text) != 2:
-        return int(text)
-    year = 2000 + int(text)
-    return year if year <= now.year else year - 100
-
-
-def _month_span(match: re.Match[str], now: date) -> tuple[date, date] | None:
-    year, month = _year(match["ny"], now), _MONTH_STEMS[match["month"][:3]]
-    if match["nd"]:
-        day = date(year, month, int(match["nd"]))
-        return day, day
-    end = _month_end(year, month)
-    first, last = _MONTH_PARTS.get(match["mpart"] or "", (1, end.day))
-    return date(year, month, first), date(year, month, min(last, end.day))
-
-
-def _whole_month(year: int, month: int) -> tuple[date, date]:
-    if not 1 <= month <= 12:
-        raise ValueError("month out of range")
-    return date(year, month, 1), _month_end(year, month)
-
-
-def _span(match: re.Match[str], now: date) -> tuple[date, date] | None:
-    if match["iso"]:
-        day = date.fromisoformat(match["iso"])
-        return day, day
-    if match["y"]:
-        day = date(_year(match["y"], now), int(match["m"]), int(match["d"]))
-        return day, day
-    if match["emonth"]:
-        day = date(_year(match["ey"], now), _MONTH_STEMS[match["emonth"][:3]], int(match["eday"]))
-        return day, day
-    if match["month"]:
-        return _month_span(match, now)
-    if match["season"]:
-        year, (first, last) = _year(match["sy"], now), _SEASONS[match["season"][:4]]
-        return date(year, first, 1), _month_end(year, last)
-    if match["mm"]:
-        return _whole_month(_year(match["my"], now), int(match["mm"]))
-    if match["jy"]:
-        year = _year(match["jy"], now)
-        return date(year, 1, 1), date(year, 12, 31)
-    if match["year"]:
-        return date(int(match["year"]), 1, 1), date(int(match["year"]), 12, 31)
-    first, last = _YEAR_PARTS[match["part"]]
-    year = _year(match["py"], now)
-    return date(year, first, 1), _month_end(year, last)
 
 
 def _shifted(text: str, match: re.Match[str], first: date, last: date) -> _Candidate:
@@ -411,12 +310,7 @@ def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
     edition_end = -1
     for match in _DAYS.finditer(text):
         before, words = text[: match.start()], said[match.start() : match.end()]
-        if (
-            match["month"] in _ENGLISH_ONLY_MONTHS
-            and match["ny"] is not None
-            and len(match["ny"]) == 2
-            and 1 <= int(match["ny"]) <= 31
-        ):
+        if _english_month_day_number(match, text):
             continue
         if _dotted_reference(text, match):
             continue
