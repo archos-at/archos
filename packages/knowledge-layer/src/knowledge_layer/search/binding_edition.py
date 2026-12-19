@@ -11,6 +11,8 @@ CLAUSE_FIELD = "clause_id"
 RULES_OF_NOTES = 8
 SIBLINGS_FOR_OPENING = 2
 SUB_CLAUSE = re.compile(r"\d+(?:\.\d+)+")
+NAMED_CLAUSE = re.compile(r"(?<![\d.,])\d{1,2}(?:\.\d{1,2})+(?![\d.,]*\d)")
+CLAUSES_WITH_PARTS = 24
 
 
 def _context_uses() -> tuple:
@@ -133,6 +135,13 @@ class _Site:
         parent, _, number = clause.rpartition(".")
         return (edition, f"{parent}.1") if number != "1" else None
 
+    def whole_place(self, chunk) -> tuple[str, str] | None:
+        edition, clause = _place(chunk)
+        use = self.by_edition.get(edition)
+        if use is None or use.role != "binding" or not clause or not SUB_CLAUSE.fullmatch(clause):
+            return None
+        return edition, clause
+
 
 def site_editions(query: str = "") -> list[str]:
     site = _Site(query)
@@ -188,8 +197,50 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     site = _Site(query)
     head = ranked[:reach]
     held = {_place(chunk)[0] for chunk in head}
-    later = [chunk for chunk in ranked[reach:] if _place(chunk)[0] not in held and site.out_of_place(_place(chunk)[0])]
-    return head + _best_of_each_part(later, site)
+    wanted = {place for chunk in head for place in (site.whole_place(chunk), site.rule_of(chunk)) if place}
+    kept = [chunk for chunk in ranked[reach:] if _place(chunk) in wanted and not is_table(chunk)]
+    later = [
+        chunk
+        for chunk in ranked[reach:]
+        if _place(chunk) not in wanted and _place(chunk)[0] not in held and site.out_of_place(_place(chunk)[0])
+    ]
+    return head + kept + _best_of_each_part(later, site)
+
+
+def kept_together(capped: list, ordered: list, query: str) -> list:
+    site = _Site(query)
+    left = [chunk for chunk in ordered if all(chunk is not each for each in capped)]
+    together: list = []
+    pulled: set[int] = set()
+    for chunk in capped:
+        rule = site.rule_of(chunk)
+        rule, whole = rule if rule and not site.out_of_place(rule[0]) else None, site.whole_place(chunk)
+        joined = [o for o in left if _place(o) in (rule, whole) and not is_table(o) and id(o) not in pulled]
+        pulled |= {id(each) for each in (chunk, *joined)} if joined else set()
+        together += [*(o for o in joined if _place(o) == rule), chunk, *(o for o in joined if _place(o) != rule)]
+    return _within(_parts_together(together, site), pulled, len(capped))
+
+
+def _within(chunks: list, pulled: set[int], size: int) -> list:
+    spare = [id(chunk) for chunk in reversed(chunks) if id(chunk) not in pulled][: max(0, len(chunks) - size)]
+    return [chunk for chunk in chunks if id(chunk) not in spare][:size]
+
+
+def held_clauses(chunks: list, query: str) -> dict[str, list[str]]:
+    site = _Site(query)
+    places = [
+        place for place in dict.fromkeys(map(site.whole_place, chunks)) if place and not site.out_of_place(place[0])
+    ]
+    held: dict[str, list[str]] = {}
+    for edition, clause in places[:CLAUSES_WITH_PARTS]:
+        held.setdefault(edition, []).append(clause)
+    return held
+
+
+def named_clauses(query: str) -> frozenset[str]:
+    from agent.common.family_query import listed_guideline_numbers
+
+    return frozenset(NAMED_CLAUSE.findall(query or "")) - listed_guideline_numbers(query or "")
 
 
 def rules_missing(chunks: list, query: str) -> dict[str, list[str]]:
@@ -238,7 +289,27 @@ def _place(chunk) -> tuple[str | None, str | None]:
 
 def _leads_first(chunks: list, site: _Site) -> list:
     rules_first = _lifted(chunks, site.rule_of, ahead=True)
-    return _lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False)
+    return _parts_together(_lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False), site)
+
+
+def _parts_together(chunks: list, site: _Site) -> list:
+    parts: dict[object, list] = {}
+    for chunk in chunks:
+        place = site.whole_place(chunk)
+        parts.setdefault(place if place and (place not in parts or not is_table(chunk)) else id(chunk), []).append(
+            chunk
+        )
+    return [part for group in parts.values() for part in (sorted(group, key=_reading_order) if group[1:] else group)]
+
+
+def is_table(chunk) -> bool:
+    return (chunk.metadata or {}).get("content_type") == "table"
+
+
+def _reading_order(chunk) -> tuple:
+    from agent.knowledge.base import document_position
+
+    return document_position(chunk.metadata, chunk.chunk_id)
 
 
 def _lifted(chunks: list, lead, *, ahead: bool) -> list:
@@ -269,9 +340,19 @@ def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     kept = _best_of_each_part(behind, site)
     slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)
     rest = [chunk for chunk in behind if all(chunk is not each for each in kept)]
-    return _named_first(ahead[:slot] + kept + ahead[slot:] + rest, frozenset(named_editions(query)))
+    ordered = _named_first(ahead[:slot] + kept + ahead[slot:] + rest, frozenset(named_editions(query)))
+    return _named_clauses_first(ordered, site, named_clauses(query))
 
 
 def _named_first(chunks: list, named: frozenset[str]) -> list:
     first = [chunk for chunk in chunks if _place(chunk)[0] in named]
     return first + [chunk for chunk in chunks if _place(chunk)[0] not in named]
+
+
+def _named_clauses_first(chunks: list, site: _Site, named: frozenset[str]) -> list:
+    first = [
+        chunk
+        for chunk in chunks
+        if (place := site.whole_place(chunk)) and place[1] in named and not site.out_of_place(place[0])
+    ]
+    return first + [chunk for chunk in chunks if all(chunk is not each for each in first)]

@@ -14,6 +14,7 @@ from knowledge_layer.search import superseded as revisions
 from .base_channels import BaseChannels
 from .binding_edition import binding_editions_first
 from .binding_edition import each_part_kept
+from .binding_edition import kept_together
 from .chunk_noise import drawings_after_text
 from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
@@ -390,7 +391,9 @@ class RankedSearch:
             capped = [group.best for group in groups]
             groups_trailer = render_document_groups(groups, sum(group.passages for group in every_group))
         else:
-            capped = fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document)
+            capped = kept_together(
+                fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document), ordered, self.query
+            )
         self.dropped_by_cap = max(0, pre_cap_count - len(capped))
         return merged.model_copy(update={"chunks": capped}), groups_trailer
 

@@ -4,6 +4,8 @@ import asyncio
 import logging
 
 from .binding_edition import CLAUSE_FIELD
+from .binding_edition import held_clauses
+from .binding_edition import is_table
 from .binding_edition import rules_missing
 
 logger = logging.getLogger(__name__)
@@ -34,12 +36,15 @@ def _filters(search) -> dict | None:
 async def rules_of_notes(retriever, collection: str, filters: dict | None, chunks: list, query: str) -> list:
     fetch = getattr(retriever, "fetch", None)
     missing = rules_missing(chunks, query)
-    if fetch is None or not missing:
+    wanted = {edition: [*held, *missing.get(edition, [])] for edition, held in held_clauses(chunks, query).items()}
+    wanted = {**missing, **wanted}
+    if fetch is None or not wanted:
         return []
     found = await asyncio.gather(
-        *(_rule_passages(fetch, collection, filters, edition, clauses) for edition, clauses in missing.items())
+        *(_rule_passages(fetch, collection, filters, edition, clauses) for edition, clauses in wanted.items())
     )
-    return [chunk for passages in found for chunk in passages]
+    held = {chunk.chunk_id for chunk in chunks}
+    return [chunk for passages in found for chunk in passages if chunk.chunk_id not in held]
 
 
 async def _rule_passages(fetch, collection: str, filters: dict | None, edition: str, clauses: list[str]) -> list:
@@ -57,7 +62,11 @@ async def _rule_passages(fetch, collection: str, filters: dict | None, edition: 
     except Exception:  # noqa: BLE001 - the ranked passages are still the answer
         logger.warning("The rules %s of edition %s were not fetched", clauses, edition, exc_info=True)
         return []
-    first: dict[str, object] = {}
-    for chunk in passages or ():
-        first.setdefault(str((chunk.metadata or {}).get(CLAUSE_FIELD)), chunk)
-    return list(first.values())
+    texts = [chunk for chunk in passages or () if not is_table(chunk)]
+    written = {_clause(chunk) for chunk in texts}
+    tables = {_clause(chunk): chunk for chunk in reversed(passages or ()) if _clause(chunk) not in written}
+    return [*texts, *tables.values()]
+
+
+def _clause(chunk) -> str:
+    return str((chunk.metadata or {}).get(CLAUSE_FIELD))

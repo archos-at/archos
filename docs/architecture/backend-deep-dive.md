@@ -1311,6 +1311,21 @@ passages, and the special parts out of scope), all
    opening sub-clause comes just after the first of its siblings, so the
    passage the reranker put first keeps its place.
 
+   A numbered binding clause is sometimes cut into a sentence and a table
+   (OIB-RL 2 3.1.1: the separation of Wohnnutzung above 1.200 / 400 m² stands
+   beside the table of Brandabschnitte). The same fetch brings the text parts
+   of the first 24 numbered binding clauses in the pool, none of a part out of
+   scope (`binding_edition.held_clauses`); a table part comes only when its
+   clause has no text. In the order, the text parts of a clause join its best-ranked part,
+   in reading order (`document_position`); the other parts of a cut table keep
+   their own rank. The rerank cut keeps them and the rule of a note in the head
+   (`each_part_kept`), and after the per-document cap (`max_chunks_per_document`)
+   `kept_together` puts back a rule the cap dropped just before its note, and a
+   dropped text part beside its clause, giving up the lowest-ranked hits that
+   brought nothing in, so `top_k` holds. A clause the question names by number
+   ("Punkt 3.1.5"; not a guideline number, an area or a date) comes first
+   unless its part is out of scope (`named_clauses`).
+
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
    text a chunk that is only a breadcrumb or a heading (a clause whose last
    paragraph is one line ending in its `clause_title`, "Zu Punkt 10.2: Garagen

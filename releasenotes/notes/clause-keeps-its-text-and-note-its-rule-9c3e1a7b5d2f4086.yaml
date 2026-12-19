@@ -1,0 +1,16 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A Punkt that the guideline prints as a sentence and a table, such as
+    OIB-Richtlinie 2 Punkt 3.1.1 on Brandabschnitte, is now found with both:
+    the rule that residential use is separated from other uses above
+    1.200 m² or 400 m² stands beside the table instead of being left out.
+  - >
+    When a search shows an Erläuterung, the Punkt of the guideline it
+    explains now stands just before it, also when the search had more
+    passages of that guideline than it shows.
+  - >
+    A Punkt named by its number in the question, such as "Punkt 3.1.5",
+    comes first.

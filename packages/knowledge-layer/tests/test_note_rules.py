@@ -31,32 +31,34 @@ def _site():
     set_turn_knowledge_context(None)
 
 
-def _at(edition: str, clause: str, part: int = 1) -> SimpleNamespace:
-    return SimpleNamespace(
-        name=f"{edition} {clause}/{part}", metadata={"knowledge_edition_id": edition, "clause_id": clause}
-    )
+def _at(edition: str, clause: str, part: int = 1, kind: str = "text") -> SimpleNamespace:
+    name = f"{edition} {clause}/{part}"
+    metadata = {"knowledge_edition_id": edition, "clause_id": clause, "content_type": kind}
+    return SimpleNamespace(name=name, chunk_id=name, metadata=metadata)
 
 
 POOL = [_at(NOTES, "5.1.4"), _at(NOTES, "5.1.5"), _at(RULES, "5.1.5")]
 
 
-async def test_the_rules_the_notes_explain_are_fetched_first_passage_of_each_in_reading_order():
+async def test_the_text_of_the_rules_the_notes_explain_and_of_the_rules_held_is_fetched_in_reading_order():
     asked = []
 
     async def fetch(**arguments):
         asked.append(arguments)
-        return [_at(RULES, "5.1.1"), _at(RULES, "5.1.1", 2), _at(RULES, "5.1.4")]
+        passages = [_at(RULES, "5.1.5"), _at(RULES, "5.1.5", 2), _at(RULES, "5.1.5", 3, "table"), _at(RULES, "5.1.1")]
+        return [*passages, _at(RULES, "5.1.1", 2), _at(RULES, "5.1.4", 1, "table"), _at(RULES, "5.1.4", 2, "table")]
 
     found = await rules_of_notes(
         SimpleNamespace(fetch=fetch), "base_corpus", {"released": True}, POOL, "Fluchtweg GK 4"
     )
 
-    assert [chunk.name for chunk in found] == [f"{RULES} 5.1.1/1", f"{RULES} 5.1.4/1"]
+    expected = [f"{RULES} 5.1.5/2", f"{RULES} 5.1.1/1", f"{RULES} 5.1.1/2", f"{RULES} 5.1.4/1"]
+    assert [chunk.name for chunk in found] == expected
     assert asked[0]["filters"] == {
         "$and": [
             {"released": True},
             {"knowledge_edition_id": {"$eq": RULES}},
-            {"clause_id": {"$in": ["5.1.1", "5.1.4"]}},
+            {"clause_id": {"$in": ["5.1.5", "5.1.1", "5.1.4"]}},
         ]
     }
     assert asked[0]["order_by"] == "reading_order"
