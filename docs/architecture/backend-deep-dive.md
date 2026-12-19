@@ -1127,6 +1127,7 @@ comparison signs only come from a prose line before a number, so a short readabl
 „Tür ≤ 90 cm“ or „Gangbreite ≤ 1,20 m“ counts while page-scan and diagram symbols do not; a
 leading quantity (including abbreviated and area or volume units such as `m`, `cm`, `kg`, `l`,
 `m2`, `cm²`, `cm³`, `mm²`, `dm²`, `km²`, `Stk`, `lfm`, `W`, `MWh`, `m²`, `m²a`, `m2a`, `m3a`
+and slash compounds such as `m/s`, `km/h`, `kg/m³`, `kWh/m²a`, `MWh/a`, `kW/m²`, `m3/h`, `l/s`
 and `N/mm²`), thousand
 figure or date is not a clause label, and an actual clause label such as `8` or `4.2` is stripped
 once from the clause's own first sentence, even before a digit, quoted text in `„…“`, `«…»` or
@@ -1153,12 +1154,13 @@ abbreviations such as `z.B.` and `i.d.R.` inside one sentence; cells also split 
 semicolons even without following space, and on `-`, `–` or `—` when standing as a marker with
 space on both sides, and moves never cross sentences, cells or table-cell fragments, while a
 prose sentence moved whole into a table cell still counts, also when the clause was renumbered.
-The gone and dropped checks still break at every full stop, so an abbreviation in a neighbouring
-sentence cannot merge it and hide a removed or changed word, and a renamed term is named only
-when one run
-of it changed, with the
-same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
-Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The
+The gone and dropped checks use those same sentence boundaries, so a sentence with an
+abbreviation, ellipsis or date is compared whole rather than as cut fragments, and a condition
+dropped from such a sentence is named as dropped there; the heading path above a passage never
+counts, so a deleted or changed first sentence is not hidden by a shared heading, and the gone
+cap counts prose sentences rather than fragments cut at abbreviations. A renamed term is named
+only when one run of it changed, with the same numbers, against a sentence the edition before
+did not have („"Konstruktionen unter der Rohdecke" → "Deckenbekleidungen" (…)“). The
 pairing is cached by the content of both whole editions, so a search over many clauses pays for
 it once and different edition pairs never share it; a multi-clause read fetches each whole
 edition once. A value is paired with the value of the same unit whose words

@@ -19,6 +19,7 @@ from .cells import without_tables
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
+from .sentence_breaks import content_start
 from .sentence_breaks import period_continues
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
@@ -119,7 +120,9 @@ def differences(old: str, new: str, below: str = "") -> list[Difference]:
     ]
     told = [told for item in found for told in item.told]
     kept = f"{below}\n{new}" if both else below
-    found += [*_gone(prose_old, prose_new, told, kept), *_dropped(prose_old, prose_new, told, kept)]
+    dropped, dropped_old = _dropped(prose_old, prose_new, told, kept)
+    gone = [item for item in _gone(prose_old, prose_new, told, kept) if item.sentence not in dropped_old]
+    found += [*gone, *dropped]
     return [*found, *(_tabled(*rows) if both else [])]
 
 
@@ -462,16 +465,6 @@ def _sentences(text: str) -> list[tuple[Span, str]]:
     return found
 
 
-def _raw_sentences(text: str) -> list[tuple[Span, str]]:
-    found, at = [], 0
-    for cut in [*_SENTENCE.finditer(text), None]:
-        end = cut.start() if cut else len(text)
-        if len(_words(text[at:end])) >= _SENTENCE_WORDS:
-            found.append(((at, end), text[at:end].strip()))
-        at = cut.end() if cut else end
-    return found
-
-
 def _soft_break(text: str, cut: re.Match[str]) -> bool:
     return (
         cut.start() > 0
@@ -487,37 +480,70 @@ def _table_row(text: str, start: int, end: int) -> bool:
     return "|" in text[line_start : len(text) if line_end < 0 else line_end]
 
 
+def _compared(text: str, start: int, end: int, sentence: str) -> str:
+    if start:
+        return sentence
+    return text[content_start(text) : end].strip()
+
+
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [_words(sentence) for _span, sentence in [*_raw_sentences(new), *_raw_sentences(below)]]
+    now = [
+        (_words(sentence), _words(_compared(text, start, end, sentence)))
+        for text in (new, below)
+        for (start, end), sentence in _sentences(text)
+    ]
     everywhere = [*_words(new), *_words(below)]
     found = []
-    for (start, end), sentence in _raw_sentences(old):
+    for (start, end), sentence in _sentences(old):
         if _table_row(old, start, end):
             continue
-        words = _words(sentence)
+        full, words = _words(sentence), _words(_compared(old, start, end, sentence))
         if any(start < told_end and told_start < end for told_start, told_end in told):
             continue
-        kept = _share(words, everywhere) >= _REARRANGED or any(_share(words, other) >= _KEPT_SENTENCE for other in now)
+        kept = (_share(full, everywhere) >= _REARRANGED and _share(words, everywhere) >= _REARRANGED) or any(
+            _share(full, other) >= _KEPT_SENTENCE and _share(words, body) >= _KEPT_SENTENCE for other, body in now
+        )
         if not kept:
             found.append(Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", (), sentence=sentence))
     return found
 
 
-def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [(sentence, _words(sentence)) for _span, sentence in _raw_sentences(new)]
+def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> tuple[list[Difference], set[str]]:
+    now = [
+        (
+            _compared(text, start, end, sentence),
+            _words(sentence),
+            _words(_compared(text, start, end, sentence)),
+        )
+        for text in (new,)
+        for (start, end), sentence in _sentences(text)
+    ]
     everywhere, beneath = set(_words(new)), " ".join(_words(below))
-    found = []
-    for (start, end), sentence in _raw_sentences(old):
+    found, dropped_from = [], set()
+    for (start, end), sentence in _sentences(old):
         if _table_row(old, start, end):
             continue
-        words = _words(sentence)
-        best = max(now, key=lambda other: _share(words, other[1]), default=None)
+        compared = _compared(old, start, end, sentence)
+        full, words = _words(sentence), _words(compared)
+        best = max(
+            now,
+            key=lambda other: _share(full, other[1]) + _share(words, other[2]),
+            default=None,
+        )
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
-        if overlaps or best is None or _share(words, best[1]) < _KEPT_SENTENCE:
+        if overlaps or best is None or _share(full, best[1]) < _KEPT_OF_OLD or _share(words, best[2]) < _KEPT_OF_OLD:
             continue
-        cuts = [cut for cut in _cuts(words, best[1]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
-        found += [_drop(sentence, best[0], cut) for cut in cuts if " ".join(words[cut[0] : cut[1]]) not in beneath]
-    return found
+        cuts = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        trailing = _share(full, best[1]) < _KEPT_SENTENCE and _share(words, best[2]) < _KEPT_SENTENCE
+        added = [
+            _drop(compared, best[0], cut)
+            for cut in cuts
+            if " ".join(words[cut[0] : cut[1]]) not in beneath and not (trailing and cut[1] == len(words))
+        ]
+        if added:
+            dropped_from.add(sentence)
+            found += added
+    return found, dropped_from
 
 
 def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int, int]]:

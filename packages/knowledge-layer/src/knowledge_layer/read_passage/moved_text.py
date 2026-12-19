@@ -11,12 +11,14 @@ from functools import lru_cache
 from typing import Any
 
 from .cells import read_rows
+from .moved_sentences import _WORDS
+from .moved_sentences import Reworded
 from .moved_sentences import Token
 from .moved_sentences import _display_sentence
 from .moved_sentences import _joined
 from .moved_sentences import _old_label
+from .moved_sentences import _one_replacement
 from .moved_sentences import _prose_sentences
-from .moved_sentences import _raw_prose_sentences
 from .moved_sentences import _sentence_keys
 from .moved_sentences import _sentence_label
 from .moved_sentences import _sentence_start
@@ -120,8 +122,6 @@ _SAME = 0.85
 _CONTAINED = 0.95
 _NAMED = 3
 _STAYED = 0.5
-_WORDS = 5
-_KEPT = 0.4
 _CONTEXT = 6
 _APART = " | "
 
@@ -133,13 +133,6 @@ class Edit:
     lead: str
     span: tuple[int, int] | None
     at: int = 0
-
-
-@dataclass(frozen=True)
-class Reworded:
-    was: str
-    now: str
-    sentence: str
 
 
 @dataclass(frozen=True)
@@ -172,14 +165,19 @@ class Pairing:
         return key not in self.old.get(self.sources.get(other, other), "")
 
     def reworded(
-        self, sentence: str, sentences: Sequence[str], label: str = "", new_label: str = ""
+        self,
+        sentence: str,
+        sentences: Sequence[str],
+        label: str = "",
+        new_label: str = "",
+        allow_deletes: bool = False,
     ) -> Reworded | None:
         words = tokens(sentence, _sentence_start(sentence, label))
         for index, other in enumerate(sentences):
             active = new_label if index == 0 else ""
             if _joined(_sentence_words(other, active)) in self.everything_old:
                 continue
-            found = _one_replacement(sentence, words, other, label, active)
+            found = _one_replacement(sentence, words, other, label, active, allow_deletes)
             if found is not None:
                 return found
         return None
@@ -314,26 +312,6 @@ def _edit(old: str, new: str, was: list[Token], now: list[Token], step: tuple[st
     return Edit(said, put, lead, (now[first][1], now[last - 1][2]) if last > first else None, at)
 
 
-def _one_replacement(
-    sentence: str, found: list[Token], other: str, label: str = "", other_label: str = ""
-) -> Reworded | None:
-    spans = tokens(other, _sentence_start(other, other_label))
-    keys = [word for word, _start, _end in found], [word for word, _start, _end in spans]
-    steps = [step for step in SequenceMatcher(None, *keys, autojunk=False).get_opcodes() if step[0] != "equal"]
-    kept = len(keys[0]) - sum(end - start for _kind, start, end, _first, _last in steps)
-    if len(steps) != 1 or steps[0][0] != "replace" or kept < max(_WORDS - 2, _KEPT * len(keys[0])):
-        return None
-    _kind, start, end, first, last = steps[0]
-    if _numbers(keys[0][start:end]) != _numbers(keys[1][first:last]):
-        return None
-    was = sentence[found[start][1] : found[end - 1][2]]
-    return Reworded(was, other[spans[first][1] : spans[last - 1][2]], other)
-
-
-def _numbers(run: Sequence[str]) -> list[str]:
-    return sorted(word for word in run if _NUMBER.search(word))
-
-
 def compared(
     old: Sequence[Any],
     new: Sequence[Any],
@@ -422,7 +400,9 @@ def _compared_clause(
     raw = differences(old, text, below)
     if moved:
         raw = [item for item in raw if not (item.sentence and _inside_moved(item.sentence, moved))]
-    items = [*(item for _text, item in moved), *_settled(raw, clause, old, text, pairing)]
+    reported = {item.sentence for item in raw if item.sentence} | {sentence for sentence, _item in moved}
+    renamed = _renamed(old, text, clause, pairing, reported)
+    items = [*(item for _text, item in moved), *_settled([*raw, *renamed], clause, old, text, pairing)]
     return listed + _limited(items, _gone_limit(old, text, items))
 
 
@@ -444,7 +424,7 @@ def _inside_moved(sentence: str, moved: Sequence[tuple[str, Difference]]) -> boo
 
 
 def _gone_limit(old: str, new: str, items: Sequence[Difference]) -> int:
-    sentences = len(_raw_prose_sentences(old))
+    sentences = len(_prose_sentences(old))
     gone = sum(1 for item in items if item.said.startswith("no longer says"))
     if sentences <= 2 or gone * 2 <= sentences:
         return 1
@@ -564,6 +544,20 @@ def _left(sentence: str, clause: str, pairing: Pairing, label: str = "") -> list
     if moved:
         return [Difference(f"{quoted(shown, _LEAD_CHARS)} now stands in {moved}", ())]
     return [Difference(f"no longer says {quoted(shown, _LEAD_CHARS)}", (), sentence=sentence)]
+
+
+def _renamed(old: str, text: str, clause: str, pairing: Pairing, reported: set[str]) -> list[Difference]:
+    sentences = _said_in(text)
+    new_label = _text_label(text, clause)
+    found = []
+    for span, sentence in _prose_sentences(old):
+        if sentence in reported or "/" not in sentence:
+            continue
+        active = _sentence_label(sentence, span, clause)
+        changed = pairing.reworded(sentence, sentences, active, new_label, allow_deletes=True)
+        if changed and "/" in changed.was:
+            found.append(_reworded(changed))
+    return found
 
 
 def _settled(found: Sequence[Difference], clause: str, old: str, text: str, pairing: Pairing) -> list[Difference]:

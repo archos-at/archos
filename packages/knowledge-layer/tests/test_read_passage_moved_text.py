@@ -1016,3 +1016,120 @@ def test_a_deleted_sentence_beside_an_abbreviated_sentence_is_still_gone():
     found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": new}))
 
     assert found["4.2"] == ['no longer says "4.2 Türen müssen jederzeit leicht geöffnet werden können"']
+
+
+def test_deleted_sentences_with_abbreviations_ellipses_dates_and_bzw_stay_whole():
+    kept = (
+        "Türen müssen jederzeit leicht geöffnet werden können. Fenster müssen jederzeit leicht geöffnet werden können."
+    )
+    for deleted in (
+        "Türen müssen z.B. aus Holz sein.",
+        "Türen müssen ... aus Holz sein.",
+        "Türen müssen ab 1. Januar 2021 aus Holz sein.",
+        "Wird der Mindestabstand zur Nachbargrundstücks- bzw. Bauplatzgrenze unterschritten, ist die Wand auszuführen.",
+    ):
+        old = (
+            f"Türen müssen jederzeit leicht geöffnet werden können. {deleted} "
+            "Fenster müssen jederzeit leicht geöffnet werden können."
+        )
+        found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": kept}))
+
+        assert found["4.2"] == [f'no longer says "{deleted[:-1]}"']
+
+
+def test_a_condition_dropped_after_an_abbreviation_is_named_as_dropped():
+    old = (
+        "Türen müssen z.B. bei Gebäuden mit mehr als 3 Geschoßen aus Holz sein. "
+        "Fenster müssen jederzeit leicht geöffnet werden können."
+    )
+    new = "Türen müssen z.B. aus Holz sein. Fenster müssen jederzeit leicht geöffnet werden können."
+    found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": new}))
+
+    assert found["4.2"] == ['drops "bei Gebäuden mit mehr als 3 Geschoßen" after "… 4.2 Türen müssen z.B"']
+
+
+def test_a_renamed_compound_in_a_long_sentence_around_bzw_is_named():
+    old = (
+        "Für die Evakuierung sind mindestens zwei Evakuierungsabschnitte vorzusehen, wobei die Gehweglänge von den "
+        "Türen der Bewohner/innen- bzw. Patient/innen-Zimmer zum benachbarten Evakuierungsabschnitt oder Treppenhaus "
+        "bzw. Außentreppe maximal 20 m betragen darf."
+    )
+    new = (
+        "Für die Evakuierung sind mindestens zwei Evakuierungsabschnitte vorzusehen, wobei die Gehweglänge von den "
+        "Türen der Bewohner- bzw. Patientenzimmer zum benachbarten Evakuierungsabschnitt oder Treppenhaus bzw. "
+        "Außentreppe maximal 20 m betragen darf."
+    )
+    found = compared(_edition("old", {"7.6.3": old}), _edition("new", {"7.6.3": new}))
+
+    assert any('"Patient/innen-Zimmer" → "Patientenzimmer"' in line for line in found["7.6.3"])
+
+
+def test_a_deleted_first_sentence_under_a_heading_with_bzw_is_named_gone():
+    heading = (
+        "OIB-Richtlinie 2 – Erläuterungen — Brandschutz\n"
+        "3 Ausbreitung von Feuer und Rauch innerhalb des Bauwerkes › 3.6 Aufzüge\n\n"
+        "Zu Punkt 3.6.1\n"
+    )
+    deleted = (
+        "Punkt 3.6.1 regelt die erforderlichen Maßnahmen, um bei Aufzügen, die Brandabschnitte verbinden, eine "
+        "Brandübertragung zu vermeiden. "
+    )
+    rest = (
+        "Aufgrund der unterschiedlichen Ausführungen bzw. Maßnahmen wurde auf konkrete Anforderungen verzichtet, "
+        "sodass flexible Ausführungen (z.B. Anforderungen an die Aufzugsschachttüren oder besondere bauliche "
+        "Maßnahmen) möglich sind."
+    )
+    found = compared(_edition("old", {"3.6.1": heading + deleted + rest}), _edition("new", {"3.6.1": heading + rest}))
+
+    assert len(found["3.6.1"]) == 1
+    assert found["3.6.1"][0].startswith('no longer says "3.6.1 ')
+    assert "Punkt 3.6.1 regelt die erforderlichen Maßnahmen" in found["3.6.1"][0]
+    assert " → " not in found["3.6.1"][0]
+
+
+def test_slash_compound_units_are_not_clause_labels_without_labels():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    for unit in (
+        "m/s",
+        "km/h",
+        "kg/m³",
+        "kWh/m²a",
+        "MWh/a",
+        "kW/m²",
+        "m3/h",
+        "l/s",
+        "M/S",
+        "KG/M³",
+    ):
+        old = f"8 {unit} Fluchtweg müssen überall vorhanden sein."
+        found = compared(
+            _edition("old", {"8": old}, label=False),
+            _edition("new", {"8": A, "9": f"{H} 9 {unit} Fluchtweg müssen überall vorhanden sein."}, label=False),
+        )
+        assert not [line for line in _others(found) if f'"8 {unit} Fluchtweg' in line and "now stands in 9" in line]
+
+
+def test_gone_cap_counts_soft_sentences_not_abbreviation_fragments():
+    heading = (
+        "OIB-Richtlinie 4 – Erläuterungen — Nutzungssicherheit und Barrierefreiheit\n"
+        "3 Schutz vor Rutsch- und Stolperunfällen › 3.2 Treppen\n\n"
+        "Zu Punkt 3.2.5\n"
+    )
+    old = heading + (
+        "Hinsichtlich der Kennzeichnung von An- und Austrittstufen eines Treppenlaufes kann wie bisher z.B. die "
+        "Differenz des Lichtreflexionsgrades LRV der beiden Oberflächen herangezogen werden. "
+        "Die OIB-Richtlinien legen nunmehr Anforderungen zu Pflege- und Gesundheitseinrichtungen etc. fest. "
+        "Die Ausnahme von der Anordnung eines taktilen Aufmerksamkeitsfeldes für diese Gebäudetypen ist durch die "
+        "speziellen Erfordernisse der Nutzergruppen begründet."
+    )
+    new = heading + (
+        "Hinsichtlich der kontrastierenden Kennzeichnung von An- und Austrittstufen eines Treppenlaufes kann wie "
+        "bisher z.B. die Differenz des Lichtreflexionsgrades LRV der beiden Oberflächen herangezogen werden. "
+        "In Pflege- und Gesundheitseinrichtungen kann auf ein taktiles Aufmerksamkeitsfeld vor abwärtsführenden "
+        "Treppen verzichtet werden, um bei dieser speziellen Nutzergruppe das Risiko von Stolperunfällen zu "
+        "verringern."
+    )
+    found = compared(_edition("old", {"3.2.5": old}), _edition("new", {"3.2.5": new}))
+
+    assert found == {}

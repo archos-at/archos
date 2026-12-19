@@ -3,18 +3,16 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from collections.abc import Sequence
+from dataclasses import dataclass
+from difflib import SequenceMatcher
 
-from knowledge_layer.chunk_positions import BREADCRUMB_SEP
-
+from .sentence_breaks import content_start
 from .sentence_breaks import period_continues
-from .wording import _raw_sentences
 from .wording import _sentences
 
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)*\s*[%‰]|[<>≤≥]|\d+(?:[.,]\d+)*|\w+")
 _LEADING_NUMBER = re.compile(r"\s*\d+(?:\.\d+)*[a-z]?(?![\w,])")
 _LABEL = re.compile(r"\s*(?:[a-z]\)|[-−–•])\s")
-_LABEL_LINE = re.compile(r"[ \t]*(?:\S+[ \t]+){0,5}\d+(?:\.\d+)+:?[ \t]*\n")
-_HEADING_LINES = 3
 _MEASURE_WORDS = frozenset(
     {
         "personen",
@@ -82,6 +80,28 @@ _MEASURE_WORDS = frozenset(
         "n/mm²",
         "n/mm2",
         "m²k",
+        "m/s",
+        "m/s²",
+        "m/s2",
+        "km/h",
+        "m³/h",
+        "m3/h",
+        "l/s",
+        "l/min",
+        "kg/m³",
+        "kg/m3",
+        "kg/m²",
+        "kg/m2",
+        "kwh/m²a",
+        "kwh/m2a",
+        "mwh/a",
+        "mwh/m²a",
+        "kw/m²",
+        "kw/m2",
+        "w/m²",
+        "w/m2",
+        "kn/m²",
+        "kn/m2",
         "kwh",
         "mwh",
         "kw",
@@ -94,14 +114,19 @@ _MEASURE_WORDS = frozenset(
     }
 )
 Token = tuple[str, int, int]
+_WORDS = 5
+_KEPT = 0.4
+
+
+@dataclass(frozen=True)
+class Reworded:
+    was: str
+    now: str
+    sentence: str
 
 
 def body(text: str, label: str = "") -> int:
-    head, separator, _rest = text.partition("\n\n")
-    heading = separator and BREADCRUMB_SEP in head and head.count("\n") < _HEADING_LINES
-    start = len(head) + len(separator) if heading else 0
-    line = _LABEL_LINE.match(text, start) if heading else None
-    start = line.end() if line else start
+    start = content_start(text)
     if label:
         found = _label_match(text, start, label)
         return found if found is not None else start
@@ -125,13 +150,7 @@ def _joined(found: Sequence[str]) -> str:
 
 def _base_start(sentence: str) -> int:
     bullet = _LABEL.match(sentence)
-    if bullet:
-        return bullet.end()
-    head, separator, _rest = sentence.partition("\n\n")
-    heading = separator and BREADCRUMB_SEP in head and head.count("\n") < _HEADING_LINES
-    start = len(head) + len(separator) if heading else 0
-    line = _LABEL_LINE.match(sentence, start) if heading else None
-    return line.end() if line else start
+    return bullet.end() if bullet else content_start(sentence)
 
 
 def _label_match(sentence: str, start: int, label: str) -> int | None:
@@ -142,7 +161,7 @@ def _label_match(sentence: str, start: int, label: str) -> int | None:
     if not found:
         return None
     token = found.group(1)
-    if token[0].isalpha() and token.casefold() in _MEASURE_WORDS:
+    if token[0].isalpha() and (token.casefold() in _MEASURE_WORDS or "/" in token):
         return None
     return start + found.start(1)
 
@@ -202,17 +221,6 @@ def _display_sentence(sentence: str, label: str = "") -> str:
 def _prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
     found = []
     for span, sentence in _sentences(text):
-        start = text.rfind("\n", 0, span[0]) + 1
-        end = text.find("\n", span[1])
-        line = text[start : len(text) if end < 0 else end]
-        if "|" not in line:
-            found.append((span, sentence))
-    return found
-
-
-def _raw_prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
-    found = []
-    for span, sentence in _raw_sentences(text):
         start = text.rfind("\n", 0, span[0]) + 1
         end = text.find("\n", span[1])
         line = text[start : len(text) if end < 0 else end]
@@ -286,3 +294,32 @@ def _standalone(cell: str, index: int) -> bool:
     before = index == 0 or cell[index - 1].isspace()
     after = index + 1 == len(cell) or cell[index + 1].isspace()
     return before and after
+
+
+def _one_replacement(
+    sentence: str,
+    found: list[Token],
+    other: str,
+    label: str = "",
+    other_label: str = "",
+    allow_deletes: bool = False,
+) -> Reworded | None:
+    spans = tokens(other, _sentence_start(other, other_label))
+    keys = [word for word, _start, _end in found], [word for word, _start, _end in spans]
+    steps = [step for step in SequenceMatcher(None, *keys, autojunk=False).get_opcodes() if step[0] != "equal"]
+    replaced = [step for step in steps if step[0] == "replace"]
+    allowed = ("replace", "delete") if allow_deletes else ("replace",)
+    if len(replaced) != 1 or any(step[0] not in allowed for step in steps):
+        return None
+    kept = len(keys[0]) - sum(end - start for _kind, start, end, _first, _last in steps)
+    if kept < max(_WORDS - 2, _KEPT * len(keys[0])):
+        return None
+    _kind, start, end, first, last = replaced[0]
+    if _numbers(keys[0][start:end]) != _numbers(keys[1][first:last]):
+        return None
+    was = sentence[found[start][1] : found[end - 1][2]]
+    return Reworded(was, other[spans[first][1] : spans[last - 1][2]], other)
+
+
+def _numbers(run: Sequence[str]) -> list[str]:
+    return sorted(word for word in run if re.search(r"\d", word))
