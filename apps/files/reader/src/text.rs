@@ -20,6 +20,8 @@ const SAME_SIZE: f32 = 1.2;
 const BOLD_SHARE: f32 = 0.5;
 const RAISED_SIZE: f32 = 1.05;
 const RAISED_BY: f32 = 0.7;
+const SUNK_SIZE: std::ops::RangeInclusive<f32> = 0.5..=0.85;
+const SUNK_BY: f32 = 0.5;
 const BESIDE: f32 = 0.35;
 const OWN_SLOT: f32 = 0.2;
 const LABEL_WIDTH: f32 = 6.0;
@@ -90,7 +92,7 @@ fn cut(glyphs: Vec<Glyph>, into: Cut) -> Vec<Fragment> {
                 row.push(local);
             }
         }
-        for mut row in lowered(rows) {
+        for mut row in risen(lowered(rows)) {
             row.sort_by(|a, b| a.u.total_cmp(&b.u));
             pieces(turn, row, into, &mut out);
         }
@@ -117,28 +119,33 @@ impl Local {
         self.glyph.size <= RAISED_SIZE * host.glyph.size && lift > 0.0 && lift <= RAISED_BY * host.glyph.size
     }
 
-    fn free_over(&self, line: &[Self]) -> bool {
+    fn below(&self, host: &Self) -> bool {
+        let drop = self.v - host.v;
+        SUNK_SIZE.contains(&(self.glyph.size / host.glyph.size)) && drop > 0.0 && drop <= SUNK_BY * host.glyph.size
+    }
+
+    fn free_by(&self, line: &[Self], placed: fn(&Self, &Self) -> bool) -> bool {
         let covers = |host: &Self| host.end().min(self.end()) - host.u.max(self.u) > OWN_SLOT * self.glyph.advance;
-        self.inked() && line.iter().any(|host| host.inked() && self.above(host)) && !line.iter().any(|host| host.inked() && covers(host))
+        self.inked() && line.iter().any(|host| host.inked() && placed(self, host)) && !line.iter().any(|host| host.inked() && covers(host))
     }
 }
 
-fn raised(row: &[Local], line: &[Local]) -> Vec<bool> {
-    let free: Vec<bool> = row.iter().map(|local| local.free_over(line)).collect();
-    let on_the_line = |local: &Local| line.iter().any(|host| host.inked() && local.above(host) && local.beside(host));
-    let mut raised: Vec<bool> = row.iter().zip(&free).map(|(local, free)| *free && on_the_line(local)).collect();
+fn attached(row: &[Local], line: &[Local], placed: fn(&Local, &Local) -> bool) -> Vec<bool> {
+    let free: Vec<bool> = row.iter().map(|local| local.free_by(line, placed)).collect();
+    let on_the_line = |local: &Local| line.iter().any(|host| host.inked() && placed(local, host) && local.beside(host));
+    let mut attached: Vec<bool> = row.iter().zip(&free).map(|(local, free)| *free && on_the_line(local)).collect();
     loop {
-        let beside_raised = |local: &Local| row.iter().zip(&raised).any(|(other, raised)| *raised && local.beside(other));
-        let grown: Vec<bool> = row.iter().zip(&free).zip(&raised).map(|((local, free), raised)| *raised || *free && beside_raised(local)).collect();
-        if grown == raised {
-            return raised;
+        let beside_attached = |local: &Local| row.iter().zip(&attached).any(|(other, attached)| *attached && local.beside(other));
+        let grown: Vec<bool> = row.iter().zip(&free).zip(&attached).map(|((local, free), attached)| *attached || *free && beside_attached(local)).collect();
+        if grown == attached {
+            return attached;
         }
-        raised = grown;
+        attached = grown;
     }
 }
 
 fn lowered(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
-    let raised: Vec<Vec<bool>> = rows.iter().zip(rows.iter().skip(1)).map(|(row, line)| raised(row, line)).collect();
+    let raised: Vec<Vec<bool>> = rows.iter().zip(rows.iter().skip(1)).map(|(row, line)| attached(row, line, Local::above)).collect();
     let mut out: Vec<Vec<Local>> = Vec::with_capacity(rows.len());
     let mut falling: Vec<Local> = Vec::new();
     for (index, row) in rows.into_iter().enumerate() {
@@ -146,6 +153,24 @@ fn lowered(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
         for (place, local) in row.into_iter().enumerate() {
             let falls = raised.get(index).and_then(|row| row.get(place)).copied().unwrap_or(false);
             if falls { falling.push(local) } else { stays.push(local) }
+        }
+        if !stays.is_empty() {
+            out.push(stays);
+        }
+    }
+    out
+}
+
+fn risen(rows: Vec<Vec<Local>>) -> Vec<Vec<Local>> {
+    let mut out: Vec<Vec<Local>> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let rises = out.last().map_or_else(|| vec![false; row.len()], |line| attached(&row, line, Local::below));
+        let mut stays = Vec::with_capacity(row.len());
+        for (local, rises) in row.into_iter().zip(rises) {
+            match out.last_mut().filter(|_| rises) {
+                Some(line) => line.push(local),
+                None => stays.push(local),
+            }
         }
         if !stays.is_empty() {
             out.push(stays);
@@ -436,6 +461,15 @@ mod tests {
         let lines = blocks(fragments(glyphs), false).into_iter().flat_map(|block| block.lines).collect::<Vec<_>>();
         let line = lines.first().map(|line| (line.text.as_str(), line.tints.iter().map(|tint| &line.text[tint.start..tint.end]).collect::<Vec<_>>()));
         assert_eq!(line, Some(("Wert neu ist gut", vec!["neu ist"])));
+    }
+
+    #[test]
+    fn a_lowered_run_reads_on_its_line_beside_a_raised_footnote_number() {
+        let floor = [word("C", 50.0, 100.0), small("f", 55.0, 101.25), small("l", 58.0, 101.25), word("-s1", 61.0, 100.0)].concat();
+        let noted = [floor.clone(), word("(", 80.0, 96.7), small("6", 85.0, 96.7), word(")", 88.0, 96.7)].concat();
+        let raised = noted.into_iter().map(|glyph| if glyph.text == "(" || glyph.text == ")" { Glyph { size: 6.0, ..glyph } } else { glyph }).collect();
+        assert_eq!(read(floor, false), [["Cfl-s1"]]);
+        assert_eq!(read(raised, false), [["Cfl-s1 (6)"]]);
     }
 
     #[test]

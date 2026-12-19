@@ -378,7 +378,14 @@ A law text is cut by its numbered clauses, an office document by its headings
 under its caption, a drawing region one passage each. A table without a caption
 belongs to the clause or section it stands in: it carries that `clause_id` and
 path and follows its text. Above the first clause it belongs to none and opens
-with „[TABLE from page n]“. A word broken at a line end inside a cell is joined. An explanatory note with
+with „[TABLE from page n]“. A word broken at a line end inside a cell is joined. The footnotes that close a
+table („(6) Laubhölzer … sind zulässig;“, a row whose other cells are empty) stand under it as lines, in every
+part they fall in. Values stacked in two or more cells of one row, one of them a placeholder („1“ over „--“
+beside „--“ over „je ≤ 400“), are rows of their own; stacked values without a placeholder („REI 30“ over
+„EI 30“) stay one row (`reader/src/cell.rs`). A column rule the PDF draws in pieces, with a gap beside a
+line that spans the row and no rule across at either end, is one rule (`tables::bridged`), so the values
+under it stay in their columns. A lowered run („fl“ in „Cfl-s1“, „ROOF“ in „BROOF“) reads in its line even
+when a raised footnote number („(6)“) stands beside it (`text::risen`). An explanatory note with
 five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
 named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A „Seite 2 von 2“ is
 no text on any page. A heading set over several lines is one title, in the clause

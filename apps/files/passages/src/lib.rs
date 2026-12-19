@@ -18,7 +18,7 @@ use table::Stretch;
 
 const PATH_SEPARATOR: &str = " › ";
 
-pub const CUT_VERSION: u16 = 6;
+pub const CUT_VERSION: u16 = 7;
 
 pub const MAX_PASSAGE_PAGES: u32 = 4;
 
