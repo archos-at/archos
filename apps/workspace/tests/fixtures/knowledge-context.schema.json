@@ -61,7 +61,8 @@
                     "enum": [
                       "project",
                       "office",
-                      "stated"
+                      "stated",
+                      "jurisdiction"
                     ]
                   },
                   "places": {

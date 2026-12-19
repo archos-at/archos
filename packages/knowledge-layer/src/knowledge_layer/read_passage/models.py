@@ -22,6 +22,30 @@ class ReadPassageInput(BaseModel):
     pages: str | int | None = None
     cursor: str | None = None
     shelf: str | None = None
+    jurisdiction: str | None = Field(
+        default=None,
+        description=(
+            "The Land whose binding editions this read is for: a full name, alias or territory id the binding data "
+            "names. Omitted, the read uses the project's site or the office's default place. An unknown or "
+            "ambiguous jurisdiction is refused with the names it accepts."
+        ),
+    )
+    edition: str | None = Field(
+        default=None,
+        description=(
+            "The edition to read when `document` names a work with more than one: its edition label as a listing or "
+            "hit prints it (for example `Ausgabe Mai 2023`), or its year. Omitted, the one binding at the site is "
+            "read."
+        ),
+    )
+    against: str | None = Field(
+        default=None,
+        description=(
+            "Another document's id, file name or display title to compare with `document`. Returns the same clause "
+            "or page from both documents verbatim, with each document's citation; the model compares the wording. "
+            "Requires `clause` or `page`."
+        ),
+    )
     changes: bool = False
     conclusion: str = ""
 

@@ -12,7 +12,6 @@ TODAY = date(2026, 12, 18)
 _ORDINANCE = "Building Technology Ordinance"
 _CURRENT = f"https://{xa.DOCS}/documents/regional/XAR70000001.html"
 _ENDED = f"https://{xa.DOCS}/documents/regional/XAR70000002.html"
-_QUESTION = "Which edition of the guidelines binds?"
 
 
 def _current_hit(title: str = f"{_ORDINANCE} 2023", since: str = "2024-02-23") -> dict:
@@ -55,7 +54,7 @@ async def _ask(portal: xa.Portal, *, catalog=None, now: date = TODAY, **args) ->
         patch("agent.knowledge.law_lookup.candidates.today", lambda: now),
     ):
         async with xa.session(portal, catalog=catalog) as lookup:
-            return await lookup.call(question=_QUESTION, jurisdiction="Southmark", **args)
+            return await lookup.call(jurisdiction="Southmark", **args)
 
 
 async def test_a_version_read_says_it_is_the_one_in_force_today():

@@ -48,8 +48,8 @@ async def test_a_section_read_from_its_version_page_quotes_the_norm_and_not_the_
     case = Case(
         "btv-section-4",
         {
-            "question": "Welche Ausgabe der OIB-Richtlinie 1 ist in Vorarlberg verbindlich?",
-            "instrument": "§ 4 Bautechnikverordnung Vorarlberg",
+            "instrument": "Bautechnikverordnung Vorarlberg",
+            "provisions": ["§ 4"],
             "jurisdiction": "Vorarlberg",
         },
     )
@@ -65,8 +65,8 @@ async def test_a_version_page_quote_ends_with_the_norm_and_not_the_record_below_
     case = Case(
         "wbtv-section-1",
         {
-            "question": "Welche Ausgabe der OIB-Richtlinien ist in Wien verbindlich?",
-            "instrument": "§ 1 Wiener Bautechnikverordnung 2023",
+            "instrument": "Wiener Bautechnikverordnung 2023",
+            "provisions": ["§ 1"],
             "jurisdiction": "Wien",
         },
     )
@@ -79,19 +79,18 @@ async def test_a_version_page_quote_ends_with_the_norm_and_not_the_record_below_
     assert not [word for word in PAGE_FURNITURE if word in body_of(output)]
 
 
-async def test_a_section_the_picker_chose_from_the_whole_law_names_its_version_and_reads_cleanly():
+async def test_a_section_read_from_its_version_page_names_its_version_and_reads_cleanly():
     case = Case(
         "btv-picked",
         {
-            "question": "Welche Ausgabe der OIB-Richtlinie 1 erklärt die Bautechnikverordnung für verbindlich?",
             "instrument": "Bautechnikverordnung Vorarlberg",
+            "provisions": ["§ 4"],
             "jurisdiction": "Vorarlberg",
         },
-        picks=("§ 4",),
     )
 
     result = await run_law_lookup(case, _recorded())
 
-    assert "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrVbg&Gesetzesnummer=20000735" in result.requested
+    assert "Abschnitt.Von=4" in result.requested[0]
     assert "\n[1] § 4, version of 2022-01-01\n" in result.output
     assert _lines(result.output) == BTV_4

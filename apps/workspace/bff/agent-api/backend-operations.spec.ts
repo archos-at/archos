@@ -23,10 +23,14 @@ import { DEFAULT_EXCERPTS } from './door-text'
 const requireProjectAccess = vi.hoisted(() => vi.fn())
 const resolveTurnContext = vi.hoisted(() => vi.fn())
 const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
+const knowledgeContextForJurisdiction = vi.hoisted(() => vi.fn())
+const resolveJurisdiction = vi.hoisted(() => vi.fn())
 const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
+const STYRIA_CONTEXT = { gate: { state: 'core', leaves: [{ territoryId: 'AT-6', basis: 'jurisdiction', places: ['Steiermark'] }] } }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
-vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn, knowledgeContextForJurisdiction }))
+vi.mock('@/lib/base-knowledge/context/jurisdiction', () => ({ resolveJurisdiction }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,
@@ -75,6 +79,8 @@ beforeEach(() => {
     memoryReflectionEnabled: false,
   })
   knowledgeContextForTurn.mockResolvedValue(KNOWLEDGE_CONTEXT)
+  knowledgeContextForJurisdiction.mockResolvedValue(STYRIA_CONTEXT)
+  resolveJurisdiction.mockReturnValue({ ok: true, jurisdiction: { territoryId: 'AT-6', name: 'Steiermark' } })
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
 
@@ -273,12 +279,12 @@ describe('callBackendOperation', () => {
   })
 
   it('keeps the door’s idempotencyKey from the tool, which takes no such argument and would refuse the call', async () => {
-    await callBackendOperation('law-lookup', { question: 'Gebäudehöhe Bauklasse II', jurisdiction: 'Wien', idempotencyKey: 'turn-1:call-1' }, session, {
+    await callBackendOperation('law-lookup', { instrument: 'BO Wien', provisions: ['§ 1'], idempotencyKey: 'turn-1:call-1' }, session, {
       kind: 'external',
     })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string).arguments).toEqual({ question: 'Gebäudehöhe Bauklasse II', jurisdiction: 'Wien' })
+    expect(JSON.parse(init.body as string).arguments).toEqual({ instrument: 'BO Wien', provisions: ['§ 1'] })
   })
 
   it('hands a search and a read the editions of the guidelines and the Länder each binds in, which a door call has no turn to carry', async () => {
@@ -445,7 +451,7 @@ describe('callBackendOperation', () => {
 
     it('carries the law sources of the turn’s own project to a law lookup, which names none', async () => {
       backendAnswers(200, { tool: 'law_lookup', result: 'Par. 1', sources: [] })
-      await callBackendOperation('law-lookup', { question: 'Par. 1 BO' }, session, {
+      await callBackendOperation('law-lookup', { instrument: 'BO Wien', provisions: ['§ 1'] }, session, {
         kind: 'chat',
         turn: { signed, projectId: PROJECT },
       })
@@ -455,7 +461,7 @@ describe('callBackendOperation', () => {
       expect(knowledgeContextForTurn).toHaveBeenCalledWith('org_1', PROJECT, undefined, null, 'operation')
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
       expect(JSON.parse(init.body as string)).toEqual({
-        arguments: { question: 'Par. 1 BO' },
+        arguments: { instrument: 'BO Wien', provisions: ['§ 1'] },
         door_operation: 'law-lookup',
         knowledge_context: KNOWLEDGE_CONTEXT,
       })
@@ -487,7 +493,7 @@ describe('callBackendOperation', () => {
     expect(fetchMock).not.toHaveBeenCalled()
 
     backendAnswers(200, { tool: 'law_lookup', result: 'Par. 1' })
-    const lookup = await callBackendOperation('law-lookup', { question: 'Par. 1 BO' }, session, { kind: 'external' })
+    const lookup = await callBackendOperation('law-lookup', { instrument: 'BO Wien', provisions: ['§ 1'] }, session, { kind: 'external' })
     expect(lookup.status).toBe(200)
     expect(requireProjectAccess).not.toHaveBeenCalled()
     expect(resolveTurnContext).toHaveBeenCalledWith(session, { projectId: undefined, kind: 'external' })
@@ -622,5 +628,67 @@ describe('toMcpContent', () => {
       { type: 'text', text: 'Seite 3' },
       { type: 'image', mimeType: 'image/jpeg', data: 'QUJD' },
     ])
+  })
+})
+
+
+describe('explicit jurisdiction on document and law operations', () => {
+  it.each(['knowledge-search', 'passage-read', 'law-lookup'])(
+    '%s resolves an explicit jurisdiction to that Land and sends it its own context',
+    async (name) => {
+      backendAnswers(200, { tool: 'x', result: 'x' })
+      const args = { query: 'x', document: 'OIB 2', instrument: 'BO Wien', jurisdiction: 'Steiermark' }
+      await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
+      expect(resolveJurisdiction).toHaveBeenCalledWith(KNOWLEDGE_CONTEXT, 'Steiermark')
+      expect(knowledgeContextForJurisdiction).toHaveBeenCalledWith('org_1', PROJECT, 'AT-6')
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(JSON.parse(init.body as string).knowledge_context).toEqual(STYRIA_CONTEXT)
+    }
+  )
+
+  it('refuses an unknown jurisdiction with the names it accepts and calls nothing', async () => {
+    resolveJurisdiction.mockReturnValue({
+      ok: false,
+      reason: 'unknown',
+      candidates: [{ territoryId: 'AT-6', name: 'Steiermark' }],
+      message: "jurisdiction 'Atlantis' is not a Land in the binding data. Valid: Steiermark.",
+    })
+    const result = await callBackendOperation(
+      'knowledge-search',
+      { query: 'x', jurisdiction: 'Atlantis' },
+      session,
+      { kind: 'external' }
+    )
+    expect(result).toMatchObject({ status: 400, ok: false })
+    expect((result.body as { code: string }).code).toBe('invalid_jurisdiction')
+    expect((result.body as { error: string }).error).toContain('Steiermark')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('uses the turn context when jurisdiction is omitted', async () => {
+    backendAnswers(200, { tool: 'x', result: 'x' })
+    await callBackendOperation('passage-read', { projectId: PROJECT, document: 'OIB 2' }, session, {
+      projectId: PROJECT,
+      kind: 'external',
+    })
+    expect(resolveJurisdiction).not.toHaveBeenCalled()
+    expect(knowledgeContextForJurisdiction).not.toHaveBeenCalled()
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)
+  })
+
+  it('keeps a filed project context when the explicit jurisdiction lies on its site chain', async () => {
+    const filed = {
+      ...KNOWLEDGE_CONTEXT,
+      gate: { state: 'core', leaves: [{ territoryId: 'AT-9', basis: 'project', places: ['Wien'] }] },
+      chains: { 'AT-9': ['AT-9', 'AT'] },
+    }
+    knowledgeContextForTurn.mockResolvedValue(filed)
+    resolveJurisdiction.mockReturnValue({ ok: true, jurisdiction: { territoryId: 'AT-9', name: 'Wien' } })
+    backendAnswers(200, { tool: 'x', result: 'x' })
+    await callBackendOperation('knowledge-search', { query: 'x', jurisdiction: 'Wien' }, session, { kind: 'external' })
+    expect(knowledgeContextForJurisdiction).not.toHaveBeenCalled()
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+    expect(JSON.parse(init.body as string).knowledge_context).toEqual(filed)
   })
 })

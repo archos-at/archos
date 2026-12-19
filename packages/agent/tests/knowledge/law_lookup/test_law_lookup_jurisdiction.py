@@ -9,8 +9,6 @@ from agent.common.grounding_block import get_grounding_block
 
 pytestmark = pytest.mark.asyncio
 
-_QUESTION = "Which parking obligation applies to a new building?"
-
 
 def _two_provinces() -> list:
     return [
@@ -35,8 +33,8 @@ async def _ask(**args):
         return await lookup.call(**args), portal
 
 
-async def test_a_southmark_question_never_reads_northmark_law():
-    output, portal = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
+async def test_a_southmark_choice_reads_the_southmark_law():
+    output, portal = await _ask(instrument="Building Code", provisions=["§ 60"], jurisdiction="Southmark")
 
     assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
     assert '\ndocument "Southmark Building Code"' in output
@@ -44,7 +42,7 @@ async def test_a_southmark_question_never_reads_northmark_law():
 
 
 async def test_the_assumed_province_and_its_provenance_are_in_the_output():
-    output, _ = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
+    output, _ = await _ask(instrument="Building Code", provisions=["§ 60"], jurisdiction="Southmark")
 
     assert "Assumed province: Southmark (from jurisdiction argument)." in output
 
@@ -52,7 +50,7 @@ async def test_the_assumed_province_and_its_provenance_are_in_the_output():
 async def test_the_province_travels_into_the_collection_on_the_record():
     token = begin_grounding_capture()
     try:
-        output, _ = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
+        output, _ = await _ask(instrument="Building Code", provisions=["§ 60"], jurisdiction="Southmark")
         hits = get_grounding_block(output).hits
     finally:
         end_grounding_capture(token)
@@ -60,17 +58,19 @@ async def test_the_province_travels_into_the_collection_on_the_record():
     assert {hit.collection for hit in hits} == {"xa/Regional/Southmark"}
 
 
-async def test_the_province_read_off_the_question_is_labelled_as_such():
-    output, portal = await _ask(question="Which parking does Southmark require? § 60", instrument="Building Code")
-
-    assert "Assumed province: Southmark (from the question)." in output
-    assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
-
-
-async def test_the_caller_province_outranks_the_planner_in_a_live_search():
+async def test_a_query_without_a_law_uses_the_explicit_jurisdiction_filter():
     portal = xa.Portal.with_codes()
-    planner = xa.planner(collection="Regional", terms="parking obligation", territory="")
-    async with xa.session(portal, planner_call=planner) as lookup:
-        await lookup.call(question=_QUESTION, jurisdiction="Southmark")
+    async with xa.session(portal) as lookup:
+        await lookup.call(query="parking obligation", jurisdiction="Southmark")
 
+    assert portal.searches
     assert portal.searches[0]["Region.InSouthmark"] == "true"
+    assert portal.searches[0]["q"] == "parking obligation"
+
+
+async def test_an_unknown_jurisdiction_is_refused_with_the_names_it_accepts():
+    output, portal = await _ask(instrument="Building Code", provisions=["§ 60"], jurisdiction="Nowhere")
+
+    assert output.startswith("Error: jurisdiction 'Nowhere' is not a province")
+    assert "Northmark" in output and "Southmark" in output
+    assert portal.requested == []

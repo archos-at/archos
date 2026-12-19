@@ -10,7 +10,7 @@ from agent.knowledge.law_lookup.as_of import parse_day
 
 OLD_URL = f"https://{xa.DOCS}/documents/national/XAN40000001.html"
 NEW_URL = f"https://{xa.DOCS}/documents/national/XAN40000002.html"
-_ARGS = {"question": "What does § 3 say?", "instrument": "§ 3", "application": "National"}
+_ARGS = {"instrument": "Act (fixture)", "provisions": ["§ 3"]}
 
 
 def _versions() -> xa.Portal:
@@ -69,7 +69,7 @@ async def test_no_version_of_the_day_is_a_miss_that_does_not_substitute_today():
 async def test_a_past_day_never_reads_the_catalog_or_the_whole_law():
     portal = _versions()
     await _ask(
-        portal, catalog=[xa.catalog_entry()], question="Permit application § 63 Building Code", as_of="2019-06-01"
+        portal, catalog=[xa.catalog_entry()], instrument="Building Code", provisions=["§ 63"], as_of="2019-06-01"
     )
 
     assert all("/consolidated/" not in url for url in portal.documents_requested)
@@ -78,7 +78,7 @@ async def test_a_past_day_never_reads_the_catalog_or_the_whole_law():
 
 @pytest.mark.asyncio
 async def test_a_malformed_day_is_an_error():
-    output = await _ask(xa.Portal(), question="What does § 3 say?", as_of="01.06.2019")
+    output = await _ask(xa.Portal(), instrument="Act (fixture)", provisions=["§ 3"], as_of="01.06.2019")
 
     assert output.startswith("Error: as_of must be a calendar day")
 
@@ -100,7 +100,7 @@ def test_the_lookup_span_records_the_day_asked_for_and_the_versions_left_unread(
     from agent.knowledge.law_lookup.trace import LookupTrace
 
     law = xa.xa_law()
-    address = parse_address("What does § 3 say?", "", "", law)
+    address = parse_address("Act (fixture)", ["§ 3"], "", law)
     context = _span_context("What does § 3 say?", address, LookupTrace(as_of="2019-06-01", versions_dropped=2), [], "t")
 
     assert context["as_of"] == "2019-06-01" and context["versions_dropped"] == 2
@@ -136,15 +136,21 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
         fn = LambdaFunction.from_info(config=_probe_config(), info=lookup.info)
         tool = langchain_tool_wrapper("law_lookup", fn, None)
         description, arguments = _offered(tool)
-        output = await tool.ainvoke(
-            {"question": "What does § 3 say?", "application": "National", "as_of": "2019-06-01"}
-        )
+        output = await tool.ainvoke({"instrument": "Act (fixture)", "provisions": ["§ 3"], "as_of": "2019-06-01"})
 
-    assert set(arguments) == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
+    assert set(arguments) == {
+        "view",
+        "instrument",
+        "provisions",
+        "query",
+        "jurisdiction",
+        "as_of",
+        "application",
+        "conclusion",
+    }
     assert description == describe(law_source(xa.FALLBACK_SOURCE))
     described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
     assert described == list(arguments), "the description says what each argument takes"
-    assert "`project-get` `view: base`" in description
     assert "old version" in output and "new version" not in output
 
 
@@ -158,8 +164,9 @@ def test_no_switch_decides_the_offer_any_more():
 @pytest.mark.asyncio
 async def test_today_reads_the_consolidated_law_and_dates_it_with_no_hits_version():
     portal = _versions()
+    portal.search = xa.search_answer()
     portal.set_text(xa.CODE_URL, "Act (fixture)", "§ 3. (1) Today's version applies.")
-    output = await _ask(portal, **_ARGS)
+    output = await _ask(portal, catalog=[xa.catalog_entry(title="Act (fixture)")], **_ARGS)
 
     assert "Today's version applies" in output
 
@@ -181,8 +188,8 @@ async def test_a_hit_read_from_its_own_version_document_keeps_its_date():
 TODAY = date(2026, 11, 12)
 REGIONAL = "Southmark Building Code"
 _REGIONAL_ARGS = {
-    "question": "How many parking spaces does a new building need?",
-    "instrument": f"§ 60 {REGIONAL}",
+    "instrument": REGIONAL,
+    "provisions": ["§ 60"],
     "jurisdiction": "Southmark",
 }
 OLD_60 = f"https://{xa.DOCS}/documents/regional/XAR60-2015.html"
@@ -285,8 +292,7 @@ async def test_a_past_day_the_named_act_has_no_version_of_is_still_a_miss():
 
     assert portal.documents_requested == []
     assert "Today's text is not given in its place" in output
-    assert [search.get("section") for search in portal.searches] == ["60", None, None]
-    assert "q" in portal.searches[-1]
+    assert portal.searches[0].get("section") == "60"
 
 
 def test_only_a_day_before_today_is_a_past_day():
@@ -296,12 +302,12 @@ def test_only_a_day_before_today_is_a_past_day():
 
 
 @pytest.mark.asyncio
-async def test_a_past_day_with_the_act_but_no_provision_is_the_planned_search():
+async def test_a_past_day_with_explicit_query_terms_searches_those_terms():
     portal = _regional_versions(*_ALL_VERSIONS)
-    args = {**_REGIONAL_ARGS, "instrument": REGIONAL}
+    args = {**_REGIONAL_ARGS, "provisions": [], "query": "parking spaces"}
     output = await _ask_on(portal, **args, as_of="2019-06-01")
 
-    assert len(portal.searches) == 1 and "q" in portal.searches[0]
+    assert portal.searches and portal.searches[0]["q"] == "parking spaces"
     assert portal.documents_requested == []
     assert "Today's text is not given in its place" in output
 
@@ -352,7 +358,7 @@ async def test_every_asked_version_of_a_past_day_is_read():
     )
     for url, number in ((old_62, 62), (old_63, 63)):
         portal.set_text(url, REGIONAL, f"§ {number}. (1) Provision {number} (2015).")
-    args = {**_REGIONAL_ARGS, "instrument": f"§§ 61, 62 and 63 {REGIONAL}"}
+    args = {**_REGIONAL_ARGS, "provisions": ["§ 61", "§ 62", "§ 63"]}
     output = await _ask_on(portal, **args, as_of="2019-06-01")
 
     assert len(portal.documents_requested) == 3

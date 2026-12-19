@@ -59,9 +59,10 @@ def test_the_history_lists_each_edition_once_with_its_span_and_a_change_without_
         "- Edition April 2019: from 2020-06-01 to 2026-07-15, by § 38 idF 102/2022",
         "- Edition May 2023: since 2026-07-16, by § 43",
         "Procedures pending at each change:",
-        "- 2026-07-16: the binding data holds no transitional provision for this change",
+        "- 2026-07-16: the binding data holds no transitional provision for this change; Building Ordinance "
+        'states it: call-operation {"name":"law-lookup","input":{"query":"Schlussbestimmungen Inkrafttreten '
+        'Übergangsbestimmungen anhängige Verfahren","instrument":"Building Ordinance","jurisdiction":"West"}}',
     ]
-    assert not any("call-operation" in line for line in lines)
 
 
 def _started(rule: Transition) -> EditionBindings:
@@ -73,8 +74,8 @@ def test_a_rule_keeping_pending_procedures_names_the_earlier_edition_and_reads_i
 
     assert lines[-1] == (
         "- 2026-07-07: procedures pending then stay on Edition April 2019, by § 46 Abs. 4 BO: "
-        'call-operation {"name":"law-lookup","input":{"question":"§ 46 Abs. 4 BO",'
-        '"instrument":"§ 46 Abs. 4 BO","jurisdiction":"West","as_of":"2026-07-16"}}'
+        'call-operation {"name":"law-lookup","input":{"provisions":["§ 46 Abs. 4 BO"],'
+        '"jurisdiction":"West","as_of":"2026-07-16"}}'
     )
     assert (
         "take Edition May 2023"

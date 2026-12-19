@@ -4,6 +4,7 @@ from datetime import date
 
 from agent.common.quoted_lines import named
 from agent.knowledge.law_lookup.address import Address
+from agent.knowledge.law_lookup.address import Provision
 from agent.knowledge.law_lookup.address import section_in
 from agent.knowledge.law_lookup.candidates import Candidate
 from agent.knowledge.law_lookup.fetch import MAX_FETCHES
@@ -21,7 +22,7 @@ def _versions_of_sections(candidates: list[Candidate]) -> bool:
 
 def reads_for(candidates: list[Candidate], address: Address) -> int:
     if address.sections and _versions_of_sections(candidates):
-        return max(MAX_FETCHES, len(address.sections))
+        return max(MAX_FETCHES, len(address.provisions))
     return MAX_FETCHES
 
 
@@ -39,18 +40,18 @@ def in_force_lines(passages: list[Passage], day: date) -> list[str]:
 def unfound_lines(passages: list[Passage], address: Address, trace: LookupTrace, law: LawSource, day: str) -> list[str]:
     if not address.has_section:
         return []
-    printed = {passage.number.lower() for passage in passages}
-    sign = law.display_sign(address.kind)
+    printed = {(passage.kind.casefold(), passage.number.casefold()) for passage in passages}
     return [
-        f"[Not printed: {sign} {number}, because {_reason(number, passages, trace, law, day)}.]"
-        for number in address.sections
-        if number.lower() not in printed
+        f"[Not printed: {law.display_sign(provision.kind)} {provision.number}, because "
+        f"{_reason(provision, passages, trace, law, day)}.]"
+        for provision in address.provisions
+        if (provision.kind.casefold(), provision.number.casefold()) not in printed
     ]
 
 
-def _reason(number: str, passages: list[Passage], trace: LookupTrace, law: LawSource, day: str) -> str:
-    sign, source = law.section_sign, law.wording.source
-    own = [candidate for candidate in trace.candidates if _holds(candidate, number, law)]
+def _reason(provision: Provision, passages: list[Passage], trace: LookupTrace, law: LawSource, day: str) -> str:
+    sign, source = law.display_sign(provision.kind), law.wording.source
+    own = [candidate for candidate in trace.candidates if _holds(candidate, provision, law)]
     failed = [trace.failed[candidate.url] for candidate in own if candidate.url in trace.failed]
     if failed:
         return f"reading it from {source} failed ({failed[0]})"
@@ -58,12 +59,15 @@ def _reason(number: str, passages: list[Passage], trace: LookupTrace, law: LawSo
         return "it was found and not read in this call; ask for it in a call of its own"
     title = passages[0].title if passages else ""
     if _versions_of_sections(trace.candidates):
-        return f"{source} lists no version of {sign} {number} of {named(title)} in force {day}"
-    return f"the text of {named(title)} that was read has no {sign} {number}"
+        return f"{source} lists no version of {sign} {provision.number} of {named(title)} in force {day}"
+    return f"the text of {named(title)} that was read has no {sign} {provision.number}"
 
 
-def _holds(candidate: Candidate, number: str, law: LawSource) -> bool:
-    return bool(candidate.provision) and section_in(candidate.provision, law.grammar)[1].lower() == number.lower()
+def _holds(candidate: Candidate, provision: Provision, law: LawSource) -> bool:
+    if not candidate.provision:
+        return False
+    kind, number = section_in(candidate.provision, law.grammar)
+    return number.casefold() == provision.number.casefold() and kind.casefold() in ("", provision.kind.casefold())
 
 
 def swap_lines(passages: list[Passage], address: Address, law: LawSource) -> list[str]:

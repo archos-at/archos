@@ -31,7 +31,7 @@ async def without_conclusion(arguments: dict[str, Any]) -> dict[str, Any]:
 def law_row(call_input: dict[str, Any]) -> ActionRow:
     return ActionRow(
         "law",
-        query=str(call_input.get("question") or "").strip(),
+        query=str(call_input.get("query") or call_input.get("instrument") or "").strip(),
         target=str(call_input.get("instrument") or "").strip(),
     )
 

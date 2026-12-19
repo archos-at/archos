@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC
 from datetime import date
 from datetime import datetime
 
@@ -33,7 +32,7 @@ def as_of_error(as_of: str) -> str:
 
 
 def today() -> date:
-    return datetime.now(UTC).date()
+    return datetime.now().astimezone().date()
 
 
 def reads_today(as_of: str, now: date) -> bool:

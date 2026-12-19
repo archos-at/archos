@@ -434,14 +434,10 @@ class RankedSearch:
         return merged.model_copy(update={"chunks": list(overview.chunks)}), overview
 
     def _notice(self, merged, branch) -> str:
-        from agent.common.binding_table import binding_lead
         from knowledge_layer.search.requery import requery_notice
 
-        lead = binding_lead(self.query)
-        self.table_answers = bool(lead)
         notice = (
-            lead
-            + revisions.hidden_revisions_notice(self.hidden_revisions)
+            revisions.hidden_revisions_notice(self.hidden_revisions)
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)
@@ -480,7 +476,7 @@ class RankedSearch:
         folders = folders_trailer if overview is None else ""
         closing = (overview.trailer if overview is not None else "", groups_trailer, folders, left_out)
         trailer = "\n\n".join(part for part in closing if part)
-        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(self.table_answers):
+        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(False):
             changed = "" if overview is not None else await changed_excerpts(merged.chunks, self.query)
             formatted = await asyncio.to_thread(
                 search_results.format_results,

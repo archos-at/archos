@@ -9,7 +9,6 @@ ORDINANCE = f"https://{xa.DOCS}/consolidated/southmark-parking-ordinance"
 AMENDMENT = f"https://{xa.DOCS}/consolidated/southmark-parking-ordinance-amendment"
 OLD_RULES = f"https://{xa.DOCS}/consolidated/old-parking-ordinance-rules"
 _ORDINANCE_TEXT = "Southmark Parking Ordinance\nParking spaces\n§ 3. (1) Every flat provides one parking space."
-_QUESTION = "Which parking does a new building need?"
 
 
 def _national_code_on_parking():
@@ -20,12 +19,12 @@ def _ordinance_hit(number: str, title: str, whole_law: str) -> dict:
     return xa.hit(number, title, collection="Regional", whole_law=whole_law, region="Southmark")
 
 
-async def _ask(portal: xa.Portal, *, catalog=None, planner=None, picker=None, **args) -> str:
-    async with xa.session(portal, catalog=catalog, planner_call=planner, picker_call=picker) as lookup:
+async def _ask(portal: xa.Portal, *, catalog=None, **args) -> str:
+    async with xa.session(portal, catalog=catalog) as lookup:
         return await lookup.call(**args)
 
 
-async def test_a_named_law_outside_the_catalog_is_read_not_a_catalog_law_the_question_words_name():
+async def test_a_named_law_outside_the_catalog_is_read_rather_than_a_catalog_law():
     portal = xa.Portal.with_codes()
     portal.set_text(ORDINANCE, "Southmark Parking Ordinance", _ORDINANCE_TEXT)
     portal.search = xa.search_answer(_ordinance_hit("XAR00003", "Southmark Parking Ordinance", ORDINANCE))
@@ -33,9 +32,8 @@ async def test_a_named_law_outside_the_catalog_is_read_not_a_catalog_law_the_que
     output = await _ask(
         portal,
         catalog=[_national_code_on_parking()],
-        picker=xa.picker("§ 3"),
-        question=_QUESTION,
         instrument="Southmark Parking Ordinance",
+        provisions=["§ 3"],
         jurisdiction="Southmark",
     )
 
@@ -47,7 +45,7 @@ async def test_a_named_law_outside_the_catalog_is_read_not_a_catalog_law_the_que
         "Southmark Parking Ordinance",
         "true",
     )
-    assert "q" not in title_search, "a named law is found by its title, not by the question's words"
+    assert "q" not in title_search, "a named law is found by its title, not by search words"
 
 
 async def test_the_hit_titled_as_the_named_law_is_read_before_longer_titles():
@@ -62,9 +60,8 @@ async def test_the_hit_titled_as_the_named_law_is_read_before_longer_titles():
 
     output = await _ask(
         portal,
-        picker=xa.picker("§ 3"),
-        question=_QUESTION,
         instrument="Southmark Parking Ordinance",
+        provisions=["§ 3"],
         jurisdiction="Southmark",
     )
 
@@ -72,26 +69,28 @@ async def test_the_hit_titled_as_the_named_law_is_read_before_longer_titles():
     assert "Every flat provides one parking space." in output
 
 
-async def test_a_named_law_the_search_cannot_find_keeps_its_title_and_asks_for_the_full_title():
+async def test_a_named_law_the_search_cannot_find_keeps_its_title_and_uses_explicit_query_terms():
     portal = xa.Portal()
-    planner = xa.planner(collection="Regional", terms="parking spaces", title="")
 
     output = await _ask(
-        portal, planner=planner, question=_QUESTION, instrument="Parking Ordinance", jurisdiction="Southmark"
+        portal,
+        instrument="Parking Ordinance",
+        provisions=["§ 3"],
+        query="parking spaces",
+        jurisdiction="Southmark",
     )
 
     assert [search.get("title") for search in portal.searches] == ["Parking Ordinance"] * len(portal.searches)
-    assert portal.searches[-1]["q"] == "parking spaces", "the planner's terms, under the caller's title"
+    assert portal.searches[-1]["q"] == "parking spaces", "the caller's explicit query terms under the caller's title"
     retry = [line for line in output.splitlines() if line.startswith("Retry once")]
     assert retry == [
-        "Retry once: name the law of Southmark by its full title as Statutes states it "
-        "(the search for 'Parking Ordinance' read nothing)."
+        "Retry once with the law's full title in instrument and the § in provisions, "
+        "e.g. instrument='Parking Ordinance', provisions=['§ 1']."
     ]
 
 
 _BTO = "Building Technology Ordinance"
 _BTO_URL = f"https://{xa.DOCS}/consolidated/building-technology-ordinance"
-_EDITION_QUESTION = "Which edition of the guidelines does the ordinance make binding?"
 
 
 def _binding_records():
@@ -124,15 +123,15 @@ def _ordinance_by_title() -> xa.Portal:
 async def _ask_with_bindings(portal: xa.Portal, **args) -> str:
     from agent.common.knowledge_context import door_editions
 
-    async with xa.session(portal, picker_call=xa.picker("§ 1")) as lookup:
+    async with xa.session(portal) as lookup:
         with door_editions(_binding_records()):
-            return await lookup.call(question=_EDITION_QUESTION, jurisdiction="Southmark", **args)
+            return await lookup.call(jurisdiction="Southmark", **args)
 
 
-async def test_a_named_law_with_its_province_in_the_name_is_found_by_its_title_without_it():
+async def test_a_named_law_with_its_state_in_the_name_is_found_by_its_title_without_it():
     portal = _ordinance_by_title()
 
-    output = await _ask_with_bindings(portal, instrument=f"{_BTO} Southmark")
+    output = await _ask_with_bindings(portal, instrument=f"{_BTO} Southmark", provisions=["§ 1"])
 
     assert "Guideline 2, Edition April 2019, is binding." in output
     assert list(dict.fromkeys(search["title"] for search in portal.searches)) == [f"{_BTO} Southmark", _BTO]
@@ -141,7 +140,7 @@ async def test_a_named_law_with_its_province_in_the_name_is_found_by_its_title_w
 async def test_a_named_law_the_binding_records_know_by_its_short_name_is_read():
     portal = _ordinance_by_title()
 
-    output = await _ask_with_bindings(portal, instrument="BTO")
+    output = await _ask_with_bindings(portal, instrument="BTO", provisions=["§ 1"])
 
     assert portal.documents_requested == [_BTO_URL]
     assert "Guideline 2, Edition April 2019, is binding." in output
@@ -150,12 +149,11 @@ async def test_a_named_law_the_binding_records_know_by_its_short_name_is_read():
 async def test_a_named_law_not_found_prints_the_call_with_the_law_the_binding_records_name():
     portal = xa.Portal()
 
-    output = await _ask_with_bindings(portal, instrument="Construction Rules Southmark")
+    output = await _ask_with_bindings(portal, instrument="Construction Rules Southmark", provisions=["§ 1"])
 
     retry = [line for line in output.splitlines() if line.startswith("Retry once")]
     assert retry == [
         "Retry once with the law the binding records name for Southmark: call-operation "
-        '{"name":"law-lookup","input":{"question":"Which edition of the guidelines does the ordinance make binding?",'
-        '"instrument":"Building Technology Ordinance","jurisdiction":"Southmark"}}'
+        '{"name":"law-lookup","input":{"instrument":"Building Technology Ordinance","provisions":["§ 1"],'
+        '"jurisdiction":"Southmark"}}'
     ]
-    assert "Searched: the law titled 'Construction Rules Southmark' or 'Construction Rules'" in output

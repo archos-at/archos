@@ -104,16 +104,14 @@ async def _ask(**arguments: Any) -> tuple[str, Any, list[Any]]:
 
 
 async def test_law_lookup_asks_the_door_and_gets_its_text_and_its_sources(door) -> None:
-    text, block, entries = await _ask(
-        question="Was ist dem Bauansuchen beizulegen?", instrument="§ 63 BO für Wien", conclusion="Beilagen"
-    )
+    text, block, entries = await _ask(instrument="BO für Wien", provisions=["§ 63"], conclusion="Beilagen")
 
     sent = json.loads(door["request"].data)
     assert sent["params"] == {
         "name": "call-operation",
         "arguments": {
             "name": "law-lookup",
-            "input": {"question": "Was ist dem Bauansuchen beizulegen?", "instrument": "§ 63 BO für Wien"},
+            "input": {"instrument": "BO für Wien", "provisions": ["§ 63"]},
         },
     }
     assert text == DOOR_TEXT
@@ -132,24 +130,24 @@ async def test_law_lookup_asks_the_door_and_gets_its_text_and_its_sources(door) 
 async def test_a_law_this_turn_does_not_read_is_refused_before_the_door(door, monkeypatch) -> None:
     monkeypatch.setattr(law_gate, "law_sources_withheld", lambda **_: frozenset({"ris"}))
 
-    text = await register.call_operation("law-lookup", {"question": "Stellplätze"})
+    text = await register.call_operation("law-lookup", {"instrument": "BO für Wien", "provisions": ["§ 63"]})
 
     assert text.startswith("Not executed:")
     assert "request" not in door
 
 
 async def test_a_miss_is_the_doors_text_with_nothing_to_cite(door) -> None:
-    miss = "No RIS passage answered 'Stellplätze'.\nRetry once: name the Bundesland, e.g. jurisdiction='Wien'."
+    miss = "No RIS passage answered 'BO für Wien'.\nRetry once with jurisdiction='Wien'."
     door["answer"] = _answer(miss, [])
 
-    text, block, _entries = await _ask(question="Stellplätze")
+    text, block, _entries = await _ask(instrument="BO für Wien", provisions=["§ 63"])
 
     assert text == miss
     assert block is None
 
 
 async def test_the_client_waits_longer_than_the_door_waits_for_the_backend(door) -> None:
-    await _ask(question="Abstandsflächen")
+    await _ask(instrument="BO für Wien", provisions=["§ 63"])
 
     backend_ms = int(re.search(r"BACKEND_TOOL_TIMEOUT_MS = ([\d_]+)", BACKEND_OPERATIONS_TS.read_text()).group(1))
     assert client.BACKEND_READ_TIMEOUT_SECONDS * 1000 == backend_ms

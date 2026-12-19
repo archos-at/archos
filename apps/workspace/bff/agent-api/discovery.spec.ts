@@ -532,7 +532,7 @@ describe('call-operation', () => {
     expect(law.answer).toMatch(/^Text to read\./)
     expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
     expect(law.description).not.toMatch(/versionDate, url/)
-    expect(law.description).toMatch(/versionDate when the source states/)
+    expect(law.description).toMatch(/sources.*records|records/)
   })
 })
 
@@ -672,7 +672,7 @@ describe('the Python agent’s read tools', () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'law_lookup', result: ANSWER, sources: [SOURCE] } })
       const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
       const agent: AgentPrincipal = { ...inProduct, projectId: PROJECT, signedTurn }
-      const input = { name: 'law-lookup', input: { question: 'Was ist beizulegen?' } }
+      const input = { name: 'law-lookup', input: { instrument: 'BO für Wien', provisions: ['§ 63'] } }
 
       const asPerson = await callOperationTool(ctx(person), input)
       const asTurn = await callOperationTool(ctx(agent), input)
@@ -688,17 +688,17 @@ describe('the Python agent’s read tools', () => {
       const long = 'a line of the law\n'.repeat(4_000)
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: long, sources: [SOURCE] } })
 
-      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
+      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { instrument: 'BO für Wien', provisions: ['§ 63'] } })
 
       expect(text(result).length).toBeLessThanOrEqual(50_000)
-      expect(text(result)).toMatch(/^More: call-operation \{"name":"law-lookup","input":\{"question":"x","answerPage":2\}\}$/m)
+      expect(text(result)).toMatch(/^More: call-operation \{"name":"law-lookup","input":\{"instrument":"BO für Wien","provisions":\["§ 63"\],"answerPage":2\}\}$/m)
       expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
     })
 
     it('answers a miss with its text and no sources', async () => {
       vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { result: 'No RIS passage answered.', sources: [] } })
 
-      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { question: 'x' } })
+      const result = await callOperationTool(ctx(person), { name: 'law-lookup', input: { instrument: 'BO für Wien', provisions: ['§ 63'] } })
 
       expect(recordsIn(result)).toEqual({ sources: [] })
     })

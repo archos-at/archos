@@ -7,18 +7,10 @@ from agent.common.door_calls import LAW_LOOKUP
 from agent.common.door_calls import door_call
 from agent.common.edition_bindings import EditionBinding
 from agent.common.edition_bindings import EditionBindings
-from agent.common.knowledge_context import editions_in_reach
 
 BINDING_SOURCE = "Read from the base knowledge's binding relations, the data project-get `view: base` shows."
 
 _YEAR_SUFFIX = re.compile(r"-\d{4}$")
-_EDITION_WORDS = r"(?:ausgabe|ausgaben|edition|editions|fassung|version)"
-_BINDING_WORDS = (
-    r"(?:gilt|gelten|verbindlich|bindend|massgeblich|anzuwenden|in kraft|binds|binding|in force|applies|apply)"
-)
-_ASKS_WHICH_BINDS = re.compile(
-    rf"\b{_EDITION_WORDS}\b.*\b{_BINDING_WORDS}\b|\b{_BINDING_WORDS}\b.*\b{_EDITION_WORDS}\b", re.IGNORECASE
-)
 
 
 def _fold(text: str) -> str:
@@ -30,17 +22,43 @@ def family_of(edition_id: str) -> str:
     return _YEAR_SUFFIX.sub("", edition_id.removeprefix("edition:"))
 
 
-def family_in(question: str, editions: Sequence[EditionBindings]) -> tuple[EditionBindings, ...]:
-    asked = f"-{_fold(question)}-"
-    families = {family_of(edition.edition_id) for edition in editions if edition.bindings or not edition.interprets}
-    named = [family for family in families if f"-{family}-" in asked or f"-{family.replace('-rl-', '-')}-" in asked]
-    family = max(named, key=len, default="")
-    own = (edition for edition in editions if family and family_of(edition.edition_id) == family)
+def _family_names(editions: Sequence[EditionBindings]) -> dict[str, set[str]]:
+    families: dict[str, set[str]] = {}
+    for edition in editions:
+        if not edition.bindings and edition.interprets:
+            continue
+        family = family_of(edition.edition_id)
+        names = families.setdefault(family, set())
+        names.add(_fold(family))
+        if edition.designation:
+            names.add(_fold(edition.designation))
+        if edition.title:
+            names.add(_fold(edition.title))
+    return families
+
+
+def family_for(instrument: str, editions: Sequence[EditionBindings]) -> tuple[EditionBindings, ...]:
+    asked = _fold(instrument or "")
+    if not asked:
+        return ()
+    families = _family_names(editions)
+    matched = [family for family, names in families.items() if asked in names]
+    if len(matched) != 1:
+        return ()
+    family = matched[0]
+    own = (edition for edition in editions if family_of(edition.edition_id) == family)
     return tuple(sorted(own, key=lambda edition: edition.edition_id))
 
 
-def asks_which_edition_binds(question: str) -> bool:
-    return _ASKS_WHICH_BINDS.search(question or "") is not None
+def family_choices(editions: Sequence[EditionBindings]) -> list[str]:
+    names: dict[str, str] = {}
+    for edition in editions:
+        if not edition.bindings and edition.interprets:
+            continue
+        family = family_of(edition.edition_id)
+        if family not in names:
+            names[family] = edition.designation or edition.title or family
+    return sorted(dict.fromkeys(names.values()))
 
 
 def _when(binding: EditionBinding) -> str:
@@ -64,15 +82,53 @@ def readable(provision: str) -> bool:
     return provision.startswith("§")
 
 
-def provision_call(provision: str, territory: str, as_of: str | None = None) -> str:
+def provision_call(provision: str, territory: str, as_of: str | None = None, *, instrument: str = "") -> str:
     if not readable(provision):
         return f"{provision} is not a § of consolidated law, which law-lookup reads; quote it from its binding record."
-    return door_call(LAW_LOOKUP, question=provision, instrument=provision, jurisdiction=territory, as_of=as_of)
+    return door_call(
+        LAW_LOOKUP,
+        instrument=instrument or None,
+        provisions=[provision],
+        jurisdiction=territory,
+        as_of=as_of,
+    )
+
+
+TRANSITION_QUERY = "Schlussbestimmungen Inkrafttreten Übergangsbestimmungen anhängige Verfahren"
+DEVIATIONS_QUERY = "Abweichungen Maßgaben {work}"
+
+
+def law_text_call(query: str, binding: EditionBinding, as_of: str | None) -> str:
+    return door_call(
+        LAW_LOOKUP,
+        query=query,
+        instrument=binding.title,
+        jurisdiction=binding.territory,
+        as_of=as_of,
+    )
+
+
+def unrecorded_deviations(editions: Sequence[EditionBindings], day: str, land: str) -> list[str]:
+    bindings = [
+        (edition, binding)
+        for edition in editions
+        for binding in edition.bindings
+        if not land or binding.territory == land
+    ]
+    if not bindings or any(binding.deviations for _edition, binding in bindings):
+        return []
+    work = family_name(editions)
+    return [
+        f"The binding data records no deviation of {binding.law} from {work} in {binding.territory}; "
+        f"whether it makes {work} binding with deviations stands in its text: "
+        f"{law_text_call(DEVIATIONS_QUERY.format(work=work), binding, day or edition.law_until(binding))}"
+        for edition, binding in bindings
+    ]
 
 
 def deviation_calls(editions: Sequence[EditionBindings], day: str = "", land: str = "") -> list[str]:
     calls = dict.fromkeys(
-        provision_call(named, binding.territory, day or edition.law_until(binding))
+        provision_call(named, binding.territory, day or edition.law_until(binding), instrument=binding.title)
         for edition in editions
         for binding in edition.bindings
         if not land or binding.territory == land
@@ -92,14 +148,3 @@ def by_land(editions: Sequence[EditionBindings]) -> list[str]:
 def family_name(editions: Sequence[EditionBindings]) -> str:
     first = editions[0]
     return first.designation or first.title or first.name
-
-
-def binding_lead(query: str) -> str:
-    if not asks_which_edition_binds(query):
-        return ""
-    editions = family_in(query, editions_in_reach())
-    lines = [*by_land(editions), *deviation_calls(editions)]
-    if not lines:
-        return ""
-    head = f"Which edition of {family_name(editions)} binds, by Land. {BINDING_SOURCE} law-lookup answers the same:"
-    return "\n".join([head, *lines]) + "\n\n"

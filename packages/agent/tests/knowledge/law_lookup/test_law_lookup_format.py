@@ -11,17 +11,20 @@ from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
 
 pytestmark = pytest.mark.asyncio
 
-_QUESTION = "Which documents does a permit application carry?"
-_NAMED = "What does § 63 Building Code require?"
 _SECOND_PART = "The drawings are signed by a licensed architect"
 
 
-async def _ask(text: str | None = None, instrument: str = "§ 63 para 1 Building Code", question: str = _QUESTION):
+async def _ask(
+    text: str | None = None, *, instrument: str = "Building Code", provisions: tuple[str, ...] = ("§ 63 para 1",)
+):
     portal = xa.Portal.with_codes()
     if text is not None:
         portal.set_text(xa.CODE_URL, "Building Code", text)
     async with xa.session(portal, catalog=[xa.catalog_entry()]) as lookup:
-        return await lookup.call(question=question, instrument=instrument)
+        args = {"instrument": instrument}
+        if provisions:
+            args["provisions"] = list(provisions)
+        return await lookup.call(**args)
 
 
 async def test_the_block_carries_every_field_the_grounding_grammar_needs():
@@ -74,7 +77,7 @@ def _lanes_filed(output: str, token) -> list:
 
 async def test_the_lane_is_the_legal_source_lane_not_unknown():
     token = begin_grounding_capture()
-    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code"), token)
+    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code", provisions=()), token)
 
     assert lane.kind == "building_law"
 
@@ -82,14 +85,16 @@ async def test_the_lane_is_the_legal_source_lane_not_unknown():
 @pytest.mark.xfail(strict=True, reason="PORTED.md observation 2: a law hit's lane is keyed to RIS for any source")
 async def test_a_law_hit_s_lane_is_not_named_for_another_country_s_source():
     token = begin_grounding_capture()
-    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code"), token)
+    (lane,) = _lanes_filed(await _ask(instrument="§ 63 Building Code", provisions=()), token)
 
     assert lane.key != "building_law_ris"
 
 
 async def test_a_named_provision_arrives_whole():
     parts = "\n".join(f"({index}) " + "Text " * 100 for index in range(1, 12))
-    output = await _ask(f"Permit application\n§ 63. {parts}\n(12) Last part.", instrument="§ 63 Building Code")
+    output = await _ask(
+        f"Permit application\n§ 63. {parts}\n(12) Last part.", instrument="§ 63 Building Code", provisions=()
+    )
 
     assert "(12) Last part." in xa.body_of(output)
     assert LAW_GOES_ON_NOTE not in output
@@ -97,7 +102,7 @@ async def test_a_named_provision_arrives_whole():
 
 async def test_a_named_provision_is_still_bounded():
     long_parts = "\n".join(f"({index}) " + "Text " * 200 for index in range(1, 12))
-    output = await _ask(f"Permit application\n§ 63. {long_parts}", instrument="Building Code", question=_NAMED)
+    output = await _ask(f"Permit application\n§ 63. {long_parts}", provisions=("§ 63",))
 
     assert len(xa.body_of(output)) <= SECTION_MAX_CHARS
     assert LAW_GOES_ON_NOTE in output
@@ -114,6 +119,6 @@ async def test_a_provision_too_long_to_hand_over_stays_its_part():
     parts = "\n".join(f"({index}) " + "Text " * 300 for index in range(1, 12))
     assert len(parts) > SECTION_MAX_CHARS
 
-    output = await _ask(f"Permit application\n§ 63. {parts}", instrument="§ 63 para 2 Building Code")
+    output = await _ask(f"Permit application\n§ 63. {parts}", instrument="§ 63 para 2 Building Code", provisions=())
 
     assert output.count("\n[") == 1
