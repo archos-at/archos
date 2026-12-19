@@ -3264,6 +3264,10 @@
     "de": "Beim Vergleich zweier Ausgaben werden Tabellen jetzt Zelle für Zelle geprüft und auch eine aus einem Satz entfernte Bedingung erkannt, sodass eine geänderte Tabelle nicht mehr als „nur redaktionelle Änderungen“ eingestuft wird."
   },
   {
+    "en": "Comparing two editions now reads tables cell by cell and notices a condition dropped from a sentence, so a changed table is no longer called \"editorial changes only\". It keeps decimals and classes such as A2-s1,d0 whole, pairs rows within their group, and does not count notation, an empty cell or a renumbered row as a change; a table rewritten beyond pairing is said to be rewritten.",
+    "de": "Der Vergleich zweier Ausgaben liest Tabellen jetzt Zelle für Zelle und erkennt, wenn eine Bedingung aus einem Satz gestrichen wurde. Eine geänderte Tabelle gilt daher nicht mehr als „nur redaktionell geändert“. Dezimalzahlen und Klassen wie A2-s1,d0 bleiben unverändert, Zeilen werden innerhalb ihrer Gruppe einander zugeordnet und Schreibweisen, leere Zellen oder neu nummerierte Zeilen nicht als Änderungen gewertet; lässt sich eine Tabelle nicht mehr zuordnen, gilt sie als umgeschrieben."
+  },
+  {
     "en": "Comparing two plans now lists each opening a consultant's plan names, such as „WD 05 · 100/210“, with whether your plan has an opening there or the wall drawn through, the mismatches first. You see at a glance which opening is missing, and choosing one rings it on the plan.",
     "de": "Beim Vergleich zweier Pläne werden jetzt alle Öffnungen mit den Bezeichnungen aus dem Plan des Fachplaners aufgelistet, etwa „WD 05 · 100/210“. Dabei sehen Sie, ob Ihr Plan dort eine Öffnung oder eine durchgehende Wand zeigt – Abweichungen werden zuerst angezeigt. So sehen Sie auf einen Blick, welche Öffnung fehlt. Wenn Sie eine auswählen, wird sie im Plan eingekreist."
   },
