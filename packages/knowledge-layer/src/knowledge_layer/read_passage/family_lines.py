@@ -63,6 +63,10 @@ def _year(*texts: str) -> int:
     return int(found[0]) if found else 0
 
 
+def edition_year(member: FamilyMember) -> int:
+    return _year(member.title, member.file_name)
+
+
 def _number_key(number: str) -> tuple[int, ...]:
     return tuple(int(part) for part in number.split("."))
 
@@ -258,7 +262,8 @@ def _marks_line(member: FamilyMember, marks: MarkedClauses) -> str:
     verb = "is" if marks.unread == 1 else "are"
     parts += [f"{marks.unread} of its passages {verb} not read for marks"] if marks.unread else []
     call = door_call(PASSAGE_READ, document=marks.document, changes=True)
-    head = f"Its change list {named(marks.title)} marks against {marks.against}, at every depth"
+    reach = "at every depth" if marks.complete else f"in the first {marks.read} of its passages, as far as was read"
+    head = f"Its change list {named(marks.title)} marks against {marks.against}, {reach}"
     return f"{head}: {'; '.join(parts)}. Every marked change: {call}"
 
 
@@ -268,7 +273,8 @@ def _marks_named(items: Sequence[str]) -> str:
 
 def _difference(member: FamilyMember, other: FamilyMember, stated: dict[str, str], marks: MarkedClauses | None) -> str:
     marks = marks if marks is not None and marks.compares(other.title) else None
-    changes = [*_heading_changes(member, other, marks is not None), *_sub_lines(member, other, marks is not None)]
+    full = marks is not None and marks.complete
+    changes = [*_heading_changes(member, other, full), *_sub_lines(member, other, full)]
     if zero := _zero_line(member, other):
         changes.append(zero)
     if member.page_count and other.page_count:

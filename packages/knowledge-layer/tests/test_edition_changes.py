@@ -207,6 +207,40 @@ async def test_the_marked_passages_of_the_named_change_lists_are_fetched_in_read
     found = await edition_changes.marked_passages(store, "base_corpus", {"chunking": {"$ne": "x"}}, ["a.pdf"])
 
     assert found == [NEW_CLAUSE, RENUMBERED]
-    assert asked[0]["filters"] == {"$and": [{"chunking": {"$ne": "x"}}, {"file_name": {"$in": ["a.pdf"]}}]}
+    assert asked[0]["filters"] == {"$and": [{"chunking": {"$ne": "x"}}, {"file_name": {"$eq": "a.pdf"}}]}
     assert asked[0]["order_by"] == "reading_order"
+    assert edition_changes.MARKS_READ_PARTLY not in NEW_CLAUSE.metadata
     assert await edition_changes.marked_passages(store, "base_corpus", None, []) == []
+
+
+async def test_each_change_list_is_fetched_on_its_own_and_one_read_to_the_cap_says_so(monkeypatch):
+    monkeypatch.setattr(edition_changes, "MARKED_REACH", 3)
+    first, second = _marked("3.13", "3.13 PV", (0, 7, "content")), _marked("4.1", "4.1 Wand", (0, 8, "content"))
+    lists = {"a.pdf": [UNCHANGED, first, UNCHANGED], "b.pdf": [second]}
+
+    async def fetch(**arguments):
+        return lists[arguments["filters"]["file_name"]["$eq"]]
+
+    found = await edition_changes.marked_passages(SimpleNamespace(fetch=fetch), "base_corpus", None, ["a.pdf", "b.pdf"])
+
+    assert found == [first, second]
+    assert first.metadata[edition_changes.MARKS_READ_PARTLY] == 3
+    assert edition_changes.MARKS_READ_PARTLY not in second.metadata
+    first.metadata["document_id"] = "doc-2"
+    lead = edition_changes.changes_lead([first], SINCE_2019)
+    assert "These hits hold the marks of its first 3 passages only." in lead
+
+
+def _on_page(clause: str, page: int, kind: str) -> SimpleNamespace:
+    chunk = _marked(clause, f"{clause} Text", (0, len(clause), kind))
+    chunk.page_number = page
+    return chunk
+
+
+def test_the_marked_passages_read_in_page_order_within_content_and_editorial_marks():
+    late, early, middle = _on_page("11", 23, "content"), _on_page("0", 4, "content"), _on_page("3.13", 8, "content")
+    renumbered = _on_page("7.1.8", 15, "editorial")
+
+    ranked = edition_changes.changes_first([late, renumbered, RULE, early, middle], SINCE_2019)
+
+    assert ranked == [early, middle, late, renumbered, RULE]

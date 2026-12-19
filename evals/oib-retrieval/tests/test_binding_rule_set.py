@@ -166,6 +166,21 @@ def test_a_question_naming_a_guideline_counts_a_hit_of_another_one():
     assert runner._other_guideline("Wie breit ist ein Fluchtweg?", ["b"], titles) is None
 
 
+def test_a_run_without_marks_or_titles_counts_nothing_rather_than_zero():
+    from oib_retrieval.binding_rule.search import Ranking
+
+    question = labelled.Question("q", "change", "Was ändert sich in OIB-RL 2?", "W", frozenset({"a"}))
+    ranking = Ranking(pool=["a"], answer=["a"], answer_ids=["c1", "c2"])
+    rows = runner.report([question], [ranking], frozenset(), marks={}, titles={})
+    assert rows[0]["shown_marks"] is None
+    assert rows[0]["other_guideline"] is None
+    numbers = runner.summary(rows)
+    assert numbers["content@6"] is None
+    assert numbers["unchanged@6"] is None
+    assert numbers["other_guideline"] is None
+    assert "| – |" in runner.render(rows)
+
+
 def test_a_change_list_passage_is_read_for_the_marks_it_shows():
     from oib_retrieval.binding_rule import corpus
 

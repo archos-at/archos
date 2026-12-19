@@ -41,7 +41,7 @@ def report(
             "rank": labelled.first_rank(ranking.answer, question.answers),
             "change_rank": labelled.first_rank(ranking.answer, changes),
             "answer": ranking.answer,
-            "shown_marks": [(marks or {}).get(chunk) for chunk in ranking.answer_ids[:SHOWN]],
+            "shown_marks": [marks.get(chunk) for chunk in ranking.answer_ids[:SHOWN]] if marks else None,
             "other_guideline": _other_guideline(question.query, ranking.answer_ids, titles or {}),
         }
         for question, ranking in zip(asked, ranked, strict=True)
@@ -49,14 +49,14 @@ def report(
 
 
 def _families(text: str) -> frozenset[str]:
-    from agent.common.family_query import guideline_numbers
+    from agent.common.family_query import listed_guideline_numbers
 
-    return frozenset(number.split(".")[0] for number in guideline_numbers(text))
+    return frozenset(number.split(".")[0] for number in listed_guideline_numbers(text))
 
 
 def _other_guideline(query: str, chunks: Sequence[str], titles: dict[str, str]) -> bool | None:
     asked = _families(query)
-    if not asked:
+    if not asked or not titles:
         return None
     named = (_families(titles[chunk]) for chunk in chunks if chunk in titles)
     return any(families and not families & asked for families in named)

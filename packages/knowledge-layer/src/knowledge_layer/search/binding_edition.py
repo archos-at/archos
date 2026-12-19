@@ -95,8 +95,16 @@ class _Site:
         return beside and not _named(edition_id, use, self.years)
 
     def names_edition(self, use) -> bool:
-        numbers = _numbers(use)
-        return bool(use.edition_id and numbers and numbers <= self.asked and _named(use.edition_id, use, self.years))
+        return bool(use.edition_id and self.years and _named(use.edition_id, use, self.years) and self.names_work(use))
+
+    def names_work(self, use) -> bool:
+        from agent.common.family_query import listed_guideline_numbers
+
+        numbers = listed_guideline_numbers(use.designation or "")
+        if numbers:
+            return numbers <= listed_guideline_numbers(self.query)
+        own = {word for word in _lexemes(use.title) if len(word) >= SCOPE_WORD_MIN and not word.isdigit()}
+        return bool(own) and _names(self.asked, own)
 
     def rule_of(self, chunk) -> tuple[str, str] | None:
         from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD

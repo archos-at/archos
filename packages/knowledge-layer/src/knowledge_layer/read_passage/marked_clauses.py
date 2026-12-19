@@ -20,7 +20,7 @@ from .outline import _whole_document_filters
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
-_MAX_CHANGE_CHUNKS = 600
+MAX_CHANGE_CHUNKS = 600
 
 
 @dataclass(frozen=True)
@@ -33,9 +33,14 @@ class MarkedClauses:
     changed: tuple[str, ...]
     editorial: tuple[str, ...]
     unread: int
+    read: int = 0
+
+    @property
+    def complete(self) -> bool:
+        return self.read < MAX_CHANGE_CHUNKS
 
     def compares(self, other_title: str) -> bool:
-        return self.against == EARLIER_EDITION or self.against.casefold() in other_title.casefold()
+        return self.against != EARLIER_EDITION and self.against.casefold() in other_title.casefold()
 
 
 def _runs(chunk: Any) -> list[ChangeMark]:
@@ -79,11 +84,12 @@ def marked_clauses(chunks: Sequence[Any], document: str, title: str) -> MarkedCl
         changed=tuple(clause for clause in rest if CONTENT in kinds[clause]),
         editorial=tuple(clause for clause in rest if CONTENT not in kinds[clause]),
         unread=len(chunks) - len(marked),
+        read=len(chunks),
     )
 
 
 async def _read(target: PassageTarget) -> MarkedClauses | None:
-    fetched = await _fetch_all([target], _whole_document_filters, f"changes in {target.file_name}", _MAX_CHANGE_CHUNKS)
+    fetched = await _fetch_all([target], _whole_document_filters, f"changes in {target.file_name}", MAX_CHANGE_CHUNKS)
     if fetched.failures:
         logger.warning("Change list %s could not be read", target.file_name, exc_info=fetched.failures[0])
     return marked_clauses(fetched.chunks, target.document_id or target.title or target.file_name, target.title or "")

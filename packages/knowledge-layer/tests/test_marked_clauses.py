@@ -131,3 +131,37 @@ class TestTheOverviewNamesWhatTheChangeListMarks:
 
         assert f'Among the sub-Punkte, new in Ausgabe Mai 2023: 3.13 "{PV}"' in line
         assert "Its change list" not in line
+
+    async def test_the_change_list_of_another_edition_leaves_the_outline_comparison(self, corpus):
+        older = SimpleNamespace(
+            **{**vars(CHANGE_ROW), "display_title": "Änderungen zu OIB-Richtlinie 2, Ausgabe April 2019"}
+        )
+        store = corpus({"2": NEW_FILE, "2 (2019)": OLD_FILE}, stored=STORED, companions=(older,))
+        store.outlines[NEW_FILE] = _outline(NEW_FILE, ("3.12", "Rauchableitung"), ("3.13", PV))
+        store.outlines[OLD_FILE] = _outline(OLD_FILE, ("3.12", "Rauchableitung"))
+        store.documents = {CHANGES: _change_list()}
+
+        out = await family_search("OIB 2")
+
+        assert f'Among the sub-Punkte, new in Ausgabe Mai 2023: 3.13 "{PV}"' in out
+        assert "Its change list" not in out
+
+    async def test_a_legend_that_names_no_edition_compared_against_leaves_the_outline_comparison(self, corpus):
+        unnamed = _change_list()
+        for chunk in unnamed:
+            chunk.metadata.pop("changes_against", None)
+
+        line = await _overview(corpus, unnamed)
+
+        assert f'Among the sub-Punkte, new in Ausgabe Mai 2023: 3.13 "{PV}"' in line
+        assert "Its change list" not in line
+
+    async def test_a_change_list_read_only_up_to_the_cap_says_so_and_keeps_the_outline(self, corpus, monkeypatch):
+        from knowledge_layer.read_passage import marked_clauses as module
+
+        monkeypatch.setattr(module, "MAX_CHANGE_CHUNKS", len(_change_list()))
+
+        line = await _overview(corpus, _change_list())
+
+        assert f"marks against Ausgabe April 2019, in the first {len(_change_list())} of its passages" in line
+        assert f'Among the sub-Punkte, new in Ausgabe Mai 2023: 3.13 "{PV}"' in line

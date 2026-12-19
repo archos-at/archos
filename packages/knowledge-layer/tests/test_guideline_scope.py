@@ -59,6 +59,26 @@ def test_a_question_naming_no_guideline_keeps_every_passage():
     assert other_guidelines_notice(frozenset(), "Fluchtweglänge GK 4") == ""
 
 
+def test_guidelines_joined_in_one_question_are_each_kept():
+    pool = [RL_6, RL_2, RL_1_NOTES, RL_23_NOTES]
+
+    kept, left_out = other_guidelines(pool, "Fluchtwege nach OIB-Richtlinien 2 und 6")
+
+    assert kept == [RL_6, RL_2, RL_23_NOTES]
+    assert other_guidelines(pool, "OIB-RL 1 bis 2.3")[0] == [RL_2, RL_1_NOTES, RL_23_NOTES]
+    assert other_guidelines(pool, "RL 2.1 bis 2.3")[0] == [RL_2, RL_23_NOTES]
+
+
+def test_a_title_joining_guidelines_is_kept_when_it_names_the_asked_one(monkeypatch):
+    joined = _hit("oib-rl_1_und_2_anhang.pdf")
+    monkeypatch.setattr(
+        "agent.knowledge.factory.get_document_display_titles",
+        lambda *_a, **_k: {"oib-rl_1_und_2_anhang.pdf": "Anhang zu den OIB-Richtlinien 1 und 2"},
+    )
+
+    assert other_guidelines([joined], QUESTION)[0] == [joined]
+
+
 SECTIONS = FolderHit("org_x", "Schnitte", "Der Ordner enthält Schnitte zu Fassaden.", "fresh", 0.4)
 FIRE = FolderHit("org_x", "Brandschutz", "Nachweise nach OIB-Richtlinie 2 für Bauteil B.", "fresh", 0.3)
 
@@ -83,3 +103,7 @@ def test_a_question_naming_no_guideline_points_at_every_matching_folder():
 
     assert 'folder "Schnitte"' in routes
     assert 'folder "Brandschutz"' in routes
+
+
+def test_a_folder_naming_one_of_joined_guidelines_is_shown():
+    assert 'folder "Brandschutz"' in _routes("Wie lang darf der Fluchtweg nach OIB-Richtlinien 4 und 2 sein?")

@@ -366,15 +366,19 @@ that edition and put it first (`binding_edition.named_editions`):
 
 | questions | n | hit@3 | MRR | content-marked in top 6 | unmarked in top 6 | another guideline |
 |---|---|---|---|---|---|---|
-| change | 26 | 1.00 → 1.00 | 0.955 → 0.955 | 0.11 → 0.74 | 0.53 → 0.00 | 0.79 → 0.00 |
+| change | 26 | 1.00 → 1.00 | 0.955 → 1.000 | 0.11 → 0.81 | 0.53 → 0.00 | 0.79 → 0.00 |
 | rule | 62 | 0.82 → 0.82 | 0.670 → 0.670 | 0.00 → 0.00 | 0.00 → 0.00 | 1.00 → 0.00 (2) |
 | special part | 10 | 0.70 → 0.70 | 0.600 → 0.606 | – | – | 0.00 → 0.00 (2) |
 | notes | 10 | 1.00 → 1.00 | 0.800 → 0.800 | – | – | 1.00 → 0.00 (4) |
 | other edition | 2 | 0.50 → 1.00 | 0.250 → 1.000 | – | – | 0.50 → 0.00 (2) |
 
-The number in brackets is how many questions of that row name a Richtlinie.
+The number in brackets is how many questions of that row name a Richtlinie. A "–" is not measured: the row has no change list read for marks, or no
+question naming a Richtlinie, or a run without the titles; it is never counted as 0.
 Every other answer keeps its rank, definitions, reasons and project questions
-included. The two other-edition questions name an edition that does not bind at the
+included. "Welche Begriffsbestimmungen der OIB-Richtlinien wurden 2023
+geändert?" moved from rank 2 and 3 to 1 once each change list was fetched on
+its own and read in order. The reranker is not deterministic: two runs of the
+same code put "Fluchtweglänge OIB-RL 2.3" at rank 2 and at rank 3. The two other-edition questions name an edition that does not bind at the
 site: "Fluchtweglänge OIB-Richtlinie 2 Ausgabe 2023" at a 2019 site came back
 without its answer and now has it at rank 1, "Geländerhöhe OIB-Richtlinie 4
 Ausgabe 2019" at a 2023 site moved from rank 2 to 1. A change list with fewer

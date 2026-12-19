@@ -4,9 +4,9 @@ from collections.abc import Iterable
 
 
 def guideline_families(text: str | None) -> frozenset[str]:
-    from agent.common.family_query import guideline_numbers
+    from agent.common.family_query import listed_guideline_numbers
 
-    return frozenset(number.split(".")[0] for number in guideline_numbers(text or ""))
+    return frozenset(number.split(".")[0] for number in listed_guideline_numbers(text or ""))
 
 
 def _on_the_base_shelf(chunk) -> bool:

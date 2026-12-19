@@ -288,3 +288,19 @@ def test_a_year_alone_or_a_change_question_names_no_edition():
     assert [hit.name for hit in binding_editions_first(NAMED_RANKED, "Fluchtweg OIB-Richtlinie 2")][0] == (
         "notes 5.1.1 of 2023"
     )
+
+
+def test_a_measurement_and_a_year_name_no_work_and_so_no_edition():
+    _site(*VIENNA)
+    assert named_editions("Fluchtweg 2 m im Jahr 2019") == []
+    assert named_editions("OIB-RL 2.1 Ausgabe 2019") == []
+    assert [hit.name for hit in binding_editions_first(NAMED_RANKED, "Fluchtweg 2 m im Jahr 2019")][0] == (
+        "notes 5.1.1 of 2023"
+    )
+
+
+def test_a_work_without_a_number_is_named_by_its_title():
+    terms = EditionUse("work:terms", TERMS, "information", "none", title="Begriffsbestimmungen", edition_label="2023")
+    _site(*VIENNA, terms)
+    assert named_editions("Begriffsbestimmungen Ausgabe 2023 Aufenthaltsraum") == [TERMS]
+    assert named_editions("Aufenthaltsraum 2023") == []

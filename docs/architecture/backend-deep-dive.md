@@ -1078,8 +1078,9 @@ ones by number and title, and new or gone ones without a heading by number
 (`read_passage/outline_changes.py`). A Punkt 0 that differs in at most two places
 is said in its words (`Punkt 0 adds "wobei gegenseitige Wechselwirkungen zu
 berücksichtigen sind"`); one that differs more ends with the call that reads the
-other edition's Punkt 0. Where the part has a change list
-against that edition that was read for marks, the line takes what is new from
+other edition's Punkt 0. Where the shown edition of the part has a change list
+(its year is that edition's year) whose legend names the edition compared against,
+and it was read for marks, the line takes what is new from
 its content marks instead of from the headings, at every depth: the Punkte
 whose number lies in a content mark (one under a new Punkt is folded into it
 and counted), the ones changed in content, how many only editorially, how many
@@ -1087,7 +1088,9 @@ of its passages were read without marks, and the `passage-read` call with
 `changes: true` that lists every marked change
 (`read_passage/marked_clauses.py`). The headings miss what a list marks: OIB-RL
 2, Ausgabe Mai 2023, adds 3.5.12 to 3.5.14 and 7.1.7 under Punkte both editions
-keep. A
+keep. A list of another edition, or one whose legend names no edition, leaves the
+heading comparison standing; a list longer than the read (`MAX_CHANGE_CHUNKS`)
+says how many of its passages were read and keeps the headings below the Punkte. A
 dotted number ("OIB 2.2") narrows it to that part. No ranked hit rides beside
 the overview, and the requery judge never runs on it. One search round, then one round of Punkt opens. Membership is derived from what is indexed
 (`oib_families`), so a deployment without 2.3 is never told it has one, and a
@@ -1195,9 +1198,11 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    absent to rank 13 of 16). A question that names a work and a year of one of
    its editions ("OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019") is
    searched once more inside that edition (`binding_edition.named_editions`:
-   the edition's year in its id or label, every number of its designation
-   among the question's words; never a change question, whose years name the
-   edition compared against).
+   the edition's year in its id or label, and the work named: every number of
+   its designation among the guideline numbers the question lists, "2 und 4"
+   and "2.1 bis 2.3" included (`family_query.listed_guideline_numbers`), or for
+   a work without one its title's words; a bare "2 m im Jahr 2019" names none.
+   Never a change question, whose years name the edition compared against).
 
 3. **Reranker** — a cross-encoder first, the LLM judge as its fallback.
    `reranker_provider` (config field, env default `RERANKER_PROVIDER`; the
@@ -1436,14 +1441,16 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   `search/edition_changes.py`: a change word plus a year or an edition word)
   reads them, searches them once more on their own and once inside the change
   documents of the Richtlinie it names, fetches every marked passage of the
-  latter in reading order (`edition_changes.marked_passages`), and puts those
-  first after the rerank: the own list's passages with content marks, then its
-  editorial ones, then the Leitfaden's. A change document's passage read for
+  latter (`edition_changes.marked_passages`, each list on its own up to
+  `MARKED_REACH` passages; a longer one is logged and its lead says how far it
+  was read), and puts those first after the rerank: the own list's passages
+  with content marks, then its editorial ones, then the Leitfaden's, each in
+  reading order. A change document's passage read for
   marks and holding none leaves the answer (`without_unchanged`): it is the
   new text, unchanged, and filled the answer before. A list read before the
-  marks were kept stays in. A question that names an OIB-Richtlinie leaves out
-  the base shelf's passages of documents whose title names only other
-  Richtlinien, and names those documents by title, four at most
+  marks were kept stays in. A question that names an OIB-Richtlinie, or joins
+  several ("Richtlinien 2 und 4", "RL 2.1 bis 2.3"), leaves out the base
+  shelf's passages of documents whose title names only other Richtlinien, and names those documents by title, four at most
   (`search/guideline_scope.py`); the folder channel shows no folder whose
   path and abstract name none of the Richtlinien asked about. A search narrowed to change documents only (`doc_class`, or a
   `file_name` that is one) reads them too. The same base-collection

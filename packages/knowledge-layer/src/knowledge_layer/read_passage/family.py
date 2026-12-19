@@ -10,6 +10,7 @@ from knowledge_layer.search import binds_here
 
 from .family_lines import Companion
 from .family_lines import companions_of
+from .family_lines import edition_year
 from .family_lines import family_trailer
 from .fetch import _fetch_query
 from .marked_clauses import change_lists_read
@@ -156,7 +157,10 @@ def _shown_and_others(members: Sequence[FamilyMember]) -> tuple[tuple[FamilyMemb
     return tuple(shown.values()), tuple(others)
 
 
-def _change_lists(base: Any, companions: Sequence[Companion]) -> dict[str, PassageTarget]:
+def _change_lists(
+    base: Any, companions: Sequence[Companion], shown: Sequence[FamilyMember]
+) -> dict[str, PassageTarget]:
+    years = {member.number: edition_year(member) for member in shown}
     return {
         companion.number: PassageTarget(
             base.collection,
@@ -166,7 +170,10 @@ def _change_lists(base: Any, companions: Sequence[Companion]) -> dict[str, Passa
             title=companion.title,
         )
         for companion in companions
-        if companion.kind == "amendment" and not companion.of_guide
+        if companion.kind == "amendment"
+        and not companion.of_guide
+        and companion.year
+        and companion.year == years.get(companion.number)
     }
 
 
@@ -217,7 +224,7 @@ async def family_overview(entries: Sequence[Any], family_key: str, part: str | N
     shown, others = _shown_and_others(members)
     parts = held if narrowed else tuple(member.number for member in shown)
     companions = companions_of(rows, family.label, shown)
-    marked = await change_lists_read(_change_lists(base, companions))
+    marked = await change_lists_read(_change_lists(base, companions, shown))
     chunks = tuple(chunk for member in shown for chunk in member.chunks)
     logger.info("Family overview: %s read %d member(s), shows %d", family.label, len(members), len(shown))
     return FamilyOverview(
