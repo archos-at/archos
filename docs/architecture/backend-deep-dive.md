@@ -1126,7 +1126,8 @@ legal prose is named and a sentence only stands elsewhere word for word when the
 comparison signs only come from a prose line before a number, so a short readable line such as
 „Tür ≤ 90 cm“ or „Gangbreite ≤ 1,20 m“ counts while page-scan and diagram symbols do not; a
 leading quantity (including abbreviated and area or volume units such as `m`, `cm`, `kg`, `l`,
-`m2`, `cm²`, `cm³`, `mm²`, `dm²`, `km²`, `Stk`, `lfm`, `W`, `MWh`, `m²` and `m²a`), thousand
+`m2`, `cm²`, `cm³`, `mm²`, `dm²`, `km²`, `Stk`, `lfm`, `W`, `MWh`, `m²`, `m²a`, `m2a`, `m3a`
+and `N/mm²`), thousand
 figure or date is not a clause label, and an actual clause label such as `8` or `4.2` is stripped
 once from the clause's own first sentence, even before a digit, quoted text in `„…“`, `«…»` or
 `‚…‘` or a parenthesis, not from a later sentence or an edition without a prepended label; only
@@ -1147,11 +1148,14 @@ insertion elsewhere is still named even if its word occurs in that heading. A
 sentence the clause no longer has is named where it now stands when its words appear word for
 word in another clause, even inside a longer prose sentence that did not have them before („…
 now stands in 3.9.8“), within one prose sentence or one sentence inside one table cell. Prose
-sentences and table cells both keep decimals, ellipses, spaced dates and abbreviations such as
-`z.B.` and `i.d.R.` inside one sentence; cells also split on `•`, `–`, `-`, `▪` and semicolons
-even without following space, and moves never cross sentences, cells or table-cell fragments,
-while a prose sentence moved whole into a table cell still counts, also when the clause was
-renumbered, and as a renamed term only when one run
+sentences and table cells both keep decimals, ellipses, numeric and month-name dates and
+abbreviations such as `z.B.` and `i.d.R.` inside one sentence; cells also split on `•`/`▪` and
+semicolons even without following space, and on `-`, `–` or `—` when standing as a marker with
+space on both sides, and moves never cross sentences, cells or table-cell fragments, while a
+prose sentence moved whole into a table cell still counts, also when the clause was renumbered.
+The gone and dropped checks still break at every full stop, so an abbreviation in a neighbouring
+sentence cannot merge it and hide a removed or changed word, and a renamed term is named only
+when one run
 of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
 Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The

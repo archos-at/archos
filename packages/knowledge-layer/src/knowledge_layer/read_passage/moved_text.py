@@ -16,6 +16,7 @@ from .moved_sentences import _display_sentence
 from .moved_sentences import _joined
 from .moved_sentences import _old_label
 from .moved_sentences import _prose_sentences
+from .moved_sentences import _raw_prose_sentences
 from .moved_sentences import _sentence_keys
 from .moved_sentences import _sentence_label
 from .moved_sentences import _sentence_start
@@ -417,12 +418,33 @@ def _compared_clause(
         items = _left_sentences(old, clause, pairing)
         return listed + _limited(items, _gone_limit(old, text, items))
     below = "\n".join(other for name, (other, _marks, _unread) in whole.items() if name.startswith(f"{clause}."))
-    items = _settled(differences(old, text, below), clause, old, text, pairing)
+    moved = _placed_sentences(old, clause, pairing)
+    raw = differences(old, text, below)
+    if moved:
+        raw = [item for item in raw if not (item.sentence and _inside_moved(item.sentence, moved))]
+    items = [*(item for _text, item in moved), *_settled(raw, clause, old, text, pairing)]
     return listed + _limited(items, _gone_limit(old, text, items))
 
 
+def _placed_sentences(old: str, clause: str, pairing: Pairing) -> list[tuple[str, Difference]]:
+    moved = []
+    for span, sentence in _prose_sentences(old):
+        active = _sentence_label(sentence, span, clause)
+        if pairing.holds(clause, sentence, active):
+            continue
+        target = pairing.placed(sentence, clause, active)
+        if target:
+            shown = _display_sentence(sentence, active)
+            moved.append((sentence, Difference(f"{quoted(shown, _LEAD_CHARS)} now stands in {target}", ())))
+    return moved
+
+
+def _inside_moved(sentence: str, moved: Sequence[tuple[str, Difference]]) -> bool:
+    return any(sentence.strip() in full for full, _item in moved)
+
+
 def _gone_limit(old: str, new: str, items: Sequence[Difference]) -> int:
-    sentences = len(_prose_sentences(old))
+    sentences = len(_raw_prose_sentences(old))
     gone = sum(1 for item in items if item.said.startswith("no longer says"))
     if sentences <= 2 or gone * 2 <= sentences:
         return 1

@@ -933,6 +933,7 @@ def test_old_prose_sentences_keep_abbreviations_ellipses_and_dates_whole():
         "Türen müssen z.B. jederzeit i.d.R. leicht geöffnet werden können.",
         "Türen müssen ... jederzeit leicht geöffnet werden können.",
         "Türen müssen ab 1. 1. 2021 jederzeit leicht geöffnet werden können.",
+        "Türen müssen ab 1. Januar 2021 jederzeit leicht geöffnet werden können.",
     ):
         table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {sentence} |"
         found = compared(
@@ -945,7 +946,25 @@ def test_old_prose_sentences_keep_abbreviations_ellipses_and_dates_whole():
 def test_superscript_and_trade_units_are_not_clause_labels_without_labels():
     A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
     H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
-    for unit in ("cm²", "cm³", "mm²", "dm²", "km²", "mm3", "dm3", "Stk", "lfm", "W", "MWh"):
+    for unit in (
+        "cm²",
+        "cm³",
+        "mm²",
+        "dm²",
+        "km²",
+        "mm3",
+        "dm3",
+        "Stk",
+        "lfm",
+        "W",
+        "MWh",
+        "m2a",
+        "m3a",
+        "M2A",
+        "M3A",
+        "N/mm²",
+        "N/MM²",
+    ):
         old = f"8 {unit} Fluchtweg müssen überall vorhanden sein."
         found = compared(
             _edition("old", {"8": old}, label=False),
@@ -986,3 +1005,14 @@ def test_a_prefixed_label_before_guillemets_or_single_quotes_is_stripped_once():
             _edition("new", {"4.2": A, "4.3": f"{H} {text}"}),
         )
         assert any(f"{shown} now stands in 4.3" in line for line in _others(found))
+
+
+def test_a_deleted_sentence_beside_an_abbreviated_sentence_is_still_gone():
+    old = (
+        "Türen müssen jederzeit leicht geöffnet werden können. "
+        "Fenster müssen z.B. aus Holz sein und leicht zu öffnen sein."
+    )
+    new = "Fenster müssen z.B. aus Holz sein und leicht zu öffnen sein."
+    found = compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": new}))
+
+    assert found["4.2"] == ['no longer says "4.2 Türen müssen jederzeit leicht geöffnet werden können"']

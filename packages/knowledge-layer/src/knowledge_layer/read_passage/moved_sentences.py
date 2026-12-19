@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from knowledge_layer.chunk_positions import BREADCRUMB_SEP
 
 from .sentence_breaks import period_continues
+from .wording import _raw_sentences
 from .wording import _sentences
 
 _TOKEN = re.compile(r"\d+(?:[.,]\d+)*\s*[%‰]|[<>≤≥]|\d+(?:[.,]\d+)*|\w+")
@@ -75,6 +76,11 @@ _MEASURE_WORDS = frozenset(
         "dm",
         "ha",
         "m²a",
+        "m³a",
+        "m2a",
+        "m3a",
+        "n/mm²",
+        "n/mm2",
         "m²k",
         "kwh",
         "mwh",
@@ -130,7 +136,7 @@ def _base_start(sentence: str) -> int:
 
 def _label_match(sentence: str, start: int, label: str) -> int | None:
     found = re.match(
-        rf"\s*{re.escape(label)}(?![\w,.])\s+([0-9„“‚‘’«»\"'(\[]|[A-Za-zÄÖÜäöüß][\wÄÖÜäöüß-]*)",
+        rf"\s*{re.escape(label)}(?![\w,.])\s+([0-9„“‚‘’«»\"'(\[]|[A-Za-zÄÖÜäöüß][\wÄÖÜäöüß/-]*)",
         sentence[start:],
     )
     if not found:
@@ -204,6 +210,17 @@ def _prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
     return found
 
 
+def _raw_prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:
+    found = []
+    for span, sentence in _raw_sentences(text):
+        start = text.rfind("\n", 0, span[0]) + 1
+        end = text.find("\n", span[1])
+        line = text[start : len(text) if end < 0 else end]
+        if "|" not in line:
+            found.append((span, sentence))
+    return found
+
+
 def _sentence_keys(text: str, label: str, split: Callable[[str], list[str]]) -> frozenset[str]:
     sentences = split(text)
     first_label = _text_label(text, label)
@@ -258,7 +275,7 @@ def _cell_cuts(cell: str) -> list[int]:
 def _cell_cut(cell: str, index: int, char: str) -> bool:
     if char in ";•▪":
         return True
-    if char in "-−–":
+    if char in "-−–—":
         return _standalone(cell, index)
     if char != ".":
         return False

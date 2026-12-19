@@ -462,6 +462,16 @@ def _sentences(text: str) -> list[tuple[Span, str]]:
     return found
 
 
+def _raw_sentences(text: str) -> list[tuple[Span, str]]:
+    found, at = [], 0
+    for cut in [*_SENTENCE.finditer(text), None]:
+        end = cut.start() if cut else len(text)
+        if len(_words(text[at:end])) >= _SENTENCE_WORDS:
+            found.append(((at, end), text[at:end].strip()))
+        at = cut.end() if cut else end
+    return found
+
+
 def _soft_break(text: str, cut: re.Match[str]) -> bool:
     return (
         cut.start() > 0
@@ -478,10 +488,10 @@ def _table_row(text: str, start: int, end: int) -> bool:
 
 
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [_words(sentence) for _span, sentence in [*_sentences(new), *_sentences(below)]]
+    now = [_words(sentence) for _span, sentence in [*_raw_sentences(new), *_raw_sentences(below)]]
     everywhere = [*_words(new), *_words(below)]
     found = []
-    for (start, end), sentence in _sentences(old):
+    for (start, end), sentence in _raw_sentences(old):
         if _table_row(old, start, end):
             continue
         words = _words(sentence)
@@ -494,10 +504,10 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [(sentence, _words(sentence)) for _span, sentence in _sentences(new)]
+    now = [(sentence, _words(sentence)) for _span, sentence in _raw_sentences(new)]
     everywhere, beneath = set(_words(new)), " ".join(_words(below))
     found = []
-    for (start, end), sentence in _sentences(old):
+    for (start, end), sentence in _raw_sentences(old):
         if _table_row(old, start, end):
             continue
         words = _words(sentence)
