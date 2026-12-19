@@ -15,3 +15,12 @@ features:
     procedures pending then, by which provision, and gives the call that
     reads it; where the amending act sets no rule, it says that, instead
     of suggesting a search that finds nothing.
+fixes:
+  - >
+    A Land named by its short form or adjective ("Ktn.", "Vlbg.",
+    "Kärntner", "steirisch", "burgenländisch") is answered too, and the
+    Länder the question names come before the place the call assumed.
+  - >
+    The binding data now holds that Burgenland binds the 2019 editions by
+    § 36 Abs. 1 idF LGBl. 75/2026 since 2026-11-05, and Niederösterreich
+    binds OIB-RL 6 Ausgabe September 2025 since 2026-12-18.

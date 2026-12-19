@@ -85,7 +85,7 @@ def _one_land(territory: str, binding: list[EditionBindings], day: str) -> list[
         return [f"More than one edition binds in {territory}{f' on {day}' if day else ''}. {_NO_SEARCH}", *readings]
     laws = _bindings_in(binding[0], territory)
     by = " and ".join(bound_by(law) for law in laws)
-    return [f"{when} {binding[0].name}, {by}. {_NO_SEARCH}", *deviation_calls(laws, day)]
+    return [f"{when} {binding[0].name}, {by}. {_NO_SEARCH}", *deviation_calls(binding[:1], day, territory)]
 
 
 Family = tuple[EditionBindings, ...]
@@ -102,22 +102,20 @@ def _unrecorded_in(family: Family, land: str, day: str) -> str:
     return f"The binding data holds no record of {family_name(family)} in {land}{on}; that does not say none bound."
 
 
-def _every_land(own: Family, family: Family, address: Address, day: str) -> list[str]:
-    territory = address.territory
+def _every_land(own: Family, family: Family, land: str, assumed: str, day: str) -> list[str]:
     name = family_name(family)
     on = f" on {day}" if day else ""
-    if territory and address.territory_source != TERRITORY_FROM_BRIEF:
-        why = _unrecorded_in(family, territory, day)
-    elif territory:
-        why = f"No Land was named, so every Land is listed{on}; the place this turn assumes is {territory}."
+    if land:
+        why = _unrecorded_in(family, land, day)
+    elif assumed:
+        why = f"No Land was named, so every Land is listed{on}; the place this turn assumes is {assumed}."
     else:
         why = f"No Land was named, so every Land is listed{on}."
     rows = by_land(own)
     table = [f"{name}:", *rows] if rows else [f"The binding data holds no record of {name} in any Land{on}."]
-    missing = _unrecorded(family, own, territory) if day else []
+    missing = _unrecorded(family, own, land or assumed) if day else []
     gap = [f"The binding data holds no record{on} for {', '.join(missing)}."] if missing else []
-    calls = deviation_calls([binding for edition in own for binding in edition.bindings], day)
-    return [f"{why} {_NO_SEARCH}", *table, *calls, *gap]
+    return [f"{why} {_NO_SEARCH}", *table, *deviation_calls(own, day), *gap]
 
 
 def _named_lands(own: Family, family: Family, lands: tuple[str, ...], day: str) -> list[str]:
@@ -153,13 +151,14 @@ def edition_in_force_answer(question: str, address: Address, *, as_of: str = "")
         return None
     own = tuple(on_day(edition, as_of) for edition in family) if as_of else family
     territory = address.territory if address.territory_source != TERRITORY_FROM_BRIEF else ""
-    lands = address.territories if len(address.territories) > 1 else ((territory,) if territory else ())
+    lands = address.territories or ((territory,) if territory else ())
     if len(lands) > 1:
         lines = _named_lands(own, family, lands, as_of)
         laws = tuple(law for land in lands for law in _laws(own, land))
     else:
-        binding = [edition for edition in own if territory and territory in edition.binding_in]
-        lines = _one_land(territory, binding, as_of) if binding else _every_land(own, family, address, as_of)
-        laws = _laws(binding, territory) if binding else _laws(own, "")
+        land = lands[0] if lands else ""
+        binding = [edition for edition in own if land and land in edition.binding_in]
+        lines = _one_land(land, binding, as_of) if binding else _every_land(own, family, land, address.territory, as_of)
+        laws = _laws(binding, land) if binding else _laws(own, "")
     text = [BINDING_SOURCE, *lines, *_histories(family, question, lands, as_of)]
     return EditionAnswer(text="\n".join(text), laws=laws)

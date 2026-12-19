@@ -68,13 +68,13 @@ def _started(rule: Transition) -> EditionBindings:
     return replace(NEW, bindings=(replace(NEW.bindings[0], transition=rule),))
 
 
-def test_a_rule_keeping_pending_procedures_names_the_earlier_edition_and_the_call_that_reads_it():
+def test_a_rule_keeping_pending_procedures_names_the_earlier_edition_and_reads_it_as_of_the_change():
     lines = history_lines((OLD, _started(Transition("keep_earlier", "2026-07-07", "§ 46 Abs. 4 BO"))), "West")
 
     assert lines[-1] == (
         "- 2026-07-07: procedures pending then stay on Edition April 2019, by § 46 Abs. 4 BO: "
         'call-operation {"name":"law-lookup","input":{"question":"§ 46 Abs. 4 BO",'
-        '"instrument":"§ 46 Abs. 4 BO","jurisdiction":"West"}}'
+        '"instrument":"§ 46 Abs. 4 BO","jurisdiction":"West","as_of":"2026-07-16"}}'
     )
     assert (
         "take Edition May 2023"

@@ -59,3 +59,38 @@ def test_which_edition_of_oib_2_applies_in_vienna_is_answered_from_the_bindings(
 
     assert address.territory == "Wien"
     assert "In Wien the edition in force is Ausgabe Mai 2023, binding by Bautechnikverordnung." in answer.text
+
+
+@pytest.mark.parametrize(
+    ("question", "lands"),
+    [
+        ("Welche Ausgabe gilt in Wien und Ktn.?", ("Wien", "Kärnten")),
+        ("Welche Ausgabe gilt nach der Kärntner und der steirischen Verordnung?", ("Kärnten", "Steiermark")),
+        ("Welche Ausgabe gilt nach dem burgenländischen Recht und in Vlbg.?", ("Burgenland", "Vorarlberg")),
+        ("Welche Ausgabe gilt nach der Wiener BTV und der Steiermärkischen BTV?", ("Wien", "Steiermark")),
+    ],
+)
+def test_every_land_named_by_its_short_form_or_adjective_is_read(question, lands):
+    assert parse_address(question, "", "", _LAW).territories == lands
+
+
+@pytest.mark.parametrize(
+    ("question", "lands"),
+    [
+        ("Welche Ausgabe der OIB-Richtlinie 2 gilt in Tirol und Wien?", ("Tirol", "Wien")),
+        ("Welche Ausgabe der OIB-Richtlinie 2 gilt in Tirol?", ("Tirol",)),
+        ("Welche Ausgabe der OIB-Richtlinie 2 gilt?", ("Wien",)),
+    ],
+)
+def test_the_lands_the_question_names_come_in_its_order_and_the_jurisdiction_only_when_it_names_none(question, lands):
+    assert parse_address(question, "", "Wien", _LAW).territories == lands
+
+
+def test_the_land_the_question_names_is_answered_not_the_jurisdiction_argument():
+    question = "Welche Ausgabe der OIB-Richtlinie 2 gilt in Tirol?"
+    with door_editions(_EDITIONS):
+        answer = edition_in_force_answer(question, parse_address(question, "", "Wien", _LAW), as_of="")
+
+    assert answer is not None
+    assert "In Tirol the edition in force is" in answer.text
+    assert "Wien" not in answer.text

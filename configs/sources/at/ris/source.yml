@@ -255,6 +255,27 @@ lookup:
       bgld: Burgenland
       vbg: Vorarlberg
       sbg: Salzburg
+      ktn: Kärnten
+      kärntner: Kärnten
+      vlbg: Vorarlberg
+      steirisch: Steiermark
+      steirische: Steiermark
+      steirischen: Steiermark
+      steirischer: Steiermark
+      steirisches: Steiermark
+      steirischem: Steiermark
+      steiermärkisch: Steiermark
+      steiermärkische: Steiermark
+      steiermärkischen: Steiermark
+      steiermärkischer: Steiermark
+      steiermärkisches: Steiermark
+      steiermärkischem: Steiermark
+      burgenländisch: Burgenland
+      burgenländische: Burgenland
+      burgenländischen: Burgenland
+      burgenländischer: Burgenland
+      burgenländisches: Burgenland
+      burgenländischem: Burgenland
     fact_keys: [federal_state]
     fact_values:
       vienna: Wien

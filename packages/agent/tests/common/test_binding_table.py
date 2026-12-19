@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from agent.common.binding_table import asks_which_edition_binds
@@ -97,7 +99,7 @@ def test_a_deviation_in_a_paragraph_gets_its_reading_call_and_one_in_an_annex_sa
         deviations=("§ 2 Abs. 2 BTV", "Anlage 1 Teil A BTV idF LGBl. 78/2021"),
     )
 
-    paragraph, annex = deviation_calls([binding])
+    paragraph, annex = deviation_calls([EditionBindings("edition:code-2-2019", "Edition April 2019", (binding,))])
 
     assert paragraph.endswith(
         'call-operation {"name":"law-lookup","input":{"question":"§ 2 Abs. 2 BTV","instrument":"§ 2 Abs. 2 BTV",'
@@ -105,3 +107,33 @@ def test_a_deviation_in_a_paragraph_gets_its_reading_call_and_one_in_an_annex_sa
     )
     assert "call-operation" not in annex
     assert "Anlage 1 Teil A BTV idF LGBl. 78/2021 is not a § of consolidated law" in annex
+
+
+def _segmented() -> EditionBindings:
+    first = EditionBinding(
+        "West",
+        "work:bto",
+        "Building Ordinance",
+        address="§ 38 idF 61/2020",
+        since="2020-06-01",
+        until="2026-07-15",
+        deviations=("§ 38 Abs. 1 lit. b Z 1 BO idF 61/2020",),
+    )
+    later = replace(first, address="§ 38 idF 102/2022", since="2022-12-21", deviations=())
+    return EditionBindings("edition:code-2-2019", "Edition April 2019", (first,), periods=(later,))
+
+
+def test_a_deviation_is_read_on_the_last_day_of_the_law_it_names_not_of_the_whole_run():
+    edition = _segmented()
+
+    assert edition.law_until(edition.bindings[0]) == "2022-12-20"
+    assert deviation_calls([edition])[0].endswith('"jurisdiction":"West","as_of":"2022-12-20"}}')
+    assert deviation_calls([edition], "2021-06-01")[0].endswith('"as_of":"2021-06-01"}}')
+
+
+def test_a_law_still_in_force_is_read_today():
+    edition = _segmented()
+    current = replace(edition.bindings[0], since="2022-12-21", until=None)
+    earlier = replace(edition.bindings[0], since="2020-06-01", until="2022-12-20")
+
+    assert replace(edition, bindings=(current,), periods=(earlier,)).law_until(current) is None

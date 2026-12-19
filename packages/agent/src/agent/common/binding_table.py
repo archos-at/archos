@@ -70,10 +70,12 @@ def provision_call(provision: str, territory: str, as_of: str | None = None) -> 
     return door_call(LAW_LOOKUP, question=provision, instrument=provision, jurisdiction=territory, as_of=as_of)
 
 
-def deviation_calls(bindings: Sequence[EditionBinding], day: str = "") -> list[str]:
+def deviation_calls(editions: Sequence[EditionBindings], day: str = "", land: str = "") -> list[str]:
     calls = dict.fromkeys(
-        provision_call(named, binding.territory, day or binding.until)
-        for binding in bindings
+        provision_call(named, binding.territory, day or edition.law_until(binding))
+        for edition in editions
+        for binding in edition.bindings
+        if not land or binding.territory == land
         for named in binding.deviations
     )
     return [f"The deviations' wording: {call}" for call in calls]
@@ -96,7 +98,7 @@ def binding_lead(query: str) -> str:
     if not asks_which_edition_binds(query):
         return ""
     editions = family_in(query, editions_in_reach())
-    lines = [*by_land(editions), *deviation_calls([binding for edition in editions for binding in edition.bindings])]
+    lines = [*by_land(editions), *deviation_calls(editions)]
     if not lines:
         return ""
     head = f"Which edition of {family_name(editions)} binds, by Land. {BINDING_SOURCE} law-lookup answers the same:"

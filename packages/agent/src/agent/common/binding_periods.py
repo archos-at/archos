@@ -97,5 +97,5 @@ def _pending(earlier: Period, later: Period) -> str:
     if rule.pending == "no_rule":
         return f"- {rule.pending_on}: {rule.provision} sets no rule for procedures pending then"
     move = f"stay on {earlier.edition.label}" if rule.pending == "keep_earlier" else f"take {later.edition.label}"
-    call = provision_call(rule.provision, binding.territory)
+    call = provision_call(rule.provision, binding.territory, binding.since)
     return f"- {rule.pending_on}: procedures pending then {move}, by {rule.provision}: {call}"

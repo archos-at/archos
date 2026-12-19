@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
+from datetime import timedelta
 
 from agent.common.wire_values import day_of
 from agent.common.wire_values import public_url_of
@@ -63,6 +65,32 @@ class EditionBindings:
     @property
     def name(self) -> str:
         return ", ".join(part for part in (self.designation or self.title, self.label) if part)
+
+    def law_until(self, binding: EditionBinding) -> str | None:
+        if not binding.since:
+            return binding.until
+        cursor = binding.since
+        for period in sorted(self._segments_within(binding), key=lambda period: period.since or ""):
+            if (period.since or "") > cursor:
+                return _shifted(period.since or "", -1)
+            if period.until is None:
+                return binding.until
+            cursor = max(cursor, _shifted(period.until, 1))
+        return binding.until
+
+    def _segments_within(self, binding: EditionBinding) -> list[EditionBinding]:
+        return [
+            period
+            for period in self.periods
+            if period.territory == binding.territory
+            and period.since
+            and (binding.since or "") <= period.since
+            and (binding.until is None or period.since <= binding.until)
+        ]
+
+
+def _shifted(day: str, days: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
 
 
 def _transition(value: object) -> Transition | None:

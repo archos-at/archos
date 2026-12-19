@@ -141,7 +141,7 @@ def parse_address(question: str, instrument: str, jurisdiction: str, law: LawSou
         territory=territory,
         territory_source=territory_source,
         link=link,
-        territories=tuple(dict.fromkeys((*stated, *territories_in(question or "", law)))),
+        territories=territories_in(question or "", law) or stated,
     )
 
 

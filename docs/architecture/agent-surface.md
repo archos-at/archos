@@ -1887,16 +1887,21 @@ knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search)
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 With no Land in the question it lists every Land, one line each with its edition, the law, the day since and
 any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
-not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, and one
-the binding data holds no record for on that day says so for that Land. Every binding line says "with deviations (…)"
+not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
+name, its short form ("Ktn.", "Vlbg.") or its adjective ("Kärntner", "steirisch"), and one the binding data holds no
+record for on that day says so for that Land; the `jurisdiction` argument counts only when the question names no Land
+(`Address.territories`). Every binding line says "with deviations (…)"
 when a `deviates_from` record holds one, and each deviating provision that is a § of consolidated law comes with the
-`law-lookup` call that reads its wording on that day; one that stands in an annex is named as one `law-lookup` does not read. `knowledge-search` asked the same question leads with the same table
+`law-lookup` call that reads its wording as of the day asked, or else the last day of the law version that line names
+(`EditionBindings.law_until`, from the run's other periods); one that stands in an annex is named as one `law-lookup` does not read. `knowledge-search` asked the same question leads with the same table
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
 With `as_of` the same answer is read for that day, and with `as_of` or a question about what bound before it lists the
 Land's editions by period, first and last day each, then one line per change of edition on procedures pending at it
 (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started the new edition
 holds (`keep_earlier`, `take_new`, or `no_rule` when the amending act sets none), the provision that says so, and the
-`law-lookup` call that reads it when it is a § of consolidated law. A change whose relation holds no `transition` says
+`law-lookup` call that reads it as of the new edition's first day, when it is a § of consolidated law (the day
+procedures are counted on can come before the provision is in force: Tirol's § 46 Abs. 4 counts 2026-07-07 and
+holds from 2026-07-16). A change whose relation holds no `transition` says
 the binding data holds none; no generic search for transitional provisions is printed, as one finds nothing in an amending act.
 A Land the binding data holds no record for on that day is named as unrecorded, never as one where no edition
 binds, and a question about what bound before that finds one edition says no earlier one is recorded.
