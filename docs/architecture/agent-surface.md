@@ -1908,8 +1908,9 @@ anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2
 2024", "Herbst 2024", "Herbst 24", "Mai 23", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
 (`law_lookup/procedure_day.py`). The day is the one nearest a procedure word in the same clause ("Bauansuchen vom …",
 "am … eingereicht", "seit … anhängig", "anhängig seit …", "seit … anhängig", "Antrag auf Baubewilligung", "Baubewilligungsantrag"); a
-date nearer another event ("Bescheid vom …", "Kundmachung am …") is that event's; "vor dem X" is the day before X; "bis
-X" is X, said to be the latest day it can be; any other day after "seit" or "ab" is when a law took effect ("gilt",
+date nearer another event ("Bescheid vom …", "Kundmachung am …") is that event's; "vor dem X" is the day before X; "bis",
+"spätestens", "längstens", "höchstens" or "maximal" with X is X, said to be the latest day it can be; any other day after
+"seit" or "ab" is when a law took effect ("gilt",
 "gültig", "anwendbar", "anzuwenden", "maßgeblich"), while a clause saying the procedure itself is filed or pending ("…
 ist anhängig", "… gilt als eingereicht", also with "wirksam" beside it) makes it the filing day, including a fronted
 or law-first scope whose date modifies its participle ("Für ein seit … eingereichtes Bauansuchen gilt …", "Die OIB-RL 2

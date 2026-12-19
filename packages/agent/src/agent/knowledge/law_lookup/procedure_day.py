@@ -141,7 +141,8 @@ _UNIT_AFTER = re.compile(
 )
 _REFERENCE_BEFORE = re.compile(
     r"\b(?:punkt|abschnitt|unterabschnitt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
-    r"version|fassung|richtlinie|rl)\b\.?[\s,:-]*$"
+    r"aktenzahl|aktenzeichen|geschäftszahl|geschaeftszahl|breite|version|fassung|richtlinie|rl|gemäß|gemass|laut)"
+    r"(?:\s+von)?\b\.?[\s,:-]*$"
 )
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
@@ -156,7 +157,8 @@ _EVENT = re.compile(
     r"|genehmigt\w*|zugestellt\w*|decision\w*|decided|hearing\w*|published|completion|completed)"
 )
 _PENDING = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*|gestellt\w*|anh(?:ä|ae)ngig\w*|"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*(?=\s+(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)\b)|"
+    r"gestellt\w*(?=\s+(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)\b)|anh(?:ä|ae)ngig\w*|"
     r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*|baubewilligungsverfahren|filed|submitted|lodged|pending|application)\b"
 )
 _TRANSITION = re.compile(r"\b(?:(?:ü|ue)bergang\w*|transitional|transition)\b")
@@ -168,33 +170,43 @@ _LISTED_AFTER = re.compile(r"^\s*(?:,|/|oder|or|und|and|bzw\.?|bis|to|-|–)\s*$
 _VALID_FROM_BEFORE = re.compile(
     r"\b(?:seit|ab|since|from|effective|wirksam|in\s+kraft(?:\s+(?:seit|ab))?)(?:\s+(?:dem|der|the))?\s*$"
 )
+_DEADLINE = r"(?:spätestens|spaetestens|längstens|laengstens|höchstens|hoechstens|maximal)"
 _SHIFTS = (
     (re.compile(r"\b(?:vor(?:\s+dem)?|before)\s*$"), -1, "the day before"),
     (re.compile(r"\b(?:nach(?:\s+dem)?|after)\s*$"), 1, "the day after"),
-    (re.compile(r"\b(?:(?:bis|spätestens)(?:\s+(?:zum|am|spätestens))?|until|by|no\s+later\s+than)\s*$"), 0, ""),
+    (
+        re.compile(rf"\b(?:(?:bis(?:\s+(?:zum|am|{_DEADLINE}))?)|{_DEADLINE}|until|by|no\s+later\s+than)\s*$"),
+        0,
+        "",
+    ),
 )
 _EFFECT = re.compile(
     r"\b(?:gelt\w*|gilt|gelten|galt|gültig\w*|gueltig\w*|anwendbar\w*|anzuwend\w*|maßgeblich\w*|"
     r"massgeblich\w*|wirksam|in\s+kraft|effective|valid|applies|apply)\b"
 )
 _ADJECTIVAL_EFFECT = re.compile(r"^(?:geltend|gültig|gueltig)\w+$")
+_PROCEDURE_NOUN = r"(?:\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)"
 _PENDING_VERB = re.compile(
-    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|beantragt\w*|gestellt\w*|anh(?:ä|ae)ngig\w*|"
+    r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|"
+    rf"(?:beantragt|gestellt)\w*(?=\s+{_PROCEDURE_NOUN}\b)|anh(?:ä|ae)ngig\w*|"
     r"filed|submitted|lodged|pending)\b"
 )
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
 _OBJECT_ACTION = r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung)"
-_OBJECT_MOD = (
-    r"(?!(?:der|die|das|den|dem|des|ein|eine|einer|eines|einem|einen)\b)"
-    r"(?:[a-zäöüß]+(?:e|en|er|es|em)|bereits|schon|noch|nicht|erst|neu|fristgerecht)"
-)
+_OBJECT_WORD = rf"(?!(?:{_OBJECT_DET})\b)[a-zäöüß]+"
+_OBJECT_ADJECTIVE = r"(?!(?:der|die|das|den|dem|des|ein|eine|einer|eines|einem|einen)\b)[a-zäöüß]+(?:e|en|er|es|em)"
 _OBJECT_PHRASE = re.compile(
     rf"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
-    rf"(?:\s+{_OBJECT_DET})?"
-    rf"(?:\s+{_OBJECT_ACTION})?"
-    rf"(?:\s+{_OBJECT_DET})?"
-    rf"(?:\s+{_OBJECT_MOD})*\s*$"
+    rf"(?:"
+    rf"\s+{_OBJECT_DET}(?:\s+{_OBJECT_ACTION})?(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*"
+    rf"|\s+{_OBJECT_ACTION}(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*"
+    rf"|\s+{_OBJECT_ADJECTIVE}"
+    rf")?\s*$"
+)
+_OBJECT_BLOCKED = re.compile(
+    r"\b(?:widerruf\w*|nichtigerklärung\w*|nichtigerklaerung\w*|nichtigkeitserklärung\w*|"
+    r"grundlage\w*|basis\w*)\b"
 )
 _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
@@ -442,9 +454,7 @@ def _dotted_reference(text: str, match: re.Match[str]) -> bool:
     if match["d"] is None or match["y"] is None or len(match["y"]) != 2:
         return False
     before, after = text[: match.start()], text[match.end() :]
-    if _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None:
-        return True
-    return not _pre_date(before)
+    return _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None
 
 
 def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> list[Unread]:
@@ -475,7 +485,9 @@ def _object_of_filing(text: str, event: re.Match[str], filings: Sequence[re.Matc
     if not event.group(0).startswith("baubewilligung"):
         return False
     return any(
-        filing.end() <= event.start() and _OBJECT_PHRASE.fullmatch(text[filing.end() : event.start()]) is not None
+        filing.end() <= event.start()
+        and _OBJECT_BLOCKED.search(text[filing.end() : event.start()]) is None
+        and _OBJECT_PHRASE.fullmatch(text[filing.end() : event.start()]) is not None
         for filing in filings
     )
 
