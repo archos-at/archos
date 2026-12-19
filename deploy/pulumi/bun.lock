@@ -11,7 +11,7 @@
         "js-yaml": "^5.5.1",
       },
       "devDependencies": {
-        "@cloudflare/workers-types": "5.20261203.1",
+        "@cloudflare/workers-types": "5.20261207.1",
         "@kubernetes-models/cert-manager": "^6.0.0",
         "@kubernetes-models/envoy-gateway": "^2.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
@@ -30,7 +30,7 @@
     "@pulumi/pulumi": "^3.279.0",
   },
   "packages": {
-    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261203.1", "", {}, "sha512-eGUKXCBOnUGtTbDp+9KgyGOjVsJzxA3tRVUOy9NPgrBc7r/uI8PVXwigRgO9jVXFlY2lp9UWpyIQKj0pT7wkmQ=="],
+    "@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261207.1", "", {}, "sha512-VTDKl/dJDuNCBNEu95D1CPEV+y69Ak3lFw2xdgVyv29zHjGPYJrPbVN0fKqtPx6rUUjOhWVcOOZhN9ieixLq3Q=="],
 
     "@grpc/grpc-js": ["@grpc/grpc-js@1.14.6", "", { "dependencies": { "@grpc/proto-loader": "^0.8.0", "@js-sdsl/ordered-map": "^4.4.2" } }, "sha512-SgC/B3/VZ8lTyOZ4Cwk6f1skWhmkNAaVfiX90qd5u1rRXGKk1//8FTUEN9GvOUq7rfWIqAYkA3CoyumYVpOS6g=="],
 
