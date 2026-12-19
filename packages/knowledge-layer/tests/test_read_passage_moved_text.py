@@ -37,11 +37,11 @@ HEIGHT = (
 )
 
 
-def _edition(name: str, clauses: dict[str, str]) -> list[Chunk]:
+def _edition(name: str, clauses: dict[str, str], label: bool = True) -> list[Chunk]:
     return [
         Chunk(
             chunk_id=f"{name}-{at}",
-            content=f"{clause} {text}",
+            content=f"{clause} {text}" if label else text,
             score=0.5,
             file_name=name,
             page_number=1,
@@ -735,3 +735,81 @@ def test_a_sentence_split_across_table_cells_or_sentences_is_not_moved():
 
     assert not [line for line in _others(table) if "now stands in 4.5" in line]
     assert not [line for line in _others(sentences) if "now stands in 4.5" in line]
+
+
+def test_a_later_sentence_starting_with_the_clause_label_is_not_a_label():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    s42 = "4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden."
+    s43 = "4.3 % der Wandfläche müssen als Fensterfläche ausgebildet werden."
+    changed = compared(
+        _edition("old", {"4.2": f"{A} {s42}"}),
+        _edition("new", {"4.2": A, "4.3": f"{H} {s43}"}),
+    )
+    moved = compared(
+        _edition("old", {"4.2": f"{A} {s42}"}),
+        _edition("new", {"4.2": A, "4.3": f"{H} {s42}"}),
+    )
+    person_changed = compared(
+        _edition("old", {"8": f"{A} 8 Personen müssen einen Ausgang erreichen."}),
+        _edition("new", {"8": A, "9": f"{H} 9 Personen müssen einen Ausgang erreichen."}),
+    )
+    person_moved = compared(
+        _edition("old", {"4.2": f"{A} 9 Personen müssen einen Ausgang erreichen."}),
+        _edition("new", {"4.2": A, "9": f"{H} 9 Personen müssen einen Ausgang erreichen."}),
+    )
+
+    assert not [line for line in _others(changed) if "now stands in 4.3" in line]
+    assert any('"4.2 % der Wandfläche' in line and "now stands in 4.3" in line for line in moved["4.2"])
+    assert not [line for line in _others(person_changed) if "now stands in 9" in line]
+    assert any('"9 Personen müssen einen Ausgang erreichen" now stands in 9' in line for line in person_moved["4.2"])
+
+
+def test_a_first_sentence_without_a_label_equal_to_a_quantity_is_not_stripped():
+    S = "8 Personen müssen einen Ausgang erreichen."
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    changed = compared(
+        _edition("old", {"8": S}, label=False),
+        _edition("new", {"8": "9 Personen müssen einen Ausgang erreichen."}, label=False),
+    )
+    moved = compared(
+        _edition("old", {"4.2": f"{A} 4.2 Meter Breite müssen überall vorhanden sein."}, label=False),
+        _edition("new", {"4.2": A, "4.3": "4.3 Meter Breite müssen überall vorhanden sein."}, label=False),
+    )
+
+    assert not [line for line in _others(changed) if '"8 Personen' in line and "now stands" in line]
+    assert not [line for line in _others(moved) if "now stands in 4.3" in line]
+
+
+def test_a_table_cell_keeps_sentence_boundaries():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    for cell in (
+        "Türen müssen jederzeit. Leicht geöffnet werden können.",
+        "Türen müssen jederzeit; leicht geöffnet werden können.",
+    ):
+        table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {cell} |"
+        found = compared(
+            _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+            _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+        )
+        assert not [line for line in _others(found) if "now stands in 4.5" in line]
+    whole = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | Erster Satz ist hier. {S} |"
+    containing = compared(
+        _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+        _edition("new", {"4.1": A, "4.5": f"{C}\n{whole}"}),
+    )
+    assert any("now stands in 4.5" in line for line in containing.get("4.1", []))
+
+
+def test_short_real_sign_lines_with_a_single_letter_unit_are_named():
+    for old_sign, new_sign in (
+        ("Gangbreite < 1,20 m", "Gangbreite ≤ 1,20 m"),
+        ("Tür < 2 m", "Tür ≤ 2 m"),
+        ("Tür < 2,10 m", "Tür ≤ 2,10 m"),
+        ("Höhe < 2,10 m", "Höhe ≤ 2,10 m"),
+        ("Raumhöhe < 2,50 m", "Raumhöhe ≤ 2,50 m"),
+    ):
+        found = compared(_edition("old", {"4.2": old_sign}), _edition("new", {"4.2": new_sign}))
+        assert any('"<" → "≤"' in line for line in found.get("4.2", []))

@@ -265,7 +265,8 @@ _NOISE_LINE = re.compile(r"[~^\\{}\[\]✓|]|:::|;;;")
 
 
 def _meaningful_sign(text: str, found: re.Match[str]) -> bool:
-    if not re.match(r"\s*\d", text[found.end() : found.end() + 10]):
+    after = text[found.end() : found.end() + 16]
+    if not re.match(r"\s*\d", after):
         return False
     start = text.rfind("\n", 0, found.start()) + 1
     end = text.find("\n", found.start())
@@ -274,7 +275,15 @@ def _meaningful_sign(text: str, found: re.Match[str]) -> bool:
         return False
     words = re.findall(r"[A-Za-zÄÖÜäöüß]{2,}", line)
     lower = [word for word in words if any(char.islower() for char in word)]
-    return len(lower) >= 2
+    if len(lower) >= 2:
+        return True
+    if len(lower) != 1 or any(char.isupper() for char in lower[0][1:]):
+        return False
+    number = re.match(r"\s*(\d+(?:[.,]\d+)?)", after)
+    if number is None:
+        return False
+    value = number.group(1)
+    return "," in value or "." in value or int(value) < 10
 
 
 def _changed_signs(old: str, new: str) -> list[Difference]:
