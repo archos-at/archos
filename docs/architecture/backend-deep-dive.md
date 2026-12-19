@@ -1123,10 +1123,11 @@ other clause pairs with it, so a split clause pairs with neither half; a short h
 same number inside a merged clause does not keep the substantive body from pairing. Signs and
 percentage units are tokens, so a changed, added or dropped sign or unit in readable
 legal prose is named and a sentence only stands elsewhere word for word when they match too;
-comparison signs only come from a line of real text before a number, so page-scan and diagram
-symbols are left out; a leading quantity is not a clause label, and only a reference such as
-„Punkt 4.5“ follows a renumbering, not a value that happens to equal the old or new number, and
-a value, even one equal to a clause number or part of a decimal, is still named. The comparison names the
+comparison signs only come from a prose line before a number, so a short readable line such as
+„Tür ≤ 90 cm“ counts while page-scan and diagram symbols do not; a leading quantity or date is
+not a clause label, and only a reference such as „Punkt 4.5“ follows a renumbering, not a value
+that happens to equal the old or new number, and a value is named as a standalone number, even
+one equal to a clause number, never only as part of a decimal or a word. The comparison names the
 pairing („was 2.8.4 in the edition before“) and the runs of words changed against it („drops
 "nicht" after …“; three, then how many more), and says where the text of the number now stands („what 2.8.5 said in the edition before now
 stands in 2.8.6“, „… now stands, changed, in 2.4.8“). When a number holds another clause's text,
@@ -1140,8 +1141,9 @@ heading does not name the heading carried over from the same number as added, bu
 insertion elsewhere is still named even if its word occurs in that heading. A
 sentence the clause no longer has is named where it now stands when its words appear word for
 word in another clause, even inside a longer prose sentence that did not have them before („…
-now stands in 3.9.8“), never from a table-cell fragment, also when the clause was renumbered,
-and as a renamed term only when one run of it changed, with the
+now stands in 3.9.8“), never from a table-cell fragment while a prose sentence moved into a
+table row still counts, also when the clause was renumbered, and as a renamed term only when one
+run of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der
 Rohdecke" → "Deckenbekleidungen" (…)“); the heading path above a passage never counts. The
 pairing is cached by the content of both whole editions, so a search over many clauses pays for

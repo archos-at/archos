@@ -31,8 +31,6 @@ _REFERENCE_WORDS = frozenset(
 _REFERENCE_LINKS = frozenset({"bis", "und", "oder", "sowie", "bzw", "beziehungsweise"})
 _CLAUSE_LABEL = re.compile(r"^(?:\d+(?:\.\d+)*[a-z]?|Tabelle\b|Anhang\b)", re.IGNORECASE)
 _REWRITE = 0.2
-_REWRITE_LOW = 0.15
-_REWRITE_SHARED = 10
 _STOPWORDS = frozenset(
     {
         "aber",
@@ -107,7 +105,7 @@ _STOPWORDS = frozenset(
     }
 )
 _LEADING_NUMBER = re.compile(r"\s*\d+(?:\.\d+)*[a-z]?(?![\w,])")
-_CLAUSE_NUMBER = re.compile(r"\s*(?:\d+(?:\.\d+)+[a-z]?|\d+[a-z]?(?=\s+[A-ZÄÖÜ]))(?![\w,])")
+_CLAUSE_NUMBER = re.compile(r"\s*\d{1,3}(?:\.\d{1,3}){1,4}[a-z]?(?![\w,])(?=\s+[A-ZÄÖÜ])")
 _LABEL = re.compile(r"\s*(?:[a-z]\)|[-−–•])\s")
 _LABEL_LINE = re.compile(r"[ \t]*(?:\S+[ \t]+){0,5}\d+(?:\.\d+)+:?[ \t]*\n")
 _NUMBER = re.compile(r"\d")
@@ -151,20 +149,19 @@ class Pairing:
     everything_old: str
 
     def holds(self, clause: str, sentence: str) -> bool:
-        key = _joined(_sentence_words(sentence))
-        return any(key in text for text in self.said.get(clause, ()))
+        return _joined(_sentence_words(sentence)) in self.new.get(clause, "")
 
     def placed(self, sentence: str, clause: str) -> str | None:
         key = _joined(_sentence_words(sentence))
         if key.count(" ") <= _WORDS:
             return None
-        for other in self.said:
-            if self._elsewhere(key, other, clause):
+        for other, text in self.new.items():
+            if self._elsewhere(key, other, text, clause):
                 return other
         return None
 
-    def _elsewhere(self, key: str, other: str, clause: str) -> bool:
-        if other == clause or not any(key in text for text in self.said[other]):
+    def _elsewhere(self, key: str, other: str, text: str, clause: str) -> bool:
+        if other == clause or key not in text:
             return False
         return key not in self.old.get(self.sources.get(other, other), "")
 
@@ -455,7 +452,7 @@ def _gone_limit(old: str, new: str, items: Sequence[Difference]) -> int:
     before, after = _content(words(old)), _content(words(new))
     shared = before & after
     overlap = 2 * len(shared) / (len(before) + len(after)) if before or after else 0.0
-    if overlap >= _REWRITE or overlap >= _REWRITE_LOW and len(shared) >= _REWRITE_SHARED:
+    if overlap >= _REWRITE:
         return 0
     return 1
 

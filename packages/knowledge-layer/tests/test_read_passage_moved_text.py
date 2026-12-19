@@ -620,3 +620,75 @@ def test_sign_reporting_ignores_ocr_artifacts_but_names_comparison_signs():
 
     assert not artifact
     assert any('adds "≤"' in line for line in prose["4.2"])
+
+
+def test_leading_quantities_and_dates_are_not_clause_labels():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    cases = [
+        (
+            "2.5 % der Wandfläche müssen als Fensterfläche ausgebildet werden.",
+            "2.8 % der Wandfläche müssen als Fensterfläche ausgebildet werden.",
+        ),
+        ("10 Personen müssen einen Ausgang erreichen.", "12 Personen müssen einen Ausgang erreichen."),
+        ("1.1.2021 ist die Übergangsfrist beendet.", "1.1.2022 ist die Übergangsfrist beendet."),
+    ]
+    for was, now in cases:
+        found = compared(
+            _edition("old", {"4.1": f"{A} {was}", "4.5": H}),
+            _edition("new", {"4.1": A, "4.5": f"{H} {now}"}),
+        )
+        assert not [line for line in _others(found) if "now stands in 4.5" in line]
+        assert any(line.startswith("no longer says") for line in found.get("4.1", []))
+
+
+def test_an_overlap_below_a_fifth_still_names_one_gone_sentence():
+    from knowledge_layer.read_passage.moved_text import compared as compare
+
+    def token(prefix, at):
+        return f"{prefix}{chr(97 + at // 26)}{chr(97 + at % 26)}"
+
+    old_words = [token("alt", at) for at in range(60)]
+    new_words = [*old_words[:10], *(token("neu", at) for at in range(50))]
+    old = " ".join(f"{' '.join(old_words[at : at + 15])}." for at in range(0, 60, 15))
+    new = " ".join(f"{' '.join(new_words[at : at + 15])}." for at in range(0, 60, 15))
+    found = compare(_edition("old", {"4.2": old}), _edition("new", {"4.2": new}))
+
+    assert len([line for line in _others(found) if line.startswith("no longer says")]) == 1
+
+
+def test_a_table_cell_fragment_is_not_moved_but_a_prose_sentence_in_a_new_table_is():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {S} |"
+    source = compared(
+        _edition("old", {"4.1": f"{A}\n{table}", "4.5": C}), _edition("new", {"4.1": A, "4.5": f"{C} {S}"})
+    )
+    new_table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {S} |"
+    target = compared(
+        _edition("old", {"4.1": f"{A} {S}", "4.5": C}), _edition("new", {"4.1": A, "4.5": f"{C}\n{new_table}"})
+    )
+
+    assert not [line for line in _others(source) if "now stands in 4.5" in line]
+    assert any(
+        '"Türen müssen jederzeit leicht geöffnet werden können" now stands in 4.5' in line for line in target["4.1"]
+    )
+
+
+def test_a_short_real_sign_line_is_named_and_a_diagram_label_is_not():
+    short = compared(_edition("old", {"4.2": "Tür < 90 cm"}), _edition("new", {"4.2": "Tür ≤ 90 cm"}))
+    diagram = compared(
+        _edition("old", {"4.2": "~; /\\1 OKFFB < 12 m"}), _edition("new", {"4.2": "~; /\\1 OKFFB > 12 m"})
+    )
+
+    assert any('"<" → "≤"' in line for line in short["4.2"])
+    assert diagram == {}
+
+
+def test_a_number_is_not_kept_inside_an_alphanumeric_word():
+    shared = "Fluchtwege müssen zu zwei voneinander entfernten Ausgängen führen."
+    old = f"{shared} Für Rampen gilt ein Längsgefälle von höchstens 10 %."
+    for tail in ("Bei Rampen im Freien ist die Klasse A10 maßgeblich.", "Bei Rampen im Freien gilt 10kg als zulässig."):
+        found = _others(compared(_edition("old", {"4.2": old}), _edition("new", {"4.2": f"{shared} {tail}"})))
+        assert not [line for line in found if 'drops "10 %"' in line]

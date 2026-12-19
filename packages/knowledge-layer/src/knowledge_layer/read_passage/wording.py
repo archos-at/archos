@@ -221,7 +221,7 @@ def _changed_values(old: str, new: str) -> list[Difference]:
 
 
 def _number_kept(value: _Value, text: str) -> bool:
-    return re.search(rf"(?<![\d.,]){re.escape(value.value)}(?!\d|[.,]\d)", text) is not None
+    return re.search(rf"(?<![\w.,]){re.escape(value.value)}(?![\w]|[.,]\d)", text) is not None
 
 
 def _value_dropped(old: str, was: _Value) -> Difference:
@@ -261,13 +261,20 @@ def _matches(was: _Value, now: _Value, equal: bool) -> bool:
     return not equal and was.unit in _SYMBOL_UNITS and now.unit in _SYMBOL_UNITS
 
 
+_NOISE_LINE = re.compile(r"[~^\\{}\[\]✓|]|:::|;;;")
+
+
 def _meaningful_sign(text: str, found: re.Match[str]) -> bool:
     if not re.match(r"\s*\d", text[found.end() : found.end() + 10]):
         return False
     start = text.rfind("\n", 0, found.start()) + 1
     end = text.find("\n", found.start())
     line = text[start : len(text) if end < 0 else end]
-    return len(re.findall(r"[A-Za-zÄÖÜäöüß]", line)) >= 6
+    if _NOISE_LINE.search(line):
+        return False
+    words = re.findall(r"[A-Za-zÄÖÜäöüß]{2,}", line)
+    lower = [word for word in words if any(char.islower() for char in word)]
+    return len(lower) >= 2 or any(len(word) >= 5 for word in lower)
 
 
 def _changed_signs(old: str, new: str) -> list[Difference]:
@@ -443,11 +450,19 @@ def _sentences(text: str) -> list[tuple[Span, str]]:
     return found
 
 
+def _table_row(text: str, start: int, end: int) -> bool:
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    return "|" in text[line_start : len(text) if line_end < 0 else line_end]
+
+
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [_words(sentence) for _span, sentence in [*_sentences(new), *_sentences(below)]]
     everywhere = [*_words(new), *_words(below)]
     found = []
     for (start, end), sentence in _sentences(old):
+        if _table_row(old, start, end):
+            continue
         words = _words(sentence)
         if any(start < told_end and told_start < end for told_start, told_end in told):
             continue
@@ -462,6 +477,8 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
     everywhere, beneath = set(_words(new)), " ".join(_words(below))
     found = []
     for (start, end), sentence in _sentences(old):
+        if _table_row(old, start, end):
+            continue
         words = _words(sentence)
         best = max(now, key=lambda other: _share(words, other[1]), default=None)
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
