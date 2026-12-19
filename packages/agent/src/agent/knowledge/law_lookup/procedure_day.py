@@ -194,7 +194,10 @@ _PENDING_VERB = re.compile(
 )
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
-_OBJECT_ACTION = r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung)"
+_OBJECT_ACTION = (
+    r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung|"
+    r"erwerb\w*|erhalt\w*)"
+)
 _OBJECT_WORD = (
     rf"(?!(?:{_OBJECT_DET})\b)"
     r"(?![a-zäöüß]*(?:ung|heit|keit|schaft|nis|tum|ling)\b)[a-zäöüß]+"
@@ -210,7 +213,9 @@ _OBJECT_PHRASE = re.compile(
     rf"(?:\s+{_OBJECT_DET})?"
     rf"(?:\s+{_OBJECT_WORD})*\s*$"
 )
-_GENITIVE_OBJECT = re.compile(rf"^\s+{_OBJECT_DET}(?:\s+{_OBJECT_WORD})*\s*$")
+_GENITIVE_OBJECT = re.compile(
+    rf"^\s+{_OBJECT_DET}(?:\s+{_OBJECT_ACTION})?(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*\s*$"
+)
 _OBJECT_BLOCKED = re.compile(
     r"\b(?:widerruf\w*|nichtigerklärung\w*|nichtigerklaerung\w*|nichtigkeitserklärung\w*|"
     r"grundlage\w*|grund(?:e|es|en)?|gründe(?:s|n)?|basis\w*|aufhebung\w*|verlängerung\w*|verlaengerung\w*)\b"
@@ -219,7 +224,7 @@ _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
 _ABBREV_GUARD = (
     r"(?<!ziff)(?<!inkl)(?<!evtl)(?<!ggf)(?<!bzw)(?<!usw)(?<!vgl)"
-    r"(?<!uabs)(?<!insb)(?<!allg)(?<!bspw)(?<!zzgl)(?<!einschl)"
+    r"(?<!uabs)(?<!unterabs)(?<!insb)(?<!allg)(?<!bspw)(?<!zzgl)(?<!einschl)"
 )
 _CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
 _SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
@@ -503,7 +508,8 @@ def _object_of_filing(text: str, event: re.Match[str], filings: Sequence[re.Matc
             continue
         if _OBJECT_PHRASE.fullmatch(gap) is not None:
             return True
-        if text[filing.start() : filing.end()].startswith("beantragung") and _GENITIVE_OBJECT.fullmatch(gap):
+        filing_text = text[filing.start() : filing.end()]
+        if ("beantragung" in filing_text or "beantragens" in filing_text) and _GENITIVE_OBJECT.fullmatch(gap):
             return True
     return False
 

@@ -351,6 +351,27 @@ _NOW = date(2026, 12, 19)
             "Bauansuchen zu dem Zweck der Erlangung der Baubewilligung vom 1.3.2026.",
             ProcedureDay("2026-03-01", "1.3.2026"),
         ),
+        ("Bauansuchen nach Unterabs. 4.2.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Baubewilligungsbeantragung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Beantragung der Erteilung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Beantragung der Erteilung einer Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen zu dem Zweck des Erwerbs der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen zu dem Zweck des Erhalts der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
