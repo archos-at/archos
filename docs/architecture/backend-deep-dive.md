@@ -1315,16 +1315,21 @@ passages, and the special parts out of scope), all
    (OIB-RL 2 3.1.1: the separation of Wohnnutzung above 1.200 / 400 m² stands
    beside the table of Brandabschnitte). The same fetch brings the text parts
    of the first 24 numbered binding clauses in the pool, none of a part out of
-   scope (`binding_edition.held_clauses`); a table part comes only when its
-   clause has no text. In the order, the text parts of a clause join its best-ranked part,
+   scope (`binding_edition.held_clauses`), one fetch per clause so that a clause
+   of many parts takes no room from another; a table part comes only for the
+   rule of a note that has no text. A widened pool after a requery gets the same
+   fetch. In the order, the text parts of a clause join its best-ranked part,
    in reading order (`document_position`); the other parts of a cut table keep
    their own rank. The rerank cut keeps them and the rule of a note in the head
    (`each_part_kept`), and after the per-document cap (`max_chunks_per_document`)
    `kept_together` puts back a rule the cap dropped just before its note, and a
-   dropped text part beside its clause, giving up the lowest-ranked hits that
-   brought nothing in, so `top_k` holds. A clause the question names by number
-   ("Punkt 3.1.5"; not a guideline number, an area or a date) comes first
-   unless its part is out of scope (`named_clauses`).
+   dropped text part beside its clause (never a bare heading), giving up the
+   lowest-ranked hits that brought nothing in, so `top_k` holds. A clause the
+   question names by number ("Punkt 3.1.5", "Pkt.3.1.5"; not a guideline
+   number, a measure such as "2.5 m" or a date) comes first, only in the
+   edition the question names, else in the guideline it names, else in the
+   guideline that leads, and never in a part out of scope
+   (`clause_numbers.named_clauses`).
 
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
    text a chunk that is only a breadcrumb or a heading (a clause whose last

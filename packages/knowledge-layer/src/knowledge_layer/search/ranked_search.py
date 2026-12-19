@@ -365,7 +365,7 @@ class RankedSearch:
                     return_exceptions=True,
                 )
             )
-            widened = self._fused([*results, *extra])
+            widened = await with_rules_of_notes(self, self._fused([*results, *extra]))
             widened, widened_noise = fusion.pool_without_noise(widened, enabled=self.engine.drop_noise)
             reranked = await self._reranked(widened.chunks)
             self.noise_left_out = self.noise_left_out | widened_noise

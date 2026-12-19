@@ -104,6 +104,9 @@ def test_a_clause_named_by_its_number_comes_first_unless_its_part_is_out_of_scop
         ("OIB-RL 2.3 Punkt 4.1.1 und 4.1.3", {"4.1.1", "4.1.3"}),
         ("1.200 m² Netto-Grundfläche, 2,50 m Raumhöhe, Stand 19.12.2026", set()),
         ("Fluchtweglänge OIB-RL 2.3", set()),
+        ("Raumhöhe 2.5 m, lichte Höhe 2.10 m, am 1.1.24, Leitfaden 2.3", set()),
+        ("Pkt.3.1.5 und 3.1.5,3.1.6", {"3.1.5", "3.1.6"}),
+        ("OIB-RL 2.3 Punkt 2.3", {"2.3"}),
     ],
 )
 def test_a_clause_number_is_told_from_a_guideline_number_an_area_and_a_date(query, named):
@@ -124,6 +127,13 @@ def test_the_cap_keeps_a_rule_beside_its_note_and_a_part_beside_its_clause():
     ]
 
 
+def test_the_cap_brings_back_no_bare_heading_and_keeps_every_real_hit():
+    capped = [SENTENCE, _at("rule 4.1", RULES, "4.1"), _at("rule 4.2", RULES, "4.2")]
+    heading = _at("3.1.1 heading", RULES, "3.1.1")
+    heading.content_type, heading.content = "text", "Brandschutz \u203a 3.1.1 Brandabschnitte"
+    assert kept_together(capped, [*capped, heading], "Brandabschnitte") == capped
+
+
 def test_the_cap_brings_no_rule_of_a_part_out_of_scope_and_nothing_when_nothing_was_cut():
     capped = [_at("rule 5.1.4", RULES, "5.1.4"), _at("high 4.1.1", HIGH, "4.1.1")]
     assert kept_together(capped, list(capped), "Fluchtweglänge") == capped
@@ -134,3 +144,61 @@ def test_the_clauses_held_are_the_numbered_binding_ones_of_the_parts_in_scope():
     pool += [_at("rule 5.1.1", RULES, "5.1.1"), _at("high 4.1.1", HIGH, "4.1.1")]
     assert held_clauses(pool, "Fluchtweglänge") == {RULES: ["3.1.1", "5.1.1"]}
     assert held_clauses(pool, "Fluchtweglänge OIB-RL 2.3") == {RULES: ["3.1.1", "5.1.1"], HIGH: ["4.1.1"]}
+
+
+GUIDELINES = (
+    EditionUse(
+        work_id="work:rl4",
+        edition_id="edition:rl4-2023",
+        role="binding",
+        via="territory",
+        designation="OIB-Richtlinie 4",
+        title="Nutzungssicherheit und Barrierefreiheit",
+    ),
+    EditionUse(
+        work_id="work:rl5",
+        edition_id="edition:rl5-2023",
+        role="binding",
+        via="territory",
+        designation="OIB-Richtlinie 5",
+        title="Schallschutz",
+    ),
+)
+ACROSS = [
+    _at("rl4 3.1", "edition:rl4-2023", "3.1"),
+    _at("rl5 2.3", "edition:rl5-2023", "2.3"),
+    _at("rl4 2.3", "edition:rl4-2023", "2.3"),
+]
+
+
+@pytest.mark.parametrize("query", ["Punkt 2.3 der OIB-RL 4", "Was steht in Punkt 2.3?"])
+def test_a_named_clause_comes_first_only_in_the_guideline_named_or_else_the_leading_one(query):
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=GUIDELINES))
+    assert _names(binding_editions_first(ACROSS, query)) == ["rl4 2.3", "rl4 3.1", "rl5 2.3"]
+
+
+def test_a_named_clause_comes_first_only_in_the_edition_named():
+    rules = EditionUse(
+        work_id="work:rl2",
+        edition_id=RULES,
+        role="binding",
+        via="territory",
+        designation="OIB-Richtlinie 2",
+        edition_label="Ausgabe 2023",
+    )
+    old = EditionUse(
+        work_id="work:rl2",
+        edition_id="edition:rl2-2019",
+        role="information",
+        via="none",
+        designation="OIB-Richtlinie 2",
+        edition_label="Ausgabe 2019",
+    )
+    set_turn_knowledge_context(KnowledgeContext(gate="core", uses=(rules, old)))
+    ranked = [_at("2023 3.1.5", RULES, "3.1.5"), _at("2019 3.1.1", "edition:rl2-2019", "3.1.1")]
+    ranked.append(_at("2019 3.1.5", "edition:rl2-2019", "3.1.5"))
+    assert _names(binding_editions_first(ranked, "OIB-RL 2 Ausgabe 2019 Punkt 3.1.5")) == [
+        "2019 3.1.5",
+        "2019 3.1.1",
+        "2023 3.1.5",
+    ]

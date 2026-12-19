@@ -8,7 +8,7 @@ _LAZY: dict[str, str] = {
     "each_part_kept": ".binding_edition",
     "held_clauses": ".binding_edition",
     "kept_together": ".binding_edition",
-    "named_clauses": ".binding_edition",
+    "named_clauses": ".clause_numbers",
     "named_editions": ".binding_edition",
     "parts_out_of_scope": ".binding_edition",
     "rules_missing": ".binding_edition",

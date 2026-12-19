@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass
 from dataclasses import field
 
+from .clause_numbers import named_clauses
+
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 SITE_ROLES = frozenset({"binding", "interpretation"})
 SCOPE_WORD_MIN = 5
@@ -11,7 +13,6 @@ CLAUSE_FIELD = "clause_id"
 RULES_OF_NOTES = 8
 SIBLINGS_FOR_OPENING = 2
 SUB_CLAUSE = re.compile(r"\d+(?:\.\d+)+")
-NAMED_CLAUSE = re.compile(r"(?<![\d.,])\d{1,2}(?:\.\d{1,2})+(?![\d.,]*\d)")
 CLAUSES_WITH_PARTS = 24
 
 
@@ -208,8 +209,10 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
 
 
 def kept_together(capped: list, ordered: list, query: str) -> list:
+    from .chunk_noise import is_hollow_chunk
+
     site = _Site(query)
-    left = [chunk for chunk in ordered if all(chunk is not each for each in capped)]
+    left = [chunk for chunk in ordered if all(chunk is not each for each in capped) and not is_hollow_chunk(chunk)]
     together: list = []
     pulled: set[int] = set()
     for chunk in capped:
@@ -235,12 +238,6 @@ def held_clauses(chunks: list, query: str) -> dict[str, list[str]]:
     for edition, clause in places[:CLAUSES_WITH_PARTS]:
         held.setdefault(edition, []).append(clause)
     return held
-
-
-def named_clauses(query: str) -> frozenset[str]:
-    from agent.common.family_query import listed_guideline_numbers
-
-    return frozenset(NAMED_CLAUSE.findall(query or "")) - listed_guideline_numbers(query or "")
 
 
 def rules_missing(chunks: list, query: str) -> dict[str, list[str]]:
@@ -340,8 +337,9 @@ def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     kept = _best_of_each_part(behind, site)
     slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)
     rest = [chunk for chunk in behind if all(chunk is not each for each in kept)]
-    ordered = _named_first(ahead[:slot] + kept + ahead[slot:] + rest, frozenset(named_editions(query)))
-    return _named_clauses_first(ordered, site, named_clauses(query))
+    editions = frozenset(named_editions(query))
+    ordered = _named_first(ahead[:slot] + kept + ahead[slot:] + rest, editions)
+    return _named_clauses_first(ordered, named_clauses(query), editions or _guideline_asked(ordered, site))
 
 
 def _named_first(chunks: list, named: frozenset[str]) -> list:
@@ -349,10 +347,14 @@ def _named_first(chunks: list, named: frozenset[str]) -> list:
     return first + [chunk for chunk in chunks if _place(chunk)[0] not in named]
 
 
-def _named_clauses_first(chunks: list, site: _Site, named: frozenset[str]) -> list:
-    first = [
-        chunk
-        for chunk in chunks
-        if (place := site.whole_place(chunk)) and place[1] in named and not site.out_of_place(place[0])
-    ]
+def _guideline_asked(chunks: list, site: _Site) -> frozenset[str]:
+    binding = [use for use in site.uses if use.role == "binding" and use.edition_id and not site.scoped_out(use)]
+    named = {use.work_id for use in binding if site.names_work(use)}
+    leading = next((place[0] for place in map(site.whole_place, chunks) if place), None)
+    works = named or {use.work_id for use in binding if use.edition_id == leading}
+    return frozenset(use.edition_id for use in binding if use.work_id in works)
+
+
+def _named_clauses_first(chunks: list, named: frozenset[str], editions: frozenset[str]) -> list:
+    first = [chunk for chunk in chunks if _place(chunk)[0] in editions and _place(chunk)[1] in named]
     return first + [chunk for chunk in chunks if all(chunk is not each for each in first)]

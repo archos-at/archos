@@ -327,19 +327,19 @@ at rank 9 instead of absent.
 Measured on 2026-12-19 with the scopes, `top_k` 16, before and after the text
 parts of a cut clause joined its best-ranked part, a rule the per-document cap
 dropped went back just before its note, and a clause named by number came
-first: every hit@3 and hit@6 stays. Rule MRR goes 0.718 → 0.714 and project
-MRR 0.938 → 0.917, because the RL 4 rule 4.2 now stands before its note in
-"Abstand der Stäbe beim Geländer" (rank 2 → 3 and 4 → 5), and the RL 6 4.4.1
-table hit brings its sentence in "U-Wert der Außenwand laut Bauteilkatalog"
-(2 → 3). "Fluchtweglänge" for a building under OIB-RL 2.3 (2023) loses its
-answer from rank 14 (special part returned 1.00 → 0.90, MRR 0.632 → 0.625).
-The labels name one passage per question, so what the change is for is
-counted apart, over the 131 questions that do not ask for the notes: a note
-in the hits with its rule nowhere above it, 117 times in 70 questions before
-and 15 times in 9 after (top 6: 13 in 8, then 6 in 1); without the scopes 98
-in 54, then 18 in 10. Without the scopes every row keeps its hit@3 and hit@6
+first: every hit@3 and hit@6 stays, and rule MRR stays at 0.718. Project MRR
+goes 0.938 → 0.917, because the RL 6 4.4.1 table hit brings its sentence in
+"U-Wert der Außenwand laut Bauteilkatalog" (2 → 3). "Fluchtweglänge" for a
+building under OIB-RL 2.3 (2023) loses its answer from rank 14 (special part
+returned 1.00 → 0.90, MRR 0.632 → 0.625). The labels name one passage per
+question, so what the change is for is counted apart, over the 131 questions
+that do not ask for the notes: a note in the hits with the text of its rule
+nowhere above it (a rule that is only a bare heading, such as RL 4 4.2, is
+not counted), 105 times in 64 questions before and 13 times in 8 after (top
+6: 7 in 2, then 6 in 1); without the scopes 83 in 48, then 17 in 9 (top 6: 7
+in 2, then 8 in 2). Without the scopes every row keeps its hit@3 and hit@6
 too, and the scopes alone take rule hit@3 from 0.74 to 0.97 and MRR from
-0.622 to 0.714.
+0.626 to 0.718, on develop and on this change alike.
 
 With the change questions below in the same run (2026-12-18), every one of these
 rows keeps its rank, the three rule questions about "Änderungen an bestehenden

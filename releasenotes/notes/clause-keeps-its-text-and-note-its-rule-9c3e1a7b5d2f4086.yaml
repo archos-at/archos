@@ -13,4 +13,5 @@ fixes:
     passages of that guideline than it shows.
   - >
     A Punkt named by its number in the question, such as "Punkt 3.1.5",
-    comes first.
+    comes first, from the guideline and edition the question names; a
+    measure such as "2.5 m" or a date is not taken for a Punkt.

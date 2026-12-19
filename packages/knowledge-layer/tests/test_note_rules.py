@@ -40,17 +40,32 @@ def _at(edition: str, clause: str, part: int = 1, kind: str = "text") -> SimpleN
 POOL = [_at(NOTES, "5.1.4"), _at(NOTES, "5.1.5"), _at(RULES, "5.1.5")]
 
 
-async def test_the_text_of_the_rules_the_notes_explain_and_of_the_rules_held_is_fetched_in_reading_order():
+def _store(passages: list):
     asked = []
+
+    def fits(chunk, condition) -> bool:
+        if "$and" in condition:
+            return all(fits(chunk, each) for each in condition["$and"])
+        ((name, test),) = condition.items()
+        value = chunk.metadata.get(name, True)
+        if not isinstance(test, dict):
+            return value == test
+        ((operator, wanted),) = test.items()
+        return {"$eq": value == wanted, "$ne": value != wanted, "$in": value in wanted}[operator]
 
     async def fetch(**arguments):
         asked.append(arguments)
-        passages = [_at(RULES, "5.1.5"), _at(RULES, "5.1.5", 2), _at(RULES, "5.1.5", 3, "table"), _at(RULES, "5.1.1")]
-        return [*passages, _at(RULES, "5.1.1", 2), _at(RULES, "5.1.4", 1, "table"), _at(RULES, "5.1.4", 2, "table")]
+        return [chunk for chunk in passages if fits(chunk, arguments["filters"])][: arguments["limit"]]
 
-    found = await rules_of_notes(
-        SimpleNamespace(fetch=fetch), "base_corpus", {"released": True}, POOL, "Fluchtweg GK 4"
-    )
+    return SimpleNamespace(fetch=fetch), asked
+
+
+async def test_the_text_of_the_rules_the_notes_explain_and_of_the_rules_held_is_fetched_in_reading_order():
+    passages = [_at(RULES, "5.1.5"), _at(RULES, "5.1.5", 2), _at(RULES, "5.1.5", 3, "table"), _at(RULES, "5.1.1")]
+    passages += [_at(RULES, "5.1.1", 2), _at(RULES, "5.1.4", 1, "table"), _at(RULES, "5.1.4", 2, "table")]
+    store, asked = _store(passages)
+
+    found = await rules_of_notes(store, "base_corpus", {"released": True}, POOL, "Fluchtweg GK 4")
 
     expected = [f"{RULES} 5.1.5/2", f"{RULES} 5.1.1/1", f"{RULES} 5.1.1/2", f"{RULES} 5.1.4/1"]
     assert [chunk.name for chunk in found] == expected
@@ -58,10 +73,21 @@ async def test_the_text_of_the_rules_the_notes_explain_and_of_the_rules_held_is_
         "$and": [
             {"released": True},
             {"knowledge_edition_id": {"$eq": RULES}},
-            {"clause_id": {"$in": ["5.1.5", "5.1.1", "5.1.4"]}},
+            {"clause_id": {"$eq": "5.1.5"}},
+            {"content_type": {"$ne": "table"}},
         ]
     }
     assert asked[0]["order_by"] == "reading_order"
+
+
+async def test_a_clause_cut_in_many_parts_leaves_room_for_the_rule_of_a_note():
+    table = [_at(RULES, "3.1.1", part, "table") for part in range(1, 13)]
+    store, _ = _store([*table, _at(RULES, "3.1.2"), _at(RULES, "3.1.2", 2), _at(RULES, "5.1.1")])
+    pool = [table[0], _at(RULES, "3.1.2"), _at(NOTES, "5.1.1")]
+
+    found = await rules_of_notes(store, "base_corpus", None, pool, "Brandabschnitte")
+
+    assert [chunk.name for chunk in found] == [f"{RULES} 3.1.2/2", f"{RULES} 5.1.1/1"]
 
 
 async def test_a_failed_fetch_leaves_the_pool_as_it_was():
@@ -104,3 +130,28 @@ async def test_a_search_narrowed_by_the_caller_fetches_no_rule():
     merged = await with_rules_of_notes(_search(file_name="a.pdf"), _Merged(chunks=list(POOL)))
 
     assert merged.chunks == POOL
+
+
+async def test_the_pool_a_requery_widens_also_gets_the_rules_of_its_notes(monkeypatch):
+    from knowledge_layer.search import requery
+    from knowledge_layer.search.ranked_search import RankedSearch
+
+    monkeypatch.setattr(requery, "claim_requery_slot", lambda: True)
+
+    async def found(*_arguments):
+        return []
+
+    async def reranked(chunks):
+        return list(chunks)
+
+    search = _search()
+    search.engine.drop_noise = False
+    search.noise_left_out = frozenset()
+    search._retrieve_collection = found
+    search._fused = lambda _channels: _Merged(chunks=list(POOL))
+    search._reranked = reranked
+    verdict = SimpleNamespace(queries=["Fluchtweglänge"])
+
+    widened, _ = await RankedSearch._requery(search, verdict, [], _Merged(chunks=[]), [])
+
+    assert [chunk.name for chunk in widened.chunks[len(POOL) :]] == [f"{RULES} 5.1.1/1"]
