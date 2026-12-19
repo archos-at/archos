@@ -1424,6 +1424,14 @@
     "de": "Eine Frage, die beim Öffnen des Chats sofort gesendet wird, durchsucht jetzt wie jede andere Frage Ihre Quellen, statt manchmal beantwortet zu werden, ohne dass eine davon herangezogen wird."
   },
   {
+    "en": "A question that names OIB guidelines, also as \"Richtlinien 2 und 4\" or \"RL 2.1 bis 2.3\", no longer shows passages of other guidelines, and says which it left out. It no longer ends with an office folder that has nothing to do with that guideline.",
+    "de": "Eine Frage, in der OIB-Richtlinien genannt werden – auch als „Richtlinien 2 und 4“ oder „RL 2.1 bis 2.3“ –, zeigt keine Passagen aus anderen Richtlinien mehr an und nennt die ausgelassenen Richtlinien. Sie endet nicht mehr mit einem Büroordner, der nichts mit der betreffenden Richtlinie zu tun hat."
+  },
+  {
+    "en": "A question that names an edition, such as \"Erläuterungen Ausgabe April 2019\", now finds that edition and lists it first. A year alone, as in \"Fluchtweg 2 m im Jahr 2019\", picks no edition.",
+    "de": "Eine Frage, die eine Ausgabe nennt, etwa „Erläuterungen Ausgabe April 2019“, findet diese Ausgabe jetzt und listet sie zuerst. Eine Jahreszahl allein, wie in „Fluchtweg 2 m im Jahr 2019“, wählt keine Ausgabe aus."
+  },
+  {
     "en": "A question that needs several lookups, such as the same rule in two states, is answered in one step instead of one lookup after another, and every passage it read is cited as before.",
     "de": "Eine Frage, für die mehrere Nachschlagevorgänge nötig sind, etwa dieselbe Regelung in zwei Bundesländern, wird in einem Schritt statt mit mehreren aufeinanderfolgenden Nachschlagevorgängen beantwortet, und jede gelesene Passage wird wie bisher zitiert."
   },
@@ -7304,6 +7312,10 @@
     "de": "Das Audit-Log der Organisation zeigt jetzt, was Piloti getan hat und für wen: die Anmerkungen, die es gesetzt, geändert oder gelöscht hat, seine Vorschläge und wer darüber entschieden hat, und jedes Mal, wenn es geweckt wurde, wie das ausging und, wenn es aufgegeben hat, warum. Auch wer eine Änderung von Piloti rückgängig gemacht oder eine von Piloti vorgeschlagene Anmerkung übernommen oder verworfen hat, steht darin."
   },
   {
+    "en": "The overview of a guideline now names every Punkt its change list marks as new, sub-Punkte included, and says how to list every marked change. It uses only the change list of the edition it shows, and says so when a long list was read only in part.",
+    "de": "Die Übersicht einer Richtlinie nennt jetzt jeden Punkt, den die Änderungsliste als neu kennzeichnet, einschließlich der Unterpunkte, und gibt an, wie alle gekennzeichneten Änderungen aufzulisten sind. Sie verwendet ausschließlich die Änderungsliste der angezeigten Ausgabe und weist darauf hin, wenn eine lange Liste nur teilweise gelesen wurde."
+  },
+  {
     "en": "The page for setting up an organization is simpler: one field, one button and three lines on what happens next, with sign-out always at the top right.",
     "de": "Die Seite zum Einrichten der Organisation ist einfacher: ein Feld, ein Knopf und drei Zeilen dazu, wie es weitergeht, mit dem Abmelden immer oben rechts."
   },
@@ -8380,6 +8392,10 @@
     "de": "Wenn mehrere Dateien eines Uploads übersprungen werden, nennt der Hinweis jetzt jede Datei und den Grund dafür, etwa „bereits hinzugefügt“ oder „zu groß“; bisher hieß es nur „2 Dateien haben Probleme“."
   },
   {
+    "en": "When several guidelines share the same long note on where they bind, the note is printed once and the later ones only refer back to it.",
+    "de": "Wenn mehrere Richtlinien denselben ausführlichen Hinweis dazu enthalten, wo sie verbindlich sind, wird dieser nur einmal ausgegeben; spätere Richtlinien verweisen lediglich darauf."
+  },
+  {
     "en": "When someone starts a meeting, ends it or marks who is present, every other screen on the meeting's sheets now follows at once, and so does a screen that comes back from sleep. A guest marked present hides the office-only Anmerkungen there too.",
     "de": "Wenn jemand ein Meeting startet, beendet oder Anwesenheit markiert, ziehen alle anderen Bildschirme auf den Meeting-Blättern jetzt sofort nach – ebenso ein Bildschirm, der aus dem Ruhezustand zurückkehrt. Wird ein Gast als anwesend markiert, werden dort auch die nur im Büro sichtbaren Anmerkungen ausgeblendet."
   },
@@ -8418,6 +8434,10 @@
   {
     "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",
     "de": "Wenn der Agent eine Notiz speichert, eine Aufgabe übergibt, zwei Revisionen vergleicht oder eine Annotation ändert, zeigt der Chat wieder das richtige Label und die richtige Karte an – wie vor der Zusammenführung der Tools des Agenten."
+  },
+  {
+    "en": "When the answer to which edition binds is the table by Land, the passages below it are listed by place only, without text that has nothing to do with the question.",
+    "de": "Wenn die Frage, welche Ausgabe gilt, mit der Tabelle nach Bundesland beantwortet wird, werden die darunter angeführten Passagen nur nach Ort aufgelistet und enthalten keine für die Frage irrelevanten Texte."
   },
   {
     "en": "When the app moves to a new web address, an AI client you connected before the move, such as Claude, Cursor or Claude Code, keeps working at the address you set it up with, without signing in again.",
@@ -8546,6 +8566,10 @@
   {
     "en": "When you ask to see a model, a room or a storey, the 3D view now stays in the answer instead of disappearing as the answer finishes. Asking to open a model now keeps the tiles to choose from.",
     "de": "Wenn Sie sich ein Modell, einen Raum oder ein Geschoss anzeigen lassen, bleibt die 3D-Ansicht jetzt in der Antwort, statt mit deren Abschluss zu verschwinden. Wenn Sie darum bitten, ein Modell zu öffnen, bleiben die Kacheln zur Auswahl sichtbar."
+  },
+  {
+    "en": "When you ask what changed in a guideline, the answer now lists the passages its change list marks as changed, in reading order, instead of unchanged text from the same list.",
+    "de": "Wenn Sie fragen, was sich in einer Richtlinie geändert hat, listet die Antwort jetzt in Lesereihenfolge die Passagen auf, die in der Änderungsliste als geändert markiert sind, statt unveränderten Text aus derselben Liste."
   },
   {
     "en": "When you ask what changed in a guideline, the answer now says that the OIB change list marks its changes in colour and that this text does not show the marks yet, and gives the search that sets both editions side by side. A change list is no longer described as if it were law.",
