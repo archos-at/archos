@@ -11,6 +11,7 @@ const PIECE_GAP: f32 = 2.0;
 const FIGURE_GAP: f32 = 0.8;
 const RAISED_DIGIT_SIZE: f32 = 0.85;
 const RAISED_DIGIT_BY: std::ops::RangeInclusive<f32> = 0.15..=0.9;
+const POWERED_UNITS: &[&str] = &["m", "cm", "mm", "dm", "km"];
 const DOUBLE_STRUCK: f32 = 0.15;
 const ASCENT: f32 = 0.8;
 const DESCENT: f32 = 0.22;
@@ -223,6 +224,13 @@ impl Piece {
         (glyph.size <= RAISED_DIGIT_SIZE * self.tallest && lifted && self.ends_a_number()).then_some(digit)
     }
 
+    fn powers(&self, glyph: &Glyph, v: f32) -> Option<char> {
+        let power = single(&glyph.text).filter(|digit| matches!(digit, '2' | '3')).and_then(superscript)?;
+        let unit = self.text.rsplit(|letter: char| !letter.is_alphabetic()).next().unwrap_or_default();
+        let lifted = RAISED_DIGIT_BY.contains(&((self.line - v) / self.tallest.max(f32::EPSILON)));
+        (glyph.size <= RAISED_DIGIT_SIZE * self.tallest && lifted && POWERED_UNITS.contains(&unit)).then_some(power)
+    }
+
     fn finish(mut self, turn: i16, out: &mut Vec<Fragment>) {
         let kept = self.text.trim_end().len();
         self.text.truncate(kept);
@@ -289,7 +297,7 @@ fn pieces(turn: i16, row: Vec<Local>, into: Cut, out: &mut Vec<Fragment>) {
         }
         let open = piece.get_or_insert_with(|| Piece::start(u));
         let from = open.text.len();
-        if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten() {
+        if let Some(raised) = (into == Cut::Figures).then(|| open.raises(&glyph, v)).flatten().or_else(|| open.powers(&glyph, v)) {
             open.text.push(raised);
             tint::extend(&mut open.tints, &open.text, from..open.text.len(), glyph.colour);
             open.end = open.end.max(u + glyph.advance);
@@ -429,7 +437,7 @@ mod tests {
     fn a_small_digit_raised_behind_a_number_is_written_as_a_superscript_in_a_figure() {
         assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 96.0)].concat()), ["2,38⁵"]);
         assert_eq!(figure_texts([word("36", 50.0, 100.0), small("5", 60.0, 95.0)].concat()), ["36⁵"]);
-        assert_eq!(figure_texts([word("m", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["m2"]);
+        assert_eq!(figure_texts([word("B", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["B2"]);
         assert_eq!(figure_texts([word("2,38", 50.0, 100.0), small("5", 70.0, 100.0)].concat()), ["2,385"]);
     }
 
@@ -444,6 +452,15 @@ mod tests {
     fn a_raised_run_reads_on_its_line() {
         let glyphs = [word("12", 50.0, 100.0), word("m", 65.0, 100.0), word("2", 70.0, 94.5), word("net", 50.0, 112.0)].concat();
         assert_eq!(read(glyphs, true), [["12 m2", "net"]]);
+    }
+
+    #[test]
+    fn a_small_two_or_three_raised_behind_a_unit_reads_as_its_power() {
+        let area = [word("1.200", 50.0, 100.0), word("m", 85.0, 100.0), small("2", 90.0, 96.0)].concat();
+        let volume = [word("15", 50.0, 100.0), word("m", 65.0, 100.0), small("3", 70.0, 96.0)].concat();
+        let footnote = [word("Raum", 50.0, 100.0), small("2", 70.0, 96.0)].concat();
+        assert_eq!([read(area, false), read(volume, false), read(footnote, false)], [[["1.200 m²"]], [["15 m³"]], [["Raum2"]]]);
+        assert_eq!(figure_texts([word("m", 50.0, 100.0), small("2", 55.0, 96.0)].concat()), ["m²"]);
     }
 
     #[test]
