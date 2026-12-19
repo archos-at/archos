@@ -96,6 +96,83 @@ def test_a_replaced_condition_is_placed_by_the_new_wording():
     )
 
     assert [line for line in _said(old, new) if "→" in line] == [
+        '"Sole/Wasser-Wärmepumpe" → "Luft/Wasser-Wärmepumpe" after "… Raumheizung-Wärmebereitstellung: o"',
         '"Flachkollektor ab 2005" → "mit dem thermodynamischen Referenzgütegrad in Punkt 8" '
-        'after "… Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe"'
+        'after "… Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe"',
+    ]
+
+
+def test_a_reordered_and_renamed_table_is_not_compared_row_by_position():
+    head = "| Energieträger | fCO2 | fPE |\n|---|---|---|\n"
+    old = head + "| Kohle | 375 | 1,46 |\n| Heizöl | 310 | 1,20 |\n| Erdgas | 247 | 1,10 |"
+    new = head + "| Gas, fossil | 247 | 1,10 |\n| Öl, fossil | 310 | 1,20 |\n| Feste Brennstoffe | 375 | 1,46 |"
+
+    assert _said(old, new) == ["table: rewritten; its rows no longer line up one to one with the old table"]
+
+
+def test_a_footnote_digit_after_a_value_is_not_a_change():
+    assert _said(_table("| 1 Wände | REI 60 1 | A2 |"), _table("| 1 Wände | REI 60 | A2 |")) == []
+    assert _said(_table("| 1 Wände | A2 | B |"), _table("| 1 Wände | A2 2 | B |")) == []
+
+
+def test_a_number_or_decimal_in_its_own_brackets_is_compared():
+    old = _table("| 1 Wände | EI 30 (60) | Abstand (4,50) |", "| 2 Decken | Höhe (1,5) | A2 |")
+    new = _table("| 1 Wände | EI 30 (90) | Abstand (6,50) |", "| 2 Decken | Höhe (2,5) | A2 |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "EI 30 (60)" → "EI 30 (90)"',
+        'table row "1 Wände", "GK 5": "Abstand (4,50)" → "Abstand (6,50)"',
+        'table row "2 Decken", "GK 4": "Höhe (1,5)" → "Höhe (2,5)"',
+    ]
+
+
+def test_values_swapped_inside_a_list_cell_are_compared():
+    old = _table("| 1 Wände | • R 30 • REI 60 | R 30; REI 60 |")
+    new = _table("| 1 Wände | • R 60 • REI 30 | R 60; REI 30 |")
+
+    assert _said(old, new) == ['table row "1 Wände", "GK 4" and "GK 5": "R 30" → "R 60"; "REI 60" → "REI 30"']
+
+
+def test_a_swap_in_a_long_cell_is_shown_beside_its_other_change():
+    old = (
+        "R 30 bzw. REI 60, Bauteile aus Baustoffen der Klasse A2, Dämmung mindestens Klasse B, "
+        "Abstand mindestens 3 m zur Grundgrenze"
+    )
+    new = old.replace("R 30 bzw. REI 60", "R 60 bzw. REI 30").replace("3 m", "4 m")
+
+    [said] = _said(_table(f"| 1 Wände | {old} | A2 |"), _table(f"| 1 Wände | {new} | A2 |"))
+
+    assert '"R 30 bzw. REI 60, Bauteile aus Baustoffen …" → "R 60 bzw. REI 30, Bauteile aus Baustoffen …"' in said
+    assert '"… B, Abstand mindestens 3 m zur Grundgrenze" → "… B, Abstand mindestens 4 m zur Grundgrenze"' in said
+
+
+def test_a_long_list_item_is_quoted_around_its_change():
+    item = (
+        "Ausführung der Trennwände als brandabschnittsbildende Bauteile mit einer Feuerwiderstandsdauer von "
+        "mindestens REI 60 sowie Türen in EI2 30-C und Decken in tragender Ausführung gemäß Tabelle 1b und "
+        "Dämmstoffe in Klasse A2"
+    )
+    old = _table(f"| 1 Wände | • {item} • A2 | A2 |")
+    new = _table(f"| 1 Wände | • {item.replace('REI 60', 'REI 90')} • A2 | A2 |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "… mit einer Feuerwiderstandsdauer von mindestens REI 60 sowie Türen in EI2 '
+        '30-C und …" → "… mit einer Feuerwiderstandsdauer von mindestens REI 90 sowie Türen in EI2 30-C und …"'
+    ]
+
+
+def test_rows_of_one_name_whose_first_cells_agree_are_told_apart_by_position():
+    old = _table("| 1 Wände | nicht erforderlich | REI 60 |", "| 1 Wände | nicht erforderlich | REI 90 |")
+    new = _table("| 1 Wände | nicht erforderlich | REI 60 |", "| 1 Wände | nicht erforderlich | REI 120 |")
+
+    assert _said(old, new) == ['table row "1 Wände" (2 of 2), "GK 5": "REI 90" → "REI 120"']
+
+
+def test_a_swapped_noun_or_modal_verb_is_reported_and_a_swapped_pronoun_is_not():
+    old = "4.6 Werden Gebäude beheizt, dürfen Stellen mit einer Fallhöhe von 60 cm, deren Lage bekannt ist, entfallen."
+    new = old.replace("dürfen", "müssen").replace("Fallhöhe", "Absturzhöhe").replace("deren", "dessen")
+
+    assert _said(old, new) == [
+        '"dürfen" → "müssen" after "… 4.6 Werden Gebäude beheizt"',
+        '"Fallhöhe" → "Absturzhöhe" after "… Gebäude beheizt, müssen Stellen mit einer"',
     ]

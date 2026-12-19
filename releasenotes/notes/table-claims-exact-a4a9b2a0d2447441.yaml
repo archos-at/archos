@@ -5,8 +5,14 @@ fixes:
   - >
     Comparing two editions no longer skips a table row named by an area such
     as 1.600 m², and it notices a changed value in brackets, two values that
-    swapped places, and a value at the end of a long cell.
+    swapped places, also inside a list cell, and a change anywhere in a long
+    cell or list item. A footnote mark after a value is not taken for a change.
   - >
-    A table rewritten beyond pairing still names the values that changed, rows
-    of the same name say which one they are, and a dropped condition is placed
-    by the new wording and is not hidden by a sub-clause about something else.
+    A table rewritten beyond pairing still names the values that changed, but
+    pairs a renamed row only by its number or its values, never by its place.
+    Rows of the same name say which one they are, and a dropped condition is
+    placed by the new wording and is not hidden by a sub-clause about something
+    else.
+  - >
+    A noun or modal verb swapped in a sentence that stays, such as Sole/Wasser
+    for Luft/Wasser or dürfen for müssen, is now named.

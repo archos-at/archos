@@ -33,16 +33,20 @@ def cell_change(old: Cell, new: Cell) -> tuple[Pieces, tuple[Span, ...]]:
     pieces, spans, refused = [], [], False
     for start, end, first, last in runs:
         was, now = _texts_of(old.text, before[start:end], parted), _texts_of(new.text, after[first:last], parted)
-        named = [(one, other) for one, other in _zipped(was, now) if not _marker(one, other, old.text, new.text)]
+        marked = (
+            _marked(after, first, last) if start == end else _marked(before, start, end) if first == last else False
+        )
+        named = [] if marked else _zipped(was, now)
         kept = [(one, other) for one, other in named if differ(one, other, old.text, new.text)]
+        swapped = [(one, other) for one, other in named if one and other and differ(one, other)] if parted else []
         refused = refused or len(kept) < len(named)
-        pieces += kept
+        pieces += kept + [pair for pair in swapped if pair not in kept]
         spans += [(new.start + span[0], new.start + span[1]) for _word, span in after[first:last]] if named else []
     if parted or not (pieces or refused):
         return tuple(pieces), tuple(spans)
     same = sum(block.size for block in steps.get_matching_blocks())
     longest = max(len(before), len(after))
-    if not (longest <= _SHORT or 2 * same < longest or not pieces):
+    if not (longest <= _SHORT or 2 * same < longest or refused):
         return tuple(pieces), tuple(spans)
     if max(len(old.text), len(new.text)) <= _WHOLE_CHARS:
         return ((old.text.strip(), new.text.strip()),), tuple(spans)
@@ -59,10 +63,13 @@ def differ(was: str, now: str, old: str = "", new: str = "") -> bool:
     return bool(gone or added)
 
 
-def _marker(was: str, now: str, old: str, new: str) -> bool:
-    lone, cell = (now, new) if not key(was) else (was, old) if not key(now) else ("", "")
-    digit = lone.strip()
-    return len(digit) == 1 and digit.isdigit() and re.match(rf"\s*{digit}\s+\d", cell) is not None
+def _marked(words: Sequence[Token], start: int, end: int) -> bool:
+    lone = [word for word, _span in words[start:end]]
+    if len(lone) != 1 or len(lone[0]) != 1 or not lone[0].isdigit():
+        return False
+    if start == 0:
+        return end < len(words) and words[end][0][:1].isdigit()
+    return any(char.isdigit() for char in words[start - 1][0])
 
 
 def _in_context(old: str, new: str, before: Sequence[Token], after: Sequence[Token], runs: Sequence[Span4]) -> Pieces:

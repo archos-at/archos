@@ -47,6 +47,8 @@ _SENTENCE_WORDS = 5
 _SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
+_SWAPPED_WORDS = 2
+_MODALS = frozenset({"muss", "müssen", "darf", "dürfen", "kann", "können", "soll", "sollen"})
 _SAME_PLACE = 0.5
 _PIECES = 3
 _CELL_CHARS = 90
@@ -187,10 +189,27 @@ def _row_named(change: Change) -> str:
 
 
 def _piece(was: str, now: str) -> str:
-    was, now = _clipped(was), _clipped(now)
+    was, now = _narrowed(one_line(was), one_line(now)) if was and now else (was, now)
+    clipped = _clipped(was), _clipped(now)
+    was, now = clipped if clipped[0] != clipped[1] else (was, now)
     if was and now:
         return f"{quoted(was, _CLIPPED_CHARS)} → {quoted(now, _CLIPPED_CHARS)}"
     return f"adds {quoted(now, _CLIPPED_CHARS)}" if now else f"no longer {quoted(was, _CLIPPED_CHARS)}"
+
+
+def _narrowed(was: str, now: str) -> tuple[str, str]:
+    if max(len(was), len(now)) <= _HEAD_CHARS + _TAIL_CHARS:
+        return was, now
+    before, after = was.split(" "), now.split(" ")
+    head = next((at for at, pair in enumerate(zip(before, after, strict=False)) if pair[0] != pair[1]), 0)
+    ends = zip(reversed(before[head:]), reversed(after[head:]), strict=False)
+    tail = next((at for at, pair in enumerate(ends) if pair[0] != pair[1]), 0)
+    start, cut = max(0, head - _CONTEXT_WORDS), max(0, tail - _CONTEXT_WORDS)
+    return _kept(before, start, len(before) - cut), _kept(after, start, len(after) - cut)
+
+
+def _kept(words: Sequence[str], start: int, end: int) -> str:
+    return f"{'… ' if start else ''}{' '.join(words[start:end])}{' …' if end < len(words) else ''}"
 
 
 def _clipped(text: str) -> str:
@@ -396,7 +415,7 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Diffe
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
         if overlaps or best is None or _share(words, best[1]) < _KEPT_SENTENCE:
             continue
-        cuts = [cut for cut in _cuts(words, best[1]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        cuts = [cut for cut in _cuts(words, best[1]) if _reported(sentence, best[0], cut, everywhere)]
         found += [_drop(sentence, best[0], cut) for cut in cuts if not _carried(words, cut, beneath)]
     return found
 
@@ -427,6 +446,29 @@ def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
     return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
 
 
+def _reported(sentence: str, now: str, cut: tuple[int, int, int, int], everywhere: set[str]) -> bool:
+    was, put = _WORD.findall(sentence), _WORD.findall(now)
+    if _is_condition([word.casefold() for word in was[cut[0] : cut[1]]], everywhere):
+        return True
+    return _swapped(was[cut[0] : cut[1]], put[cut[2] : cut[3]], set(_words(sentence)), set(_words(now)))
+
+
+def _swapped(run: Sequence[str], put: Sequence[str], before: set[str], after: set[str]) -> bool:
+    olds, news = [word.casefold() for word in run], [word.casefold() for word in put]
+    if not 0 < len(run) == len(put) <= _SWAPPED_WORDS or set(olds) & after or set(news) & before:
+        return False
+    return all(
+        _named_word(one, other) or {one.casefold(), other.casefold()} <= _MODALS
+        for one, other in zip(run, put, strict=True)
+    )
+
+
+def _named_word(one: str, other: str) -> bool:
+    stem = _LONG_WORD - 1
+    nouns = one[:1].isupper() and other[:1].isupper() and one.isalpha() and other.isalpha()
+    return nouns and min(len(one), len(other)) >= stem and one.casefold()[:stem] != other.casefold()[:stem]
+
+
 def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference:
     spans, start, end, first, last = list(_WORD.finditer(sentence)), *cut
     while start < end - 1 and spans[start][0].casefold() in _EDGE_WORDS:
@@ -438,6 +480,17 @@ def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference
     lead = now[words[max(0, first - _CONTEXT_WORDS)].start() : words[first - 1].end()] if first else ""
     context = quoted(f"… {lead}", _LEAD_CHARS)
     if first < last:
-        put = now[words[first].start() : words[last - 1].end()]
-        return Difference(f"{quoted(dropped, _LEAD_CHARS)} → {quoted(put, _LEAD_CHARS)} after {context}", ())
+        was_at = _spaced(sentence, spans[start].start(), spans[end - 1].end())
+        at = _spaced(now, words[first].start(), words[last - 1].end())
+        lead = " ".join(now[: at[0]].split()[-_CONTEXT_WORDS:])
+        was, put = quoted(sentence[slice(*was_at)], _LEAD_CHARS), quoted(now[slice(*at)], _LEAD_CHARS)
+        return Difference(f"{was} → {put} after {quoted(f'… {lead}', _LEAD_CHARS)}", ())
     return Difference(f"drops {quoted(dropped, _LEAD_CHARS)} after {context}", ())
+
+
+def _spaced(text: str, start: int, end: int) -> Span:
+    while start > 0 and not text[start - 1].isspace():
+        start -= 1
+    while end < len(text) and not text[end].isspace():
+        end += 1
+    return start, end

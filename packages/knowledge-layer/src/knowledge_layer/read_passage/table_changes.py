@@ -71,10 +71,9 @@ def compared_rows(old: Sequence[Row], new: Sequence[Row]) -> list[Change]:
 
 def _rewritten(old: Sequence[Row], new: Sequence[Row], pairs: Pairs, sides: _Sides) -> list[Change]:
     matched = [(old[at], new[other], "") for at, other in pairs if at is not None and other is not None]
-    left = sorted(at for at, other in pairs if other is None and at is not None)
-    right = sorted(other for at, other in pairs if at is None and other is not None)
-    if len(old) == len(new) and len(left) == len(right):
-        matched += [(old[at], new[other], old[at].label) for at, other in zip(left, right, strict=True)]
+    left = [at for at, other in pairs if other is None and at is not None]
+    right = [other for at, other in pairs if at is None and other is not None]
+    matched += [(old[at], new[other], old[at].label) for at, other in _evident(old, new, left, right)]
     found = [Change(REWRITTEN, "", "")]
     for was, now, place in matched:
         _columns(was.layout, now.layout, sides)
@@ -82,19 +81,46 @@ def _rewritten(old: Sequence[Row], new: Sequence[Row], pairs: Pairs, sides: _Sid
     return found
 
 
+def _evident(old: Sequence[Row], new: Sequence[Row], left: Sequence[int], right: Sequence[int]) -> Pairs:
+    scores = {(at, other): _evidence(old[at], new[other]) for at in left for other in right}
+    pairs: Pairs = []
+    for (at, other), score in scores.items():
+        rivals = [value for (one, two), value in scores.items() if (one == at) != (two == other) and value >= score]
+        if score > 0 and not rivals:
+            pairs.append((at, other))
+    return pairs
+
+
+def _evidence(was: Row, now: Row) -> float:
+    numbers = [_row_number(row.label) for row in (was, now)]
+    if numbers[0] and numbers[1]:
+        return 1.0 if numbers[0] == numbers[1] else 0.0
+    values = list(zip((key(cell.text) for cell in was.cells), (key(cell.text) for cell in now.cells), strict=False))
+    same = sum(1 for one, other in values if one and one == other)
+    return same / len(values) if values and 2 * same >= len(values) else 0.0
+
+
+def _row_number(label: str) -> str:
+    words = key(label).split()
+    return words[0] if words and _ROW_NUMBER.match(words[0]) else ""
+
+
 def _names(rows: Sequence[Row]) -> dict[int, tuple[str, str]]:
-    counts = Counter(row.label for row in rows)
+    firsts: dict[str, list[str]] = {}
+    for row in rows:
+        firsts.setdefault(row.label, []).append(next((cell.text for cell in row.cells if cell.text), ""))
     seen: Counter[str] = Counter()
     names = {}
     for row in rows:
         seen[row.label] += 1
-        first = next((cell.text for cell in row.cells if cell.text), "")
-        if counts[row.label] < 2:
+        texts = firsts[row.label]
+        first = texts[seen[row.label] - 1]
+        if len(texts) < 2:
             names[id(row)] = (row.label, "")
-        elif len(_NAMING.findall(first)) >= _NAMING_WORDS:
+        elif len(_NAMING.findall(first)) >= _NAMING_WORDS and texts.count(first) == 1:
             names[id(row)] = (row.label, first)
         else:
-            names[id(row)] = (row.label, f"{seen[row.label]} of {counts[row.label]}")
+            names[id(row)] = (row.label, f"{seen[row.label]} of {len(texts)}")
     return names
 
 
@@ -181,7 +207,7 @@ def _groups(rows: Sequence[Row]) -> list[list[int]]:
 
 def _row_score(old: str, new: str) -> float:
     before, after = key(old).split(), key(new).split()
-    numbers = [words[0] if words and _ROW_NUMBER.match(words[0]) else None for words in (before, after)]
+    numbers = [_row_number(old), _row_number(new)]
     likeness = _dice(set(before[1:] if numbers[0] else before), set(after[1:] if numbers[1] else after))
     if numbers[0] and numbers[1]:
         return max(likeness, _SAME_NAME) if numbers[0] == numbers[1] else likeness - _OTHER_NUMBER
@@ -253,7 +279,7 @@ def _cells_of(was: Row, now: Row, sides: _Sides) -> list[Change]:
 
 def _unnumbered(text: str) -> str:
     words = key(text).split()
-    return " ".join(words[1:] if words and _ROW_NUMBER.match(words[0]) else words)
+    return " ".join(words[1:] if _row_number(text) else words)
 
 
 def _whole(row: Row) -> str:
