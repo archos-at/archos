@@ -16,6 +16,7 @@ from agent.common.change_marks import unread_for_marks
 
 from .fetch import _fetch_all
 from .models import PassageTarget
+from .outline import _clause_number
 from .outline import _clause_of
 from .outline import _whole_document_filters
 
@@ -61,6 +62,10 @@ def _under(clause: str, parents: Sequence[str]) -> bool:
     return any(clause.startswith(f"{parent}.") for parent in parents)
 
 
+def _in_clause_order(clauses) -> list[str]:
+    return sorted(clauses, key=lambda clause: (not _clause_number(clause), _clause_number(clause), clause))
+
+
 def marked_clauses(chunks: Sequence[Any], document: str, title: str) -> MarkedClauses | None:
     marked = [chunk for chunk in chunks if stored_marks(chunk.metadata) is not None]
     if not marked:
@@ -74,8 +79,9 @@ def marked_clauses(chunks: Sequence[Any], document: str, title: str) -> MarkedCl
         kinds.setdefault(clause, set()).update(mark.kind for mark in runs)
         if _opens_new(chunk, clause, runs):
             new.add(clause)
-    heads = [clause for clause in kinds if clause in new and not _under(clause, list(new))]
-    rest = [clause for clause in kinds if not (clause in heads or _under(clause, heads))]
+    ordered = _in_clause_order(kinds)
+    heads = [clause for clause in ordered if clause in new and not _under(clause, list(new))]
+    rest = [clause for clause in ordered if not (clause in heads or _under(clause, heads))]
     return MarkedClauses(
         document=document,
         title=title,

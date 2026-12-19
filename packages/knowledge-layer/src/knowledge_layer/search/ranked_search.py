@@ -73,7 +73,7 @@ class RankedSearch:
         self.requery_queries: list[str] = []
         self.requery_fired = False
         self.noise_left_out: frozenset[str] = frozenset()
-        self.guidelines_left_out: frozenset[str] = frozenset()
+        self.guidelines_left_out: dict[str, str] = {}
         self.dropped_by_cap = 0
         self.dropped_by_floor = 0
         self.dropped_by_family = 0
@@ -348,7 +348,7 @@ class RankedSearch:
             channels, self.query, self.candidate_k, self.engine.retriever.backend_name, max_per_document=0
         )
         chunks = without_unchanged(_with_parts(merged.chunks, self.part_chunks), self.query)
-        chunks, left_out = other_guidelines(chunks, self.query)
+        chunks, left_out = other_guidelines(chunks, self.query, self.args)
         self.guidelines_left_out |= left_out
         merged = merged.model_copy(update={"chunks": chunks})
         args = self.args
@@ -517,7 +517,6 @@ class RankedSearch:
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)
-            + other_guidelines_notice(self.guidelines_left_out, self.query)
             + ("" if branch.overview is not None else changes_lead(merged.chunks, self.query))
         )
         if branch.failed and merged.chunks:
@@ -530,6 +529,7 @@ class RankedSearch:
         from agent.common.turn_status import lane_tool_scope
 
         notice = self._notice(merged, branch)
+        left_out = other_guidelines_notice(self.guidelines_left_out, self.query)
         folders_trailer = await self.folder_task if self.folder_task is not None else ""
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
@@ -546,11 +546,10 @@ class RankedSearch:
                 title_contains=args.title_contains,
                 folder=args.folder,
             )
-            return notice + empty + (f"\n\n{folders_trailer}" if folders_trailer else "")
+            return "\n\n".join(part for part in (notice + empty, folders_trailer, left_out) if part)
         folders = folders_trailer if overview is None else ""
-        trailer = "\n\n".join(
-            part for part in (overview.trailer if overview is not None else "", groups_trailer, folders) if part
-        )
+        closing = (overview.trailer if overview is not None else "", groups_trailer, folders, left_out)
+        trailer = "\n\n".join(part for part in closing if part)
         with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(self.table_answers):
             formatted = await asyncio.to_thread(
                 search_results.format_results,

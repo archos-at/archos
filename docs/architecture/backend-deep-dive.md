@@ -1086,8 +1086,8 @@ other edition's Punkt 0. Where the shown edition of the part has a change list
 (its year is that edition's year) whose legend names the edition compared against,
 and it was read for marks, the line takes what is new from
 its content marks instead of from the headings, at every depth: the Punkte
-whose number lies in a content mark (one under a new Punkt is folded into it
-and counted), the ones changed in content, how many only editorially, how many
+whose number lies in a content mark, in clause order (one under a new Punkt is
+folded into it and counted), the ones changed in content, how many only editorially, how many
 of its passages were read without marks (a drawing, image or chart never counts,
 `change_marks.unread_for_marks`), and the `passage-read` call with
 `changes: true` that lists every marked change
@@ -1207,6 +1207,11 @@ Five retrieval-quality improvements sit in the knowledge layer's ranked search
    its designation among the guideline numbers the question lists, "2 und 4"
    and "2.1 bis 2.3" included (`family_query.listed_guideline_numbers`), or for
    a work without one its title's words; a bare "2 m im Jahr 2019" names none.
+   The editions looked at are the site's uses and the turn's edition table
+   (`editions_in_reach`), which also holds a commentary that has no use at the
+   site, such as the 2019 Erläuterungen in Wien. Of the works with the same
+   numbers, the one whose designation the question names best wins: "OIB-Richtlinie
+   2 Erläuterungen … 2019" picks the Erläuterungen, not OIB-Richtlinie 2 of 2019.
    Never a change question, whose years name the edition compared against).
 
 3. **Reranker** — a cross-encoder first, the LLM judge as its fallback.
@@ -1455,8 +1460,14 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   new text, unchanged, and filled the answer before. A list read before the
   marks were kept stays in. A question that names an OIB-Richtlinie, or joins
   several ("Richtlinien 2 und 4", "RL 2.1 bis 2.3"), leaves out the base
-  shelf's passages of documents whose title names only other Richtlinien, and names those documents by title, four at most
-  (`search/guideline_scope.py`); the folder channel shows no folder whose
+  shelf's passages of documents whose title names only other Richtlinien, and
+  the office library's passages that do not bear on an asked one: kept are the
+  office's classified knowledge (a `doc_class` other than `other`), a file whose
+  title names an asked Richtlinie, and a text passage (not a drawing) that names
+  only asked ones (`search/guideline_scope.py`). Project and session files stay.
+  The answer ends with how many passages of how many documents were left out
+  and how to widen: name their Richtlinie, or pass `file_name` or `folder`,
+  which turns the scope off. The folder channel shows no folder whose
   path and abstract name none of the Richtlinien asked about. A search narrowed to change documents only (`doc_class`, or a
   `file_name` that is one) reads them too. The same base-collection
   filter always carries `chunking != "page"`

@@ -536,6 +536,16 @@
       }
     },
     {
+      "id": "other-edition-notes",
+      "kind": "other_edition",
+      "query": "OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019 Fluchtweg",
+      "answers": {
+        "AT-9": [
+          "oib-rl-2-erlaeuterungen-2019#5.1.1"
+        ]
+      }
+    },
+    {
       "id": "project-escape-length",
       "kind": "project",
       "query": "Wie lang ist der Fluchtweg im 3. Obergeschoß in unserem Projekt?",

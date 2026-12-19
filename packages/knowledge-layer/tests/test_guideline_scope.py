@@ -13,8 +13,11 @@ from knowledge_layer.vector_store.folders import FolderHit
 QUESTION = "OIB-Richtlinie 2 wesentliche Änderungen gegenüber 2019"
 
 
-def _hit(file_name: str, shelf: str = "base") -> SimpleNamespace:
-    return SimpleNamespace(file_name=file_name, metadata={"collection": "base_corpus", "shelf": shelf})
+def _hit(file_name: str, shelf: str = "base", content: str = "", doc_class: str | None = None) -> SimpleNamespace:
+    metadata = {"collection": "base_corpus", "shelf": shelf, "doc_class": doc_class}
+    return SimpleNamespace(
+        file_name=file_name, metadata=metadata, content=content, chunk_id=f"{file_name}:{content[:9]}"
+    )
 
 
 RL_2 = _hit("oib-rl_2_ausgabe_mai_2023.pdf")
@@ -24,6 +27,13 @@ RL_6 = _hit("oib-rl_6_ausgabe_september_2025.pdf")
 RL_1_NOTES = _hit("oib-rl_1_erlaeuterungen_ausgabe_mai_2023.pdf")
 TERMS = _hit("oib-rl_begriffsbestimmungen_ausgabe_mai_2023.pdf")
 OFFICE = _hit("Energieausweis OIB-Richtlinie 6.pdf", shelf="office_shelf")
+ELEVATION = _hit("A-201 Ansicht Nord.pdf", "office_shelf", "Grundeigentümerschaft und Bauherrschaft")
+REPORT = _hit("Planungsbericht_LPH5.pdf", "office_shelf", "1 Brandschutz: Fluchtwege nach OIB-Richtlinie 2")
+OFFICE_NORM = _hit("ÖNORM B 3806.pdf", "office_shelf", "Anforderungen an das Brandverhalten", "external_standard")
+PROJECT = _hit("Brandschutzkonzept.pdf", "project", "Fluchtweglänge 38 m")
+OVERVIEW = _hit("Übersicht_Baurecht_Wien.jpg", "office_shelf", "OIB 1 Tragwerk | OIB 2 Brandschutz | OIB 6 Energie")
+SCREENSHOT = _hit("Bildschirmfoto.png", "office_shelf", "Fragen: Fluchtweglänge nach OIB-2?")
+SCREENSHOT.content_type = "drawing"
 
 
 @pytest.fixture(autouse=True)
@@ -36,27 +46,50 @@ def test_a_question_naming_a_guideline_leaves_out_the_other_guidelines_of_the_ba
 
     kept, left_out = other_guidelines(pool, QUESTION)
 
-    assert kept == [RL_2, RL_23_NOTES, TERMS, RL_2_CHANGES, OFFICE]
+    assert kept == [RL_2, RL_23_NOTES, TERMS, RL_2_CHANGES]
+    assert sorted(left_out.values()) == [
+        "Energieausweis OIB-Richtlinie 6.pdf",
+        "OIB-Richtlinie 1, Ausgabe Mai 2023",
+        "OIB-Richtlinie 6, Ausgabe September 2025",
+    ]
+
+
+def test_office_files_stay_only_when_they_bear_on_an_asked_guideline():
+    pool = [RL_2, ELEVATION, REPORT, OFFICE_NORM, PROJECT, OVERVIEW, SCREENSHOT]
+
+    kept, left_out = other_guidelines(pool, QUESTION)
+
+    assert kept == [RL_2, REPORT, OFFICE_NORM, PROJECT]
+    assert list(left_out.values()) == [
+        "A-201 Ansicht Nord.pdf",
+        "Übersicht_Baurecht_Wien.jpg",
+        "Bildschirmfoto.png",
+    ]
+    assert other_guidelines(pool, "Fluchtweglänge GK 4") == (pool, {})
+
+
+def test_a_search_narrowed_to_a_file_or_folder_keeps_what_it_names():
+    pool = [RL_6, ELEVATION]
+    narrowed = SimpleNamespace(file_name="A-201 Ansicht Nord.pdf", folder=None, title_contains=None)
+
+    assert other_guidelines(pool, QUESTION, narrowed) == (pool, {})
+
+
+def test_the_notice_counts_what_was_left_out_and_says_how_to_widen():
+    left_out = {"a": "OIB-Richtlinie 6", "b": "OIB-Richtlinie 6", "c": "A-201 Ansicht Nord.pdf"}
+
     assert other_guidelines_notice(left_out, QUESTION) == (
-        'Left out passages of "OIB-Richtlinie 1, Ausgabe Mai 2023", '
-        '"OIB-Richtlinie 6, Ausgabe September 2025": each names a guideline the question does not.\n\n'
+        "Left out 3 passages of 2 documents that name another guideline, or office files that name none of "
+        "those asked. To search them too, name their guideline in the question, or pass file_name or folder."
     )
-
-
-def test_the_notice_names_four_titles_and_counts_the_rest():
-    titles = frozenset(f"OIB-Richtlinie {number}" for number in "13456")
-
-    assert other_guidelines_notice(titles, QUESTION).startswith(
-        'Left out passages of "OIB-Richtlinie 1", "OIB-Richtlinie 3", "OIB-Richtlinie 4", '
-        '"OIB-Richtlinie 5" and 1 more:'
-    )
+    assert other_guidelines_notice({"a": "OIB-Richtlinie 6"}, QUESTION).startswith("Left out 1 passage of 1 document ")
 
 
 def test_a_question_naming_no_guideline_keeps_every_passage():
     pool = [RL_6, RL_2]
 
-    assert other_guidelines(pool, "Fluchtweglänge GK 4") == (pool, frozenset())
-    assert other_guidelines_notice(frozenset(), "Fluchtweglänge GK 4") == ""
+    assert other_guidelines(pool, "Fluchtweglänge GK 4") == (pool, {})
+    assert other_guidelines_notice({}, "Fluchtweglänge GK 4") == ""
 
 
 def test_guidelines_joined_in_one_question_are_each_kept():

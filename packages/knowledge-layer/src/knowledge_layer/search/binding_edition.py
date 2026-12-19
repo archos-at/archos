@@ -106,6 +106,11 @@ class _Site:
         own = {word for word in _lexemes(use.title) if len(word) >= SCOPE_WORD_MIN and not word.isdigit()}
         return bool(own) and _names(self.asked, own)
 
+    def fit(self, edition) -> tuple[int, int]:
+        words = {word for word in _lexemes(edition.designation or edition.title) if not any(c.isdigit() for c in word)}
+        named = sum(_names(self.asked, {word}) for word in words)
+        return named, named - len(words)
+
     def rule_of(self, chunk) -> tuple[str, str] | None:
         from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
@@ -132,8 +137,34 @@ def named_editions(query: str) -> list[str]:
 
     if asks_for_changes(query):
         return []
+    from agent.common.family_query import listed_guideline_numbers
+
     site = _Site(query)
-    return sorted({use.edition_id for use in site.uses if site.names_edition(use)})
+    works: dict[frozenset[str], list] = {}
+    for edition in _reachable(site.uses):
+        if site.names_edition(edition):
+            works.setdefault(listed_guideline_numbers(edition.designation or ""), []).append(edition)
+    return sorted(
+        {each.edition_id for named in works.values() for each in named if site.fit(each) == max(map(site.fit, named))}
+    )
+
+
+@dataclass(frozen=True)
+class _Edition:
+    edition_id: str
+    designation: str | None
+    title: str | None
+    edition_label: str | None
+
+
+def _reachable(uses: tuple) -> list:
+    from agent.common.knowledge_context import editions_in_reach
+
+    known = {use.edition_id: use for use in uses if use.edition_id}
+    for edition in editions_in_reach():
+        held = _Edition(edition.edition_id, edition.designation, edition.title, edition.label)
+        known.setdefault(edition.edition_id, held)
+    return list(known.values())
 
 
 def parts_out_of_scope(query: str) -> list[str]:

@@ -65,6 +65,18 @@ def test_the_site_context_binds_what_the_release_binds():
     assert "edition:oib-rl-2-2023" not in bound
 
 
+def test_the_site_context_holds_the_edition_table_with_a_commentary_that_has_no_use_there():
+    context = release.site_context("AT-9", ON)
+    notes = "edition:oib-rl-2-erlaeuterungen-2019"
+
+    assert notes not in {use.edition_id for use in context.uses}
+    held = {edition.edition_id: edition for edition in context.editions}
+    assert held[notes].interprets == "edition:oib-rl-2-2019"
+    assert held[notes].designation == "OIB-Richtlinie 2 - Erläuterungen"
+    assert "AT-9" not in held["edition:oib-rl-2-2019"].binding_in
+    assert "AT-9" in held["edition:oib-rl-2-2023"].binding_in
+
+
 def test_each_scope_answers_its_own_examples():
     for key, table in release.scopes().items():
         for example in table["examples"]:

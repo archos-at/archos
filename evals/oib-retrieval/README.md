@@ -225,7 +225,7 @@ The offline unit tests live in `tests/` here and are keyless, model-free and CI-
 
 Does a plain question ("Fluchtweglänge GK 4", "Mindesthöhe Geländer Balkon")
 return the clause that binds at the site, or a note, another edition or a
-special part instead? `fixtures/binding_rule_questions.json` holds 71 questions,
+special part instead? `fixtures/binding_rule_questions.json` holds 72 questions,
 each asked at a site where the April 2019 guidelines bind (AT-6) and one where
 the May 2023 ones do (AT-9, guideline 6 of 2025): rules, questions that name a
 special part (OIB-RL 2.1 to 2.3, `special_part`), definitions, explicit
@@ -239,6 +239,8 @@ question's `building` gives the project's facts (`escape_level_m`, `uses`).
 `KnowledgeSearch`, cross-encoder included, over every released text of the
 Austria bundle (`apps/workspace/config/knowledge-releases`), with each site's
 knowledge context built from the bundle's relations the way the BFF builds it,
+its edition table included (`release.editions_held`: every edition of a work
+that binds somewhere, and each commentary edition with the one it interprets),
 and each special part's scope from `configs/knowledge-packs/at-scopes.json` run
 on the question's building: a part the facts rule out is dropped, one they do
 not settle is marked unsettled, as the chain does once the scopes are published.
@@ -377,14 +379,29 @@ question naming a Richtlinie, or a run without the titles; it is never counted a
 Every other answer keeps its rank, definitions, reasons and project questions
 included. "Welche Begriffsbestimmungen der OIB-Richtlinien wurden 2023
 geändert?" moved from rank 2 and 3 to 1 once each change list was fetched on
-its own and read in order. The reranker is not deterministic: two runs of the
-same code put "Fluchtweglänge OIB-RL 2.3" at rank 2 and at rank 3. The two other-edition questions name an edition that does not bind at the
+its own and read in order. The pool is not deterministic at its edge: runs of
+the same code put "Fluchtweglänge OIB-RL 2.3" at rank 2 or 3, as one passage
+at the cut-off (OIB-RL 2.3 Punkt 3.1.2 or OIB-RL 2 Punkt 5) enters the rerank
+or not. The two other-edition questions name an edition that does not bind at the
 site: "Fluchtweglänge OIB-Richtlinie 2 Ausgabe 2023" at a 2019 site came back
 without its answer and now has it at rank 1, "Geländerhöhe OIB-Richtlinie 4
 Ausgabe 2019" at a 2023 site moved from rank 2 to 1. A change list with fewer
 than six content marks fills the rest with its editorial ones (OIB-RL 1 marks
 none in content, its Leitfaden 18), so the share stays below 1. Before, the
 RL 2 change answer held the Erläuterungen zu OIB-RL 1 and 6 among its hits.
+
+Measured again on 2026-12-19, once the site context carried the BFF's edition
+table, before and after a named edition was also looked up there and the work
+the question names best won (`binding_edition.named_editions`). The third
+other-edition question, "OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019
+Fluchtweg" in Wien, names a commentary that has no use there; its "Zu Punkt
+5.1.1" was not among the hits and is now at rank 1:
+
+| questions | n | hit@3 | MRR |
+|---|---|---|---|
+| other edition | 3 | 0.67 → 1.00 | 0.667 → 1.000 |
+
+Every other row stays, special part within the noise named above.
 
 ## The Qdrant parity harness (`qdrant_parity/`)
 
