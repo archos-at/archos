@@ -141,7 +141,7 @@ _UNIT_AFTER = re.compile(
 )
 _REFERENCE_BEFORE = re.compile(
     r"(?:"
-    r"\b(?:punkt|pkt|abschnitt|unterabschnitt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
+    r"\b(?:punkt|pkt|abschnitt|unterabschnitt|abs|absatz|ziffer|ziff|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|"
     r"paragraph|art|artikel|aktenzahl|aktenzeichen|geschäftszahl|geschaeftszahl|gz|zahl|breite|version|fassung|"
     r"richtlinie|rl|gemäß|gemass|laut)\b\.?"
     r"|§+(?:\s*§+)*"
@@ -150,7 +150,7 @@ _REFERENCE_BEFORE = re.compile(
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
 _SEASONS |= {"autu": (9, 11), "wint": (12, 14)}
 _YEAR_BEFORE = re.compile(r"\b(?:aus|vom|von|am|im|in|jahre?|from|of|on|year|seit|since|ab|bis|until|by)\s*$")
-_APPLICATION_NOUN = r"\w*(?<!be)antr(?:a|ä)g\w*"
+_APPLICATION_NOUN = r"(?:\w*(?<!be)antr(?:a|ä)g\w*|beantr(?:a|ä)g(?:ung|ens)\w*)"
 _FILING = re.compile(
     rf"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|\w*ansuchen\w*|{_APPLICATION_NOUN}"
     r"|baubewilligungsverfahren\w*|filed|submitted|lodged|pending|application\w*)"
@@ -195,9 +195,16 @@ _PENDING_VERB = re.compile(
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
 _OBJECT_ACTION = r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung)"
-_OBJECT_WORD = rf"(?!(?:{_OBJECT_DET})\b)[a-zäöüß]+"
+_OBJECT_WORD = (
+    rf"(?!(?:{_OBJECT_DET})\b)"
+    r"(?![a-zäöüß]*(?:ung|heit|keit|schaft|nis|tum|ling)\b)[a-zäöüß]+"
+)
+_OBJECT_HEAD = (
+    r"(?:auf|um|zur|zu|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über|"
+    r"zum(?:\s+zweck(?:e|es)?(?:\s+(?:der|des))?)?)"
+)
 _OBJECT_PHRASE = re.compile(
-    rf"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
+    rf"^\s*{_OBJECT_HEAD}\b"
     rf"(?:\s+{_OBJECT_DET})?"
     rf"(?:\s+{_OBJECT_ACTION})?"
     rf"(?:\s+{_OBJECT_DET})?"
@@ -205,12 +212,13 @@ _OBJECT_PHRASE = re.compile(
 )
 _OBJECT_BLOCKED = re.compile(
     r"\b(?:widerruf\w*|nichtigerklärung\w*|nichtigerklaerung\w*|nichtigkeitserklärung\w*|"
-    r"grundlage\w*|basis\w*)\b"
+    r"grundlage\w*|grund\w*|basis\w*|aufhebung\w*|verlängerung\w*|verlaengerung\w*)\b"
 )
 _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
-_CLAUSE_END = re.compile(rf"[;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
-_SEGMENT_END = re.compile(rf"[,;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
+_ABBREV_GUARD = r"(?<!ziff)(?<!inkl)(?<!evtl)(?<!ggf)(?<!bzw)(?<!usw)(?<!vgl)"
+_CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
+_SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
 _BREAK = re.compile(r"[,:()]")
 _DETACHED = 1000
 _YEAR_PARTS = {"anfang": (1, 3), "early": (1, 3), "beginning of": (1, 3), "mitte": (4, 9), "mid": (4, 9)}

@@ -314,6 +314,14 @@ _NOW = date(2026, 12, 19)
         ("Bauansuchen nach Pkt. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
         ("Bauansuchen nach § 1.2.34 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
         ("Bauansuchen nach Paragraph 1.2.34 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Beantragung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Die Beantragung war am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen nach Ziff. 2.5.10 eingereicht am 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen nach Ziff. 2.5.10 vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Bauansuchen zum Zweck der Erlangung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -559,6 +567,18 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
             "Bauansuchen auf der Grundlage rechtskräftiger Baubewilligung vom 1.3.2026.",
             (Unread("1.3.2026", "the day of the Baubewilligung"),),
         ),
+        (
+            "Bauansuchen auf Grund rechtskräftiger Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Aufhebung rechtskräftiger Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
+        (
+            "Antrag auf Verlängerung gültiger Baubewilligung vom 1.3.2026.",
+            (Unread("1.3.2026", "the day of the Baubewilligung"),),
+        ),
     ],
 )
 def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, unread):
@@ -587,3 +607,5 @@ def test_a_pending_procedure_or_a_transitional_rule_asks_for_the_changes():
     assert not asks_pending("Welche OIB-RL 2 gilt, wenn eine Sicherheit gestellt wurde?")
     assert not asks_pending("Die Baubewilligung wurde beantragt.")
     assert not asks_pending("Welche OIB-RL 2 gilt, wenn die Baubewilligung beantragt wurde?")
+    assert asks_pending("Beantragung vom 1.3.2026.")
+    assert asks_pending("Die Beantragung war am 1.3.2026.")
