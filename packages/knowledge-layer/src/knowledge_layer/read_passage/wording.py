@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -47,6 +48,7 @@ _SAME_CLAUSE = 0.5
 _KEPT_SENTENCE = 0.7
 _REARRANGED = 0.9
 _SENTENCE_WORDS = 5
+_SPLIT_COVERAGE = 0.8
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
 _SAME_PLACE = 0.5
@@ -422,12 +424,13 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new, 1)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
-    runs, candidates = _word_runs(now), [*now, *_merged_sentences(now, new)]
+    runs, joined = _word_runs(now), _merged_sentences(now, new)
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
         if tuple(words) in runs:
             continue
+        candidates = [*now, *(other for other in joined if _split_from(words, other[2]))]
         best = max(candidates, key=lambda other: _share(words, other[2]), default=None)
         if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
@@ -468,9 +471,29 @@ def _dropped_sentence(
     return [*drops, _quote_pair(pair, best)] if pair else drops
 
 
+def _split_from(words: Sequence[str], merged: Sequence[str]) -> bool:
+    return _token_share(words, merged) >= _KEPT_SENTENCE and _token_share(merged, words) >= _SPLIT_COVERAGE
+
+
+def _token_share(part: Sequence[str], whole: Sequence[str]) -> float:
+    kept = Counter(whole)
+    return sum(min(kept[word], count) for word, count in Counter(part).items()) / max(len(part), 1)
+
+
 def _merged_quote(sentence: str, best: tuple[Span, str, Sequence[str]]) -> list[Difference]:
     was, now = around(sentence, best[1], _CONTEXT_WORDS)
-    return [Difference(f"{quoted(was, _LEAD_CHARS)} → {quoted(now, _LEAD_CHARS)}", ())]
+    return [Difference(f"{quoted(was, _LEAD_CHARS)} → {quoted(now, _LEAD_CHARS)}", _changed_new(sentence, best))]
+
+
+def _changed_new(sentence: str, best: tuple[Span, str, Sequence[str]]) -> tuple[Span, ...]:
+    words = list(_WORD.finditer(best[1]))
+    steps = SequenceMatcher(None, _words(sentence), list(best[2]), autojunk=False).get_opcodes()
+    offset = best[0][0]
+    return tuple(
+        (offset + words[first].start(), offset + words[last - 1].end())
+        for kind, _start, _end, first, last in steps
+        if kind in ("replace", "insert") and 0 <= first < last <= len(words)
+    )
 
 
 def _told_sentence(

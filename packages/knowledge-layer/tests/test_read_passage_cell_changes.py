@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 from knowledge_layer.read_passage.wording import differences
+from knowledge_layer.read_passage.wording import missed
+
+from agent.common.change_marks import CONTENT
+from agent.common.change_marks import ChangeMark
 
 HEAD = "| Gegenstand | GK 4 | GK 5 |\n|---|---|---|\n"
 
@@ -694,3 +698,67 @@ def test_a_changed_short_trailing_sentence_is_quoted():
     new = "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen. Und nicht versperren."
     [found] = differences(old, new)
     assert "blockieren" in found.said and "versperren" in found.said
+
+
+def test_a_year_after_a_preposition_ends_its_sentence():
+    old = "3.1 Die Regel gilt seit 2020. Die Türen sind zu öffnen."
+    new = "3.1 Die Regel gilt seit 2020."
+
+    assert _said(old, new) == ['no longer says "Die Türen sind zu öffnen"']
+
+
+def test_a_date_or_ordinal_wrapped_across_a_line_stays_in_its_sentence():
+    old = "3.1 Am 1.\nJänner 2021 gilt die Regel."
+    new = "3.1 Am 2.\nJänner 2021 gilt die Regel."
+    [found] = differences(old, new)
+    assert "Jänner 2021" in found.said and [new[start:end] for start, end in found.spans] == ["2"]
+
+    old = "3.1 Die Türen sind in der 1.\nSpalte der Tabelle anzuwenden."
+    new = "3.1 Die Türen sind in der 2.\nSpalte der Tabelle anzuwenden."
+    [found] = differences(old, new)
+    assert "Spalte der Tabelle" in found.said and [new[start:end] for start, end in found.spans] == ["2"]
+
+
+def test_abbreviated_months_and_references_stay_in_their_sentence():
+    new = "3.1 Am 31. Dez. 2021 gilt die Regel."
+    [found] = differences("3.1 Am 31. Dez. 2020 gilt die Regel.", new)
+    assert "Dez. 2021" in found.said and [new[start:end] for start, end in found.spans] == ["2021"]
+
+    [found] = differences(
+        "3.1 Gemäß § 1 Abs. 2 gilt die Regel.",
+        "3.1 Gemäß § 1 Abs. 3 gilt die Regel.",
+    )
+    assert "Abs. 3" in found.said
+    [found] = differences(
+        "3.1 Gemäß § 1 lit. 2 gilt die Regel.",
+        "3.1 Gemäß § 1 lit. 3 gilt die Regel.",
+    )
+    assert "lit. 3" in found.said
+    assert differences("3.1 Es gilt z.B. für Treppenhäuser.", "3.1 Es gilt z.B. für Gänge.") != []
+
+
+def test_a_split_sentence_does_not_merge_an_unrelated_neighbour_into_its_quote():
+    old = "3.1 Die Wand ist neben der Decke zu schützen."
+    new = "3.1 Die Wand ist neben dem Boden zu schützen. Die Decke ist zu schützen."
+
+    assert _said(old, new) == [
+        '"3.1 Die Wand ist neben der Decke zu schützen" → "3.1 Die Wand ist neben dem Boden zu schützen"'
+    ]
+
+    old = "3.1 Die Wand ist neben der Decke zu schützen. Die Türen sind 90 cm breit."
+    new = "3.1 Die Wand ist neben dem Boden zu schützen. Die Decke ist zu schützen. Die Türen sind 80 cm breit."
+    assert _said(old, new) == [
+        '90 cm → 80 cm ("… ist zu schützen. Die Türen sind 80 cm")',
+        '"3.1 Die Wand ist neben der Decke zu schützen" → "3.1 Die Wand ist neben dem Boden zu schützen"',
+    ]
+
+
+def test_a_merged_split_quote_spans_its_changed_word_and_a_full_mark_hides_it():
+    old = "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen und nicht zu blockieren."
+    new = "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen. Und nicht zu versperren."
+
+    [found] = differences(old, new)
+    assert [new[start:end] for start, end in found.spans] == ["versperren"]
+    start, end = found.spans[0]
+    assert missed([found], [ChangeMark(start, end, CONTENT)], new) == []
+    assert missed([found], [], new) == [found]
