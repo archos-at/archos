@@ -1150,15 +1150,19 @@ sentence the clause no longer has is named where it now stands when its words ap
 word in another clause, even inside a longer prose sentence that did not have them before („…
 now stands in 3.9.8“), within one prose sentence or one sentence inside one table cell. Prose
 sentences and table cells both keep decimals, ellipses, numeric and month-name dates and
-abbreviations such as `z.B.` and `i.d.R.` inside one sentence; cells also split on `•`/`▪` and
-semicolons even without following space, and on `-`, `–` or `—` when standing as a marker with
-space on both sides, and moves never cross sentences, cells or table-cell fragments, while a
-prose sentence moved whole into a table cell still counts, also when the clause was renumbered.
-The gone and dropped checks use those same sentence boundaries, so a sentence with an
-abbreviation, ellipsis or date is compared whole rather than as cut fragments, and a condition
-dropped from such a sentence is named as dropped there; the heading path above a passage never
-counts, so a deleted or changed first sentence is not hidden by a shared heading, and the gone
-cap counts prose sentences rather than fragments cut at abbreviations. A renamed term is named
+abbreviations such as `z.B.`, `i.d.R.`, `lit.`, `u. dgl.`, `einschl.`, `bspw.` and `mind.`
+inside one sentence; cells also split on `•`/`▪` and semicolons even without following space,
+and on `-`, `–` or `—` when standing as a marker with space on both sides, and moves never
+cross sentences, cells or table-cell fragments, while a prose sentence moved whole into a
+table cell still counts, also when the clause was renumbered. The gone and dropped checks use
+those same sentence boundaries, so a sentence with an abbreviation, ellipsis or date is
+compared whole rather than as cut fragments, and a condition dropped from such a sentence is
+named as dropped there; the heading path above a passage never counts, so gone quotes start at
+the body after the breadcrumb and label lines, a deleted or changed first sentence is not
+hidden by a shared heading, and the gone cap counts prose sentences rather than fragments cut
+at abbreviations. A clause number or heading never keeps a dropped percentage or sign, nor
+matches a deleted sentence. When a clause names one gone sentence, a standalone later deleted
+sentence is preferred to the first sentence merged with the heading. A renamed term is named
 only when one run of it changed, with the same numbers, against a sentence the edition before
 did not have („"Konstruktionen unter der Rohdecke" → "Deckenbekleidungen" (…)“). The
 pairing is cached by the content of both whole editions, so a search over many clauses pays for

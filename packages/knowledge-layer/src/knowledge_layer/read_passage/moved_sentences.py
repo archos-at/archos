@@ -205,17 +205,18 @@ def _sentence_words(sentence: str, label: str = "") -> list[str]:
 
 
 def _display_sentence(sentence: str, label: str = "") -> str:
+    heading = content_start(sentence)
     if not label:
-        return sentence
+        return sentence[heading:] if heading else sentence
     start = _base_start(sentence)
     found = _label_match(sentence, start, label)
     if found is None:
-        return sentence
+        return sentence[heading:] if heading else sentence
     rest = sentence[found:]
     stripped = rest.lstrip()
     if re.match(rf"{re.escape(label)}(?![\w,.])", stripped) or stripped and not stripped[0].isalpha():
         return rest
-    return sentence
+    return sentence[heading:] if heading else sentence
 
 
 def _prose_sentences(text: str) -> list[tuple[tuple[int, int], str]]:

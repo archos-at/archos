@@ -1027,6 +1027,12 @@ def test_deleted_sentences_with_abbreviations_ellipses_dates_and_bzw_stay_whole(
         "Türen müssen ... aus Holz sein.",
         "Türen müssen ab 1. Januar 2021 aus Holz sein.",
         "Wird der Mindestabstand zur Nachbargrundstücks- bzw. Bauplatzgrenze unterschritten, ist die Wand auszuführen.",
+        "Türen müssen gemäß lit. a) der Tabelle 1 aus Holz sein.",
+        "Türen, Sitzflächen und Lehnen u. dgl. müssen aus Holz sein.",
+        "Türen müssen u.dgl. aus Holz sein.",
+        "Türen müssen einschl. der Zubehörteile aus Holz sein.",
+        "Türen müssen bspw. in Garagen aus Holz sein.",
+        "Türen müssen für mind. zwei Personen aus Holz sein.",
     ):
         old = (
             f"Türen müssen jederzeit leicht geöffnet werden können. {deleted} "
@@ -1082,8 +1088,9 @@ def test_a_deleted_first_sentence_under_a_heading_with_bzw_is_named_gone():
     found = compared(_edition("old", {"3.6.1": heading + deleted + rest}), _edition("new", {"3.6.1": heading + rest}))
 
     assert len(found["3.6.1"]) == 1
-    assert found["3.6.1"][0].startswith('no longer says "3.6.1 ')
-    assert "Punkt 3.6.1 regelt die erforderlichen Maßnahmen" in found["3.6.1"][0]
+    assert found["3.6.1"][0].startswith('no longer says "Punkt 3.6.1 regelt die erforderlichen Maßnahmen')
+    assert "OIB-Richtlinie" not in found["3.6.1"][0]
+    assert " › " not in found["3.6.1"][0]
     assert " → " not in found["3.6.1"][0]
 
 
@@ -1133,3 +1140,87 @@ def test_gone_cap_counts_soft_sentences_not_abbreviation_fragments():
     found = compared(_edition("old", {"3.2.5": old}), _edition("new", {"3.2.5": new}))
 
     assert found == {}
+
+
+def test_a_clause_label_does_not_match_a_deleted_sentence_or_suppress_gone():
+    first = (
+        "4.2 Niedrigstenergiegebäude\nIn Umsetzung der Richtlinie 2010/31/EU ist ein "
+        "Niedrigstenergiegebäude ein Gebäude, das die Anforderungen ab 1.1.2021 des „Nationalen Plans“ "
+        "erfüllt."
+    )
+    deleted = (
+        "Nach dem 31. Dezember 2020 müssen neue Gebäude Niedrigstenergiegebäude im Sinne des Artikels 2, "
+        "Ziffer 2 der Richtlinie 2010/31/EU sein."
+    )
+    kept = (
+        "Gebäude, für die in besonderen und begründeten Fällen eine Kosten-Nutzen-Analyse negativ "
+        "ausfällt, sind ausgenommen."
+    )
+    found = compared(
+        _edition("old", {"4.2": f"{first}\n{deleted}\n{kept}"}, label=False),
+        _edition("new", {"4.2": f"{first}\n{kept}"}, label=False),
+    )
+
+    assert found["4.2"] == [f'no longer says "{deleted[:-1]}"']
+    assert not [line for line in found["4.2"] if " → " in line]
+
+
+def test_a_later_substantive_gone_sentence_is_not_displaced_by_the_heading_sentence():
+    heading = (
+        "OIB-Richtlinie 4 – Erläuterungen — Nutzungssicherheit und Barrierefreiheit\n"
+        "2 Erschließung und Fluchtwege › 2.10 Stellplätze\n\n"
+        "Zu Punkt 2.10.2\n"
+    )
+    editorial = "Die Bestimmung wurde sprachlich verbessert und inhaltlich präzisiert."
+    kept1 = "Unter Zu- und Abfahrten werden die Fahrbahnen bis zu den Stellplätzen verstanden."
+    kept2 = "Für die Abgrenzung sind die Beispiele der Richtlinie maßgebend."
+    substantive = (
+        "Zudem wurde zur Klarstellung ergänzt, dass dies auch für nicht überdachte Stellplätze mit einer "
+        "Summe der Stellplatzflächen von mehr als 1.600 m² gilt."
+    )
+    found = compared(
+        _edition("old", {"2.10.2": f"{heading}{editorial} {kept1} {kept2} {substantive}"}),
+        _edition("new", {"2.10.2": f"{heading}{kept1} {kept2}"}),
+    )
+
+    assert found["2.10.2"] == [f'no longer says "{substantive[:-1]}"']
+
+
+def test_displays_strip_a_breadcrumb_heading():
+    from knowledge_layer.read_passage.moved_sentences import _display_sentence
+
+    heading = (
+        "OIB-Richtlinie 4 – Erläuterungen — Nutzungssicherheit und Barrierefreiheit\n"
+        "2 Erschließung und Fluchtwege › 2.10 Stellplätze\n\n"
+        "Zu Punkt 2.10.2\n"
+    )
+    sentence = "Türen müssen jederzeit leicht geöffnet werden können."
+    assert _display_sentence(heading + sentence) == sentence
+    assert _display_sentence(heading + sentence, "2.10.2") == sentence
+
+
+def test_a_clause_label_or_heading_does_not_keep_a_dropped_percentage():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    s42 = "4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden."
+    moved = compared(
+        _edition("old", {"4.2": f"{A} {s42}"}),
+        _edition("new", {"4.2": A, "4.3": f"{H} {s42}"}),
+    )
+    changed = compared(
+        _edition("old", {"4.2": f"{A} {s42}"}),
+        _edition("new", {"4.2": A, "4.3": f"{H} {s42.replace('4.2', '4.3')}"}),
+    )
+
+    assert moved["4.2"] == ['"4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden" now stands in 4.3']
+    assert changed["4.2"] == ['no longer says "4.2 % der Wandfläche müssen als Fensterfläche ausgebildet werden"']
+    heading = "OIB-Richtlinie 2 – Erläuterungen — Brandschutz\n3 Ausbreitung › 3.6 Aufzüge\n\nZu Punkt 4.2\n"
+    old_h = heading + f"Türen müssen mit {s42} Fenster müssen jederzeit geöffnet werden können."
+    new_h = heading + "Türen müssen jederzeit geöffnet werden können. Fenster müssen jederzeit geöffnet werden können."
+    heading_kept = compared(
+        _edition("old", {"4.2": old_h}),
+        _edition("new", {"4.2": new_h}),
+    )
+
+    assert not [line for line in heading_kept["4.2"] if line.startswith('drops "4.2 %"')]
+    assert any(line.startswith("no longer says") and "4.2 %" in line for line in heading_kept["4.2"])

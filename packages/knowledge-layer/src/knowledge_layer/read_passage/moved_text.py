@@ -583,5 +583,5 @@ def _said_in(text: str) -> list[str]:
 
 
 def _reworded(changed: Reworded) -> Difference:
-    where = quoted(changed.sentence, _LEAD_CHARS)
+    where = quoted(_display_sentence(changed.sentence), _LEAD_CHARS)
     return Difference(f"{quoted(changed.was, _LEAD_CHARS)} → {quoted(changed.now, _LEAD_CHARS)} ({where})", ())

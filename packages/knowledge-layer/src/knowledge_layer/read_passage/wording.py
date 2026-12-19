@@ -20,6 +20,9 @@ from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
 from .sentence_breaks import content_start
+from .sentence_breaks import leading_label
+from .sentence_breaks import leading_label_end
+from .sentence_breaks import number_kept
 from .sentence_breaks import period_continues
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
@@ -214,18 +217,14 @@ def _changed_values(old: str, new: str) -> list[Difference]:
     found += [
         _value_dropped(old, was)
         for at, was in enumerate(before)
-        if ("old", at) not in used and was.unit in _SYMBOL_UNITS and _number_kept(was, new)
+        if ("old", at) not in used and was.unit in _SYMBOL_UNITS and number_kept(was.value, new)
     ]
     found += [
         _value_added(new, now)
         for other, now in enumerate(after)
-        if ("new", other) not in used and now.unit in _SYMBOL_UNITS and _number_kept(now, old)
+        if ("new", other) not in used and now.unit in _SYMBOL_UNITS and number_kept(now.value, old)
     ]
     return found
-
-
-def _number_kept(value: _Value, text: str) -> bool:
-    return re.search(rf"(?<![\w.,]){re.escape(value.value)}(?![\w]|[.,]\d)", text) is not None
 
 
 def _value_dropped(old: str, was: _Value) -> Difference:
@@ -482,42 +481,43 @@ def _table_row(text: str, start: int, end: int) -> bool:
 
 def _compared(text: str, start: int, end: int, sentence: str) -> str:
     if start:
-        return sentence
+        cut = content_start(sentence) if "\n\n" in sentence[:160] or " › " in sentence[:160] else 0
+        return sentence[cut:] if cut else sentence
     return text[content_start(text) : end].strip()
 
 
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
-    now = [
-        (_words(sentence), _words(_compared(text, start, end, sentence)))
-        for text in (new, below)
-        for (start, end), sentence in _sentences(text)
-    ]
+    now = [(_words(s), _words(_compared(t, a, b, s))) for t in (new, below) for (a, b), s in _sentences(t)]
     everywhere = [*_words(new), *_words(below)]
-    found = []
+    found, merged = [], []
+    heading = content_start(old) > 0
     for (start, end), sentence in _sentences(old):
         if _table_row(old, start, end):
             continue
-        full, words = _words(sentence), _words(_compared(old, start, end, sentence))
+        shown = _compared(old, start, end, sentence)
+        full, words = _words(sentence), _words(shown)
         if any(start < told_end and told_start < end for told_start, told_end in told):
             continue
         kept = (_share(full, everywhere) >= _REARRANGED and _share(words, everywhere) >= _REARRANGED) or any(
             _share(full, other) >= _KEPT_SENTENCE and _share(words, body) >= _KEPT_SENTENCE for other, body in now
         )
         if not kept:
-            found.append(Difference(f"no longer says {quoted(sentence, _LEAD_CHARS)}", (), sentence=sentence))
-    return found
+            item = Difference(f"no longer says {quoted(shown, _LEAD_CHARS)}", (), sentence=sentence)
+            (merged if heading and start == 0 else found).append(item)
+    return [*found, *merged]
+
+
+def _drop_body(other: tuple, old_label: str) -> tuple[str, list[str]]:
+    return (other[3], other[4]) if other[5] and other[5] != old_label else (other[0], other[2])
 
 
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> tuple[list[Difference], set[str]]:
-    now = [
-        (
-            _compared(text, start, end, sentence),
-            _words(sentence),
-            _words(_compared(text, start, end, sentence)),
-        )
-        for text in (new,)
-        for (start, end), sentence in _sentences(text)
-    ]
+    now = []
+    for (start, end), sentence in _sentences(new):
+        body = _compared(new, start, end, sentence)
+        label = leading_label(body)
+        stripped = body[leading_label_end(body) :].lstrip() if label else body
+        now.append((body, _words(sentence), _words(body), stripped, _words(stripped), label))
     everywhere, beneath = set(_words(new)), " ".join(_words(below))
     found, dropped_from = [], set()
     for (start, end), sentence in _sentences(old):
@@ -525,25 +525,36 @@ def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> tuple[list
             continue
         compared = _compared(old, start, end, sentence)
         full, words = _words(sentence), _words(compared)
-        best = max(
-            now,
-            key=lambda other: _share(full, other[1]) + _share(words, other[2]),
-            default=None,
-        )
+        old_label = leading_label(compared)
+        best = max(now, key=lambda o: _share(full, o[1]) + _share(words, _drop_body(o, old_label)[1]), default=None)
         overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
-        if overlaps or best is None or _share(full, best[1]) < _KEPT_OF_OLD or _share(words, best[2]) < _KEPT_OF_OLD:
+        if overlaps or best is None:
             continue
-        cuts = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
-        trailing = _share(full, best[1]) < _KEPT_SENTENCE and _share(words, best[2]) < _KEPT_SENTENCE
-        added = [
-            _drop(compared, best[0], cut)
-            for cut in cuts
-            if " ".join(words[cut[0] : cut[1]]) not in beneath and not (trailing and cut[1] == len(words))
-        ]
+        other = best
+        match_body, match_words = _drop_body(other, old_label)
+        if _share(full, other[1]) < _KEPT_OF_OLD or _share(words, match_words) < _KEPT_OF_OLD:
+            continue
+        trailing = _share(full, other[1]) < _KEPT_SENTENCE and _share(words, match_words) < _KEPT_SENTENCE
+        added = _sentence_drops(compared, words, match_body, match_words, everywhere, beneath, trailing)
         if added:
             dropped_from.add(sentence)
             found += added
     return found, dropped_from
+
+
+def _sentence_drops(
+    compared: str, words: Sequence[str], body: str, kept: Sequence[str], everywhere: set[str], beneath: str, tail: bool
+) -> list[Difference]:
+    found = []
+    for cut in _cuts(words, kept):
+        if not _is_condition(words[cut[0] : cut[1]], everywhere):
+            continue
+        if " ".join(words[cut[0] : cut[1]]) in beneath or (tail and cut[1] == len(words)):
+            continue
+        item = _drop(compared, body, cut)
+        if item is not None:
+            found.append(item)
+    return found
 
 
 def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int, int]]:
@@ -565,17 +576,25 @@ def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
     return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
 
 
-def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference:
+def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference | None:
     spans, start, end, first, last = list(_WORD.finditer(sentence)), *cut
     while start < end - 1 and spans[start][0].casefold() in _EDGE_WORDS:
         start += 1
     while end > start + 1 and spans[end - 1][0].casefold() in _EDGE_WORDS:
         end -= 1
+    if start >= len(spans) or end <= start:
+        return None
     dropped = sentence[spans[start].start() : spans[end - 1].end()]
     lead = sentence[spans[max(0, start - _CONTEXT_WORDS)].start() : spans[start - 1].end()] if start else ""
+    if not dropped or not lead:
+        return None
     context = quoted(f"… {lead}", _LEAD_CHARS)
-    if first < last:
-        words = list(_WORD.finditer(now))
-        put = now[words[first].start() : words[last - 1].end()]
-        return Difference(f"{quoted(dropped, _LEAD_CHARS)} → {quoted(put, _LEAD_CHARS)} after {context}", ())
-    return Difference(f"drops {quoted(dropped, _LEAD_CHARS)} after {context}", ())
+    if first >= last:
+        return Difference(f"drops {quoted(dropped, _LEAD_CHARS)} after {context}", ())
+    words = list(_WORD.finditer(now))
+    if first >= len(words) or last > len(words):
+        return None
+    put = now[words[first].start() : words[last - 1].end()]
+    if not put:
+        return None
+    return Difference(f"{quoted(dropped, _LEAD_CHARS)} → {quoted(put, _LEAD_CHARS)} after {context}", ())
