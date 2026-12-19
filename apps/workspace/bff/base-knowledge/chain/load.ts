@@ -6,7 +6,7 @@ import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
 import { withTenant } from '@/lib/db/tenant-context'
 import type { RelationAnchor, TerritoryParent } from '@/lib/db/schema/knowledge-platform'
-import { TEXT_STATUSES, type BindingMode, type ConnectingFactor, type CoverageLevel, type KnowledgeWorkKind, type RelationEndType, type RelationType, type TerritoryKind, type TextStatus } from '../wire/vocab'
+import { TEXT_STATUSES, type BindingMode, type ConnectingFactor, type CoverageLevel, type KnowledgeWorkKind, type RelationEndType, type RelationTransition, type RelationType, type TerritoryKind, type TextStatus } from '../wire/vocab'
 import { recordReadable } from '../store/visibility'
 import { countryOf, walkSeeds } from './territory-chain'
 import { MAX_ROUTE_DEPTH } from './resolve'
@@ -50,6 +50,7 @@ interface RelationRow extends Record<string, unknown> {
   source_url: string | null
   valid_from: string | null
   valid_to: string | null
+  transition: RelationTransition | null
 }
 
 interface WorkRow extends Record<string, unknown> {
@@ -116,7 +117,7 @@ async function territoriesOn(organizationId: string, leafId: string): Promise<Te
 async function relationsTouching(organizationId: string, frontier: readonly string[]): Promise<RelationRow[]> {
   return getDb().execute<RelationRow>(sql`
     SELECT r.id, r.organization_id, x.relation_type, x.mode, x.from_id, x.from_type, x.to_id, x.to_type, x.anchors,
-      x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to
+      x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to, x.transition
     FROM knowledge_records r JOIN knowledge_relation_revisions x ON x.revision_id = r.head_revision_id
     JOIN knowledge_revisions kr ON kr.revision_id = r.head_revision_id
     WHERE r.type = 'relation' AND ${readable(organizationId)}
@@ -209,6 +210,7 @@ function toRelation(row: RelationRow): GraphRelation {
     sourceUrl: row.source_url,
     validFrom: dateText(row.valid_from),
     validTo: dateText(row.valid_to),
+    transition: row.transition ?? null,
   }
 }
 
@@ -310,6 +312,7 @@ interface BindingRow extends Record<string, unknown> {
   valid_to: string | null
   territory_ids: string[] | null
   deviations: { provision: string | null; validFrom: string | null; validTo: string | null }[] | null
+  transition: RelationTransition | null
 }
 
 interface BoundEditionRow extends Record<string, unknown> {
@@ -333,7 +336,7 @@ interface TerritoryNameRow extends Record<string, unknown> {
 
 async function bindingRows(organizationId: string): Promise<BindingRow[]> {
   return getDb().execute<BindingRow>(sql`
-    SELECT x.to_id AS edition_id, x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to,
+    SELECT x.to_id AS edition_id, x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to, x.transition,
       w.work_id, w.designation, w.title, w.territory_ids,
       (SELECT json_agg(json_build_object('provision', d.provision, 'validFrom', d.valid_from, 'validTo', d.valid_to) ORDER BY dr.id)
          FROM knowledge_records dr JOIN knowledge_relation_revisions d ON d.revision_id = dr.head_revision_id
@@ -424,7 +427,8 @@ function bindingOf(row: BindingRow, wanted: ReadonlySet<string>): EditionBinding
   if (!row.work_id || !row.title || territoryIds.length === 0) return []
   const law = { workId: row.work_id, designation: row.designation, title: row.title, provision: row.provision, sourceUrl: row.source_url }
   const deviations = (row.deviations ?? []).map((deviation) => ({ provision: deviation.provision, validFrom: dateText(deviation.validFrom), validTo: dateText(deviation.validTo) }))
-  return [{ editionId: row.edition_id, law, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to), deviations }]
+  const transition = row.transition ? { transition: row.transition } : {}
+  return [{ editionId: row.edition_id, law, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to), deviations, ...transition }]
 }
 
 export async function loadEditionBindings(organizationId: string, countries: readonly string[]): Promise<EditionBindings> {

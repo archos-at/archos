@@ -105,6 +105,7 @@ export function bodyOf(record: ProposedRecord): Record<string, unknown> {
         provision: record.provision,
         validFrom: record.validFrom,
         validTo: record.validTo,
+        transition: record.transition,
       }
     case 'ruleset':
       return rulesetColumns(record.values)

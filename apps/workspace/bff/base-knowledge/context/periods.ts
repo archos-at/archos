@@ -7,6 +7,7 @@ interface Period {
   since: string | null
   until: string | null
   deviations: readonly string[]
+  started: EditionBinding
 }
 
 export function dayBefore(day: string): string {
@@ -39,24 +40,23 @@ function sameRun(binding: EditionBinding, other: EditionBinding, territoryId: st
 export interface Run {
   from: string | null
   to: string | null
+  first: EditionBinding
 }
 
 export function runOf(held: EditionBindings, binding: EditionBinding, territoryId: string): Run {
   const seen = new Set([binding])
-  const step = (edge: string | null, joins: (other: EditionBinding, edge: string) => boolean, next: (other: EditionBinding) => string | null) => {
-    let reached = edge
-    for (;;) {
-      const at = reached
+  const walk = (edge: (end: EditionBinding) => string | null, joins: (other: EditionBinding, at: string) => boolean) => {
+    for (let end = binding; ; ) {
+      const at = edge(end)
       const found = at === null ? undefined : held.bindings.find((other) => !seen.has(other) && sameRun(binding, other, territoryId) && joins(other, at))
-      if (!found) return reached
+      if (!found) return end
       seen.add(found)
-      reached = next(found)
+      end = found
     }
   }
-  return {
-    from: step(binding.validFrom, (other, edge) => other.validTo === edge, (other) => other.validFrom),
-    to: step(binding.validTo, (other, edge) => other.validFrom === edge, (other) => other.validTo),
-  }
+  const first = walk((end) => end.validFrom, (other, at) => other.validTo === at)
+  const last = walk((end) => end.validTo, (other, at) => other.validFrom === at)
+  return { from: first.validFrom, to: last.validTo, first }
 }
 
 function stated(held: EditionBindings, { law }: EditionBinding, territoryId: string, period: Period): ContextEditionBinding {
@@ -70,7 +70,14 @@ function stated(held: EditionBindings, { law }: EditionBinding, territoryId: str
     sourceUrl: law.sourceUrl,
     ...(period.until ? { until: period.until } : {}),
     ...(period.deviations.length > 0 ? { deviations: [...period.deviations] } : {}),
+    ...transitionOf(period.started),
   }
+}
+
+function transitionOf({ transition, validFrom }: EditionBinding): Pick<ContextEditionBinding, 'transition'> {
+  const pendingOn = transition?.pendingOn ?? validFrom
+  if (!transition || !pendingOn) return {}
+  return { transition: { pending: transition.pending, pendingOn, provision: nameOf(transition.provision) } }
 }
 
 const byTerritory = (a: ContextEditionBinding, b: ContextEditionBinding) =>
@@ -91,10 +98,10 @@ export function periodsOf(held: EditionBindings, date: string): Map<string, Edit
       if (onTheDay) {
         const run = runOf(held, binding, territoryId)
         const until = run.to ? dayBefore(run.to) : null
-        entry.bindings.push(stated(held, binding, territoryId, { since: run.from, until, deviations: deviationsOn(deviations, date) }))
+        entry.bindings.push(stated(held, binding, territoryId, { since: run.from, until, deviations: deviationsOn(deviations, date), started: run.first }))
       } else {
         const until = validTo ? dayBefore(validTo) : null
-        entry.periods.push(stated(held, binding, territoryId, { since: validFrom, until, deviations: deviationsWithin(deviations, validFrom, validTo) }))
+        entry.periods.push(stated(held, binding, territoryId, { since: validFrom, until, deviations: deviationsWithin(deviations, validFrom, validTo), started: binding }))
       }
     }
     found.set(editionId, entry)

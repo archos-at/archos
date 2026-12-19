@@ -154,8 +154,8 @@ async def test_a_land_that_deviates_says_by_which_provision_and_how_to_read_it()
     output, _ = await _ask("Which edition of Code 4 binds in Northmark?", editions=_DEVIATING, jurisdiction="Northmark")
 
     assert (
-        "In Northmark the edition in force is Code 4, Edition April 2019, binding by § 11 Abs. 1 NA (Northmark Act); "
-        "§ 11 Abs. 2 bis 8 NA deviates from it. No search was made."
+        "In Northmark the edition in force is Code 4, Edition April 2019, binding by § 11 Abs. 1 NA (Northmark Act), "
+        "with deviations (§ 11 Abs. 2 bis 8 NA). No search was made."
     ) in output
     assert (
         "The deviations' wording: call-operation "
@@ -231,6 +231,25 @@ async def test_every_land_on_a_day_names_the_lands_the_data_holds_no_record_for(
 
     assert "- Southmark: Edition April 2019, binding from 2020-06-01 to 2026-07-15" in output
     assert "The binding data holds no record on 2026-03-01 for Northmark." in output
+
+
+async def test_every_land_named_is_answered_in_the_order_asked_and_one_without_a_record_says_so():
+    northmark = EditionBindings(
+        "edition:code-4-2023", "Edition May 2023", (_bound("Northmark", since="2027-01-01"),), designation="Code 4"
+    )
+    output, portal = await _ask(
+        "Which edition of Code 4 bound in Northmark and in Southmark?",
+        editions=(*_DATED, northmark),
+        as_of="2026-03-01",
+    )
+
+    northmark_line = (
+        "The binding data holds no record of Code 4 in Northmark on 2026-03-01; that does not say none bound."
+    )
+    southmark_line = "On 2026-03-01 the edition in force in Southmark was Code 4, Edition April 2019"
+    assert northmark_line in output and southmark_line in output
+    assert output.index(northmark_line) < output.index(southmark_line)
+    assert portal.searches == []
 
 
 @pytest.mark.parametrize(

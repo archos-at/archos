@@ -80,6 +80,7 @@ export function graphFromProposals(records: readonly ProposedRecord[], owner: Gr
           sourceUrl: record.citations?.[0]?.url ?? null,
           validFrom: record.validFrom,
           validTo: record.validTo,
+          transition: record.transition,
         })
         break
       default:

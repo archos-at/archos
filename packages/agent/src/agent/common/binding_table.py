@@ -57,15 +57,22 @@ def bound_by(binding: EditionBinding, *, with_title: bool = True) -> str:
 
 
 def deviating(binding: EditionBinding) -> str:
-    if not binding.deviations:
-        return ""
-    verb = "deviates" if len(binding.deviations) == 1 else "deviate"
-    return f"; {' and '.join(binding.deviations)} {verb} from it"
+    return f", with deviations ({'; '.join(binding.deviations)})" if binding.deviations else ""
 
 
-def deviation_calls(bindings: Sequence[EditionBinding]) -> list[str]:
-    calls = (
-        door_call(LAW_LOOKUP, question=named, instrument=named, jurisdiction=binding.territory)
+def readable(provision: str) -> bool:
+    return provision.startswith("§")
+
+
+def provision_call(provision: str, territory: str, as_of: str | None = None) -> str:
+    if not readable(provision):
+        return f"{provision} is not a § of consolidated law, which law-lookup reads; quote it from its binding record."
+    return door_call(LAW_LOOKUP, question=provision, instrument=provision, jurisdiction=territory, as_of=as_of)
+
+
+def deviation_calls(bindings: Sequence[EditionBinding], day: str = "") -> list[str]:
+    calls = dict.fromkeys(
+        provision_call(named, binding.territory, day or binding.until)
         for binding in bindings
         for named in binding.deviations
     )
@@ -89,7 +96,7 @@ def binding_lead(query: str) -> str:
     if not asks_which_edition_binds(query):
         return ""
     editions = family_in(query, editions_in_reach())
-    lines = by_land(editions)
+    lines = [*by_land(editions), *deviation_calls([binding for edition in editions for binding in edition.bindings])]
     if not lines:
         return ""
     head = f"Which edition of {family_name(editions)} binds, by Land. {BINDING_SOURCE} law-lookup answers the same:"

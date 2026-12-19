@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { useApplicabilitySchema } from '../wire/project-law'
-import { CONNECTING_FACTORS, COVERAGE_LEVELS, EDITION_ROLES, GATE_STATES, MAX_SCOPE_TERMS, SITE_UNKNOWN_REASONS, TEXT_STATUSES } from '../wire/vocab'
+import { CONNECTING_FACTORS, COVERAGE_LEVELS, EDITION_ROLES, GATE_STATES, MAX_SCOPE_TERMS, PENDING_RULES, SITE_UNKNOWN_REASONS, TEXT_STATUSES } from '../wire/vocab'
 import { MAX_SOURCE_REFS, sourceRefSchema } from '../chain/source-refs'
 
 export const MAX_CONTEXT_USES = 500
@@ -124,6 +124,11 @@ export const editionBindingSchema = z
     sourceUrl: z.string().max(2000).nullable(),
     until: z.iso.date().optional(),
     deviations: z.array(z.string().max(400)).max(MAX_DEVIATIONS).optional(),
+    transition: z
+      .object({ pending: z.enum(PENDING_RULES), pendingOn: z.iso.date(), provision: z.string().max(400) })
+      .strict()
+      .optional()
+      .describe('What the relation that started this edition here says of a procedure pending on pendingOn.'),
   })
   .strict()
 

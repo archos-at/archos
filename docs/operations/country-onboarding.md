@@ -89,6 +89,19 @@ list to another. Austria's are
 `configs/knowledge-packs/at-companion-documents.json`, a change request of its
 own after the works and editions it names are released.
 
+Where the adopting law sets the guideline aside in places ("gilt mit folgender
+Maßgabe", "abweichend von Punkt …"), add a `deviates_from` relation from that
+law to the edition, with the clauses paired in `anchors`, the `provision` that
+says so and its own `validFrom`/`validTo`, one per version of the law: every
+binding answer then says "with deviations (…)". Name a § as the source's
+consolidated text titles the law, since `law-lookup` reads it by that name; a
+deviation printed in an annex is named but read from its citation. On the
+`makes_binding` that starts a new edition, `transition` says what the law does
+with procedures pending at the change: `keep_earlier`, `take_new`, or `no_rule`
+when the amending act sets none, with the `provision` that says so and
+`pendingOn` when the cut-off is another day than `validFrom`. Austria's are in
+`configs/knowledge-packs/at.json`.
+
 ## Setup, classification and site placement
 
 What a project's setup asks, its building classification, the documents a site

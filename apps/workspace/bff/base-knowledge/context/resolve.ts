@@ -7,7 +7,7 @@ import { nameOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '.
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
 import { interpretedEditions } from './interpretations'
 import { periodsOf } from './periods'
-import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
+import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationTransition } from '../wire/vocab'
 import {
   GATE_STATES,
   MAX_CONTEXT_TEXT_CHARS,
@@ -80,6 +80,7 @@ export interface EditionBinding {
   validFrom: string | null
   validTo: string | null
   deviations?: readonly Deviation[]
+  transition?: RelationTransition
 }
 
 export interface EditionBindings {
@@ -120,7 +121,8 @@ export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly str
     if (!work || territoryIds.length === 0) return []
     const law = { workId: work.id, designation: work.designation, title: work.title, provision: relation.provision, sourceUrl: relation.sourceUrl }
     const deviations = deviationsOf(graph, relation)
-    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo, ...(deviations.length > 0 ? { deviations } : {}) }]
+    const transition = relation.transition ? { transition: relation.transition } : {}
+    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo, ...(deviations.length > 0 ? { deviations } : {}), ...transition }]
   })
   const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
   const interprets = commentariesOf(graph, boundWorks)

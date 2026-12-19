@@ -5,13 +5,12 @@ from dataclasses import dataclass
 from dataclasses import replace
 from datetime import date
 from datetime import timedelta
+from itertools import pairwise
 
-from agent.common.door_calls import LAW_LOOKUP
-from agent.common.door_calls import door_call
+from agent.common.binding_table import deviating
+from agent.common.binding_table import provision_call
 from agent.common.edition_bindings import EditionBinding
 from agent.common.edition_bindings import EditionBindings
-
-TRANSITION_QUESTION = "transitional provisions for pending procedures"
 
 
 @dataclass(frozen=True)
@@ -45,7 +44,8 @@ def _run(edition: EditionBindings, binding: EditionBinding) -> EditionBinding:
         since = min((other.since or "" for other in others if _starts_earlier(other, since)), default=since)
         ends = [other.until for other in others if _ends_later(other, until)]
         until = None if None in ends else max((end or "" for end in ends), default=until)
-    return replace(binding, since=since, until=until)
+    transition = next((other.transition for other in others if other.since == since), binding.transition)
+    return replace(binding, since=since, until=until, transition=transition)
 
 
 def on_day(edition: EditionBindings, day: str) -> EditionBindings:
@@ -77,15 +77,25 @@ def history_lines(editions: Sequence[EditionBindings], territory: str) -> list[s
     periods = history(editions, territory)
     if len(periods) < 2:
         return []
-    rows = [f"- {period.edition.label}: {span(period.binding)}, by {_address(period.binding)}" for period in periods]
-    return [f"Editions in {territory} by period:", *rows, transition_call(periods[-1].binding)]
+    rows = [f"- {period.edition.label}: {span(period.binding)}, by {_where(period.binding)}" for period in periods]
+    changes = [_pending(earlier, later) for earlier, later in pairwise(periods)]
+    return [f"Editions in {territory} by period:", *rows, "Procedures pending at each change:", *changes]
 
 
 def _address(binding: EditionBinding) -> str:
     return binding.address or binding.title
 
 
-def transition_call(binding: EditionBinding) -> str:
-    call = door_call(LAW_LOOKUP, question=TRANSITION_QUESTION, instrument=binding.title, jurisdiction=binding.territory)
-    pending = "a procedure pending when an edition changed may keep the earlier one"
-    return f"The binding data holds no transitional provisions; {pending}: {call}"
+def _where(binding: EditionBinding) -> str:
+    return f"{_address(binding)}{deviating(binding)}"
+
+
+def _pending(earlier: Period, later: Period) -> str:
+    binding, rule = later.binding, later.binding.transition
+    if rule is None:
+        return f"- {binding.since}: the binding data holds no transitional provision for this change"
+    if rule.pending == "no_rule":
+        return f"- {rule.pending_on}: {rule.provision} sets no rule for procedures pending then"
+    move = f"stay on {earlier.edition.label}" if rule.pending == "keep_earlier" else f"take {later.edition.label}"
+    call = provision_call(rule.provision, binding.territory)
+    return f"- {rule.pending_on}: procedures pending then {move}, by {rule.provision}: {call}"

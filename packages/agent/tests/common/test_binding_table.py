@@ -4,6 +4,7 @@ import pytest
 
 from agent.common.binding_table import asks_which_edition_binds
 from agent.common.binding_table import binding_lead
+from agent.common.binding_table import deviation_calls
 from agent.common.binding_table import family_in
 from agent.common.edition_bindings import EditionBinding
 from agent.common.edition_bindings import EditionBindings
@@ -70,8 +71,11 @@ def test_a_binding_question_is_led_by_one_line_per_land():
     assert lead.startswith("Which edition of OIB-Richtlinie 2 binds, by Land. ")
     assert lead.endswith(
         ":\n- Eastland: Ausgabe Mai 2023, binding since 2024-02-23 by § 1 ETO\n"
-        "- Westland: Ausgabe April 2019, binding since 2022-01-01 by § 11 Abs. 1 WTO; "
-        "§ 11 Abs. 2 bis 8 WTO deviates from it\n\n"
+        "- Westland: Ausgabe April 2019, binding since 2022-01-01 by § 11 Abs. 1 WTO, "
+        "with deviations (§ 11 Abs. 2 bis 8 WTO)\n"
+        "The deviations' wording: call-operation "
+        '{"name":"law-lookup","input":{"question":"§ 11 Abs. 2 bis 8 WTO","instrument":"§ 11 Abs. 2 bis 8 WTO",'
+        '"jurisdiction":"Westland"}}\n\n'
     )
 
 
@@ -82,3 +86,22 @@ def test_a_binding_question_is_led_by_one_line_per_land():
 def test_any_other_question_has_no_lead(question):
     with door_editions(EDITIONS):
         assert binding_lead(question) == ""
+
+
+def test_a_deviation_in_a_paragraph_gets_its_reading_call_and_one_in_an_annex_says_where_it_stands():
+    binding = EditionBinding(
+        "Salzburg",
+        "work:sbtv",
+        "Building Technology Ordinance",
+        until="2026-08-31",
+        deviations=("§ 2 Abs. 2 BTV", "Anlage 1 Teil A BTV idF LGBl. 78/2021"),
+    )
+
+    paragraph, annex = deviation_calls([binding])
+
+    assert paragraph.endswith(
+        'call-operation {"name":"law-lookup","input":{"question":"§ 2 Abs. 2 BTV","instrument":"§ 2 Abs. 2 BTV",'
+        '"jurisdiction":"Salzburg","as_of":"2026-08-31"}}'
+    )
+    assert "call-operation" not in annex
+    assert "Anlage 1 Teil A BTV idF LGBl. 78/2021 is not a § of consolidated law" in annex

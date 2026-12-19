@@ -30,6 +30,15 @@ export type RelationType = (typeof RELATION_TYPES)[number]
 export const BINDING_MODES = ['declared', 'static_reference', 'dynamic_reference'] as const
 export type BindingMode = (typeof BINDING_MODES)[number]
 
+export const PENDING_RULES = ['keep_earlier', 'take_new', 'no_rule'] as const
+export type PendingRule = (typeof PENDING_RULES)[number]
+
+export interface RelationTransition {
+  pending: PendingRule
+  pendingOn: string | null
+  provision: string
+}
+
 export const RELATION_END_TYPES = ['work', 'edition'] as const
 export type RelationEndType = (typeof RELATION_END_TYPES)[number]
 

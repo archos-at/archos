@@ -11,6 +11,14 @@ MAX_EDITIONS = 200
 MAX_BINDING_TERRITORIES = 32
 MAX_DEVIATIONS = 8
 MAX_BINDING_PERIODS = 64
+PENDING_RULES = ("keep_earlier", "take_new", "no_rule")
+
+
+@dataclass(frozen=True)
+class Transition:
+    pending: str
+    pending_on: str
+    provision: str
 
 
 @dataclass(frozen=True)
@@ -24,6 +32,7 @@ class EditionBinding:
     designation: str | None = None
     deviations: tuple[str, ...] = ()
     until: str | None = None
+    transition: Transition | None = None
 
     @property
     def law(self) -> str:
@@ -56,6 +65,13 @@ class EditionBindings:
         return ", ".join(part for part in (self.designation or self.title, self.label) if part)
 
 
+def _transition(value: object) -> Transition | None:
+    if not isinstance(value, dict) or value.get("pending") not in PENDING_RULES:
+        return None
+    pending_on, provision = day_of(value.get("pendingOn")), text_of(value.get("provision"))
+    return Transition(value["pending"], pending_on, provision) if pending_on and provision else None
+
+
 def _edition_bindings(value: object, limit: int = MAX_BINDING_TERRITORIES) -> tuple[EditionBinding, ...]:
     items = value if isinstance(value, list) else []
     return tuple(
@@ -69,6 +85,7 @@ def _edition_bindings(value: object, limit: int = MAX_BINDING_TERRITORIES) -> tu
             designation=text_of(item.get("designation")),
             deviations=strings_of(item.get("deviations"))[:MAX_DEVIATIONS],
             until=day_of(item.get("until")),
+            transition=_transition(item.get("transition")),
         )
         for item in items[:limit]
         if isinstance(item, dict) and all(text_of(item.get(name)) for name in ("territory", "workId", "title"))
