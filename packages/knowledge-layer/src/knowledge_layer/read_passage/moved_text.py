@@ -201,7 +201,9 @@ def _build_paired(before: Mapping[str, str], after: Mapping[str, str], split: Ca
     sources = _renumbered(old, new)
     away = {source: clause for clause, source in sources.items()}
     changed = frozenset(
-        clause for clause, source in sources.items() if edits(before[source], after[clause], away, source)
+        clause
+        for clause, source in sources.items()
+        if edits(before[source], after[clause], away, source, new_label=clause)
     )
     joined_old = {clause: _joined(found) for clause, found in old.items()}
     return Pairing(

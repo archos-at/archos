@@ -49,6 +49,18 @@ _MEASURE_WORDS = frozenset(
         "s",
         "m²",
         "m³",
+        "m2",
+        "m3",
+        "cm2",
+        "cm3",
+        "qm",
+        "ml",
+        "dl",
+        "cl",
+        "dm",
+        "ha",
+        "m²a",
+        "m²k",
         "kwh",
         "kw",
         "kwp",
@@ -56,7 +68,41 @@ _MEASURE_WORDS = frozenset(
         "lx",
     }
 )
-_CELL_CUT = re.compile(r";|\.(?![0-9])")
+_ABBREVIATIONS = frozenset(
+    {
+        "z.b",
+        "i.d.r",
+        "u.a",
+        "d.h",
+        "z.t",
+        "bzw",
+        "vgl",
+        "ca",
+        "nr",
+        "abs",
+        "ggf",
+        "evtl",
+        "max",
+        "min",
+        "sog",
+        "usw",
+        "etc",
+        "inkl",
+        "exkl",
+        "lt",
+        "st",
+        "rd",
+        "mio",
+        "mill",
+        "str",
+        "tel",
+        "fax",
+        "art",
+        "ziff",
+        "anm",
+        "zzgl",
+    }
+)
 
 Token = tuple[str, int, int]
 
@@ -212,10 +258,35 @@ def _cell_units(cell: str) -> list[str]:
 def _cell_pieces(cell: str) -> list[str]:
     pieces = []
     at = 0
-    for cut in [*_CELL_CUT.finditer(cell), None]:
-        end = cut.end() if cut else len(cell)
-        piece = cell[at:end].strip()
+    for cut in [*_cell_cuts(cell), len(cell)]:
+        piece = cell[at:cut].strip()
         if piece:
             pieces.append(piece)
-        at = end
+        at = cut
     return pieces
+
+
+def _cell_cuts(cell: str) -> list[int]:
+    return [index + 1 for index, char in enumerate(cell) if _cell_cut(cell, index, char)]
+
+
+def _cell_cut(cell: str, index: int, char: str) -> bool:
+    if char in ";•":
+        return True
+    if char != ".":
+        return False
+    if index and cell[index - 1] == "." or index + 1 < len(cell) and cell[index + 1] == ".":
+        return False
+    if index + 1 < len(cell) and cell[index + 1].isdigit():
+        return False
+    return not _abbreviation(cell, index)
+
+
+def _abbreviation(cell: str, index: int) -> bool:
+    token = re.search(r"[A-Za-zÄÖÜäöüß.]+$", cell[:index])
+    if token is None:
+        return False
+    word = token.group(0).casefold()
+    if word in _ABBREVIATIONS:
+        return True
+    return len(word.split(".")[-1]) == 1

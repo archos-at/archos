@@ -1125,8 +1125,9 @@ percentage units are tokens, so a changed, added or dropped sign or unit in read
 legal prose is named and a sentence only stands elsewhere word for word when they match too;
 comparison signs only come from a prose line before a number, so a short readable line such as
 „Tür ≤ 90 cm“ or „Gangbreite ≤ 1,20 m“ counts while page-scan and diagram symbols do not; a
-leading quantity (including abbreviated units such as `m`, `cm`, `kg`, `l` and `m²`), thousand
-figure or date is not a clause label, and an actual clause label such as `8` or `4.2` is stripped
+leading quantity (including abbreviated and area or volume units such as `m`, `cm`, `kg`, `l`,
+`m2`, `m3`, `qm`, `ha`, `m²` and `m²a`), thousand figure or date is not a clause label, and an
+actual clause label such as `8` or `4.2` is stripped
 once from the clause's own first sentence, even before a digit, quote or parenthesis, not from a
 later sentence or an edition without a prepended label; only a reference such as „Punkt 4.5“
 follows a renumbering, not a value
@@ -1146,8 +1147,9 @@ insertion elsewhere is still named even if its word occurs in that heading. A
 sentence the clause no longer has is named where it now stands when its words appear word for
 word in another clause, even inside a longer prose sentence that did not have them before („…
 now stands in 3.9.8“), within one prose sentence or one sentence inside one table cell, with
-cells split at sentence punctuation even without following space and not inside decimals, never
-across sentences, cells or table-cell fragments, while a prose sentence moved whole into a table
+cells split at sentence punctuation, bullets and semicolons even without following space and not
+inside decimals, ellipses or abbreviations such as `z.B.` and `i.d.R.`, never across sentences,
+cells or table-cell fragments, while a prose sentence moved whole into a table cell
 cell still counts, also when the clause was renumbered, and as a renamed term only when one run
 of it changed, with the
 same numbers, against a sentence the edition before did not have („"Konstruktionen unter der

@@ -871,3 +871,55 @@ def test_table_cell_punctuation_splits_without_following_space():
             _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
         )
         assert not [line for line in _others(found) if "now stands in 4.5" in line]
+
+
+def test_a_table_cell_bullet_separates_fragments():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    S = "Türen müssen jederzeit leicht geöffnet werden können."
+    cell = "Türen müssen jederzeit • leicht geöffnet werden können."
+    table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {cell} |"
+    found = compared(
+        _edition("old", {"4.1": f"{A} {S}", "4.5": C}),
+        _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+    )
+
+    assert not [line for line in _others(found) if "now stands in 4.5" in line]
+
+
+def test_a_renumbered_clause_with_a_leading_quantity_is_not_marked_changed():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    for text in (
+        "8 Personen müssen einen Ausgang erreichen.",
+        "8 m Fluchtweg müssen überall vorhanden sein.",
+        "4.2 m Fluchtweg müssen überall vorhanden sein.",
+    ):
+        found = compared(_edition("old", {"4.2": text}), _edition("new", {"4.2": A, "4.3": text}))
+        assert found["4.2"] == ["what 4.2 said in the edition before now stands in 4.3"]
+
+
+def test_abbreviated_area_and_volume_units_are_not_clause_labels():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    H = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    for unit in ("m2", "m3", "cm2", "qm", "ml", "dm", "ha", "m²a", "m²K"):
+        old = f"8 {unit} Fluchtweg müssen überall vorhanden sein."
+        found = compared(
+            _edition("old", {"8": old}),
+            _edition("new", {"8": A, "9": f"{H} 9 {unit} Fluchtweg müssen überall vorhanden sein."}),
+        )
+        assert not [line for line in _others(found) if f'"8 {unit} Fluchtweg' in line and "now stands in 9" in line]
+
+
+def test_a_table_cell_does_not_split_inside_ellipses_or_abbreviations():
+    A = "Türen im Verlauf von Fluchtwegen müssen in Fluchtrichtung öffnend ausgeführt werden."
+    C = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge gelten für alle Gebäude."
+    for sentence in (
+        "Türen müssen...jederzeit leicht geöffnet werden können.",
+        "Türen müssen z.B.jederzeit i.d.R.leicht geöffnet werden können.",
+    ):
+        table = f"| Merkmal | Wert |\n| --- | --- |\n| Hinweis | {sentence} |"
+        found = compared(
+            _edition("old", {"4.1": f"{A} {sentence}", "4.5": C}),
+            _edition("new", {"4.1": A, "4.5": f"{C}\n{table}"}),
+        )
+        assert any("now stands in 4.5" in line for line in found.get("4.1", []))
