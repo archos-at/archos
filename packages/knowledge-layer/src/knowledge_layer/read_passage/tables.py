@@ -99,6 +99,10 @@ def _part_of(chunk: Any) -> tuple[int, int]:
     return (int(found.group(1)), int(found.group(2))) if found else (1, 1)
 
 
+def table_part(chunk: Any) -> tuple[int, int] | None:
+    return _part_of(chunk) if _is_table(chunk) else None
+
+
 def _part_marks(chunk: Any) -> _Marks | None:
     marks = stored_marks(chunk.metadata)
     cut = title_chars(chunk)

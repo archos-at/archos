@@ -223,15 +223,15 @@ class TestTheRestIsListedByPlace:
     def test_the_head_counts_them_and_no_call_leads_away_from_the_best_hit(self):
         text = _text(*self.HITS, excerpts=1)
         assert "\nText for 1, the rest by place (excerpts sets how many). " in text
-        assert "Text of another place" not in text
+        assert "call-operation" not in text
 
-    def test_the_one_call_reads_the_best_hits_clause_on(self):
+    def test_the_one_call_reads_the_best_hits_clause_on_and_names_where(self):
         hits = (_hit(3), _other(1), _hit(4, clause="3.3.1"), _hit(5, clause="3.3"))
-        call = _text(*hits, excerpts=1).rsplit("Text of another place: call-operation ", 1)[1]
+        call = _text(*hits, excerpts=1).rsplit("\nRead [1] on from [3] 3.3.1 p.4: call-operation ", 1)[1]
         assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 4}}
 
-    def test_with_no_text_the_call_opens_the_best_hit(self):
-        call = _text(*self.HITS, excerpts=0).rsplit("Text of another place: call-operation ", 1)[1]
+    def test_with_no_text_the_call_opens_the_best_hit_by_its_place(self):
+        call = _text(*self.HITS, excerpts=0).rsplit("\nText of [1] 3.3 p.3: call-operation ", 1)[1]
         assert json.loads(call) == {"name": "passage-read", "input": {"document": "doc-1", "page": 3}}
 
     def test_a_listed_drawing_gives_its_place_and_kind_without_its_caption(self):

@@ -36,6 +36,8 @@ _LAZY: dict[str, str] = {
     "_whole_document_filters": ".tool",
     "_without_overlap": ".tool",
     "changed_among": ".changed_here",
+    "joined_tables": ".tables",
+    "table_part": ".tables",
 }
 
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
@@ -71,7 +73,9 @@ __all__ = [
     "decode_cursor",
     "encode_cursor",
     "family_overview",
+    "joined_tables",
     "older_revision_line",
     "outline_for",
     "read_passage",
+    "table_part",
 ]

@@ -148,7 +148,7 @@ def _routes(query: str) -> str:
         mock.patch.object(vector_store, "search_folders", lambda *_a, **_k: [SECTIONS, FIRE]),
         mock.patch.object(vector_store, "get_store", lambda _identity: mock.MagicMock()),
     ):
-        return folder_channel._routes(mock.MagicMock(), ["org_x"], query, None, query)
+        return folder_channel.folder_lines(folder_channel._matches(mock.MagicMock(), ["org_x"], query, None), query)
 
 
 def test_a_question_naming_a_guideline_points_only_at_a_folder_about_it():
@@ -167,3 +167,13 @@ def test_a_question_naming_no_guideline_points_at_every_matching_folder():
 
 def test_a_folder_naming_one_of_joined_guidelines_is_shown():
     assert 'folder "Brandschutz"' in _routes("Wie lang darf der Fluchtweg nach OIB-Richtlinien 4 und 2 sein?")
+
+
+def test_a_question_naming_no_guideline_answered_from_one_points_only_at_folders_about_it():
+    stairwell = "Welches Treppenhaus brauche ich in Gebäudeklasse 5 mit nur einem Fluchtweg?"
+
+    from_the_law = folder_channel.folder_lines([SECTIONS, FIRE], stairwell, [RL_2, ELEVATION])
+    from_the_office = folder_channel.folder_lines([SECTIONS, FIRE], stairwell, [ELEVATION, RL_2])
+
+    assert 'folder "Brandschutz"' in from_the_law and "Schnitte" not in from_the_law
+    assert 'folder "Schnitte"' in from_the_office and 'folder "Brandschutz"' in from_the_office

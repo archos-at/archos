@@ -26,10 +26,12 @@ from .edition_changes import changes_lead
 from .edition_changes import reads_changes
 from .edition_changes import without_unchanged
 from .focus import turn_focus
+from .folder_channel import folder_lines
 from .guideline_scope import other_guidelines
 from .guideline_scope import other_guidelines_notice
 from .note_rules import with_rules_of_notes
 from .page_furniture import page_furniture
+from .table_parts import whole_tables
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +139,7 @@ class RankedSearch:
         from agent.common.norm_registry import family_query_part
         from agent.knowledge.inventory import get_norm_families
 
-        from .folder_channel import folder_routes
+        from .folder_channel import folder_matches
 
         args = self.args
         self.family_key = (
@@ -150,13 +152,7 @@ class RankedSearch:
             self.family_task = asyncio.create_task(family_branch.family_branch(self.targets, self.family_key, part))
         if not (args.file_name or args.title_contains):
             self.folder_task = asyncio.create_task(
-                folder_routes(
-                    self.engine.retriever,
-                    self.user_collections,
-                    self.retrieval_query,
-                    folder=args.folder,
-                    hint=self.query,
-                )
+                folder_matches(self.engine.retriever, self.user_collections, self.retrieval_query, folder=args.folder)
             )
 
     async def _ranked(self) -> str:
@@ -172,6 +168,7 @@ class RankedSearch:
         merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
+        merged = merged.model_copy(update={"chunks": await whole_tables(self.engine.retriever, merged.chunks)})
         coverage = await search_results.coverage_gap(
             self.query, merged, verdict, self.engine.config, widened=self.requery_fired
         )
@@ -451,7 +448,8 @@ class RankedSearch:
 
         notice = self._notice(merged, branch)
         left_out = other_guidelines_notice(self.guidelines_left_out, self.query)
-        folders_trailer = await self.folder_task if self.folder_task is not None else ""
+        found = await self.folder_task if self.folder_task is not None else []
+        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query, merged.chunks)
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
