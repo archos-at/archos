@@ -5,7 +5,10 @@ fixes:
   - >
     Comparing two editions now reads tables cell by cell and notices a
     condition dropped from a sentence, so a changed table is no longer called
-    "editorial changes only".
+    "editorial changes only". It keeps decimals and classes such as A2-s1,d0
+    whole, pairs rows within their group, and does not count notation, an
+    empty cell or a renumbered row as a change; a table rewritten beyond
+    pairing is said to be rewritten.
   - >
     A changed clause keeps the sentence that leads into its list or its table,
     and a part holding only a repeated table header is left out.

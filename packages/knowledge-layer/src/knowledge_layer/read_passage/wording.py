@@ -14,18 +14,20 @@ from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 from knowledge_layer.chunk_positions import split_prefix
 
-from .cells import ADDED_COLUMN
-from .cells import ADDED_ROW
-from .cells import CELL
-from .cells import GONE_COLUMN
-from .cells import GONE_ROW
-from .cells import Change
-from .cells import compared as compared_tables
-from .cells import read_table
+from .cells import read_rows
 from .cells import without_tables
 from .outline import _clause_of
 from .ranges import _range_order
 from .ranges import _without_overlap
+from .table_changes import ADDED_COLUMN
+from .table_changes import ADDED_ROW
+from .table_changes import CELL
+from .table_changes import GONE_COLUMN
+from .table_changes import GONE_ROW
+from .table_changes import LABEL
+from .table_changes import REWRITTEN
+from .table_changes import Change
+from .table_changes import compared_rows
 
 _UNITS = ("m²", "m³", "kWh", "kW", "cm", "mm", "km", "kg", "m", "t", "%", "°C", "Lux", "dB", "Minuten", "Stunden")
 _UNIT = "|".join(re.escape(unit) for unit in _UNITS)
@@ -48,7 +50,7 @@ _DROPPED_WORDS = 3
 _SAME_PLACE = 0.5
 _PIECES = 3
 _CELL_CHARS = 90
-_NAME_CHARS = 40
+_NAME_CHARS = 60
 _LONG_WORD = 5
 _EDGE_WORDS = frozenset({"und", "oder", "sowie", "bzw"})
 _CONDITION_WORDS = frozenset(
@@ -91,7 +93,8 @@ def compared(old: Sequence[Any], new: Sequence[Any], missed_only: bool = False) 
         was = before.get(clause)
         if was is None or (missed_only and unread):
             continue
-        listed = differences(was[0], text)
+        below = "\n".join(other for name, (other, _marks, _unread) in after.items() if name.startswith(f"{clause}."))
+        listed = differences(was[0], text, below)
         listed = missed(listed, marks, text) if missed_only else listed
         if listed:
             found[clause] = [item.said for item in listed]
@@ -114,29 +117,31 @@ def _by_clause(chunks: Sequence[Any]) -> dict[str, tuple[str, list[ChangeMark], 
     return joined
 
 
-def differences(old: str, new: str) -> list[Difference]:
+def differences(old: str, new: str, below: str = "") -> list[Difference]:
     if not _same_clause(_words(old), _words(new)):
         return []
-    tables = read_table(old), read_table(new)
-    both = tables[0] is not None and tables[1] is not None
+    rows = read_rows(old), read_rows(new)
+    both = bool(rows[0]) and bool(rows[1])
     prose_old, prose_new = (without_tables(old), without_tables(new)) if both else (old, new)
     found = [*_changed_values(prose_old, prose_new), *_moved_items(prose_old, prose_new)]
     told = [told for item in found for told in item.told]
-    found += [*_gone(prose_old, prose_new, told), *_dropped(prose_old, prose_new, told)]
-    return [*found, *(_tabled(*tables) if both else [])]
+    kept = f"{below}\n{new}" if both else below
+    found += [*_gone(prose_old, prose_new, told, kept), *_dropped(prose_old, prose_new, told, kept)]
+    return [*found, *(_tabled(*rows) if both else [])]
 
 
 def _tabled(old: Any, new: Any) -> list[Difference]:
-    changes = compared_tables(old, new)
+    changes = compared_rows(old, new)
     grouped: dict[tuple[str, tuple[tuple[str, str], ...]], list[Change]] = {}
     for change in (change for change in changes if change.kind == CELL):
         grouped.setdefault((change.row, change.pieces), []).append(change)
-    shaped = [_shape(change) for change in changes if change.kind != CELL]
+    shaped = [_shape(change) for change in changes if change.kind not in (CELL, LABEL)]
+    shaped += [_relabelled(change) for change in changes if change.kind == LABEL]
     cells: dict[str, Difference] = {}
     for found in (_cell(group) for group in grouped.values()):
         twin = cells.get(found.said)
         cells[found.said] = Difference(found.said, (*twin.spans, *found.spans)) if twin else found
-    return [*shaped, *cells.values()]
+    return list({found.said: found for found in [*shaped, *cells.values()]}.values())
 
 
 def _shape(change: Change) -> Difference:
@@ -146,8 +151,17 @@ def _shape(change: Change) -> Difference:
         GONE_ROW: f"no longer has row {row}",
         ADDED_COLUMN: f"adds column {column}",
         GONE_COLUMN: f"no longer has column {column}",
+        REWRITTEN: "rewritten; its rows no longer line up one to one with the old table",
     }[change.kind]
     return Difference(f"table: {said}", change.spans)
+
+
+def _relabelled(change: Change) -> Difference:
+    if change.pieces:
+        listed = "; ".join(_piece(was, now) for was, now in change.pieces[:_PIECES])
+        return Difference(f"table row {quoted(change.row, _NAME_CHARS)}: {listed}", change.spans)
+    said = f"table row {quoted(change.row, _CELL_CHARS)} now reads {quoted(change.column, _CELL_CHARS)}"
+    return Difference(said, change.spans)
 
 
 def _cell(group: Sequence[Change]) -> Difference:
@@ -337,9 +351,9 @@ def _sentences(text: str) -> list[tuple[Span, str]]:
     return found
 
 
-def _gone(old: str, new: str, told: Sequence[Span]) -> list[Difference]:
-    now = [_words(sentence) for _span, sentence in _sentences(new)]
-    everywhere = _words(new)
+def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
+    now = [_words(sentence) for _span, sentence in [*_sentences(new), *_sentences(below)]]
+    everywhere = [*_words(new), *_words(below)]
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
@@ -351,19 +365,30 @@ def _gone(old: str, new: str, told: Sequence[Span]) -> list[Difference]:
     return found
 
 
-def _dropped(old: str, new: str, told: Sequence[Span]) -> list[Difference]:
-    now = [_words(sentence) for _span, sentence in _sentences(new)]
-    everywhere = set(_words(new))
+def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
+    now = [(sentence, _words(sentence)) for _span, sentence in _sentences(new)]
+    everywhere, beneath = set(_words(new)), " ".join(_words(below))
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
-        best = max(now, key=lambda other: _share(words, other), default=[])
-        if any(start < told_end and told_start < end for told_start, told_end in told) or not best:
+        best = max(now, key=lambda other: _share(words, other[1]), default=None)
+        overlaps = any(start < told_end and told_start < end for told_start, told_end in told)
+        if overlaps or best is None or _share(words, best[1]) < _KEPT_SENTENCE:
             continue
-        if _share(words, best) >= _KEPT_SENTENCE:
-            runs = [run for run in _removed(words, best) if _is_condition(words[slice(*run)], everywhere)]
-            found += [_drop(sentence, run) for run in runs]
+        cuts = [cut for cut in _cuts(words, best[1]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
+        found += [_drop(sentence, best[0], cut) for cut in cuts if " ".join(words[cut[0] : cut[1]]) not in beneath]
     return found
+
+
+def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int, int]]:
+    cuts = []
+    for kind, start, end, first, last in SequenceMatcher(None, words, kept, autojunk=False).get_opcodes():
+        if kind not in ("delete", "replace"):
+            continue
+        while kind == "delete" and end < len(words) and words[start] == words[end]:
+            start, end, first, last = start + 1, end + 1, first + 1, last + 1
+        cuts.append((start, end, first, last))
+    return cuts
 
 
 def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
@@ -371,16 +396,20 @@ def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
     absent = [word for word in run if word not in everywhere]
     named = any(_NUMBER.search(word) or word in _CONDITION_WORDS for word in absent)
     gone = [word for word in long if word not in everywhere]
-    return len(run) >= _DROPPED_WORDS and named and 2 * len(gone) >= len(long)
+    return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
 
 
-def _drop(sentence: str, run: Span) -> Difference:
-    spans = list(_WORD.finditer(sentence))
-    start, end = run
-    while start < end and spans[start][0].casefold() in _EDGE_WORDS:
+def _drop(sentence: str, now: str, cut: tuple[int, int, int, int]) -> Difference:
+    spans, start, end, first, last = list(_WORD.finditer(sentence)), *cut
+    while start < end - 1 and spans[start][0].casefold() in _EDGE_WORDS:
         start += 1
-    while end > start and spans[end - 1][0].casefold() in _EDGE_WORDS:
+    while end > start + 1 and spans[end - 1][0].casefold() in _EDGE_WORDS:
         end -= 1
     dropped = sentence[spans[start].start() : spans[end - 1].end()]
     lead = sentence[spans[max(0, start - _CONTEXT_WORDS)].start() : spans[start - 1].end()] if start else ""
-    return Difference(f"drops {quoted(dropped, _LEAD_CHARS)} after {quoted(f'… {lead}', _LEAD_CHARS)}", ())
+    context = quoted(f"… {lead}", _LEAD_CHARS)
+    if first < last:
+        words = list(_WORD.finditer(now))
+        put = now[words[first].start() : words[last - 1].end()]
+        return Difference(f"{quoted(dropped, _LEAD_CHARS)} → {quoted(put, _LEAD_CHARS)} after {context}", ())
+    return Difference(f"drops {quoted(dropped, _LEAD_CHARS)} after {context}", ())

@@ -426,7 +426,10 @@ async def test_a_table_cell_that_changed_under_an_editorial_mark_is_named_by_its
     text = await _read(document=CHANGES_TITLE, changes=True)
     missed = text.split("differences the content marks do not show", 1)[1]
 
-    cell = 'table row "1 Brandverhalten", "GK 4": "bei ≤ 3 oberirdischen Geschoßen" → "Gebäude der GK 1 bis GK 3"'
+    cell = (
+        'table row "1 Brandverhalten", "GK 4": "bei ≤ 3 oberirdischen Geschoßen: Tab. 1b GK 3" → '
+        '"Gebäude der GK 1 bis GK 3: Tab. 1b GK 3"'
+    )
     assert f'table: adds row "3 Treppenhäuser"; {cell}\n' in f"{missed}\n"
 
 
@@ -460,3 +463,16 @@ async def test_a_table_part_marked_only_in_its_repeated_header_is_left_out(monke
     text = await _read(document=CHANGES_TITLE, changes=True, clause="Tabelle 2b")
 
     assert text.count("| Gegenstand |") == 1
+
+
+async def test_a_column_head_marked_in_every_part_is_still_shown_once(monkeypatch):
+    held = [
+        *_held(),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_ONE, _runs(STAIRS_ONE, ("GK 5 mit Gang", "content"))),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_TWO, _runs(STAIRS_TWO, ("GK 5 mit Gang", "content")), part=1),
+    ]
+    _install(monkeypatch, held)
+    text = await _read(document=CHANGES_TITLE, changes=True, clause="Tabelle 2b")
+
+    assert "GK 5 mit Gang" in text
+    assert "No change is marked" not in text
