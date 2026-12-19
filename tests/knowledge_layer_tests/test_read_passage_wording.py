@@ -58,13 +58,20 @@ def _runs(text: str, *runs: tuple[str, str]) -> list[dict[str, object]]:
     return [{"start": text.index(run), "end": text.index(run) + len(run), "kind": kind} for run, kind in runs]
 
 
-def _chunk(file_name: str, clause: str, content: str, marks: list | None = None) -> Chunk:
+def _chunk(
+    file_name: str,
+    clause: str,
+    content: str,
+    marks: list | None = None,
+    against: str = "Ausgabe April 2019",
+    part: int = 0,
+) -> Chunk:
     metadata: dict[str, object] = {"clause_id": clause, "page_label": "28", "chunking": "clause"}
-    metadata["document_id"] = file_name
+    metadata |= {"document_id": file_name, "chunk_ordinal": part}
     if marks is not None:
-        metadata |= {"change_marks": marks, "changes_against": "Ausgabe April 2019"}
+        metadata |= {"change_marks": marks, "changes_against": against}
     return Chunk(
-        chunk_id=f"{file_name}-{clause}",
+        chunk_id=f"{file_name}-{clause}-{part}",
         content=content,
         score=0.7,
         file_name=file_name,
@@ -75,11 +82,17 @@ def _chunk(file_name: str, clause: str, content: str, marks: list | None = None)
     )
 
 
-def _held() -> list[Chunk]:
+def _held(against: str = "Ausgabe April 2019") -> list[Chunk]:
     old = [_chunk(OLD, "3.9.12", BATTERIES_2019), _chunk(OLD, "7.3.3", HOTELS_2019), _chunk(OLD, "11", SPECIAL)]
     rule = [_chunk(RULE, "3.9.12", BATTERIES_2023), _chunk(RULE, "3.5.13", GREENING)]
     listed = [
-        _chunk(CHANGES, "3.9.12", BATTERIES_2023, _runs(BATTERIES_2023, (RUNAWAY, "content"), (GARAGES, "editorial"))),
+        _chunk(
+            CHANGES,
+            "3.9.12",
+            BATTERIES_2023,
+            _runs(BATTERIES_2023, (RUNAWAY, "content"), (GARAGES, "editorial")),
+            against,
+        ),
         _chunk(CHANGES, "7.3.3", HOTELS_2023, _runs(HOTELS_2023, ("oberirdischen", "editorial"))),
         _chunk(CHANGES, "3.5.13", GREENING, _runs(GREENING, (GREENING, "content"))),
         _chunk(CHANGES, "11", SPECIAL, _runs(SPECIAL, (LARGE_HALLS, "content"))),
@@ -102,8 +115,8 @@ class _Store:
         return SimpleNamespace(chunks=found, success=True, error_message=None)
 
 
-def _install(monkeypatch) -> None:
-    store = _Store(_held())
+def _install(monkeypatch, held: list[Chunk] | None = None) -> None:
+    store = _Store(held if held is not None else _held())
     rows = [
         (RULE, RULE_TITLE, "oib_guideline"),
         (OLD, OLD_TITLE, "oib_guideline"),
@@ -139,7 +152,7 @@ async def test_a_clause_says_how_its_wording_differs_from_the_edition_before_wha
     _install(monkeypatch)
     text = await _read(document=RULE_TITLE, clause="3.9.12")
 
-    ours = "Our comparison of the two wordings, not the publisher's marks, against Ausgabe April 2019: "
+    ours = f'Our comparison of the two wordings, not the publisher\'s marks, against "{OLD_TITLE}": '
     assert f'{ours}50 m² → 250 m² ("… Nutzfläche von jeweils nicht mehr als 250 m²")' in text
     assert 'd) "wenn die Umhüllung der Batterieanlage selbst den gleichen Feuerwiderstand aufweist' in text
     assert 'now stands under c) ("für stationäre Batterieanlagen bis höchstens 100 kWh, für die ein „thermal' in text
@@ -173,3 +186,194 @@ async def test_a_wholly_new_clause_says_it_is_new_and_quotes_no_markers(monkeypa
 
     assert "Is new since Ausgabe April 2019: the change list marks the whole Punkt as new content." in text
     assert "[+" not in text.split("Is new since", 1)[1]
+
+
+def _edited(clause: str, old: str, new: str, *runs: tuple[str, str]) -> list[Chunk]:
+    return [_chunk(OLD, clause, old), _chunk(RULE, clause, new), _chunk(CHANGES, clause, new, _runs(new, *runs))]
+
+
+WIDTH_2019 = "5.1 Die lichte Breite der Tür beträgt mindestens 1 m und die lichte Höhe beträgt mindestens 2 m."
+WIDTH_2023 = "5.1 Die lichte Breite der Tür beträgt mindestens 2 m und die lichte Höhe beträgt mindestens 2 m."
+ACCESS_2019 = "5.2 Der Zugang zum Gebäude beträgt 15 m zur Grenze. Die Höhe der Brüstung beträgt 5 m."
+ACCESS_2023 = "5.2 Die Höhe der Brüstung beträgt 6 m."
+ROOMS_2019 = (
+    "5.3 Es gilt für folgende Räume:\na) Garagen\n- mit einer Lüftung über Dach ins Freie\nb) Betriebsräume\n"
+    "- mit einer Brandmeldeanlage im ganzen Raum"
+)
+ROOMS_2023 = (
+    "5.3 Es gilt für folgende Räume:\na) Garagen\nb) Betriebsräume\n- mit einer Lüftung über Dach ins Freie\n"
+    "- mit einer Brandmeldeanlage im ganzen Raum"
+)
+CASING_2019 = (
+    "5.4 Für Batterieanlagen gilt:\nc) in Räumen ohne Fenster\n"
+    "d) die Umhüllung hat den gleichen Feuerwiderstand wie der Raum selbst"
+)
+CASING_2023 = (
+    "5.4 Für Batterieanlagen gilt:\nc) in Räumen ohne Fenster\n"
+    "- die Umhüllung hat stets den gleichen Feuerwiderstand wie der Raum selbst"
+)
+DOORS = "5.6 Die Tür ist selbstschließend auszuführen; der Rahmen bleibt aus Stahl."
+WIDE = (
+    "12 Für folgende Fälle ist ein Konzept erforderlich:\nb) Versammlungsstätten\n- mit einer Grundfläche von\n"
+    "mehr als 250 m²."
+)
+ESCAPE_2019 = "7.4 Erster Satz über die Fluchtwege im Gebäude. Zweiter Satz über die Rauchabzüge im Treppenhaus."
+ESCAPE_READ = "7.4 Erster Satz über die Fluchtwege im Gebäude."
+ESCAPE_UNREAD = "Zweiter Satz über die Rauchabzüge im Treppenhaus."
+PATHS_2019 = "7.5 Die Fluchtwege sind mindestens 1,20 m breit auszuführen."
+PATHS_2023 = "7.5 Die Fluchtwege sind mindestens 1,50 m breit auszuführen."
+
+
+def _reviewed() -> list[Chunk]:
+    return [
+        *_held(),
+        *_edited("5.1", WIDTH_2019, WIDTH_2023),
+        *_edited("5.2", ACCESS_2019, ACCESS_2023),
+        *_edited("5.3", ROOMS_2019, ROOMS_2023),
+        *_edited("5.4", CASING_2019, CASING_2023, ("stets", "content")),
+        _chunk(CHANGES, "5.6", DOORS, _runs(DOORS, (";", "content"), ("Stahl", "content"))),
+        _chunk(RULE, "5.6", DOORS),
+        _chunk(CHANGES, "12", WIDE, _runs(WIDE, ("250", "content"))),
+        _chunk(OLD, "7.4", ESCAPE_2019),
+        _chunk(CHANGES, "7.4", ESCAPE_READ, _runs(ESCAPE_READ, ("Fluchtwege", "content"))),
+        _chunk(CHANGES, "7.4", ESCAPE_UNREAD, part=1),
+        *_edited("7.5", PATHS_2019, PATHS_2023),
+    ]
+
+
+async def test_a_changed_value_shows_though_the_same_value_stands_elsewhere_in_the_clause(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=RULE_TITLE, clause="5.1")
+
+    assert '1 m → 2 m ("… lichte Breite der Tür beträgt mindestens 2 m")' in text
+
+
+async def test_a_removed_sentence_shows_though_its_value_resembles_a_changed_one(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=RULE_TITLE, clause="5.2")
+
+    assert 'against "OIB-Richtlinie 2, Ausgabe April 2019": 5 m → 6 m (' in text
+    assert "15 m → 6 m" not in text
+    assert 'no longer says "5.2 Der Zugang zum Gebäude beträgt 15 m zur Grenze"' in text
+
+
+async def test_an_item_moved_from_one_lettered_item_to_another_shows(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=RULE_TITLE, clause="5.3")
+
+    assert '- "mit einer Lüftung über Dach ins Freie" now stands under b) ("Betriebsräume")' in text
+
+
+async def test_a_moved_item_with_a_word_inserted_keeps_the_rest_of_its_wording(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=RULE_TITLE, clause="5.4")
+
+    assert 'now stands under c) ("in Räumen ohne Fenster")' in text
+    assert "without its own" not in text
+
+
+async def test_a_mark_on_one_word_of_a_moved_item_does_not_show_the_move(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=CHANGES_TITLE, changes=True)
+
+    assert '- 5.4: d) "die Umhüllung hat den gleichen Feuerwiderstand wie der Raum selbst" now stands under c)' in text
+
+
+async def test_a_mark_on_punctuation_alone_quotes_the_punctuation(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=RULE_TITLE, clause="5.6")
+
+    assert 'added ";" in "ist selbstschließend auszuführen ; der Rahmen bleibt"' in text
+
+
+async def test_a_mark_under_a_wrapped_list_item_keeps_the_lead_of_the_list(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=CHANGES_TITLE, changes=True)
+    lines = [line.removeprefix("> ") for line in text.splitlines()]
+
+    lead = lines.index("12 Für folgende Fälle ist ein Konzept erforderlich:")
+    assert lines[lead + 1 : lead + 4] == [
+        "b) Versammlungsstätten",
+        "- mit einer Grundfläche von",
+        "mehr als [+250+] m².",
+    ]
+
+
+async def test_the_comparison_names_the_edition_it_read_and_claims_no_missed_mark_against_another(monkeypatch):
+    _install(monkeypatch, _held("Ausgabe Oktober 2015"))
+    clause = await _read(document=RULE_TITLE, clause="3.9.12")
+    listing = await _read(document=CHANGES_TITLE, changes=True)
+
+    assert "Changed against Ausgabe Oktober 2015:" in clause
+    assert f'the publisher\'s marks, against "{OLD_TITLE}": 50 m² → 250 m²' in clause
+    assert "differences the content marks do not show" not in listing
+
+
+async def test_a_clause_partly_unread_for_marks_is_not_said_to_have_lost_its_unread_text(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=CHANGES_TITLE, changes=True)
+
+    assert "Zweiter Satz über die Rauchabzüge" not in text.split("differences the content marks do not show", 1)[1]
+
+
+async def test_a_clause_without_marks_is_not_called_unchanged_when_its_wording_differs(monkeypatch):
+    _install(monkeypatch, _reviewed())
+    text = await _read(document=CHANGES_TITLE, changes=True, clause="7.5")
+
+    assert "No change is marked in Punkt 7.5" in text
+    assert "unchanged" not in text
+    assert "- 7.5: 1,20 m → 1,50 m" in text
+
+
+def _overlapping() -> list[Chunk]:
+    words = [f"Begriff{number:03d}" for number in range(100)]
+    marked, shared, rest = " ".join(words[:70]), " ".join(words[36:70]), " ".join(words[70:])
+    one = f"3.5.14 Diese Anforderung gilt sinngemäß auch für Zubauten und Umbauten. {marked}"
+    two = f"{shared} {rest}"
+    return [
+        _chunk(RULE, "3.5.14", f"{one} {rest}"),
+        _chunk(CHANGES, "3.5.14", one, _runs(one, (marked, "content"))),
+        _chunk(CHANGES, "3.5.14", two, _runs(two, (two, "content")), part=1),
+    ]
+
+
+async def test_text_repeated_where_two_passages_overlap_counts_once_toward_a_new_clause(monkeypatch):
+    _install(monkeypatch, [*_held(), *_overlapping()])
+    text = await _read(document=RULE_TITLE, clause="3.5.14")
+
+    assert "Changed against Ausgabe April 2019:" in text
+    assert "Is new since" not in text
+
+
+ROWS_2019 = (
+    "7.8.4 Die lichte Durchgangsbreite zwischen den Sitzplatzreihen darf 40 cm nicht unterschreiten. Bei Klappsitzen "
+    "gilt dies hochgeklappt. Im Freien darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen mindestens 35 cm "
+    "betragen."
+)
+ROWS_2023 = (
+    "7.8.4 In Räumen darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen 40 cm nicht unterschreiten. Im "
+    "Freien darf die lichte Durchgangsbreite zwischen den Sitzplatzreihen 35 cm nicht unterschreiten. Bei Klappsitzen "
+    "gilt dies hochgeklappt."
+)
+BOTH = (
+    "a) Verkaufsstätten\n- mit drei offen verbundenen Geschoßen\nb) Versammlungsstätten\n"
+    "- mit drei offen verbundenen Geschoßen"
+)
+HUTS_2019 = "7.9.3 Abweichend zu Punkt 3.9.2 genügt bei Gebäuden der Gebäudeklassen 3 und 4 eine Ausführung in REI 60."
+HUTS_2023 = "7.9.3 Abweichend zu Punkt 3.9.2 genügt bei Gebäuden der Gebäudeklassen 1 bis 4 eine Ausführung in REI 60."
+
+
+async def test_values_items_and_changed_parts_the_marks_show_are_not_listed_as_missed(monkeypatch):
+    held = [
+        *_held(),
+        *_edited("7.8.4", ROWS_2019, ROWS_2023, ("In Räumen", "content")),
+        *_edited("11.1", f"11.1 Es gilt:\n{BOTH}", f"11.1 Es gilt:\n{BOTH}\nc) Justizanstalten", ("Justiz", "content")),
+        *_edited("7.9.3", HUTS_2019, HUTS_2023, ("1 bis", "content")),
+    ]
+    _install(monkeypatch, held)
+    text = await _read(document=CHANGES_TITLE, changes=True)
+    missed = text.split("differences the content marks do not show", 1)[1]
+
+    assert "- 7.8.4" not in missed
+    assert "- 11.1" not in missed
+    assert "- 7.9.3" not in missed

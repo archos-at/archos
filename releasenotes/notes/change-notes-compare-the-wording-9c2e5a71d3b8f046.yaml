@@ -15,3 +15,7 @@ fixes:
     as "b) Versammlungsstätten", and show whole sentences. Change notes no
     longer cut words in half or show marker brackets, and a point that is
     entirely new says so.
+  - >
+    A point with no change marks no longer reads as unchanged: it says that
+    nothing is marked, because a missing mark does not prove that nothing
+    changed.

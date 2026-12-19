@@ -40,7 +40,7 @@ class Changed:
     unread: list[Any]
     failures: list[BaseException]
     slight: list[tuple[Any, str]] = field(default_factory=list)
-    read: list[Any] = field(default_factory=list)
+    scope: list[Any] = field(default_factory=list)
 
 
 async def changed(targets: list[PassageTarget], clause: str | None, query: str) -> Changed:
@@ -53,7 +53,8 @@ async def changed(targets: list[PassageTarget], clause: str | None, query: str) 
     slight = [(chunk, kind) for chunk in ordered if (kind := _slight(chunk))]
     lines = [only for chunk in ordered if not _slight(chunk) and (only := _marked_lines(chunk)) is not None]
     unread = [chunk for chunk in scope if unread_for_marks(chunk)] if marked else []
-    return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight, read=ordered)
+    whole = _without_overlap(_range_order(scope))
+    return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight, scope=whole)
 
 
 def _within(chunk: Any, clause: str | None) -> bool:
@@ -110,7 +111,8 @@ def _marked_lines(chunk: Any) -> Any | None:
     touched = {at for at, span in enumerate(spans) if any(_meets(mark, span) for mark in marks)}
     if not touched:
         return None
-    with_leads = touched | {lead for at in touched for lead in _leads(lines, at)}
+    first = touched | {line for at in touched for line in _sentence(lines, at)}
+    with_leads = first | {lead for at in first for lead in _leads(lines, at)}
     whole = {line for at in with_leads for line in _sentence(lines, at)}
     kept = [(at, spans[at]) for at in sorted(with_leads | whole)]
     content, moved, last = "", [], None
@@ -190,7 +192,7 @@ def unmarked_message(document: str, clause: str | None, against: str | None) -> 
             "them once it is read again."
         )
     where = f"Punkt {clause} of {named(document)}" if clause else named(document)
-    return f"No change is marked in {where}: its text is unchanged against {against or EARLIER_EDITION}."
+    return f"No change is marked in {where} against {against or EARLIER_EDITION}."
 
 
 def changes_trailer(unread: Sequence[Any]) -> str:

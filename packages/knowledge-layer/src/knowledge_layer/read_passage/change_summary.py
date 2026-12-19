@@ -11,6 +11,8 @@ from agent.common.change_marks import ChangeMark
 from agent.common.change_marks import stored_marks
 from knowledge_layer.chunk_positions import split_prefix
 
+from .ranges import _range_order
+from .ranges import _without_overlap
 from .wording import quoted as _quoted
 
 _NOTE_MARK = re.compile(r"\(\d+\)")
@@ -51,7 +53,7 @@ class _Summary:
 
 def is_new(chunks: Sequence[Any]) -> bool:
     body = covered = 0
-    for chunk in chunks:
+    for chunk in _without_overlap(_range_order(chunks)):
         text = getattr(chunk, "content", None) or ""
         marks = stored_marks(getattr(chunk, "metadata", None))
         if marks is None:

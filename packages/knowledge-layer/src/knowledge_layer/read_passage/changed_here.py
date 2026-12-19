@@ -110,12 +110,14 @@ class _Marked:
     call: str
     compared: tuple[str, ...] = ()
     new: bool = False
+    compared_against: str = ""
 
     def worded(self) -> str:
         said = f"changed against {self.against}: {self.said}." if self.said else ""
         if self.new:
             said = f"is new since {self.against}: the change list marks the whole Punkt as new content."
-        ours = f"{OUR_COMPARISON}, against {self.against}: {'; '.join(self.compared)}." if self.compared else ""
+        listed = "; ".join(self.compared)
+        ours = f"{OUR_COMPARISON}, against {self.compared_against}: {listed}." if self.compared else ""
         return " ".join(part for part in (said, ours) if part)
 
 
@@ -162,10 +164,11 @@ async def _marked(listed: PassageTarget, clause: str, quoted: int, earlier: Pass
     if not said and not ours:
         return None
     read = [chunk for chunk in chunks if stored_marks(chunk.metadata) is not None]
-    against = stored_against(read[0].metadata) if read else (earlier.title if earlier and earlier.title else "")
+    compared_against = named_title(earlier) if earlier is not None else ""
+    against = stored_against(read[0].metadata) if read else compared_against
     document = listed.document_id or listed.title or listed.file_name
     call = door_call(PASSAGE_READ, document=document, clause=clause, changes=True)
-    return _Marked(against, said or "", call, tuple(ours), is_new(chunks))
+    return _Marked(against, said or "", call, tuple(ours), is_new(chunks), compared_against)
 
 
 async def _clause_chunks(target: PassageTarget | None, clause: str) -> list[Any]:
@@ -179,14 +182,14 @@ async def _clause_chunks(target: PassageTarget | None, clause: str) -> list[Any]
     return [chunk for chunk in fetched.chunks if _addresses(chunk, clause, None)]
 
 
-async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[Any]) -> str:
+async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[Any], against: str | None) -> str:
     from agent.common.source_kinds import Shelf
 
     listed = next((target for target in targets if target.shelf == str(Shelf.BASE)), None)
     if listed is None or not changed:
         return ""
     earlier = earlier_edition(listed, await _documents_in(listed.collection))
-    if earlier is None:
+    if earlier is None or not same_edition(against or "", earlier):
         return ""
     fetched = await _fetch_all([earlier], _whole_document_filters, f"wording of {earlier.title}", _MAX_EDITION_CHUNKS)
     found = compared(fetched.chunks, changed, missed_only=True)
@@ -195,6 +198,11 @@ async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[An
     listed_lines = "\n".join(f"- {shown_clause(clause)}: {'; '.join(said)}" for clause, said in found.items())
     head = f"{OUR_COMPARISON}, against {named_title(earlier)}: differences the content marks do not show"
     return f"{head} (a deletion never shows in a change list):\n{listed_lines}"
+
+
+def same_edition(against: str, earlier: PassageTarget) -> bool:
+    named = _year(against)
+    return named == 0 or named == _year(_title(earlier.file_name, earlier.title))
 
 
 def named_title(target: PassageTarget) -> str:

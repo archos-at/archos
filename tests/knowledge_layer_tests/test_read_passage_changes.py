@@ -104,7 +104,7 @@ async def test_a_quoted_passage_of_a_change_list_shows_its_marked_text_and_says_
     text = await _read(document=CHANGES, clause="0")
     assert f"[+{HALF_SENTENCE}+]" in text
     assert "Changes against Ausgabe April 2019 are marked: [+…+] in content, [~…~] editorial;" in text
-    assert "text outside the marks is unchanged" in text
+    assert "text outside the marks is not marked, which does not prove it unchanged" in text
     assert "marks are not in this text" not in text
 
 
@@ -161,11 +161,12 @@ async def test_the_changes_of_one_clause_take_its_sub_clauses_and_leave_the_rest
     assert "wobei gegenseitige" not in text
 
 
-async def test_a_clause_with_no_marks_reads_as_unchanged(chunks):
+async def test_a_clause_with_no_marks_says_no_change_is_marked_and_not_that_nothing_changed(chunks):
     chunks[1:] = [_chunk("p32", "3.2", 6, CLAUSE_3_1.replace("3.1 ", "3.2 "), [])]
     text = await _read(document=CHANGES, clause="3.2", changes=True)
     assert text.startswith("No change is marked in Punkt 3.2 of ")
-    assert text.endswith(": its text is unchanged against Ausgabe April 2019.")
+    assert text.endswith(" against Ausgabe April 2019.")
+    assert "unchanged" not in text
 
 
 async def test_a_document_read_without_marks_says_it_has_none_to_give(chunks):

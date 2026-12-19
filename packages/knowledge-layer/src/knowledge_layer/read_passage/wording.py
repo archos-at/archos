@@ -3,11 +3,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Any
 
 from agent.common.change_marks import CONTENT
 from agent.common.change_marks import ChangeMark
 from agent.common.change_marks import stored_marks
+from agent.common.change_marks import unread_for_marks
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import one_line
 from knowledge_layer.chunk_positions import split_prefix
@@ -34,13 +36,17 @@ _SENTENCE_WORDS = 5
 _SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
+_SAME_PLACE = 0.5
+_NUMBER = re.compile(r"\d")
+
+Span = tuple[int, int]
 
 
 @dataclass(frozen=True)
 class Difference:
     said: str
-    spans: tuple[tuple[int, int], ...]
-    told: tuple[str, ...] = ()
+    spans: tuple[Span, ...]
+    told: tuple[Span, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,7 @@ class _Value:
     value: str
     start: int
     end: int
+    number: Span
 
 
 @dataclass(frozen=True)
@@ -63,27 +70,30 @@ class _Item:
 def compared(old: Sequence[Any], new: Sequence[Any], missed_only: bool = False) -> dict[str, list[str]]:
     before, after = _by_clause(old), _by_clause(new)
     found: dict[str, list[str]] = {}
-    for clause, (text, marks) in after.items():
+    for clause, (text, marks, unread) in after.items():
         was = before.get(clause)
-        listed = differences(was[0], text) if was is not None else []
-        listed = missed(listed, marks) if missed_only else listed
+        if was is None or (missed_only and unread):
+            continue
+        listed = differences(was[0], text)
+        listed = missed(listed, marks, text) if missed_only else listed
         if listed:
             found[clause] = [item.said for item in listed]
     return found
 
 
-def _by_clause(chunks: Sequence[Any]) -> dict[str, tuple[str, list[ChangeMark]]]:
-    joined: dict[str, tuple[str, list[ChangeMark]]] = {}
+def _by_clause(chunks: Sequence[Any]) -> dict[str, tuple[str, list[ChangeMark], bool]]:
+    joined: dict[str, tuple[str, list[ChangeMark], bool]] = {}
     for chunk in _without_overlap(_range_order(chunks)):
         clause, content = _clause_of(chunk), getattr(chunk, "content", None) or ""
         if not clause:
             continue
         start = split_prefix(chunk)[0]
-        text, marks = joined.get(clause, ("", []))
+        text, marks, unread = joined.get(clause, ("", [], False))
         shift = (len(text) + 1 if text else 0) - start
         stored = [mark for mark in stored_marks(chunk.metadata) or () if mark.end > start]
         moved = [ChangeMark(max(mark.start, start) + shift, mark.end + shift, mark.kind) for mark in stored]
-        joined[clause] = (f"{text}\n{content[start:]}" if text else content[start:], [*marks, *moved])
+        joined_text = f"{text}\n{content[start:]}" if text else content[start:]
+        joined[clause] = (joined_text, [*marks, *moved], unread or unread_for_marks(chunk))
     return joined
 
 
@@ -91,57 +101,93 @@ def differences(old: str, new: str) -> list[Difference]:
     if not _same_clause(_words(old), _words(new)):
         return []
     found = [*_changed_values(old, new), *_moved_items(old, new)]
-    return [*found, *_gone(old, new, [one_line(told) for item in found for told in item.told])]
+    return [*found, *_gone(old, new, [told for item in found for told in item.told])]
 
 
-def missed(found: Sequence[Difference], marks: Sequence[ChangeMark]) -> list[Difference]:
+def missed(found: Sequence[Difference], marks: Sequence[ChangeMark], text: str) -> list[Difference]:
     content = [mark for mark in marks if mark.kind == CONTENT]
-    covered = lambda start, end: any(mark.start < end and start < mark.end for mark in content)  # noqa: E731
-    return [item for item in found if not item.spans or not all(covered(start, end) for start, end in item.spans)]
+    return [item for item in found if not item.spans or not all(_shown_by(text, span, content) for span in item.spans)]
+
+
+def _shown_by(text: str, span: Span, content: Sequence[ChangeMark]) -> bool:
+    shown = [at for at in range(*span) if not text[at].isspace()]
+    return all(any(mark.start <= at < mark.end for mark in content) for at in shown)
 
 
 def quoted(text: str, limit: int) -> str:
-    line = one_line(text).rstrip(" ,;:.")
+    line = one_line(text)
+    line = line.rstrip(" ,;:.") or line.strip()
     if len(line) > limit:
         line = f"{line[:limit].rsplit(' ', 1)[0].rstrip(',;: ')} …"
     return named(line, None)
 
 
 def _values(text: str) -> list[_Value]:
-    values = [_Value(found[2], found[1], found.start(), found.end()) for found in _QUANTITY.finditer(text)]
+    quantities = _QUANTITY.finditer(text)
+    values = [_Value(found[2], found[1], found.start(), found.end(), found.span(1)) for found in quantities]
     named_classes = _CLASSES.finditer(text)
-    classes = [_Value(_CLASS_UNIT, " ".join(found[1].split()), found.start(), found.end()) for found in named_classes]
+    classes = [
+        _Value(_CLASS_UNIT, " ".join(found[1].split()), found.start(), found.end(), found.span(1))
+        for found in named_classes
+    ]
     return sorted([*values, *classes], key=lambda value: value.start)
 
 
 def _changed_values(old: str, new: str) -> list[Difference]:
     before, after = _values(old), _values(new)
-    held = {(value.unit, value.value) for value in before}
-    now = {(value.unit, value.value) for value in after}
-    gone = list(dict.fromkeys((value.unit, value.value) for value in before if (value.unit, value.value) not in now))
-    shown: dict[tuple[str, str], str] = {}
-    for value in before:
-        shown.setdefault((value.unit, value.value), old[value.start : value.end])
-    added: dict[tuple[str, str], list[_Value]] = {}
-    for value in after:
-        if (value.unit, value.value) not in held:
-            added.setdefault((value.unit, value.value), []).append(value)
-    found = []
-    for unit in dict.fromkeys(unit for unit, _ in gone):
-        was = [value for each, value in gone if each == unit]
-        became = [values for (each, _), values in added.items() if each == unit]
-        found += [
-            _changed(new, unit, old_value, value, shown[unit, old_value]) for old_value, value in zip(was, became)
-        ]
-    return found
+    used: set[tuple[str, int]] = set()
+    pairs = [*_paired(old, before, new, after, True, used), *_paired(old, before, new, after, False, used)]
+    left = [now for other, now in enumerate(after) if ("new", other) not in used]
+    return [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value]
 
 
-def _changed(text: str, unit: str, was: str, values: Sequence[_Value], told: str) -> Difference:
-    first = values[0]
-    lead = " ".join(text[: first.start].split()[-_CONTEXT_WORDS:])
-    shown = f"{_shown(unit, was)} → {_shown(unit, first.value)}"
-    said = f"{shown} ({quoted(f'… {lead} {text[first.start : first.end]}', _LEAD_CHARS)})"
-    return Difference(said, tuple((value.start, value.end) for value in values), (told,))
+def _paired(
+    old: str, before: Sequence[_Value], new: str, after: Sequence[_Value], equal: bool, used: set[tuple[str, int]]
+) -> list[tuple[_Value, _Value]]:
+    candidates = [
+        (*_likeness(old, was, new, now), -abs(was.start - now.start), at, other)
+        for at, was in enumerate(before)
+        for other, now in enumerate(after)
+        if was.unit == now.unit and (was.value == now.value) == equal
+    ]
+    pairs = []
+    for _both, best, _near, at, other in sorted(candidates, reverse=True):
+        if (equal or best >= _SAME_PLACE) and not {("old", at), ("new", other)} & used:
+            used |= {("old", at), ("new", other)}
+            pairs.append((before[at], after[other]))
+    return pairs
+
+
+def _likeness(old: str, was: _Value, new: str, now: _Value) -> tuple[float, float]:
+    lead = _dice(_around(old[: was.start], -1), _around(new[: now.start], -1))
+    trail = _dice(_around(old[was.end :], 1), _around(new[now.end :], 1))
+    return lead + trail, max(lead, trail)
+
+
+def _around(text: str, side: int) -> set[str]:
+    words = [word for word in _words(text) if not _NUMBER.search(word) and len(word) > 1]
+    return set(words[-_CONTEXT_WORDS:] if side < 0 else words[:_CONTEXT_WORDS])
+
+
+def _dice(one: set[str], other: set[str]) -> float:
+    return 2 * len(one & other) / (len(one) + len(other)) if one or other else 0.0
+
+
+def _changed(old: str, new: str, was: _Value, now: _Value, left: Sequence[_Value]) -> Difference:
+    lead = " ".join(new[: now.start].split()[-_CONTEXT_WORDS:])
+    shown = f"{_shown(was.unit, was.value)} → {_shown(now.unit, now.value)}"
+    said = f"{shown} ({quoted(f'… {lead} {new[now.start : now.end]}', _LEAD_CHARS)})"
+    alike = [other for other in left if other.value == now.value and _likeness(old, was, new, other)[1] >= _SAME_PLACE]
+    spans = [span for value in (now, *alike) for span in _differing(new, value, was.value)]
+    return Difference(said, tuple(spans), ((was.start, was.end),))
+
+
+def _differing(text: str, value: _Value, was: str) -> list[Span]:
+    kept = set(was.split())
+    start = value.number[0]
+    parts = [(start + part.start(), start + part.end()) for part in re.finditer(r"\S+", text[slice(*value.number)])]
+    differing = [(low, high) for low, high in parts if text[low:high] not in kept]
+    return differing or [value.number]
 
 
 def _shown(unit: str, value: str) -> str:
@@ -181,11 +227,16 @@ def _moved_items(old: str, new: str) -> list[Difference]:
     found = []
     for item in _items(old):
         words = _words(item.text)
-        match = next((other for other in after if _same(words, _words(other.text))), None)
-        if match is None or (item.under is None) == (match.under is None) or match.under is None:
+        alike = [other for other in after if _same(words, _words(other.text))]
+        match = next((other for other in alike if _same_parent(item.under, other.under)), next(iter(alike), None))
+        if match is None or match.under is None or _same_parent(item.under, match.under):
             continue
-        found.append(Difference(_moved(item, match, words), ((match.start, match.end),), (item.text,)))
+        found.append(Difference(_moved(item, match, words), ((match.start, match.end),), ((item.start, item.end),)))
     return found
+
+
+def _same_parent(was: _Item | None, now: _Item) -> bool:
+    return was is not None and _same(_words(was.text), _words(now.text))
 
 
 def _same_clause(old: Sequence[str], new: Sequence[str]) -> bool:
@@ -201,28 +252,36 @@ def _moved(item: _Item, match: _Item, words: Sequence[str]) -> str:
     under = match.under
     lead = f" ({quoted(under.text, _LEAD_CHARS)})" if under is not None else ""
     said = f"{item.label} {quoted(item.text, _ITEM_CHARS)} now stands under {under.label if under else '-'}{lead}"
-    kept = _words(match.text)
-    common = next((at for at, (one, other) in enumerate(zip(words, kept)) if one != other), min(len(words), len(kept)))
-    dropped = _tail(item.text, len(words) - common)
-    return f"{said}, without its own {quoted(dropped, _ITEM_CHARS)}" if len(words) - common >= _DROPPED_WORDS else said
+    removed = _removed(words, _words(match.text))
+    if sum(end - start for start, end in removed) < _DROPPED_WORDS:
+        return said
+    spans = list(_WORD.finditer(item.text))
+    dropped = " … ".join(item.text[spans[start].start() : spans[end - 1].end()] for start, end in removed)
+    return f"{said}, without its own {quoted(dropped, _ITEM_CHARS)}"
 
 
-def _tail(text: str, count: int) -> str:
-    spans = list(_WORD.finditer(text))
-    return text[spans[-count].start() :].strip() if 0 < count <= len(spans) else ""
+def _removed(words: Sequence[str], kept: Sequence[str]) -> list[Span]:
+    steps = SequenceMatcher(None, words, kept, autojunk=False).get_opcodes()
+    return [(start, end) for kind, start, end, _from, _to in steps if kind in ("delete", "replace")]
 
 
-def _sentences(text: str) -> list[str]:
-    return [piece.strip() for piece in _SENTENCE.split(text) if len(_words(piece)) >= _SENTENCE_WORDS]
+def _sentences(text: str) -> list[tuple[Span, str]]:
+    found, at = [], 0
+    for cut in [*_SENTENCE.finditer(text), None]:
+        end = cut.start() if cut else len(text)
+        if len(_words(text[at:end])) >= _SENTENCE_WORDS:
+            found.append(((at, end), text[at:end].strip()))
+        at = cut.end() if cut else end
+    return found
 
 
-def _gone(old: str, new: str, told: Sequence[str]) -> list[Difference]:
-    now = [_words(sentence) for sentence in _sentences(new)]
+def _gone(old: str, new: str, told: Sequence[Span]) -> list[Difference]:
+    now = [_words(sentence) for _span, sentence in _sentences(new)]
     everywhere = _words(new)
     found = []
-    for sentence in _sentences(old):
-        words, line = _words(sentence), one_line(sentence)
-        if any(part in line or line in part for part in told):
+    for (start, end), sentence in _sentences(old):
+        words = _words(sentence)
+        if any(start < told_end and told_start < end for told_start, told_end in told):
             continue
         kept = _share(words, everywhere) >= _REARRANGED or any(_share(words, other) >= _KEPT_SENTENCE for other in now)
         if not kept:
