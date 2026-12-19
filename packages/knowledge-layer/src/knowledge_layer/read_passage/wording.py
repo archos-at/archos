@@ -21,6 +21,7 @@ from .ranges import _range_order
 from .ranges import _without_overlap
 from .rewording import around
 from .rewording import reworded
+from .sentences import boundaries
 from .table_changes import ADDED_COLUMN
 from .table_changes import ADDED_ROW
 from .table_changes import CELL
@@ -46,18 +47,6 @@ _SAME_CLAUSE = 0.5
 _KEPT_SENTENCE = 0.7
 _REARRANGED = 0.9
 _SENTENCE_WORDS = 5
-_SENTENCE_STARTERS = frozenset(
-    (
-        "Die Der Das Den Dem Des Ein Eine Einen Einem Einer Eines Es Er Sie Wir Man Ist Sind War Waren"
-        " Wird Werden Wurde Wurden Hat Haben Muss Müssen Darf Dürfen Kann Können Soll Sollen"
-        " Gilt Gelten Galt Galten Bleibt Bleiben Tritt Treten Und Oder Aber Doch Jedoch Sowie"
-        " Bei Beim Im In Am An Auf Aus Außer Mit Nach Von Vom Vor Über Unter Durch Für Gegen Ohne Um Bis"
-        " Seit Ab Zum Zur Wenn Falls Sofern Soweit Weil Da Dass Damit Dabei Dafür Dazu Davon Deshalb"
-        " Deswegen Daher Außerdem Zusätzlich Weiters Ferner Diese Dieser Dieses Diesem Diesen Jede Jeder"
-        " Jedes Jeden Keine Kein Keinen Alle Allen Nur Auch Dann Dort Hier Nun So"
-    ).split()
-)
-_SENTENCE = re.compile(r"(?<=[.;])\s+|[|•]|\n(?=[ \t]*(?:[a-z]\)|[-−–]))")
 _KEPT_OF_OLD = 0.5
 _DROPPED_WORDS = 3
 _SAME_PLACE = 0.5
@@ -405,7 +394,7 @@ def _removed(words: Sequence[str], kept: Sequence[str]) -> list[Span]:
 
 def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str]]:
     found, at = [], 0
-    for cut in [*_boundaries(text), None]:
+    for cut in [*boundaries(text), None]:
         end = cut.start() if cut else len(text)
         segment = text[at:end]
         sentence = segment.strip()
@@ -414,22 +403,6 @@ def _sentences(text: str, fewest: int = _SENTENCE_WORDS) -> list[tuple[Span, str
             found.append(((first, first + len(sentence)), sentence))
         at = cut.end() if cut else end
     return found
-
-
-def _boundaries(text: str) -> list[re.Match[str]]:
-    return [cut for cut in _SENTENCE.finditer(text) if _is_boundary(text, cut)]
-
-
-def _is_boundary(text: str, cut: re.Match[str]) -> bool:
-    if cut.start() == 0 or text[cut.start() - 1] != ".":
-        return True
-    left = text[: cut.start()]
-    if re.search(r"\b(?:Punkt|Punkten|Abs\.?|Ziffer|lit\.?|§)\s*\d+(?:\.\d+)*\.?$", left):
-        return True
-    if re.search(r"(?<!\d)\d{1,2}\.$", left) is None:
-        return True
-    right = re.match(r"[A-Za-zÄÖÜäöüß]+", text[cut.end() :])
-    return bool(right and right.group(0) in _SENTENCE_STARTERS)
 
 
 def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
@@ -449,20 +422,21 @@ def _gone(old: str, new: str, told: Sequence[Span], below: str) -> list[Differen
 def _dropped(old: str, new: str, told: Sequence[Span], below: str) -> list[Difference]:
     now = [(span, sentence, _words(sentence)) for span, sentence in _sentences(new, 1)]
     everywhere, beneath = set(_words(new)), [_words(sentence) for _span, sentence in _sentences(below, 1)]
-    runs = _word_runs(now)
+    runs, candidates = _word_runs(now), [*now, *_merged_sentences(now, new)]
     found = []
     for (start, end), sentence in _sentences(old):
         words = _words(sentence)
         if tuple(words) in runs:
             continue
-        best = max(now, key=lambda other: _share(words, other[2]), default=None)
+        best = max(candidates, key=lambda other: _share(words, other[2]), default=None)
         if best is None or _share(words, best[2]) < _KEPT_SENTENCE:
             continue
         conditions = [cut for cut in _cuts(words, best[2]) if _is_condition(words[cut[0] : cut[1]], everywhere)]
         valid = [cut for cut in conditions if not _carried(words, cut, beneath)]
         kept_text = (old, f"{new}\n{below}")
         told_here = any(start < told_end and told_start < end for told_start, told_end in told)
-        found += _dropped_sentence(sentence, best, conditions, valid, kept_text, told_here)
+        merged = best not in now
+        found += _dropped_sentence(sentence, best, conditions, valid, kept_text, told_here, merged)
     return found
 
 
@@ -473,12 +447,15 @@ def _dropped_sentence(
     valid: Sequence[tuple[int, int, int, int]],
     kept_text: tuple[str, str],
     told_here: bool,
+    merged: bool,
 ) -> list[Difference]:
     if told_here:
         return _told_sentence(sentence, best, valid, kept_text)
     if not conditions:
         pair = reworded(sentence, best[1], kept_text, _CONTEXT_WORDS)
-        return [_quote_pair(pair, best)] if pair else []
+        if pair:
+            return [_quote_pair(pair, best)]
+        return _merged_quote(sentence, best) if merged and _words(sentence) != list(best[2]) else []
     spans = list(_WORD.finditer(sentence))
     removed = [(spans[low].start(), spans[high - 1].end()) for low, high, _first, _last in conditions]
     reduced = _without_ranges(sentence, removed)
@@ -489,6 +466,11 @@ def _dropped_sentence(
     if pair:
         pair = reworded(sentence, best[1], kept_text, _CONTEXT_WORDS) or pair
     return [*drops, _quote_pair(pair, best)] if pair else drops
+
+
+def _merged_quote(sentence: str, best: tuple[Span, str, Sequence[str]]) -> list[Difference]:
+    was, now = around(sentence, best[1], _CONTEXT_WORDS)
+    return [Difference(f"{quoted(was, _LEAD_CHARS)} → {quoted(now, _LEAD_CHARS)}", ())]
 
 
 def _told_sentence(
@@ -509,6 +491,18 @@ def _quote_pair(pair: tuple[str, str, tuple[Span, ...]], best: tuple[Span, str, 
     offset = best[0][0]
     spans = tuple((offset + low, offset + high) for low, high in changed)
     return Difference(f"{quoted(said, _LEAD_CHARS)} → {quoted(now_said, _LEAD_CHARS)}", spans)
+
+
+def _merged_sentences(
+    now: Sequence[tuple[Span, str, Sequence[str]]], text: str
+) -> list[tuple[Span, str, Sequence[str]]]:
+    merged: list[tuple[Span, str, Sequence[str]]] = []
+    for at in range(len(now)):
+        for stop in range(at + 1, min(len(now), at + 4)):
+            low, high = now[at][0][0], now[stop][0][1]
+            sentence = text[low:high]
+            merged.append(((low, high), sentence, _words(sentence)))
+    return merged
 
 
 def _word_runs(now: Sequence[tuple[Span, str, Sequence[str]]]) -> set[tuple[str, ...]]:

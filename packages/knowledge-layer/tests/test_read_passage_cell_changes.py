@@ -669,3 +669,28 @@ def test_a_condition_kept_below_for_another_subject_is_still_dropped():
         'drops "nur bei mehr als 50 Personen" after "… Bereichen sind jederzeit ohne besondere Hilfsmittel"'
     ]
     assert _said(old, new, old) == []
+
+
+def test_list_items_and_references_split_dates_and_large_ordinals_stay_whole():
+    old = "3.1 Die tragenden Wände und Decken müssen mindestens die Klasse A2.\nb) Sie sind ebenfalls zulässig."
+    new = "3.1 Die tragenden Wände und Decken müssen mindestens die Klasse A2."
+    assert _said(old, new) == ['no longer says "b) Sie sind ebenfalls zulässig"']
+
+    old = "3.1 Die Türen sind in der 100. Spalte der Tabelle anzuwenden."
+    new = "3.1 Die Türen sind in der 200. Spalte der Tabelle anzuwenden."
+    [found] = differences(old, new)
+    assert "100. Spalte" in found.said and "200. Spalte" in found.said
+
+    old = (
+        "3.1 Möbel und Sanitäreinrichtungen sind nicht Regelungsgegenstand der OIB-Richtlinie 4. "
+        "Siehe dazu Anhang D, Abbildung 11 und Abbildung 12."
+    )
+    new = "3.1 Möbel und Sanitäreinrichtungen sind nicht Regelungsgegenstand der OIB-Richtlinie 4."
+    assert _said(old, new) == ['no longer says "Siehe dazu Anhang D, Abbildung 11 und Abbildung 12"']
+
+
+def test_a_changed_short_trailing_sentence_is_quoted():
+    old = "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen und nicht blockieren."
+    new = "3.1 Die Türen sind im Freien nach den Vorschriften zu öffnen. Und nicht versperren."
+    [found] = differences(old, new)
+    assert "blockieren" in found.said and "versperren" in found.said
