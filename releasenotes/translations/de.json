@@ -1668,6 +1668,10 @@
     "de": "Eine kurze Antwort, die ihre Rechtsgrundlage nennt – etwa welche Ausgabe einer OIB-Richtlinie in Wien verbindlich ist –, zitiert nun die gelesene Passage, statt das Gesetz ohne Quellenangabe zu nennen."
   },
   {
+    "en": "A short changed phrase in body text is no longer dropped from a quote as if it were lettering in a figure.",
+    "de": "Eine kurze geänderte Passage im Fließtext wird nicht mehr wie Schrift in einer Abbildung aus einem Zitat entfernt."
+  },
+  {
     "en": "A short outage now shows as a temporary problem with a request to try again. A task started during an outage no longer shows as failed while it is still running.",
     "de": "Eine kurze Störung wird jetzt als vorübergehendes Problem mit der Bitte angezeigt, es erneut zu versuchen. Eine Aufgabe, die während einer Störung gestartet wurde, wird während ihres Laufs nicht mehr als fehlgeschlagen angezeigt."
   },
@@ -2062,6 +2066,10 @@
   {
     "en": "An IFC model now opens in the same view as a plan, on the page and beside the chat, down to a narrow pane: the bar carries „Messen“, „Schnitt“ and „Anmerkung“, and resting on a component says what it is.",
     "de": "Ein IFC-Modell wird jetzt wie ein Plan in derselben Ansicht geöffnet – auf der Seite neben dem Chat, auch in einem schmalen Bereich: Die Leiste enthält „Messen“, „Schnitt“ und „Anmerkung“, und wenn Sie mit dem Mauszeiger auf einer Komponente verweilen, wird angezeigt, worum es sich handelt."
+  },
+  {
+    "en": "An OIB change list now also marks the changes inside its tables and in the lists without Punkte, such as the definitions and the cited standards, and the list of changes quotes each changed line whole.",
+    "de": "Eine OIB-Änderungsliste kennzeichnet Änderungen jetzt auch in Tabellen und Listen ohne Aufzählungspunkte, etwa bei Definitionen und zitierten Normen, und gibt jede geänderte Zeile vollständig wieder."
   },
   {
     "en": "An OIB document from an edition other than May 2023 now carries its correct edition in the title.",
