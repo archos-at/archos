@@ -12,6 +12,7 @@ from agent.common.change_marks import EARLIER_EDITION
 from agent.common.change_marks import ChangeMark
 from agent.common.change_marks import stored_against
 from agent.common.change_marks import stored_marks
+from agent.common.change_marks import unread_for_marks
 
 from .fetch import _fetch_all
 from .models import PassageTarget
@@ -83,7 +84,7 @@ def marked_clauses(chunks: Sequence[Any], document: str, title: str) -> MarkedCl
         within_new=tuple((head, sum(_under(clause, [head]) for clause in kinds)) for head in heads),
         changed=tuple(clause for clause in rest if CONTENT in kinds[clause]),
         editorial=tuple(clause for clause in rest if CONTENT not in kinds[clause]),
-        unread=len(chunks) - len(marked),
+        unread=sum(map(unread_for_marks, chunks)),
         read=len(chunks),
     )
 

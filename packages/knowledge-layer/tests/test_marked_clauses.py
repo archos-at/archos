@@ -66,6 +66,14 @@ class TestTheChangeListSaysWhatIsNew:
         assert found.unread == 1
         assert found.against == "Ausgabe April 2019"
 
+    def test_a_drawing_of_the_change_list_is_not_counted_as_not_read_for_marks(self):
+        drawing = clause_chunk(CHANGES, "", 1, "", 18, content="[DRAWING from page 18]\n\naxonometric view")
+        drawing.content_type = ContentType.DRAWING
+
+        found = marked_clauses([*_change_list(), drawing], "doc-2", "Änderungen zu OIB-Richtlinie 2")
+
+        assert found.unread == 1
+
     def test_a_change_list_read_before_marks_were_kept_says_nothing(self):
         plain = [clause_chunk(CHANGES, "3.13", 2, PV, 11)]
 
