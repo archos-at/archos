@@ -881,7 +881,8 @@ Text of another place: call-operation {"name":"passage-read","input":{"document"
 `common/passage_print.py` writes it. All passages of one document stand together, also
 when other documents rank between them; the number is the rank, and a passage keeps it. The
 document's line carries what is true of the whole file: its id, where its edition binds
-(`not marked where it binds` when no curated edition says), path, document type, version,
+(`interpretation in …` for a commentary edition, where the edition it explains binds;
+`not marked where it binds` when no curated edition says), path, document type, version,
 project. A change document (`oib_amendment`) says what it is instead: `a change list against
 Ausgabe April 2019, not law` (`change_documents.change_list_note`). A passage read for marks
 takes the edition from its `changes_against`, and the note under the document says what
@@ -1489,12 +1490,17 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    Every hit from an edition a Land makes binding also says which edition it is
    and where that edition binds on the context's day (`status_note`, `OIB-Richtlinie 2,
    Ausgabe Mai 2023: binding in Wien (this project's site) through WBTV since
-   2024-02-23; also binding in Kärnten, …`), for every client: the context's `editions` (`{editionId, designation, title, label,
-   bindings, corpusFiles}`; a binding is `{territory, workId, title, address,
-   since, sourceUrl}`, the law that makes the edition binding there, null where
-   the record holds nothing; `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
+   2024-02-23; also binding in Kärnten through K-BTV since 2024-12-31, …`), for every client: the context's `editions` (`{editionId, designation, title, label,
+   bindings, corpusFiles, interprets}`; a binding is `{territory, workId, title, address,
+   since, sourceUrl, deviations}`, the law that makes the edition binding there, null where
+   the record holds nothing, and the provisions of the same law that deviate from it that day (`deviates_from`
+   relations between the same law and edition); `editionsOn` in `context/resolve.ts`, read by `loadEditionBindings` in `chain/load.ts`) are computed from the
    `makes_binding` relations valid that day, read for the site's country, or
    for the office's entitled countries when no site is stated (`site_unknown`).
+   A commentary edition joins the list with `interprets`, the edition of the work it explains that was current
+   when it was written (`context/interpretations.ts`, the rule `commentaryOfBoundEdition` uses for one site), so
+   the 2019 Erläuterungen say `interpretation in Burgenland, Steiermark, Vorarlberg` and the 2023 ones name the
+   Länder of the 2023 edition.
    The MCP door's `knowledge-search` has no turn, so the BFF sends the same
    list as `knowledge_editions` and the agent host binds it for the call
    (`knowledge_context.door_editions`). `edition_notes.edition_note` writes the

@@ -222,3 +222,73 @@ def test_the_editions_are_read_from_the_wire():
             title="Escape",
         ),
     )
+
+
+DATED = (
+    EditionBindings(
+        edition_id=NEW,
+        label="Edition May 2023",
+        bindings=(
+            EditionBinding("North", "work:bto", "BTO", since="2024-01-01"),
+            EditionBinding("South", "work:sto", "STO", since="2023-07-01"),
+        ),
+        corpus_files=("code-4-2023.pdf",),
+    ),
+    EditionBindings(edition_id=OLD, label="Edition April 2019", bindings=(EditionBinding("West", "work:wto", "WTO"),)),
+    EditionBindings(edition_id="edition:notes-2023", label="Notes 2023", interprets=NEW),
+    EditionBindings(edition_id="edition:notes-2019", label="Notes 2019", interprets=OLD),
+)
+
+
+def test_every_land_carries_the_day_its_law_binds_from():
+    with door_editions(DATED):
+        assert edition_note(NEW, None, base=True) == (
+            "Edition May 2023: binding in North through BTO since 2024-01-01, South through STO since 2023-07-01"
+        )
+
+
+def test_a_commentary_is_the_interpretation_where_the_edition_it_explains_binds():
+    with door_editions(DATED):
+        assert edition_note("edition:notes-2023", None, base=True) == "Notes 2023: interpretation in North, South"
+        assert edition_note("edition:notes-2019", None, base=True) == "Notes 2019: interpretation in West"
+
+
+def test_a_commentary_on_an_edition_that_does_not_bind_at_the_site_says_so():
+    _site(_binding(), editions=DATED)
+
+    assert edition_note("edition:notes-2019", None, base=True) == (
+        "Notes 2019: interpretation in West; not the interpretation in North (this project's site)"
+    )
+
+
+def test_the_interpretation_at_the_site_names_the_other_lands_it_also_explains():
+    interpretation = _binding(
+        edition_id="edition:notes-2023", edition_label="Notes 2023", role="interpretation", route=None, role_since=None
+    )
+    _site(interpretation, editions=DATED)
+
+    assert edition_note("edition:notes-2023", None, base=True) == (
+        "Notes 2023: interpretation in North (this project's site); also interpretation in South"
+    )
+
+
+def test_deviations_and_the_interpreted_edition_are_read_from_the_wire():
+    context = parse_knowledge_context(
+        {
+            "gate": {"state": "site_unknown", "leaves": []},
+            "retrieval": {"countries": ["XA"]},
+            "editions": [
+                {
+                    "editionId": OLD,
+                    "label": "Edition April 2019",
+                    "bindings": [
+                        {"territory": "West", "workId": "work:wto", "title": "WTO", "deviations": ["§ 11 Abs. 2 WTO"]}
+                    ],
+                },
+                {"editionId": "edition:notes-2019", "label": "Notes 2019", "interprets": OLD},
+            ],
+        }
+    )
+
+    assert context.editions[0].bindings[0].deviations == ("§ 11 Abs. 2 WTO",)
+    assert context.editions[1].interprets == OLD

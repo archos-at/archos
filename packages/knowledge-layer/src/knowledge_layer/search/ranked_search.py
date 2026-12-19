@@ -485,10 +485,12 @@ class RankedSearch:
         return merged.model_copy(update={"chunks": list(overview.chunks)}), overview
 
     def _notice(self, merged, branch) -> str:
+        from agent.common.binding_table import binding_lead
         from knowledge_layer.search.requery import requery_notice
 
         notice = (
-            revisions.hidden_revisions_notice(self.hidden_revisions)
+            binding_lead(self.query)
+            + revisions.hidden_revisions_notice(self.hidden_revisions)
             + revisions.named_older_revision_notice(self.args.file_name, self.superseded)
             + requery_notice(self.requery_queries)
             + noise_notice(self.dropped_as_noise)

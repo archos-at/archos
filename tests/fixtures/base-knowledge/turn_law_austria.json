@@ -1015,9 +1015,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -1118,9 +1118,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -1221,9 +1224,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -1324,9 +1330,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -1816,7 +1822,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -2851,9 +2860,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -2954,9 +2963,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -3057,9 +3069,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -3160,9 +3175,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -3652,7 +3667,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -4687,9 +4705,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -4790,9 +4808,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -4893,9 +4914,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -4996,9 +5020,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -5488,7 +5512,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -6523,9 +6550,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -6626,9 +6653,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -6729,9 +6759,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -6832,9 +6865,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -7324,7 +7357,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -8359,9 +8395,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -8462,9 +8498,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -8565,9 +8604,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -8668,9 +8710,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -9160,7 +9202,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -10195,9 +10240,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -10298,9 +10343,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -10401,9 +10449,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -10504,9 +10555,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -10996,7 +11047,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -12031,9 +12085,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -12134,9 +12188,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -12237,9 +12294,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -12340,9 +12400,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -12832,7 +12892,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -12999,7 +13062,7 @@
             "workId": "work:vbg-btv",
             "designation": "Vbg. BTV",
             "editionLabel": null,
-            "provision": "Vbg. BTV idF LGBl. 67/2021"
+            "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021"
           },
           "roleSince": "2022-01-01",
           "date": "2026-11-10",
@@ -13037,7 +13100,7 @@
             "workId": "work:vbg-btv",
             "designation": "Vbg. BTV",
             "editionLabel": null,
-            "provision": "Vbg. BTV idF LGBl. 67/2021"
+            "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021"
           },
           "roleSince": "2022-01-01",
           "date": "2026-11-10",
@@ -13075,7 +13138,7 @@
             "workId": "work:vbg-btv",
             "designation": "Vbg. BTV",
             "editionLabel": null,
-            "provision": "Vbg. BTV idF LGBl. 67/2021"
+            "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021"
           },
           "roleSince": "2022-01-01",
           "date": "2026-11-10",
@@ -13113,7 +13176,7 @@
             "workId": "work:vbg-btv",
             "designation": "Vbg. BTV",
             "editionLabel": null,
-            "provision": "Vbg. BTV idF LGBl. 67/2021"
+            "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021"
           },
           "roleSince": "2022-01-01",
           "date": "2026-11-10",
@@ -13726,7 +13789,7 @@
           "scopeTerms": []
         }
       ],
-      "text": "Building law at this site, Vorarlberg (AT-8, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Vbg. BauG „Baugesetz (Vorarlberg)“, the consolidated text in force at its source: law of AT-8, in force\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Vbg. BTV „Bautechnikverordnung (Vorarlberg)“, the consolidated text in force at its source: ordinance of AT-8, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n3 other editions are not in force here and are information only.",
+      "text": "Building law at this site, Vorarlberg (AT-8, AT, EU), on 2026-11-10, from the platform's reviewed records. What binds outranks what explains: law in force (Gesetz, Verordnung) > a model code, standard or guideline only where a law makes it binding, and only in the edition the route names > guidance, interpretation and information, which add no requirement. Information from an authority shows its practice, not a norm.\nBinding here. Whenever the answer names one of these, it states the day its line gives, in the line's terms (after a route, \"since\" is the day the edition binds from; \"this edition since\" is the day that text took effect, not when the law began to bind), and the route's instrument where the line names one, even if not asked; the day is the records' own, never a web page's, and where a line names no day, say the records name none:\n- Vbg. BauG „Baugesetz (Vorarlberg)“, the consolidated text in force at its source: law of AT-8, in force\n- Verordnung (EU) Nr. 305/2011 „Bauproduktenverordnung“, edition Verordnung (EU) Nr. 305/2011: law of EU, in force, this edition since 2013-07-01; never checked against its source by the platform\n- Vbg. BTV „Bautechnikverordnung (Vorarlberg)“, the consolidated text in force at its source: ordinance of AT-8, in force\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021“\n  - pkt_2.2.1 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_2 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_3.1.1 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_3 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_3.4.7 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_4 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_3.5.3 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_5 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_3.5.8 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_6 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_3.12.1 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_7 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_7.7.6 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_8 applies instead (§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021)\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021“\n  - pkt_5.4.3 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_9 applies instead (§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021)\n  - pkt_5.5.1 does not apply here; Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ par_11__abs_10 applies instead (§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021)\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe April 2019: declared binding by Vbg. BTV „Bautechnikverordnung (Vorarlberg)“ (Vbg. BTV idF LGBl. 67/2021) since 2022-01-01; never checked against its source by the platform; route address „Vbg. BTV idF LGBl. 67/2021“\nGuidance only (no route makes this edition binding here; cite it as guidance and name the edition that binds):\n- OIB-Richtlinie 2 „Brandschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.1 „Brandschutz bei Betriebsbauten“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.2 „Brandschutz bei Garagen, überdachten Stellplätzen und Parkdecks“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 2.3 „Brandschutz bei Gebäuden mit einem Fluchtniveau von mehr als 22 m“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 6 „Energieeinsparung und Wärmeschutz“, edition Ausgabe September 2025: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 3 „Hygiene, Gesundheit und Umweltschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 1 „Mechanische Festigkeit und Standsicherheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 4 „Nutzungssicherheit und Barrierefreiheit“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\n- OIB-Richtlinie 5 „Schallschutz“, edition Ausgabe Mai 2023: guidance only; the edition that binds here is edition Ausgabe April 2019\nLegal commentaries are not available; say so when asked for one.\n3 other editions are not in force here and are information only.",
       "retrieval": {
         "countries": [
           "AT",
@@ -13867,9 +13930,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -13970,9 +14033,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -14073,9 +14139,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -14176,9 +14245,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -14668,7 +14737,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",
@@ -15703,9 +15775,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -15806,9 +15878,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -15909,9 +15984,12 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+              "deviations": [
+                "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021"
+              ]
             }
           ],
           "corpusFiles": [
@@ -16012,9 +16090,9 @@
               "workId": "work:vbg-btv",
               "designation": "Vbg. BTV",
               "title": "Bautechnikverordnung (Vorarlberg)",
-              "address": "Vbg. BTV idF LGBl. 67/2021",
+              "address": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
               "since": "2022-01-01",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml"
             }
           ],
           "corpusFiles": [
@@ -16504,7 +16582,10 @@
               "title": "Technische Bauvorschriften (Tirol)",
               "address": "§ 43 TBV 2026, LGBl. 59/2026",
               "since": "2026-07-16",
-              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten"
+              "sourceUrl": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
+              "deviations": [
+                "§ 43 TBV 2026, LGBl. 59/2026"
+              ]
             },
             {
               "territory": "Wien",

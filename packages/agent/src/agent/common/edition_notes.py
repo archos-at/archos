@@ -35,7 +35,8 @@ def edition_note(edition_id: str | None, file_name: str | None, *, base: bool) -
         return _site_note(use, edition, context)
     if edition is None or not gate_policy(context.gate).settled:
         return _bindings_note(edition)
-    return f"{_bindings_note(edition)}; not the edition that binds {site_phrase(context)}"
+    which = "interpretation" if _interpreted(edition) is not None else "edition that binds"
+    return f"{_bindings_note(edition)}; not the {which} {site_phrase(context)}"
 
 
 def _is_hit(item: EditionUse | EditionBindings, edition_id: str | None, corpus_name: str) -> bool:
@@ -47,12 +48,28 @@ def _is_hit(item: EditionUse | EditionBindings, edition_id: str | None, corpus_n
 def _bindings_note(edition: EditionBindings | None) -> str | None:
     if edition is None:
         return None
+    interpreted = _interpreted(edition)
+    if interpreted is not None:
+        return f"{edition.label}: interpretation in {', '.join(interpreted.binding_in) or 'no Land'}"
     return f"{edition.label}: binding in {_through(edition, edition.binding_in) or 'no Land'}"
 
 
+def _interpreted(edition: EditionBindings | None) -> EditionBindings | None:
+    if edition is None or edition.bindings or not edition.interprets:
+        return None
+    return next((item for item in editions_in_reach() if item.edition_id == edition.interprets), None)
+
+
 def _through(edition: EditionBindings, territories: Sequence[str]) -> str:
-    named = (f"{territory} through {' and '.join(edition.laws_in(territory))}" for territory in territories)
-    return ", ".join(named)
+    return ", ".join(f"{territory} through {_laws_since(edition, territory)}" for territory in territories)
+
+
+def _laws_since(edition: EditionBindings, territory: str) -> str:
+    laws: dict[str, str | None] = {}
+    for binding in edition.bindings:
+        if binding.territory == territory:
+            laws.setdefault(binding.law, binding.since)
+    return " and ".join(f"{law} since {since}" if since else law for law, since in laws.items())
 
 
 def _site_note(use: EditionUse, edition: EditionBindings | None, context: KnowledgeContext) -> str:
@@ -61,10 +78,17 @@ def _site_note(use: EditionUse, edition: EditionBindings | None, context: Knowle
     through = f" through {use.route.designation}" if use.route is not None and use.route.designation else ""
     since = f" since {use.role_since}" if use.role_since else ""
     uncurated = ", from a source not yet reviewed" if use.qualifier == "uncurated" else ""
+    return f"{label}: {role} {site_phrase(context)}{through}{since}{uncurated}{_elsewhere(use, edition, context)}"
+
+
+def _elsewhere(use: EditionUse, edition: EditionBindings | None, context: KnowledgeContext) -> str:
+    interpreted = _interpreted(edition)
+    if interpreted is not None:
+        places = [name for name in interpreted.binding_in if name not in context.site_places]
+        return f"; also interpretation in {', '.join(places)}" if places and use.role == "interpretation" else ""
     elsewhere = [name for name in (edition.binding_in if edition else ()) if name not in context.site_places]
     also = "also " if use.role == "binding" else ""
-    others = f"; {also}binding in {_through(edition, elsewhere)}" if edition is not None and elsewhere else ""
-    return f"{label}: {role} {site_phrase(context)}{through}{since}{uncurated}{others}"
+    return f"; {also}binding in {_through(edition, elsewhere)}" if edition is not None and elsewhere else ""
 
 
 def no_edition_marked() -> bool:

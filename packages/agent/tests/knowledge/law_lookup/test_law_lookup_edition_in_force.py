@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from agent_testing import law_lookup_portal as xa
 from agent_testing.law_lookup_portal import CODE_URL
@@ -10,6 +12,8 @@ from agent.common.edition_bindings import EditionBindings
 from agent.common.grounding_block import capturing_grounding_blocks
 from agent.common.grounding_block import get_grounding_block
 from agent.common.knowledge_context import door_editions
+from agent.common.knowledge_context import get_turn_knowledge_context
+from agent.common.knowledge_context import set_turn_knowledge_context
 
 pytestmark = pytest.mark.asyncio
 
@@ -40,10 +44,12 @@ _EDITIONS = (
 )
 
 
-async def _ask(question: str, **args):
+async def _ask(question: str, *, site: str = "", editions=_EDITIONS, **args):
     portal = xa.Portal.with_codes()
     async with xa.session(portal) as lookup:
-        with door_editions(_EDITIONS):
+        if site:
+            set_turn_knowledge_context(replace(get_turn_knowledge_context(), chains={site: ("XA", site)}))
+        with door_editions(editions):
             return await lookup.call(question=question, **args), portal
 
 
@@ -117,9 +123,45 @@ async def test_a_field_the_records_do_not_hold_is_left_out():
 async def test_without_a_territory_every_binding_is_named_and_every_law_is_a_source():
     output, sources = await _ask_with_sources("Which edition of Code 4 is in force?")
 
-    assert "- Code 4, Edition April 2019: Northmark, binding by Northmark Act" in output
-    assert "- Code 4, Edition May 2023: Southmark, binding since 2020-09-01 by § 1 Abs. 1 BTO 2020" in output
+    assert "No Land was named, so every Land is listed. No search was made.\nCode 4:\n" in output
+    assert "- Northmark: Edition April 2019, binding by Northmark Act\n" in output
+    assert "- Southmark: Edition May 2023, binding since 2020-09-01 by § 1 Abs. 1 BTO 2020, Gazette 73/2020\n" in output
     assert [source["title"] for source in sources] == ["Northmark Act", _ORDINANCE]
+
+
+async def test_a_place_the_turn_assumes_does_not_narrow_the_answer_to_one_land():
+    output, portal = await _ask("Which edition of Code 4 binds in every Land?", site="XA-S")
+
+    assert (
+        "No Land was named, so every Land is listed; the place this turn assumes is Southmark. No search was made."
+    ) in output
+    assert "- Northmark: Edition April 2019" in output
+    assert "- Southmark: Edition May 2023" in output
+    assert portal.searches == []
+
+
+_DEVIATING = (
+    EditionBindings(
+        "edition:code-4-2019",
+        "Edition April 2019",
+        (_bound("Northmark", title="Northmark Act", address="§ 11 Abs. 1 NA", deviations=("§ 11 Abs. 2 bis 8 NA",)),),
+        designation="Code 4",
+    ),
+)
+
+
+async def test_a_land_that_deviates_says_by_which_provision_and_how_to_read_it():
+    output, _ = await _ask("Which edition of Code 4 binds in Northmark?", editions=_DEVIATING, jurisdiction="Northmark")
+
+    assert (
+        "In Northmark the edition in force is Code 4, Edition April 2019, binding by § 11 Abs. 1 NA (Northmark Act); "
+        "§ 11 Abs. 2 bis 8 NA deviates from it. No search was made."
+    ) in output
+    assert (
+        "The deviations' wording: call-operation "
+        '{"name":"law-lookup","input":{"question":"§ 11 Abs. 2 bis 8 NA","instrument":"§ 11 Abs. 2 bis 8 NA",'
+        '"jurisdiction":"Northmark"}}'
+    ) in output
 
 
 @pytest.mark.parametrize(

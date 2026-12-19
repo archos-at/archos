@@ -1,0 +1,20 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Asked which edition of an OIB-Richtlinie binds, ARCHOS now answers with one
+    line per Bundesland: the edition, the ordinance and the day since. It no
+    longer narrows the answer to the office's own Land when you ask about all
+    of them, and a knowledge search for the same question opens with that table
+    instead of unrelated passages.
+  - >
+    A document's status line names the day from which its edition binds in
+    every Land, not only in the project's. The Erläuterungen of an edition say
+    where they are the interpretation: the 2019 ones in Burgenland, Steiermark
+    and Vorarlberg, the 2023 ones where the 2023 edition binds.
+  - >
+    Vorarlberg's adoption of the 2019 OIB-Richtlinien names its provision,
+    § 11 Abs. 1 BTV, and the paragraphs that deviate from OIB-Richtlinie 2 and
+    2.2 (Abs. 2 to 10), each read from RIS. The deviations show beside the
+    edition, with the call that reads their wording.

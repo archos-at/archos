@@ -45,3 +45,33 @@ def test_a_base_edition_nobody_replaced_is_never_hidden() -> None:
     assert not revisions.Replaced().hides(chunk)
     assert revisions.without_replaced([chunk], revisions.Replaced()) == [chunk]
     assert revisions.hidden_revisions_notice({}) == ""
+
+
+def test_a_question_about_which_edition_binds_is_led_by_the_binding_data() -> None:
+    from knowledge_layer.search.ranked_search import RankedSearch
+
+    from agent.common.edition_bindings import EditionBinding
+    from agent.common.edition_bindings import EditionBindings
+    from agent.common.knowledge_context import door_editions
+
+    editions = (
+        EditionBindings(
+            "edition:code-4-2023",
+            "Edition May 2023",
+            (EditionBinding("Southmark", "work:bto", "BTO", since="2024-02-23"),),
+            designation="Code 4",
+        ),
+    )
+    search = SimpleNamespace(
+        query="Which edition of Code 4 binds?",
+        hidden_revisions={},
+        args=SimpleNamespace(file_name=None),
+        superseded=(),
+        requery_queries=(),
+        dropped_as_noise=0,
+    )
+    with door_editions(editions):
+        notice = RankedSearch._notice(search, SimpleNamespace(chunks=[]), SimpleNamespace(overview=None, failed=False))
+
+    assert notice.startswith("Which edition of Code 4 binds, by Land. ")
+    assert "\n- Southmark: Edition May 2023, binding since 2024-02-23 by BTO\n\n" in notice
