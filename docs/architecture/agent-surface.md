@@ -1889,10 +1889,12 @@ With no Land in the question it lists every Land, one line each with its edition
 any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
 not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
 whole name, its short form ("Ktn.", "Wr.") or its adjective before a law ("Kärntner BTV", "Wiener Bauordnung"); one in a
-comparison ("anders als in Wien", with the Länder joined to it by "und"), a name inside another word or name ("Wiener
-Neustadt", "Südtirol", "Kärntner Straße") or right before a company form ("Burgenland Bau GmbH", nothing between)
-leaves the site's Land; "3. OG" and "KG Villach" are a storey and a cadastral district, no company form. The names and aliases are the
-source's `lookup.territory`, the other words `configs/places/place-words.json`, read the same way as the search
+comparison ("anders als in Wien", with articles such as "anders als die Wiener Bauordnung", the Länder joined to it by
+a list word in the same sentence), a name inside another word or name ("Wiener Neustadt", "Südtirol", "Kärntner Straße")
+or right before a company form ("Burgenland Bau GmbH", "Tirol AG", nothing between but punctuation such as "&", a dash or
+parentheses) leaves the site's Land; "3. OG" and "KG Villach" are a storey and a cadastral district, no company form. The
+names and aliases are the source's `lookup.territory`, the short forms, adjectives, articles and other words
+`configs/places/place-words.json`, read the same way as the search
 (`law_lookup/territory_mentions.py`, the cases in `tests/fixtures/base-knowledge/territory_mentions.json`). One the
 binding data holds no
 record for on that day says so for that Land; the `jurisdiction` argument counts only when the question names no Land
@@ -1903,18 +1905,20 @@ when a `deviates_from` record holds one, and each deviating provision that is a 
 before its passages (`common/binding_table.py`, `binding_lead`), so neither door answers it from whatever text ranks first.
 With `as_of` the same answer is read for that day. Without it, a question about a procedure (filed, eingereicht,
 anhängig, Bauansuchen, Antrag) that names its day ("im Nov. 2024", "15. Jän. 2025", "3.3.2025", "15.01.25", "Mitte
-2024", "Herbst 2024", "Mai 23", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
+2024", "Herbst 2024", "Herbst 24", "Mai 23", "3/2026", "aus 2024", an ISO day) is read for that day, and the answer quotes the words it read the day from as written
 (`law_lookup/procedure_day.py`). The day is the one nearest a procedure word in the same clause ("Bauansuchen vom …",
-"am … eingereicht", "seit … anhängig", "anhängig seit …"); a date nearer another event ("Bescheid vom …", "Kundmachung am
-…") is that event's; "vor dem X" is the day before X; "bis X" is X, said to be the latest day it can be; any other day
-after "seit" or "ab" is when a law took effect; a year or a month number alone ("2024", "3/2026") counts only after
-"aus", "vom", "im" and the like, so a law's year ("K-BTV 2024") and a gazette number ("LGBl. Nr. 3/2026") are no date; a two-digit year
-is the latest that has come; a date after "Ausgabe", "Fassung vom", a guideline ("OIB-RL 2 (April 2019)", "Richtlinie
-vom April 2019") or listed after one ("Ausgabe April 2019 oder Mai 2023") is an edition. A month, a season (Herbst:
-September to November, Winter: December to February), a year or "Mitte 2024" is a period, read on its first day; the
-answer leads with the period, and with a change of edition within it names both editions, the edition up to the
-change and the rule for pending procedures (`law_lookup/procedure_lines.py`). Every date not read as the day is named
-with why, impossible dates and dates without a year ("vom 1. März", "im Mai") included, and without a day the answer says it is today's. With `as_of`, a procedure day, a pending procedure or a transitional
+"am … eingereicht", "seit … anhängig", "anhängig seit …", "seit … anhängig"); a date nearer another event ("Bescheid vom
+…", "Kundmachung am …") is that event's; "vor dem X" is the day before X; "bis X" is X, said to be the latest day it can
+be; any other day after "seit" or "ab" is when a law took effect, unless the same clause names the procedure; a year or
+a month number alone ("2024", "3/2026") counts only after "aus", "vom", "im" and the like, so a law's year ("K-BTV 2024")
+and a gazette number ("LGBl. Nr. 3/2026") are no date; a two-digit year is the latest that has come; a date after
+"Ausgabe", "Fassung vom", a guideline ("OIB-RL 2 (April 2019)", "Richtlinie vom April 2019") or listed after one
+("Ausgabe April 2019 oder Mai 2023") is an edition. A month, a season (Herbst: September to November, Winter: December
+to February), a year or "Mitte 2024" is a period, read on its first day, and a season or period takes a two-digit year
+too; the answer leads with the period, and with a change of edition within it names both editions, the edition up to
+the change and the rule for pending procedures (`law_lookup/procedure_lines.py`). Every date not read as the day is
+named with why, impossible dates ("13/2026") and dates without a year ("vom 1. März", "im Mai", "15.05", "1.3.",
+"im Nov.") and a shift of a year alone ("vor 2025") included, and without a day the answer says it is today's. With `as_of`, a procedure day, a pending procedure or a transitional
 rule asked, or a question about what bound before it lists the
 Land's editions by period, first and last day each, then one line per change of edition on procedures pending at it
 (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started the new edition

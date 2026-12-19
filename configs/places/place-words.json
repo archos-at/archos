@@ -12,6 +12,9 @@
     "vorarlberger": "Vorarlberg",
     "burgenländisch": "Burgenland"
   },
+  "short_forms": {
+    "wr": "Wien"
+  },
   "adjective_endings": [
     "",
     "e",
@@ -56,13 +59,14 @@
     "und",
     "oder",
     "sowie",
-    "bzw",
-    "in",
-    "im",
-    "für",
+    "bzw"
+  ],
+  "article_words": [
     "der",
     "die",
-    "das"
+    "das",
+    "dem",
+    "den"
   ],
   "placing_words": [
     "in",

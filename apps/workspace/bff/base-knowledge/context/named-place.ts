@@ -15,6 +15,7 @@ const sourceTerritorySchema = z.object({ lookup: z.object({ territory: territory
 const WORD = /[\p{L}\p{N}]+/gu
 const SHORT_NOUN = 5
 const COMPANY_REACH = 3
+const SENTENCE_BREAK = /[.!?;:\n\r]/
 
 interface Mention {
   choice: string
@@ -31,6 +32,7 @@ interface Read {
   folded: string
   words: string[]
   spans: [number, number][]
+  raw: string[]
 }
 
 interface Place {
@@ -55,7 +57,8 @@ function wordsOf(text: string): string[] {
 function readOf(text: string): Read {
   const lowered = folded(text)
   const hits = [...lowered.matchAll(WORD)]
-  return { folded: lowered, words: hits.map((hit) => hit[0]), spans: hits.map((hit) => [hit.index, hit.index + hit[0].length]) }
+  const raw = [...text.matchAll(WORD)].map((hit) => hit[0])
+  return { folded: lowered, words: hits.map((hit) => hit[0]), spans: hits.map((hit) => [hit.index, hit.index + hit[0].length]), raw }
 }
 
 function byLength(a: readonly string[], b: readonly string[]): number {
@@ -79,10 +82,19 @@ function adjectiveForms(): Map<string, string> {
   return new Map(stems.flatMap(([stem, choice]) => PLACE_WORDS.adjective_endings.map((ending) => [folded(stem + ending), choice] as const)))
 }
 
-function namesOf(territory: Territory, forms: ReadonlyMap<string, string>): { words: string[]; choice: string }[] {
+function namesOf(territory: Territory, forms: ReadonlyMap<string, string>): { words: string[]; choice: string; short: boolean }[] {
   const aliases = Object.entries(territory.aliases).filter(([alias]) => !forms.has(folded(alias)))
-  const named = [...territory.choices.map((choice) => [choice, choice] as const), ...aliases].map(([name, choice]) => ({ words: wordsOf(name), choice }))
-  return named.filter((item) => item.words.length > 0).sort((a, b) => byLength(a.words, b.words))
+  const choices = new Set(territory.choices)
+  const shorts = Object.entries(PLACE_WORDS.short_forms).filter(([, choice]) => choices.has(choice))
+  const named = [
+    ...territory.choices.map((choice) => [choice, choice, false] as const),
+    ...aliases.map(([name, choice]) => [name, choice, false] as const),
+    ...shorts.map(([name, choice]) => [name, choice, true] as const),
+  ]
+  return named
+    .map(([name, choice, short]) => ({ words: wordsOf(name), choice, short }))
+    .filter((item) => item.words.length > 0)
+    .sort((a, b) => byLength(a.words, b.words))
 }
 
 function beforeNoun(words: readonly string[], index: number, forms: ReadonlyMap<string, string>): boolean {
@@ -94,10 +106,31 @@ function beforeNoun(words: readonly string[], index: number, forms: ReadonlyMap<
   return nouns.some((noun) => word === noun || (noun.length > SHORT_NOUN && word.startsWith(noun)))
 }
 
+function knownWords(): Set<string> {
+  const groups: readonly (readonly string[])[] = [
+    PLACE_WORDS.adjective_nouns,
+    PLACE_WORDS.adjective_joiners,
+    PLACE_WORDS.article_words,
+    PLACE_WORDS.list_words,
+    PLACE_WORDS.placing_words,
+    PLACE_WORDS.comparing_words,
+  ]
+  return new Set(groups.flatMap((group) => group.flatMap((item) => wordsOf(item))).map(folded))
+}
+
+function shortBeforeName(read: Read, end: number, known: ReadonlySet<string>): boolean {
+  if (end >= read.words.length || end >= read.raw.length) return false
+  const gap = read.folded.slice(read.spans[end - 1]![1], read.spans[end]![0])
+  if (!gap.includes('.')) return false
+  const raw = read.raw[end] ?? ''
+  if (!/^\p{Lu}/u.test(raw)) return false
+  return !known.has(read.words[end]!)
+}
+
 function plainGap(read: Read, end: number, at: number): boolean {
-  const plain = new Set<string>([...PLACE_WORDS.list_words, ...PLACE_WORDS.placing_words].map(folded))
+  const plain = new Set<string>([...PLACE_WORDS.list_words, ...PLACE_WORDS.placing_words, ...PLACE_WORDS.article_words].map(folded))
   if (read.words.slice(end, at).some((word) => /\d/.test(word) || plain.has(word))) return false
-  return [...Array(at - end + 1).keys()].every((offset) => !read.folded.slice(read.spans[end + offset - 1]![1], read.spans[end + offset]![0]).replace(/[ -]/g, ''))
+  return [...Array(at - end + 1).keys()].every((offset) => !read.folded.slice(read.spans[end + offset - 1]![1], read.spans[end + offset]![0]).replace(/[\s\-–—&()]/g, ''))
 }
 
 function firm(read: Read, end: number): boolean {
@@ -111,11 +144,12 @@ function firm(read: Read, end: number): boolean {
 function found(read: Read, territory: Territory): Mention[] {
   const forms = adjectiveForms()
   const names = namesOf(territory, forms)
+  const known = knownWords()
   const mentions: Mention[] = []
   let index = 0
   while (index < read.words.length) {
     const name = names.find((item) => startsAt(read.words, index, item.words))
-    if (name) {
+    if (name && !(name.short && shortBeforeName(read, index + name.words.length, known))) {
       const end = index + name.words.length
       if (!firm(read, end)) mentions.push({ choice: name.choice, index, end, adjective: false })
       index = end
@@ -128,17 +162,46 @@ function found(read: Read, territory: Territory): Mention[] {
   return mentions
 }
 
+function afterModifiers(read: Read, index: number): number {
+  const articles = new Set<string>(PLACE_WORDS.article_words.map(folded))
+  const placing = phrases(PLACE_WORDS.placing_words)
+  let at = index
+  let changed = true
+  while (at > 0 && changed) {
+    changed = false
+    while (at > 0 && articles.has(read.words[at - 1]!)) {
+      at -= 1
+      changed = true
+    }
+    const phrase = endsBefore(read.words, at, placing)
+    if (phrase) {
+      at -= phrase.length
+      changed = true
+    }
+  }
+  return at
+}
+
 function comparedHere(read: Read, index: number): boolean {
-  const placing = endsBefore(read.words, index, phrases(PLACE_WORDS.placing_words))
-  return endsBefore(read.words, index - (placing?.length ?? 0), phrases(PLACE_WORDS.comparing_words)) !== undefined
+  return endsBefore(read.words, afterModifiers(read, index), phrases(PLACE_WORDS.comparing_words)) !== undefined
+}
+
+function joined(read: Read, previous: Mention, mention: Mention): boolean {
+  const gap = read.folded.slice(read.spans[previous.end - 1]![1], read.spans[mention.index]![0])
+  if (SENTENCE_BREAK.test(gap)) return false
+  const between = read.words.slice(previous.end, mention.index)
+  if (between.length === 0) return true
+  const joining = new Set<string>(PLACE_WORDS.list_words.map(folded))
+  const allowed = new Set<string>(PLACE_WORDS.article_words.map(folded))
+  for (const phrase of PLACE_WORDS.placing_words) for (const word of wordsOf(phrase)) allowed.add(folded(word))
+  return between.every((word) => joining.has(word) || allowed.has(word)) && between.some((word) => joining.has(word))
 }
 
 function groupsOf(read: Read, names: readonly Mention[]): Mention[][] {
-  const joining = new Set<string>(PLACE_WORDS.list_words.map(folded))
   const groups: Mention[][] = []
   for (const mention of names) {
     const last = groups.at(-1)
-    if (last && read.words.slice(last.at(-1)!.end, mention.index).every((word) => joining.has(word))) last.push(mention)
+    if (last && joined(read, last.at(-1)!, mention)) last.push(mention)
     else groups.push([mention])
   }
   return groups

@@ -316,6 +316,24 @@ async def test_a_pending_procedure_without_a_day_lists_every_change_and_its_rule
 
     assert "The procedure's day" not in output
     assert "Procedures pending at each change:" in output
+    assert "No date in the question is the procedure's day, so the editions below are today's." in output
+
+
+async def test_a_two_digit_season_is_read_and_an_impossible_date_says_why_with_no_day_saying_today_s():
+    season, _ = await _ask(
+        "An application filed in Herbst 24 in Southmark: which edition of Code 4?",
+        editions=_DATED,
+        jurisdiction="Southmark",
+    )
+    bad, _ = await _ask(
+        "An application filed on 13/2026 in Southmark: which edition of Code 4?",
+        editions=_DATED,
+        jurisdiction="Southmark",
+    )
+
+    assert "read from the question (Herbst 24), is a period, 2024-09-01 to 2024-11-30" in season
+    assert 'Not read as the procedure\'s day: "13/2026" (not a valid date).' in bad
+    assert "No date in the question is the procedure's day, so the editions below are today's." in bad
 
 
 async def test_an_edition_named_by_its_month_is_no_procedure_day():

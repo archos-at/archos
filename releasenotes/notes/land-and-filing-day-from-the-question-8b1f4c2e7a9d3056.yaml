@@ -4,15 +4,17 @@
 fixes:
   - >
     A knowledge search that names one Bundesland, such as "Fluchtweglänge
-    Kärnten" or "Steiermark: …", now searches the editions binding there and marks other editions as not binding there. A
-    town such as Wiener Neustadt, a Land only compared or two Länder keep the
-    project's place.
+    Kärnten", "Wr." or "Steiermark: …", now searches the editions binding there
+    and marks other editions as not binding there. A town such as Wiener
+    Neustadt, a Land only compared or in a company name, or two Länder keep
+    the project's place.
   - >
     Asked about a pending application, or one filed on a day you name, such as
-    "Bauansuchen anhängig seit 1.3.2026" or "im Herbst 2024", ARCHOS answers
+    "Bauansuchen anhängig seit 1.3.2026" or "im Herbst 24", ARCHOS answers
     with the edition in force then, the change after it and what happens to
-    pending procedures. A period that holds a change of edition gets both
-    editions, and a date it did not take as the filing day is named with why.
+    pending procedures. A period across a change gets both editions, and a
+    date it did not take as the filing day is named with why and leaves
+    today's editions when no day is left.
   - >
     Asked whether an OIB-Richtlinie binds in a Land with deviations, ARCHOS
     reads the ordinance's own provisos for the day asked where its data

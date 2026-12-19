@@ -7,6 +7,7 @@ import pytest
 from agent.knowledge.law_lookup.procedure_day import AN_EDITION
 from agent.knowledge.law_lookup.procedure_day import ANOTHER_DAY
 from agent.knowledge.law_lookup.procedure_day import LATEST
+from agent.knowledge.law_lookup.procedure_day import NO_DAY
 from agent.knowledge.law_lookup.procedure_day import NO_YEAR
 from agent.knowledge.law_lookup.procedure_day import NOT_A_DAY
 from agent.knowledge.law_lookup.procedure_day import TOOK_EFFECT
@@ -60,6 +61,55 @@ _NOW = date(2026, 12, 19)
         ("Bauansuchen vom 3/2026, welche Ausgabe?", ProcedureDay("2026-03-01", "3/2026", "2026-03-31")),
         ("Bauansuchen nach K-BTV 2024, eingereicht im Mai 2025", ProcedureDay("2025-05-01", "Mai 2025", "2025-05-31")),
         ("Bauansuchen eingereicht bis 31.12.2024", ProcedureDay("2024-12-31", f"bis 31.12.2024, {LATEST}")),
+        ("Seit dem 1.3.2026 ist das Bauansuchen anhängig.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Seit 1.3.2026 ist ein Bauansuchen anhängig.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Ab dem 1.3.2026 ist das Bauansuchen anhängig.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Ein Bauansuchen liegt seit 1.3.2026 vor.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Bauansuchen eingereicht am 1. Mai 2025. Bescheid vom 1.12.2025.",
+            ProcedureDay("2025-05-01", "1. Mai 2025"),
+        ),
+        (
+            "Bauansuchen am 1. Mai 2025. Bescheid vom 1.12.2025.",
+            ProcedureDay("2025-05-01", "1. Mai 2025"),
+        ),
+        ("Antrag auf Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Antrag auf Erteilung einer Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Bauansuchen um Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        ("Ansuchen um Baubewilligung vom 1.3.2026.", ProcedureDay("2026-03-01", "1.3.2026")),
+        (
+            "Bauansuchen zur Erlangung der Baubewilligung vom 1.3.2026.",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Gilt die OIB-RL 2 für Antrag auf Baubewilligung vom 1.3.2026?",
+            ProcedureDay("2026-03-01", "1.3.2026"),
+        ),
+        (
+            "Bauansuchen im Herbst 24 eingereicht.",
+            ProcedureDay("2024-09-01", "Herbst 24", "2024-11-30"),
+        ),
+        (
+            "Bauansuchen im Frühling 25 eingereicht.",
+            ProcedureDay("2025-03-01", "Frühling 25", "2025-05-31"),
+        ),
+        (
+            "Bauansuchen im Winter 25 eingereicht.",
+            ProcedureDay("2025-12-01", "Winter 25", "2026-02-28"),
+        ),
+        (
+            "Bauansuchen Mitte 25 eingereicht.",
+            ProcedureDay("2025-04-01", "Mitte 25", "2025-09-30"),
+        ),
+        (
+            "Bauansuchen Anfang 25 eingereicht.",
+            ProcedureDay("2025-01-01", "Anfang 25", "2025-03-31"),
+        ),
+        (
+            "Bauansuchen Ende 25 eingereicht.",
+            ProcedureDay("2025-10-01", "Ende 25", "2025-12-31"),
+        ),
+        ("Bauansuchen vom 3/26.", ProcedureDay("2026-03-01", "3/26", "2026-03-31")),
     ],
 )
 def test_the_day_a_procedure_started_is_read_from_the_question(question, day):
@@ -111,6 +161,18 @@ def test_no_procedure_day_from_an_edition_another_event_a_day_of_effect_or_an_im
         ("Bauansuchen im Mai, welche OIB-RL?", (Unread("im Mai", NO_YEAR),)),
         ("Bauansuchen, OIB-RL 2 aus 2019, eingereicht 2.2.2024", (Unread("2019", AN_EDITION),)),
         ("Bauansuchen nach der seit 2024 geltenden Bauordnung", (Unread("2024", TOOK_EFFECT),)),
+        (
+            "Bauansuchen eingereicht am 1. Mai 2025. Bescheid vom 1.12.2025.",
+            (Unread("1.12.2025", "the day of the Bescheid"),),
+        ),
+        ("Bauansuchen vom 13/2026.", (Unread("13/2026", NOT_A_DAY),)),
+        ("Bauansuchen vom 0/2026.", (Unread("0/2026", NOT_A_DAY),)),
+        ("Bauansuchen vom 31/2026.", (Unread("31/2026", NOT_A_DAY),)),
+        ("Bauansuchen am 15.05 eingereicht.", (Unread("15.05", NO_YEAR),)),
+        ("Bauansuchen am 1.3. eingereicht.", (Unread("1.3.", NO_YEAR),)),
+        ("Bauansuchen im Nov. eingereicht.", (Unread("im Nov.", NO_YEAR),)),
+        ("Bauansuchen vor 2025 eingereicht.", (Unread("vor 2025", NO_DAY),)),
+        ("Bauansuchen nach 2025 eingereicht.", (Unread("nach 2025", NO_DAY),)),
     ],
 )
 def test_every_date_not_read_as_the_procedure_s_day_is_named_with_why(question, unread):

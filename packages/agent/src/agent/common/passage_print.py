@@ -211,7 +211,10 @@ def _goes_on(hit: GroundingHit) -> list[str]:
         return []
     document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
     if hit.content_type == "table" and hit.clause and document:
-        return [f"(more rows; the whole table: {door_call(PASSAGE_READ, document=document, clause=hit.clause)})"]
+        return [
+            "(more rows; the whole table: "
+            f"{door_call(PASSAGE_READ, document=document, clause=hit.clause, place=question_place())})"
+        ]
     call = _read_call(document, hit.page)
     return [f"(the passage goes on, all of it: {call})" if call else LAW_GOES_ON_NOTE]
 
@@ -362,7 +365,9 @@ def _long_notes(hit: GroundingHit) -> Iterator[str]:
         yield edition
     if hit.marked_against is not None:
         listed = hit.document_id and not hit.changes_only
-        changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if listed else None
+        changes = (
+            door_call(PASSAGE_READ, document=hit.document_id, changes=True, place=question_place()) if listed else None
+        )
         yield marks_note(hit.marked_against)
         if changes:
             yield f"Only the marked changes: {changes}"

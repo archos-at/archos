@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import date
@@ -42,17 +43,14 @@ _DAYS = re.compile(
     rf"(?<![\d./])(?:(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})"
     rf"|(?P<d>\d{{1,2}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<y>\d{{4}}|\d{{2}})"
     rf"|(?:(?P<nd>\d{{1,2}})\.?\s*|(?P<mpart>{_PART})\s+)?(?P<month>{_MONTH})\s*(?P<ny>\d{{4}}|\d{{2}})"
-    rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}})"
-    rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}})"
-    rf"|(?P<mm>\d{{1,2}})/(?P<my>\d{{4}})"
+    rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}}|\d{{2}})"
+    rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})"
+    rf"|(?P<mm>\d{{1,2}})/(?P<my>\d{{4}}|\d{{2}})"
     rf"|(?P<year>(?:19|20)\d{{2}}))(?![\d/])"
 )
-_LONE_MONTH = (
-    r"(?:jänner|jaenner|januar|january|feber|februar|february|märz|maerz|march|april|mai|juni|june|juli|july"
-    r"|august|september|oktober|october|november|dezember|december)"
-)
 _NO_YEAR = re.compile(
-    rf"(?<![\w.])(?:\d{{1,2}}\.?\s*{_MONTH}|(?:im|vom|seit|ab|bis|anfang|mitte|ende|since|until)\s+{_LONE_MONTH})"
+    rf"(?<![\w.])(?:\d{{1,2}}\.?\s*{_MONTH}|\d{{1,2}}\.\s?\d{{1,2}}\.?|"
+    rf"(?:im|vom|seit|ab|bis|anfang|mitte|ende|since|until)\s+{_MONTH})"
     r"(?![a-zäöü])(?!\s*\d)"
 )
 _SEASONS = {"früh": (3, 5), "frue": (3, 5), "spri": (3, 5), "somm": (6, 8), "summ": (6, 8), "herb": (9, 11)}
@@ -80,18 +78,18 @@ _LISTED_AFTER = re.compile(r"^\s*(?:,|/|oder|or|und|and|bzw\.?|bis|to|-|–)\s*$
 _VALID_FROM_BEFORE = re.compile(
     r"\b(?:seit|ab|since|from|effective|wirksam|in\s+kraft(?:\s+(?:seit|ab))?)(?:\s+(?:dem|der|the))?\s*$"
 )
-_FILED_AFTER = re.compile(r"^\s*(?:anh(?:ä|ae)ngig|eingereicht|eingebracht|pending|filed)")
-_FILED_BEFORE = re.compile(
-    r"\b(?:anh(?:ä|ae)ngig\w*|eingereicht\w*|eingebracht\w*|pending|filed|submitted|lodged)\s+(?:seit|ab|since|from)"
-    r"(?:\s+(?:dem|der|the))?\s*$"
-)
 _SHIFTS = (
     (re.compile(r"\b(?:vor(?:\s+dem)?|before)\s*$"), -1, "the day before"),
     (re.compile(r"\b(?:nach(?:\s+dem)?|after)\s*$"), 1, "the day after"),
     (re.compile(r"\b(?:(?:bis|spätestens)(?:\s+(?:zum|am|spätestens))?|until|by|no\s+later\s+than)\s*$"), 0, ""),
 )
+_EFFECT = re.compile(r"\b(?:gelt\w*|gilt|gelten|galt|wirksam|in\s+kraft|effective|valid|applies|apply)\b")
+_CONNECTORS = re.compile(
+    r"^\s*(?:(?:auf|um|zur|zu|für|fuer|die|der|das|den|dem|eine|einer|einen|einem|eines|von|[a-zäöüß]+ung)\s*)+$"
+)
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
-_CLAUSE_END = re.compile(r"[;?!]|(?<=[a-zäöüß]{4})\.(?=\s+\S)")
+_CLAUSE_END = re.compile(rf"[;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
+_SEGMENT_END = re.compile(rf"[,;?!]|(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
 _BREAK = re.compile(r"[,:()]")
 _DETACHED = 1000
 _YEAR_PARTS = {"anfang": (1, 3), "early": (1, 3), "beginning of": (1, 3), "mitte": (4, 9), "mid": (4, 9)}
@@ -103,6 +101,7 @@ AN_EDITION = "an edition"
 NOT_A_DAY = "not a valid date"
 TOOK_EFFECT = "the day something took effect, not the filing"
 NO_YEAR = "no year"
+NO_DAY = "no day, only a year"
 NO_PROCEDURE = "not tied to the application"
 ANOTHER_DAY = "further from the application than the day read"
 
@@ -157,9 +156,9 @@ def _month_span(match: re.Match[str], now: date) -> tuple[date, date] | None:
     return date(year, month, first), date(year, month, min(last, end.day))
 
 
-def _whole_month(year: int, month: int) -> tuple[date, date] | None:
+def _whole_month(year: int, month: int) -> tuple[date, date]:
     if not 1 <= month <= 12:
-        return None
+        raise ValueError("month out of range")
     return date(year, month, 1), _month_end(year, month)
 
 
@@ -173,14 +172,14 @@ def _span(match: re.Match[str], now: date) -> tuple[date, date] | None:
     if match["month"]:
         return _month_span(match, now)
     if match["season"]:
-        year, (first, last) = int(match["sy"]), _SEASONS[match["season"][:4]]
+        year, (first, last) = _year(match["sy"], now), _SEASONS[match["season"][:4]]
         return date(year, first, 1), _month_end(year, last)
     if match["mm"]:
-        return _whole_month(int(match["my"]), int(match["mm"]))
+        return _whole_month(_year(match["my"], now), int(match["mm"]))
     if match["year"]:
         return date(int(match["year"]), 1, 1), date(int(match["year"]), 12, 31)
     first, last = _YEAR_PARTS[match["part"]]
-    year = int(match["py"])
+    year = _year(match["py"], now)
     return date(year, first, 1), _month_end(year, last)
 
 
@@ -197,11 +196,42 @@ def _silent(match: re.Match[str], before: str) -> bool:
     return (match["year"] or match["mm"]) is not None and _YEAR_BEFORE.search(before) is None
 
 
+def _segment_of(text: str, at: int) -> tuple[int, int]:
+    start, end = 0, len(text)
+    for stop in _SEGMENT_END.finditer(text):
+        if stop.start() < at:
+            start = stop.end()
+        else:
+            end = stop.start()
+            break
+    return start, end
+
+
 def _took_effect(text: str, match: re.Match[str]) -> bool:
     before = text[: match.start()]
-    if _VALID_FROM_BEFORE.search(before) is None or _FILED_BEFORE.search(before):
+    if _VALID_FROM_BEFORE.search(before) is None:
         return False
-    return _FILED_AFTER.match(text[match.end() :]) is None
+    start, end = _segment_of(text, match.start())
+    local = text[start:end]
+    if _EFFECT.search(local):
+        return True
+    return _FILING.search(local) is None
+
+
+def _shift_of(before: str) -> re.Match[str] | None:
+    for words, _, _ in _SHIFTS:
+        if found := words.search(before):
+            return found
+    return None
+
+
+def _silent_dates(match: re.Match[str], before: str, said: str) -> tuple[Unread, ...] | None:
+    if not _silent(match, before):
+        return None
+    shift = _shift_of(before)
+    if shift is None:
+        return ()
+    return (Unread(said[shift.start() : match.end()], NO_DAY, shift.start()),)
 
 
 def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
@@ -215,7 +245,8 @@ def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
             yield Unread(words, AN_EDITION, match.start())
             continue
         edition_end = -1
-        if _silent(match, before):
+        if (silent := _silent_dates(match, before, said)) is not None:
+            yield from silent
             continue
         try:
             span = _span(match, now)
@@ -223,6 +254,7 @@ def _dates(text: str, said: str, now: date) -> Iterator[_Candidate | Unread]:
             yield Unread(words, NOT_A_DAY, match.start())
             continue
         if span is None:
+            yield Unread(words, NOT_A_DAY, match.start())
             continue
         if _took_effect(text, match):
             yield Unread(words, TOOK_EFFECT, match.start())
@@ -253,10 +285,20 @@ def _clause_of(text: str, at: int) -> tuple[int, int]:
     return start, end
 
 
+def _object_of_filing(text: str, event: re.Match[str], filings: Sequence[re.Match[str]]) -> bool:
+    if not event.group(0).startswith("baubewilligung"):
+        return False
+    return any(
+        filing.end() <= event.start() and _CONNECTORS.fullmatch(text[filing.end() : event.start()])
+        for filing in filings
+    )
+
+
 def _anchor(text: str, candidate: _Candidate) -> tuple[int, re.Match[str], bool] | None:
     start, end = _clause_of(text, candidate.start)
-    anchors = [(hit, True) for hit in _FILING.finditer(text, start, end)]
-    anchors += [(hit, False) for hit in _EVENT.finditer(text, start, end)]
+    filings = list(_FILING.finditer(text, start, end))
+    anchors = [(hit, True) for hit in filings]
+    anchors += [(hit, False) for hit in _EVENT.finditer(text, start, end) if not _object_of_filing(text, hit, filings)]
     scored = []
     for hit, filing in anchors:
         gap = text[hit.end() : candidate.start] if hit.end() <= candidate.start else text[candidate.end : hit.start()]

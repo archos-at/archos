@@ -65,6 +65,6 @@ def procedure_lines(
     if reading.unread:
         listed = "; ".join(f'"{unread.said}" ({unread.why})' for unread in reading.unread)
         lines.append(f"Not read as the procedure's day: {listed}.")
-    if reading.day is None and reading.unread:
+    if reading.day is None:
         lines.append("No date in the question is the procedure's day, so the editions below are today's.")
     return lines

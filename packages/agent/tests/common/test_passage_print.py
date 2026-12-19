@@ -385,6 +385,21 @@ class TestThePlaceOfTheQuestion:
         hit = _hit(status_note=edition_note("e2", None, base=True), document_id="doc-2", body_truncated=True)
         assert '{"document":"doc-2","page":3}' in _text(hit)
 
+    def test_a_truncated_table_s_call_and_a_change_list_s_call_carry_the_place(self, bound):
+        use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
+        bound(KnowledgeContext(gate="full", site_places=("Steiermark",), site_basis="question", uses=(use,)))
+        table = _hit(
+            3,
+            clause="Tabelle 2a",
+            content_type="table",
+            body_truncated=True,
+            status_note=edition_note("e2", None, base=True),
+            document_id="doc-2",
+        )
+        assert '{"document":"doc-2","clause":"Tabelle 2a","place":"Steiermark"}' in _text(table)
+        changes = _hit(3, marked_against="Ausgabe April 2019", document_id="doc-2", status_note="")
+        assert '{"document":"doc-2","changes":true,"place":"Steiermark"}' in _text(changes)
+
     def test_a_land_mentioned_without_asking_keeps_the_place_and_is_named(self, bound):
         use = EditionUse(work_id="w2", edition_id="e2", role="binding", via="adoption", designation="OIB")
         bound(

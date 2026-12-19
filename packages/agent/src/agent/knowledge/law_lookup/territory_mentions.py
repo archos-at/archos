@@ -17,16 +17,19 @@ PLACE_WORDS_FILE = Path("configs") / "places" / "place-words.json"
 _WORD = re.compile(r"[^\W_]+")
 _SHORT_NOUN = 5
 _COMPANY_REACH = 3
+_SENTENCE_BREAK = re.compile(r"[.!?;:\n\r]")
 
 
 @dataclass(frozen=True)
 class PlaceWords:
     adjectives: dict[str, str] = field(default_factory=dict)
+    short_forms: dict[str, str] = field(default_factory=dict)
     adjective_endings: tuple[str, ...] = ("",)
     adjective_nouns: tuple[str, ...] = ()
     adjective_joiners: tuple[str, ...] = ()
     list_words: tuple[str, ...] = ()
     placing_words: tuple[str, ...] = ()
+    article_words: tuple[str, ...] = ()
     comparing_words: tuple[str, ...] = ()
     company_words: tuple[str, ...] = ()
 
@@ -45,6 +48,7 @@ class _Text:
     folded: str
     words: tuple[str, ...]
     spans: tuple[tuple[int, int], ...]
+    raw: tuple[str, ...]
 
 
 def folded(text: str) -> str:
@@ -65,13 +69,14 @@ def place_words() -> PlaceWords:
         )
         return PlaceWords()
     raw = json.loads(path.read_text(encoding="utf-8"))
-    return PlaceWords(**{key: value if key == "adjectives" else tuple(value) for key, value in raw.items()})
+    return PlaceWords(**{key: value if isinstance(value, dict) else tuple(value) for key, value in raw.items()})
 
 
 def _text(text: str) -> _Text:
     lowered = folded(text)
     hits = list(_WORD.finditer(lowered))
-    return _Text(lowered, tuple(hit.group(0) for hit in hits), tuple(hit.span() for hit in hits))
+    raw = tuple(hit.group(0) for hit in _WORD.finditer(text))
+    return _Text(lowered, tuple(hit.group(0) for hit in hits), tuple(hit.span() for hit in hits), raw)
 
 
 def _phrases(items: Sequence[str]) -> list[tuple[str, ...]]:
@@ -92,10 +97,14 @@ def _forms(words: PlaceWords) -> dict[str, str]:
     return {folded(stem + ending): choice for stem, choice in stems for ending in words.adjective_endings}
 
 
-def _names(territory: Territory, forms: dict[str, str]) -> list[tuple[tuple[str, ...], str]]:
-    named = [(words_of(choice), choice) for choice in territory.choices]
-    named += [(words_of(alias), choice) for alias, choice in territory.aliases.items() if folded(alias) not in forms]
-    return sorted(((p, c) for p, c in named if p), key=lambda item: (-len(item[0]), -len(" ".join(item[0]))))
+def _names(territory: Territory, forms: dict[str, str], place: PlaceWords) -> list[tuple[tuple[str, ...], str, bool]]:
+    choices = set(territory.choices)
+    named = [(words_of(choice), choice, False) for choice in territory.choices]
+    named += [
+        (words_of(alias), choice, False) for alias, choice in territory.aliases.items() if folded(alias) not in forms
+    ]
+    named += [(words_of(short), choice, True) for short, choice in place.short_forms.items() if choice in choices]
+    return sorted(((p, c, s) for p, c, s in named if p), key=lambda item: (-len(item[0]), -len(" ".join(item[0]))))
 
 
 def _before_noun(words: Sequence[str], index: int, forms: dict[str, str], place: PlaceWords) -> bool:
@@ -108,11 +117,32 @@ def _before_noun(words: Sequence[str], index: int, forms: dict[str, str], place:
     return any(word == noun or (len(noun) > _SHORT_NOUN and word.startswith(noun)) for noun in nouns)
 
 
+def _known_words(place: PlaceWords) -> set[str]:
+    groups = (
+        place.adjective_nouns,
+        place.adjective_joiners,
+        place.article_words,
+        place.list_words,
+        place.placing_words,
+        place.comparing_words,
+    )
+    return {word for group in groups for item in group for word in words_of(item)}
+
+
+def _short_before_name(text: _Text, end: int, place: PlaceWords, known: set[str]) -> bool:
+    if end >= len(text.words) or end >= len(text.raw):
+        return False
+    gap = text.folded[text.spans[end - 1][1] : text.spans[end][0]]
+    if "." not in gap or not text.raw[end] or not text.raw[end][0].isupper():
+        return False
+    return text.words[end] not in known
+
+
 def _plain_gap(text: _Text, end: int, at: int, place: PlaceWords) -> bool:
-    plain = {folded(word) for word in (*place.list_words, *place.placing_words)}
+    plain = {folded(word) for word in (*place.list_words, *place.placing_words, *place.article_words)}
     if any(not word.isalpha() or word in plain for word in text.words[end:at]):
         return False
-    return all(not text.folded[text.spans[i - 1][1] : text.spans[i][0]].strip(" -") for i in range(end, at + 1))
+    return all(not text.folded[text.spans[i - 1][1] : text.spans[i][0]].strip(" -–—&()") for i in range(end, at + 1))
 
 
 def _firm(text: _Text, end: int, place: PlaceWords) -> bool:
@@ -123,19 +153,25 @@ def _firm(text: _Text, end: int, place: PlaceWords) -> bool:
     return False
 
 
-def _name_at(words: Sequence[str], index: int, names: list[tuple[tuple[str, ...], str]]) -> tuple[tuple[str, ...], str]:
-    return next(((phrase, choice) for phrase, choice in names if _starts_at(words, index, phrase)), ((), ""))
+def _name_at(
+    words: Sequence[str], index: int, names: list[tuple[tuple[str, ...], str, bool]]
+) -> tuple[tuple[str, ...], str, bool]:
+    return next(
+        ((phrase, choice, short) for phrase, choice, short in names if _starts_at(words, index, phrase)),
+        ((), "", False),
+    )
 
 
 def _found(text: _Text, territory: Territory, place: PlaceWords) -> list[Mention]:
     words, forms = text.words, _forms(place)
-    names = _names(territory, forms)
+    names, known = _names(territory, forms, place), _known_words(place)
     found: list[Mention] = []
     index = 0
     while index < len(words):
-        phrase, choice = _name_at(words, index, names)
+        phrase, choice, short = _name_at(words, index, names)
         end = index + len(phrase)
-        if phrase and not _firm(text, end, place):
+        skipped = short and _short_before_name(text, end, place, known)
+        if phrase and not skipped and not _firm(text, end, place):
             found.append(Mention(choice, index, end, adjective=False))
         elif not phrase and (form := forms.get(words[index])) and _before_noun(words, index, forms, place):
             found.append(Mention(form, index, index + 1, adjective=True))
@@ -143,18 +179,41 @@ def _found(text: _Text, territory: Territory, place: PlaceWords) -> list[Mention
     return found
 
 
+def _after_modifiers(words: Sequence[str], index: int, place: PlaceWords) -> int:
+    articles = {folded(word) for word in place.article_words}
+    placing = _phrases(place.placing_words)
+    at, changed = index, True
+    while at > 0 and changed:
+        changed = False
+        while at > 0 and words[at - 1] in articles:
+            at, changed = at - 1, True
+        if phrase := _ends_before(words, at, placing):
+            at, changed = at - len(phrase), True
+    return at
+
+
 def _compared_here(text: _Text, index: int, place: PlaceWords) -> bool:
     comparing = _phrases(place.comparing_words)
-    placing = _ends_before(text.words, index, _phrases(place.placing_words))
-    after = index - len(placing) if placing is not None else index
-    return _ends_before(text.words, after, comparing) is not None
+    return _ends_before(text.words, _after_modifiers(text.words, index, place), comparing) is not None
+
+
+def _joined(text: _Text, previous: Mention, mention: Mention, place: PlaceWords) -> bool:
+    gap = text.folded[text.spans[previous.end - 1][1] : text.spans[mention.index][0]]
+    if _SENTENCE_BREAK.search(gap) is not None:
+        return False
+    between = text.words[previous.end : mention.index]
+    if not between:
+        return True
+    joining = {folded(word) for word in place.list_words}
+    allowed = {folded(word) for word in place.article_words}
+    allowed |= {word for phrase in place.placing_words for word in words_of(phrase)}
+    return all(word in joining or word in allowed for word in between) and any(word in joining for word in between)
 
 
 def _groups(text: _Text, names: list[Mention], place: PlaceWords) -> list[list[Mention]]:
-    joining = {folded(word) for word in place.list_words}
     groups: list[list[Mention]] = []
     for mention in names:
-        if groups and all(word in joining for word in text.words[groups[-1][-1].end : mention.index]):
+        if groups and _joined(text, groups[-1][-1], mention, place):
             groups[-1].append(mention)
         else:
             groups.append([mention])
