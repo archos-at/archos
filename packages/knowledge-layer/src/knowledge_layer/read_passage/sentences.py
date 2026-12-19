@@ -36,6 +36,13 @@ _ORDINAL_LEAD = frozenset(
     "der die das den dem des am im in vom von zum zur beim bei für mit nach vor ab seit bis um auf aus über unter"
     " zwischen an ein eine einen einem einer eines kein keine keinen keinem keiner keines jeder jede jedes jeden"
     " jedem dieser diese dieses diesem diesen jener jene jenes jenem jenen mancher manche manches manchem manchen"
+    " welcher welche welches welchem welchen dieselbe dieselben derselbe dasselbe"
+    " ins fürs übers durchs ums ans aufs trotz laut gemäss".split()
+)
+_ORDINAL_DETERMINERS = frozenset(
+    "der die das den dem des am im zum zur beim vom ins fürs übers durchs ums ans aufs trotz laut gemäss"
+    " ein eine einen einem einer eines kein keine keinen keinem keiner keines jeder jede jedes jeden jedem"
+    " dieser diese dieses diesem diesen jener jene jenes jenem jenen mancher manche manches manchem manchen"
     " welcher welche welches welchem welchen dieselbe dieselben derselbe dasselbe".split()
 )
 _SENTENCE_STARTERS = frozenset(
@@ -189,7 +196,7 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
             return True
         if previous is None:
             return not folded
-        return prior not in _ORDINAL_LEAD
+        return prior not in _ORDINAL_DETERMINERS
     if folded in _MONTHS:
         return False
     if previous is None:
@@ -197,11 +204,15 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     return prior not in _ORDINAL_LEAD
 
 
+_ROMAN_REFERENCE = re.compile(r"[IVXLCDM]+[a-c]?")
+_ROMAN_NOT_WORDS = frozenset({"da", "ia", "in", "im", "mi"})
+
+
 def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> bool:
     right = re.match(r"[„(\"']?\s*([A-Za-zÄÖÜäöüß]+)", text[cut.end() :])
     next_word = right.group(1) if right else ""
     if len(next_word) <= 1 or not next_word[:1].isupper():
         return False
-    if re.fullmatch(r"[IVXLCDM]+[a-z]?", next_word):
+    if _ROMAN_REFERENCE.fullmatch(next_word) and next_word.casefold() not in _ROMAN_NOT_WORDS:
         return False
     return next_word in _SENTENCE_STARTERS or name in _SENTENCE_END_ABBREVIATIONS

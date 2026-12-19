@@ -71,6 +71,7 @@ _NOT_CONTENT = frozenset(
 _NUMBER = re.compile(r"\d")
 _YEAR = re.compile(r"^\d{4}$")
 _YEAR_CUES = frozenset({"jahr", "jahre", "jahren", "seit", "im"})
+_YEAR_AFTER = frozenset("und oder aber sowie gilt gelten galt galten ist sind war waren wird werden".split())
 
 Span = tuple[int, int]
 _Sentence = tuple[Span, str, Sequence[str]]
@@ -576,12 +577,21 @@ def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int
     return cuts
 
 
+def _is_year(run: Sequence[str], at: int) -> bool:
+    word = run[at]
+    if not _YEAR.match(word):
+        return False
+    before = run[at - 1].casefold() if at else ""
+    if before.startswith("jahr") or before in _YEAR_CUES:
+        return True
+    after = run[at + 1].casefold() if at + 1 < len(run) else ""
+    if after and after not in _YEAR_AFTER and after not in _CONDITION_WORDS and after not in _NOT_CONTENT:
+        return False
+    return 1900 <= int(word) <= 2099
+
+
 def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
-    years = {
-        at
-        for at, word in enumerate(run)
-        if _YEAR.match(word) and (1900 <= int(word) <= 2099 or (at and run[at - 1].casefold() in _YEAR_CUES))
-    }
+    years = {at for at in range(len(run)) if _is_year(run, at)}
     numbered = [bool(_NUMBER.search(word)) and at not in years for at, word in enumerate(run)]
     long = [
         word

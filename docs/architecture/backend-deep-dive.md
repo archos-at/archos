@@ -1112,8 +1112,9 @@ negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unter
 als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
 change. A sentence with a dropped condition is quoted for its other changes and the drop is named
 as well. A sentence keeps dates, ordinals (including four-digit ones after a determiner, a
-preposition or contraction, or at a sentence start) and abbreviation references such as „z.B.“
-before a quoted start or „Art. IVa“ whole across wraps, while a sentence-ending abbreviation
+contraction or an ordinal-leading preposition such as trotz, laut or gemäß, or at a sentence
+start) and abbreviation references such as „z.B.“ before a quoted start or „Art. IVa“ whole
+across wraps, while a sentence-ending abbreviation
 (dotted ones such as „u.s.w.“ included), a four-digit year and a formatted number such as „0,7“ or
 „2020/21“ end it. A sentence split into several new ones is matched across the split only by the
 sentences that take a strict majority of their content words from what remains of the old one,

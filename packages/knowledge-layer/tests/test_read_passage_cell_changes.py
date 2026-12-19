@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from knowledge_layer.read_passage.rewording import _is_roman
 from knowledge_layer.read_passage.wording import differences
 from knowledge_layer.read_passage.wording import missed
 
@@ -626,6 +627,9 @@ def test_a_sentence_split_into_a_short_trailing_sentence_is_no_change():
 
 def test_ordinary_words_with_roman_letters_are_no_numbers():
     assert differences("3.1 Das Klima ist mild.", "3.1 Das Klima ist milde.") == []
+    assert differences("3.1 In Gebäuden sind Türen zu öffnen.", "3.1 Bei Gebäuden sind Türen zu öffnen.") == []
+    assert not any(_is_roman(word) for word in ("In", "Im", "Da", "Ia", "Mi"))
+    assert all(_is_roman(word) for word in ("IV", "V", "IVa", "Va"))
 
 
 def test_a_swapped_term_split_at_a_line_end_is_quoted_whole():
@@ -785,6 +789,11 @@ def test_a_sentence_ending_abbreviation_ends_the_sentence():
         assert _said(old, f"3.1 Die Türen sind zu öffnen {ending}") == [
             'no longer says "Die Fenster sind zu schließen"'
         ]
+    for ending in ("usw.", "u.s.w.", "u.v.m.", "etc.", "Dez."):
+        for rest in ("Im Freien", "In Gebäuden", "Da"):
+            old = f"3.1 Die Türen sind zu öffnen {ending} {rest} sind die Fenster zu schließen."
+            new = f"3.1 Die Türen sind zu öffnen {ending}"
+            assert _said(old, new) == [f'no longer says "{rest} sind die Fenster zu schließen"']
     assert _said("Das ist die Art. Die Türen sind zu öffnen.", "Das ist die Art.") == [
         'no longer says "Die Türen sind zu öffnen"'
     ]
@@ -815,6 +824,12 @@ def test_a_four_digit_ordinal_stays_in_its_sentence():
         "3.1 Die Türen sind bis zur {number}. Spalte der Tabelle anzuwenden.",
         "3.1 Die Türen sind im {number}. Jahrhundert anzuwenden.",
         "3.1 Die Türen sind zum {number}. Mal anzuwenden.",
+        "3.1 Die Türen sind ins {number}. Jahrhundert anzuwenden.",
+        "3.1 Die Türen sind fürs {number}. Mal anzuwenden.",
+        "3.1 Die Türen sind übers {number}. Mal anzuwenden.",
+        "3.1 Die Türen sind trotz {number}. Spalte anzuwenden.",
+        "3.1 Die Türen sind laut {number}. Spalte anzuwenden.",
+        "3.1 Die Türen sind gemäß {number}. Spalte anzuwenden.",
         "3.1 {number}. Spalte der Tabelle anzuwenden.",
     ]
     for template in templates:
@@ -827,6 +842,29 @@ def test_a_four_digit_ordinal_stays_in_its_sentence():
 
     old = "3.1 Die Regel gilt in der 2020. Die Türen sind zu öffnen."
     assert _said(old, "3.1 Die Regel gilt in der 2020.") == ['no longer says "Die Türen sind zu öffnen"']
+
+
+def test_two_digit_ordinals_after_contractions_and_prepositions_stay_whole():
+    for lead, noun in (
+        ("ins", "Jahrhundert"),
+        ("fürs", "Mal"),
+        ("übers", "Mal"),
+        ("trotz", "Spalte"),
+        ("laut", "Spalte"),
+        ("gemäß", "Spalte"),
+    ):
+        old = f"3.1 Die Türen sind {lead} 21. {noun} anzuwenden."
+        new = f"3.1 Die Türen sind {lead} 22. {noun} anzuwenden."
+        [found] = differences(old, new)
+        assert noun in found.said
+        assert [new[start:end] for start, end in found.spans] == ["22"]
+
+
+def test_a_year_ends_before_a_following_sentence_with_a_non_starter_word():
+    old = "3.1 Die Regel gilt seit 2020. Fenster sind jetzt zu öffnen."
+    new = "3.1 Die Regel gilt seit 2020."
+
+    assert _said(old, new) == ['no longer says "Fenster sind jetzt zu öffnen"']
 
 
 def test_a_four_digit_year_is_not_dropped_as_a_condition():
@@ -851,10 +889,23 @@ def test_a_split_sentence_does_not_take_a_short_trailing_or_middle_sentence():
 
 
 def test_a_four_digit_quantity_is_still_dropped():
-    for number in ("150", "1500"):
-        old = f"3.1 Die Türen sind ab {number} Personen zu öffnen."
+    phrases = [
+        "ab 150 Personen",
+        "ab 1500 Personen",
+        "ab 1899 Personen",
+        "ab 1900 Personen",
+        "ab 1999 Personen",
+        "ab 2000 Personen",
+        "ab 2020 Personen",
+        "ab 2099 Personen",
+        "ab 2100 Personen",
+        "bei 2020 Personen",
+        "bis 2000 Stück",
+    ]
+    for phrase in phrases:
+        old = f"3.1 Die Türen sind {phrase} zu öffnen."
         new = "3.1 Die Türen sind zu öffnen."
-        assert _said(old, new) == [f'drops "ab {number} Personen" after "… 3.1 Die Türen sind"']
+        assert _said(old, new) == [f'drops "{phrase}" after "… 3.1 Die Türen sind"']
 
 
 def test_a_middle_sentence_with_a_tie_is_not_merged_into_the_split_quote():
