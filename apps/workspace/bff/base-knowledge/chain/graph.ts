@@ -2,7 +2,7 @@ import type { Applicability } from '../rulesets/applicability'
 import type { AppliesWhenTable } from '../wire/applies-when'
 import type { SourceRef } from './source-refs'
 import type { TerritoryParent } from './territory-chain'
-import type { BindingMode, ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationEndType, RelationType, TerritoryKind, TextStatus } from '../wire/vocab'
+import type { BindingMode, ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationEndType, RelationTransition, RelationType, TerritoryKind, TextStatus } from '../wire/vocab'
 
 export type GraphOwner = 'platform' | 'office'
 
@@ -66,6 +66,7 @@ export interface GraphRelation {
   sourceUrl: string | null
   validFrom: string | null
   validTo: string | null
+  transition?: RelationTransition | null
 }
 
 export interface KnowledgeGraph {

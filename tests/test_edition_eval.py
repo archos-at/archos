@@ -243,7 +243,7 @@ class TestWhichEditionTheAnswerSaysBinds:
 
     def test_a_plain_right_answer_passes_without_a_judge_and_a_missing_edition_fails_without_one(self):
         row = _row("r1-bgld-rl2")
-        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 22/2021)."
+        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 75/2026)."
         judge = _Judge(False)
         assert edition_eval.set_checks(row, _run(right), right, judge)["binding"] is True
         missing = "Im Burgenland gilt die OIB-RL 2 Ausgabe Mai 2023."

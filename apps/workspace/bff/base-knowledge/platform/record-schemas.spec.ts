@@ -10,7 +10,7 @@ describe('recordSchemas', () => {
   const all = recordSchemas([...PROPOSED_RECORD_TYPES])
 
   it('writes what the record types share once, so all of them stay a read of two or three pages', () => {
-    expect(JSON.stringify(all).length).toBeLessThanOrEqual(40_000)
+    expect(JSON.stringify(all).length).toBeLessThanOrEqual(40_500)
   })
 
   it('leaves out a default of null or none, which says only what leaving the field out says', () => {

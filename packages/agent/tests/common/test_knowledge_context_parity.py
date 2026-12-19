@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from agent.common.edition_bindings import PENDING_RULES
 from agent.common.knowledge_context import EDITION_ROLES
 from agent.common.knowledge_context import FRESHNESS
 from agent.common.knowledge_context import GATE_STATES
@@ -32,6 +33,8 @@ READ_ENUMS: dict[str, tuple[str, ...]] = {
     "/properties/uses/items/properties/textStatus/anyOf/0": TEXT_STATUSES,
     "/properties/uses/items/properties/freshness": FRESHNESS,
     "/properties/uses/items/properties/labels/items": USE_LABELS,
+    "/properties/editions/items/properties/bindings/items/properties/transition/properties/pending": PENDING_RULES,
+    "/properties/editions/items/properties/periods/items/properties/transition/properties/pending": PENDING_RULES,
 }
 
 UNREAD_ENUMS: dict[str, str] = {

@@ -240,6 +240,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_relation_revisions.provision', consumer: CHAIN_TEXT, test: ROUTE_WBTV },
   { element: 'knowledge_relation_revisions.valid_from', consumer: CHAIN_RESOLVE, test: ASOF_VIENNA },
   { element: 'knowledge_relation_revisions.valid_to', consumer: CHAIN_RESOLVE, test: RELATION_GUARDS },
+  { element: 'knowledge_relation_revisions.transition', consumer: 'apps/workspace/bff/base-knowledge/context/periods.ts', test: { file: 'apps/workspace/bff/base-knowledge/context/periods.spec.ts', name: 'carries what the relation that started an edition says of pending procedures, on every later day of its run' } },
   { element: 'knowledge_territory_revisions.aliases', awaits: ADDRESS },
   { element: 'knowledge_territory_revisions.valid_from', awaits: TIME },
   { element: 'knowledge_territory_revisions.valid_to', awaits: TIME },

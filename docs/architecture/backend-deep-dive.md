@@ -1613,9 +1613,11 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    Ausgabe Mai 2023: binding in Wien (this project's site) through WBTV since
    2024-02-23; also binding in Kärnten through K-BTV since 2024-12-31, …`), for every client: the context's `editions` (`{editionId, designation, title, label,
    bindings, corpusFiles, interprets}`; a binding is `{territory, workId, title, address,
-   since, until, sourceUrl, deviations}`, the law that makes the edition binding there, null where
-   the record holds nothing, and the provisions of the same law that deviate from it that day (`deviates_from`
-   relations between the same law and edition). `since` and `until` are the first and last day of the unbroken run
+   since, until, sourceUrl, deviations, transition}`, the law that makes the edition binding there, null where
+   the record holds nothing, the provisions of the same law that deviate from it that day (`deviates_from`
+   relations between the same law and edition), and `transition` (`{pending, pendingOn, provision}`, column
+   `knowledge_relation_revisions.transition`, 0349): what the relation that started the run says of procedures
+   pending at its first day, `keep_earlier`, `take_new` or `no_rule`, for every day of that run. `since` and `until` are the first and last day of the unbroken run
    in which the edition binds in that Land, whichever law carries each part of it, and `until` is the day before the
    record's exclusive end. `periods` holds the edition's other periods, ended or still to come, each with its own
    law and days, so `law-lookup` answers `as_of` and what bound before from the same data (`context/periods.ts`);

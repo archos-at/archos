@@ -92,6 +92,12 @@ Chosen option 2.
 - **Transitions.** `knowledge_edition_revisions.transition` (migration 0206), a
   `decision_table.v1` whose output is `old_law`, `new_law` or `choice`, reading
   the procedure facts and `boundary_from`. KC-5 runs its examples on submit.
+  (Amended 2026-12-19: a guideline edition that a Land's law makes binding has
+  no transition of its own, as each Land changes over on its own day and by its
+  own rule. That rule sits on the `makes_binding` relation that starts the new
+  edition, `knowledge_relation_revisions.transition` (migration 0349):
+  `keep_earlier`, `take_new` or `no_rule`, the day pending procedures are
+  counted on, and the provision. `law-lookup` prints it per change of edition.)
 - **The walk.** From the edition in force on the earlier of filing and the
   reference date, every boundary up to the decision (today in the node's zone
   while `pending`; no end when unknown) is crossed by its transition, or, without

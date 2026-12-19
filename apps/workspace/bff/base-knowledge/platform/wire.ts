@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   APPROVAL_ROLES,
   BINDING_MODES,
+  PENDING_RULES,
   CHANGE_REQUEST_ORIGINS,
   CHANGE_REQUEST_STATUSES,
   type ChangeRequestApproval,
@@ -217,11 +218,21 @@ const relationRecord = z
     provision: z.string().trim().min(1).max(120).nullable().default(null).describe('Where the from-instrument says so, e.g. "§ 1 WBTV 2023".'),
     validFrom: isoDate.nullable().default(null),
     validTo: isoDate.nullable().default(null),
+    transition: z
+      .object({ pending: z.enum(PENDING_RULES), pendingOn: isoDate.nullable().default(null), provision: z.string().trim().min(1).max(120) })
+      .strict()
+      .nullable()
+      .default(null)
+      .describe('For a makes_binding starting an edition: what it says of procedures pending on pendingOn (else validFrom), and where.'),
     ...common,
   })
   .refine((record) => (record.mode !== null) === (record.relationType === 'makes_binding'), {
     message: 'mode is set for a makes_binding relation and only for it',
     path: ['mode'],
+  })
+  .refine((record) => record.transition === null || record.relationType === 'makes_binding', {
+    message: 'only a makes_binding carries a transitional rule',
+    path: ['transition'],
   })
   .refine((record) => record.relationType !== 'deviates_from' || record.anchors.length > 0, {
     message: 'a deviates_from names the clauses it displaces',
