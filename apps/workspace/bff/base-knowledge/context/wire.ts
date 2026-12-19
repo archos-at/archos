@@ -15,7 +15,7 @@ export { SITE_UNKNOWN_REASONS } from '../wire/vocab'
 
 export const SITE_CERTAINTY = ['verified', 'unverified'] as const
 
-export const SITE_BASES = ['project', 'office', 'stated'] as const
+export const SITE_BASES = ['project', 'office', 'stated', 'question'] as const
 
 export const USE_LABELS = ['uncurated_source', 'check_overdue', 'unchecked_since', 'depends_on_connecting_factor'] as const
 

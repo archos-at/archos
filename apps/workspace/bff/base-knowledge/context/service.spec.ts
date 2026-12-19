@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json
+// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/sources/at/ris/source.yml
 /**
  * @vitest-environment node
  *
@@ -11,8 +11,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parse } from 'yaml'
 import { z } from 'zod'
 import type { EditionBindings } from './resolve'
+import type { TurnSources } from './sources'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
@@ -43,12 +45,14 @@ vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 const { rememberTurnContext, lastAnswerPackSeqs } = vi.hoisted(() => ({ rememberTurnContext: vi.fn(), lastAnswerPackSeqs: vi.fn() }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext }))
+const { lookupSourcesFor } = vi.hoisted(() => ({ lookupSourcesFor: vi.fn<(countries: readonly string[]) => Promise<TurnSources>>(async () => ({ sources: [], dropped: [] })) }))
+vi.mock('./sources', async (original) => ({ ...(await original<typeof import('./sources')>()), lookupSourcesFor }))
 vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import('./last-answer')>()), lastAnswerPackSeqs }))
 
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
 import { proposedRecordSchema } from '../platform/wire'
-import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
+import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForQuestion, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
 import { knowledgeContextSchema } from './wire'
 
 const AUSTRIA = {
@@ -290,5 +294,41 @@ describe('a project’s context on a day a question names (`asOf`)', () => {
     expect(context.date).toBe('2026-10-01')
     expect(bindingRl6(context)).toEqual(['edition:oib-rl-6-2019'])
     expect(context.text).not.toContain('filing day')
+  })
+})
+
+describe('a knowledge search whose query names a Land', () => {
+  const ris = parse(readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'configs', 'sources', 'at', 'ris', 'source.yml'), 'utf8')) as Record<string, unknown>
+  const bindingRl2 = (context: Awaited<ReturnType<typeof knowledgeContextForQuestion>>) =>
+    context.uses.filter((use) => use.workId === 'work:oib-rl-2' && use.role === 'binding').map((use) => use.editionId)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cache.clear()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-12T09:00:00Z'))
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+    loadGraph.mockResolvedValue({ graph: AUSTRIA_PACKS, truncated: false })
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+    lookupSourcesFor.mockResolvedValue({ sources: [{ key: 'at-ris', revisionId: 'r1', country: 'AT', config: ris }], dropped: [] })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('is resolved for that Land, whose binding edition it reads, and says the question named it', async () => {
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', 'Steiermark: darf ich die Variante mit abgeschlossenem Gang (Tabelle 2b) verwenden?')
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-6', basis: 'question', certainty: 'verified' })
+    expect(context.gate.leaves[0]?.places).toContain('Steiermark')
+    expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2019'])
+  })
+
+  it.each([
+    ['names no Land', 'Fluchtweglänge Gebäudeklasse 4'],
+    ['names the site’s own Land', 'Fluchtweglänge in Wien'],
+    ['names two Länder', 'Fluchtweglänge in Wien und Ktn.'],
+  ])('keeps the turn’s place when it %s', async (_case, query) => {
+    const context = await knowledgeContextForQuestion('org_a', 'project_1', query)
+    expect(context.gate.leaves[0]).toMatchObject({ territoryId: 'AT-9', basis: 'project' })
+    expect(bindingRl2(context)).toEqual(['edition:oib-rl-2-2023'])
   })
 })

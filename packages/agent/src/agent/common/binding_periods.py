@@ -7,7 +7,9 @@ from datetime import date
 from datetime import timedelta
 from itertools import pairwise
 
+from agent.common.binding_table import TRANSITION_QUESTION
 from agent.common.binding_table import deviating
+from agent.common.binding_table import law_text_call
 from agent.common.binding_table import provision_call
 from agent.common.edition_bindings import EditionBinding
 from agent.common.edition_bindings import EditionBindings
@@ -93,7 +95,11 @@ def _where(binding: EditionBinding) -> str:
 def _pending(earlier: Period, later: Period) -> str:
     binding, rule = later.binding, later.binding.transition
     if rule is None:
-        return f"- {binding.since}: the binding data holds no transitional provision for this change"
+        call = law_text_call(TRANSITION_QUESTION, binding, binding.since)
+        return (
+            f"- {binding.since}: the binding data holds no transitional provision for this change; "
+            f"{binding.title} states it: {call}"
+        )
     if rule.pending == "no_rule":
         return f"- {rule.pending_on}: {rule.provision} sets no rule for procedures pending then"
     move = f"stay on {earlier.edition.label}" if rule.pending == "keep_earlier" else f"take {later.edition.label}"

@@ -1,0 +1,18 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A knowledge search that names a Bundesland, such as "Steiermark: …" or
+    "in Ktn.", now searches the editions binding there and says so, wherever
+    the project sits. A passage from another edition is marked as not binding
+    there, so a variant only the newer edition has is no longer offered as law.
+  - >
+    Asked about a pending application, or one filed on a day you name, ARCHOS
+    answers with the edition in force that day, the change after it and what
+    happens to pending procedures. Where that rule is not yet in its data, it
+    reads the ordinance's transitional provision instead.
+  - >
+    Asked whether an OIB-Richtlinie binds in a Land with deviations, ARCHOS
+    reads the ordinance's own provisos where its data records none, instead of
+    stopping at the binding record.

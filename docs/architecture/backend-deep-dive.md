@@ -1657,8 +1657,19 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    (`knowledge_context.door_editions`). `edition_notes.edition_note` writes the
    one sentence. The site leaf's `basis` says whose place it is: `project`,
    `office` (the office's default place, read when no project is given or the
-   project states no site) or `stated` (a place asked about by name). Only
+   project states no site), `stated` (a place asked about by name) or
+   `question` (a Land the `knowledge-search` query names). Only
    `project` is ever called this project's site.
+   A `knowledge-search` query that names one Land, by its name, short form or
+   adjective as `law-lookup` reads them (the released source's
+   `lookup.territory` names and aliases, `context/named-place.ts`), is searched
+   with the context resolved for that Land (`knowledgeContextForQuestion`, the
+   operation's `placeNamedIn`), for a chat turn and an outside client alike:
+   its binding editions rank first, the head says `Place: Steiermark, named in
+   the question.`, and a hit of another edition is marked `not the edition that
+   binds` there, with one line that what only such a passage holds is not the
+   law at that place (`passage_print.OTHER_EDITION_NOTE`). A query naming two
+   Länder, or the site's own, keeps the turn's place.
    The summary per Land is in
    [`country-extensibility.md`](country-extensibility.md#oib-editions-per-land).
 - **Bundesland** — `resolve_federal_state`: the validated envelope token wins
