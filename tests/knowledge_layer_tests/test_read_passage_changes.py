@@ -213,3 +213,15 @@ async def test_a_clause_whose_heading_number_alone_is_marked_is_a_renumbering(ch
     chunks[:] = [_chunk("p718", "7.1.8", 15, clause, _marks(clause, ("7.1.8", "editorial")))]
     text = await _read(document=CHANGES, changes=True)
     assert text == "Changed in number or punctuation only, not quoted: 7.1.8 p.15 (renumbered)."
+
+
+async def test_a_drawing_page_of_a_change_list_is_not_named_as_not_read_for_marks(chunks):
+    term = "Abstellraum\nRaum zum Abstellen von Fahrrädern und Kinderwagen."
+    drawing = _chunk("d18", "", 18, "[DRAWING from page 18]\n\naxonometric Abstrakte Linienzeichnung", None)
+    chunks[:] = [
+        _chunk("p5", "", 5, term, _marks(term, ("und Kinderwagen", "content"))),
+        drawing.model_copy(update={"content_type": ContentType.DRAWING}),
+    ]
+    text = await _read(document=CHANGES, changes=True)
+    assert "[+und Kinderwagen+]" in text
+    assert "Not read for marks" not in text

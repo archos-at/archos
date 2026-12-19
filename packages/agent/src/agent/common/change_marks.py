@@ -12,6 +12,7 @@ _BRACKETS = {CONTENT: ("[+", "+]"), EDITORIAL: ("[~", "~]")}
 MARKERS_RE = re.compile(r"\[[+~]|[+~]\]")
 EARLIER_EDITION = "the edition before"
 CHANGES_ONLY = "changes_only"
+PICTURED = frozenset({"drawing", "image", "chart"})
 UNREAD_NOTE = (
     "(not read for marks: the colours of this passage could not be read, as on a page read from its picture; "
     "compare it with the edition before)"
@@ -26,6 +27,11 @@ class ChangeMark:
     start: int
     end: int
     kind: str
+
+
+def unread_for_marks(chunk: Any) -> bool:
+    pictured = str(getattr(chunk, "content_type", "") or "") in PICTURED
+    return stored_marks(getattr(chunk, "metadata", None)) is None and not pictured
 
 
 def stored_marks(metadata: Mapping[str, Any] | None) -> tuple[ChangeMark, ...] | None:

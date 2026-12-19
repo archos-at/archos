@@ -184,3 +184,64 @@ class TestATableReadIsOneTable:
 
         assert "(Teil 1 von 3)" in out
         assert "(Teil 3 von 3)" in out
+
+
+GK5 = "GK 5 mit abgeschlossenem Gang, Freilauftürschließer und Rauchabzugseinrichtung (4)"
+CAPTION_2B = "Tabelle 2b: Anforderungen an Treppenhäuser in Gebäuden der Gebäudeklasse 5"
+HEADER_2B = f"| Gegenstand | GK 5 mit Schleuse und Rauchabzugseinrichtung | {GK5} |\n|---|---|---|"
+NOTE_4 = "(4) Ergänzend zu Punkt 3.2.2 müssen Türen in EI2 30-C mit Freilauftürschließer ausgestattet sein;"
+
+
+def _marked_part(number: int, of: int, rows: str, runs: list[tuple[str, int]]) -> Chunk:
+    content = f"{RUNNING_TITLE}\n{CAPTION_2B} (Teil {number} von {of})\n\n{HEADER_2B}\n{rows}"
+    chunk = _chunk("Tabelle 2b", content, kind=ContentType.TABLE, page=27 + number, part=number)
+    marks = [_run(content, run, after) for run, after in runs]
+    chunk.metadata.update(chunking="table", clause_path=CAPTION_2B, change_marks=marks, changes_against="2019")
+    return chunk
+
+
+def _run(content: str, run: str, after: int) -> dict[str, object]:
+    start = content.index(run, after)
+    return {"start": start, "end": start + len(run), "kind": "content"}
+
+
+class TestAJoinedTableKeepsEachPartsMarksInPlace:
+    async def test_the_new_gk_5_column_its_cells_and_footnote_stay_marked_in_the_joined_table(self, store):
+        part_one = (
+            "| 1.1 in oberirdischen Geschoßen (1) | REI 90 und A2 | REI 90 und A2 |\n| 6 Geländerfüllungen | B | B |"
+        )
+        part_two = f"| 9.1 Lage | an der obersten Stelle | an der obersten Stelle |\n| {NOTE_4} |  |  |"
+        first = f"{RUNNING_TITLE}\n{CAPTION_2B} (Teil 1 von 2)\n\n{HEADER_2B}\n"
+        second = f"{RUNNING_TITLE}\n{CAPTION_2B} (Teil 2 von 2)\n\n{HEADER_2B}\n"
+        store.chunks = [
+            _marked_part(
+                1, 2, part_one, [(GK5, 0), ("REI 90 und A2 |", len(first) + 40), ("6 Geländerfüllungen | B | B", 0)]
+            ),
+            _marked_part(2, 2, part_two, [(GK5, 0), ("an der obersten Stelle |", len(second) + 30), (NOTE_4, 0)]),
+        ]
+
+        out = await _read(document=TITLE, clause="Tabelle 2b")
+
+        assert f"> | Gegenstand | GK 5 mit Schleuse und Rauchabzugseinrichtung | [+{GK5}+] |" in out
+        assert "> |---|---|---|" in out
+        assert "> | 1.1 in oberirdischen Geschoßen (1) | REI 90 und A2 | [+REI 90 und A2+] |" in out
+        assert "> | [+6 Geländerfüllungen+] | [+B+] | [+B+] |" in out
+        assert "> | 9.1 Lage | an der obersten Stelle | [+an der obersten Stelle+] |" in out
+        assert f"> [+{NOTE_4}+]" in out
+
+    async def test_a_mark_never_crosses_a_cell_or_a_row(self, store):
+        rows = (
+            "| 1.1 in oberirdischen Geschoßen | REI 90 und A2 | REI 90 und A2 |\n"
+            "| 1.2 in unterirdischen Geschoßen | REI 90 | REI 90 |"
+        )
+        content = f"{RUNNING_TITLE}\n{CAPTION_2B} (Teil 1 von 1)\n\n{HEADER_2B}\n{rows}"
+        across = content.index("REI 90 und A2 |\n| 1.2")
+        part = _marked_part(1, 1, rows, [])
+        part.metadata["change_marks"] = [{"start": across, "end": across + 40, "kind": "content"}]
+        store.chunks = [part]
+
+        out = await _read(document=TITLE, clause="Tabelle 2b")
+
+        assert "> | 1.1 in oberirdischen Geschoßen | REI 90 und A2 | [+REI 90 und A2+] |" in out
+        assert "> | [+1.2 in unterirdischen+] Geschoßen | REI 90 | REI 90 |" in out
+        assert all(line.count("[+") == line.count("+]") for line in out.split("\n"))
