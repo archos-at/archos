@@ -5944,6 +5944,10 @@
     "de": "Zum Prüfen einer Zeichnung brauchen Sie keine Modi: Klicken Sie auf einen Raum, um dessen Fläche anzuzeigen, auf ein Symbol, um alle gleichen Symbole zu zählen, ziehen Sie zum Messen und vergleichen Sie über eine einzige Leiste am unteren Rand mit einer älteren Revision oder einer Raumliste. Eine Leiste unter dem Titel zeigt, was erfasst wurde, und weist bei einem Scan darauf hin, dass Messungen nur Näherungswerte sind. Offene Anmerkungen aus einer älteren Revision werden zu einer einzigen Zeile zusammengefasst, die Sie übernehmen können."
   },
   {
+    "en": "Right after an update, ARCHOS could answer that no edition of an OIB-Richtlinie bound in a Land on a past day, and leave a Land out, although the binding data held the edition. It now reads the binding data of the running version only.",
+    "de": "Direkt nach einem Update konnte ARCHOS antworten, dass an einem früheren Tag in einem Land keine Ausgabe einer OIB-Richtlinie galt, und dabei ein Land auslassen, obwohl die verbindlichen Daten die Ausgabe enthielten. Nun liest ARCHOS nur noch die verbindlichen Daten der laufenden Version."
+  },
+  {
     "en": "Right-click a component in a model and choose Box um Auswahl to cut away everything outside a box around it and zoom to it; Escape or the × on Box um … takes the box off again.",
     "de": "Klicken Sie in einem Modell mit der rechten Maustaste auf eine Komponente und wählen Sie „Box um Auswahl“, um alles außerhalb eines Kastens um die Komponente herum wegzuschneiden und auf sie zu zoomen; drücken Sie Escape oder klicken Sie auf das × bei „Box um …“, um den Kasten wieder zu entfernen."
   },
@@ -8894,6 +8898,10 @@
   {
     "en": "Where nobody has reviewed a country's records yet, the chat says it reads that law from an uncurated official source, and it says when a newer edition is known.",
     "de": "Wenn die Unterlagen eines Landes noch niemand geprüft hat, weist der Chat darauf hin, dass er das betreffende Gesetz aus einer nicht kuratierten offiziellen Quelle bezieht, und nennt, falls bekannt, eine neuere Fassung."
+  },
+  {
+    "en": "Where the binding data holds no record for a Land on a day, ARCHOS says the data holds none instead of saying that no edition bound, and names each Land it has no record for.",
+    "de": "Wenn die Bindungsdaten an einem Tag keinen Eintrag für ein Land enthalten, weist ARCHOS darauf hin, dass keine Daten vorliegen, statt anzugeben, dass keine Ausgabe gebunden wurde, und nennt jedes Land, für das kein Eintrag vorliegt."
   },
   {
     "en": "Where the drawing does not settle a room's area, the answer says so as a judgement: a cabin counted in or a pier left out, each with the area had it gone the other way, and an open passage read as the room's edge.",
