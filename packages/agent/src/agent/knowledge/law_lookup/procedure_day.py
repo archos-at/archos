@@ -194,10 +194,8 @@ _PENDING_VERB = re.compile(
 )
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
 _OBJECT_DET = r"(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)"
-_OBJECT_ACTION = (
-    r"(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung|"
-    r"erwerb\w*|erhalt\w*)"
-)
+_OBJECT_STEM = r"(?:erlang|erteil|erheb|erwirk|beantrag|ausstell|einhol|genehmig|erwerb|erhalt)"
+_OBJECT_ACTION = rf"{_OBJECT_STEM}(?:ung(?:s|en)?|ens|s|en)?"
 _OBJECT_WORD = (
     rf"(?!(?:{_OBJECT_DET})\b)"
     r"(?![a-zäöüß]*(?:ung|heit|keit|schaft|nis|tum|ling)\b)[a-zäöüß]+"
@@ -209,12 +207,17 @@ _OBJECT_HEAD = (
 _OBJECT_PHRASE = re.compile(
     rf"^\s*{_OBJECT_HEAD}\b"
     rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_WORD})*"
     rf"(?:\s+{_OBJECT_ACTION})?"
     rf"(?:\s+{_OBJECT_DET})?"
     rf"(?:\s+{_OBJECT_WORD})*\s*$"
 )
 _GENITIVE_OBJECT = re.compile(
-    rf"^\s+{_OBJECT_DET}(?:\s+{_OBJECT_ACTION})?(?:\s+{_OBJECT_DET})?(?:\s+{_OBJECT_WORD})*\s*$"
+    rf"^\s+{_OBJECT_DET}"
+    rf"(?:\s+{_OBJECT_WORD})*"
+    rf"(?:\s+{_OBJECT_ACTION})?"
+    rf"(?:\s+{_OBJECT_DET})?"
+    rf"(?:\s+{_OBJECT_WORD})*\s*$"
 )
 _OBJECT_BLOCKED = re.compile(
     r"\b(?:widerruf\w*|nichtigerklärung\w*|nichtigerklaerung\w*|nichtigkeitserklärung\w*|"
@@ -225,9 +228,17 @@ LATEST = "the latest day it can be; an earlier filing can fall under an earlier 
 _ABBREV_GUARD = (
     r"(?<!ziff)(?<!inkl)(?<!evtl)(?<!ggf)(?<!bzw)(?<!usw)(?<!vgl)"
     r"(?<!uabs)(?<!unterabs)(?<!insb)(?<!allg)(?<!bspw)(?<!zzgl)(?<!einschl)"
+    r"(?<!abgb)(?<!stgb)(?<!stpo)(?<!asvg)(?<!estg)(?<!ustg)(?<!eheg)"
+    r"(?<!urhg)(?<!vwgh)(?<!eugh)(?<!vfgg)(?<!vwgg)(?<!egvg)(?<!aktg)(?<!gewo)(?<!gmbhg)"
+    r"(?<!kschg)(?<!finstg)"
 )
-_CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
-_SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
+_SENTENCE_DOT = r"(?!\s+(?:nr\b|§|\d))(?=\s+\S)"
+_CLAUSE_END = re.compile(
+    rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.{_SENTENCE_DOT}|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)"
+)
+_SEGMENT_END = re.compile(
+    rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.{_SENTENCE_DOT}|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)"
+)
 _BREAK = re.compile(r"[,:()]")
 _DETACHED = 1000
 _YEAR_PARTS = {"anfang": (1, 3), "early": (1, 3), "beginning of": (1, 3), "mitte": (4, 9), "mid": (4, 9)}
