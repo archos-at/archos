@@ -29,13 +29,15 @@ from .table_changes import REWRITTEN
 from .table_changes import Change
 from .table_changes import compared_rows
 
-_UNITS = ("m²", "m³", "kWh", "kW", "cm", "mm", "km", "kg", "m", "t", "%", "°C", "Lux", "dB", "Minuten", "Stunden")
+_UNITS = ("m²", "m³", "kWh", "kW", "cm", "mm", "km", "kg", "m", "t", "%", "‰", "°C", "Lux", "dB", "Minuten", "Stunden")
 _UNIT = "|".join(re.escape(unit) for unit in _UNITS)
+_SYMBOL_UNITS = frozenset({"%", "‰"})
 _QUANTITY = re.compile(rf"(?<![\w.,])(\d+(?:[.,]\d+)*)\s*({_UNIT})(?![\w²³])")
 _CLASSES = re.compile(r"\b(?:Gebäudeklassen?|GK)\s+(\d+(?:\s*(?:,|bis|und|oder|sowie)\s*\d+)*)")
 _CLASS_UNIT = "GK"
 _ITEM = re.compile(r"^[ \t]*(?:(?P<letter>[a-z]\))|(?P<dash>[-−–•]))[ \t]+", re.MULTILINE)
-_WORD = re.compile(r"\w+")
+_WORD = re.compile(r"\w+|[<>≤≥%‰]")
+_SIGN = re.compile(r"[<>≤≥]")
 _CONTEXT_WORDS = 6
 _ITEM_CHARS = 90
 _LEAD_CHARS = 320
@@ -109,7 +111,11 @@ def differences(old: str, new: str, below: str = "") -> list[Difference]:
     rows = read_rows(old), read_rows(new)
     both = bool(rows[0]) and bool(rows[1])
     prose_old, prose_new = (without_tables(old), without_tables(new)) if both else (old, new)
-    found = [*_changed_values(prose_old, prose_new), *_moved_items(prose_old, prose_new)]
+    found = [
+        *_changed_values(prose_old, prose_new),
+        *_changed_signs(prose_old, prose_new),
+        *_moved_items(prose_old, prose_new),
+    ]
     told = [told for item in found for told in item.told]
     kept = f"{below}\n{new}" if both else below
     found += [*_gone(prose_old, prose_new, told, kept), *_dropped(prose_old, prose_new, told, kept)]
@@ -200,7 +206,7 @@ def _changed_values(old: str, new: str) -> list[Difference]:
     used: set[tuple[str, int]] = set()
     pairs = [*_paired(old, before, new, after, True, used), *_paired(old, before, new, after, False, used)]
     left = [now for other, now in enumerate(after) if ("new", other) not in used]
-    return [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value]
+    return [_changed(old, new, was, now, left) for was, now in pairs if was.value != now.value or was.unit != now.unit]
 
 
 def _paired(
@@ -210,7 +216,7 @@ def _paired(
         (*_likeness(old, was, new, now), -abs(was.start - now.start), at, other)
         for at, was in enumerate(before)
         for other, now in enumerate(after)
-        if was.unit == now.unit and (was.value == now.value) == equal
+        if _matches(was, now, equal)
     ]
     pairs = []
     for _both, best, _near, at, other in sorted(candidates, reverse=True):
@@ -218,6 +224,33 @@ def _paired(
             used |= {("old", at), ("new", other)}
             pairs.append((before[at], after[other]))
     return pairs
+
+
+def _matches(was: _Value, now: _Value, equal: bool) -> bool:
+    if was.unit == now.unit:
+        return (was.value == now.value) == equal
+    return not equal and was.unit in _SYMBOL_UNITS and now.unit in _SYMBOL_UNITS
+
+
+def _changed_signs(old: str, new: str) -> list[Difference]:
+    before, after = list(_SIGN.finditer(old)), list(_SIGN.finditer(new))
+    if not before and not after:
+        return []
+    matcher = SequenceMatcher(None, [found[0] for found in before], [found[0] for found in after], autojunk=False)
+    return [
+        _sign(old, new, before[at], after[other])
+        for kind, first, last, start, end in matcher.get_opcodes()
+        if kind == "replace"
+        for at, other in zip(range(first, last), range(start, end), strict=False)
+        if before[at][0] != after[other][0]
+    ]
+
+
+def _sign(old: str, new: str, was: re.Match[str], now: re.Match[str]) -> Difference:
+    lead = " ".join(new[: now.start()].split()[-_CONTEXT_WORDS:])
+    shown = f"{quoted(was[0], _LEAD_CHARS)} → {quoted(now[0], _LEAD_CHARS)}"
+    said = f"{shown} ({quoted(f'… {lead} {now[0]}', _LEAD_CHARS)})"
+    return Difference(said, ((now.start(), now.end()),), ((was.start(), was.end()),))
 
 
 def _likeness(old: str, was: _Value, new: str, now: _Value) -> tuple[float, float]:
@@ -237,7 +270,7 @@ def _dice(one: set[str], other: set[str]) -> float:
 
 def _changed(old: str, new: str, was: _Value, now: _Value, left: Sequence[_Value]) -> Difference:
     lead = " ".join(new[: now.start].split()[-_CONTEXT_WORDS:])
-    shown = f"{_shown(was.unit, was.value)} → {_shown(now.unit, now.value)}"
+    shown = _changed_shown(was, now)
     said = f"{shown} ({quoted(f'… {lead} {new[now.start : now.end]}', _LEAD_CHARS)})"
     alike = [other for other in left if other.value == now.value and _likeness(old, was, new, other)[1] >= _SAME_PLACE]
     spans = [span for value in (now, *alike) for span in _differing(new, value, was.value)]
@@ -250,6 +283,13 @@ def _differing(text: str, value: _Value, was: str) -> list[Span]:
     parts = [(start + part.start(), start + part.end()) for part in re.finditer(r"\S+", text[slice(*value.number)])]
     differing = [(low, high) for low, high in parts if text[low:high] not in kept]
     return differing or [value.number]
+
+
+def _changed_shown(was: _Value, now: _Value) -> str:
+    before, after = _shown(was.unit, was.value), _shown(now.unit, now.value)
+    if was.unit != now.unit:
+        before, after = quoted(before, _LEAD_CHARS), quoted(after, _LEAD_CHARS)
+    return f"{before} → {after}"
 
 
 def _shown(unit: str, value: str) -> str:

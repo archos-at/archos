@@ -220,7 +220,7 @@ async def wording_trailer(targets: Sequence[PassageTarget], changed: Sequence[An
     if earlier is None or not same_edition(against or "", earlier):
         return ""
     before, edition = await asyncio.gather(_whole_edition(earlier), _whole_edition(listed))
-    found = compared(before, changed, missed_only=True, edition=edition)
+    found = compared(before, changed, missed_only=True, edition=edition, removed_clauses=False)
     if not found:
         return ""
     listed_lines = "\n".join(f"- {shown_clause(clause)}: {'; '.join(said)}" for clause, said in found.items())

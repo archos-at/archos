@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 
 from knowledge_layer.read_passage import changed_here
@@ -264,3 +265,163 @@ def test_a_value_equal_to_a_renumbered_chapter_is_still_named_as_changed():
         "was 7.1 in the edition before",
         '"5" → "6" after "… Der Abstand muss mindestens"',
     ]
+
+
+STAIRS = (
+    "Bei Treppen darf die lichte Treppenlaufbreite die Mindestmaße der Tabelle 1 nicht unterschreiten. "
+    "Diese Anforderungen gelten sinngemäß auch für Podeste und Rampen."
+)
+WIDTH = (
+    "Bei Gängen und Treppen im Verlauf von Fluchtwegen für mehr als 120 Personen muss die lichte Breite für "
+    "jeweils weitere angefangene zehn Personen um jeweils 10 cm erhöht werden."
+)
+DOORS = "Türen müssen jederzeit leicht geöffnet werden können."
+GARAGES = "Zusätzliche Anforderungen an Garagen und Parkdecks für Kraftfahrzeuge"
+FRESH = (
+    "In Garagen mit mehr als 50 Stellplätzen ist eine automatische Brandmeldeanlage mit Weiterleitung an die "
+    "Feuerwehr vorzusehen."
+)
+SIGNS = "Bei Gebäuden mit ≤ 3 oberirdischen Geschoßen sind Wände in EI 30 auszuführen und Decken in REI 30."
+SLOPE = "Das Längsgefälle von Rampen im Verlauf von Fluchtwegen darf höchstens 10 % betragen."
+VALUE = (
+    "Bei Gebäuden mit nicht mehr als 5 oberirdischen Geschoßen gelten die Anforderungen der Tabelle 2 "
+    "sinngemäß auch für Zubauten."
+)
+
+
+def _others(lists: dict[str, list[str]]) -> list[str]:
+    return [line for lines in lists.values() for line in lines]
+
+
+def test_symbols_are_compared_and_named():
+    found = compared(_edition("old", {"4.2": SIGNS}), _edition("new", {"4.2": SIGNS.replace("≤", "≥")}))
+
+    assert any('"≤" → "≥"' in line for line in found["4.2"])
+    slope = compared(_edition("old", {"4.2": SLOPE}), _edition("new", {"4.2": SLOPE.replace("10 %", "10 ‰")}))
+    assert any('"10 %" → "10 ‰"' in line for line in slope["4.2"])
+
+
+def test_a_renumbered_clause_names_a_symbol_change():
+    old = _edition("old", {"4.1": STAIRS, "4.2": SIGNS, "4.3": WIDTH})
+    new = _edition("new", {"4.1": STAIRS, "4.3": SIGNS.replace("≤", "≥"), "4.4": WIDTH})
+    found = compared(old, new)["4.3"]
+
+    assert "was 4.2 in the edition before" in found
+    assert any('"≤" → "≥"' in line for line in found)
+
+
+def test_a_moved_sentence_with_a_changed_symbol_does_not_stand_elsewhere():
+    old = _edition("old", {"4.1": f"{STAIRS} {SIGNS}", "4.5": GARAGES})
+    new = _edition("new", {"4.1": STAIRS, "4.5": f"{GARAGES} {SIGNS.replace('≤', '≥')}"})
+    found = compared(old, new)
+
+    assert not [line for line in _others(found) if "now stands in 4.5" in line]
+    assert any(line.startswith("no longer says") for line in found["4.1"])
+
+
+def test_a_value_equal_to_a_renumbering_is_still_named_as_changed():
+    changed = VALUE.replace("5 oberirdischen", "6 oberirdischen")
+    old = _edition("old", {"4": STAIRS, "5": VALUE, "6": WIDTH})
+    new = _edition("new", {"4": STAIRS, "5": FRESH, "6": changed, "7": WIDTH})
+    found = compared(old, new)
+
+    assert '"5" → "6"' in " ".join(found["6"])
+    assert any("now stands, changed, in 6" in line for line in found["5"])
+
+
+def test_a_clause_whose_number_now_holds_a_merged_heading_and_body_pairs_with_the_body():
+    heading = "Anforderungen an wärmeübertragende Bauteile bei Einzelmaßnahmen an der Gebäudehülle"
+    body = (
+        "Bei der Renovierung eines Gebäudes oder Gebäudeteiles mittels Einzelmaßnahmen sowie bei der Erneuerung "
+        "eines Bauteiles dürfen bei konditionierten Räumen maximale Wärmedurchgangskoeffizienten, die nach einer "
+        "der beiden folgenden Methoden ermittelt werden, nicht überschritten werden. Vor der Erneuerung eines "
+        "Bauteiles oder vor der größeren Renovierung eines Gebäudes oder Gebäudeteiles ist ein Sanierungskonzept "
+        "zu erstellen, dessen Ziel die Erreichung der Anforderungen gemäß Punkt 4.3.1 für die größere Renovierung "
+        "von Wohngebäuden bzw. Punkt 4.3.2 für die größere Renovierung von Nicht-Wohngebäuden ist. Auf ein "
+        "derartiges Sanierungskonzept kann verzichtet werden, wenn die maximalen Wärmedurchgangskoeffizienten für "
+        "Bauteile der thermischen Gebäudehülle um mindestens 18 % und ab 1.1.2021 um mindestens 24 % unterschritten "
+        "werden. Bei Gefälledämmungen ist analog zu Punkt 4.4 vorzugehen."
+    )
+    changed = body.replace("18 % und ab 1.1.2021 um mindestens ", "").replace("analog zu", "gemäß")
+    old = _edition("old", {"4.5": heading, "4.5.1": body})
+    new = _edition("new", {"4.5": f"{heading}\n{changed}"})
+    found = compared(old, new)
+
+    assert found["4.5"][0] == "was 4.5.1 in the edition before"
+    assert any('drops "18 % und ab 1.1.2021 um mindestens"' in line for line in found["4.5"])
+    assert any('"analog zu" → "gemäß"' in line for line in found["4.5"])
+
+
+def test_a_deleted_clause_under_a_reused_number_is_named_as_gone():
+    old = _edition("old", {"3.1.1": STAIRS, "3.1.2": HOMES, "3.1.3": UNITS})
+    new = _edition("new", {"3.1.1": STAIRS, "3.1.2": FRESH, "3.1.3": UNITS})
+    found = compared(old, new)["3.1.2"]
+
+    assert any(line.startswith("no longer says") and "Fluchtwege" in line for line in found)
+
+
+def test_a_wholly_removed_clause_is_named_as_gone():
+    old = _edition("old", {"3.1.1": STAIRS, "3.1.2": HOMES, "3.1.3": UNITS})
+    new = _edition("new", {"3.1.1": STAIRS, "3.1.3": UNITS})
+    found = compared(old, new)
+
+    assert any(line.startswith("no longer says") and "Fluchtwege" in line for line in found["3.1.2"])
+    assert "3.1.1" not in found
+    assert "3.1.3" not in found
+
+
+def test_an_unrelated_pair_does_not_flood_removed_clauses():
+    old = _edition("old", {"4.1": STAIRS})
+    new = _edition("new", {"9.1": FRESH})
+
+    assert compared(old, new) == {}
+
+
+def test_a_sentence_moved_out_of_a_renumbered_clause_is_said_to_stand_where_it_is():
+    treppenhaus = "Für Treppenhäuser gelten die Anforderungen der Tabelle 1."
+    old = _edition("old", {"4.2": f"{STAIRS} {DOORS} {WIDTH}", "4.4": treppenhaus})
+    new = _edition("new", {"4.3": f"{STAIRS} {WIDTH}", "4.4": f"{treppenhaus} {DOORS}"})
+    found = compared(old, new)
+
+    assert found["4.3"] == [
+        "was 4.2 in the edition before",
+        f'"{DOORS[:-1]}" now stands in 4.4',
+    ]
+
+
+def test_pairing_is_cached_by_both_editions_and_not_stale():
+    from knowledge_layer.read_passage import moved_text
+
+    moved_text._paired_cached.cache_clear()
+    old = _edition("old", {"2.8.4": FIFTEEN, "2.8.5": FORTY})
+    new = _edition("new", {"2.8.5": FIFTEEN, "2.8.6": FORTY})
+    first = compared(old, new)
+    compared(old, [chunk for chunk in new if _clause(chunk) == "2.8.5"], edition=new)
+    assert moved_text._paired_cached.cache_info().hits >= 1
+    other = compared(old, _edition("new", {"2.8.5": FORTY, "2.8.6": FIFTEEN}))
+    assert first["2.8.5"][0] == "was 2.8.4 in the edition before"
+    assert "2.8.5" not in other
+    assert moved_text._paired_cached.cache_info().misses >= 2
+
+
+async def test_reading_many_clauses_fetches_each_whole_edition_once(monkeypatch):
+    old = _edition("old", {"2.8.4": FIFTEEN, "2.8.5": FORTY, "2.8.6": BOTH_WAYS})
+    new = _edition("new", {"2.8.5": FIFTEEN, "2.8.6": FORTY, "2.8.7": BOTH_WAYS})
+    reads = _reads(old, new)
+    whole = []
+
+    async def counted(targets, filters, label, limit):
+        if label.startswith("wording of "):
+            whole.append((targets[0].file_name, label))
+        return await reads(targets, filters, label, limit)
+
+    monkeypatch.setattr(changed_here, "_fetch_all", counted)
+    earlier = PassageTarget("base_corpus", "old", None, title="Ausgabe 2019")
+    listed = PassageTarget("base_corpus", "new", None, title="Änderungen 2023")
+    editions: dict = {}
+    marked = await asyncio.gather(
+        changed_here._marked(listed, "2.8.5", 1, earlier, editions),
+        changed_here._marked(listed, "2.8.6", 1, earlier, editions),
+    )
+    assert all(item is not None for item in marked)
+    assert len(whole) == 2
