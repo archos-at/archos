@@ -1,0 +1,10 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A Punkt that refers to another Punkt of the same guideline, such as
+    OIB-Richtlinie 2 Punkt 3.9.12 c) on battery enclosures ("wie unter Punkt
+    3.9.2 gefordert"), now comes with that Punkt, right after it. A search on
+    battery storage now shows what the Batterieraum or its enclosure must
+    achieve (REI 90 / EI 90, A2, EI2 30-C doors).
