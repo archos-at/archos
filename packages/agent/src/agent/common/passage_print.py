@@ -53,6 +53,7 @@ UNMARKED_EDITION_NOTE = "not marked where it binds"
 
 MAX_RENDERED_REGIONS = 3
 MAX_INLINE_NOTE_CHARS = 240
+MAX_NOTE_LABEL_CHARS = 60
 
 _UNSORTED_CLASS = "other"
 _SHELF_WORDS = {Shelf.PROJECT: "project file", Shelf.OFFICE_SHELF: "office library"}
@@ -88,7 +89,7 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
         yield _line(document, first, stated)
         for note in document.notes:
             at = stated.setdefault(note, first)
-            yield note if at == first else f"{note.split(':', 1)[0]}: as at [{at}]"
+            yield note if at == first else _referred(note, at)
         for number, hit in document.texts:
             yield f"[{number}] {', '.join(_place(hit))}"
             yield quotes[number]
@@ -111,6 +112,13 @@ def _marked_as(hit: GroundingHit, against: str | None) -> GroundingHit:
 
 def _listed(hit: GroundingHit, unread: bool) -> str:
     return " ".join([*_place(hit, listed=True), *(["(not read for marks)"] if unread else [])])
+
+
+def _referred(note: str, at: int) -> str:
+    label, colon, _ = note.partition(": ")
+    if colon and len(label) <= MAX_NOTE_LABEL_CHARS:
+        return f"{label}: as at [{at}]"
+    return REPEATED_STATUS_NOTE.format(at=at)
 
 
 def _line(document: _Document, first: int, stated: dict[str, int]) -> str:

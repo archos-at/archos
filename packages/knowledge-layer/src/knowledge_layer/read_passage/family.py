@@ -8,9 +8,11 @@ from typing import Any
 
 from knowledge_layer.search import binds_here
 
+from .family_lines import Companion
 from .family_lines import companions_of
 from .family_lines import family_trailer
 from .fetch import _fetch_query
+from .marked_clauses import change_lists_read
 from .models import PassageTarget
 from .outline import OutlineEntry
 from .outline import _scope_chunks
@@ -154,6 +156,20 @@ def _shown_and_others(members: Sequence[FamilyMember]) -> tuple[tuple[FamilyMemb
     return tuple(shown.values()), tuple(others)
 
 
+def _change_lists(base: Any, companions: Sequence[Companion]) -> dict[str, PassageTarget]:
+    return {
+        companion.number: PassageTarget(
+            base.collection,
+            companion.file_name,
+            str(base.shelf),
+            document_id=companion.document_id,
+            title=companion.title,
+        )
+        for companion in companions
+        if companion.kind == "amendment" and not companion.of_guide
+    }
+
+
 def _targets(base: Any, family: Any, rows: Sequence[Any], part: str | None) -> list[tuple[PassageTarget, str, Any]]:
     by_file = {str(getattr(row, "file_name", "")): row for row in rows}
     held = zip(
@@ -201,13 +217,14 @@ async def family_overview(entries: Sequence[Any], family_key: str, part: str | N
     shown, others = _shown_and_others(members)
     parts = held if narrowed else tuple(member.number for member in shown)
     companions = companions_of(rows, family.label, shown)
+    marked = await change_lists_read(_change_lists(base, companions))
     chunks = tuple(chunk for member in shown for chunk in member.chunks)
     logger.info("Family overview: %s read %d member(s), shows %d", family.label, len(members), len(shown))
     return FamilyOverview(
         label=family.label,
         members=shown,
         chunks=chunks,
-        trailer=family_trailer(family.label, shown, others, companions, parts),
+        trailer=family_trailer(family.label, shown, others, companions, parts, marked),
         structural=all(member.structural for member in members),
         others=others,
         parts=parts,

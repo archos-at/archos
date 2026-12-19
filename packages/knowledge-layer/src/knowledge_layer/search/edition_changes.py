@@ -22,6 +22,7 @@ _EDITION_WORDS = re.compile(
 )
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 _GUIDE_WORDS = re.compile(r"leitfaden|guide\b", re.IGNORECASE)
+MARKED_REACH = 600
 
 
 def asks_for_changes(query: str | None) -> bool:
@@ -67,11 +68,14 @@ def asked_guidelines(query: str) -> frozenset[str]:
 def _tier(chunk, asked: frozenset[str], guides: bool) -> int:
     from agent.common.change_documents import is_guide
     from agent.common.change_documents import names_guideline
+    from agent.common.change_marks import CONTENT
 
     name = chunk.file_name or ""
     if not is_change_document(chunk) or (asked and not names_guideline(name, asked)):
-        return 2
-    return 1 if asked and is_guide(name) and not guides else 0
+        return 4
+    kinds = marked_kinds(chunk)
+    editorial_only = kinds is not None and CONTENT not in kinds
+    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only)
 
 
 def changes_first(chunks, query: str) -> list:
@@ -80,6 +84,42 @@ def changes_first(chunks, query: str) -> list:
     asked = asked_guidelines(query)
     guides = bool(_GUIDE_WORDS.search(query))
     return sorted(chunks, key=lambda chunk: _tier(chunk, asked, guides))
+
+
+def marked_kinds(chunk) -> frozenset[str] | None:
+    from agent.common.change_marks import stored_marks
+
+    marks = stored_marks(getattr(chunk, "metadata", None))
+    if marks is None:
+        return None
+    text = getattr(chunk, "content", None) or ""
+    return frozenset(mark.kind for mark in marks if text[mark.start : mark.end].strip())
+
+
+def without_unchanged(chunks, query: str) -> list:
+    if not asks_for_changes(query):
+        return list(chunks)
+    return [chunk for chunk in chunks if not (is_change_document(chunk) and marked_kinds(chunk) == frozenset())]
+
+
+async def marked_passages(retriever, collection: str, filters: dict | None, names: list[str]) -> list:
+    from agent.knowledge.base import READING_ORDER
+
+    fetch = getattr(retriever, "fetch", None)
+    if not names or fetch is None:
+        return []
+    within = {"file_name": {"$in": names}}
+    try:
+        chunks = await fetch(
+            collection_name=collection,
+            filters={"$and": [filters, within]} if filters else within,
+            limit=MARKED_REACH,
+            order_by=READING_ORDER,
+        )
+    except Exception:  # noqa: BLE001 - the ranked passages are still the answer
+        logger.warning("The marked passages of %s were not fetched", names, exc_info=True)
+        return []
+    return [chunk for chunk in chunks or () if marked_kinds(chunk)]
 
 
 def changes_lead(chunks, query: str) -> str:

@@ -159,3 +159,54 @@ async def test_a_failed_listing_names_no_change_document(monkeypatch):
 
     monkeypatch.setattr("agent.knowledge.get_available_documents_async", down)
     assert await edition_changes.change_documents_of("base_corpus", frozenset({"2"})) == []
+
+
+def _marked(clause: str, content: str, *marks: tuple[int, int, str]) -> SimpleNamespace:
+    chunk = _chunk(
+        CHANGES_2.file_name,
+        "oib_amendment",
+        clause_id=clause,
+        change_marks=[{"start": start, "end": end, "kind": kind} for start, end, kind in marks],
+        changes_against="Ausgabe April 2019",
+    )
+    chunk.content = content
+    return chunk
+
+
+NEW_CLAUSE = _marked("3.13", "3.13 Photovoltaik", (0, 17, "content"))
+RENUMBERED = _marked("7.1.8", "7.1.8 Wirtschaftsgebäude", (0, 5, "editorial"))
+UNCHANGED = _marked("12", "12 Bauführungen im Bestand")
+BLANK_RUN = _marked("7.3.3", "7.3.3 Decken ", (12, 13, "content"))
+
+
+def test_a_change_question_ranks_content_marks_before_editorial_ones_and_drops_unchanged_text():
+    pool = [UNCHANGED, RENUMBERED, RULE, BLANK_RUN, NEW_CLAUSE]
+
+    kept = edition_changes.without_unchanged(pool, SINCE_2019)
+
+    assert kept == [RENUMBERED, RULE, NEW_CLAUSE]
+    assert edition_changes.changes_first(kept, SINCE_2019) == [NEW_CLAUSE, RENUMBERED, RULE]
+
+
+def test_a_rule_question_keeps_the_unchanged_text_of_a_change_list():
+    assert edition_changes.without_unchanged([UNCHANGED, RULE], "Fluchtweglänge GK 4") == [UNCHANGED, RULE]
+
+
+def test_a_change_list_read_before_marks_were_kept_stays_in_the_answer():
+    assert edition_changes.without_unchanged([CHANGES_2], SINCE_2019) == [CHANGES_2]
+
+
+async def test_the_marked_passages_of_the_named_change_lists_are_fetched_in_reading_order():
+    asked = []
+
+    async def fetch(**arguments):
+        asked.append(arguments)
+        return [UNCHANGED, NEW_CLAUSE, RENUMBERED]
+
+    store = SimpleNamespace(fetch=fetch)
+    found = await edition_changes.marked_passages(store, "base_corpus", {"chunking": {"$ne": "x"}}, ["a.pdf"])
+
+    assert found == [NEW_CLAUSE, RENUMBERED]
+    assert asked[0]["filters"] == {"$and": [{"chunking": {"$ne": "x"}}, {"file_name": {"$in": ["a.pdf"]}}]}
+    assert asked[0]["order_by"] == "reading_order"
+    assert await edition_changes.marked_passages(store, "base_corpus", None, []) == []

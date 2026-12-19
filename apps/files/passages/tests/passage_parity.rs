@@ -28,8 +28,13 @@ fn passages_are_exported_for_comparison() -> Result<(), Box<dyn Error>> {
                 passages = cut_named(&pages, source, label);
                 fastest = fastest.min(started.elapsed().as_secs_f64() * 1000.0);
             }
-            let rows: Vec<_> =
-                passages.iter().map(|passage| json!({"text": passage.text, "embedded": passage.embedded(&file_name, None), "place": passage.place})).collect();
+            let rows: Vec<_> = passages
+                .iter()
+                .map(|passage| {
+                    let changes = passage.changes.as_ref().map(|changes| json!({"change_marks": changes.marks, "changes_against": changes.against}));
+                    json!({"text": passage.text, "embedded": passage.embedded(&file_name, None), "place": passage.place, "changes": changes})
+                })
+                .collect();
             std::fs::write(out.join(format!("{name}.{mode}.json")), serde_json::to_string_pretty(&rows)?)?;
             timings.push(
                 json!({"name": name, "mode": mode, "cut_version": CUT_VERSION, "pages": pages.len(), "passages": passages.len(), "milliseconds": fastest}),

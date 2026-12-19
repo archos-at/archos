@@ -1,0 +1,25 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    When you ask what changed in a guideline, the answer now lists the
+    passages its change list marks as changed, in reading order, instead of
+    unchanged text from the same list.
+  - >
+    The overview of a guideline now names every Punkt its change list marks
+    as new, sub-Punkte included, and says how to list every marked change.
+  - >
+    A question that names one OIB guideline no longer shows passages of
+    other guidelines, and says which it left out. It no longer ends with an
+    office folder that has nothing to do with that guideline.
+  - >
+    When several guidelines share the same long note on where they bind,
+    the note is printed once and the later ones only refer back to it.
+  - >
+    A question that names an edition, such as "Erläuterungen Ausgabe April
+    2019", now finds that edition and lists it first.
+  - >
+    When the answer to which edition binds is the table by Land, the
+    passages below it are listed by place only, without text that has
+    nothing to do with the question.

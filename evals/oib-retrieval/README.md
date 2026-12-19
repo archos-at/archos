@@ -348,6 +348,40 @@ instead that the PDF marks its changes in blue and green and that the marks
 are not in this text, and its lead gives the family search that sets both
 editions' outlines side by side.
 
+The last three columns of the table read the marks and the titles: the share
+of the first six hits that are change-list passages with a content mark, the
+share that are change-list passages read for marks and holding none
+(unchanged text), and, of the questions that name an OIB-Richtlinie, the
+share whose hits hold a base passage of a document whose title names only
+other Richtlinien. The marks come from the cut (`passage_parity` writes each
+passage's `changes`), the titles from the release bundle's `displayTitle`,
+the way the metadata store gives them in production.
+
+Measured on 2026-12-19, `top_k` 16, the change documents cut with their marks,
+before and after a change question fetched every marked passage of its
+Richtlinie's change list and dropped the unchanged ones, a question naming a
+Richtlinie left out the passages of the others (`search/guideline_scope.py`),
+and a question naming a work and the year of one of its editions searched
+that edition and put it first (`binding_edition.named_editions`):
+
+| questions | n | hit@3 | MRR | content-marked in top 6 | unmarked in top 6 | another guideline |
+|---|---|---|---|---|---|---|
+| change | 26 | 1.00 → 1.00 | 0.955 → 0.955 | 0.11 → 0.74 | 0.53 → 0.00 | 0.79 → 0.00 |
+| rule | 62 | 0.82 → 0.82 | 0.670 → 0.670 | 0.00 → 0.00 | 0.00 → 0.00 | 1.00 → 0.00 (2) |
+| special part | 10 | 0.70 → 0.70 | 0.600 → 0.606 | – | – | 0.00 → 0.00 (2) |
+| notes | 10 | 1.00 → 1.00 | 0.800 → 0.800 | – | – | 1.00 → 0.00 (4) |
+| other edition | 2 | 0.50 → 1.00 | 0.250 → 1.000 | – | – | 0.50 → 0.00 (2) |
+
+The number in brackets is how many questions of that row name a Richtlinie.
+Every other answer keeps its rank, definitions, reasons and project questions
+included. The two other-edition questions name an edition that does not bind at the
+site: "Fluchtweglänge OIB-Richtlinie 2 Ausgabe 2023" at a 2019 site came back
+without its answer and now has it at rank 1, "Geländerhöhe OIB-Richtlinie 4
+Ausgabe 2019" at a 2023 site moved from rank 2 to 1. A change list with fewer
+than six content marks fills the rest with its editorial ones (OIB-RL 1 marks
+none in content, its Leitfaden 18), so the share stays below 1. Before, the
+RL 2 change answer held the Erläuterungen zu OIB-RL 1 and 6 among its hits.
+
 ## The Qdrant parity harness (`qdrant_parity/`)
 
 The retrieval gates of

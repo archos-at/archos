@@ -94,6 +94,10 @@ class _Site:
         beside = use is None or use.work_id in self.bound_works
         return beside and not _named(edition_id, use, self.years)
 
+    def names_edition(self, use) -> bool:
+        numbers = _numbers(use)
+        return bool(use.edition_id and numbers and numbers <= self.asked and _named(use.edition_id, use, self.years))
+
     def rule_of(self, chunk) -> tuple[str, str] | None:
         from knowledge_layer.vector_store import KNOWLEDGE_EDITION_FIELD
 
@@ -113,6 +117,15 @@ def site_editions(query: str = "") -> list[str]:
     return sorted(
         {use.edition_id for use in site.uses if use.role in SITE_ROLES and use.edition_id and not site.scoped_out(use)}
     )
+
+
+def named_editions(query: str) -> list[str]:
+    from .edition_changes import asks_for_changes
+
+    if asks_for_changes(query):
+        return []
+    site = _Site(query)
+    return sorted({use.edition_id for use in site.uses if site.names_edition(use)})
 
 
 def parts_out_of_scope(query: str) -> list[str]:
@@ -175,4 +188,9 @@ def binding_editions_first(chunks, query: str, room: int = 0) -> list:
     kept = _best_of_each_part(behind, site)
     slot = min(len(ahead), max(0, room - len(kept))) if room else len(ahead)
     rest = [chunk for chunk in behind if all(chunk is not each for each in kept)]
-    return ahead[:slot] + kept + ahead[slot:] + rest
+    return _named_first(ahead[:slot] + kept + ahead[slot:] + rest, frozenset(named_editions(query)))
+
+
+def _named_first(chunks: list, named: frozenset[str]) -> list:
+    first = [chunk for chunk in chunks if _place(chunk)[0] in named]
+    return first + [chunk for chunk in chunks if _place(chunk)[0] not in named]
