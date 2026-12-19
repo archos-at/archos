@@ -83,22 +83,36 @@ _PRE_WORDS = frozenset(
         "before",
         "from",
         "of",
+        "um",
+        "zwischen",
     )
 )
 _PRE_ARTICLES = frozenset(("dem", "der", "den", "die", "das", "the", "einem", "einer", "einen"))
 _PRE_ARTICLE_HEADS = frozenset(
     ("nach", "vor", "seit", "ab", "von", "vom", "zu", "zum", "zur", "in", "im", "an", "am", "für", "fuer")
 )
+_PRE_SKIP = _PRE_ARTICLES | frozenset(
+    ("spätestens", "spaetestens", "etwa", "rund", "circa", "ca", "ungefähr", "ungefaehr", "und", "oder")
+)
 _PRE_FILING = re.compile(
     r"^(?:eingereicht\w*|einreich\w*|eingebracht\w*|gestellt|beantragt|filed|submitted|lodged|"
     r"\w*ansuchen\w*|\w*antr(?:a|ä)g\w*)$"
 )
+_OPEN_BRACKET = re.compile(r"[(\[{][^()\[\]{}]*$")
 _TIME_AFTER = re.compile(r"^\s*uhr\b")
-_TIME_RANGE = re.compile(r"^\s*(?:bis|[-–—])\s*(?:ca\.\s*)?\d{1,2}(?:[:.]\d{2})?(?:\s*uhr\b)?")
+_TIME_HEAD = re.compile(
+    r"^\s*(?:bis|[-–—])\s*(?:(?:ca\.|circa|etwa|rund|ungefähr|ungefaehr)\s*)*"
+    r"(?P<hour>\d{1,2})(?P<clock>[:.](?P<minute>\d{2}))?\s*(?P<uhr>uhr\b)?"
+)
+_MONTHS_AS_TEXT = frozenset(f"{month:02d}" for month in range(1, 13))
 _UNIT_AFTER = re.compile(
-    r"^\s*(?:%|‰|°|(?:m|cm|mm|km|dm|qm|m²|m2|m3|kg|g|mg|t|h|min|s|l|ml|ha|kw|mw|kwh|"
-    r"meter\w*|quadratmeter\w*|hektar\w*|grad\b|liter\w*|kilowatt\w*|promille\b|prozent\w*|stück\w*)"
-    r"(?![a-zäöüß]))"
+    r"^\s*(?:"
+    r"%|‰|°|"
+    r"(?:m|cm|mm|km|dm|qm|kg|g|mg|t|h|min|s|l|ml|ha|kw|mw|gw|kwh|mwh|gwh|kwp|m²|m2|m3|cbm)"
+    r"(?![a-zäöüß])|"
+    r"[a-zäöüß0-9²³]*(?:meter|metern|liter|litern|gramm|tonne|tonnen|hektar|grad|prozent|promille|"
+    r"stunde|stunden|minute|minuten|sekunde|sekunden|watt|wattstunde|wattstunden)(?![a-zäöüß])"
+    r")"
 )
 _REFERENCE_BEFORE = re.compile(
     r"\b(?:punkt|abs|absatz|ziffer|z|litera|lit|kapitel|tabelle|anhang|nr|nummer|version|fassung|"
@@ -134,16 +148,20 @@ _SHIFTS = (
     (re.compile(r"\b(?:nach(?:\s+dem)?|after)\s*$"), 1, "the day after"),
     (re.compile(r"\b(?:(?:bis|spätestens)(?:\s+(?:zum|am|spätestens))?|until|by|no\s+later\s+than)\s*$"), 0, ""),
 )
-_EFFECT = re.compile(r"\b(?:gelt\w*|gilt|gelten|galt|wirksam|in\s+kraft|effective|valid|applies|apply)\b")
+_EFFECT = re.compile(
+    r"\b(?:gelt\w*|gilt|gelten|galt|gültig\w*|gueltig\w*|anwendbar\w*|anzuwend\w*|maßgeblich\w*|"
+    r"massgeblich\w*|wirksam|in\s+kraft|effective|valid|applies|apply)\b"
+)
+_ADJECTIVAL_EFFECT = re.compile(r"^(?:geltend|gültig|gueltig)\w+$")
 _PENDING_VERB = re.compile(
     r"\b(?:eingereicht\w*|einreich\w*|eingebracht\w*|anh(?:ä|ae)ngig\w*|filed|submitted|lodged|pending)\b"
 )
 _SCOPE = re.compile(r"\b(?:für|fuer|mit|an|bei|beim|gegenüber|gegenueber|von|unter)\b")
 _OBJECT_PHRASE = re.compile(
     r"^\s*(?:auf|um|zur|zu|zum|für|fuer|zwecks|betreffend|wegen|hinsichtlich|ueber|über)\b"
-    r"(?:\s+(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung))?"
-    r"(?:\s+(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des))?"
-    r"(?:\s+[a-zäöüß]+(?:e|en|er|es|em))?\s*$"
+    r"(?:\s+(?:erlangung|erteilung|erhebung|erwirkung|beantragung|ausstellung|einholung|genehmigung))?"
+    r"(?:\s+(?:der|die|das|den|dem|einer|eines|einem|einen|eine|ein|des)(?:\s+[a-zäöüß]+)*"
+    r"|\s+[a-zäöüß]+(?:e|en|er|es|em))?\s*$"
 )
 _OPEN_SHIFT = re.compile(r"\b(?:vor|nach|before|after)(?:\s+(?:dem|der|the))?(?:\s+jahre?)?\s*$")
 LATEST = "the latest day it can be; an earlier filing can fall under an earlier edition"
@@ -271,11 +289,7 @@ def _segment_of(text: str, at: int) -> tuple[int, int]:
 
 def _effect_of(local: str) -> re.Match[str] | None:
     return next(
-        (
-            effect
-            for effect in _EFFECT.finditer(local)
-            if not effect.group(0).startswith(("geltend", "gültig", "gueltig"))
-        ),
+        (effect for effect in _EFFECT.finditer(local) if _ADJECTIVAL_EFFECT.fullmatch(effect.group(0)) is None),
         None,
     )
 
@@ -292,6 +306,9 @@ def _took_effect(text: str, match: re.Match[str]) -> bool:
         return _EFFECT.search(local) is not None
     effect = _effect_of(local)
     if effect is None:
+        return False
+    date_end = match.end() - start
+    if any(date_end <= hit.start() < effect.start() for hit in _PENDING_VERB.finditer(local)):
         return False
     indicators = [hit.start() for hit in _FILING.finditer(local)]
     return any(scope.end() <= min(indicators) for scope in _SCOPE.finditer(local))
@@ -350,31 +367,45 @@ def _pre_date(before: str) -> bool:
     cleaned = before
     while _PAREN.search(cleaned):
         cleaned = _PAREN.sub(" ", cleaned)
+    cleaned = _OPEN_BRACKET.sub(" ", cleaned)
     words = _WORD.findall(cleaned)
-    if not words:
+    index = len(words) - 1
+    while index >= 0 and (words[index] in _PRE_SKIP or words[index].isdigit()):
+        index -= 1
+    if index < 0:
         return False
-    last = words[-1]
-    if last in _PRE_WORDS or _PRE_FILING.fullmatch(last):
+    word = words[index]
+    if word in _PRE_WORDS or _PRE_FILING.fullmatch(word):
         return True
-    return last in _PRE_ARTICLES and len(words) > 1 and words[-2] in _PRE_ARTICLE_HEADS
+    return word in _PRE_ARTICLE_HEADS and any(item in _PRE_ARTICLES for item in words[index + 1 :])
+
+
+def _time_range(after: str) -> bool:
+    head = _TIME_HEAD.match(after)
+    if head is None:
+        return False
+    if head["uhr"] is not None:
+        return True
+    if head["clock"] is not None and head["clock"].startswith(":"):
+        return True
+    return head["minute"] is not None and head["minute"] not in _MONTHS_AS_TEXT
 
 
 def _yearless_date(text: str, hit: re.Match[str]) -> bool:
     if hit.group("numeric") is None:
         return True
-    if not _pre_date(text[: hit.start()]):
+    before = text[: hit.start()]
+    if not _pre_date(before):
         return False
     after = text[hit.end() :]
-    return _TIME_AFTER.match(after) is None and _TIME_RANGE.match(after) is None and _UNIT_AFTER.match(after) is None
+    return _TIME_AFTER.match(after) is None and not _time_range(after) and _UNIT_AFTER.match(after) is None
 
 
 def _dotted_reference(text: str, match: re.Match[str]) -> bool:
     if match["d"] is None or match["y"] is None or len(match["y"]) != 2:
         return False
     before, after = text[: match.start()], text[match.end() :]
-    if _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None:
-        return True
-    return not _pre_date(before)
+    return _REFERENCE_BEFORE.search(before) is not None or _UNIT_AFTER.match(after) is not None
 
 
 def _without_year(text: str, said: str, found: list[_Candidate | Unread]) -> list[Unread]:
