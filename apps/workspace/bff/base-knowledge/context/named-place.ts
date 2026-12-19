@@ -15,7 +15,6 @@ const sourceTerritorySchema = z.object({ lookup: z.object({ territory: territory
 const WORD = /[\p{L}\p{N}]+/gu
 const SHORT_NOUN = 5
 const COMPANY_REACH = 3
-const SENTENCE_BREAK = /[.!?;:\n\r]/
 
 interface Mention {
   choice: string
@@ -186,12 +185,25 @@ function comparedHere(read: Read, index: number): boolean {
   return endsBefore(read.words, afterModifiers(read, index), phrases(PLACE_WORDS.comparing_words)) !== undefined
 }
 
+function listPeriod(gap: string, at: number, joining: ReadonlySet<string>): boolean {
+  const word = gap.slice(0, at).match(/[a-zäöüß]+$/)?.[0]
+  return word !== undefined && joining.has(word)
+}
+
+function sentenceBreaks(gap: string, joining: ReadonlySet<string>): boolean {
+  for (const match of gap.matchAll(/[.!?;:\n\r]/g)) {
+    const at = match.index ?? 0
+    if (match[0] !== '.' || !listPeriod(gap, at, joining)) return true
+  }
+  return false
+}
+
 function joined(read: Read, previous: Mention, mention: Mention): boolean {
   const gap = read.folded.slice(read.spans[previous.end - 1]![1], read.spans[mention.index]![0])
-  if (SENTENCE_BREAK.test(gap)) return false
+  const joining = new Set<string>(PLACE_WORDS.list_words.map(folded))
+  if (sentenceBreaks(gap, joining)) return false
   const between = read.words.slice(previous.end, mention.index)
   if (between.length === 0) return true
-  const joining = new Set<string>(PLACE_WORDS.list_words.map(folded))
   const allowed = new Set<string>([...PLACE_WORDS.article_words, ...PLACE_WORDS.adjective_nouns].map(folded))
   for (const phrase of PLACE_WORDS.placing_words) for (const word of wordsOf(phrase)) allowed.add(folded(word))
   return between.every((word) => joining.has(word) || allowed.has(word)) && between.some((word) => joining.has(word))

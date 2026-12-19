@@ -45,7 +45,7 @@ _ENGLISH_ONLY_MONTHS = frozenset(("january", "february", "march", "may", "june",
 _DAYS = re.compile(
     rf"(?<![\d./])(?:(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})"
     rf"|(?P<d>\d{{1,2}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<y>\d{{4}}|\d{{2}})"
-    rf"|(?P<emonth>{_ENGLISH_MONTH})\s+(?P<eday>\d{{1,2}})(?:st|nd|rd|th)?,\s*(?P<ey>\d{{4}}|\d{{2}})"
+    rf"|(?P<emonth>{_ENGLISH_MONTH})\s+(?P<eday>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<ey>\d{{4}}|\d{{2}})"
     rf"|(?:(?P<nd>\d{{1,2}})\.?\s*|(?P<mpart>{_PART})\s+)?(?P<month>{_MONTH})\s*(?P<ny>\d{{4}}|\d{{2}})"
     rf"|(?P<part>{_PART})\s+(?P<py>\d{{4}}|\d{{2}})"
     rf"|(?P<season>{_SEASON})\s+(?P<sy>\d{{4}}|\d{{2}})(?:/(?:\d{{2}}|\d{{4}}))?"
@@ -59,7 +59,7 @@ _NO_YEAR = re.compile(
     rf"(?P<named>(?:0?[1-9]|[12]\d|3[01])\.?\s*{_MONTH})|"
     rf"(?P<english>{_ENGLISH_MONTH}\s+(?:0?[1-9]|[12]\d|3[01]))|"
     rf"(?:im|vom|seit|ab|bis|anfang|mitte|ende|since|until)\s+{_MONTH})"
-    r"(?![a-zäöü])(?![\d.])(?!\s*\d)"
+    r"(?=(?:st|nd|rd|th)?(?![a-zäöü]))(?!\d)(?!\.(?=[\d.]))(?!\s*\d)"
 )
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")
 _PRE_WORDS = frozenset(
@@ -227,10 +227,13 @@ _ABBREV_GUARD = (
     r"(?<!uabs)(?<!unterabs)(?<!insb)(?<!allg)(?<!bspw)(?<!zzgl)(?<!einschl)"
     r"(?<!abgb)(?<!stgb)(?<!stpo)(?<!asvg)(?<!estg)(?<!ustg)(?<!eheg)"
     r"(?<!urhg)(?<!vwgh)(?<!eugh)(?<!vfgg)(?<!vwgg)(?<!egvg)(?<!aktg)(?<!gewo)(?<!gmbhg)"
-    r"(?<!kschg)(?<!finstg)(?<!bl)"
+    r"(?<!kschg)(?<!finstg)(?<!bl)(?<!sept)(?<!vfslg)(?<!idgf)(?<!aufl)(?<!hrsg)"
+    r"(?<!abs)(?<!pkt)(?<!nr)(?<!lit)(?<!art)(?<![a-zäöüß]z)(?<!ca)(?<!max)(?<!min)"
+    r"(?<!tel)(?<!str)(?<!rd)(?<!hr)(?<!dr)(?<!prof)(?<!jän)(?<!jan)(?<!feb)(?<!mär)(?<!mrz)"
+    r"(?<!mar)(?<!apr)(?<!jun)(?<!jul)(?<!aug)(?<!sep)(?<!okt)(?<!oct)(?<!nov)(?<!dez)(?<!dec)"
 )
-_CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
-_SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß]{{4}})\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!\d|{_MONTH})\S)")
+_CLAUSE_END = re.compile(rf"[;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß])\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!{_MONTH})\S)")
+_SEGMENT_END = re.compile(rf"[,;?!]|{_ABBREV_GUARD}(?<=[a-zäöüß])\.(?=\s+\S)|(?<=\d)\.(?=\s+(?!{_MONTH})\S)")
 _BREAK = re.compile(r"[,:()]")
 _DETACHED = 1000
 _YEAR_PARTS = {"anfang": (1, 3), "early": (1, 3), "beginning of": (1, 3), "mitte": (4, 9), "mid": (4, 9)}

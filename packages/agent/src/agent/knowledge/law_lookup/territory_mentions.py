@@ -199,14 +199,26 @@ def _compared_here(text: _Text, index: int, place: PlaceWords) -> bool:
     return _ends_before(text.words, _after_modifiers(text.words, index, place), comparing) is not None
 
 
+def _list_period(gap: str, at: int, joining: set[str]) -> bool:
+    word = re.search(r"([a-zäöüß]+)$", gap[:at])
+    return word is not None and word.group(1) in joining
+
+
+def _sentence_breaks(gap: str, joining: set[str]) -> bool:
+    for hit in _SENTENCE_BREAK.finditer(gap):
+        if hit.group() != "." or not _list_period(gap, hit.start(), joining):
+            return True
+    return False
+
+
 def _joined(text: _Text, previous: Mention, mention: Mention, place: PlaceWords) -> bool:
     gap = text.folded[text.spans[previous.end - 1][1] : text.spans[mention.index][0]]
-    if _SENTENCE_BREAK.search(gap) is not None:
+    joining = {folded(word) for word in place.list_words}
+    if _sentence_breaks(gap, joining):
         return False
     between = text.words[previous.end : mention.index]
     if not between:
         return True
-    joining = {folded(word) for word in place.list_words}
     allowed = {folded(word) for word in (*place.article_words, *place.adjective_nouns)}
     allowed |= {word for phrase in place.placing_words for word in words_of(phrase)}
     return all(word in joining or word in allowed for word in between) and any(word in joining for word in between)
