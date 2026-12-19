@@ -738,6 +738,9 @@ def test_abbreviated_months_and_references_stay_in_their_sentence():
     new = "3.1 Gemäß Art. V gilt die Regel."
     [found] = differences("3.1 Gemäß Art. IV gilt die Regel.", new)
     assert [new[start:end] for start, end in found.spans] == ["V"]
+    new = "3.1 Gemäß Art. Va gilt die Regel."
+    [found] = differences("3.1 Gemäß Art. IVa gilt die Regel.", new)
+    assert [new[start:end] for start, end in found.spans] == ["Va"]
     new = "3.1 Es gilt z.B. „Die Fenster öffnen“."
     [found] = differences("3.1 Es gilt z.B. „Die Türen öffnen“.", new)
     assert [new[start:end] for start, end in found.spans] == ["Fenster"]
@@ -772,13 +775,16 @@ def test_a_merged_split_quote_spans_its_changed_word_and_a_full_mark_hides_it():
 
 
 def test_a_sentence_ending_abbreviation_ends_the_sentence():
-    for ending in ("usw.", "etc.", "Dez."):
+    for ending in ("usw.", "etc.", "Dez.", "u.s.w.", "u.v.m."):
         old = f"3.1 Die Türen sind zu öffnen {ending} Die Fenster sind zu schließen."
         new = f"3.1 Die Türen sind zu öffnen {ending}"
         assert _said(old, new) == ['no longer says "Die Fenster sind zu schließen"']
 
-    old = "3.1 Die Türen sind zu öffnen usw.\nDie Fenster sind zu schließen."
-    assert _said(old, "3.1 Die Türen sind zu öffnen usw.") == ['no longer says "Die Fenster sind zu schließen"']
+    for ending in ("usw.", "u.s.w."):
+        old = f"3.1 Die Türen sind zu öffnen {ending}\nDie Fenster sind zu schließen."
+        assert _said(old, f"3.1 Die Türen sind zu öffnen {ending}") == [
+            'no longer says "Die Fenster sind zu schließen"'
+        ]
     assert _said("Das ist die Art. Die Türen sind zu öffnen.", "Das ist die Art.") == [
         'no longer says "Die Türen sind zu öffnen"'
     ]
@@ -804,12 +810,23 @@ def test_a_split_sentence_does_not_borrow_a_following_sentence():
 
 
 def test_a_four_digit_ordinal_stays_in_its_sentence():
-    for number in ("1000", "2100"):
-        old = f"3.1 Die Türen sind in der {number}. Spalte der Tabelle anzuwenden."
-        new = old.replace(f"{number}.", f"{int(number) + 1}.")
-        [found] = differences(old, new)
-        assert "Spalte der Tabelle" in found.said
-        assert [new[start:end] for start, end in found.spans] == [str(int(number) + 1)]
+    templates = [
+        "3.1 Die Türen sind in der {number}. Spalte der Tabelle anzuwenden.",
+        "3.1 Die Türen sind bis zur {number}. Spalte der Tabelle anzuwenden.",
+        "3.1 Die Türen sind im {number}. Jahrhundert anzuwenden.",
+        "3.1 Die Türen sind zum {number}. Mal anzuwenden.",
+        "3.1 {number}. Spalte der Tabelle anzuwenden.",
+    ]
+    for template in templates:
+        for number in ("1000", "2100"):
+            old = template.format(number=number)
+            new = old.replace(f"{number}.", f"{int(number) + 1}.")
+            [found] = differences(old, new)
+            assert "anzuwenden" in found.said
+            assert [new[start:end] for start, end in found.spans] == [str(int(number) + 1)]
+
+    old = "3.1 Die Regel gilt in der 2020. Die Türen sind zu öffnen."
+    assert _said(old, "3.1 Die Regel gilt in der 2020.") == ['no longer says "Die Türen sind zu öffnen"']
 
 
 def test_a_four_digit_year_is_not_dropped_as_a_condition():
@@ -831,3 +848,18 @@ def test_a_split_sentence_does_not_take_a_short_trailing_or_middle_sentence():
 
     middle = "3.1 Die Türen sind zu öffnen. Und zu prüfen. Die Fenster sind zu schließen."
     assert all("Und zu prüfen" not in found.said for found in differences(old, middle))
+
+
+def test_a_four_digit_quantity_is_still_dropped():
+    for number in ("150", "1500"):
+        old = f"3.1 Die Türen sind ab {number} Personen zu öffnen."
+        new = "3.1 Die Türen sind zu öffnen."
+        assert _said(old, new) == [f'drops "ab {number} Personen" after "… 3.1 Die Türen sind"']
+
+
+def test_a_middle_sentence_with_a_tie_is_not_merged_into_the_split_quote():
+    old = "3.1 Die Türen sind zu öffnen und die Fenster sind zu schließen."
+    new = "3.1 Die Türen sind zu öffnen. Die Fenster sind zu prüfen. Die Fenster sind zu schließen."
+    found = differences(old, new)
+    assert all("prüfen" not in item.said for item in found)
+    assert all("prüfen" not in new[start:end] for item in found for start, end in item.spans)

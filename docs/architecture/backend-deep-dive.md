@@ -1111,11 +1111,14 @@ swap, whether the changed run is one word or longer; an inflection („Wand“ �
 negated threshold verb („mindestens 35 cm betragen“ → „35 cm nicht unterschreiten“, „nicht mehr
 als“ → „höchstens“), a word broken at a line end or by a space and an apostrophe variant are no
 change. A sentence with a dropped condition is quoted for its other changes and the drop is named
-as well. A sentence keeps dates, ordinals and abbreviation references such as „z.B.“ or „Art. IV“
-whole across wraps and before an abbreviation that only refers onward, while a sentence-ending
-abbreviation, a four-digit year and a formatted number such as „0,7“ or „2020/21“ end it. A
-sentence split into several new ones is matched across the split only by the sentences that draw
-on its remaining words, and quoted without an unrelated neighbouring sentence. A sentence that
+as well. A sentence keeps dates, ordinals (including four-digit ones after a determiner, a
+preposition or contraction, or at a sentence start) and abbreviation references such as „z.B.“
+before a quoted start or „Art. IVa“ whole across wraps, while a sentence-ending abbreviation
+(dotted ones such as „u.s.w.“ included), a four-digit year and a formatted number such as „0,7“ or
+„2020/21“ end it. A sentence split into several new ones is matched across the split only by the
+sentences that take a strict majority of their content words from what remains of the old one,
+unless a last sentence splits the remaining words evenly, and is quoted without an unrelated
+neighbouring sentence. A sentence that
 now stands in a sub-clause or a table cell is not
 gone; a dropped condition is kept only when a sub-clause holds it as its own sentence, however
 short, or in a sentence that has every long word before the condition, so the same subject. A table is compared cell by cell (`read_passage/cells.py`,

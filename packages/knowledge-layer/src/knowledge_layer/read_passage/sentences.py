@@ -38,11 +38,6 @@ _ORDINAL_LEAD = frozenset(
     " jedem dieser diese dieses diesem diesen jener jene jenes jenem jenen mancher manche manches manchem manchen"
     " welcher welche welches welchem welchen dieselbe dieselben derselbe dasselbe".split()
 )
-_ORDINAL_DETERMINERS = frozenset(
-    "der die das den dem des dieser diese dieses diesem diesen jener jene jenes jenem jenen mancher manche manches"
-    " manchem manchen welcher welche welches welchem welchen dieselbe dieselben derselbe dasselbe jeder jede jedes"
-    " jeden jedem kein keine keinen keinem keiner keines ein eine einen einem einer eines".split()
-)
 _SENTENCE_STARTERS = frozenset(
     (
         "Die Der Das Den Dem Des Ein Eine Einen Einem Einer Eines Es Er Sie Wir Man Ist Sind War Waren"
@@ -145,6 +140,7 @@ _SENTENCE_END_ABBREVIATIONS = frozenset(
         "nov",
         "oä",
         "uä",
+        "udgl",
         "usw",
         "uvm",
     }
@@ -164,7 +160,11 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     if "\n" in cut.group(0) and re.match(r"[ \t]*(?:[a-z]\)|[-−–])", text[cut.end() :]):
         return True
     window = text[max(0, cut.start() - 60) : cut.start()]
-    if _DOTTED_ABBREVIATION.search(window):
+    dotted = _DOTTED_ABBREVIATION.search(window)
+    if dotted:
+        dotted_name = re.sub(r"[^A-Za-zÄÖÜäöüß]", "", dotted.group(0)).casefold()
+        if dotted_name in _SENTENCE_END_ABBREVIATIONS:
+            return _abbreviation_ends_sentence(text, cut, dotted_name)
         return False
     abbreviated = re.search(r"([A-Za-zÄÖÜäöüß]+)\.$", window)
     name = abbreviated.group(1).casefold() if abbreviated else ""
@@ -180,15 +180,20 @@ def _is_boundary(text: str, cut: re.Match[str]) -> bool:
     if re.search(r"(?:Punkt|Punkten|Abs\.?|Absatz|Tabelle|Ziffer|lit\.?|§)\s*$", before):
         return True
     right = re.match(r"[„(\"']?\s*([A-Za-zÄÖÜäöüß]+)", text[cut.end() :])
-    next_word = right.group(1).casefold() if right else ""
+    next_word = right.group(1) if right else ""
+    folded = next_word.casefold()
     previous = re.search(r"([A-Za-zÄÖÜäöüß]+)\s*$", before)
     prior = previous.group(1).casefold() if previous else ""
     if _YEAR.match(number):
-        return next_word in _SENTENCE_STARTERS or prior not in _ORDINAL_DETERMINERS
-    if next_word in _MONTHS:
+        if next_word in _SENTENCE_STARTERS:
+            return True
+        if previous is None:
+            return not folded
+        return prior not in _ORDINAL_LEAD
+    if folded in _MONTHS:
         return False
     if previous is None:
-        return not next_word
+        return not folded
     return prior not in _ORDINAL_LEAD
 
 
@@ -197,6 +202,6 @@ def _abbreviation_ends_sentence(text: str, cut: re.Match[str], name: str) -> boo
     next_word = right.group(1) if right else ""
     if len(next_word) <= 1 or not next_word[:1].isupper():
         return False
-    if re.fullmatch(r"[IVXLCDM]+", next_word):
+    if re.fullmatch(r"[IVXLCDM]+[a-z]?", next_word):
         return False
     return next_word in _SENTENCE_STARTERS or name in _SENTENCE_END_ABBREVIATIONS

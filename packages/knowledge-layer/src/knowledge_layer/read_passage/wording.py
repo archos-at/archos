@@ -66,26 +66,11 @@ _CONDITION_WORDS = frozenset(
     {"wenn", "sofern", "falls", "soweit", "ausgenommen", "außer", "nur", "bei", "mindestens", "höchstens", "mehr"}
 )
 _NOT_CONTENT = frozenset(
-    {
-        "nicht",
-        "kein",
-        "keine",
-        "keinen",
-        "keiner",
-        "keines",
-        "keinem",
-        "muss",
-        "müssen",
-        "darf",
-        "dürfen",
-        "kann",
-        "können",
-        "soll",
-        "sollen",
-    }
+    "nicht kein keine keinen keiner keines keinem muss müssen darf dürfen kann können soll sollen".split()
 )
 _NUMBER = re.compile(r"\d")
 _YEAR = re.compile(r"^\d{4}$")
+_YEAR_CUES = frozenset({"jahr", "jahre", "jahren", "seit", "im"})
 
 Span = tuple[int, int]
 _Sentence = tuple[Span, str, Sequence[str]]
@@ -488,7 +473,7 @@ def _extend_split(
     if not _take(remaining, now[at][2]):
         return
     for stop in range(at + 1, min(len(now), at + 4)):
-        if not _take(remaining, now[stop][2]):
+        if not _take(remaining, now[stop][2], stop == len(now) - 1):
             break
         low, high = now[at][0][0], now[stop][0][1]
         sentence = text[low:high]
@@ -497,10 +482,10 @@ def _extend_split(
             merged.append(((low, high), sentence, part))
 
 
-def _take(remaining: Counter[str], part: Sequence[str]) -> bool:
+def _take(remaining: Counter[str], part: Sequence[str], final: bool = False) -> bool:
     meaningful = [word for word in part if word not in _TAKE_STOPWORDS]
     shared = sum(min(max(remaining[word], 0), count) for word, count in Counter(meaningful).items())
-    if not meaningful or 2 * shared < len(meaningful):
+    if not meaningful or 2 * shared < len(meaningful) or (not final and 2 * shared == len(meaningful)):
         return False
     remaining.subtract(Counter(part))
     return True
@@ -591,18 +576,20 @@ def _cuts(words: Sequence[str], kept: Sequence[str]) -> list[tuple[int, int, int
     return cuts
 
 
-def _counts_as_number(word: str) -> bool:
-    return bool(_NUMBER.search(word)) and not _YEAR.match(word)
-
-
 def _is_condition(run: Sequence[str], everywhere: set[str]) -> bool:
+    years = {
+        at
+        for at, word in enumerate(run)
+        if _YEAR.match(word) and (1900 <= int(word) <= 2099 or (at and run[at - 1].casefold() in _YEAR_CUES))
+    }
+    numbered = [bool(_NUMBER.search(word)) and at not in years for at, word in enumerate(run)]
     long = [
         word
-        for word in run
-        if (len(word) >= _LONG_WORD or _counts_as_number(word)) and word not in _NOT_CONTENT and not _YEAR.match(word)
+        for at, (word, number) in enumerate(zip(run, numbered, strict=True))
+        if (len(word) >= _LONG_WORD or number) and word not in _NOT_CONTENT and at not in years
     ]
-    absent = [word for word in run if word not in everywhere]
-    named = any(_counts_as_number(word) or word in _CONDITION_WORDS for word in absent if not _YEAR.match(word))
+    absent = [(word, number) for word, number in zip(run, numbered, strict=True) if word not in everywhere]
+    named = any(number or word in _CONDITION_WORDS for word, number in absent)
     gone = [word for word in long if word not in everywhere]
     return len(run) >= _DROPPED_WORDS and named and bool(gone) and 2 * len(gone) >= len(long)
 

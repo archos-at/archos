@@ -21,7 +21,8 @@ fixes:
     The same bound as a threshold word or negated verb („mindestens“ ↔
     „nicht unterschreiten“, „nicht mehr als“ ↔ „höchstens“) is no change.
   - >
-    Sentence boundaries now keep dates, ordinals and abbreviation references
-    such as „z.B.“ or „Art. IV“ whole, while sentence-ending abbreviations,
-    four-digit years and numbers such as „0,7“ or „2020/21“ end the sentence.
-    A sentence split into several is quoted without an unrelated neighbour.
+    Sentence boundaries keep dates, four-digit ordinals, abbreviation
+    references such as „z.B.“ or „Art. IVa“ and quoted starts whole, while
+    sentence-ending abbreviations such as „u.s.w.“, four-digit years and
+    numbers such as „0,7“ or „2020/21“ end the sentence. A sentence split into
+    several is quoted without an unrelated neighbouring sentence.
