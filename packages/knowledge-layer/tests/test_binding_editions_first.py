@@ -345,6 +345,16 @@ def test_a_work_without_a_number_is_named_by_its_title():
     assert named_editions("Aufenthaltsraum 2023") == []
 
 
+def test_two_works_without_a_number_named_in_one_question_are_both_kept():
+    terms = EditionUse("work:terms", TERMS, "information", "none", title="Begriffsbestimmungen", edition_label="2023")
+    norms = EditionUse(
+        "work:norms", "edition:norms-2023", "information", "none", title="Zitierte Normen", edition_label="2023"
+    )
+    _site(*VIENNA, terms, norms)
+
+    assert named_editions("Begriffsbestimmungen und Zitierte Normen Ausgabe 2023") == ["edition:norms-2023", TERMS]
+
+
 def test_a_named_commentary_without_a_use_here_is_found_in_the_editions_in_reach_over_its_guideline():
     rule = {"designation": "OIB-Richtlinie 2", "title": "Brandschutz"}
     notes = {"designation": "OIB-Richtlinie 2 - Erläuterungen", "title": "Erläuternde Bemerkungen zu OIB-Richtlinie 2"}

@@ -39,6 +39,7 @@ SCREENSHOT.content_type = "drawing"
 @pytest.fixture(autouse=True)
 def _no_stored_titles(monkeypatch):
     monkeypatch.setattr("agent.knowledge.factory.get_document_display_titles", lambda *_a, **_k: {})
+    monkeypatch.setattr("agent.knowledge.factory.get_document_doc_classes", lambda *_a, **_k: {})
 
 
 def test_a_question_naming_a_guideline_leaves_out_the_other_guidelines_of_the_base_shelf():
@@ -47,10 +48,10 @@ def test_a_question_naming_a_guideline_leaves_out_the_other_guidelines_of_the_ba
     kept, left_out = other_guidelines(pool, QUESTION)
 
     assert kept == [RL_2, RL_23_NOTES, TERMS, RL_2_CHANGES]
-    assert sorted(left_out.values()) == [
+    assert sorted(key[-1] for key in left_out.values()) == [
         "Energieausweis OIB-Richtlinie 6.pdf",
-        "OIB-Richtlinie 1, Ausgabe Mai 2023",
-        "OIB-Richtlinie 6, Ausgabe September 2025",
+        "oib-rl_1_erlaeuterungen_ausgabe_mai_2023.pdf",
+        "oib-rl_6_ausgabe_september_2025.pdf",
     ]
 
 
@@ -60,12 +61,38 @@ def test_office_files_stay_only_when_they_bear_on_an_asked_guideline():
     kept, left_out = other_guidelines(pool, QUESTION)
 
     assert kept == [RL_2, REPORT, OFFICE_NORM, PROJECT]
-    assert list(left_out.values()) == [
+    assert [key[-1] for key in left_out.values()] == [
         "A-201 Ansicht Nord.pdf",
         "Übersicht_Baurecht_Wien.jpg",
         "Bildschirmfoto.png",
     ]
     assert other_guidelines(pool, "Fluchtweglänge GK 4") == (pool, {})
+
+
+def test_an_office_file_classified_only_on_its_document_is_office_knowledge(monkeypatch):
+    standard = _hit("ÖNORM B 1600.pdf", "office_shelf", "Barrierefreies Bauen")
+    monkeypatch.setattr(
+        "agent.knowledge.factory.get_document_doc_classes",
+        lambda *_a, **_k: {"ÖNORM B 1600.pdf": "external_standard"},
+    )
+
+    assert other_guidelines([standard, ELEVATION], QUESTION)[0] == [standard]
+
+
+def test_two_documents_of_one_title_are_counted_as_two():
+    first, second = (
+        SimpleNamespace(
+            file_name="Bericht.pdf",
+            metadata={"collection": "office", "shelf": "office_shelf", "document_id": document},
+            content="Lageplan",
+            chunk_id=document,
+        )
+        for document in ("doc-1", "doc-2")
+    )
+
+    _, left_out = other_guidelines([first, second], QUESTION)
+
+    assert other_guidelines_notice(left_out, QUESTION).startswith("Left out 2 passages of 2 documents ")
 
 
 def test_a_search_narrowed_to_a_file_or_folder_keeps_what_it_names():

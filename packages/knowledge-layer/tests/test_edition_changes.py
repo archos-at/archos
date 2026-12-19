@@ -278,3 +278,12 @@ def test_a_table_read_without_marks_never_stands_ahead_of_a_marked_passage():
     ranked = edition_changes.changes_first([unread, clause, editorial, content], query)
 
     assert ranked == [content, editorial, clause, unread]
+
+
+def test_a_table_read_without_marks_stands_behind_a_passage_changed_only_editorially():
+    unread = _chunk(CHANGES_2.file_name, "oib_amendment", clause_id="Tabelle 2a")
+    unread.content, unread.page_number, unread.content_type = "Tabelle 2a: Treppenhäuser", 27, "table"
+    renumbered = _marked_at(15, "7.1.8", kind="editorial")
+    query = "Änderungen in den Tabellen OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019"
+
+    assert edition_changes.changes_first([unread, renumbered], query) == [renumbered, unread]

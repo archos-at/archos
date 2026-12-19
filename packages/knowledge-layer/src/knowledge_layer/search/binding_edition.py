@@ -154,7 +154,8 @@ def named_editions(query: str) -> list[str]:
     works: dict[frozenset[str], list] = {}
     for edition in _reachable(site.uses):
         if site.names_edition(edition):
-            works.setdefault(listed_guideline_numbers(edition.designation or ""), []).append(edition)
+            numbers = listed_guideline_numbers(edition.designation or "")
+            works.setdefault(numbers or frozenset({edition.edition_id}), []).append(edition)
     return sorted(
         {each.edition_id for named in works.values() for each in named if site.fit(each) == max(map(site.fit, named))}
     )

@@ -79,7 +79,8 @@ def _tier(chunk, asked: frozenset[str], guides: bool, tables: bool) -> int:
         return _OTHER_TIER
     kinds = marked_kinds(chunk)
     editorial_only = kinds is not None and CONTENT not in kinds and not (tables and is_table(chunk))
-    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only)
+    unmarked_in_tables = tables and not kinds
+    return (2 if asked and is_guide(name) and not guides else 0) + int(editorial_only or unmarked_in_tables)
 
 
 def changes_first(chunks, query: str) -> list:

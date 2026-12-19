@@ -458,7 +458,8 @@ class RankedSearch:
         if not merged.chunks:
             if degraded:
                 with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
-                    return notice + search_results.format_results(merged, self.query)
+                    degraded_result = notice + search_results.format_results(merged, self.query)
+                return "\n\n".join(part for part in (degraded_result, left_out) if part)
             args = self.args
             empty = search_results.empty_search_message(
                 self.query,

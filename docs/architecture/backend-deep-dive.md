@@ -1501,10 +1501,11 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   several ("Richtlinien 2 und 4", "RL 2.1 bis 2.3"), leaves out the base
   shelf's passages of documents whose title names only other Richtlinien, and
   the office library's passages that do not bear on an asked one: kept are the
-  office's classified knowledge (a `doc_class` other than `other`), a file whose
+  office's classified knowledge (a `doc_class` other than `other`, on the passage
+  or stored for its document), a file whose
   title names an asked Richtlinie, and a text passage (not a drawing) that names
   only asked ones (`search/guideline_scope.py`). Project and session files stay.
-  The answer ends with how many passages of how many documents were left out
+  The answer ends with how many passages of how many documents (by document id) were left out
   and how to widen: name their Richtlinie, or pass `file_name` or `folder`,
   which turns the scope off. The folder channel shows no folder whose
   path and abstract name none of the Richtlinien asked about. A search narrowed to change documents only (`doc_class`, or a
