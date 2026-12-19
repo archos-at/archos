@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+from knowledge_layer.read_passage.wording import differences
+
+HEAD = "| Gegenstand | GK 4 | GK 5 |\n|---|---|---|\n"
+
+
+def _said(old: str, new: str, below: str = "") -> list[str]:
+    return [found.said for found in differences(old, new, below)]
+
+
+def _table(*rows: str) -> str:
+    return HEAD + "\n".join(rows)
+
+
+def test_a_row_named_by_an_area_with_a_thousands_separator_is_compared():
+    old = _table("| 1 > 1.600 m² und ≤ 4.800 m² | REI 60 | BMA |")
+    new = _table("| 1 > 1.600 m² und ≤ 4.800 m² | REI 90 | BMA |")
+
+    assert _said(old, new) == ['table row "1 > 1.600 m² und ≤ 4.800 m²", "GK 4": "REI 60" → "REI 90"']
+
+
+def test_a_value_in_brackets_is_compared():
+    old = _table("| 1 Wände | A2 (REI 60) | Abstand (4,00) |")
+    new = _table("| 1 Wände | A2 (REI 90) | Abstand (6,00) |")
+
+    assert _said(old, new) == [
+        'table row "1 Wände", "GK 4": "A2 (REI 60)" → "A2 (REI 90)"',
+        'table row "1 Wände", "GK 5": "Abstand (4,00)" → "Abstand (6,00)"',
+    ]
+
+
+def test_a_digit_added_after_a_word_is_compared():
+    old = _table("| 1 Brandverhalten | Tab. 1a GK | A2 |")
+    new = _table("| 1 Brandverhalten | Tab. 1a GK 5 | A2 |")
+
+    assert _said(old, new) == ['table row "1 Brandverhalten", "GK 4": adds "5"']
+
+
+def test_swapped_values_are_compared():
+    old = _table("| 1 Wände | R 30 bzw. REI 60 | A2 |")
+    new = _table("| 1 Wände | R 60 bzw. REI 30 | A2 |")
+
+    assert _said(old, new) == ['table row "1 Wände", "GK 4": "R 30 bzw. REI 60" → "R 60 bzw. REI 30"']
+
+
+def test_a_long_rewritten_cell_shows_the_value_at_its_end():
+    old = _table(
+        "| 1 Wände | Ausführung der Wände und Decken als brandabschnittsbildende Bauteile mit einer "
+        "Feuerwiderstandsdauer gemäß Tabelle 1b mindestens jedoch REI 60 | A2 |"
+    )
+    new = _table(
+        "| 1 Wände | Ausführung sämtlicher Trennwände sowie Trenndecken als brandabschnittsbildende Bauteile in "
+        "Anlehnung an die Anforderungen der Tabelle 1b, mindestens jedoch REI 90 | A2 |"
+    )
+
+    [said] = _said(old, new)
+
+    assert said.split(" → ")[0].endswith('mindestens jedoch REI 60"')
+    assert said.endswith('Tabelle 1b, mindestens jedoch REI 90"')
+
+
+def test_a_table_whose_names_all_changed_still_names_its_changed_values_by_place():
+    head = "| Energieträger | fCO2 | fPE |\n|---|---|---|\n"
+    old = head + "| Kohle | 375 | 1,46 |\n| Heizöl | 310 | 1,20 |\n| Biomasse | 17 | 1,08 |"
+    new = head + "| Fossile Brennstoffe fest | 375 | 1,46 |\n| Fossile Brennstoffe flüssig | 310 | 1,20 |\n"
+    new += "| Biogene Brennstoffe fest | 9 | 1,08 |"
+
+    assert _said(old, new) == [
+        "table: rewritten; its rows no longer line up one to one with the old table",
+        'table row "Biogene Brennstoffe fest" (in the place of "Biomasse"), "fCO2": "17" → "9"',
+    ]
+
+
+def test_a_condition_found_in_a_sub_clause_about_something_else_is_still_dropped():
+    old = (
+        "3.9.7 Eine gemeinsame Aufstellung von Behältern und der Feuerstätte mit einer Nennwärmeleistung von "
+        "mehr als 50 kW ist in einem Heizraum zulässig."
+    )
+    new = "3.9.7 Eine gemeinsame Aufstellung von Behältern und der Feuerstätte ist in einem Heizraum zulässig."
+    below = "3.9.7.1 Feuerstätten mit einer Nennwärmeleistung von mehr als 50 kW sind in einem Heizraum aufzustellen."
+
+    assert _said(old, new, below) == [
+        'drops "mit einer Nennwärmeleistung von mehr als 50 kW" after "… Aufstellung von Behältern und der Feuerstätte"'
+    ]
+
+
+def test_a_replaced_condition_is_placed_by_the_new_wording():
+    old = (
+        "• Raumheizung-Wärmebereitstellung:\no Sole/Wasser-Wärmepumpe Flachkollektor ab 2005, nicht modulierend, "
+        "gleitender Betrieb, Soleumwälzpumpe Standard, Standort im nicht konditionierten Bereich, gebäudezentral"
+    )
+    new = (
+        "• Raumheizung-Wärmebereitstellung:\no Luft/Wasser-Wärmepumpe mit dem thermodynamischen Referenzgütegrad in "
+        "Punkt 8, nicht modulierend, gleitender Betrieb, Standort im nicht konditionierten Bereich, gebäudezentral"
+    )
+
+    assert [line for line in _said(old, new) if "→" in line] == [
+        '"Flachkollektor ab 2005" → "mit dem thermodynamischen Referenzgütegrad in Punkt 8" '
+        'after "… Raumheizung-Wärmebereitstellung: o Luft/Wasser-Wärmepumpe"'
+    ]

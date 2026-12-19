@@ -1,0 +1,12 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Comparing two editions no longer skips a table row named by an area such
+    as 1.600 m², and it notices a changed value in brackets, two values that
+    swapped places, and a value at the end of a long cell.
+  - >
+    A table rewritten beyond pairing still names the values that changed, rows
+    of the same name say which one they are, and a dropped condition is placed
+    by the new wording and is not hidden by a sub-clause about something else.
