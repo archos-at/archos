@@ -915,11 +915,16 @@ lines, a contents list and the tables of a drawing are quoted the same way. Code
 for a passage's number in a text uses `quoted_lines.passage_labels`, which reads neither
 quoted lines nor quoted names. `test_quoted_passages_hold.py` holds all of it.
 
-**What is left out of a passage.** The heading path the chunk repeats
-(`GroundingHit.repeated_head`), and lettering read from inside a figure
+**What is left out of a passage.** The running title the chunk repeats
+(`GroundingHit.repeated_head`); a clause keeps the line of headings above it
+(„7 Besondere Bestimmungen › 7.9 Schutzhütten in Extremlage"), so a rule for one use never reads
+as a rule for every building (`grounding_hits._head_left_out`). Lettering read from inside a figure
 (`common/figure_lettering.py`): runs of short labels in front of a caption, or of broken
 characters. A caption line that ends mid-phrase („… bei Gebäuden der GK 4 und") keeps its next
-line, and every short line between two captions is lettering. A note under the passage says so, and the record keeps the whole text. Lines a passage of another
+line, and so does a line that goes on with a word such as „mit" after a caption line of 40
+characters or more („… in Gebäuden" / „mit mehreren Wohnungen je Geschoß"). Between two captions
+a line of fewer than six words is lettering, a longer one or a bare item letter `a)` stays, and
+so are bare letters („C, / C, C,") in front of a caption. A note under the passage says so, and the record keeps the whole text. Lines a passage of another
 document in the same answer already printed, 80 characters or more, print as `(as in [1],
 lines 1 to 3)` (`common/repeated_lines.QuotedOnce`). A reference covers only lines that
 stand together and in this order there, and counts the quoted lines printed there, so a
@@ -934,18 +939,25 @@ The cutter drops them from clause and section cuts already; a page cut kept them
 „Seite 2 von 3" stood inside the quote. A page that is nothing else keeps its text.
 
 **How much text.** `excerpts` in the body of `POST /v1/internal/tools/{name}` says how many
-hits carry their text; the others are listed by place. The last hit with text that ends
-mid-sentence („… gilt“) and is followed by a hit of the same clause and document brings that
-hit with text too, so a lead into its table is never printed without the table
-(`passage_print._with_lead`). A caller that sends nothing gets every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
+hits carry their text; the others are listed by place. The last hit with text brings the hit
+after it with text too when that one is the next piece of the same clause and document, or
+when it ends mid-sentence („… gilt“) and that one is its table, and so on down the line, so a
+lead into its table is never printed without the table, whatever piece of the clause ranked
+first (`passage_print._with_lead`). A caller that sends nothing gets every text. The texts of one answer share 34,000 characters (`common/passage_excerpts.py`),
 the longest are cut first, and a cut one says how much is shown. A search prints at most
 2,500 characters of one passage (`PASSAGE_MAX_CHARS`), cut after the last whole word
 (`search.cut_at_word`); a longer one ends in the exact
 `passage-read` call that prints it whole, by document and page (`passage_print._goes_on`),
-because a read (`format_results(reading_of=...)`) never cuts a passage on its own. A hit
-followed in the answer by the next chunk of the same clause and document runs up to where
-that chunk opens instead (`grounding_hits._opening_of`), so the overlap is printed once and
-no words fall between the two.
+because a read (`format_results(reading_of=...)`) never cuts a passage on its own. The text
+chunks of one clause of one document stand together in reading order at the place of the best
+of them, with a table of the clause that ranked below them right after them
+(`search/passage_pieces.in_reading_order`), and each one followed by the next is never
+cut at 2,500 characters: it runs up to where the next one's first eight words stand in it, or
+whole when they do not (`grounding_hits._opening_of`), so the overlap is printed once and no
+words fall between the two. Every answer that quotes a PDF says once, under its head, that
+`p.` is the page of the PDF file, the number `passage-read` takes, and that the page number
+printed on the sheet may differ (`passage_print.PDF_PAGES_NOTE`): the cutter keeps no printed
+page number, so none can be shown.
 
 **Which heading.** A passage cut on unnumbered headings is stored under the two nearest
 headings (`apps/files/passages/src/section.rs`). Where the upper one is what a scan made of
@@ -1046,8 +1058,17 @@ opening passages instead: the first chunks in document order, because `page_labe
 A table is cut into parts at ingest, each stored as the document's running title, the
 caption with „(Teil n von m)" and the head rows. A ranked search serves such a table whole
 too: after the relevance floor it fetches the parts of each table a hit is part of and puts
-the joined table at the place of its best part, printed whole however long, so the header
-and footnotes of „Teil 4 von 4" never stand for the rows (`search/table_parts.py`). A read joins the parts of one table back
+the joined table at the place of its best part, so the header and footnotes of „Teil 4 von 4"
+never stand for the rows (`search/table_parts.py`). The table comes whole, however long it
+prints, when it holds at most 6,000 characters or the question names it by its number
+(„Tabelle 1b"). Otherwise it comes as its caption, its head, the rows a word of the question
+names (a word of four letters or more, stem or part of a compound, either way round, not a
+question word such as „steht"), the rows numbered under them or above them, and the footnotes
+those rows point to, ending in `(more rows; the whole table: call-operation {…
+"clause":"Tabelle 5"})`; with no such row, as its caption, its head and its footnotes, with the
+same call, never as one of its parts. A change mark stays on its text in a row kept
+(`search/table_rows.py`). A question about the size of a Brandabschnitt gets row 3 of a long
+table, not its every row. A read joins the parts of one table back
 into one passage when all of them are there: the running title once (the printer cuts it by
 `title_chars`, as for any table), the caption without the part, the head once, the rows,
 and the footnote rows (`| (1) Gilt nicht für … |  |  |`) as lines under the table
@@ -1393,6 +1414,15 @@ passages, and the special parts out of scope), all
    passages, all covers, back pages with only the web address, title pages of the
    Erläuterungen, pages of only the running head and footer, three section starts
    and one annex caption; no page with a rule or a value list. Nothing is dropped.
+   Once the answer is cut to its number of passages, behind the rest go the clauses of a
+   chapter of special provisions („Besondere Bestimmungen") whose use heading („7.5
+   Altersheime, …") is for a use the question does not name
+   (`special_uses.special_uses_last`): a plain Wohnbau question got the one-stairwell rule
+   of Altersheime at [6]. It moves them down inside the answer, never out of it. A use is
+   named by any word of its list in `special_uses.USES` („Hotel" or „Pension" for
+   Beherbergungsstätten, „Seniorenwohnheim" for Altersheime, „Kaufhaus" for
+   Verkaufsstätten) or by a word of the heading. A clause the question names by its number
+   („Punkt 7.5.4"), and every clause of a question about changes, keeps its rank.
 
 3a. **The retrieval loop** — optional `requery_llm` (the reference config points
    it at the same `rerank_llm`) and `requery_max_queries` (default 2). The

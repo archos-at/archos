@@ -388,8 +388,9 @@ with a number, a comparison sign or a class („REI“, „A2“, „E 30-C“),
 both are values alone (`reader/src/stack.rs`); a line set lower for want of room stays joined by a space. A
 value cell that spans several columns of a body row (Tabelle 2b 10 Außentreppen, across the four GK 5
 columns) stands in each of them, when the row has its label and the grid has one row with a value of its own
-in every column; a form drawn on a fine grid, a heading across the row and a row without a label keep it in
-the first column (`tables::spread`). A label cell that stacks sub-items, each opening with
+in every column; a form drawn on a fine grid, a heading across the row, a row without a label and a group
+heading that starts in the label columns („4 | Wände und Türen“ in Tabelle 5, where the header's first cell
+spans the number and the name) keep it in the first column it covers (`tables::spread`, `label_width`). A label cell that stacks sub-items, each opening with
 its number or a dash („1.2.1 Gesamtsystem oder“, „1.2.2 Einzelkomponenten“, „- Außenschicht“), is a row per
 sub-item: each value line goes to the sub-item whose lines it stands beside, so „B-d1 (1)“ and „A2-d1 (2)“
 land in the rows of Gesamtsystem and Außenschicht; a value line between two sub-items keeps the row whole
@@ -398,7 +399,9 @@ column to the last, takes its text apart at those columns when no word crosses a
 Tabelle 1a 1.3 Vorhangfassaden); a sentence or a heading across the row stays in its first cell. A column rule the PDF draws in pieces, with a gap beside a
 line that spans the row and no rule across at either end, is one rule (`tables::bridged`), so the values
 under it stay in their columns. A lowered run („fl“ in „Cfl-s1“, „ROOF“ in „BROOF“) reads in its line even
-when a raised footnote number („(6)“) stands beside it (`text::risen`). An explanatory note with
+when a raised footnote number („(6)“) stands beside it (`text::risen`). A small „2“ or „3“ raised right
+behind a unit („m“, „cm“, „mm“, „dm“, „km“) reads as its power, „1.200 m²“, in text and in drawings
+(`text::Piece::powers`); after any other word a raised digit stays a plain digit. An explanatory note with
 five or more „Zu Punkt 7.8.11: …“ headings is cut by those headings, each passage
 named by the Punkt it explains; a heading that names several Punkte („Zu den Punkten 7.8.12 und 7.8.13“, „7.8.7 bis 7.8.10“, a comma list, „sowie“) keeps the first as `clause_id` and lists every one in `clause_ids` (a range expands to its members at the same depth, at most 60), which `read_passage` matches beside `clause_id` and the header of the embedded text names. Lines that repeat at the top or bottom margin of most pages (a document header, „Seite 57 von 59“, a document number, digits ignored) are no text, so a clause's last page is the page of its last content line. A „Seite 2 von 2“ is
 no text on any page. A heading set over several lines is one title, in the clause
