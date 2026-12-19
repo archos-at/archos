@@ -65,7 +65,7 @@ def test_bare_letters_before_a_caption_are_lettering():
     assert lettered and "C," not in kept and kept.endswith("Abbildung 24: zu Punkt 5.1.3 – Treppenhaus")
 
 
-def test_every_line_between_two_captions_is_lettering():
+def test_only_short_lines_between_two_captions_are_lettering():
     text = (
         "Abbildung 25: zu den Punkten 5.1.4 und 5.1.5 – gemeinsame Fluchtwege bei Wohnungen\n"
         "gemeinsam 1. Fluchtweg mit Fluchtweg in der Wohnung\nund\n"
@@ -74,4 +74,25 @@ def test_every_line_between_two_captions_is_lettering():
 
     kept, lettered = without_lettering(text)
 
-    assert lettered and kept.splitlines() == [text.splitlines()[0], text.splitlines()[-1]]
+    assert lettered and "\nund\n" not in kept and "gemeinsam 1. Fluchtweg mit Fluchtweg in der Wohnung" in kept
+
+
+def test_a_wrapped_caption_and_a_sentence_without_its_stop_stay_between_captions():
+    wrapped = "mit mehreren Wohnungen je Geschoß und Laubengang"
+    sentence = "Der zweite Fluchtweg darf über den offenen Laubengang führen"
+    text = (
+        "Abbildung 11: zu Punkt 3.1.1 – Bildung von Brandabschnitten in Gebäuden\n"
+        f"{wrapped}\nTH\n{sentence}\nLG\n"
+        "Abbildung 12: zu Punkt 3.1.1 – Bildung von Brandabschnitten in Gebäuden"
+    )
+
+    kept, lettered = without_lettering(text)
+
+    assert lettered and "\nTH\n" not in kept and "\nLG\n" not in kept
+    assert f"{wrapped}\n{sentence}\n" in kept
+
+
+def test_bare_item_letters_between_captions_stay():
+    text = "Abbildung 3: Varianten\na)\nb)\nAbbildung 4: Varianten"
+
+    assert without_lettering(text) == (text, False)

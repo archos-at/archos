@@ -132,10 +132,12 @@ def _care_store() -> SimpleNamespace:
     return SimpleNamespace(fetch=fetch)
 
 
-async def test_a_table_about_another_use_serves_only_the_rows_the_question_names(monkeypatch):
+async def test_a_table_too_long_to_print_whole_serves_only_the_rows_the_question_names(monkeypatch):
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
         monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f, **_k: {})
     monkeypatch.setattr(vector_store, "document_page_texts", lambda *_a: [])
+    filler = "\n".join(f"| 5.{row} Löschwasserversorgung | nach Abstimmung mit der Feuerwehr |" for row in range(150))
+    monkeypatch.setitem(CARE_ROWS, 3, CARE_ROWS[3].replace("\n\n", f"\n{filler}\n\n"))
     from agent.common.passage_print import printed_passages
 
     asked = "Wie groß darf ein Brandabschnitt sein?"
@@ -149,8 +151,8 @@ async def test_a_table_about_another_use_serves_only_the_rows_the_question_names
     assert '"clause":"Tabelle 5"' in text
 
 
-async def test_a_table_whose_caption_the_question_names_comes_whole():
-    asked = "Welche Anforderungen gelten für Pflegeheime?"
+async def test_a_table_short_enough_to_print_comes_whole_whatever_the_question_names():
+    asked = "Wie groß darf ein Brandabschnitt sein?"
 
     [table] = await whole_tables(_care_store(), [_ranked(_care_part(2, score=0.9))], asked)
 

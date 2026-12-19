@@ -250,6 +250,13 @@ class TestTheRestIsListedByPlace:
         read = passages(_text(lead, table, _hit(5), excerpts=1))
         assert [(p.label, p.body is not None) for p in read] == [("1", True), ("2", True), ("3", False)]
 
+    def test_the_pieces_before_a_lead_in_bring_it_and_its_table_with_text(self):
+        start = _hit(3, clause="7.1.4", body="7.1.4 Für Ställe gelten die folgenden Bestimmungen.")
+        lead = _hit(3, clause="7.1.4", body="Für die Größe der Brandabschnitte gilt")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        read = passages(_text(start, lead, table, _hit(5), excerpts=1))
+        assert [p.body is not None for p in read] == [True, True, True, False]
+
     def test_a_clause_that_ends_its_sentence_brings_nothing(self):
         done = _hit(3, clause="7.1.4", body="7.1.4 Es gilt Tabelle 2.")
         table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")

@@ -104,8 +104,8 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
 
 
 def _with_lead(hits: Sequence[GroundingHit], with_text: int) -> int:
-    if 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text]):
-        return with_text + 1
+    while 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text]):
+        with_text += 1
     return with_text
 
 
@@ -114,8 +114,10 @@ def _leads_into(lead: GroundingHit, hit: GroundingHit) -> bool:
         lead.document_id,
         lead.clause,
     )
+    if not same_clause or lead.content_type in _TABLE_CONTENT_TYPES:
+        return False
     open_end = not lead.body.rstrip().endswith(_SENTENCE_ENDS) and not lead.body_truncated
-    return same_clause and open_end and lead.content_type not in _TABLE_CONTENT_TYPES
+    return hit.content_type == lead.content_type or open_end
 
 
 def _one_header(hits: Sequence[GroundingHit]) -> tuple[list[GroundingHit], frozenset[int]]:

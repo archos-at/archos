@@ -32,3 +32,12 @@ def test_tables_keep_their_rank():
     table, text = _piece("t", "Tabelle 2b", 29, kind=ContentType.TABLE), _piece("p", "Tabelle 2b", 28)
 
     assert in_reading_order([table, text]) == [table, text]
+
+
+def test_a_table_ranked_below_its_clauses_text_follows_that_text():
+    lead, start = _piece("b", "7.1.4", 16), _piece("a", "7.1.4", 15)
+    table, other = _piece("t", "7.1.4", 16, kind=ContentType.TABLE), _piece("x", "5.1.1", 39)
+
+    shown = in_reading_order([lead, other, table, start])
+
+    assert [chunk.chunk_id for chunk in shown] == ["a", "b", "t", "x"]
