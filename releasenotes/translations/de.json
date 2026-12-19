@@ -96,6 +96,10 @@
     "de": "Eine Katastralmappe des BEV wird in den Grundstücksfarben des BEV dargestellt; Katastralgemeinde und Koordinatensystem sind auf dem Blatt angegeben. Bei Grundstücken im Grundsteuerkataster weist das Blatt darauf hin, dass ihre Grenzen rechtlich nicht verbindlich sind."
   },
   {
+    "en": "A Land named by its short form or adjective (\"Ktn.\", \"Vlbg.\", \"Kärntner\", \"steirisch\", \"burgenländisch\") is answered too, and the Länder the question names come before the place the call assumed.",
+    "de": "Auch ein Bundesland, das mit seiner Kurzform oder als Adjektiv („Ktn.“, „Vlbg.“, „Kärntner“, „steirisch“, „burgenländisch“) genannt wird, wird beantwortet; die in der Frage genannten Bundesländer haben Vorrang vor dem vom Anruf angenommenen Ort."
+  },
+  {
     "en": "A Markdown note or a spreadsheet whose name contains „Plan“, such as „Projektplan.md“, no longer shows a floor plan on its card. The file format decides the thumbnail.",
     "de": "Eine Markdown-Notiz oder eine Tabelle mit „Plan“ im Namen, etwa „Projektplan.md“, zeigt auf ihrer Karte keinen Grundriss mehr. Das Vorschaubild richtet sich nach dem Dateiformat."
   },
@@ -2844,6 +2848,10 @@
     "de": "Auf die Frage, welche Ausgabe einer OIB-Richtlinie an einem bestimmten Tag in einem Land verbindlich war, antwortet ARCHOS jetzt anhand der verbindlichen Daten statt durch eine Suche im RIS: mit der Ausgabe, der Verordnung sowie dem ersten und letzten Geltungstag. Fragen Sie, was zuvor galt, listet ARCHOS die Ausgaben des Landes nach Zeitraum auf und verweist auf die Übergangsbestimmungen für anhängige Verfahren."
   },
   {
+    "en": "Asked which edition of an OIB-Richtlinie bound in two or more Länder, ARCHOS answers for every Land named, in the order asked, and says so for a Land it holds no record for.",
+    "de": "Wird ARCHOS gefragt, welche Ausgabe einer OIB-Richtlinie in zwei oder mehr Bundesländern verbindlich ist, nennt ARCHOS die Ausgabe für jedes genannte Bundesland in der abgefragten Reihenfolge und weist darauf hin, wenn keine Informationen zu einem Bundesland vorliegen."
+  },
+  {
     "en": "Asking Piloti about a file from Dateien no longer blinks: the file stays on screen while the chat loads beside it.",
     "de": "„Piloti dazu fragen“ aus den Dateien blinkt nicht mehr: Die Datei bleibt sichtbar, während der Chat daneben lädt."
   },
@@ -3754,6 +3762,10 @@
   {
     "en": "Every answer can be downloaded as a Word document, with the question, the list of sources, the cards and the confidence note. The button sits next to the copy buttons under the answer.",
     "de": "Jede Antwort lässt sich als Word-Dokument herunterladen, mit Frage, Quellenverzeichnis, Karten und Vertrauenshinweis. Die Schaltfläche sitzt neben den Kopier-Schaltflächen unter der Antwort."
+  },
+  {
+    "en": "Every answer on which edition binds says where a Land's law deviates from the guideline (\"with deviations (§ 2 Abs. 2 Oö. BauTV 2013 …)\") and gives the call that reads that provision on the day asked.",
+    "de": "Jede Antwort darauf, welche Ausgabe gilt, zeigt, wo das Landesrecht von der Richtlinie abweicht („mit Abweichungen (§ 2 Abs. 2 Oö. BauTV 2013 …)“), und nennt die zum Zeitpunkt der Anfrage maßgebliche Auslegung dieser Bestimmung."
   },
   {
     "en": "Every answer, including long research reports, now follows the same style: the answer first, caveats last and one at a time, numbers written as the Richtlinie writes them.",
@@ -6808,6 +6820,10 @@
     "de": "Der Papierkorb hält seine Liste auf einer gut lesbaren Breite und zeigt fett an, wie lange jedes Element noch im Papierkorb bleibt; auf dem Smartphone wird jedes Element in zwei kurzen Zeilen dargestellt."
   },
   {
+    "en": "The binding data now holds that Burgenland binds the 2019 editions by § 36 Abs. 1 idF LGBl. 75/2026 since 2026-11-05, and Niederösterreich binds OIB-RL 6 Ausgabe September 2025 since 2026-12-18.",
+    "de": "Die Angaben zur Verbindlichkeit weisen nun aus, dass Burgenland die Ausgaben 2019 seit 2026-11-05 gemäß § 36 Abs. 1 idF LGBl. 75/2026 für verbindlich erklärt und Niederösterreich seit 2026-12-18 die OIB-RL 6 Ausgabe September 2025 für verbindlich erklärt."
+  },
+  {
     "en": "The blog has a feed again at its old addresses (/rss.xml and /en/rss.xml), so existing subscriptions keep working.",
     "de": "Der Blog-Feed ist wieder unter den alten Adressen (/rss.xml und /en/rss.xml) verfügbar, sodass bestehende Abonnements weiterhin funktionieren."
   },
@@ -8918,6 +8934,10 @@
   {
     "en": "Where a text does not show a structure well, Piloti draws its own diagram, such as for a branching procedure, for who hands what to whom, or for a construction schedule from the project documents. You can file the drawing in the project.",
     "de": "Wo sich ein Sachverhalt im Text schlecht darstellen lässt, zeichnet Piloti selbst ein Diagramm, etwa für ein verzweigtes Verfahren, für die Übergabe von Aufgaben zwischen Beteiligten oder für eine Bauzeitenübersicht aus den Projektdokumenten. Sie können die Zeichnung im Projekt ablegen."
+  },
+  {
+    "en": "Where an edition changed, ARCHOS says per change what happens to procedures pending then, by which provision, and gives the call that reads it; where the amending act sets no rule, it says that, instead of suggesting a search that finds nothing.",
+    "de": "Wenn sich eine Fassung ändert, gibt ARCHOS für jede Änderung an, was mit den zu diesem Zeitpunkt anhängigen Verfahren geschieht und welche Bestimmung dies regelt, und nennt den Aufruf, der sie ausliest; enthält das Änderungsgesetz keine Regelung, weist ARCHOS darauf hin, statt eine Suche vorzuschlagen, die nichts findet."
   },
   {
     "en": "Where an office has upload screening switched on, Piloti checks the text of each upload on its servers before any AI model reads it. A file the check holds back waits in Quarantine, where no model reads it, until an office or project admin releases or deletes it under Organization → Quarantine.",
