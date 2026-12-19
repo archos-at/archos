@@ -1604,6 +1604,10 @@
     "de": "Eine Suche in Ihren Dateien zeigt jetzt, wo sich jede gefundene Datei befindet: Die Liste enthält eine Spalte „Speicherort“ mit dem Ordnerpfad, und auf einer Karte wird der Ordner angezeigt. Klicken Sie auf den Speicherort oder wählen Sie im Dateimenü „Im Ordner anzeigen“, um den Ordner zu öffnen und die Datei darin anzuzeigen."
   },
   {
+    "en": "A search narrowed to one document's title no longer shows folders of your office, excerpts end on a whole word, and the suggested next read stays with the best result.",
+    "de": "Eine auf den Titel eines Dokuments eingegrenzte Suche zeigt keine Ordner Ihres Büros mehr an, Auszüge enden mit einem vollständigen Wort und der vorgeschlagene nächste Lesetipp bleibt beim besten Treffer."
+  },
+  {
     "en": "A search no longer gives the place of a real passage to the cover, the title page or the last page of an OIB document, or to a page that holds only its running head. Such pages now come after every passage with text.",
     "de": "Bei der Suche werden Deckblatt, Titelseite oder letzte Seite eines OIB-Dokuments sowie Seiten, die nur eine Kopfzeile enthalten, nicht mehr vor Textpassagen gereiht. Solche Seiten erscheinen jetzt nach allen Textpassagen."
   },
@@ -8518,6 +8522,10 @@
   {
     "en": "When you ask to see a model, a room or a storey, the 3D view now stays in the answer instead of disappearing as the answer finishes. Asking to open a model now keeps the tiles to choose from.",
     "de": "Wenn Sie sich ein Modell, einen Raum oder ein Geschoss anzeigen lassen, bleibt die 3D-Ansicht jetzt in der Antwort, statt mit deren Abschluss zu verschwinden. Wenn Sie darum bitten, ein Modell zu öffnen, bleiben die Kacheln zur Auswahl sichtbar."
+  },
+  {
+    "en": "When you ask what changed in a guideline, the answer now says that the OIB change list marks its changes in colour and that this text does not show the marks yet, and gives the search that sets both editions side by side. A change list is no longer described as if it were law.",
+    "de": "Wenn Sie nach Änderungen in einer Richtlinie fragen, weist die Antwort jetzt darauf hin, dass die OIB-Änderungsliste Änderungen farblich kennzeichnet, diese Markierungen im Text jedoch noch nicht angezeigt werden, und nennt die Suche, mit der Sie beide Ausgaben nebeneinanderstellen. Eine Änderungsliste wird nicht mehr so dargestellt, als wäre sie Gesetz."
   },
   {
     "en": "When you ask what changed in an OIB-Richtlinie between two editions, for example \"Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019 geändert?\", the search now brings the OIB change document of that Richtlinie first; before, it never returned it. A plain question about a requirement still leaves the change documents out, so the requirement itself keeps its place.",
