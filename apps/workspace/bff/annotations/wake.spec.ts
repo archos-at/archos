@@ -38,24 +38,24 @@ describe('what wakes the agent', () => {
   const agentsQuestion: Mark = { authorKind: 'piloti', kind: 'question', status: 'proposed' }
 
   it('a reply that addresses the agent, by the flag the composer sets', () => {
-    expect(replyTrigger(personsMark, { authorKind: 'person', addressesPiloti: true })).toBe('thread_mention')
+    expect(replyTrigger(personsMark, { authorKind: 'person', addressesAgent: true })).toBe('thread_mention')
   })
 
   it('a reply on the agent’s own question while it is proposed or open, addressed or not', () => {
-    expect(replyTrigger(agentsQuestion, { authorKind: 'person', addressesPiloti: false })).toBe('thread_reply')
-    expect(replyTrigger({ ...agentsQuestion, status: 'open' }, { authorKind: 'person', addressesPiloti: false })).toBe(
+    expect(replyTrigger(agentsQuestion, { authorKind: 'person', addressesAgent: false })).toBe('thread_reply')
+    expect(replyTrigger({ ...agentsQuestion, status: 'open' }, { authorKind: 'person', addressesAgent: false })).toBe(
       'thread_reply'
     )
   })
 
   it('nothing for a reply to people on a person’s mark, or on the agent’s closed or non-question mark', () => {
-    expect(replyTrigger(personsMark, { authorKind: 'person', addressesPiloti: false })).toBeNull()
-    expect(replyTrigger({ ...agentsQuestion, status: 'resolved' }, { authorKind: 'person', addressesPiloti: false })).toBeNull()
-    expect(replyTrigger({ ...agentsQuestion, kind: 'defect' }, { authorKind: 'person', addressesPiloti: false })).toBeNull()
+    expect(replyTrigger(personsMark, { authorKind: 'person', addressesAgent: false })).toBeNull()
+    expect(replyTrigger({ ...agentsQuestion, status: 'resolved' }, { authorKind: 'person', addressesAgent: false })).toBeNull()
+    expect(replyTrigger({ ...agentsQuestion, kind: 'defect' }, { authorKind: 'person', addressesAgent: false })).toBeNull()
   })
 
   it('never the agent’s own reply: no Agent-wakes-Agent, even on its open question', () => {
-    expect(replyTrigger(agentsQuestion, { authorKind: 'piloti', addressesPiloti: true })).toBeNull()
+    expect(replyTrigger(agentsQuestion, { authorKind: 'piloti', addressesAgent: true })).toBeNull()
   })
 })
 

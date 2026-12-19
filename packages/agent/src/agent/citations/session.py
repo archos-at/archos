@@ -70,6 +70,9 @@ def _entry_from_cached(item: dict[str, Any]) -> SourceEntry:
         retrieved_at=item.get("retrieved_at"),
         revision_index=item.get("revision_index"),
         revision_date=item.get("revision_date"),
+        version_id=item.get("version_id"),
+        version_number=item.get("version_number"),
+        content_hash=item.get("content_hash"),
     )
 
 

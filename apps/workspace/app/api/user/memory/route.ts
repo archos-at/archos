@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { apiRoute, parseJsonBody, parseQuery } from '@/lib/api/handler'
+import { personalNoteOfAgent } from '@/lib/personal-memory/agent-note'
 import { offsetPageOf } from '@/lib/api/offset-page'
 import {
   clearPersonalMemory,
@@ -7,6 +10,7 @@ import {
   listPersonalMemory,
   listPersonalMemoryTopics,
   personalListFilter,
+  type NewPersonalNote,
 } from '@/lib/personal-memory/service'
 import { createPersonalMemorySchema, listPersonalMemoryQuerySchema } from '@/lib/personal-memory/wire'
 
@@ -27,10 +31,12 @@ export const GET = apiRoute(
 
 export const POST = apiRoute(
   async ({ session, request }) => {
-    const input = await parseJsonBody(request, createPersonalMemorySchema)
+    const note: NewPersonalNote = actingReaderIsAgent()
+      ? await personalNoteOfAgent(await parseJsonBody(request, z.unknown()), session.organizationId)
+      : { ...(await parseJsonBody(request, createPersonalMemorySchema)), provenanceType: 'user' }
     const { item, created } = await createPersonalMemoryItem(
       { organizationId: session.organizationId, userId: session.userId },
-      { ...input, provenanceType: 'user' }
+      note
     )
     return NextResponse.json({ item, created }, { status: created ? 201 : 200 })
   },

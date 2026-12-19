@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  pagePictureType,
   DRAWING_RENDITION_CONTENT_TYPES,
   DRAWING_RENDITION_EXTENSIONS,
   INLINE_PREVIEW_CONTENT_TYPES,
@@ -130,5 +131,34 @@ describe('storedContentType', () => {
   it('stores a DXF as application/dxf whatever the browser called it, so nothing takes it for a picture', () => {
     expect(storedContentType({ name: 'Kataster.dxf', type: 'image/vnd.dxf' })).toBe('application/dxf')
     expect(storedContentType({ name: 'Kataster.DXF', type: '' })).toBe('application/dxf')
+  })
+
+  it('names an untyped picture by its ending, so it is shown and measured as a page', () => {
+    expect(storedContentType({ name: 'Scan.PNG', type: '' })).toBe('image/png')
+    expect(storedContentType({ name: 'Foto.jpg', type: 'application/octet-stream' })).toBe('image/jpeg')
+    expect(storedContentType({ name: 'Skizze.webp', type: 'application/octet-stream' })).toBe('image/webp')
+  })
+
+  it('keeps a type the upload stated, and an untyped file that is no picture untyped', () => {
+    expect(storedContentType({ name: 'Plan.png', type: 'application/pdf' })).toBe('application/pdf')
+    expect(storedContentType({ name: 'Pläne.zip', type: 'application/octet-stream' })).toBe('application/octet-stream')
+    expect(storedContentType({ name: 'Notiz', type: '' })).toBeNull()
+  })
+})
+
+describe('pagePictureType', () => {
+  it('names a JPG, PNG or WebP by the one type it is served as', () => {
+    expect(pagePictureType('image/jpg')).toBe('image/jpeg')
+    expect(pagePictureType(' Image/JPEG ')).toBe('image/jpeg')
+    expect(pagePictureType('image/png')).toBe('image/png')
+    expect(pagePictureType('image/webp')).toBe('image/webp')
+  })
+
+  it('takes no other type, nor one with anything after it', () => {
+    expect(pagePictureType('image/gif')).toBeNull()
+    expect(pagePictureType('image/svg+xml')).toBeNull()
+    expect(pagePictureType('image/png;x=1,text/html')).toBeNull()
+    expect(pagePictureType('constructor')).toBeNull()
+    expect(pagePictureType(null)).toBeNull()
   })
 })

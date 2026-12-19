@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import section_in
 from agent.knowledge.law_lookup.fetch import FetchedDocument
+from agent.knowledge.law_lookup.sections import PICKER_MAX_HEADINGS
 from agent.knowledge.law_lookup.sections import SECTION_MAX_CHARS
 from agent.knowledge.law_lookup.sections import Section
 from agent.knowledge.law_lookup.sections import headings_index
@@ -27,10 +28,12 @@ class Selection:
     picks: tuple[tuple[Section, str], ...]
 
 
-async def select_passages(picker, question: str, address: Address, documents, trace: LookupTrace, law: LawSource):
+async def select_passages(
+    picker, question: str, address: Address, documents, trace: LookupTrace, law: LawSource, limit: int = MAX_DOCUMENTS
+):
     selections: list[Selection] = []
     budget = MAX_PASSAGES
-    for fetched in documents[:MAX_DOCUMENTS]:
+    for fetched in documents[:limit]:
         sections = split_sections(fetched.document.text, law.grammar)
         if is_listing(sections, law.grammar):
             trace.listings[fetched.document.url] = _index_for(fetched, sections, law)
@@ -84,7 +87,7 @@ def _whole_document(fetched: FetchedDocument) -> list[tuple[Section, str]]:
 
 async def _picker_picks(picker, question: str, sections: list[Section], law: LawSource) -> list[tuple[Section, str]]:
     try:
-        plan = await picker(question, headings_index(sections, law.section_plural))
+        plan = await picker(question, headings_index(sections, law.section_plural, PICKER_MAX_HEADINGS))
     except Exception:  # noqa: BLE001 — a failed pick returns the index, never a guess
         logger.warning("law_lookup: provision picker failed, returning the document index instead", exc_info=True)
         return []

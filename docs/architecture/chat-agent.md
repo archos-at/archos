@@ -28,7 +28,7 @@ sources this conversation switched off, the tools out of the turn's scope — tr
 `ChatTurnContext.extras`, never in graph state. A switched-off source or an out-of-scope tool
 does not narrow the binding: `ToolGuardMiddleware.aafter_model` answers the call with a
 `ToolMessage` saying why, so the ToolNode never runs it, recorded as `status:refused:N`. Scope is
-`common/tool_scope.scope_refusals`: a turn without a project cannot run `ifc_query` /
+`common/tool_scope.scope_refusals`: a turn without a project cannot run `bim_model_query` /
 `ifc_measure`; a turn in a project the BFF says holds no IFC (no DXF) cannot run them
 (`dxf_measure`) either (`projectModels` on the turn context; unknown keeps them);
 `drawing_measure` runs only where `projectModels.pdf` is true; `show_in_viewer` runs only where
@@ -39,11 +39,14 @@ the model and the static prompt (`common/prompt_caching.py`), with the conversat
 `session_id`. The turn context's building law resolves on one day; a day the question names is
 read through `project-base-get` with `asOf`.
 
-**What the library does, it does.** A turn is bounded by its input tokens (`RoundBudgetMiddleware`:
+**What the library does, it does.** A turn is bounded by its uncached input tokens (`RoundBudgetMiddleware`:
 past `max_input_tokens_per_turn` the next call is forced to answer, tools still bound with
 `tool_choice="none"`) and by langchain's `ToolCallLimitMiddleware` (`max_tool_calls_per_turn`,
 exit `continue`: a call past it is answered with an error and the model answers from what it
-has). A tool that raises is an error `ToolMessage` through langchain's `ToolErrorMiddleware`
+has). The model sees both budgets as it spends them: the last result of each round of tool calls
+ends with a `[turn budget: …]` line (`common/turn_budget.py`, appended by `ToolGuardMiddleware`),
+stored with the result so the next request only extends the last; the citation extraction reads
+the result without it. A tool that raises is an error `ToolMessage` through langchain's `ToolErrorMiddleware`
 (`common/tool_errors.render_tool_error`), never a dead turn. A transient model error retries
 through `ModelRetryMiddleware`. The history compacts through deepagents' summarization slot
 (`core/deep/summarization.ChatSummarization`, below). There is no rounds ceiling, no per-round
@@ -136,9 +139,12 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   update before its cut into one consolidated head in front of the summary, and neither the
   summarizer nor the offloaded history file reads them. There is no history window, no tool-result compaction and no
   „Bereits gelesen" digest: `core/deep/summarization.ChatSummarization` (the deepagents
-  summarization slot) compacts instead, at 70k reported prompt tokens of the last call, or
-  at a turn start once the prompt cache has gone cold (5 min), keeping 30k tokens and
-  cutting only at a turn boundary. It summarizes on the turn's model with licensed
+  summarization slot) compacts instead, once the last call reported half the turn model's
+  context window in prompt tokens (200k when the window is unknown), or at a turn start once
+  the prompt cache has gone cold (5 min), keeping 30% of that threshold in messages and
+  cutting only at a turn boundary. The window is the OpenRouter catalog's `context_length`
+  for the turn's model (`common/model_vision.model_context_window`), read once per turn; the
+  turn's trace carries `context_window`, `compact_at_tokens` and `compact_keep_tokens`. It summarizes on the turn's model with licensed
   expansion off (`licensed_text.licensed_expansion_off`), so a summary never holds a
   licensed passage, and appends a code-written ledger of the sources the cut-off part
   cited. The evicted history goes to `/conversation_history/`.
@@ -155,7 +161,7 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   `/skills/` and `/context/` (read-only) resolve through the run context;
   `/large_tool_results/` and `/conversation_history/` live in the conversation's scratch
   namespace of the draft store (`tools/documents/scratch.py`), erased with its tool data
-  (`delete_conversation_tool_data`). Every `workspace__call` and `ifc_*` structured result is
+  (`delete_conversation_tool_data`). Every `call_operation` and `ifc_*` structured result is
   kept whole at a scratch path, at any size, and `execute(data=[path])` stages it under
   `/workspace/in/`.
 - **The prompt and tools are the cache.** The tools are name-sorted and bound in full; the
@@ -184,6 +190,33 @@ Design and build history: [`chat-on-deep-agents.md`](../design/chat-on-deep-agen
   turn binds the same set (`test_deep_harness_resume.py`). The full results live in a turn
   ContextVar only, so a turn resumed in another process settles from the (possibly evicted)
   messages in the checkpoint.
+- **A place a question carries is shown before the first call.** With a `focus_region` and
+  `look` bound, `prepare_turn` runs the place's look after the static prompt's stamp, in the
+  turn's own context so the trace keeps what the stamp records, and
+  appends it after the question as a `look` call already answered (`tools/look/place_look.py`,
+  `register.run_place_look`): the place outlined with its dimmed surroundings, its printed
+  text and a locator of the whole page. The model answers in its first call instead of spending
+  one on looking, and the look's step streams at once. The pair is stored like any tool round,
+  so the next turn's prefix keeps it byte for byte.
+- **The answer carries its places; it does not point them out in a round.** With a document
+  open, the turn note asks the answer to name each spot as `:place[A]{page=… x=… y=… w=… h=…}`
+  (a point without `w` and `h`) where its sentence names it (`core/prompt.answer_places_line`).
+  Settle keeps each letter's first place as a lettered `answer` item on that document's look
+  card (`tools/look/cards.place_answer_places`), so the letters stay with the message; the
+  dialect leaves a letter with no place as plain text (`answer_dialect`, repair
+  `place_unread`). A place lands on this turn's look of its page, else on the newest look of
+  that page an earlier answer of the conversation kept, else on this turn's look of another
+  page of its document, and takes the Fassung of the look it lands on: settle stamps each
+  answer's looks, one per page with its Fassung, on the answer message
+  (`response_metadata["answer_looks"]`, never sent to the model), so a follow-up that does
+  not look again still letters the plan. A place without `doc=` is on the open document,
+  matched by its id (the turn's `focus_document_id`) before its file name, so another document
+  with the same file name never takes its place, else on the one document this turn looked at, and only with no document open on the one
+  whose page an earlier turn looked at. Any other place lands nowhere, and the client shows
+  its letter as plain text. A spot shown to the person who asked is named in the answer as
+  `:place`; the pointer and frame of `presence` are for the others in the document, and an
+  answer that wrote no `:place` keeps the spots it highlighted as lettered places
+  (`shownSpotLetters`), so „im Plan markiert“ is never empty.
 - **A question ends the turn.** `ask_user` calls `interrupt()`; the
   harness starts every turn with `resume.turn_input` (a reply resumes the open interrupt, a
   typed message closes it as `NOT_ANSWERED` and follows it) and ends a turn on an open
@@ -243,7 +276,7 @@ site naming the reader that would break.
 | `shallow_research` | the graph's name and profiler span, and the `AgentGroup` id stored in `platform_models.agent_group` for every org that re-pointed this agent's model | `core/deep/build.py`, `common/model_overrides.py` |
 | `chat_researcher` | `PROFILE_AGENT_NAME`, the profiler span the reasoning view labels by | `turn/admission.py` |
 | `research_llm` | config key | `register.py` |
-| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; both resolvers IGNORE a name they do not know, so a rename without a migration serves every skill to chat in silence; `deep_researcher` stays known (`RETIRED_AGENTS`) so a skill scoped to it alone is never served to chat | `skills/resolver.py`, `register.py` |
+| `researcher` (skill scope) | `platform_skills.grid_agents` and every skill's frontmatter; stored and carried through an edit, read by nothing: the door answers every agent the same skills | `skills/resolver.py`, `register.py` |
 | `researcher` (job agent type) | `AGENT_REGISTRY`, a schedule's stored `agent_type` | `apps/agent-host/src/agent_host/registry.py` |
 | `researcher_conversation` | `nat.plugins` entry-point name, carried in the installed dist metadata | `pyproject.toml` |
 | `LLMRole.RESEARCHER` | the semantic LLM role the chat model is read by | `common/llm_provider.py` |

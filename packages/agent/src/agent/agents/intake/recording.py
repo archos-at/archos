@@ -29,7 +29,7 @@ _OUTCOME_TEXT = {
 _REFUSAL_TEXT = {
     "vocabulary": (
         "refused: not a value this question takes (select: its option tokens exactly; number: a plain number in "
-        "the question's unit; yes/no: true or false)"
+        "the question's unit; yes/no: true or false; a date: the calendar day as YYYY-MM-DD)"
     ),
     "unknown-key": (
         "refused: no question of the intake writes this key, or not with this @bldgN/@bldgN@use suffix, or the "
@@ -263,7 +263,7 @@ async def record_values(session: IntakeSession, values: list[RecordedValue]) -> 
     to_send = [candidate for candidate in candidates if candidate.index not in refused]
     opened = ""
     if to_send:
-        reply = await client.call_intake("record", client.record_request(session.job_id, [c.wire() for c in to_send]))
+        reply = await client.call_record(session.job_id, [c.wire() for c in to_send])
         session.stale = session.stale or reply.stale
         _record_results(session, to_send, reply, lines)
         opened = render_opened(reply.body.get("opened")) if reply.ok else ""

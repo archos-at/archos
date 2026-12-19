@@ -8,7 +8,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
-import { citedFileName, resolveCitationTarget, type CitationRef } from '../../lib/citations'
+import { citedAndOpenedPage, citedFileName, resolveCitationTarget, type CitationRef } from '../../lib/citations'
 import { useChatStore } from '../../store'
 import { CopySourceCitationButton } from '../CopyCitation'
 import { CopyCitationLinkButton } from '../CopyCitationLink'
@@ -46,21 +46,22 @@ export const SourceDocumentDialog: FC<{
   )
 
   const openedReportedRef = useRef(false)
-  const reportOpened = (viewer: 'document' | 'ris'): void => {
+  const reportOpened = (viewer: 'document' | 'view' | 'ris'): void => {
     if (openedReportedRef.current) return
     openedReportedRef.current = true
     capturePosthog('citation_opened', {
       source_kind: citation.document.kind,
       verified: Boolean(citation.locus?.key.endsWith('#quote')),
       viewer,
+      ...citedAndOpenedPage(citation, target),
     })
   }
 
   useEffect(() => {
     if (isDocument && !isOpen)
       void openPreview(citation.locus).then((outcome) => {
-        if (outcome === 'opened') reportOpened('document')
-        else onClose()
+        if (outcome === 'opened' || outcome === 'inView') reportOpened(outcome === 'inView' ? 'view' : 'document')
+        if (outcome !== 'opened') onClose()
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDocument])

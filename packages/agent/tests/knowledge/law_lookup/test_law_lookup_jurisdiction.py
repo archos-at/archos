@@ -3,6 +3,10 @@ from __future__ import annotations
 import pytest
 from agent_testing import law_lookup_portal as xa
 
+from agent.common.grounding_block import begin_grounding_capture
+from agent.common.grounding_block import end_grounding_capture
+from agent.common.grounding_block import get_grounding_block
+
 pytestmark = pytest.mark.asyncio
 
 _QUESTION = "Which parking obligation applies to a new building?"
@@ -35,8 +39,8 @@ async def test_a_southmark_question_never_reads_northmark_law():
     output, portal = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
 
     assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
-    assert "Source: Southmark Building Code" in output
-    assert "Source: Building Code\n" not in output
+    assert '\ndocument "Southmark Building Code"' in output
+    assert '\ndocument "Building Code"' not in output
 
 
 async def test_the_assumed_province_and_its_provenance_are_in_the_output():
@@ -45,10 +49,15 @@ async def test_the_assumed_province_and_its_provenance_are_in_the_output():
     assert "Assumed province: Southmark (from jurisdiction argument)." in output
 
 
-async def test_the_province_travels_into_the_collection_line():
-    output, _ = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
+async def test_the_province_travels_into_the_collection_on_the_record():
+    token = begin_grounding_capture()
+    try:
+        output, _ = await _ask(question=_QUESTION, instrument="§ 60 Building Code", jurisdiction="Southmark")
+        hits = get_grounding_block(output).hits
+    finally:
+        end_grounding_capture(token)
 
-    assert "Collection: xa/Regional/Southmark" in output
+    assert {hit.collection for hit in hits} == {"xa/Regional/Southmark"}
 
 
 async def test_the_province_read_off_the_question_is_labelled_as_such():

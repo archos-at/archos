@@ -3,12 +3,28 @@ import 'server-only'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { type SearchableOperation, operationScorer } from '@/lib/text/operation-search'
+import { type SearchableOperation, nameCoverage, operationScorer, searchWordGroups, stemSearchWord } from '@/lib/text/operation-search'
 import { AGENT_OPERATIONS } from './catalog'
-import { failure, success } from './discovery-results'
-import { annotationsOf } from './operation'
-import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations } from './policy'
+import { describedForSearch } from './discovery-describe'
+import { routeDescription } from './discovery-input-schema'
+import { failure, said } from './discovery-results'
+import { foundText } from './print'
+import {
+  type DoorOperation,
+  type MergedOperation,
+  type VariantRoutes,
+  annotationsOf,
+  codeValuesOf,
+  descriptionOf,
+  destructiveWhen,
+  isCodeOperation,
+  isMerged,
+  routesOf,
+} from './operation'
+import { variantKey } from './variants'
+import { canSee, doorOfPrincipal, isOnDoor, visibleBackendOperations, visibleDomains, visibleOperations, visibleVariants } from './policy'
 import type { AgentPrincipal } from './principal'
+import { SCRIPT_RUN, offersScriptRun } from './script-run-offer'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 export const DEFAULT_SEARCH_LIMIT = 10
@@ -21,29 +37,110 @@ interface Hit {
   domain: string
   readOnly: boolean
   destructive: boolean
+  destructiveWhen?: string
+  codeOnly?: true
+  codeOnlyWhen?: string
   score: number
 }
 
-function scorerFor(ctx: McpCallContext, query: string): (op: SearchableOperation) => number {
-  return operationScorer(query, [...visibleOperations(ctx.principal), ...visibleBackendOperations(ctx.principal)])
+export interface SearchScope {
+  readonly code: boolean
+  readonly query: string
 }
 
-export function rank(ctx: McpCallContext, query: string, domain: string | undefined): Hit[] {
-  const score = scorerFor(ctx, query)
-  const catalog: Hit[] = visibleOperations(ctx.principal)
-    .filter((op) => !domain || op.domain === domain)
-    .map((op) => {
-      const annotations = annotationsOf(op)
-      return {
-        name: op.name,
-        summary: op.summary,
-        domain: op.domain,
-        readOnly: annotations.readOnlyHint,
-        destructive: annotations.destructiveHint,
-        score: score(op),
-      }
-    })
-  const backend: Hit[] = visibleBackendOperations(ctx.principal)
+const NO_CODE: SearchScope = { code: false, query: '' }
+
+function namesOf(op: DoorOperation): string[] {
+  if (!isMerged(op)) return [op.name]
+  return [op.name, ...Object.values(op.variants).flatMap((routes) => routesOf(routes as VariantRoutes).map((route) => route.name))]
+}
+
+function asksFor(scope: SearchScope, op: DoorOperation): boolean {
+  if (scope.code) return true
+  const query = scope.query.trim().toLowerCase()
+  return query !== '' && namesOf(op).includes(query)
+}
+
+function rankedValues(principal: AgentPrincipal, op: MergedOperation, scope: SearchScope): string[] {
+  const values = visibleVariants(principal, op)
+  if (asksFor(scope, op)) return values
+  const code = new Set(codeValuesOf(op, values))
+  return values.filter((value) => !code.has(value))
+}
+
+function searchable(principal: AgentPrincipal) {
+  return { catalog: visibleOperations(principal), backend: visibleBackendOperations(principal) }
+}
+
+export function searchableValues(principal: AgentPrincipal, scope: SearchScope = NO_CODE): string[] {
+  const { catalog, backend } = searchable(principal)
+  return [
+    ...catalog.flatMap((op) => (isMerged(op) ? rankedValues(principal, op, scope).map((value) => variantKey(op.name, value)) : [op.name])),
+    ...backend.map((op) => op.name),
+  ]
+}
+
+function searchTextOf(principal: AgentPrincipal, op: SearchableOperation | MergedOperation, scope: SearchScope): SearchableOperation {
+  if (!('variants' in op)) return op
+  const values = rankedValues(principal, op, scope)
+  const variants = values.map((value) => op.variants[value] as VariantRoutes)
+  return {
+    name: [op.name, ...variants.flatMap(routesOf).map((route) => route.name)].join(' '),
+    summary: [op.summary, ...variants.map((routes) => routes.summary)].join('. '),
+    description: [descriptionOf(op, values), ...variants.map(routeDescription)].join(' '),
+  }
+}
+
+function scorerFor(ctx: McpCallContext, query: string, scope: SearchScope = NO_CODE): (op: SearchableOperation | MergedOperation) => number {
+  const { catalog, backend } = searchable(ctx.principal)
+  const textOf = (op: SearchableOperation | MergedOperation) => searchTextOf(ctx.principal, op, scope)
+  const score = operationScorer(query, [...catalog.map(textOf), ...backend])
+  return (op) => score(textOf(op))
+}
+
+function inDomain(principal: AgentPrincipal, op: DoorOperation, domain: string, scope: SearchScope): boolean {
+  if (op.domain === domain) return true
+  if (!isMerged(op)) return false
+  return rankedValues(principal, op, scope).some((value) => routesOf(op.variants[value] as VariantRoutes).some((route) => route.domain === domain))
+}
+
+function codeMarks(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope): Pick<Hit, 'codeOnly' | 'codeOnlyWhen'> {
+  if (!asksFor(scope, op)) return {}
+  if (!isMerged(op)) return op.tier === 'code' ? { codeOnly: true } : {}
+  const values = visibleVariants(principal, op)
+  if (isCodeOperation(op, values)) return { codeOnly: true }
+  const code = codeValuesOf(op, values)
+  return code.length > 0 ? { codeOnlyWhen: `${op.discriminator}: ${code.join(', ')}` } : {}
+}
+
+function ranksBy(principal: AgentPrincipal, op: DoorOperation, scope: SearchScope): boolean {
+  return asksFor(scope, op) || !isCodeOperation(op, isMerged(op) ? visibleVariants(principal, op) : undefined)
+}
+
+function catalogHit(principal: AgentPrincipal, op: DoorOperation, score: number, scope: SearchScope): Hit {
+  const annotations = annotationsOf(op)
+  const when = isMerged(op) ? destructiveWhen(op, visibleVariants(principal, op)) : undefined
+  return {
+    name: op.name,
+    summary: op.summary,
+    domain: op.domain,
+    readOnly: annotations.readOnlyHint,
+    destructive: annotations.destructiveHint,
+    ...(when ? { destructiveWhen: when } : {}),
+    ...codeMarks(principal, op, scope),
+    score,
+  }
+}
+
+export function rank(ctx: McpCallContext, query: string, domain: string | undefined, code = false): Hit[] {
+  const scope: SearchScope = { code, query }
+  const score = scorerFor(ctx, query, scope)
+  const offered = searchable(ctx.principal)
+  const catalog: Hit[] = offered.catalog
+    .filter((op) => ranksBy(ctx.principal, op, scope))
+    .filter((op) => !domain || inDomain(ctx.principal, op, domain, scope))
+    .map((op) => catalogHit(ctx.principal, op, score(op), scope))
+  const backend: Hit[] = offered.backend
     .filter((op) => !domain || op.domain === domain)
     .map((op) => ({
       name: op.name,
@@ -55,7 +152,7 @@ export function rank(ctx: McpCallContext, query: string, domain: string | undefi
     }))
   return [...catalog, ...backend]
     .filter((hit) => hit.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || nameCoverage(query, b.name) - nameCoverage(query, a.name))
 }
 
 function searchInput(principal: AgentPrincipal) {
@@ -64,6 +161,7 @@ function searchInput(principal: AgentPrincipal) {
     query: z.string().max(MAX_SEARCH_QUERY_LENGTH),
     domain: z.enum(domains).optional(),
     limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).optional(),
+    code: z.boolean().optional(),
   })
 }
 
@@ -99,21 +197,113 @@ export function nothingMatched(ctx: McpCallContext): string {
 const CONTENT_READERS = [
   { name: 'knowledge-search', what: 'quotable passages from the project, the office and the building-law corpus' },
   { name: 'law-lookup', what: 'a provision of Austrian law' },
-  { name: 'agent-ask-create', what: PRODUCT_NAME + ' answers it with sources' },
+  { name: 'agent-ask', what: PRODUCT_NAME + ' answers it with sources' },
 ] as const
+
+export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
+  const [first, second] = hits
+  if (!first || query.trim() === '') return null
+  const named = hits.find((hit) => hit.name === query.trim().toLowerCase())
+  if (named) return named
+  return !second || first.score >= 2 * second.score ? first : null
+}
+
+const FILES_ASKED_FOR_ALONE: ReadonlySet<string> = new Set(['powerpoint', 'pptx', 'presentation', 'deck', 'slide', 'docx', 'xlsx'])
+
+const FILES_ASKED_FOR_WITH_A_VERB: ReadonlySet<string> = new Set(['word', 'excel', 'spreadsheet', 'pdf', 'report'])
+
+const MAKING_VERBS = ['creat', 'mak', 'build', 'generat', 'writ', 'produc'] as const
+
+export function asksToMakeAFile(query: string): boolean {
+  const words = searchWordGroups(query).flat()
+  const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
+  if (names(FILES_ASKED_FOR_ALONE)) return true
+  return names(FILES_ASKED_FOR_WITH_A_VERB) && words.some((word) => MAKING_VERBS.some((verb) => word.startsWith(verb)))
+}
+
+const LOOK_FIRST =
+  'To make the file (PowerPoint, Word, Excel, PDF), read the office’s look first: design-system-get `view: resolved` ' +
+  'answers its slots and rules; `view: one` adds its fonts and compiled files.'
+
+export function makingAFileHint(principal: AgentPrincipal): string {
+  if (offersScriptRun(principal)) {
+    return (
+      `${LOOK_FIRST} Then write the file in a ${SCRIPT_RUN} script, with the format skill’s own scripts under ` +
+      '/workspace/skills/pptx/ (docx, xlsx, pdf) or pptxgenjs, docx, exceljs, pdf-lib; the run answers the file as a ' +
+      'resource item or a download link, and document-upload files it into a project.'
+    )
+  }
+  if (principal.credential === 'turn') {
+    return `${LOOK_FIRST} Then make it with the execute tool, as the execute skill says, and show it to the person.`
+  }
+  return `${LOOK_FIRST} ${SCRIPT_RUN} is not offered on this connection: make it with your own tools in that look, and file it with document-upload.`
+}
+
+const EDIT_WORDS: ReadonlySet<string> = new Set(['move', 'delete', 'remove', 'draw', 'edit', 'resize', 'rotate', 'widen', 'shift', 'add', 'set', 'place', 'change', 'update'])
+
+const GEOMETRY_WORDS: ReadonlySet<string> = new Set(['wall', 'door', 'window', 'column', 'stair', 'line', 'linework', 'geometry', 'opening', 'polyline'])
+
+const DRAWING_WORDS: ReadonlySet<string> = new Set(['drawing', 'floor', 'section', 'cad', 'dxf', 'dwg'])
+
+export function asksToEditADrawing(query: string): boolean {
+  const words = searchWordGroups(query).flat()
+  const names = (set: ReadonlySet<string>) => words.some((word) => set.has(word) || set.has(stemSearchWord(word)))
+  return names(EDIT_WORDS) && names(GEOMETRY_WORDS) && names(DRAWING_WORDS)
+}
+
+const ON_A_DRAWING = ['document-look', 'drawing-measure', 'annotation-create'] as const
+
+export const NO_DRAWING_EDIT_NOTE =
+  'No operation edits what a drawing draws (a wall, an opening, a line): a drawing is read, measured and marked up here, ' +
+  '(drawing-change only corrects the rooms read from one), and the change is made in the person’s CAD tool. What exists: document-look shows a page, drawing-measure measures it ' +
+  '(when listed), annotation-create marks the place for the person, and document-upload files the revised drawing as the next ' +
+  'revision. Call report-missing-operation if the work needs editing the drawing itself.'
+
+function drawingEditMiss(ctx: McpCallContext, startedAt: number, domain: string | undefined): CallToolResult {
+  const found = rank(ctx, 'look measure drawing annotation', domain)
+  const pointed = ON_A_DRAWING.flatMap((name) => found.filter((hit) => hit.name === name)).map(({ score: _score, ...hit }) => hit)
+  recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
+  const answer = { total: pointed.length, operations: pointed.map((hit) => ({ ...hit })), next: NO_DRAWING_EDIT_NOTE }
+  return said(foundText(answer), answer)
+}
+
+export function hiddenCodeMatchNote(ctx: McpCallContext, query: string, domain: string | undefined, plain: readonly Hit[]): string | null {
+  if (query.trim() === '') return null
+  const shown = new Map(plain.map((hit) => [hit.name, hit.score]))
+  const best = plain[0]?.score ?? 0
+  const hit = rank(ctx, query, domain, true).find(
+    (found) => (found.codeOnly || found.codeOnlyWhen) && found.score > (shown.get(found.name) ?? 0) && found.score >= best,
+  )
+  if (!hit) return null
+  const what = hit.codeOnlyWhen ? `${hit.name} (${hit.codeOnlyWhen})` : hit.name
+  return `${what} matches better but runs only from code mode: search again with \`code: true\`, or name it in a ${SCRIPT_RUN} script.`
+}
 
 export function searchOperations(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = searchInput(ctx.principal).safeParse(args)
   if (!parsed.success) return failure(`search-operations: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
-  const { query, domain, limit = DEFAULT_SEARCH_LIMIT } = parsed.data
-  const hits = rank(ctx, query, domain)
+  const { query, domain, limit = DEFAULT_SEARCH_LIMIT, code = false } = parsed.data
+  if (asksToEditADrawing(query)) return drawingEditMiss(ctx, startedAt, domain)
+  const hits = rank(ctx, query, domain, code)
   const shown = hits.slice(0, limit).map(({ score: _score, ...hit }) => hit)
   recordOperationCalled(ctx, { operation: 'search-operations', domain: domain ?? null, decision: 'run', status: 200, startedAt })
+  const clear = clearMatch(hits.slice(0, limit), query)
+  const match = clear ? describedForSearch(ctx, clear.name) : null
   const next =
     shown.length === 0
       ? nothingMatched(ctx)
-      : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+      : match
+        ? `${clear?.name} clearly matches; its input is above. Call call-operation with it, or describe-operation for another.`
+        : 'Call call-operation with the name; call describe-operation first when you do not know its input.'
+  const codeNote = code ? null : hiddenCodeMatchNote(ctx, query, domain, hits)
   const hidden = query.trim() !== '' && sensitiveMatchOutranks(ctx, query, domain, hits[0]?.score ?? 0)
-  return success({ total: hits.length, operations: shown, next: hidden ? `${SENSITIVE_MATCH_NOTE} ${next}` : next })
+  const notes = [
+    ...(hidden ? [SENSITIVE_MATCH_NOTE] : []),
+    ...(codeNote ? [codeNote] : []),
+    ...(asksToMakeAFile(query) ? [makingAFileHint(ctx.principal)] : []),
+    next,
+  ]
+  const found = { total: hits.length, operations: shown.map((hit) => ({ ...hit })), ...(match ? { match } : {}), next: notes.join(' ') }
+  return said(foundText(found), found)
 }

@@ -6,8 +6,6 @@ export const sheetReview = {
   compare: {
     title: 'Compare with …',
     older: 'An older revision',
-    other: 'Another drawing',
-    list: 'A room list',
     nothing: 'Nothing to compare with yet',
   },
   share: {
@@ -74,6 +72,7 @@ export const sheetReview = {
     noNumberHint: 'This is not a count of zero. Try again in a moment, or tap one of them on the sheet.',
     notLookedAt: '{count, plural, one {# place could not be looked at.} other {# places could not be looked at.}}',
     leftOut: '{count, plural, one {# more was not looked at.} other {# more were not looked at.}} Frame a smaller area to count the rest.',
+    unreadAreas: '{count, plural, one {One part of the sheet was} other {# parts of the sheet were}} not looked at in time, so nothing there is counted. That is not a count of zero there.',
     exampleInLegend: 'The one you picked is the legend’s sample, so it is not counted.',
     toCheck: '{count, plural, one {# place to check} other {# places to check}}',
     checked: 'All places checked.',
@@ -115,5 +114,17 @@ export const sheetReview = {
     number: 'Difference {number}',
     end: 'End',
     hint: 'What you confirm goes into the minutes.',
+  },
+  notRaised: {
+    earlier: '{count, plural, one {One finding dismissed earlier was} other {# findings dismissed earlier were}} not raised again',
+    show: 'Show',
+    hide: 'Hide',
+    page: 'Page {page}',
+    byOn: '{name}, {date}',
+    reasons: {
+      intended: 'Intended',
+      agreed_with_client: 'Agreed with the client',
+      not_relevant: 'Not relevant here',
+    },
   },
 }

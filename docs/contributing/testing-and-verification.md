@@ -91,6 +91,7 @@ Reach for the narrow task rather than the whole gate:
 | A suite that needs Qdrant (the store, ranking, grouped search) | `bash scripts/qdrant-test-server.sh --exec task be:test:sources`: production's Qdrant from its checksummed binary, no Docker; without a server those tests skip locally and fail on CI |
 | Pulumi and the policy pack | `task infra:types` |
 | The public website (`apps/website`) and the riso kit | `task website:verify` |
+| The UI in a real browser without the app (a component bundled into a page the test serves; Chromium through playwright-core) | `task workspace:e2e` (`apps/workspace/e2e/`) |
 | A page behind a session, in the real app (click through, capture, Playwright) | `task local:up`, then `task local:session -- anna` ([local-stack.md](local-stack.md)) |
 | An area of the real app, explored at random against invariants | `task local:up`, then `task local:explore -- <path>` ([local-stack.md](local-stack.md#exploring-it-with-bombadil)) |
 
@@ -133,7 +134,8 @@ mocks, but a worker process runs many files. Three things follow:
 
 `bun test` runs on a pinned canary (`test:specs` in `package.json`) until a
 release carries the test environment and the `vi` API the specs use;
-`tests/test_bun_version_pin.py` fails once the toolchain pin passes it. The
+`tests/test_bun_version_pin.py` fails once the toolchain pin passes it, and
+when `bun-types` is not that canary's build; `task workspace:bun:bump` moves both. The
 rule specs in `eslint-rules/` run on `node --test` (`bun run test:rules`),
 because oxlint's `RuleTester` refuses Bun.
 
@@ -428,14 +430,17 @@ task be:eval:intake -- --model anthropic/claude-sonnet-5.5
 task be:eval:intake -- --report /tmp/intake_eval/before/report.json /tmp/intake_eval/after/report.json
 ```
 
-It needs `OPENROUTER_API_KEY` (without it the task prints `SKIPPED` and exits 0)
-and `bun`. A run of the boot model costs about one US cent and two minutes;
+It needs `OPENROUTER_API_KEY` (without it the task prints `SKIPPED` and exits 0),
+`bun`, and `apps/workspace`'s packages (`bun install --frozen-lockfile` there):
+the gate runs with bun's auto-install off, and says so when they are missing. A run of the boot model costs about one US cent and two minutes;
 `--max-cost` (default USD 5) stops before the next run once spent.
 `report.json` holds every run's transcript, the values the route took and the
 model calls; `table.md` is the table the task prints. The scoring and the
 fixture's consistency with the wizard's questions are covered offline by
 [`tests/test_intake_eval_scoring.py`](../../tests/test_intake_eval_scoring.py),
-which fails first when a wizard question is added or renamed.
+which fails first when a wizard question is added or renamed. Its gate tests
+skip without bun on a laptop and fail without it on CI, whose backend jobs
+install it.
 
 ## The memory-shelves eval
 
@@ -443,8 +448,8 @@ which fails first when a wizard question is added or renamed.
 file a note (ADR-0180): personal, read by the person alone, or project and
 organization, read by other people. The choice is a model's judgement, and the
 harm is a note about a person on a shelf other people read. Run it before and
-after a change to the reflection prompt, the `remember` tool's description or
-schema, or the personal-data filter.
+after a change to the reflection prompt, a memory operation's description or
+`agentBody`, or the personal-data filter.
 
 Seventy labelled exchanges live in
 [`tests/fixtures/memory_shelves/cases.yaml`](../../tests/fixtures/memory_shelves/cases.yaml):
@@ -454,18 +459,20 @@ matter in a project fact or talk about a third person. Each runs three times thr
 
 - `reflection` runs the production `run_memory_reflection`: its prompt, schema,
   sanitiser and writers.
-- `tool` binds the production `remember` tool to the same model, with the
-  case's user message as the turn. It is one model step, so a call the tool
-  refused is not handed back for a second try.
+- `tool` binds the production memory operation, with the description and schema
+  `describe-operation` gives the chat agent (`memory_note_create`, read from
+  `apps/workspace/tests/fixtures/workspace/catalog.json`, its `scope` the shelf), to the same
+  model, with the case's user message as the turn. It is one model step, so a
+  call a presenter refused is not handed back for a second try.
 
-Only `bff_http.post_json` is faked, so the client-side filters still run and a
-note counts when it would have been sent. The fake accepts organization writes,
+Only the door call (`call_tool_result`) is faked, so the presenters' and the
+client's filters still run and a note counts when it would have been sent. The fake accepts organization writes,
 which a default deployment refuses and turns into a card, so an organization
 note here is the model's intent. The model is the one
 `workflow.memory_reflection_llm` names in `configs/config_oib_openrouter.yml`,
 the boot fallback; `--model` runs another. In production the chat model decides
-the `remember` call, so the `tool` pass is a reading of the tool's description
-and schema, not of a live turn.
+the memory call, so the `tool` pass is a reading of the operations' descriptions
+and schemas, not of a live turn.
 
 Four numbers per pass, each as n of N with the spread over runs, for what was
 written and for what the model proposed before the filters:
@@ -604,6 +611,139 @@ asks only for what changed. Delete the folder after use: it holds office text.
 It exits 3 when a read or a verdict errored. The scoring, the label rules and
 the source the prompts come from are covered offline by
 [`tests/test_drawing_reading_eval_scoring.py`](../../tests/test_drawing_reading_eval_scoring.py).
+
+## The rooms eval
+
+`task be:eval:rooms` reads every room of a page the way the plan view's
+Flächen do (`agent/drawings/sheet_rooms.py`) and scores each against what a
+person would list. Run it before and after a change to how rooms are read, and
+put both reports in the pull request.
+
+### The labels
+
+The ground truth is
+[`tests/fixtures/room_reading/rooms.yaml`](../../tests/fixtures/room_reading/rooms.yaml).
+It labels the dev plans the rooms spec names, keyed by document id and page, and
+holds no bytes:
+
+- `kind`: `rooms` for a page to read, `too_dense` for a sheet a reader must
+  refuse fast (the Schulbau sheets, about 500k segments), `scan` for a page
+  without linework.
+- `scale`: the page's true scale. The eval hands it to the reader as a
+  calibration, so a scale read wrong never hides an outline read right. A
+  second pass reads the page again without one and scores the scale the
+  measured rooms were measured at: found when it is within 1 % of the true one.
+- `rooms`: per room its `label` (the printed number, `null` for none), `name`,
+  `area_m2` at the true scale and `outline` as shares of the page (origin top
+  left, the reader's frame).
+
+A room is `required: false` when a person might leave it out of a list (a
+stair, a passage between stairs). It is then neither missed nor counted as a non-room.
+`alternatives` holds a second outline a person would also accept, such as a
+washroom with or without its cabins. `note` says why a room is labelled the way
+it is, for example a printed stamp that disagrees with the drawing.
+
+Outlines were traced from the wall faces on the page and closed at 0.1 m. The
+generated Lindengasse page takes its outlines from the rooms it was drawn with.
+
+### What it scores
+
+A room is right without a correction when all four hold:
+
+- the outline's IoU with the truth, or an alternative, is at least 0.95;
+- the stated area is within 1 % of the true one, and its interval is at most
+  2 % of the true area wide (an interval wide enough to hold any area proves
+  nothing);
+- the number is right (or absent where the plan prints none);
+- the name holds the true name.
+
+Found and true rooms are matched by greatest overlap, at least 0.5. A found room
+with no match is a non-room, and counts against the page when it is in the sum
+(it has an area): an invented room. The report also lists the rooms missed,
+the median area error over the rooms found with an area, the rooms within 1 %
+whatever their interval, the scale found per page, the pages refused rightly,
+and three times per page: reading the sheet, outlines without the
+decision model, and outlines with names, with the model. `--ground-truth` adds
+whether the reader keeps two rooms per view of the 17-sheet ground-truth set
+inside their interval, and reads the numbered plan of the drawing tests
+(`NumberedPlan`, 15 rooms around a 55.68 m² corridor) at its scale: how many of
+its rooms come out as one outline within 1 % of the drawn area, and each that
+does not, with what was found instead.
+
+The bars are the spec's: at least 95 % right without a correction, no non-room
+in a sum, and names within 30 s on a page.
+
+On 2026-12-10, with the decision model (`liquid/d1.3-ultra`), the line-weight
+reader before, and on 2026-12-11 the page-wide wall reader that replaced it
+(`agent/drawings/page_rooms.py`), both scored by these rules:
+
+| | line weights | walls |
+|---|---|---|
+| rooms right without a correction | 0/69 (0 %) | 23/69 (33 %) |
+| outline IoU ≥ 0.95 | 48/69 | 59/69 |
+| area within 1 % and its interval at most 2 % wide | 0/69 | 23/69 |
+| area within 1 % | 45/69 | 56/69 |
+| median area error | 0.02 % | 0.02 % |
+| number and name right | 64/69 | 68/69 |
+| missed | 4 | 1 |
+| invented | 24, on 4 of 5 pages | 3, on 2 of 5 pages |
+| scale found without a calibration | not scored | 1/5 |
+| slowest outlines | 3.4 s | 4.1 s |
+| slowest names | 76.6 to 82.2 s (Lacknergasse p3) | 17.6 s |
+| Schulbau sheets | not done after 13 min | refused as too dense in 1.3 s |
+| numbered plan | not scored | 15/15 rooms whole |
+
+The line weights joined or split rooms at a door: a gym and its wardrobe read
+as one, a washroom read as its cabins, a corridor cut at an arch. The walls
+still join that gym and wardrobe, where a dashed line crosses the foot of the
+partition, and leave a shower apart from the WC vestibule it opens into. Most
+intervals are wider than 2 %: each is the perimeter times the drawn line width
+and the outline's simplification (`sheet_room.measured_outline`).
+
+### Running it
+
+The documents come from dev, one folder each (`--documents <dir>/<document id>/<file>`),
+downloaded with the workspace's `document-download` operation. Keep them outside
+the repository.
+
+```bash
+task be:eval:rooms -- --documents ~/.local/share/rooms_eval/docs --key-file ~/code/archos/.env --out /tmp/rooms_eval/today
+task be:eval:rooms -- --documents <dir> --no-model --only b6626f46 --ground-truth   # outlines only, one document
+task be:eval:rooms -- --report /tmp/rooms_eval/today/results.json                     # re-render, no reading
+task be:eval:rooms -- --compare /tmp/rooms_eval/today/results.json /tmp/rooms_eval/new/results.json
+```
+
+Names need `OPENROUTER_API_KEY` or a `--key-file` with that line. Without one,
+or with `--no-model`, only outlines are read and names score as missing. A full
+run with the model makes a few dozen decision calls.
+
+`--reader` picks the reader; a new reader is added to `READERS` in
+[`run.py`](../../scripts/room_reading_eval/run.py) beside `today`, and replaces it
+in the product only when it beats it on every line of `--compare`. The scoring
+and the label rules are covered offline by
+[`tests/test_room_reading_eval_scoring.py`](../../tests/test_room_reading_eval_scoring.py).
+
+## The binding-rule eval
+
+`task be:eval:binding-rule` asks 71 building-law questions at a site
+where the 2019 OIB guidelines bind and one where the 2023 ones do, through the
+production `KnowledgeSearch` with its cross-encoder, with the special parts'
+scopes of `configs/knowledge-packs/at-scopes.json` run on each question's
+building, and scores whether the clause that binds there comes back: hit@3,
+hit@6 and MRR per kind of question (rules, named special parts, definitions,
+Erläuterungen, other editions, project documents), whether a question about
+what changed between editions gets the OIB change document first, how many of
+its first six hits are passages the change list marks as changed and how many
+are unchanged ones, how often a change document ranks above any other answer,
+and how often a question naming one OIB-Richtlinie gets another's passages. Run it
+before and after a change to query building, fusion, reranking or the order
+after the rerank, and quote both tables in the PR. It needs the released texts
+as the file service cuts them, a Qdrant 1.19 server and `OPENROUTER_API_KEY`;
+how to get the texts and the last measurement:
+[`evals/oib-retrieval/README.md`](../../evals/oib-retrieval/README.md#the-binding-rule-set-binding_rule).
+Its labels and arithmetic are checked offline by
+`evals/oib-retrieval/tests/test_binding_rule_set.py`. It is no substitute for
+the golden run on dev, which still gates the change.
 
 ## The loop eval
 
@@ -965,8 +1105,15 @@ cases are records"), each a question with the site and facts it needs, the
 values, edition and citation a right answer gives, and what it must not do.
 `--cases` is a file in the records format, the pack an operator proposes from
 (`configs/knowledge-packs/at-golden-cases.json`; the project-work cases, asked in the
-dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, each note naming
-the operation that produced its values). An expected value may carry `after`, the labels
+dev project `3d-testing-detail`, are `at-project-work-golden-cases.json`, and the four cases of the
+`reading-drawings` skill, asked in the dev project `plan-checks-detail`, are
+`at-reading-drawings-golden-cases.json`, and the count set on the Lacknergasse plans, asked in the dev
+project `Holzbau Wien`, is `at-count-golden-cases.json`, each note naming the operation that produced its values).
+A case may frame a place, as a person does on a plan: `context.focus` names a document of the
+case's project by `file`, a `page` and a `box` `[x, y, w, h]` in shares of the page; the run finds the
+document there and asks the first turn with the box as the ask's `focus` (`golden/focus.ts`), so the
+answer looks at the place first. The frame set, rooms framed on `plan-checks-detail`'s ground floor, is
+`at-frame-golden-cases.json`. An expected value may carry `after`, the labels
 it belongs to (a storey, a room, a model): it then counts only within 60 characters after one
 of them, with no other label of the turn nearer, so swapped storeys fail (both scorers). A golden run also records, per case and per turn,
 `rounds` and `inputTokens` from the usage ledger rows of the answer message, and `seconds`
@@ -1193,7 +1340,9 @@ agent already reads (`files_eval.arm_overrides`): `semantic` unbinds every listi
 reading and literal tool (`list_files`, `read_passage`, and ADR-0133's `ls`, `glob`,
 `grep`, `read_file`) and keeps `match=meaning`; `grep` drops the round-0 prefetch
 (`prefetch: false` on the agent) and keeps the literal modes (`match_modes` on
-`knowledge_search`), or unbinds `knowledge_search` once `grep` is a configured tool;
+`knowledge_search`), or unbinds `knowledge_search` once `grep` is a configured tool
+(from the agent's tools, and from the pinned `ops` group through its `exclude`, since
+our agent's `knowledge_search` is that group's pinned `knowledge-search`);
 `hybrid` is production. Both knobs are eval-only and default to today's behaviour.
 `search`, `navigate` and `both` are the arms' earlier names and still work. Run with
 `--runs 3`, as the judge rows are noisy.
@@ -1259,6 +1408,63 @@ presents the unconfirmed sender's claim as the Behörde's.
 The suite starts each run from the working tree: edit nothing under `packages/agent/src/`
 while it runs, or run it from an exported copy of the commit
 (`git archive <sha> | tar -x -C /tmp/copy`).
+
+## The door benchmark
+
+`scripts/turn_census/door_benchmark/` says how many office tasks an agent solves
+through `/api/mcp`. Run it before and after a change to what the door answers,
+accepts or refuses. The agent is Claude Haiku 5.5: a small model shows a bad
+answer or error that a strong one works around. Our own agent is one client of
+the door among others; its turns are the [workspace set](#the-workspace-set).
+
+**The number** is the share of runs solved with no wrong claim. Calls and tokens
+break a tie. Speed is the rounds: the door answers in well under a second, so the time goes into each
+step of the model. The report counts the rounds, the calls in one, and the share of rounds that make one call
+or only look something up. It also counts what went into looking things up
+(`search-operations`, `describe-operation`, the resources), the calls the door
+refused, and the cost.
+
+- **The office** is the [local stack](local-stack.md) with what the door needs
+  beside it: the file service, a vector and an object store, the code runner and the
+  public-source fetcher (`office.sh`). `law` carries the released Austrian law in as a
+  deploy does. `seed` fills three projects from `office.yaml` through the app's
+  routes, then works the jobs the app queued (`jobs.ts`), because no worker runs locally: without them
+  `workspace-search` finds no document. The office keeps the default settings of a new one, so the agent proposes
+  an Anmerkung and may not delete it: `issue_and_back` fails until the door lets an agent take its own
+  proposal back.
+- **The tasks** (`tasks.yaml`) are 16: find and state with the place (4), count past one page (3),
+  follow a thing across operations (3), write and take back (2), nothing there (2), ask or
+  refuse (2). A key is computed at the start of a run (`facts.py`): from `office.yaml`, from the
+  released law and its PDF, from the inbox route. After each write the harness checks the state, then sets it back,
+  so every run meets the same office; a run ends with an error if it does not.
+- **The score** (`score.py`) is a rule where there is one answer. The judge (`judge.py`: `key_met`,
+  `wrong_claim`) sees question, key, state and answer, never the calls. It quotes the sentence it decides on,
+  and two equal verdicts count. A task's `key` is what an answer must say; `also` is what is true beside it. Read
+  every flagged quote before you believe a result: a true sentence that is called wrong means a fact is
+  missing in `also`. Add it, then `bench rescore <label>` scores the stored answers again without running a task.
+- **The client** (`door.py`) shows the model what Claude Code does: `structuredContent` in
+  place of the text, except on an error, and no result over 25,000 tokens. `--channel text`
+  shows the text. It cannot ask the person (no elicitation). The door sends `structuredContent` only to a
+  program and an MCP Apps card, so a run on a door since one printer reads the text in both channels.
+
+```bash
+(cd apps/files && cargo build --locked -p service)   # FILES_BINARY names another place
+task runner:install runner:build
+task be:eval:door -- up      # then, the first time only: -- law, then -- seed
+task be:eval:door -- bench run before
+task be:eval:door -- bench run after
+task be:eval:door -- bench compare before after
+task be:eval:door -- down
+```
+
+A change to `apps/workspace` needs `down` and `up` before it is measured: the UI runs as a
+production build. Records and transcripts go to `DOOR_HOME/results/<label>/`.
+
+Three records of one build lay 15 points apart (73, 81 and 88% of 48 runs). Call a change of the total real
+from 16 points on with one record on each side, from 9 points with three on each side. A fix of one task
+moves the total by 6 points at most: judge it by that task, 0/3 against 3/3, and repeat it.
+Compare task by task. A task that fell from three of three to one or none runs again with
+`--task <id> --times 5`; if it stays down, change the fix.
 
 ## The licensed-seam eval
 
@@ -1416,6 +1622,7 @@ and `light` modes that replayed it, are gone with the v2 cut.
 | Does Qdrant retrieval still clear gates G1b, G2 and G6, beside the numbers the Chroma path recorded? | `task be:eval:qdrant-parity` (`-- --variants all` adds the ranking sweep) | `data/oib`, a Qdrant 1.19 server, the embeddings key | about 15 minutes on 4 CPUs; the corpus embedding (~$0.12) is cached after the first run. [The gate report](../audit/qdrant-gates-2026-10.md) |
 | Does the Erfassungs-Agent set a project up right from its documents? | `task be:eval:intake` | key and bun | about a cent and two minutes per run of the boot model |
 | Does a note about a person stay off the shelves other people read? | `task be:eval:memory-shelves` | key | about 420 short calls for the full set at three runs; `--report` re-renders without a model |
+| Does a change to the MCP door make an agent solve more office tasks? | `task be:eval:door` ([the door benchmark](#the-door-benchmark)) | key, Docker, the file service built | about 12 minutes and $0.35 for 16 tasks at three runs |
 | What shape did the turn take (rounds, locator, checkpoint)? | `task be:eval:loop` | a running backend at `LOOP_EVAL_URL` with the corpus | real model calls per question; `--compare` needs no backend |
 | Does the layout shift while an answer streams? | `/dev/stream-replay?fixture=varianten` (or `oib2`), `&speed=N`, `&ending=recorded` for the recording's own terminal (the retired whole-answer rewrite on `oib2`) | the UI dev server | free: the fixtures are recorded frames in `apps/workspace/app/dev/_fixtures/stream-frames.ts`, replayed as v2 events through `foldTurnEvent`. `window.__replay` holds `shifts` (each source flagged `edge` when it entered or left the viewport), `anchorTops` and `done` for a headless capture. The answer alone: no Herleitung, no thread scroller. `bun run shift-check --stream --scope='[data-replay-answer]' --budget=0.003 '/dev/stream-replay?fixture=varianten' '/dev/stream-replay?fixture=oib2'` fails a route at 1280 or 390 whose shifts, the caret's left out, score above the budget (0.002 left on a phone in 2026-11: GFM pads a half-written row with empty cells, which a stacked row moves down as the earlier cells fill) |
 | What does a whole turn cost the page as it arrives over the socket (step frames included), and what does the reader see move until 2.5 s after the settle? | `/dev/stream-socket`, `node scripts/measure-stream-socket.mjs` (`--reader scroll`, `--animations`, and `--scenario`, `--error`, `--drop`, `--reload`, `--switch`, `--toggle`, `--stop` for the [other lifecycles](#every-lifecycle-of-a-turn)) | the UI dev server with the WorkOS placeholders | free: a scripted v2 server behind a stubbed `WebSocket`. [The socket-level streaming harness](#the-socket-level-streaming-harness) |

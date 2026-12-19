@@ -2,8 +2,9 @@ import 'server-only'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { type ActingOrigin, type ActingReader, runAsActingSession } from './acting-session'
-import { fieldDescription } from './field-description'
-import { IDEMPOTENCY_HEADER, IDEMPOTENCY_KEY_PATTERN, oncePerKey } from './door-idempotency'
+import { IDEMPOTENCY_HEADER, oncePerKey } from './door-idempotency'
+import { type Fault, faultsOf } from './input-faults'
+import { faultsText } from './input-reasons'
 import { type AgentOperation, annotationsOf, pathParams, withInputDefaults } from './operation'
 import { type UploadBody, decodeBase64 } from './upload-wire'
 
@@ -60,8 +61,18 @@ export interface OperationResult {
   readonly replayed?: true
 }
 
+const INPUT_KEYS = ['params', 'query', 'body', 'ifMatch', 'idempotencyKey'] as const
+
+export interface RefusedInput {
+  readonly input: OperationInput
+  readonly faults: readonly Fault[]
+}
+
 export class OperationInputError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly refused?: RefusedInput,
+  ) {
     super(message)
     this.name = 'OperationInputError'
   }
@@ -70,7 +81,7 @@ export class OperationInputError extends Error {
 export function resolvePath(op: AgentOperation, params: Record<string, string> = {}): string {
   const missing = pathParams(op.path).filter((name) => !params[name])
   if (missing.length > 0) {
-    throw new OperationInputError(`${op.name} needs ${missing.map((name) => `params.${name}`).join(', ')}`)
+    throw new OperationInputError(`${op.name} needs ${missing.map((name) => `"${name}"`).join(', ')}`)
   }
   return op.path.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, (_, name: string) =>
     encodeURIComponent(params[name] as string),
@@ -188,49 +199,15 @@ export async function readResponseBody(response: Response): Promise<unknown> {
   return !type && binary.bytes === 0 ? null : binary
 }
 
-function refuseUnknownKeys(op: AgentOperation, schema: AgentOperation['params'] | AgentOperation['query'], value: unknown, label: string): void {
-  if (!schema || !('shape' in schema) || typeof value !== 'object' || value === null) return
-  const known = Object.keys((schema as { shape: Record<string, unknown> }).shape)
-  const unknown = Object.keys(value).filter((key) => !known.includes(key))
-  if (unknown.length === 0) return
-  const takes = known.length ? `it takes ${known.join(', ')}` : `it takes no ${label}`
-  throw new OperationInputError(`${op.name}: ${unknown.map((key) => `${label}.${key}`).join(', ')} is not an input; ${takes}`)
+export function checkedInput(op: AgentOperation, given: OperationInput): OperationInput {
+  return withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
 }
 
 export function validateOperationInput(op: AgentOperation, given: OperationInput): OperationInput {
-  const input = withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
-  const check = (schema: AgentOperation['params'] | AgentOperation['body'], value: unknown, label: string) => {
-    if (!schema) return
-    const result = schema.safeParse(value ?? {})
-    if (result.success) return
-    const issues = result.error.issues.map((issue) => {
-      const described = fieldDescription(schema, issue.path)
-      return `${label}.${issue.path.join('.')}: ${issue.message}${described ? ` (${described.replace(/\.$/, '')})` : ''}`
-    })
-    throw new OperationInputError(`${op.name}: ${issues.join('; ')}`)
-  }
-  check(op.params, input.params, 'params')
-  check(op.query, input.query, 'query')
-  refuseUnknownKeys(op, op.params, input.params, 'params')
-  refuseUnknownKeys(op, op.query, input.query, 'query')
-  if (op.body) check(op.body, input.body, 'body')
-  const ifMatch = typeof input.ifMatch === 'string' ? input.ifMatch : undefined
-  if (ifMatch !== undefined && !op.ifMatchHeader) {
-    throw new OperationInputError(
-      `${op.name} takes no top-level ifMatch; when its body schema has an ifMatch field, send the version there`,
-    )
-  }
-  const idempotencyKey = typeof input.idempotencyKey === 'string' ? input.idempotencyKey : undefined
-  if (idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-    throw new OperationInputError(`${op.name}: idempotencyKey must be 1 to 255 visible ASCII characters`)
-  }
-  return {
-    ...(input.params === undefined ? {} : { params: input.params }),
-    ...(input.query === undefined ? {} : { query: input.query }),
-    ...(input.body === undefined ? {} : { body: input.body }),
-    ...(ifMatch === undefined ? {} : { ifMatch }),
-    ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-  }
+  const input = checkedInput(op, given)
+  const faults = faultsOf(op, input)
+  if (faults.length > 0) throw new OperationInputError(faultsText(op, input, faults), { input, faults })
+  return Object.fromEntries(INPUT_KEYS.flatMap((key) => (input[key] === undefined ? [] : [[key, input[key]]]))) as OperationInput
 }
 
 export function formDataOf(body: UploadBody): FormData {
@@ -240,7 +217,7 @@ export function formDataOf(body: UploadBody): FormData {
   }
   for (const file of body.files ?? []) {
     const bytes = decodeBase64(file.contentBase64)
-    if (!bytes) throw new OperationInputError('body.files: contentBase64 is not valid base64 or is over the size cap')
+    if (!bytes) throw new OperationInputError('files: contentBase64 is not valid base64 or is over the size cap')
     form.append('file', new File([bytes], file.name, { type: file.mimeType || 'application/octet-stream' }))
   }
   return form
@@ -254,16 +231,16 @@ function requestInit(op: AgentOperation, input: OperationInput): Pick<RequestIni
   if (op.bodyEncoding === 'multipart') {
     return { headers, body: formDataOf((input.body ?? {}) as UploadBody) }
   }
-  if (input.body === undefined) return { headers }
+  if (input.body === undefined && !op.body) return { headers }
   if (op.bodyEncoding === 'raw') {
     const bytes = decodeBase64((input.body as { contentBase64: string }).contentBase64)
-    if (!bytes) throw new OperationInputError('body.contentBase64 is not valid base64 or is over the size cap')
+    if (!bytes) throw new OperationInputError('contentBase64 is not valid base64 or is over the size cap')
     headers['content-type'] = 'application/octet-stream'
     headers['content-length'] = String(bytes.byteLength)
     return { headers, body: bytes }
   }
   headers['content-type'] = 'application/json'
-  return { headers, body: JSON.stringify(input.body) }
+  return { headers, body: JSON.stringify(input.body ?? {}) }
 }
 
 export async function callOperation(

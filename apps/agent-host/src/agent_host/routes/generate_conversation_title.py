@@ -81,7 +81,7 @@ def add_generate_conversation_title_routes(router: APIRouter) -> None:
     )
     async def generate_conversation_title(
         request: GenerateConversationTitleRequest,
-        x_grid_organization_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
     ) -> GenerateConversationTitleResponse:
         language = "German" if request.locale.lower().startswith("de") else "English"
         transcript = _build_transcript(request.messages, language)
@@ -90,7 +90,7 @@ def add_generate_conversation_title_routes(router: APIRouter) -> None:
 
         allowed = [t.strip() for t in request.allowed_tags if isinstance(t, str) and t.strip()]
 
-        cred = await asyncio.to_thread(_llm_settings, x_grid_organization_id)
+        cred = await asyncio.to_thread(_llm_settings, x_organization_id)
         if not cred.api_key:
             return GenerateConversationTitleResponse(title="", tags=[], error="llm_not_configured")
 

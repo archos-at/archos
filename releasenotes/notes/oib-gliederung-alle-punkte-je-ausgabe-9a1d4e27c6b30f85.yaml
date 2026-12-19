@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    When you ask for a whole OIB-Richtlinie, the Gliederung of every edition now
+    lists all its Punkte, as headings only. Before, it stopped after ten Punkte
+    per edition and left out the last ones, such as Sondergebäude and Bauführungen im Bestand.

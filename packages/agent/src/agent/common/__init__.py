@@ -178,13 +178,25 @@ def is_postgres_dsn(value: str) -> bool:
         return value.startswith(("postgresql://", "postgres://"))
 
 
+_FOCUS_REGION_BEFORE_ITS_MODULE = ("agent.common.wire_v2", "FocusRegion")
+
+
 def _build_checkpointer_serde() -> JsonPlusSerializer:
-    from agent.common.wire_v2 import FocusRegion
+    from agent.common.focus_element import FocusElement
+    from agent.common.focus_passage import FocusPassage
+    from agent.common.focus_region import FocusRegion
     from agent.common.wire_v2 import TurnTrigger
     from agent.knowledge.schema import AvailableDocument
 
     return _lazy("JsonPlusSerializer")(
-        allowed_msgpack_modules=[AvailableDocument, FocusRegion, TurnTrigger],
+        allowed_msgpack_modules=[
+            AvailableDocument,
+            FocusElement,
+            FocusPassage,
+            FocusRegion,
+            _FOCUS_REGION_BEFORE_ITS_MODULE,
+            TurnTrigger,
+        ],
     )
 
 

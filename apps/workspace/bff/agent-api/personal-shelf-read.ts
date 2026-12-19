@@ -5,7 +5,9 @@ import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { personalShelfCollectionName } from '@/lib/personal-shelf/collection'
 import type { AgentPrincipal } from './principal'
 
-export async function admitPersonalShelfRead(principal: AgentPrincipal): Promise<boolean> {
+export type ShelfAdmittingParty = Pick<AgentPrincipal, 'session' | 'conversationId' | 'answerMessageId' | 'decision'>
+
+export async function admitPersonalShelfRead(principal: ShelfAdmittingParty): Promise<boolean> {
   const { organizationId, userId } = principal.session
   const conversationId = principal.conversationId
   if (!conversationId) return false

@@ -8,18 +8,13 @@ from pydantic import ConfigDict
 from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
-from agent.common.action_rows import ActionRow
-from agent.common.tool_declaration import NotASource
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
+from agent.common.tool_facts import note_evidence
 from agent.common.turn_status import record_lane_hit
 from agent.drawings import site_ops
 from agent.drawings import site_reading
 from agent.drawings.site import Site
 from agent.drawings.site_ops import SiteAnswer
+from agent.tools.measuring_rows import dxf_row
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -49,7 +44,7 @@ TOOL_DESCRIPTION = (
     "  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n"
     "  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` "
     "({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a "
-    "floor-area ratio such as 1.2) as allowances. The values are the ones YOU pass, from the Bebauungsplan or the "
+    "floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the "
     "building code (look them up first); the drawing holds none.\n"
     "  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n"
     "  'texts'     — labels containing `query`, with their layer, position and parcel.\n"
@@ -58,8 +53,8 @@ TOOL_DESCRIPTION = (
     "`document` is the file name as the inventory lists it; empty means the document open on the canvas or the "
     "conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be "
     "trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the "
-    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Never recompute, round "
-    "or convert a returned number."
+    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every "
+    "number as returned."
 )
 
 
@@ -115,12 +110,12 @@ def answer(site: Site, arguments: DxfMeasureInput) -> SiteAnswer:
 
 
 def _rendered(loaded: LoadedSite, result: SiteAnswer) -> str:
-    return f"File: {loaded.file_name}\n{result.text()}"
+    return note_evidence(f"File: {loaded.file_name}\n{result.text()}")
 
 
 async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
     outcome = ActionOutcome()
-    row = ActionRow("model", query=f"dxf {arguments.operation} {arguments.parcel or arguments.query}".strip())
+    row = dxf_row(arguments.model_dump())
     try:
         loaded = await load_site(arguments.document, tuple(arguments.building_layers))
         if isinstance(loaded, str):
@@ -135,28 +130,6 @@ async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
     except BaseException:
         row.finish("error")
         raise
-
-
-declare(
-    ToolDeclaration(
-        name="dxf_measure",
-        nat_type="dxf_measure",
-        chat=True,
-        evidence=NotASource(
-            "measures a DXF drawing's geometry; its answers are records the answer check reads, not passages"
-        ),
-        corpus="documents",
-        status=None,
-        step="measure",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
-        ),
-    )
-)
 
 
 class DxfMeasureConfig(FunctionBaseConfig, name="dxf_measure"): ...

@@ -11,11 +11,11 @@ export const releaseNotesOperations = [
     domain: 'organization',
     summary: 'List what changed in the product, week by week',
     description:
-      'The release notes members read under What’s new: every change to the product, newest week first, each with ' +
-      'its section (features, improvements, fixes, deprecations, upgrade, other), its product area and its text in ' +
-      'English and German, plus the week’s summary once written. Page by weeks with `limit` and `nextCursor`; narrow ' +
-      'to one area with `area`, and `areas` in the answer counts the changes per area. The same for every ' +
-      'organization. Use it to answer whether the product can do something now, or what changed since a date.',
+      'The release notes members read under What’s new, newest week first: each change with its section (features, ' +
+      'improvements, fixes, deprecations, upgrade, other), product area and text in English and German, plus the ' +
+      'week’s summary. Page with `limit` and `nextCursor`; narrow with `area`; `areas` counts changes per area. The' +
+      ' same for every organization. Use it to say whether the product can do something now, or what changed since ' +
+      'a date.',
     method: 'GET',
     path: '/api/release-notes',
     query: releaseNoteListQuerySchema,
@@ -28,7 +28,7 @@ export const releaseNotesOperations = [
     description:
       'The newest week’s release-notes summary, in English and German, when the person has not seen it yet; ' +
       '`{ summary: null }` once they have, or when the newest week has no summary. What the app’s notice shows. ' +
-      'To read the summaries themselves, use release-note-list.',
+      'To read the summaries themselves, use preference-get `view: release-notes`.',
     method: 'GET',
     path: '/api/release-notes/unseen-summary',
     load: () => import('@/app/api/release-notes/unseen-summary/route'),
@@ -38,8 +38,8 @@ export const releaseNotesOperations = [
     domain: 'organization',
     summary: 'Record that the person has seen a weekly summary',
     description:
-      'Records `week` (from release-summary-unseen-get) as seen, so the app’s notice does not show it again on any ' +
-      'device; `stop: true` also turns the notice off, as release-summary-notice-set does. Never moves back to an ' +
+      'Records `week` (from preference-get `view: release-unseen`) as seen, so the app’s notice does not show it again on any ' +
+      'device; `stop: true` also turns the notice off, as preference-change `act: release-notice` does. Never moves back to an ' +
       'older week; a week without a published summary is refused.',
     method: 'POST',
     path: '/api/release-notes/seen',

@@ -451,15 +451,15 @@ export const MentionPicker = forwardRef<MentionPickerHandle, MentionPickerProps>
         </Command>
 
         {/* Footer: outside the scroll container on purpose — the hint has to stay
-            visible while the list scrolls. Not on a touch screen: those are
-            hardware keys, and the row it costs is a row of names. */}
+            visible while the list scrolls. Only with a fine pointer: those are
+            hardware keys, and on touch the row it costs is a row of names. */}
         {footnote ? (
           <p className="text-muted-foreground shrink-0 border-t px-3 py-2.5 text-xs" data-testid="mention-picker-footnote">
             {footnote}
           </p>
         ) : (
         <div
-          className="bg-muted pointer-coarse:hidden flex shrink-0 items-center gap-2 border-t px-3 py-2"
+          className="bg-muted hidden shrink-0 items-center gap-2 border-t px-3 py-2 pointer-fine:flex"
           aria-label={t('mentions.picker.keyboardHint')}
         >
           <AtSign className="size-3 shrink-0 text-muted-foreground" aria-hidden />

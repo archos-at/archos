@@ -137,6 +137,7 @@ def _count(found: Count) -> dict[str, Any]:
         "exampleInLegend": found.example_in_legend,
         "notLookedAt": found.not_looked_at,
         "leftOut": found.left_out,
+        "unread": [list(box) for box in found.unread],
     }
 
 
@@ -151,6 +152,8 @@ def _found_room(room: FoundRoom, scan: bool) -> dict[str, Any]:
         "label": inert(room.label) if room.label else None,
         "name": inert(room.name, 160) if room.name else None,
         "use": room.use,
+        "method": room.method,
+        "alternative": _pairs(room.alternative),
         **structured(room.answer, scan),
     }
 

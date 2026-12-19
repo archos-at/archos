@@ -55,6 +55,10 @@ Chosen option 2.
   `'pending'` is a known fact. On a project it is profile facts scoped to the
   procedure, `filed_on@p1`, `decided_on@p1`, written through
   `project-profile-patch` like any fact (`time/profile-procedure.ts`).
+  (Amended 2026-12-08, KAN-77: setup step 1 asks them through its „Stand“,
+  and the reading may record them with a source, since
+  `PROCEDURE_DATE_QUESTIONS` in `lib/project-profile/intake-stages/project-basis.ts` writes
+  them; a value that is not a calendar day or the event's word is refused.)
 - **Reference date.** The legislating node's `reference_date` ruleset (output
   type `event`) names a procedure event or a dated fact
   (`governing_plan_adopted_on` for a work-targeted rule), selected with
@@ -88,6 +92,12 @@ Chosen option 2.
 - **Transitions.** `knowledge_edition_revisions.transition` (migration 0206), a
   `decision_table.v1` whose output is `old_law`, `new_law` or `choice`, reading
   the procedure facts and `boundary_from`. KC-5 runs its examples on submit.
+  (Amended 2026-12-19: a guideline edition that a Land's law makes binding has
+  no transition of its own, as each Land changes over on its own day and by its
+  own rule. That rule sits on the `makes_binding` relation that starts the new
+  edition, `knowledge_relation_revisions.transition` (migration 0349):
+  `keep_earlier`, `take_new` or `no_rule`, the day pending procedures are
+  counted on, and the provision. `law-lookup` prints it per change of edition.)
 - **The walk.** From the edition in force on the earlier of filing and the
   reference date, every boundary up to the decision (today in the node's zone
   while `pending`; no end when unknown) is crossed by its transition, or, without

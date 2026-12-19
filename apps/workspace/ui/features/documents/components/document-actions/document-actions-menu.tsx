@@ -19,7 +19,7 @@ import {
   reingestOffer,
   type DocumentActionKind,
 } from './action-entries'
-import { useDocumentActions, type ActionableDocument } from './use-document-actions'
+import { useDocumentActions, type ActionableDocument, type DocumentActions } from './use-document-actions'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 import { documentPathIn, sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import { FolderPickerSheet } from '../folder-picker-sheet'
@@ -65,6 +65,7 @@ export interface DocumentActionsMenuProps {
   onShowInFolder?: () => void
   extraEntries?: readonly ActionMenuEntry[]
   linkable?: boolean
+  href?: string | null
   trigger?: ReactNode
   surface?: 'floating' | 'toolbar'
   align?: 'start' | 'end'
@@ -90,12 +91,16 @@ export function useDocumentActionMenu({
   onShowInFolder,
   extraEntries = NO_ENTRIES,
   linkable = false,
+  href = null,
   onTagsUpdated,
   live = true,
   returnsFocusToObject = false,
+  downloads,
 }: Omit<DocumentActionsMenuProps, 'trigger' | 'align' | 'side'> & {
   live?: boolean
   returnsFocusToObject?: boolean
+  /** The host's own actions, so a failed download shows where the host shows it. */
+  downloads?: Pick<DocumentActions, 'download' | 'downloadPdf' | 'isDownloading'>
 }) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   const filesT = useTranslations(filesCopy)
@@ -132,6 +137,7 @@ export function useDocumentActionMenu({
     onMoved,
     folderPath: (folderId, name) => documentPathIn(folders ?? [], folderId, name),
   })
+  const fetching = downloads ?? documentActions
 
   if (!live) return { entries: NO_ENTRIES, dialogs: null, name: documentActions.name, openByKey }
 
@@ -145,7 +151,9 @@ export function useDocumentActionMenu({
   }
 
   const documentLink = (): string =>
-    explorerLink(window.location.href, { folderId: document.folderId, documentId: document.id })
+    href
+      ? new URL(href, window.location.origin).toString()
+      : explorerLink(window.location.href, { folderId: document.folderId, documentId: document.id })
   const copyLink = (): void => {
     void navigator.clipboard
       ?.writeText(documentLink())
@@ -181,7 +189,7 @@ export function useDocumentActionMenu({
     canManage,
     folders,
     destinations,
-    isDownloading: documentActions.isDownloading,
+    isDownloading: fetching.isDownloading,
     isReingesting: documentActions.isReingesting,
     isCancelling: documentActions.isCancelling,
     isMoving: documentActions.isMoving,
@@ -200,8 +208,8 @@ export function useDocumentActionMenu({
           setCopyOpen(true)
         }
       : undefined,
-    onDownload: () => void documentActions.download(),
-    onDownloadPdf: () => void documentActions.downloadPdf(),
+    onDownload: () => void fetching.download(),
+    onDownloadPdf: () => void fetching.downloadPdf(),
     onRename: () => {
       remember()
       setRenameOpen(true)
@@ -326,15 +334,23 @@ export function objectAnchors(kind: 'file' | 'folder', id: string): HTMLElement[
   return [self, items[index + 1], items[index - 1]].filter((item): item is HTMLElement => item !== undefined)
 }
 
-export function DocumentActionsMenu({
+export type DocumentActionMenu = ReturnType<typeof useDocumentActionMenu>
+
+export function DocumentActionsMenu({ trigger, surface = 'floating', align = 'end', side = 'bottom', ...props }: DocumentActionsMenuProps): ReactNode {
+  const menu = useDocumentActionMenu(props)
+  return <DocumentActionsDropdown menu={menu} scope={props.scope} trigger={trigger} surface={surface} align={align} side={side} />
+}
+
+/** ⋯ for a menu its owner built once, so a right-click can hold the same entries. */
+export function DocumentActionsDropdown({
+  menu: { entries, dialogs, name },
+  scope,
   trigger,
   surface = 'floating',
   align = 'end',
   side = 'bottom',
-  ...props
-}: DocumentActionsMenuProps): ReactNode {
-  const t = useTranslations(DOCUMENT_SCOPE_COPY[props.scope])
-  const { entries, dialogs, name } = useDocumentActionMenu(props)
+}: Pick<DocumentActionsMenuProps, 'scope' | 'trigger' | 'surface' | 'align' | 'side'> & { menu: DocumentActionMenu }): ReactNode {
+  const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
   if (entries.length === 0) return null
   return (
     <>
@@ -352,6 +368,7 @@ export function DocumentActionsMenu({
               className={cn(
                 'size-8 shrink-0',
                 surface === 'floating' && 'bg-background/85 rounded-full backdrop-blur-sm',
+                surface === 'toolbar' && 'pointer-coarse:size-11',
               )}
               aria-label={t('actions.label', { name })}
               title={t('actions.menuLabel')}

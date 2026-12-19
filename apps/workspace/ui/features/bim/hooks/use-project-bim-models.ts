@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShelfLive } from '@/features/realtime/use-shelf-live'
 import type { LiveShelf } from '@/lib/documents/shelf-live-events'
-import { getJson, IDLE, type AsyncState } from '../lib/async-request'
+import { getJson, IDLE, isRefusal, type AsyncState } from '../lib/async-request'
 import type { BimModelHeaderView } from '../lib/model-header'
 
 export const EXTRACTION_FALLBACK_POLL_MS = 60_000
@@ -14,7 +14,7 @@ function fetchProjectModels(projectId: string): Promise<{ models: BimModelHeader
   const existing = modelsInFlight.get(projectId)
   if (existing) return existing
   const request = getJson<{ models: BimModelHeaderView[] }>(
-    `/api/projects/${projectId}/bim/models`
+    `/api/projects/${projectId}/bim/models?detail=full`
   ).finally(() => {
     modelsInFlight.delete(projectId)
   })
@@ -54,8 +54,15 @@ export function useProjectBimModels(projectId: string | null): AsyncState<BimMod
           body.models.some((model) => model.status === 'pending' || model.status === 'extracting')
         )
       })
-      .catch(() => {
-        if (!cancelled) setState({ data: null, isLoading: false, error: 'load-failed' })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        const refused = isRefusal(error)
+        if (refused) setExtracting(false)
+        setState((previous) =>
+          carryOver && previous.data && !refused
+            ? { data: previous.data, isLoading: false, error: null }
+            : { data: null, isLoading: false, error: 'load-failed' }
+        )
       })
     return () => {
       cancelled = true

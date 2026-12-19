@@ -1,5 +1,5 @@
 import 'server-only'
-import { gateNamesLaw, MAX_PROJECT_LAW_USES, type ProjectLaw } from '../wire/project-law'
+import { gateNamesLaw, MAX_PROJECT_LAW_USES, type ProjectLaw, type ProjectReferenceDate } from '../wire/project-law'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { selectRecord, type StoredRuleset } from '../rulesets/select'
 import { calendarDayIn } from '@/lib/format'
@@ -16,6 +16,12 @@ function factLabelsOf(context: KnowledgeContext, records: readonly StoredRuleset
   return Object.fromEntries(keys.map((key) => [key, labels.get(key) ?? key]))
 }
 
+export function referenceDateShown(context: KnowledgeContext): ProjectReferenceDate {
+  const territoryId = context.gate.leaves[0]?.territoryId ?? ''
+  const fromFiling = context.procedures[0]?.referenceDates[territoryId]?.basis === 'filed_on'
+  return { date: context.date, basis: fromFiling ? 'filed_on' : 'today' }
+}
+
 export function lawOf(context: KnowledgeContext, records: readonly StoredRuleset[], labelsOn: string = calendarDayIn('UTC')): ProjectLaw {
   const gate = context.gate.state
   if (!gateNamesLaw(gate)) return { gate, uses: [], factLabels: {} }
@@ -26,12 +32,14 @@ export function lawOf(context: KnowledgeContext, records: readonly StoredRuleset
       editionId: use.editionId,
       role: use.role,
       qualifier: use.qualifier,
+      title: use.title,
       designation: use.designation,
       editionLabel: use.editionLabel,
       applicability: use.applicability,
       sourceUrl: use.sourceUrl && /^https?:\/\//.test(use.sourceUrl) ? use.sourceUrl : null,
     })),
     factLabels: factLabelsOf(context, records, labelsOn),
+    referenceDate: referenceDateShown(context),
   }
 }
 

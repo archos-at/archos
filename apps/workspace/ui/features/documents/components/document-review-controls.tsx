@@ -36,7 +36,9 @@ const ACTION_LABEL: Record<DocumentLifecycleGesture, string> = {
   request_changes: 'lifecycle.actions.requestChanges',
   [DELEGATE_REVISION]: 'lifecycle.actions.delegateRevision',
   reject: 'lifecycle.actions.reject',
-  publish: 'lifecycle.actions.publish',
+  withdraw: 'lifecycle.actions.withdraw',
+  discard: 'lifecycle.actions.discard',
+  file: 'lifecycle.actions.publish',
   archive: 'lifecycle.actions.archive',
 }
 
@@ -47,6 +49,8 @@ const PRIMARY_ACTION: Partial<Record<DocumentLifecycleGesture, true>> = {
 const OVERFLOW_ACTION: Partial<Record<DocumentLifecycleGesture, true>> = {
   [DELEGATE_REVISION]: true,
   reject: true,
+  withdraw: true,
+  discard: true,
 }
 
 export interface ReviewerOption {
@@ -157,8 +161,8 @@ export function DocumentReviewControls({
   }
 
   const offersSubmit = gestures.includes('submit')
-  const offersPublish = gestures.includes('publish')
-  const rowGestures = gestures.filter((gesture) => gesture !== 'submit' && gesture !== 'publish')
+  const offersPublish = gestures.includes('file')
+  const rowGestures = gestures.filter((gesture) => gesture !== 'submit' && gesture !== 'file')
   const visibleGestures = rowGestures.filter((gesture) => !OVERFLOW_ACTION[gesture])
   const overflow: ActionMenuEntry[] = rowGestures
     .filter((gesture) => OVERFLOW_ACTION[gesture])
@@ -166,7 +170,7 @@ export function DocumentReviewControls({
       type: 'item',
       id: gesture,
       label: t(ACTION_LABEL[gesture]),
-      variant: gesture === 'reject' ? 'destructive' : 'default',
+      variant: gesture === 'reject' || gesture === 'discard' ? 'destructive' : 'default',
       disabled: pending !== null,
       onSelect: () => start(gesture),
       testId: `document-lifecycle-${gesture}`,
@@ -374,7 +378,7 @@ export function DocumentReviewControls({
                     data-testid="document-review-approve-open-marks-link"
                     onClick={openMarks.onOpen}
                   >
-                    {t('annotations.openInReview')}
+                    {t('annotations.showOnPage')}
                   </Button>
                 </>
               )}
@@ -492,11 +496,11 @@ export function DocumentReviewControls({
               size="sm"
               className="h-8"
               disabled={pending !== null}
-              aria-busy={pending === 'publish'}
+              aria-busy={pending === 'file'}
               data-testid="document-lifecycle-publish"
-              onClick={() => start('publish')}
+              onClick={() => start('file')}
             >
-              {t(ACTION_LABEL.publish)}
+              {t(ACTION_LABEL.file)}
             </Button>
           </div>
         </div>

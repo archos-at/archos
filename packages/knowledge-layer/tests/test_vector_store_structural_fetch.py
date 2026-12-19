@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.vector_store import ChunkRecord
@@ -211,13 +212,6 @@ def _old_path(monkeypatch, retriever: LlamaIndexRetriever) -> None:
     monkeypatch.setattr(retriever, "fetch", _declines)
 
 
-_SCORE_LINE = re.compile(r"^Relevance Score: .*$", re.MULTILINE)
-
-
-def _without_scores(text: str) -> str:
-    return _SCORE_LINE.sub("Relevance Score: <score>", text)
-
-
 READS = [
     {"document": OIB},
     {"document": OIB, "punkt": "3.5.2"},
@@ -243,8 +237,7 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
     assert embed_spy.queries
 
     for kwargs, before, after in zip(READS, old, new, strict=True):
-        assert _without_scores(after) == _without_scores(before), kwargs
-    assert "Relevance Score: 1.00" in new[1]
+        assert after == before, kwargs
     assert "Teil 1 von 3" in new[2] and new[2].index("Teil 1 von 3") < new[2].index("Teil 3 von 3")
 
 
@@ -266,7 +259,7 @@ async def test_the_family_overview_reads_every_member_without_embedding(corpus, 
 
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
-    pages = [int(number) for number in re.findall(r"^Page: (\d+)$", out, re.MULTILINE)]
+    pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
     assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
 
 
@@ -342,8 +335,8 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     file_name = "Statik.pdf"
     rows = [
         (_row("Abschnitt vier. " + "x" * 22_000, file_name, page_label="1"), 4),
-        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 5),
-        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 3),
+        (_row("Abschnitt fuenf. " + "y" * 3_000, file_name, page_label="1"), 6),
+        (_row("Abschnitt Tabelle. " + "t" * 500, file_name, page_label="1", table_part=2), 5),
         (_row("Abschnitt Anhang. " + "a" * 500, file_name, page_label="1", section_order=9), None),
     ]
     records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"], ordinal) for row, ordinal in rows]
@@ -356,8 +349,8 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
     monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _documents)
 
     first = await _read(document=file_name, pages="1", conclusion="x")
-    cursor = re.search(r'cursor="([^"]+)"', first).group(1)
+    cursor = re.search(r'"cursor":"([^"]+)"', first).group(1)
     rest = await _read(document=file_name, cursor=cursor, conclusion="x")
 
-    assert _sections_read(first) == ["vier"]
-    assert _sections_read(rest) == ["fuenf", "Tabelle", "Anhang"]
+    assert _sections_read(first) == ["vier", "Tabelle"]
+    assert _sections_read(rest) == ["fuenf", "Anhang"]

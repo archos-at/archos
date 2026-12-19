@@ -4,7 +4,9 @@ import { citedLoci, isHttpUrl } from '@/features/chat/lib/citations/model'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
+import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
+import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
 import type { AskAnswerEvidence } from './ask-wire'
@@ -37,18 +39,19 @@ function sourcesOf(
   for (const document of buildCitationModel({ citations })) {
     const loci = citedLoci(document)
     if (loci.length === 0) continue
-    const outbound = document.url && isHttpUrl(document.url) ? document.url : null
-    const pages = new Set<number | undefined>()
+    const places = new Set<string>()
     for (const locus of loci) {
-      if (pages.has(locus.page)) continue
-      pages.add(locus.page)
+      const place = `${locus.page ?? ''}|${locus.clause ?? ''}`
+      if (places.has(place)) continue
+      places.add(place)
+      const address = document.url ?? (locus.page === undefined ? document.line?.public_url : undefined)
       sources.push({
         documentId: document.id,
         name: sourceTitle(document, UNTITLED_SOURCE),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),
         kind: document.kind,
-        url: outbound ?? `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
+        url: address && isHttpUrl(address) ? address : `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
         citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
       })
     }
@@ -56,24 +59,32 @@ function sourcesOf(
   return sources
 }
 
-function confidenceOf(message: EvidenceMessage): AskAnswerEvidence['confidence'] {
+function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending'> {
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const provenance = sanitizeProvenance(metadata.provenance)
-  if (!provenance?.answerConfidence) return undefined
+  const stage = sanitizeStages(metadata.stages)?.confidence
+  if (!stage) {
+    const mayStillLand = gradeMayStillLand(new Date(message.createdAt), now.getTime())
+    return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
+  }
+  if (!stage.answerConfidence) return {}
+  const reason = stage.confidenceCheck.findings.map((finding) => finding.reason || finding.statement).join(' ')
   return {
-    level: provenance.answerConfidence,
-    ...(provenance.answerConfidenceReason && { reason: provenance.answerConfidenceReason }),
-    ...(provenance.answerConfidenceCappedReason && { cappedReason: provenance.answerConfidenceCappedReason }),
-    ...(provenance.lookupFoundNothing && { lookupFoundNothing: true as const }),
+    confidence: {
+      level: stage.answerConfidence,
+      ...(reason && { reason }),
+      ...(stage.answerConfidenceCappedReason && { cappedReason: stage.answerConfidenceCappedReason }),
+      ...(provenance?.lookupFoundNothing && { lookupFoundNothing: true as const }),
+    },
   }
 }
 
 export function answerEvidence(
   message: EvidenceMessage,
   thread: { conversationId: string; projectId: string | null; origin?: string | null; styles?: CitationStylePayload },
+  now: Date = new Date(),
 ): AskAnswerEvidence {
   const styles = thread.styles ?? FALLBACK_CITATION_STYLES
   const sources = sourcesOf(message, { ...thread, origin: thread.origin ?? null, styles })
-  const confidence = confidenceOf(message)
-  return { ...(sources.length > 0 && { sources }), ...(confidence && { confidence }) }
+  return { ...(sources.length > 0 && { sources }), ...confidenceOf(message, now) }
 }

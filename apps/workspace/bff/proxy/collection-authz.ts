@@ -6,7 +6,7 @@ import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { officeShelfCollectionNames } from '@/lib/office-shelf/collection'
 import { isOfficeShelfCollectionName } from '@/lib/office-shelf/collection-prefix'
 import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
-import { isBaseCorpusCollection, sessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
+import { isBaseCorpusCollection, isSessionCollectionName, sessionCollectionName } from '@/lib/retrieval-scope/collection-scope'
 import { getProjectFolderAccess, restrictedCollectionBase } from '@/lib/authz/folder-access'
 import type { AuthorizedSession, UserSession } from '@/lib/auth/types'
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -205,7 +205,7 @@ async function authorizeCollection(
     return null
   }
 
-  if (collectionName.startsWith('s_')) {
+  if (isSessionCollectionName(collectionName)) {
     if (method !== 'GET') {
       if (upload) return refuseRawUpload('s_')
       if (wholeCollectionDelete) return refuseWholeCollectionDelete()

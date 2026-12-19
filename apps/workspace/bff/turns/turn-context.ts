@@ -2,7 +2,7 @@ import 'server-only'
 import { bestEffort } from '@/lib/best-effort'
 import type { UserSession } from '@/lib/auth/types'
 import { encodeCollectionScopeHeader } from '@/lib/retrieval-scope/collection-scope'
-import { resolveConversationScope } from '@/lib/conversation-context'
+import { resolveConversationScope, type ContextRequest } from '@/lib/conversation-context'
 import { loadProjectFederalState } from '@/lib/project-profile/prompt-view'
 import { isMemoryReflectionEnabled } from '@/lib/workos/feature-flags'
 import { isWebSearchEnabledForOrg } from '@/lib/organizations/service'
@@ -50,13 +50,13 @@ export class TurnBudgetExhaustedError extends Error {
 
 export async function resolveTurnContext(
   session: UserSession | null,
-  request: { projectId?: string; conversationId?: string; kind?: 'chat' | SignedContextKind; shelves?: false }
+  request: Omit<ContextRequest, 'kind'> & { kind?: 'chat' | SignedContextKind; shelves?: false }
 ): Promise<TurnContext> {
-  const { projectId, conversationId } = request
+  const { projectId, conversationId, document } = request
   const kind = request.kind ?? 'chat'
   const decided = await resolveConversationScope(
     session,
-    { projectId, conversationId, kind },
+    { projectId, conversationId, kind, document },
     { withoutShelves: request.shelves === false }
   )
   const scopedCollections = decided.shelves

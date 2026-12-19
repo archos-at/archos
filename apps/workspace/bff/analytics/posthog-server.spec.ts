@@ -70,6 +70,7 @@ describe('captureServer', () => {
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
       },
+      options: {},
     })
   })
 
@@ -85,8 +86,8 @@ describe('captureServer', () => {
         job_id: 'j1',
         organization_id: 'org_1',
         $groups: { organization: 'org_1' },
-        $process_person_profile: false,
       },
+      options: { process_person_profile: false },
     })
   })
 
@@ -98,7 +99,8 @@ describe('captureServer', () => {
     expect(capture).toHaveBeenCalledWith({
       event: 'job_run_started',
       distinctId: 'system',
-      properties: { $process_person_profile: false },
+      properties: {},
+      options: { process_person_profile: false },
     })
   })
 
@@ -163,13 +165,13 @@ describe('captureServer', () => {
       host: 'https://eu.i.posthog.com',
       disableGeoip: true,
     })
-    expect(constructed[0]?.options.before_send).toBe(scrubServerEvent)
+    expect(constructed[0]?.options.beforeSend).toBe(scrubServerEvent)
   })
 
   test('the hook the client is given strips a signed URL and an OAuth grant from an event', () => {
     enable()
     getPosthogServer()
-    const beforeSend = constructed[0]?.options.before_send as typeof scrubServerEvent
+    const beforeSend = constructed[0]?.options.beforeSend as typeof scrubServerEvent
 
     const sent = beforeSend({
       event: 'user_signed_in',

@@ -48,10 +48,10 @@ class TestThePlace:
         assert place_facts(SimpleNamespace(file_name="x.pdf", collection="base_corpus", target=None), 1, None) is None
 
     def test_the_region_is_written_in_looks_own_frame(self):
-        assert "Region: [0.1, 0.2, 0.3, 0.4]" in _text()
+        assert "region [0.1, 0.2, 0.3, 0.4]" in _text()
 
 
-class TestLiveAndReplayedRegisterTheSamePlace:
+class TestALookRegistersItsPlace:
     def test_a_live_turn_reads_the_record(self, capture):
         text = _text()
 
@@ -61,33 +61,6 @@ class TestLiveAndReplayedRegisterTheSamePlace:
         assert live.chunk_text is None and "Gangbreite 1,10 m" in live.read
         assert live.citation_key == "Schnitt A-A.pdf, p.2"
         assert live.regions[0].box == pytest.approx((0.1, 0.2, 0.4, 0.6))
-
-    def test_a_replayed_turn_parses_the_text_and_keeps_the_citation(self):
-        text = _text()  # no capture open: the registry is rebuilt from the text alone
-
-        [replayed] = extract_sources_from_tool_result("look", text)
-
-        assert is_look_place(replayed)
-        assert replayed.citation_key == "Schnitt A-A.pdf, p.2"
-        assert replayed.collection == "proj_1"
-        assert "Gangbreite 1,10 m" in replayed.read
-        assert replayed.regions[0].box == pytest.approx((0.1, 0.2, 0.4, 0.6))
-
-    def test_both_readers_agree(self, capture):
-        text = _text()
-        [live] = extract_sources_from_tool_result("look", text)
-
-        from agent.common.grounding_block import begin_grounding_capture as begin
-        from agent.common.grounding_block import end_grounding_capture as end
-
-        token = begin()  # a fresh capture knows nothing of the text: the parser reads it
-        try:
-            [replayed] = extract_sources_from_tool_result("look", text)
-        finally:
-            end(token)
-
-        for field in ("citation_key", "collection", "shelf", "read", "chunk_text", "regions", "doc_class"):
-            assert getattr(live, field) == getattr(replayed, field), field
 
     def test_an_overview_has_no_region(self, capture):
         [entry] = extract_sources_from_tool_result("look", _text(region=None))
@@ -197,7 +170,7 @@ class TestWhatTheToolReturns:
 
         blocks, _, _ = await _blocks_for(self._View(), "Wie breit?", True, None, None)
 
-        assert "--- Result" not in blocks[0]["text"] and "Gelesen: Gangbreite 1,10 m" in blocks[0]["text"]
+        assert "### [" not in blocks[0]["text"] and "Gelesen: Gangbreite 1,10 m" in blocks[0]["text"]
 
 
 class TestTheCardReading:

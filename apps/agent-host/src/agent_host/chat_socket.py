@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 import uuid
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from fastapi import WebSocket
 from pydantic import ValidationError
 from starlette.websockets import WebSocketDisconnect
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.content_screen import ScreeningRules
 from agent.common.content_screen import findings_summary
 from agent.common.content_screen import mask_text
@@ -38,7 +40,6 @@ from agent.conversation_context import append_conversation_context
 from agent.conversation_context import format_context_turn
 from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
-from agent.tools.documents.filing import SignedEnvelope
 from agent.turn.admission import TurnRefusal
 from agent.turn.admission import refused
 from agent.turn.annotation_reply import ThreadReply
@@ -196,6 +197,7 @@ class ChatSocket:
             await self.socket.send_json(to_frame(event))
 
     async def on_user_message(self, message: UserMessage, reply: Reply | None = None) -> None:
+        arrived = time.monotonic()
         fields = ("text", "focus_file_name", "answer_excerpt")
         update = {name: await self._masked(value, message) for name in fields if (value := getattr(message, name))}
         if any(getattr(message, field) != value for field, value in update.items()):
@@ -231,6 +233,8 @@ class ChatSocket:
             envelope_user_id=self.signed_user_id,
             origin=answer_finished.origin_of(message.trigger, self.socket.scope["headers"], headless=headless),
             reply=reply,
+            focus=answer_finished.focus_of(message),
+            started_at=arrived,
         )
         await wire.send(RunStartedBody(message_id=turn.message_id))
         if fence.refusal is not None:

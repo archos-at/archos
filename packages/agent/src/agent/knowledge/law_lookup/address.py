@@ -39,6 +39,7 @@ class Address:
     territory: str = ""
     territory_source: str = ""
     link: ProvisionLink | None = None
+    territories: tuple[str, ...] = ()
 
     @property
     def has_section(self) -> bool:
@@ -127,6 +128,7 @@ def parse_address(question: str, instrument: str, jurisdiction: str, law: LawSou
         None if listed else (grammar.subsection.search(instrument) or grammar.subsection.search(question or ""))
     )
     territory, territory_source = assumed_territory(jurisdiction, instrument, question or "", law)
+    stated = (territory,) if territory_source in (TERRITORY_FROM_ARGUMENT, TERRITORY_FROM_INSTRUMENT) else ()
     return Address(
         kind=kind,
         number=section,
@@ -139,6 +141,7 @@ def parse_address(question: str, instrument: str, jurisdiction: str, law: LawSou
         territory=territory,
         territory_source=territory_source,
         link=link,
+        territories=territories_in(question or "", law) or stated,
     )
 
 
@@ -170,7 +173,30 @@ def territory_in(text: str, law: LawSource) -> str:
     fact = _territory_fact(normalized, territory)
     if fact is not None:
         return fact
-    return next((choice for choice in territory.choices if _normalize(choice) in normalized), "")
+    named = next((choice for choice in territory.choices if _normalize(choice) in normalized), "")
+    return named or _alias_in(normalized, territory)
+
+
+def territories_in(text: str, law: LawSource) -> tuple[str, ...]:
+    territory = law.lookup.territory
+    if not text or territory is None:
+        return ()
+    normalized = _normalize(text)
+    found: dict[str, int] = {}
+    for choice in territory.choices:
+        if (at := normalized.find(_normalize(choice))) >= 0:
+            found[choice] = at
+    for alias, choice in territory.aliases.items():
+        if match := re.search(rf"(?<![a-z0-9]){re.escape(_normalize(alias))}(?![a-z0-9])", normalized):
+            found[choice] = min(found.get(choice, match.start()), match.start())
+    return tuple(sorted(found, key=lambda choice: found[choice]))
+
+
+def _alias_in(normalized: str, territory) -> str:
+    for alias, choice in territory.aliases.items():
+        if re.search(rf"(?<![a-z0-9]){re.escape(_normalize(alias))}(?![a-z0-9])", normalized):
+            return choice
+    return ""
 
 
 def _territory_fact(normalized: str, territory) -> str | None:

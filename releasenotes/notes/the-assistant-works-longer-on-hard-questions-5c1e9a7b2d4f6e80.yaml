@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-15
+improvements:
+  - >
+    The assistant keeps working on long questions instead of stopping early: it
+    sees how much of its budget is left and only shortens the conversation once
+    half of what the model can hold is used. It also has fewer, clearer tools,
+    so it picks the right one more often.

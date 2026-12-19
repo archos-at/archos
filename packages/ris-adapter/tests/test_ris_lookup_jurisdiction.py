@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import pytest
 
+from agent.common.grounding_block import begin_grounding_capture
+from agent.common.grounding_block import end_grounding_capture
+from agent.common.grounding_block import get_grounding_block
+
 pytestmark = pytest.mark.asyncio
 
 _QUESTION = "Welche Stellplatzverpflichtung gilt für einen Neubau?"
@@ -44,12 +48,17 @@ async def test_the_assumed_land_and_its_provenance_are_in_the_output(lookup, cat
     assert "Assumed Bundesland: Tirol (from jurisdiction argument)." in output
 
 
-async def test_the_land_travels_into_the_collection_line(lookup, catalog):
+async def test_the_land_travels_into_the_collection_on_the_record(lookup, catalog):
     _two_states(catalog)
 
-    output = await lookup.run(question=_QUESTION, instrument="§ 60 Bauordnung", jurisdiction="Tirol")
+    token = begin_grounding_capture()
+    try:
+        output = await lookup.run(question=_QUESTION, instrument="§ 60 Bauordnung", jurisdiction="Tirol")
+        hits = get_grounding_block(output).hits
+    finally:
+        end_grounding_capture(token)
 
-    assert "Collection: ris/LrKons/Tirol" in output
+    assert {hit.collection for hit in hits} == {"ris/LrKons/Tirol"}
 
 
 async def test_the_land_read_off_the_question_is_labelled_as_such(lookup, catalog):

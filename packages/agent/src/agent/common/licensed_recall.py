@@ -113,7 +113,7 @@ def _sources(
 
 
 def _bodies(sources: Iterable[str], length: int) -> Iterator[str]:
-    from agent.common.grounding_block import TRUNCATION_MARKER
+    from agent.common.passage_print import TRUNCATION_MARKER
 
     for source in sources:
         for text in dict.fromkeys((source, source.strip())):

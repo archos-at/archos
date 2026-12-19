@@ -2,14 +2,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { fireEvent, render, waitFor } from '@testing-library/react'
-import { exportedNames, lineOf, nodesOf, parseSource, productionSources, ts, walk } from '@/test-utils/source-ast'
+import {
+  exportedNames,
+  lineOf,
+  nodesOf,
+  parseSource,
+  productionSources,
+  ts,
+  walk,
+} from '@/test-utils/source-ast'
 import { IfcViewerCanvas } from './components/ifc-viewer-canvas'
-import { model, routerReplace, setWebGpu, sourceReload, modelsReload, state } from './components/model-stage.fixtures'
+import {
+  model,
+  routerReplace,
+  setWebGpu,
+  sourceReload,
+  modelsReload,
+  state,
+} from './components/model-view.fixtures'
 import type { BimViewerElement } from './lib/model-index'
 
 const COMPONENTS = 'ui/features/bim/components/'
 
-const componentSources = (): string[] => productionSources().filter((file) => file.startsWith(COMPONENTS))
+const componentSources = (): string[] =>
+  productionSources().filter((file) => file.startsWith(COMPONENTS))
 
 const classTokens = (node: ts.Node): string[] => {
   const words: string[] = []
@@ -46,10 +62,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('./components/model-advanced-sheet', () => ({
   ModelAdvancedSheet: ({ open }: { open: boolean }) =>
     open ? createElement('div', { 'data-testid': 'advanced-sheet' }) : null,
-}))
-
-vi.mock('./components/model-file-ownership', () => ({
-  ModelFileOwnership: () => createElement('div', { 'data-testid': 'stage-file-ownership' }),
 }))
 
 let modelsError: string | null = null
@@ -128,7 +140,9 @@ describe('a hover is never the only way to read a value', () => {
         )
         const truncated = words.some((word) => /(^|:)truncate$/.test(word))
         const wrapsOnPointer = words.some(
-          (word) => word.startsWith('pointer-coarse:line-clamp') || word.startsWith('pointer-coarse:whitespace-normal')
+          (word) =>
+            word.startsWith('pointer-coarse:line-clamp') ||
+            word.startsWith('pointer-coarse:whitespace-normal')
         )
         if (hasTitle && truncated && !wrapsOnPointer) offenders.push(`${file}:${lineOf(tag)}`)
       }
@@ -160,7 +174,10 @@ const BOUNDS = { min: { x: -10, y: -3, z: -10 }, max: { x: 10, y: 9, z: 10 } }
 const canvas = {
   frames: 0,
   pickHit: null as { expressId: number } | null,
-  entityBox: null as { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null,
+  entityBox: null as {
+    min: { x: number; y: number; z: number }
+    max: { x: number; y: number; z: number }
+  } | null,
 }
 
 const camera = {
@@ -173,14 +190,28 @@ const camera = {
   zoomExtent: vi.fn(async () => {}),
   frameBounds: vi.fn(async () => {}),
   setPresetView: vi.fn(),
+  resetPresetTracking: vi.fn(),
+  setLensShift: vi.fn(),
+  animateTo: vi.fn(async () => {}),
+  getPosition: vi.fn(() => ({ x: 0, y: 5, z: 5 })),
+  getTarget: vi.fn(() => ({ x: 0, y: 0, z: 0 })),
+  getUp: vi.fn(() => ({ x: 0, y: 1, z: 0 })),
+  getFOV: vi.fn(() => Math.PI / 4),
+  getAspect: vi.fn(() => 1.5),
+  getProjectionMode: vi.fn(() => 'perspective'),
   setProjectionMode: vi.fn(),
   fitBoundsAdaptive: vi.fn(),
   setSceneBounds: vi.fn(),
-  projectToScreen: vi.fn((point: { x: number; y: number }) => ({ x: point.x * 10, y: point.y * 10 })),
+  projectToScreen: vi.fn((point: { x: number; y: number }) => ({
+    x: point.x * 10,
+    y: point.y * 10,
+  })),
 }
 
 vi.mock('@ifc-lite/renderer', () => ({
+  DEFAULT_OVERLAY_THEME: { selection: [0.3, 0.6, 1, 1], overlayLine: [0, 0, 0, 1] },
   Renderer: class {
+    setOverlayTheme(): void {}
     async init(): Promise<void> {}
     addMeshes(): void {}
     async enableQuantizedBatches(): Promise<boolean> {
@@ -224,6 +255,9 @@ vi.mock('@ifc-lite/renderer', () => ({
     onDeviceLost() {
       return () => {}
     }
+    onPersistentRenderDegradation() {
+      return () => {}
+    }
   },
 }))
 
@@ -258,7 +292,10 @@ function pointer(
 
 async function mountCanvas(): Promise<HTMLCanvasElement> {
   const view = render(
-    createElement(IfcViewerCanvas, { sourceUrl: 'https://example.test/model.ifc', elements: CANVAS_ELEMENTS })
+    createElement(IfcViewerCanvas, {
+      sourceUrl: 'https://example.test/model.ifc',
+      elements: CANVAS_ELEMENTS,
+    })
   )
   const element = view.container.querySelector('canvas')
   if (!element) throw new Error('the canvas did not mount')
@@ -289,10 +326,10 @@ describe('the canvas tells a tap from a drag by what is pressing', () => {
     pointer('pointerdown', element, { pointerType: 'touch', clientX: 200, clientY: 200 })
     pointer('pointerup', element, { pointerType: 'touch', clientX: 200, clientY: 200 })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(camera.frameBounds).not.toHaveBeenCalled()
+    expect(camera.animateTo).not.toHaveBeenCalled()
 
     pointer('pointerdown', element, { pointerType: 'touch', clientX: 202, clientY: 201 })
     pointer('pointerup', element, { pointerType: 'touch', clientX: 202, clientY: 201 })
-    await waitFor(() => expect(camera.frameBounds).toHaveBeenCalled())
+    await waitFor(() => expect(camera.animateTo).toHaveBeenCalled())
   })
 })

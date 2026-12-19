@@ -4,14 +4,42 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { layerSchema, resolveField } from './layered-schema'
-import { refusalStatusOf, unknownOperation } from './discovery-call'
-import { inputSchemaOf } from './discovery-input-schema'
-import { failure, success } from './discovery-results'
-import { annotationsOf } from './operation'
-import { findVisibleBackendOperation, findVisibleOperation } from './policy'
+import { featureValueResult, refusalStatusOf } from './discovery-call'
+import { unknownOperation } from './unknown-operation'
+import { flatInputSchemaOf, flatVariantSchemaOf, outlineSchemaOf, routeDescription } from './discovery-input-schema'
+import type { BackendOperation } from './backend-operations'
+import { flatWords } from './input-words'
+import { failure, RECORD_KEYS, SOURCES_KEY, said } from './discovery-results'
+import { describedText } from './print'
+import {
+  type AgentOperation,
+  CODE_MODE_LINE,
+  type MergedOperation,
+  type VariantRoutes,
+  annotationsOf,
+  codeValuesOf,
+  descriptionOf,
+  destructiveWhen,
+  isCodeOperation,
+  isCodeTier,
+  isDestructiveVariant,
+  isShelfRoutes,
+  routesOf,
+} from './operation'
+import {
+  featureValueRefusal,
+  findCallableOperation,
+  findVisibleBackendOperation,
+  visibleVariants,
+  withheldValueFeature,
+} from './policy'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
-const describeInput = z.object({ name: z.string().min(1), field: z.string().min(1).max(200).optional() })
+const describeInput = z.object({
+  name: z.string().min(1),
+  field: z.string().min(1).max(200).optional(),
+  variant: z.string().min(1).max(80).optional(),
+})
 
 function schemaView(opName: string, schema: JsonSchemaNode, field: string | undefined): { shown: Record<string, unknown> } | { refusal: CallToolResult } {
   const root = schema as Record<string, unknown>
@@ -21,42 +49,156 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
   return { shown: { ...(field === undefined ? {} : { field }), ...(layered ? { layered: true } : {}), inputSchema } }
 }
 
+const JSON_ANSWER =
+  'Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. ' +
+  'A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.'
+
+const FILE_ANSWER = 'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.'
+
+const IMAGE_ANSWER = 'An image the operation returns is an image block in content only.'
+
+const SCRIPT_TEXT = 'A script-run call resolves to { result'
+
+function backendAnswer(op: BackendOperation): string {
+  const keys = [...(op.answersWithSources ? [SOURCES_KEY] : []), ...(op.answersWithRecords ? RECORD_KEYS : [])]
+  const script =
+    keys.length === 0
+      ? `${SCRIPT_TEXT} }, the same text.`
+      : `${SCRIPT_TEXT}, ${keys.join(', ')} }: result is the same text, uncut, and the other keys are what the operation read ` +
+        `as records (only those it has)${op.answersWithSources ? '; sources are the passages, in the order the text numbers them' : ''}.`
+  return `Text to read. ${script} ${IMAGE_ANSWER}`
+}
+
+function answerOf(routes: readonly AgentOperation[]): string {
+  if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
+  if (routes.some((route) => route.binaryResponse)) return `${JSON_ANSWER} A variant that answers a file: ${FILE_ANSWER}`
+  return JSON_ANSWER
+}
+
+type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
+
+const CODE_TIER = { tier: 'code', runsFrom: CODE_MODE_LINE } as const
+
+function codeTierOf(codeOnly: boolean): Partial<typeof CODE_TIER> {
+  return codeOnly ? CODE_TIER : {}
+}
+
+function valueLine(op: MergedOperation, value: string, codeOnly: boolean): string {
+  const routes = op.variants[value] as VariantRoutes
+  return `${routes.summary}${isDestructiveVariant(routes) ? ' (destructive)' : ''}${codeOnly ? ' (code mode only)' : ''}`
+}
+
+function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string | undefined, variant: string | undefined): Described {
+  const values = visibleVariants(ctx.principal, op)
+  if (variant === undefined) {
+    const view = schemaView(op.name, outlineSchemaOf(op, values), field)
+    if ('refusal' in view) return view
+    const code = codeValuesOf(op, values)
+    const variants = Object.fromEntries(values.map((value) => [value, valueLine(op, value, code.includes(value))]))
+    const when = destructiveWhen(op, values)
+    const marks = isCodeOperation(op, values)
+      ? CODE_TIER
+      : code.length > 0
+        ? { codeOnly: code, runsFrom: `${op.discriminator} ${code.join(', ')}: ${CODE_MODE_LINE}` }
+        : {}
+    return {
+      described: {
+        name: op.name,
+        domain: op.domain,
+        summary: op.summary,
+        description: flatWords(descriptionOf(op, values)),
+        annotations: annotationsOf(op),
+        ...(when ? { destructiveWhen: when } : {}),
+        sensitivity: null,
+        discriminator: op.discriminator,
+        variants,
+        ...marks,
+        next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
+        answer: answerOf(values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes))),
+        ...view.shown,
+      },
+    }
+  }
+  const feature = withheldValueFeature(ctx.principal, op, variant)
+  if (feature) return { refusal: featureValueResult(featureValueRefusal(ctx.principal, op, variant, feature), feature) }
+  if (!values.includes(variant)) {
+    return { refusal: failure(`describe-operation ${op.name}: ${op.discriminator} is one of ${values.join(', ')}, not "${variant}".`) }
+  }
+  const routes = op.variants[variant] as VariantRoutes
+  const route = isShelfRoutes(routes) ? routes.project : routes
+  const view = schemaView(op.name, flatVariantSchemaOf(op, variant), field)
+  if ('refusal' in view) return view
+  return {
+    described: {
+      name: op.name,
+      variant,
+      domain: op.domain,
+      summary: routes.summary,
+      description: flatWords(routeDescription(routes)),
+      annotations: { ...annotationsOf(route), title: routes.summary },
+      sensitivity: route.sensitivity ?? null,
+      answer: answerOf(routesOf(routes)),
+      ...codeTierOf(isCodeTier(routes)),
+      ...view.shown,
+    },
+  }
+}
+
+function described(ctx: McpCallContext, name: string, field: string | undefined, variant?: string): Described | null {
+  const backend = findVisibleBackendOperation(ctx.principal, name)
+  if (backend) {
+    const view = schemaView(backend.name, backend.inputSchema as JsonSchemaNode, field)
+    if ('refusal' in view) return view
+    return {
+      described: {
+        name: backend.name,
+        domain: backend.domain,
+        summary: backend.summary,
+        description: backend.description,
+        annotations: backend.annotations,
+        sensitivity: null,
+        answer: backendAnswer(backend),
+        ...view.shown,
+      },
+    }
+  }
+  const op = findCallableOperation(ctx.principal, name)
+  if (!op) return null
+  if ('variants' in op) return describedMerged(ctx, op, field, variant)
+  const view = schemaView(op.name, flatInputSchemaOf(op), field)
+  if ('refusal' in view) return view
+  return {
+    described: {
+      name: op.name,
+      domain: op.domain,
+      summary: op.summary,
+      description: flatWords(op.description),
+      annotations: annotationsOf(op),
+      sensitivity: op.sensitivity ?? null,
+      answer: answerOf([op]),
+      ...codeTierOf(op.tier === 'code'),
+      ...view.shown,
+    },
+  }
+}
+
+export function describedForSearch(ctx: McpCallContext, name: string): Record<string, unknown> | null {
+  const found = described(ctx, name, undefined)
+  return found && 'described' in found ? found.described : null
+}
+
 export function describeOperation(ctx: McpCallContext, args: unknown): CallToolResult {
   const startedAt = Date.now()
   const parsed = describeInput.safeParse(args)
-  if (!parsed.success) return failure('describe-operation needs { name, field? }.')
-  const { field } = parsed.data
-  const backend = findVisibleBackendOperation(ctx.principal, parsed.data.name)
-  if (backend) {
-    recordOperationCalled(ctx, { operation: 'describe-operation', domain: backend.domain, decision: 'run', status: 200, startedAt })
-    const view = schemaView(backend.name, backend.inputSchema as JsonSchemaNode, field)
-    if ('refusal' in view) return view.refusal
-    return success({
-      name: backend.name,
-      domain: backend.domain,
-      summary: backend.summary,
-      description: backend.description,
-      annotations: backend.annotations,
-      sensitivity: null,
-      ...view.shown,
-    })
-  }
-  const op = findVisibleOperation(ctx.principal, parsed.data.name)
-  if (!op) {
+  if (!parsed.success) return failure('describe-operation needs { name, field?, variant? }.')
+  const found = described(ctx, parsed.data.name, parsed.data.field, parsed.data.variant)
+  if (!found) {
     const refusal = unknownOperation(ctx, parsed.data.name)
     recordOperationCalled(ctx, { operation: 'describe-operation', domain: null, decision: 'refused', status: refusalStatusOf(refusal), startedAt })
     return refusal
   }
-  recordOperationCalled(ctx, { operation: 'describe-operation', domain: op.domain, decision: 'run', status: 200, startedAt })
-  const view = schemaView(op.name, inputSchemaOf(op), field)
-  if ('refusal' in view) return view.refusal
-  return success({
-    name: op.name,
-    domain: op.domain,
-    summary: op.summary,
-    description: op.description,
-    annotations: annotationsOf(op),
-    sensitivity: op.sensitivity ?? null,
-    ...view.shown,
-  })
+  if ('refusal' in found) return found.refusal
+  const domain = typeof found.described.domain === 'string' ? found.described.domain : null
+  recordOperationCalled(ctx, { operation: 'describe-operation', domain, decision: 'run', status: 200, startedAt })
+  return said(describedText(found.described), found.described)
 }

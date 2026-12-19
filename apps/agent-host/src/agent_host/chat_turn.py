@@ -12,6 +12,7 @@ from dataclasses import field
 from typing import Any
 
 from agent.common import files_grant
+from agent.common.bff_http import SignedEnvelope
 from agent.common.human_prompt import human_response
 from agent.common.human_prompt import interaction_request
 from agent.common.licensed_text import LICENSED_TRACE_TAG
@@ -35,7 +36,6 @@ from agent.common.write_fence import check_write
 from agent.core.deep.resume import Reply
 from agent.observability import answer_finished
 from agent.observability.turn_outcome import turn_tagged
-from agent.tools.documents.filing import SignedEnvelope
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import post_fallback_reply
 from agent.turn.response import answer_message_id
@@ -208,10 +208,21 @@ class RunningTurn:
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
     reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
+    focus: answer_finished.Focus | None = None
+    first_sign_at: float | None = field(default=None, init=False)
     _followed: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self.wire.on_stamp = self.fold.add
+        self.wire.on_stamp = self._stamped
+
+    def _stamped(self, body: EventBody, seq: int) -> None:
+        self.fold.add(body, seq)
+        if self.first_sign_at is None and answer_finished.is_sign_of_work(body):
+            self.first_sign_at = time.monotonic()
+
+    @property
+    def first_sign_ms(self) -> int | None:
+        return None if self.first_sign_at is None else round((self.first_sign_at - self.started_at) * 1000)
 
     @property
     def message_id(self) -> str:

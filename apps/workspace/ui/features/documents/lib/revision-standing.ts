@@ -9,7 +9,7 @@ import {
 } from './document-lifecycle'
 import { bornPublished, ownNewestRow, type TimelineRow } from '@/lib/documents/revision-timeline'
 
-export type NextStepKind = 'submit' | 'approve' | 'revise' | 'publish'
+export type NextStepKind = 'submit' | 'approve' | 'revise'
 
 export interface NextStep {
   kind: NextStepKind
@@ -22,7 +22,6 @@ export type AnswerBasis =
   | { kind: 'older'; number: number }
   | { kind: 'newer'; number: number }
   | { kind: 'notYet' }
-  | { kind: 'notYetPublished' }
   | { kind: 'notYetRead' }
   | { kind: 'never' }
   | { kind: 'retired' }
@@ -49,9 +48,9 @@ const WALKED_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
   'draft',
   'in_review',
   'changes_requested',
-  'approved',
   'published',
   'rejected',
+  'discarded',
 ])
 
 export function revisionStanding({
@@ -104,8 +103,8 @@ function answerBasis(
     return read === 'reading' ? { kind: 'notYetRead' } : { kind: 'never' }
   }
   if (live) return { kind: 'older', number: live.number }
-  if (newest.state === 'rejected') return { kind: 'never' }
-  return newest.state === 'approved' ? { kind: 'notYetPublished' } : { kind: 'notYet' }
+  if (newest.state === 'rejected' || newest.state === 'discarded') return { kind: 'never' }
+  return { kind: 'notYet' }
 }
 
 function nextStepOf(
@@ -116,7 +115,7 @@ function nextStepOf(
 ): NextStep | null {
   if (newest === null) return null
   const me = viewer?.userId ?? null
-  const may = (gesture: 'approve' | 'publish') =>
+  const may = (gesture: 'approve') =>
     viewer !== undefined && availableLifecycleGestures(newest, lifecycle, viewer).includes(gesture)
   switch (newest.state) {
     case 'in_review': {
@@ -130,8 +129,6 @@ function nextStepOf(
     }
     case 'draft':
       return { kind: 'submit', people: [newest.createdBy], you: newest.createdBy === me }
-    case 'approved':
-      return { kind: 'publish', people: [], you: may('publish') }
     default:
       return null
   }

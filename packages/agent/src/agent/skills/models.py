@@ -68,9 +68,7 @@ class Skill(BaseModel):
     license: str | None = None
     compatibility: str | None = None
     allowed_tools: str | None = None
-    id: str | None = None
     delivery: Literal["always", "offer"] | None = None
-    revision: str | None = None
     files: tuple[SkillFile, ...] = ()
 
 
@@ -322,9 +320,7 @@ def build_skill_from_payload(
         license=license_ if isinstance(license_, str) else None,
         compatibility=compatibility,
         allowed_tools=allowed_tools,
-        id=_optional_text(payload.get("id")),
         delivery=delivery if delivery in SKILL_DELIVERIES else None,
-        revision=_optional_text(payload.get("revision")),
         files=_manifest(payload.get("files")),
     )
 

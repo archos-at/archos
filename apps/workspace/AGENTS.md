@@ -19,10 +19,10 @@ For how the UI looks, [`design-language.md`](../../docs/design/design-language.m
 - A query on `documents`, or on one document's facts, ANDs `documentVisibleTo(reader)` into
   its own WHERE. `documents/document-visibility.spec.ts`.
 - Only `bff/agent-api/dispatch.ts` calls `runAsActingSession`. `acting-session.spec.ts`.
+- The agent reaches the workspace through `/api/mcp` operations; an internal route it calls is registered in `app/api/internal/internal-routes.json`. `internal-routes.spec.ts`, `test_one_door.py`. A new capability is a variant of an existing operation (`mergeOperations`, `bff/agent-api/variants.ts`), under `AGENT_OPERATION_CEILING`, named from `AGENT_NOUNS`. `agent-catalog-ceiling.spec.ts`.
 - Reach the Python backend through `getBackendUrl` and `internalServiceHeaders`. `internal-auth.spec.ts`, `backend-url.spec.ts`.
 - Coerce a raw `sql<T>` result at the repository (`new Date(row.x)`). Nothing checks it.
-- Translate through the namespace's module (`@/i18n/namespaces/<ns>`), never the whole
-  dictionary. `aggregate-imports.spec.ts`.
+- Translate through the namespace's module (`@/i18n/namespaces/<ns>`), never the whole dictionary. `aggregate-imports.spec.ts`.
 - Work over many items is a BFF job on Hatchet, never a browser loop. `browser-work-loops.spec.ts`.
 - Run scripts without `--bun` (ADR-0103); serve `/dev/*` with `task local:previews`, never a bare `next dev`.
 

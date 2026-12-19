@@ -10,12 +10,6 @@ from pydantic import model_validator
 
 from agent.common.tool_calls import CONCLUSION_ARG
 from agent.common.tool_calls import CONCLUSION_DESCRIPTION
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import Source
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
 from knowledge_layer.search import KnowledgeSearch
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -24,27 +18,42 @@ from nat.plugin_api import register_function
 
 logger = logging.getLogger(__name__)
 
+SearchShelf = Literal["project", "office", "office_shelf", "session", "base", "personal"]
+
+MatchMode = Literal["meaning", "exact", "regex"]
+
 SCOPE_PARAGRAPH = (
     "Inputs: `query`, a search query in the documents' language (topic, jurisdiction, year), not the raw user "
-    "message. Narrow with `file_name=` (an indexed name from the inventory or the user; never invent one), "
-    "`folder=` (a path as the inventory prints it after 'Ordner:'; includes everything filed beneath it; never "
-    "invent one), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, and `shelf=` (project, "
-    "office, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
-    "`Path:` line names a place, a folder or one file. "
+    "message. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not "
+    "there matches nothing, so never invent one), "
+    "`folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), "
+    "`doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind "
+    "recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) "
+    "and `shelf=` (project, "
+    "office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's "
+    "document line names a place, a folder or one file. "
 )
 
 
 CONCLUSION_LINE = f"\n`{CONCLUSION_ARG}=`: {CONCLUSION_DESCRIPTION}"
 
+PASSAGE_READER = "read_passage"
+
+RETURNS_PARAGRAPH = (
+    "Returns: each document once, best first, with its id, its place and where its edition binds; under it the "
+    "passages as `[n]` with clause and page, the text in lines that start with `> `. A query "
+    "that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what "
+    "it applies to and its contents; a clause in it opens by number with {reader} `clause`."
+)
+
 
 _KNOWLEDGE_SEARCH_DESCRIPTION = (
-    "Searches the ingested knowledge base (the office's files and the OIB corpus) and returns quotable "
-    "passages, each with a Citation key: the evidence tool. It does not put a file on screen "
-    "(`surface_documents` does).\n"
+    "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as "
+    "evidence.\n"
     + SCOPE_PARAGRAPH
     + '`group_by="document"` (ranked search only) returns one entry per document: its best passage and how many '
     "passages of the ranked pool it held.\n"
-    '`match="exact"` returns EVERY passage that contains the query literally, plus a table of the matching files '
+    '`match="exact"` returns every passage that contains the query literally, plus a table of the matching files '
     "with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by "
     "'|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two "
     "or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it "
@@ -54,10 +63,8 @@ _KNOWLEDGE_SEARCH_DESCRIPTION = (
     "It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or "
     "`doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around "
     "every hit. A search that stops at its limit says so, and its counts are then lower bounds.\n"
-    "Returns: numbered passages with Source, Citation (cite this key verbatim), Dokumentart, Ordner, page and "
-    "text. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus "
-    "holds, each with its Geltungsbereich and Gliederung: every member is then open at the level a read of one "
-    "document opens it, and what is left to open is a Punkt by number." + CONCLUSION_LINE
+    + RETURNS_PARAGRAPH.format(reader=PASSAGE_READER)
+    + CONCLUSION_LINE
 )
 
 
@@ -67,15 +74,17 @@ _EXACT_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
 
 
 _REGEX_PARAGRAPH = _KNOWLEDGE_SEARCH_DESCRIPTION[
-    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: numbered")
+    _KNOWLEDGE_SEARCH_DESCRIPTION.index('`match="regex"`') : _KNOWLEDGE_SEARCH_DESCRIPTION.index("Returns: ")
 ]
 
 
-def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None) -> str:
+def knowledge_search_description(match_modes: Sequence[str], scope: str | None = None, reader: str = "") -> str:
     modes = set(match_modes)
     text = _KNOWLEDGE_SEARCH_DESCRIPTION
     if scope is not None:
         text = text.replace(SCOPE_PARAGRAPH, scope).replace(CONCLUSION_LINE, "")
+    if reader:
+        text = text.replace(f"with {PASSAGE_READER} `clause`", f"with {reader} `clause`")
     if "exact" not in modes:
         text = text.replace(_EXACT_PARAGRAPH, "")
     if "regex" not in modes:
@@ -91,33 +100,10 @@ def result_budget(top_k: int, max_per_document: int) -> str:
         )
     else:
         diversity = "ranked purely by relevance, with no per-document diversity cap."
-    return (
-        f"Returns up to {top_k} excerpts by default (platform-configurable up to 50; the result header counts "
-        f"them), {diversity}"
-    )
+    return f"Returns up to {top_k} passages, as the result header counts them, {diversity}"
 
 
 BACKEND = "llamaindex"
-
-
-declare(
-    ToolDeclaration(
-        name="knowledge_search",
-        nat_type="knowledge_retrieval",
-        chat=True,
-        evidence=Source(source="knowledge_layer"),
-        corpus="knowledge",
-        status=None,
-        step="corpus",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names",
-        ),
-    )
-)
 
 
 class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
@@ -157,15 +143,6 @@ class KnowledgeRetrievalConfig(FunctionBaseConfig, name="knowledge_retrieval"):
             "other documents get a slot; any remaining slots up to top_k are then filled with the "
             "highest-scoring chunks regardless of source. Prevents one high-scoring PDF from "
             "crowding out other documents on cross-cutting questions. 0 disables the cap."
-        ),
-    )
-    exclude_file_names: list[str] = Field(
-        default_factory=list,
-        description=(
-            "File names whose chunks are excluded from results of the base collection "
-            "(e.g. OIB Änderungsdokumente and superseded editions). Applied as a "
-            "metadata filter (file_name NOT IN ...) on the base collection only; "
-            "session and project collections are never filtered."
         ),
     )
     generate_summary: bool = Field(
@@ -352,7 +329,7 @@ def _warm_search_path_sync(retriever: Any) -> None:
     import agent.observability.retrieval_trace  # noqa: F401 - warm-up import
     from knowledge_layer.browse import list_files  # noqa: F401 - warm-up import
     from knowledge_layer.read_passage import read_passage  # noqa: F401 - warm-up import
-    from knowledge_layer.search import folder_routes  # noqa: F401 - warm-up import
+    from knowledge_layer.search import folder_matches  # noqa: F401 - warm-up import
     from knowledge_layer.search import judge_sufficiency  # noqa: F401 - warm-up import
 
 
@@ -471,11 +448,11 @@ async def knowledge_retrieval(config: KnowledgeRetrievalConfig, _builder: Builde
         title_contains: str | None = None,
         file_name: str | None = None,
         folder: str | None = None,
-        match: str = "meaning",
+        match: MatchMode = "meaning",
         context: int | str | None = None,
         group_by: Literal["document"] | None = None,
         stemmed: bool = False,
-        shelf: str | None = None,
+        shelf: SearchShelf | None = None,
         document_type: str | None = None,
         refers_to: str | None = None,
         conclusion: str = "",

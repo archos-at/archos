@@ -7,6 +7,7 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 from pydantic import Field
 
+from agent.common.merged_routes import merged_call
 from agent.project_context import get_project_id_from_context
 from agent.tools.workspace.register import read_operation
 
@@ -18,7 +19,6 @@ INTAKE_LOOKUPS: dict[str, str] = {
 
 NATIVE_LOOKUPS: dict[str, str] = {
     "knowledge_search": "knowledge-search",
-    "law_lookup": "law-lookup",
 }
 
 MAX_RESULT_CHARS = 12_000
@@ -47,7 +47,7 @@ def _project_id() -> str | None:
 
 
 async def _site_resolve(q: str) -> str:
-    return _rendered(await read_operation(INTAKE_LOOKUPS["site_resolve"], {"query": {"q": q}}), "site-resolve")
+    return _rendered(await read_operation(*merged_call(INTAKE_LOOKUPS["site_resolve"], {"q": q})), "site-resolve")
 
 
 async def _project_base_get() -> str:
@@ -55,7 +55,8 @@ async def _project_base_get() -> str:
     if not project_id:
         return "This run names no project; project-base-get needs one."
     return _rendered(
-        await read_operation(INTAKE_LOOKUPS["project_base_get"], {"params": {"id": project_id}}), "project-base-get"
+        await read_operation(*merged_call(INTAKE_LOOKUPS["project_base_get"], {"id": project_id})),
+        "project-base-get",
     )
 
 
@@ -63,8 +64,10 @@ async def _classification_evaluate(planned: dict[str, Any] | None = None) -> str
     project_id = _project_id()
     if not project_id:
         return "This run names no project; classification-evaluate needs one."
-    body = {"params": {"id": project_id}, "body": {"planned": planned} if planned else {}}
-    return _rendered(await read_operation(INTAKE_LOOKUPS["classification_evaluate"], body), "classification-evaluate")
+    asked = {"id": project_id, **({"planned": planned} if planned else {})}
+    return _rendered(
+        await read_operation(*merged_call(INTAKE_LOOKUPS["classification_evaluate"], asked)), "classification-evaluate"
+    )
 
 
 def make_intake_lookup_tools() -> list[StructuredTool]:

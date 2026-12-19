@@ -3,7 +3,6 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
-from agent_testing.bff import fake_bff
 from deepagents.middleware.skills import SkillsMiddleware
 
 from agent.common import cache as shared_cache
@@ -128,9 +127,8 @@ def _row(name: str, **extra: object) -> dict[str, object]:
 
 class TestTenancy:
     @pytest.fixture
-    def resolver(self, monkeypatch: pytest.MonkeyPatch) -> SkillResolver:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
-        return SkillResolver(agent="researcher")
+    def resolver(self) -> SkillResolver:
+        return SkillResolver()
 
     def _runtime_for(self, resolver: SkillResolver, org: str, rows: dict[str, list[dict[str, object]]]) -> SkillRuntime:
         with mock.patch.object(resolver, "_fetch_org_skills", side_effect=lambda o, **_: rows[o]):
@@ -170,8 +168,6 @@ def _platform_skill(name: str = "house-rules") -> Skill:
         name=name,
         description="Die Hausregeln.",
         body="# Hausregeln\n\nSiehe scripts/area.js.",
-        id=f"id-{name}",
-        revision="rev-1",
         delivery="always",
         files=(
             SkillFile(path="SKILL.md", size=40, sha256="a"),
@@ -182,21 +178,38 @@ def _platform_skill(name: str = "house-rules") -> Skill:
     )
 
 
-def _files_answer(name: str = "house-rules", revision: str = "rev-1") -> dict[str, object]:
-    import base64
+class _Door:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, files: dict[str, bytes], status: int | None = None) -> None:
+        from agent.tools.workspace import register
 
-    def encoded(text: bytes) -> str:
-        return base64.b64encode(text).decode("ascii")
+        self.calls: list[tuple[str, dict[str, object]]] = []
+        self._files = files
+        self._status = status
+        monkeypatch.setattr(register, "read_operation_blocking", self._read)
 
-    return {
-        "skill_id": f"id-{name}",
-        "revision": revision,
-        "files": [
-            {"path": "SKILL.md", "base64": encoded(b"---\nname: x\n---\n")},
-            {"path": "scripts/area.js", "base64": encoded(b"export default () => 42;\n")},
-            {"path": "assets/logo.png", "base64": encoded(b"\x89PNG\x00\x01")},
-        ],
-    }
+    def _read(self, name: str, arguments: dict[str, object]):
+        import base64
+
+        from agent.tools.workspace.client import ToolResult
+
+        self.calls.append((name, arguments))
+        if self._status is not None:
+            return ToolResult(text="refused", is_error=True, problem={"status": self._status})
+        path = arguments["file"]
+        body = self._files[path]
+        entry = {"skill": "house-rules", "path": path, "size": len(body), "sha256": "x"}
+        try:
+            return ToolResult(text="{}", structured={"file": {**entry, "text": body.decode("utf-8")}})
+        except UnicodeDecodeError:
+            encoded = base64.b64encode(body).decode("ascii")
+            return ToolResult(text="{}", structured={"file": {**entry, "base64": encoded}})
+
+
+_FILES = {
+    "SKILL.md": b"---\nname: house-rules\ndescription: Die Hausregeln.\n---\n\n# Hausregeln\n\nSiehe scripts/area.js\n",
+    "scripts/area.js": b"export default () => 42;\n",
+    "assets/logo.png": b"\x89PNG\x00\x01",
+}
 
 
 class TestEverySkillIsAFolder:
@@ -218,38 +231,60 @@ class TestEverySkillIsAFolder:
         assert [(m["path"], m["size"]) for m in found] == [("/skills/house-rules/scripts/area.js", 27)]
         assert runtime.activated == ()
 
-    def test_a_file_is_fetched_on_first_read_cached_and_activates_the_skill(self, monkeypatch) -> None:
-        bff = fake_bff(monkeypatch, _files_answer(), token="test-token")
-        runtime = SkillRuntime((_platform_skill(),))
+    def test_a_file_is_fetched_through_the_door_on_first_read_cached_and_activates_the_skill(self, monkeypatch) -> None:
+        door = _Door(monkeypatch, _FILES)
+        runtime = SkillRuntime((_platform_skill(),), project_id="p-1")
         read = runtime.mounted().read("/skills/house-rules/scripts/area.js")
         assert "export default () => 42;" in read.file_data["content"]  # type: ignore[index]
         assert runtime.activated == ("house-rules",)
-        assert bff.calls[-1].path == "/api/internal/skills/files"
-        assert bff.calls[-1].query == {"skill_id": "id-house-rules", "revision": "rev-1"}
-        assert shared_cache.get_json("skillfiles:id-house-rules:rev-1")
-        SkillRuntime((_platform_skill(),)).mounted().read("/skills/house-rules/scripts/area.js")
-        assert bff.n == 1
+        assert door.calls == [
+            (
+                "skill-get",
+                {
+                    "view": "one",
+                    "name": "house-rules",
+                    "file": "scripts/area.js",
+                    "projectId": "p-1",
+                },
+            )
+        ]
+        SkillRuntime((_platform_skill(),), project_id="p-1").mounted().read("/skills/house-rules/scripts/area.js")
+        assert len(door.calls) == 1
+
+    def test_the_full_document_is_read_through_the_door_when_the_catalog_held_only_its_head(self, monkeypatch) -> None:
+        door = _Door(monkeypatch, _FILES)
+        skill = _platform_skill().model_copy(update={"body": ""})
+        runtime = SkillRuntime((skill,))
+        assert "Siehe scripts/area.js" not in (runtime.catalog_block() or "")
+        read = runtime.mounted().read("/skills/house-rules/SKILL.md")
+        assert "Siehe scripts/area.js" in read.file_data["content"]  # type: ignore[index]
+        assert [call[1]["file"] for call in door.calls] == ["SKILL.md"]  # type: ignore[index]
 
     def test_a_binary_file_reads_as_a_notice_naming_its_run_path(self, monkeypatch) -> None:
-        bff = fake_bff(monkeypatch, _files_answer(), token="test-token")
+        door = _Door(monkeypatch, _FILES)
         runtime = SkillRuntime((_platform_skill(),))
         content = runtime.mounted().read("/skills/house-rules/assets/logo.png").file_data["content"]  # type: ignore[index]
         assert content == (
             "/skills/house-rules/assets/logo.png is a binary file (2.0 KB); use it in execute at "
             "/workspace/skills/house-rules/assets/logo.png."
         )
-        assert bff.n == 0
+        assert door.calls == []
         assert runtime.activated == ("house-rules",)
+
+    def test_a_run_folder_holds_every_file_of_a_platform_skill(self, monkeypatch) -> None:
+        _Door(monkeypatch, _FILES)
+        runtime = SkillRuntime((_platform_skill(),))
+        folders, failed = runtime.run_folders("cd /workspace/skills/house-rules/")
+        assert failed == {}
+        assert sorted(folders["house-rules"]) == ["SKILL.md", "assets/logo.png", "scripts/area.js"]
+        assert folders["house-rules"]["assets/logo.png"] == b"\x89PNG\x00\x01"
 
     @pytest.mark.parametrize(
         ("status", "says"),
-        [(409, "changed after this turn began"), (404, "no longer exists"), (500, "could not be fetched")],
+        [(404, "no longer exists"), (500, "could not be fetched")],
     )
     def test_a_failed_fetch_answers_an_error_and_activates_nothing(self, monkeypatch, status, says) -> None:
-        import urllib.error
-
-        error = urllib.error.HTTPError("http://bff", status, "no", {}, None)  # type: ignore[arg-type]
-        fake_bff(monkeypatch, error=error, token="test-token")
+        _Door(monkeypatch, _FILES, status=status)
         runtime = SkillRuntime((_platform_skill(),))
         read = runtime.mounted().read("/skills/house-rules/scripts/area.js")
         assert read.error and says in read.error

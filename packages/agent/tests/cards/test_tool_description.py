@@ -44,7 +44,6 @@ _EXAMPLE_EXEMPT = {
     "canvas_activity",
     "look",
     "revision_compare",
-    "plan_check",
 }
 
 
@@ -112,7 +111,7 @@ class TestToolDescription:
 
     def test_flags_cards_that_ask_the_user_to_confirm(self):
         desc = _build_tool_description()
-        assert "Cards that ask the user to CONFIRM something" in desc
+        assert "Cards that ask the user to confirm something" in desc
         for card_type in INTERACTIVE_CARD_TYPES - SYSTEM_CARD_TYPES:
             assert f'"{card_type}"' in desc
         assert "At most one per turn" in desc

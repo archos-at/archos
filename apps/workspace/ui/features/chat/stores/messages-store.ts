@@ -5,6 +5,7 @@ import type { ChatSendFn, MessagesStateCreator } from './messages-slice-types'
 import { createTurnActions } from './turn-actions'
 import { createConversationActions } from './conversation-actions'
 import { createComposerActions } from './composer-actions'
+import { sideOfThisPage } from '@/components/shell/org-sections'
 
 export type { ChatSendFn, MessagesSlice } from './messages-slice-types'
 export { registerStopStreamingHandler } from './turn-actions'
@@ -22,6 +23,7 @@ export const initialMessagesState = {
   lastChatBySide: {} as Record<string, string>,
   composerPrefill: null as ComposerPrefill | null,
   composerSubject: null,
+  composerSubjectSide: undefined as string | null | undefined,
   composerTemporary: false,
   composerExcerpt: null as ComposerExcerpt | null,
   composerDrafts: {} as Record<string, string>,
@@ -32,5 +34,5 @@ export const createMessagesSlice: MessagesStateCreator = (set, get) => ({
   ...initialMessagesState,
   ...createTurnActions(set, get),
   ...createConversationActions(set, get),
-  ...createComposerActions(set, get),
+  ...createComposerActions(set, get, sideOfThisPage),
 })

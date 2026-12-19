@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A chart in a Word file ARCHOS writes is drawn as a picture again: the
+    helper that draws it could not start its browser, so the chart showed as
+    an empty box outside recent versions of Word.

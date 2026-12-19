@@ -38,7 +38,6 @@ import {
   revisionTag,
   latestAct,
   numberOfVersion,
-  showsRevisionsSection,
   versionActs,
   versionContentUrl,
   type RevisionTag,
@@ -77,6 +76,8 @@ export interface DocumentRevisionsProps {
   onOpenDocument?: (fileId: string) => void
   onLifecycleChanged?: (summary: DocumentLifecycleSummary) => void
   openMarks?: DocumentReviewControlsProps['openMarks']
+  /** The plan asks the agent's suggestion as a question of its own, so the section need not open for it. */
+  askedOnPlan?: boolean
   className?: string
 }
 
@@ -84,8 +85,8 @@ const NOTABLE_ROW_STATES: ReadonlySet<DocumentVersionView['state']> = new Set([
   'draft',
   'in_review',
   'changes_requested',
-  'approved',
   'rejected',
+  'discarded',
 ])
 
 export function DocumentRevisions({
@@ -100,6 +101,7 @@ export function DocumentRevisions({
   onOpenDocument,
   onLifecycleChanged,
   openMarks,
+  askedOnPlan = false,
   className,
 }: DocumentRevisionsProps): JSX.Element | null {
   const t = useTranslations(filesCopy)
@@ -111,10 +113,8 @@ export function DocumentRevisions({
   currentId.current = file.id
   useEffect(() => setFacts(file.revision ?? null), [file.id, file.revision])
 
-  const lifecycleEnabled = viewer !== undefined || (file.versionCount ?? 1) > 1
-  const { listing, loading, failed, pending, reviewers, act } = useDocumentLifecycle({
+  const { listing, loading, failed, pending, reviewers, act, restore } = useDocumentLifecycle({
     documentId: file.id,
-    enabled: lifecycleEnabled,
     withReviewers: viewer !== undefined,
     client,
     onChanged: onLifecycleChanged,
@@ -171,7 +171,7 @@ export function DocumentRevisions({
   const lifecycle = listing?.lifecycle ?? 'active'
 
   const attention =
-    suggestion !== null ||
+    (suggestion !== null && !askedOnPlan) ||
     supersededBy !== null ||
     (viewer !== undefined && listing !== null && lifecycleNeedsReader(newest, lifecycle, viewer))
   const [open, setOpen] = useState(attention)
@@ -222,7 +222,6 @@ export function DocumentRevisions({
     [client, file.id, file.filename],
   )
 
-  if (!showsRevisionsSection({ facts, versionCount: file.versionCount, hasViewer: viewer !== undefined })) return null
   if (viewer !== undefined && loading && listing === null) {
     return <Skeleton className={cn('h-16 w-full rounded-surface', className)} />
   }
@@ -312,6 +311,16 @@ export function DocumentRevisions({
         onSelect: () => void compareText(row.key, predecessor, version, { from: predecessorNumber, to: row.number }),
         testId: 'document-version-compare',
         attr: 'revision-text-compare',
+      })
+    }
+    if (canManage && !row.current && (version.state === 'published' || version.state === 'superseded')) {
+      menu.push({
+        type: 'item',
+        id: 'restore',
+        label: t('lifecycle.actions.restore'),
+        onSelect: () => void restore(version.id),
+        testId: 'revision-version-restore',
+        attr: 'document-version-restore',
       })
     }
     const change = rowChange(row, changeSummary)
@@ -549,6 +558,16 @@ export function DocumentRevisions({
                 openMarks={openMarks}
                 actingName={viewer.userId ? (assigneeNames.get(viewer.userId) ?? listedNames.get(viewer.userId) ?? null) : null}
               />
+              {newest.behind && (
+                <p className="text-muted-foreground text-[11px] leading-snug" data-testid="revision-draft-behind">
+                  {newest.behind.baseVersionNumber === null
+                    ? t('lifecycle.meaning.behindUnknown', { current: newest.behind.currentVersionNumber })
+                    : t('lifecycle.meaning.behind', {
+                        base: newest.behind.baseVersionNumber,
+                        current: newest.behind.currentVersionNumber,
+                      })}
+                </p>
+              )}
               {offersApprove && (
                 <p className="text-muted-foreground text-[11px] leading-snug" data-testid="revision-approve-explain">
                   {t('preview.revision.rail.approveExplain')}

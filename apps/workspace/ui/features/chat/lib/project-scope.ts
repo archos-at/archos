@@ -26,3 +26,18 @@ export function conversationsOnSide<
     (c) => c.userId === userId && conversationMatchesProject(c, side) && !isHiddenJobConversation(c),
   )
 }
+
+export const sideKeyOf = (side: string | null | undefined): string => side ?? ''
+
+export function rememberedOnSide(
+  state: {
+    conversations: readonly { id?: string | null; userId: string; projectId?: string | null; jobId?: string | null }[]
+    currentUserId: string | null
+    lastChatBySide: Readonly<Record<string, string>>
+  },
+  side: string | null | undefined,
+): string | null {
+  const remembered = state.lastChatBySide[sideKeyOf(side)]
+  if (!remembered) return null
+  return conversationsOnSide(state.conversations, state.currentUserId, side).some((c) => c.id === remembered) ? remembered : null
+}

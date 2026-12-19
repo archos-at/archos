@@ -65,13 +65,36 @@ backend:
   - '.github/workflows/ci.yml'
   - '.github/actions/setup-python-env/**'
   - '.github/actions/setup-task/**'
+  - '.github/actions/setup-workspace/**'
+  - '.github/actions/setup-bun/**'
+  # What scripts/intake_eval/gate.ts loads: the intake route's TypeScript and the packages it imports
+  # (DISK_INPUTS in tests/test_intake_eval_scoring.py; its test fails when this list falls behind).
+  - 'apps/workspace/bun.lock'
+  - 'apps/workspace/bff/project-intake/**'
+  - 'apps/workspace/bff/project-profile/**'
+  - 'apps/workspace/bff/base-knowledge/**'
+  - 'apps/workspace/bff/api/api-error.ts'
+  - 'apps/workspace/bff/brand.ts'
+  - 'apps/workspace/bff/geocoding/types.ts'
+  - 'apps/workspace/bff/projects/month.ts'
+  - 'apps/workspace/shared/lifecycle/define-lifecycle.ts'
+  # tests/test_product_name_parity.py's rename drill runs packages/brand/sync.mjs,
+  # which compiles the brand default's design system with this package.
+  - 'packages/document-design/**'
+  # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
+  - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   # Read as source by this tier's tests (scripts/check_ci_filter_reads.py --fix writes it):
+  - '.github/filters.yml'
+  - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
+  - 'apps/files/passages/src/lib.rs'
   - 'apps/files/service/src/observe/meters.rs'
   - 'apps/website/package.json'
   - 'apps/website/public/favicon.svg'
   - 'apps/website/public/media/share-card.png'
   - 'apps/website/src/styles/brand/identity.json'
+  - 'apps/workspace/README.md'
+  - 'apps/workspace/app/api/internal/internal-routes.json'
   - 'apps/workspace/app/api/internal/usage/route.ts'
   - 'apps/workspace/app/icon.svg'
   - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
@@ -83,14 +106,10 @@ backend:
   - 'apps/workspace/bff/analytics/posthog-server.ts'
   - 'apps/workspace/bff/analytics/posthog.ts'
   - 'apps/workspace/bff/analytics/request-error.ts'
-  - 'apps/workspace/bff/base-knowledge/platform/capture-fetch.ts'
-  - 'apps/workspace/bff/base-knowledge/wire/vocab.ts'
-  - 'apps/workspace/bff/bim/query-schema.ts'
   - 'apps/workspace/bff/brand.ts'
   - 'apps/workspace/bff/cross-project/project-facts-mirror.ts'
   - 'apps/workspace/bff/db/schema/budgets.ts'
   - 'apps/workspace/bff/diagrams/__fixtures__/sketch-fences.json'
-  - 'apps/workspace/bff/document-check/check.ts'
   - 'apps/workspace/bff/documents/retry-policy.ts'
   - 'apps/workspace/bff/documents/semantic-search.ts'
   - 'apps/workspace/bff/documents/tag-vocabulary.ts'
@@ -105,7 +124,6 @@ backend:
   - 'apps/workspace/bff/mail-thread/render-copy.ts'
   - 'apps/workspace/bff/model-config/agent-groups.ts'
   - 'apps/workspace/bff/navigation/app-routes.ts'
-  - 'apps/workspace/bff/project-profile/legacy-names.json'
   - 'apps/workspace/bff/projects/project-status.ts'
   - 'apps/workspace/bff/proxy/ws-upgrade-headers.js'
   - 'apps/workspace/bff/request-context.ts'
@@ -124,13 +142,15 @@ backend:
   - 'apps/workspace/shared/brand/identity.json'
   - 'apps/workspace/shared/cards/generated.ts'
   - 'apps/workspace/shared/components/MarkdownRenderer/status-marks.ts'
+  - 'apps/workspace/shared/document-design/default/README.md'
+  - 'apps/workspace/shared/document-design/default/build/office-theme.xml'
+  - 'apps/workspace/shared/document-design/default/design.json'
+  - 'apps/workspace/shared/document-design/default/manifest.json'
   - 'apps/workspace/tests/fixtures/backend-tools.schema.json'
   - 'apps/workspace/tests/fixtures/base-knowledge.schema.json'
   - 'apps/workspace/tests/fixtures/conversation-decision.schema.json'
   - 'apps/workspace/tests/fixtures/cross-project.schema.json'
   - 'apps/workspace/tests/fixtures/document-annotations.schema.json'
-  - 'apps/workspace/tests/fixtures/document-lifecycle.schema.json'
-  - 'apps/workspace/tests/fixtures/estate-tree.schema.json'
   - 'apps/workspace/tests/fixtures/exposure.json'
   - 'apps/workspace/tests/fixtures/files-changed.json'
   - 'apps/workspace/tests/fixtures/job_fire_headers.json'
@@ -146,7 +166,6 @@ backend:
   - 'apps/workspace/tests/fixtures/run-ledger.schema.json'
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
-  - 'apps/workspace/tests/fixtures/workspace/catalog.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'
@@ -304,6 +323,10 @@ site:
   # email signatures to it, and art:check holds the app's riso art to its source; packages/mail likewise.
   - 'packages/brand/**'
   - 'packages/mail/**'
+  # sync.mjs compiles the brand default with packages/document-design and holds its
+  # copies in apps/workspace/shared/document-design; website:verify renders print.css.
+  - 'packages/document-design/**'
+  - 'apps/workspace/shared/document-design/**'
   # src/i18n/public-site.test.ts holds the route table to the pages text outside the site links to.
   - 'contracts/public-site.json'
   # The brand rules the website's `bun run check` and `task website:verify` run.
@@ -351,6 +374,9 @@ infra:
   - 'contracts/housekeeping-routes.json'
   # deploy/pulumi/src/data/qdrant-alerts.spec.ts reads the runbook it links.
   - 'docs/deployment/qdrant-runbook.md'
+  # deploy/pulumi/src/app/image-dockerfiles.spec.ts holds the converter image to every brand face.
+  - 'packages/document-design/default/design.json'
+  - 'packages/document-design/default/fonts/**'
   - 'Taskfile.yml'
   - 'taskfiles/infra.yml'
   - '.github/workflows/ci.yml'
@@ -369,9 +395,12 @@ infra:
 # pay for a Next.js build. The `packages` job is ~4 minutes, essentially all of
 # it packages/ifc-spatial-py, which is why it is filtered at all.
 packages:
-  # The IFC engine only: packages/brand has no suite of its own and is
-  # checked by the site and workspace tiers (ADR-0145).
+  # packages/brand has no suite of its own and is checked by the site and
+  # workspace tiers (ADR-0145).
   - 'packages/ifc-spatial-py/**'
+  # The file design system's compiler, run against the code runner's libraries
+  # and Typst (task pkg:test:document-design).
+  - 'packages/document-design/**'
   # The guide for it, beside it.
   - 'packages/*.md'
   - 'ci/hatchet_engine.sh'
@@ -397,6 +426,10 @@ runner_e2e:
   - 'packages/agent/src/agent/common/bff_http.py'
   - 'packages/agent/src/agent/project_context.py'
   - 'packages/agent/tests/tools/execute/**'
+  - 'apps/agent-host/src/agent_host/routes/design_preview.py'
+  - 'apps/agent-host/src/agent_host/routes/internal_auth.py'
+  - 'apps/workspace/shared/document-design/**'
+  - 'apps/workspace/migrations/*.sql'
   - 'packages/agent/pyproject.toml'
   - 'pyproject.toml'
   - 'uv.lock'

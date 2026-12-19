@@ -32,6 +32,7 @@ const row = (overrides: Partial<RevisionRow> = {}): RevisionRow => ({
   state: 'published',
   createdBy: 'user_anna',
   createdAt: new Date('2026-11-27T10:00:00Z'),
+  publishedAt: null,
   changeNote: null,
   contentHash: 'h3',
   titleBlockCode: 'C',

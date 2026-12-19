@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { FileSurface } from '@/lib/documents/file-surface'
 import { isDrawingRenditionSource } from '@/lib/documents/preview-types'
 import type { FileItem } from '../file-types'
 
@@ -17,30 +18,20 @@ export function absenceOf(status: number): Absence {
 
 export function previewOpenedKind(
   file: Pick<FileItem, 'contentType' | 'filename'>,
-  { isTextual, isOfficeRendition }: { isTextual: boolean; isOfficeRendition: boolean }
+  surface: FileSurface
 ): { kind: PreviewOpenedKind; library: 'browser' | 'inline' | 'rendition' } | null {
-  if (isTextual) return { kind: 'text', library: 'inline' }
-  if (isOfficeRendition) {
-    return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
-  }
-  if ((file.contentType ?? '').startsWith('image/')) return { kind: 'image', library: 'browser' }
-  return null
+  if (surface.kind === 'text') return { kind: 'text', library: 'inline' }
+  if (surface.kind === 'picture') return { kind: 'image', library: 'browser' }
+  if (surface.kind !== 'pages' || !surface.converted) return null
+  return { kind: isDrawingRenditionSource(file) ? 'dxf' : 'office', library: 'rendition' }
 }
 
-export function usePreviewLoader({
-  file,
-  canPreview,
-  isTextual,
-  isOfficeRendition,
-}: {
-  file: FileItem
-  canPreview: boolean
-  isTextual: boolean
-  isOfficeRendition: boolean
-}) {
+export function usePreviewLoader({ file, surface }: { file: FileItem; surface: FileSurface }) {
+  const isTextual = surface.kind === 'text'
+  const canPreview = surface.kind === 'pages' || surface.kind === 'picture'
+  const isOfficeRendition = surface.kind === 'pages' && surface.converted
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
-  const [renditionType, setRenditionType] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewGone, setPreviewGone] = useState(false)
@@ -50,15 +41,14 @@ export function usePreviewLoader({
   const failures = useRef(0)
   const opened = useRef<string | null>(null)
 
+  const opensAs = previewOpenedKind(file, surface)
+  const openedKind = opensAs?.kind ?? null
+  const openedLibrary = opensAs?.library ?? null
   const countOpened = useCallback(() => {
     if (opened.current === file.id) return
     opened.current = file.id
-    const shown = previewOpenedKind(
-      { contentType: file.contentType, filename: file.filename },
-      { isTextual, isOfficeRendition }
-    )
-    if (shown) capturePosthog('document_opened', shown)
-  }, [file.id, file.contentType, file.filename, isTextual, isOfficeRendition])
+    if (openedKind && openedLibrary) capturePosthog('document_opened', { kind: openedKind, library: openedLibrary })
+  }, [file.id, openedKind, openedLibrary])
 
   const countFailures = useCallback((count: number) => {
     failures.current = count
@@ -135,10 +125,12 @@ export function usePreviewLoader({
     }
 
     setPreviewText(null)
-    if (!canPreview) return
+    if (!canPreview) {
+      setIsLoading(false)
+      return
+    }
 
     setIsLoading(true)
-    setRenditionType(null)
     let absent: Absence = null
     let noRendition = false
     let status: number | null = null
@@ -160,7 +152,6 @@ export function usePreviewLoader({
         }
         if (noRendition) return
         if (data?.url) {
-          if (isOfficeRendition) setRenditionType(data.contentType)
           setPreviewUrl(data.url)
           setPreviewImageUrl(typeof data.imageUrl === 'string' ? data.imageUrl : null)
           countFailures(0)
@@ -191,7 +182,6 @@ export function usePreviewLoader({
   return {
     previewUrl,
     previewImageUrl,
-    renditionType,
     isLoading,
     previewFailed,
     previewFailures,
@@ -200,7 +190,6 @@ export function usePreviewLoader({
     previewText,
     setPreviewUrl,
     setPreviewImageUrl,
-    setRenditionType,
     setIsLoading,
     setPreviewFailed,
     setPreviewGone,

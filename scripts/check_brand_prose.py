@@ -41,6 +41,7 @@ CURRENT_NAME_ALLOWED = re.compile(
         (
             r"(^|/)identity\.json$",
             r"^apps/workspace/public/sw\.js$|^apps/workspace/app/icon\.svg$|^apps/(website|site)/public/favicon\.svg$",
+            r"^(packages/document-design(/test/snapshots)?|apps/workspace/shared/document-design)/default/(design\.json|manifest\.json|build/office-theme\.xml)$",
             r"^packages/brand/",
             r"^apps/website/src/content/",
             r"^releasenotes/",

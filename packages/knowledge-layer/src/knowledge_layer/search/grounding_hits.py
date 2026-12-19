@@ -1,8 +1,11 @@
 import json
 import logging
 import math
+import re
+from typing import Any
 
 from agent.common.estate_paths import estate_path
+from knowledge_layer.chunk_positions import title_chars
 from knowledge_layer.search.document_groups import document_key
 from knowledge_layer.search.hit_metadata import hit_display_title
 from knowledge_layer.search.hit_metadata import hit_doc_class
@@ -10,12 +13,27 @@ from knowledge_layer.search.hit_metadata import hit_folder_path
 from knowledge_layer.search.hit_metadata import resolve_display_titles
 from knowledge_layer.search.hit_metadata import resolve_doc_classes
 from knowledge_layer.search.hit_metadata import resolve_folder_paths
+from knowledge_layer.search.page_furniture import Furniture
+from knowledge_layer.search.page_furniture import page_furniture
+from knowledge_layer.search.page_furniture import quoted_text
+from knowledge_layer.search.passage_pieces import passage_of
+from knowledge_layer.search.table_parts import JOINED_PARTS
+from knowledge_layer.search.table_rows import ROWS_SHOWN
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 logger = logging.getLogger(__name__)
 
+OPENING_WORDS = 8
+
 _CHUNK_TRUNCATE_CHARS = 2500
 PASSAGE_MAX_CHARS = _CHUNK_TRUNCATE_CHARS
+
+
+def cut_at_word(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    end = max(text.rfind(" ", 0, limit + 1), text.rfind("\n", 0, limit + 1))
+    return text[: end if end > 0 else limit].rstrip()
 
 
 def _hit_provenance(chunk):
@@ -122,18 +140,26 @@ def grounding_hit(
     resolved_folders,
     ambiguous: set[str],
     shared_names: frozenset[tuple[str, object]] = frozenset(),
+    whole: bool = False,
+    furniture: Furniture | None = None,
+    until: str | None = None,
 ):
+    from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import EDITION_KEY
     from agent.common.licensed_text import licence_from_metadata
+    from agent.common.source_kinds import Shelf
+    from agent.common.source_records import SourceVersion
 
     metadata = chunk.metadata or {}
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
-    content = chunk.content
-    truncated = len(content) > _CHUNK_TRUNCATE_CHARS
+    marked, marking = _with_marks(chunk, metadata)
+    whole = whole or bool(metadata.get(JOINED_PARTS) or metadata.get(ROWS_SHOWN))
+    content, truncated = _body(quoted_text(marked, furniture or {}), until, whole, bool(metadata.get(ROWS_SHOWN)))
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
+    edition_id = _metadata_text(metadata.get(EDITION_KEY))
     return GroundingHit(
         citation_key=_citation_key_for(chunk.file_name, shelf, page, ambiguous, folder_path if shared else None),
         file_name=chunk.file_name,
@@ -148,8 +174,8 @@ def grounding_hit(
         content_type=chunk.content_type.value,
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
-        status_note=None,
-        body=content[:_CHUNK_TRUNCATE_CHARS] if truncated else content,
+        status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
+        body=content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),
         page_end=_page_end(chunk, page),
@@ -157,9 +183,25 @@ def grounding_hit(
         path=estate_path(shelf, folder_path, chunk.file_name) if chunk.file_name else None,
         licence=licence_from_metadata(metadata),
         revision=_hit_revision(chunk.file_name, shelf),
-        edition_id=_metadata_text(metadata.get(EDITION_KEY)),
+        edition_id=edition_id,
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
+        version=SourceVersion.indexed(metadata, shelf),
+        repeated_head=_head_left_out(chunk),
+        **marking,
     )
+
+
+def _with_marks(chunk, metadata: dict) -> tuple[Any, dict[str, Any]]:
+    from agent.common.change_marks import CHANGES_ONLY
+    from agent.common.change_marks import marked_text
+    from agent.common.change_marks import stored_against
+    from agent.common.change_marks import stored_marks
+
+    marks = stored_marks(metadata)
+    if marks is None:
+        return chunk, {}
+    marked = chunk.model_copy(update={"content": marked_text(chunk.content or "", marks)})
+    return marked, {"marked_against": stored_against(metadata), "changes_only": bool(metadata.get(CHANGES_ONLY))}
 
 
 def _hit_revision(file_name: str | None, shelf):
@@ -180,12 +222,38 @@ def _page_end(chunk, page: int | None) -> int | None:
     return int(end) if page is not None and end.isdigit() and int(end) > page else None
 
 
-def grounding_hits(chunks) -> tuple:
+def _head_left_out(chunk) -> int:
+    start = title_chars(chunk)
+    title, _, path = (chunk.content or "")[:start].partition("\n")
+    if (chunk.metadata or {}).get("chunking") != "clause" or not path.strip():
+        return start
+    return len(title) + 1
+
+
+def _opening_of(chunk, following) -> str | None:
+    if following is None or passage_of(chunk) is None or passage_of(following) != passage_of(chunk):
+        return None
+    if (following.page_number or 0) < (chunk.page_number or 0):
+        return None
+    return " ".join(str(following.content or "")[title_chars(following) :].split()[:OPENING_WORDS])
+
+
+def _body(content: str, opening: str | None, whole: bool, more: bool) -> tuple[str, bool]:
+    if opening is not None:
+        found = list(re.finditer(r"\s+".join(map(re.escape, opening.split())), content)) if opening else []
+        at = found[-1].start() if found else 0
+        return (content[:at].rstrip() if at > 0 else content), False
+    cut = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
+    return (cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if cut else content), cut or more
+
+
+def grounding_hits(chunks, *, whole: bool = False) -> tuple:
     resolved = resolve_doc_classes(chunks)
     resolved_titles = resolve_display_titles(chunks)
     resolved_folders = resolve_folder_paths(chunks)
     ambiguous = _ambiguous_file_names(chunks)
     shared_names = _names_shared_in_a_shelf(chunks)
+    furniture = page_furniture(chunks)
     return tuple(
         grounding_hit(
             chunk,
@@ -194,6 +262,9 @@ def grounding_hits(chunks) -> tuple:
             resolved_folders=resolved_folders,
             ambiguous=ambiguous,
             shared_names=shared_names,
+            whole=whole,
+            furniture=furniture,
+            until=_opening_of(chunk, following),
         )
-        for chunk in chunks
+        for chunk, following in zip(chunks, [*chunks[1:], None], strict=True)
     )

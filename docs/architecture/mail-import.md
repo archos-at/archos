@@ -261,7 +261,7 @@ and `threads`. The `files` batch keeps the ids imports always had
 (`uuidv5(<id>:<generation>)`) and a person's upload effects; the `threads`
 batch (`uuidv5(<id>:threads:<generation>)`) is opened with
 `ARCHIVE_THREAD_RENDER_EFFECTS` (announces completion, no placement review, no
-intake reading, revision notice `marks_only`, no document check). So the person
+intake reading, revision notice `marks_only`). So the person
 gets one „Was ist angekommen?“ summary for the attachments and one for the
 Verläufe. Each batch is:
 

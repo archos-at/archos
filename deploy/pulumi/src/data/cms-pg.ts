@@ -4,12 +4,14 @@ import { DeployConfig } from "../config";
 import { CMS } from "../config/cms";
 import { commonLabels } from "../platform/namespaces";
 import { cnpgClusterSpec, installBackupSecret, installCnpgScheduledBackup } from "./cnpg";
+import { moveVolumesToConfigured } from "./volume-move";
 
 export const CMS_PG_HOST = `${CMS.cluster}-rw.${CMS.namespace}.svc`;
 export const CMS_PG_CA_SECRET = `${CMS.cluster}-ca`; // pragma: allowlist secret
 
 export interface CmsPostgres {
   cluster: k8s.apiextensions.CustomResource;
+  ready: pulumi.Resource[];
 }
 
 export function installCmsPostgres(
@@ -68,14 +70,24 @@ export function installCmsPostgres(
     },
   );
 
+  const move = moveVolumesToConfigured(cfg, provider, {
+    namespace,
+    workload: cluster,
+    name: CMS.cluster,
+    replicas: pg.instances,
+    size: pg.storageSize,
+    kind: "cnpg",
+  });
+  const ready: pulumi.Resource[] = [cluster, move];
+
   if (pg.backups.enabled) {
     installCnpgScheduledBackup(
       "cms-pg-scheduled-backup",
       { name: `${CMS.cluster}-nightly`, cluster: CMS.cluster, schedule: pg.backups.schedule },
       provider,
       namespace,
-      [cluster],
+      ready,
     );
   }
-  return { cluster };
+  return { cluster, ready };
 }

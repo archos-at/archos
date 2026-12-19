@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import datetime
 import fnmatch
 import json
@@ -37,6 +38,8 @@ PY_FULL = (
     ".github/workflows/ci.yml",
     ".github/filters.yml",
     ".github/actions/setup-python-env/**",
+    ".github/actions/setup-workspace/**",
+    ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
     "scripts/rls-test-db.sh",
 )
@@ -88,7 +91,7 @@ UI_INPUTS = (
     "tests/fixtures/**",
 )
 
-_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils")
+_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")
 _SPEC_INCLUDE = (
     *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
     "*.spec.ts",
@@ -103,6 +106,7 @@ _SPEC_INCLUDE = (
     "observability/**/*.spec.mjs",
     "workers/**/*.spec.mjs",
     "scripts/**/*.spec.mjs",
+    "config/**/*.spec.mjs",
     "eslint-rules/**/*.spec.mjs",
 )
 UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)
@@ -139,6 +143,23 @@ def _reads(path: str, file: str, text: str) -> bool:
         return False
     parts = Path(path).parent.relative_to(PY_FIXTURES).parts
     return any(form in text for part in parts for form in (f"fixtures/{part}", f"/{part}/", f"'{part}'", f'"{part}"'))
+
+
+def declared_python_inputs(source: str) -> tuple[str, ...]:
+    if "DISK_INPUTS" not in source:
+        return ()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "DISK_INPUTS" for t in node.targets):
+            return tuple(ast.literal_eval(node.value))
+    return ()
+
+
+def _declarers(path: str, test_files: dict[str, str]) -> set[str]:
+    return {
+        file
+        for file, text in test_files.items()
+        if Path(file).name.startswith("test_") and _matches(path, declared_python_inputs(text))
+    }
 
 
 def _readers(path: str, test_files: dict[str, str]) -> set[str]:
@@ -204,7 +225,7 @@ def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool
     for path in changed:
         if path.endswith(".py"):
             continue
-        named = _readers(path, test_files)
+        named = _readers(path, test_files) | _declarers(path, test_files)
         for helper in sorted(name for name in named if not Path(name).name.startswith("test_")):
             importers = _importers(helper, test_files)
             if not importers:

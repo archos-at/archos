@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from pydantic import field_validator
 
 from agent.common.family_query import family_query_number  # noqa: F401  (re-exported)
+from agent.common.family_query import family_query_part  # noqa: F401  (re-exported)
 from agent.common.legacy_lane_names import LEGACY_AGENT_AUTHORED_LANE
 from agent.common.oib_file_names import canonical_oib_file_name
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
@@ -420,9 +421,12 @@ _OIB_CLASS_TO_DOC_CLASS: dict[str, str] = {
 
 
 def guess_doc_class(file_name: str) -> str:
+    from agent.common.change_documents import lists_earlier_changes
     from agent.knowledge.document_classification import DEFAULT_DOC_CLASS
 
     raw = oib_doc_class(Path(file_name).name) if file_name else None
+    if lists_earlier_changes(file_name):
+        raw = "amendment"
     return _OIB_CLASS_TO_DOC_CLASS.get(raw, DEFAULT_DOC_CLASS)
 
 
@@ -506,6 +510,8 @@ class NormFamily:
     key: str
     members: tuple[str, ...]
     files: tuple[str, ...]
+    titles: tuple[str, ...] = ()
+    file_members: tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
@@ -524,17 +530,22 @@ def _member_sort_key(member: str) -> tuple[int, ...]:
     return tuple(int(part) for part in member.split("."))
 
 
-def oib_families(file_names: Iterable[str]) -> list[NormFamily]:
-    by_family: dict[str, dict[str, str]] = {}
-    for file_name in file_names:
-        member = oib_family_member(file_name)
-        if member is None:
-            continue
-        by_family.setdefault(member.split(".")[0], {}).setdefault(member, Path(file_name).name)
+def oib_families(documents: Iterable[object]) -> list[NormFamily]:
+    by_family: dict[str, set[tuple[str, str, str]]] = {}
+    for document in documents:
+        file_name = document if isinstance(document, str) else str(getattr(document, "file_name", "") or "")
+        stored_title = str(getattr(document, "display_title", "") or "").strip()
+        head = stored_title.partition(",")[0].strip()
+        titled = head.rsplit(" ", 1)[-1] if head == NormFamily(head.rsplit(" ", 1)[-1], (), ()).label else None
+        member = titled if titled and titled.replace(".", "").isdigit() else oib_family_member(file_name)
+        if member is not None:
+            by_family.setdefault(member.split(".")[0], set()).add((member, Path(file_name).name, stored_title))
     families: list[NormFamily] = []
     for key in sorted(by_family, key=lambda k: int(k) if k.isdigit() else 0):
-        members = sorted(by_family[key], key=_member_sort_key)
-        families.append(NormFamily(key=key, members=tuple(members), files=tuple(by_family[key][m] for m in members)))
+        year = {e: -int((re.findall(r"(?:19|20)\d\d", f"{e[2]} {e[1]}") or ["0"])[0]) for e in by_family[key]}
+        held = sorted(by_family[key], key=lambda e: (_member_sort_key(e[0]), year[e], e[1]))
+        parts, files, titles = zip(*held, strict=True)
+        families.append(NormFamily(key, tuple(dict.fromkeys(parts)), files, titles, parts))
     return families
 
 

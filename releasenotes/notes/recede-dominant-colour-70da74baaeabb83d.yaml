@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - While the model is cut, each component fades from the colour covering most of its surface, so a blue couch no longer turns white and a wooden door no longer turns dark from its handle.

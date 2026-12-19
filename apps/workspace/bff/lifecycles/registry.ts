@@ -15,7 +15,6 @@ import { RUN_LEDGER_LIFECYCLE } from '@/lib/runs/run-ledger-types'
 import { TASK_RUN_LIFECYCLE } from '@/lib/tasks/task-vocabulary'
 import { PROJECT_LIFECYCLE } from '@/lib/projects/project-status'
 import { PROJECT_MEMORY_LIFECYCLE } from '@/lib/projects/memory-vocabulary'
-import { PLAN_CHECK_LIFECYCLE } from '@/lib/plan-checks/wire'
 import type { Lifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export interface RegisteredLifecycle {
@@ -34,7 +33,7 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
   },
   {
     lifecycle: DOCUMENT_VERSION_LIFECYCLE,
-    what: 'One version of a document on its way through review to publication (ADR-0104).',
+    what: 'One version of a document: a draft until a person files or approves it, then current, then replaced; a draft nobody signs off is discarded. Review is a round beside the version, not a state (ADR-0222).',
     where: 'bff/documents/version-lifecycle.ts',
     column: 'document_versions.state',
   },
@@ -49,12 +48,6 @@ export const LIFECYCLES: readonly RegisteredLifecycle[] = [
     what: 'A mark on a page of a document: proposed by the agent or set by a person, then resolved or dismissed.',
     where: 'bff/annotations/lifecycles.ts',
     column: 'document_annotations.status',
-  },
-  {
-    lifecycle: PLAN_CHECK_LIFECYCLE,
-    what: 'A plan check: planned until a person starts it, running while the agent works it, then done or cancelled, keeping what it found.',
-    where: 'bff/plan-checks/wire.ts',
-    column: 'plan_checks.status',
   },
   {
     lifecycle: AGENT_WAKE_LIFECYCLE,

@@ -2,9 +2,9 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { splitReportSources } from '@/features/layout/lib/report-citations'
 import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
+import { isPersonName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
-import { isHttpUrl, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
+import { citationNumbers, citedLoci, isHttpUrl, locusNumbers, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { answerDocuments, bibliographyRows } from '@/features/chat/lib/citations/views'
 
@@ -23,11 +23,6 @@ export interface SourceListOptions {
 export interface SourceLabelOptions extends SourceListOptions {
   withUrl?: boolean
 }
-
-const HASH_TOKEN = /(?:^|[^0-9a-z])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{10,}(?![0-9a-z])/i
-
-const isPersonName = (text: string | undefined | null): text is string =>
-  !!text?.trim() && !looksLikeFileName(text) && !HASH_TOKEN.test(text)
 
 const outboundUrl = (document: CitedDocument): string | undefined =>
   document.url && isHttpUrl(document.url) ? document.url : undefined
@@ -91,6 +86,40 @@ export const storedSourceList = (citations: unknown, answeredAt: Date, options: 
   const decoded = decodeCitations(citations, answeredAt)
   if (!decoded) return []
   return sourceListEntries(buildCitationModel({ citations: decoded }), { now: answeredAt, ...options })
+}
+
+export interface CitedSourceFacts {
+  storedDocumentId?: string
+  kind: string
+}
+
+export interface KeptSource {
+  label: string
+  numbers: readonly number[]
+}
+
+export const storedSourcesKept = (
+  citations: unknown,
+  answeredAt: Date,
+  options: SourceListOptions,
+  keep: (source: CitedSourceFacts) => boolean
+): KeptSource[] => {
+  const decoded = decodeCitations(citations, answeredAt)
+  if (!decoded) return []
+  const kept = new Map<string, Set<number>>()
+  for (const document of buildCitationModel({ citations: decoded })) {
+    if (!keep({ storedDocumentId: document.storedDocumentId, kind: document.kind })) continue
+    const loci = citedLoci(document)
+    const unplaced = citationNumbers(document).filter((number) => !loci.some((locus) => locusNumbers(locus).includes(number)))
+    loci.forEach((locus, index) => {
+      const label = sourceLabel({ document, locus }, { now: answeredAt, ...options })
+      const numbers = kept.get(label) ?? new Set<number>()
+      for (const number of locusNumbers(locus)) numbers.add(number)
+      if (index === 0) for (const number of unplaced) numbers.add(number)
+      kept.set(label, numbers)
+    })
+  }
+  return [...kept].map(([label, numbers]) => ({ label, numbers: [...numbers].sort((a, b) => a - b) }))
 }
 
 export const sourceListLine = (entry: SourceListEntry): string => {

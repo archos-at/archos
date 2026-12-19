@@ -3,7 +3,7 @@ import type { RetryLadderOptions } from '@/shared/utils/backoff'
 import { getWebSocketUrl } from './config'
 import { browserPageLifecycle, isActive, sleptThrough, type PageLifecycle } from './page-lifecycle'
 import { turnSocketMachine, type TurnSocketEvent, type TurnSocketStatus } from './turn-socket-machine'
-import { WIRE_VERSION, parseHello, parseWireEvent, type ClientMessage, type WireEvent } from './wire-v2'
+import { WIRE_VERSION, parseHello, parseWireEvent, type ClientMessage, type WireEvent, type WireFocusRegion } from './wire-v2'
 
 export { DIAL_TIMEOUT_MS } from './turn-socket-machine'
 export type { TurnSocketStatus } from './turn-socket-machine'
@@ -56,8 +56,36 @@ const asBlockquote = (excerpt: string): string =>
     .map((line) => `> ${line}`)
     .join('\n')
 
-export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>): ClientMessage | null => {
-  if (message.type === 'steer') return accepts.has('steer') ? message : null
+export interface FocusBox {
+  page: number
+  x: number
+  y: number
+  w: number
+  h: number
+  annotation_id?: string | null
+}
+
+type WithBox<M> = M extends { focus_region?: unknown } ? Omit<M, 'focus_region'> & { focus_region: FocusBox } : never
+
+export type SentMessage = ClientMessage | WithBox<ClientMessage>
+
+export const boxOfRegion = ({ points, ...rest }: WireFocusRegion): FocusBox => {
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { ...rest, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+const withRegionFor = (message: ClientMessage, accepts: ReadonlySet<string>): SentMessage => {
+  if (!('focus_region' in message) || !message.focus_region || accepts.has('user_message.focus_region.points')) {
+    return message
+  }
+  return { ...message, focus_region: boxOfRegion(message.focus_region) }
+}
+
+export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>): SentMessage | null => {
+  if (message.type === 'steer') return accepts.has('steer') ? withRegionFor(message, accepts) : null
   if (message.type === 'cancel_turn' && message.shown && !accepts.has('cancel_turn.shown')) {
     const { shown: _unread, ...rest } = message
     return rest
@@ -70,6 +98,14 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
   }
   if (shaped.focus_region !== undefined && !accepts.has('user_message.focus_region')) {
     const { focus_region: _unread, ...rest } = shaped
+    shaped = rest
+  }
+  if (shaped.focus_element !== undefined && !accepts.has('user_message.focus_element')) {
+    const { focus_element: _unread, ...rest } = shaped
+    shaped = rest
+  }
+  if (shaped.focus_passage !== undefined && !accepts.has('user_message.focus_passage')) {
+    const { focus_passage: _unread, ...rest } = shaped
     shaped = rest
   }
   if (shaped.reply_in_thread !== undefined && !accepts.has('user_message.reply_in_thread')) {
@@ -88,11 +124,15 @@ export const forServer = (message: ClientMessage, accepts: ReadonlySet<string>):
     const { client_tools: _unread, ...rest } = shaped
     shaped = rest
   }
+  if (shaped.beside_document_id !== undefined && !accepts.has('user_message.beside_document_id')) {
+    const { beside_document_id: _unread, beside_file_name: _name, ...rest } = shaped
+    shaped = rest
+  }
   if (shaped.answer_excerpt != null && !accepts.has('user_message.answer_excerpt')) {
     const { answer_excerpt: excerpt, ...rest } = shaped
     shaped = { ...rest, text: `${asBlockquote(excerpt)}\n\n${rest.text}` }
   }
-  return shaped
+  return withRegionFor(shaped, accepts)
 }
 
 const DEFAULT_BEAT_MS = 20_000

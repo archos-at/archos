@@ -9,7 +9,7 @@ from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
-from agent_testing.intake import validator
+from agent_testing.intake import wire_errors
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
@@ -122,8 +122,7 @@ class TestTheLoop:
         assert "What the last reading found" not in opening, "no note before a first reading finished"
         assert [body["op"] for body in fake.bodies()] == ["needs", "progress", "record", "needs", "finish"]
         assert [body["filesOpened"] for body in fake.bodies("progress")] == [["Baubeschreibung.pdf"]]
-        for body in fake.bodies():
-            assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         (finish,) = fake.bodies("finish")
         assert finish["documentsRead"] == ["Baubeschreibung.pdf"]
         assert finish["summary"] == "Drei Geschoße gefunden."

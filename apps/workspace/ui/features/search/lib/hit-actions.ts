@@ -20,7 +20,7 @@ const GROUPS: readonly (readonly DocumentHitAction[])[] = [['open', 'ask'], ['op
 
 export function documentHitActions(hit: Pick<DocumentHit, 'shelf' | 'projectId' | 'superseded'>): DocumentHitAction[] {
   const offers = (action: DocumentHitAction): boolean => {
-    if (action === 'ask') return hit.shelf === 'project' && Boolean(hit.projectId)
+    if (action === 'ask') return hit.shelf !== 'project' || Boolean(hit.projectId)
     if (action === 'openCurrent') return hit.superseded
     return true
   }

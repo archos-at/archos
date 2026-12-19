@@ -73,14 +73,13 @@ check (below, "Findings"):
 | `document_annotations.finding_group_id` | the same finding on several documents: one uuid per finding, minted for a finding that names none | set exactly on a finding (`…_finding_grouped`); `idx_document_annotations_finding_group` (partial) for "also in" |
 
 Migration `0292_finding_set_aside.sql` lets a person set a finding aside with
-a reason, so a later check does not raise it again ([plan-checks.md, "Set
-aside, not raised again"](plan-checks.md#set-aside-not-raised-again)):
+a reason, so a later check does not raise it again (below, "Set aside, not
+raised again" under Findings):
 
 | Where | Holds | CHECK |
 |---|---|---|
 | `document_annotations.set_aside_reason`, `set_aside_note` | why a person set the finding aside (`intended`, `agreed_with_client`, `not_relevant`) and an optional line; who and when are `closed_by`, `closed_at` | a known reason (`…_set_aside_reason_known`); only on a dismissed finding (`…_set_aside_closes_a_finding`); a note of 1 to 200 characters only with a reason (`…_set_aside_note_with_reason`); `idx_document_annotations_set_aside` (partial) for the later check |
-| `document_annotations.finding_subject` | what the finding is about (a room number, a schedule row), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
-| `plan_check_not_raised` | a running plan check that held back a set-aside finding | `(check_id, annotation_id)`; RLS on the organization |
+| `document_annotations.finding_subject` | what the finding is about (a room number, a door type), part of the match key | 1 to 120 characters, only on a finding (`…_subject_on_a_finding`) |
 
 Migration `0142_piloti_changes.sql` adds the change record: every change the agent
 applied to a mark or a thread, with the turn that made it. The chat card reads
@@ -179,30 +178,120 @@ A mark's create and a reply also take `photoIds`: photos the writer uploaded
 to `/photos` and has not sent yet. Every view carries `photos`, on the mark and
 on each reply, each `{id, addedBy, addedAt}`, and only when it has any.
 
+A mark's create takes `versionId`, the Fassung on screen: the mark is stored on
+it (422 `not-this-document` when it belongs to another document), and when a
+newer Fassung of the same document is current, an open mark is carried on to it
+at once, as `carryToCurrent` does (`carryWhenSuperseded` in
+`annotation-carry.ts`). Without it, the mark goes on the current Fassung. The
+create's `kind` is optional and stays `defect` (ADR-0218: the kind is no longer
+asked or shown); `hint` and `question` rows keep theirs.
+
+A mark's number is one higher than the larger of the document's highest live
+Anmerkung number and its floor in `annotation_number_floors` (migration
+`apps/workspace/migrations/0318_annotation_number_floors.sql`), which the
+narrowing backfill writes before any row is removed, so a number named in old
+minutes is never given again, and which every Fassung link and every carry
+raises on the newer document to the older one's highest number (`highestAnmerkungNumber`,
+`apps/workspace/bff/db/schema/document-annotations.ts`). A `change` row the
+comparison writes until the contract is numbered apart, from 1,000,001
+(`CHANGE_NUMBERS_FROM`, `numbersAfter` in
+`apps/workspace/bff/annotations/anmerkung-numbers.ts`): it takes none of the sheet's Anmerkung numbers, and
+neither the live maximum nor a floor counts it. The document's limit
+(`MAX_ANNOTATIONS_PER_DOCUMENT`) counts Anmerkungen and change rows each on its
+own, and the document's rows (`listDocumentAnnotations`) come back up to both
+caps, the change rows after the Anmerkungen. A PATCH gives a `change` row no
+kind, holder or Frist (422, `reason: 'change'`), so no reminder names its
+number. A list or count of Anmerkungen ANDs `anmerkungRows()` (SQL, beside
+`highestAnmerkungNumber`) or `isAnmerkung` (`types.ts`): no measurement, no
+`change` row. The agent's `annotation_list` leaves `change` rows out of its list
+and its open count too (`packages/agent/src/agent/tools/canvas/marks.py`), and
+`annotation-list` says what such a row is.
+
 A PATCH with `carryToCurrent: true` (and nothing but `expectedStatus` beside
 it, 400 otherwise) carries an open mark to the document's current Fassung
 (below, „A mark goes on with a new Fassung“): a closed or proposed mark is 422
-`not-open`, a mark the agent works on another document's behalf 422 `delegated`,
-and a colleague's move first, or a second carry, 409. It answers the mark as it
+`not-open`, a measurement 422 `measurement`, a `change` row 422 `change` (it
+belongs to the change list, so neither the carry nor the Vergleichen recheck
+takes one), a mark the agent works on another document's behalf 422 `delegated`,
+and a colleague's move first, or a second carry, 409. A PATCH of `kind` on a
+`change` row is 422 `change` as well. It answers the mark as it
 now stands, which for a mark of a replaced document is the linked mark on the
 replacing one (its `documentId` says which). Every view carries `carriedFrom`
 and `carriedTo`: the other end of a carry, `{annotationId, documentId, number,
 documentName}`, or null, named only to a reader who may open that document
 (`linkedDocuments`, through `getAccessibleDocument`).
 
+A PATCH with `undoCarry: true` (alone, like `carryToCurrent`) takes back the
+move a new Fassung made on arrival (below, „On arrival“): in place the mark
+returns to its Fassung and place; across, the linked mark is set `dismissed`,
+closed by the person who pressed it, and the original opened again. Undo never
+deletes: the dismissed copy keeps its thread, its photos and its link back
+(`carry_undone`, so it no longer counts as the original's one carry, which may
+be carried again). A mark no arrival moved is 422 `not-carried`, and a
+colleague's move first 409. Every view carries `carryPlace` (`placed`,
+`unchecked`, `sheet_gone`, or null) and `canUndoCarry`, true on every open mark
+an arrival moved.
+
 The list answers `pilotiWakes`, whether the organization lets events wake
-the agent. A reply answers `{annotation, replyId, wake}` and a PATCH that
+the agent, and `canMention`, whether people can be mentioned here. A reply answers `{annotation, replyId, wake}` and a PATCH that
 delegates `{annotation, wake}`, where `wake` is `none` (no rule met), `off`
 (the switch is off), `queued` (the server wakes the agent) or `suppressed` (a cap
 held it).
 
 The UI and the agent are equal clients of one service (ADR-0055).
 
+**An answer as an Anmerkung** („Als Anmerkung“, `bff/annotations/answer-annotation.ts`).
+`answer-annotation-draft` reads one answer for a reader of its conversation and
+a reader of the document, and answers what would be set: the answer's point
+(its first paragraph of prose, at most 600 characters, ending at a sentence),
+then its sources, and the first place the answer names on that document (its
+letter A, from the answer's look card), or else the place its question framed
+there, or none. Places are read by `apps/workspace/shared/cards/answer-places.ts`, the parser
+the plan draws from too: never one on an image the answer looked at, and only
+one read on the current Fassung. Every place and every count the agent lands
+carries the Fassung its look read (`revision_id`); only an older card without
+one falls back to the Fassung current when the answer was given, current from
+when it was published, not from when its draft was uploaded (`currentFrom` of
+`/revisions`). A place question's answer often names no
+place, since the selected place needs no mark; the agent then keeps the frame
+on the look card as an `answer` place without a letter (`place_answer_places`).
+The sources name only the document itself, building law and the web: an
+Anmerkung is read by everyone in the office who may open the document, and another of the
+office's documents the answer cited may be one some of them cannot open. A
+cited source is the document itself by its stored id (`stored_document_id`),
+which an answer the agent persisted keeps too (`encodeBackendSources`,
+`bff/conversations/agent-answer-metadata.ts`); an answer stored before has it
+only as its `doc:id:<uuid>` document id, which the reader takes it from
+(`citationFromWire`). The text holds at most 2,000 characters: the line takes
+each whole label, in order, that still fits after the point, passing over one
+too long for the room left, and never cuts one. The point keeps a citation mark („[2]“) only while its source is named in
+that line; the mark of a source left out, or of one that did not fit, is
+dropped with it (`answerBody`). Two passages cited on the same page of one
+document are one label that keeps both marks (`locusNumbers`), and the
+document's numbers (`citationNumbers`) hold both. The
+draft also says `canSet` (the person may write the document) and `alreadySet`
+(the Anmerkung the answer already is there). `answer-annotation-create` sets it
+through `createAnnotation`, as the person, with the text and place the person
+edited or the draft's, kind `defect` unless the person picks another, and
+keeps the answer on the row (`answer_message_id`, migration 0321). It refuses,
+with the reason in `details.reason`: `no_place` and `no_text` (422) when
+neither the request nor the answer has one, `version_changed` (409) when the
+answer's places were all read on another Fassung and the request sends no
+place of its own (a place sent for the current Fassung is set), when the
+`versionId` sent is no longer current, or when another Fassung became current
+between the read and the insert (`insertDocumentAnnotations` reads it
+under the document's lock and `requireStillCurrent` refuses, so nothing
+carries the new Anmerkung afterwards), and `already_set` (409, with
+`annotationId` and `number`) for a second set of one answer on one document,
+which a unique index refuses whatever raced it.
+
 **What PostHog counts.** Because every client passes the service, the product
 events about marks are sent there and nowhere else: `annotation_created`
-(who set it, person or the agent, its kind, open or proposed), `annotation_closed`
-(resolved or dismissed, by whom, whose mark, from which status) and
-`annotation_carried` (in place or across). Kinds and statuses only, never a
+(who set it, person or the agent, its kind, open or proposed, and `from: answer`
+for an answer set as one), `annotation_closed` (resolved or dismissed, by whom,
+whose mark, from which status) and `annotation_carried` (in place, across, or on
+arrival with its place and the comparison's verdict) and `annotation_carry_undone`.
+Kinds and statuses only, never a
 word of a mark or a name ([`posthog-events.md`](../observability/posthog-events.md)).
 
 **Who may do what.** Every right is a permission on the document, asked through
@@ -250,7 +339,7 @@ Why there is no table of its own and no copy of anything:
 
 - **The evidence is the `basis`** every mark has (up to 300 characters, lines
   apart by a line break): the measured value with its tolerance, the printed
-  figure, the room-schedule row, the clause. A measured reading stays on a
+  figure, the row of a door list, the clause. A measured reading stays on a
   measurement mark (`reading`), which is never a finding.
 - **The group is a value**, `finding_group_id`, with no attributes of its own
   and so no table. "Also in" is read, never stored: `listFindingSiblings`
@@ -262,17 +351,19 @@ Why there is no table of its own and no copy of anything:
 - **Which check found it** is not a column here: the comparison slice keeps
   that relation itself.
 
-Every client sets and changes a finding through the same operations:
-`annotation-create` and `annotation-update` take `finding` and `findingGroupId`
+The app sets and changes a finding through the same routes as any annotation:
+POST and PATCH take `finding` and `findingGroupId`
 (to join the group of a mark on another document; `finding: null` makes it an
 ordinary annotation again, 422 `finding-not-here` for a state its place cannot
 carry), `annotation-list` and `annotation-get` answer `finding`,
-`findingGroupId` and `alsoIn`. The agent's `canvas__mark` takes `finding` and a
-short `link` label: the BFF turns the label into the group
+`findingGroupId` and `alsoIn`. The agent's `annotation-create` and `annotation-batch-create` take `finding` and a
+short `link` label (the agent's only): the BFF turns the label into the group
 (`findingLinkGroupId`, `mark-values.ts`: uuid5 of the organization, the
 conversation and the label), so one label in one conversation links its marks
 across the documents of separate calls. The agent's findings are proposals like
-every mark it finds (accept, dismiss). The states, the wire fields and the
+every mark it finds (accept, dismiss). What an agent may change on a mark is
+`agentUpdateAnnotationRequestSchema` (status, assignee, date, kind, wording),
+always with a `note`; a finding's state, its group and a carry stay the person's. The states, the wire fields and the
 review's filter predicate live in `finding.ts`.
 
 **How it reads without colour.** Each state has its own stroke on the page and
@@ -287,6 +378,52 @@ has any) defaults to all but met, on the list and on the page alike
 (`showsUnderFindingFilter`), and says how many it hides. The protocol (one
 document's and the project's open points') names the state in each heading,
 the `basis` as evidence and the other marks as "also in".
+
+### Set aside, not raised again
+
+An architect re-checks every index, so an intended deviation that came back
+each time would teach them to stop reading the checks. A finding set aside with
+a reason is not raised again by a later mark.
+
+**The operations.** `POST /api/documents/[id]/annotations/[annotationId]/set-aside`
+`{reason, note?}` (`annotation-set-aside`) and `DELETE` on the same path
+(`annotation-set-aside-undo`), in `apps/workspace/bff/annotations/set-aside.ts`.
+A proposal or an open finding not delegated to the agent can be set aside
+(`not-a-finding` 422, `not-live` 409); the undo takes a proposal nobody took
+over back to `proposed`, anything else to `open` (`not-set-aside` 409). Both are
+compare-and-swap on the status read. A PATCH still dismisses only a proposal
+(`dismissesByUpdate` in `lifecycles.ts`). The in-product agent's call is a
+proposal the person accepts (ADR-0105), an outside agent runs it as the person;
+`set-aside/route.spec.ts` proves the same refusal and the same result for both.
+No control in the review sets a finding aside yet: its one control was on the
+plan check's page, which went with plan checks (the `setFindingAside` gap in
+`bff/surface-parity/parity.config.ts`).
+
+**The match key** (`apps/workspace/bff/annotations/set-aside-match.ts`, tested
+in `set-aside-match.spec.ts`). A finding about to be raised is the same as a
+set-aside one when all three hold:
+
+| Part | Same when |
+|---|---|
+| kind | the same finding state (`deviation`, `undecidable`, `met`, `not_read`) |
+| subject | `subjectKey` equal: case, separators and leading zeros of a number do not count (`Raum 1.04` = `raum 1-4`, never `1.40`); neither names one counts as equal |
+| place | the same page, and two regions overlap by half the smaller, or the centres lie within 2 % of the page, or a point lies in the region grown by 2 % |
+
+A set-aside finding on an earlier revision (the document's `supersedes` and
+history from the revision links, each read again through
+`getAccessibleDocument`) is first placed on the newer sheet by the alignment
+the recheck uses (`placeOnNewer` in `carry-place.ts`, the backend's
+`revision-recheck`). One the alignment cannot place is not matched: it is
+raised rather than lost silently.
+
+**Where it applies.** `holdBackSetAside` runs before every finding is
+inserted: `annotation-batch-create` (a count's "Mark as findings"), the agent's
+and `annotation-create`, the agent's included (a recheck of the next index), which refuses a single held-back finding with 409
+`set-aside-earlier` and the set-aside one in `details.notRaised`. The batch answers `notRaised`: number, page, text, reason, note, who and
+when; the agent's tool result says it in one line. After marking, the count
+says the same in one quiet line, "2 findings dismissed earlier were not raised
+again", and "Show" lists them with their reasons
+(`ui/features/documents/components/review/measure/not-raised-earlier.tsx`).
 
 ## The Prüfansicht
 
@@ -335,19 +472,18 @@ over the select tool, and nothing has to be chosen first:
   title, the revision menu, the changes chip, then Invite (behind its flag), the
   panel toggle and ⋯ (`document-review/sheet-more-menu.tsx`): „{productName}
   prüfen lassen“ until it was asked, Zählen, Räume (their labels on the sheet),
-  Vergleichen mit (an older Fassung in the sliding compare, another drawing
-  through the plan check, a room list), the export and the link. The pill at the
+  Vergleichen mit (an older Fassung in the sliding compare), the export and
+  the link. The pill at the
   foot reads Annotate · Measure | Ask {productName} | the pages | the scale ·
   the zoom | the key (`controls="compact"` on the viewer: no thumbnail rail, no
   search, no rotate; `ScaleControl chip` in the warning colour while the scale
-  is only estimated). Differences of a room-list compare are numbered alike in
-  the list and on the sheet (`differenceNumbers`). On a phone-wide stage the
+  is only estimated). On a phone-wide stage the
   tools get a row of their own and the zoom steps drop out (pinch zooms). No
   strip, hint or dock says what a click does: the sheet answers the click.
 
 Every one of these is an operation the agent runs too; the screen adds none of
-its own. `/dev/sheet-review` shows it on the annotations sheet with doors, a
-room list and `?scan=1` for a scan.
+its own. `/dev/sheet-review` shows it on the annotations sheet with doors,
+rooms and `?scan=1` for a scan.
 
 Keys:
 
@@ -360,14 +496,38 @@ Keys:
 | / | cursor chat |
 | Esc | backs out one layer at a time (the dialog's own Escape: an open menu or sheet takes its own first) |
 
-**A right-click is the menu of what is under it** (`review-page-layer/sheet-menu.tsx`, v13).
-On the paper: annotate here (C), measure from here (M), ask the agent here (A),
-then what the sheet has read at that spot: the room with its area and „Add to
-measurements“ once its rooms are found, „Count all alike“ on a symbol (the
-same count a click starts, `spotAt` in `use-sheet-screen.tsx`), and „Copy link
-to this spot“: `?review=1&spot=<page>:<x>:<y>` opens the review scrolled
-there. On a pin: open (↵), the next step with E's name, assignee, due date,
-who outside the office sees it, delegate to the agent, delete (Del). Pins that
+**A right-click is the menu of what is under it and of the tool in hand.**
+One pure rule picks its lines, `entriesAt(state, target, facts)` in
+`features/documents/lib/file-view-menu.ts`, from the file view's state (the
+tool and its wait, the open layers), what was pressed (the paper, a pin, a
+frame, the desk around the pages, a selected passage) and what the host
+offers; `review-page-layer/sheet-menu.tsx` and `sheet-menu-lines.tsx` draw it,
+under a heading that names the place („Seite 1 · Zimmer 1“, „Anmerkung 4“,
+„Messen“). With nothing in hand, on the paper: annotate here, measure from
+here, ask („Fragen“), then what the sheet has read at that spot: the room with
+its area and „Add to measurements“ once its rooms are found, „Count all
+alike“ on a symbol (the same count a click starts, `spotAt` in
+`use-sheet-screen.tsx`), and „Copy link to this spot“:
+`?review=1&spot=<page>:<x>:<y>` opens the review scrolled there. On a pin:
+open, the next step with E's name, assignee, due date, who outside the office
+sees it, delegate to the agent, delete. With „Messen“ in hand the menu offers
+measure from here and „Raum messen“ at the spot, „Maßstab prüfen“ and
+„Messen beenden“; with points set „Fertig“, „Fläche schließen“ (greyed until
+three points), take back the last point and discard; with a value standing
+„Als Anmerkung“; with „Anmerkung“ in hand annotate here or cancel; with a
+draft open, discard it. The line Escape would take carries „Esc“ (`back` of
+the machine), so the menu and the key never disagree. The review keeps its
+letters beside the lines it binds (C, M, A, ↵, E, Del: `REVIEW_MENU_KEYS` in
+`document-review.tsx`); the file view binds none of them, so it shows only
+Esc, ↵ and ⌫. In the file view the menu ends with „Datei ›“ (`FileSubmenu`,
+`document-actions/file-submenu.tsx`), the file's own entries one step down, so a mark's
+„Löschen“ never stands beside the file's. They are the same list as the head's
+⋯ (`useFileMenu`, `document-view/use-file-menu.ts`);
+the desk around the pages offers „Einpassen“ and that list
+(`document-view/desk-menu.tsx`), and a selected passage of a text offers its
+heading, „Kopieren“, „Anmerkung“, „Fragen“ and that list
+(`document-view/passage-menu.tsx`). The host the file view hands its pages is
+`useSheetMenuHost` (`document-view/use-sheet-menu-host.ts`). Pins that
 would cover each other on screen (closer than `STACK_PX`) stand as one „3×“
 that lists them (`lib/pin-stacks.ts`); zooming in parts them, and the open pin
 never stacks. A pin's number of three digits widens it.
@@ -443,7 +603,7 @@ of this same document is drawn as a **ghost** in the review, under „Offen“:
 where it stood on its own Fassung, a hollow pin with a dotted ring (a box
 dotted too, `CommentPin`'s `ghost`), under this sheet's own marks, and named
 „Anmerkung 4: Mangel · aus Fassung 2“ for a screen reader (`isGhostMark`,
-`review-page-layer.tsx`). The reader sees where it would land before carrying
+picked with the pins drawn by `drawnPins` in `lib/drawn-pins.ts`). The reader sees where it would land before carrying
 it, rather than carrying it to find out. A mark of a replaced document (Index B
 under another name) is never a ghost here: its sheet is another drawing, and its
 place may mean nothing on this one. Selected, from its ghost or its row, its
@@ -506,49 +666,281 @@ the composer takes the mark's place with its text and whom it mentions
 and the server tells only whom the new text adds (`newlyMentioned`); Escape or
 „Abbrechen“ leaves it unchanged.
 
-**The review's address.** While the review is open the URL says so:
-`review=1`, `mark=<id>` for the selected mark and `tool=point|region` for a
-tool in hand (`features/documents/lib/open-review.ts` reads and writes them;
-the pane keeps them in step). Opening from the pane pushes, so Back closes the
-review; a new mark or tool replaces, so walking the marks is one entry; closing
-goes back, or takes them off when the review came in by a link. A link from
-another page of the app (an Offene Punkte row, a Postfach row) carries `back`,
-that page's own address with its filters (`reviewFilesHref(…, { back })`,
-`withReviewBack`), and closing a review the pane did not push goes there, so the
-reader lands where they left rather than in Dateien. When that page, query
-and all, is the entry one step back in this tab, closing is `router.back()`: a
-replace left the Postfach in history twice, and Back from it
-came back to it after the first. The tab's history answers that, not the return
-trail: `backLandsOn` in `apps/workspace/bff/navigation/history-step.ts` reads the entry before
+**The address of a mark.** A link names a mark as `review=1&mark=<id>`, a
+place as `spot=`, and a tool as `tool=point|region|measure`
+(`features/documents/lib/open-review.ts` reads them). The document view reads
+a link once (`document-view/use-plan-marks.ts`): `mark` selects that mark and
+brings its page to it, `spot` scrolls to the place, `tool=point|region` takes
+that tool in hand and `tool=measure` the tape where measuring is offered. The
+view keeps the address in step with the open card: another mark replaces
+`mark`, and closing the card takes `mark`, `spot` and `tool` off while
+`review=1` and `back` stay. A reload opens at the card that was open, and the
+same link followed again (the bell twice) lands again. The link goes
+when the document closes: the Files reconciler (`use-preview-channel.ts`)
+takes it off with `doc`, or goes to `back` when the link carried one
+(`readDocumentBack`). A link from another page of the app (an Offene Punkte
+row, a Postfach row) carries `back`, that page's own address with its filters
+(`reviewFilesHref(…, { back })`, `withReviewBack`), so the reader lands where
+they left rather than in Dateien. When that page, query and all, is the entry
+one step back in this tab, closing is `router.back()`: a replace left the
+Postfach in history twice, and Back from it came back to it after the first.
+The tab's history answers that, not the return trail: `backLandsOn` in
+`apps/workspace/bff/navigation/history-step.ts` reads the entry before
 `navigation.currentEntry` off the Navigation API, which sees each
 `replaceState`, and compares path and query with `back` (parameters in any
-order, the hash aside). The trail keeps paths only and cuts itself back on a
-revisit, so a Postfach row in the project the reader came from looked like
-Dateien behind, and a review reached by „Übernommen aus …“ looked like the
-Postfach behind when the first review was. Otherwise (a new tab, a shared link,
-a browser without the API) the entry is replaced with `back`. A link from one
-review to another („Übernommen aus …“, „Weiter in …“) replaces its entry
-too, as walking the marks does, so the review it opens has the page the first
-was reached from right behind it and closes there in one step. `back` is
-only ever a path of this app (`appReturnPath`, `apps/workspace/bff/utils/same-origin-path.ts`:
-no scheme, no other origin, no `//`, no backslash or control character, under
-`/app/`); anything else is dropped as if it were absent. A reload stays
-in the review, and the Files reconciler (`use-preview-channel.ts`) drops them
-when a different document opens. A mark's „Link kopieren“ is the mark's own
+order, the hash aside). Otherwise (a new tab, a shared link, a browser without
+the API) the entry is replaced with `back`. `back` is only ever a path of this
+app (`appReturnPath`, `apps/workspace/bff/utils/same-origin-path.ts`: no
+scheme, no other origin, no `//`, no backslash or control character, under
+`/app/`); anything else is dropped as if it were absent. A mark's „Link kopieren“ is the mark's own
 address, not this tab's: the document on its shelf at the review (the pop-out
 link, `reviewFilesHref`), else this page, with `clearReviewParams` first and
 then `doc`, `review` and `mark`, so neither the tool in hand nor `back` (the
-page this reader came from) goes to whoever opens it. The pane writes the address only where the URL
-names its document (Dateien's `doc`, or the chat's peek).
+page this reader came from) goes to whoever opens it.
 
-**Ways in from the file preview.** The header's „Prüfansicht öffnen" (a PDF
-that carries marks opens full screen as the review, not as the enlarged
-viewer, which images keep); „Anmerken" in the viewer's pill and at the phone
-reader's thumb, which opens the review with the point tool armed (`tool=point`,
-`initialTool`); the rail's „Anmerken und prüfen" and „Dazukommen"; and a pin's
-hover card („In der Prüfansicht öffnen", `inline-mark-peek.tsx`, a hovering
-pointer only: a tap on a pin opens the review as before). The pane header shows
-who is in the document with the review's own `Presence`, without following.
+**The marks in the view.** The drawing layer lives in the document view, not
+in a second mode (ADR-0218). The pins are live on the page
+(`document-view/plan-layer.tsx`, `ReviewPageLayer` focused): a click on one
+opens its thread card beside it when the view is wide, and in a sheet that
+rises inside the view's own box when it is narrow (`PlanCardSheet`, never over
+the conversation beside it). The draft is one text field
+(`thread-card/draft-card.tsx`): the first @ names the holder and the line under
+it says so, with no @ the raiser holds it (a guest's draft names no holder and
+shows no line: the office reviewer takes it), the kind is stored as `defect`, and
+„Setzen" sets it; Titel, Art, Frist, „Bei", the visibility and the photo are
+not in it. The rail at the stage's right edge (`document-view/plan-rail.tsx`,
+its words `document-view/plan-tools.tsx`) carries two words, and on touch a
+third, „Fragen“; the pill at the foot keeps the pages and the zoom. While a
+word is in hand its short hint follows a mouse (`HintChip`), stands over the
+page bar on touch (`TouchHint`), and is a whole sentence for a screen reader
+(`ArmedStatus`, all in `document-view/plan-hint.tsx`); each reads the
+machine's `wait`.
+„Anmerkung" takes the pin in hand, and the next click on the page sets it and
+opens the draft card there. „Messen" takes the tape everywhere but a phone,
+for anyone who may read the document, since it keeps nothing, on every file
+with pages: a PDF, a JPG, PNG or WebP, an office file and a DXF drawing. Which
+file has pages is one rule, `surfaceOf` (`apps/workspace/bff/documents/file-surface.ts`),
+which the view, the tape, its snap, rooms and calibrations read. The tape reads
+the pages the view shows: the file's `pdf` form, which is a PDF itself and the
+file service's drawing of an office file or a DXF, and a picture as an upright
+one-page PDF (`as_page` in `packages/agent/src/agent/tools/drawings/sheet_source.py`).
+A file with no `pdf` form answers `no_such_form`, and the tape says the file
+has no pages to read. A page whose own figures do not confirm a scale, which a
+picture, a scan, an office page and a drawn DXF usually are, measures once a
+person sets a scale at a known length; on a DXF the scale bar in its frame is
+one. Every document its reader may write carries Anmerkungen, on
+every shelf, and the tape and a wake reach Meine Ablage as they reach a
+project: the tape's call names its file, so the envelope carries the owner's
+own shelf for it alone (`askTapeEngine`, `apps/workspace/bff/drawing-tape/engine.ts`), and a
+file's thread there draws on that shelf (ADR-0193, amendment of 2026-12-15).
+Rooms are no third word: Details offer „Raum messen" (the tape in its room
+mode, Messen pressed) only where the file's `contentTypes` include `drawing`,
+or, where no reading says what its pages hold, where its tags or a drawing word
+in its name make it one (`namedAsDrawing`: Grundriss, Schnitt, Lageplan, never a
+bare „plan“), until the rooms of the Flächen work take its place. Two clicks make a length:
+the resting pointer draws only a guide from the last point and never counts
+toward the shape; before the second click the live length runs along that
+guide (`live` in `use-sheet-tape.ts`). A measurement is no mark: its
+line and value stand until the next one starts, the value beside the line, and
+„Als Anmerkung" writes it as the words of an ordinary point draft
+(`ReviewDraft.body`). Enter ends the tape's shape and Backspace takes a point
+back (`measureKey` in `use-plan-marks.ts`). A JPG, PNG or WebP drawn as its one
+page carries the same. With „Anmerkung" in hand a press that travels sets a
+region draft instead of a point, which is how a touch screen frames one.
+
+**The frame.** With no tool in hand, a mouse drag on the paper draws a frame
+(`document-view/plan-frame.tsx`: `usePlanFrame` holds the offered frame,
+`PlanFrameLayer` listens on each page), and „Fragen · Anmerkung" stands at its
+edge in paper ink. On every PDF, a drawing too, a drag that starts on a word
+selects the text, and one that starts on bare paper frames; with Alt (⌥) held
+the drag frames wherever it starts. „Anmerkung" sets a
+region draft there. „Fragen" hands the frame to the chat
+(`features/chat/ask-frame.ts`): beside the chat it is held for the next
+question, which the review's focus provider (`reviewFocusOf`, frame before draft
+before selected pin) puts on the wire as `focus_region`. The send (`openAgentTurn`)
+takes it, so the next question carries none, and keeps it as that question's
+asked area (`features/chat/asked-area.ts`) with the Fassung it was drawn on
+(`drawnOn`, the revision on screen when „Fragen" held it). The view state decides
+the area after the answer on the plan (`useAskedAreaShown`, `askedAreaShown`), and
+`PlanFrameLayer` draws it beside the chat: only on that Fassung, compared as an
+answer's letters are (`readsOn`); beside its own answer's letters, or, until those
+are on the plan, while its question is the newest in the conversation; never
+beside a picked answer of another question. A new frame on any document drops it,
+as the next question does; Escape drops it only on its own document (`dropHeld`).
+On the page `askInDocumentConversation`
+(`lib/ask-in-document.ts`) opens the person's document conversation
+(`POST /api/documents/{id}/thread`), holds the frame once it has one, and moves
+the view beside it; a refusal (403, no `project:chat`) is told and holds
+nothing. „Fragen" is offered where the person may chat (`project:chat` among
+the view's permissions), on any page of the view, PDF or picture, beside a chat
+or wherever the document is filed: in a project, or on a shelf, where it starts
+the personal chat about the file (`askAboutFile`) with the frame held, as the
+head's „{productName} fragen“ does; a chat's own attachment asks only in its
+chat. On a Fassung that is not the current one „Fragen" stays
+at the frame and in the bar but asks nothing and says why (`askRefusal` of
+`usePlanFrame`, the bar's refused word), and a „Fragen" in hand goes back to
+select: the agent looks at and renders the
+current Fassung, so its letters would stand apart from a frame drawn on an older
+one. A question sent with no document in the chat's subject names the plan open
+beside the chat (`canvasBeside` of `apps/workspace/shared/canvas-beside.ts`,
+`beside_document_id` on the wire); settling the answer lands a place that names
+no document on that plan (`_beside` in `tools/look/cards.py`), after a named
+document and the focus, before the only plan a page was looked at on, and only
+where this turn looked at it (an earlier turn's look counts when this turn
+looked at nothing); it never narrows what the agent reads. A peek put away drops the frame it held. The composer
+shows a held frame as a chip (`composer-frame-chip.tsx`). On touch the pill
+carries „Fragen", which puts the review's `ask` tool in hand; its frame goes the
+same way (`ReviewPageLayer`'s `onAsk`). Each frame sends
+`document_frame_drawn`, with `started` saying whether it began as a drag or a
+word. Enter on the offer, or on any other button in the view, presses that
+button; Enter elsewhere asks. The offer stays inside its page however narrow,
+above or inside the frame when it cannot go below, and when it closes the focus
+goes back to the plan.
+Escape steps back one thing at a time (`stepBack` of the view state), wherever
+the focus is in the view: Details when they cover the plan (a narrow view) or
+hold the focus (the focus goes back to the Details word), unless a scale is
+being set; then the plan's open layers in their order (`fileViewOf` in
+`features/documents/lib/file-view-machine.ts`): the scale being set, the draft,
+the tape's points, the tool, an offered frame, the open card, the open room;
+then a frame held for the chat, the frame of the question asked, and Details
+standing beside the plan last. A step takes a
+press only for what is drawn: a mark, room or change still selected but not on
+screen (another Fassung, a page not read) takes none, so no press goes by
+without a visible change. Beside the chat the view lends this chain to the
+composer (`registerCanvasBeside`, `canvasStepBack`): Escape in an empty composer
+runs it, past an Anmerkung draft with words in it (`StepFrom` of
+`useFileView`), and is consumed only when a step was taken, the cursor stays in the
+composer, and the document never
+closes this way; with text in the composer, while an answer can be stopped, or
+when a dialog or menu took the key first, Escape stays the composer's. In `FilePreviewDialog` the dialog asks the view first
+(`DocumentViewHandle`), so Escape closes the document only when the view holds
+nothing. Details lists every live mark (`AnnotationsSummary`); a row shows it
+on the page, and closes the Details sheet first when the view is narrow. On a
+narrow view one sheet shows at a time: a draft or an open card closes Details,
+and Details opened over a card hide it, kept with what is being written, until
+they close or its pin is pressed again (`covered` in `plan-layer.tsx`).
+The card's sheet (`useSheetFocus`) takes the focus into the card when a key
+pressed inside the view opened it, and on closing gives it back to
+the pin, or to the page's well when the pin is gone. A
+pin's hover card (`inline-mark-peek.tsx`, a hovering pointer only) shows the
+mark's words; the click on the pin opens its card. The header shows who is in
+the document with the review's own `Presence`, without following; below 384 px
+of view the faces fold to the first and +n (`compact`), Details and the ask
+button become their icons (the ask button goes below 320 px), the
+closed-project chip keeps its icon with the full text as its label and title,
+and the name truncates before any control leaves the view. On a coarse pointer
+⋯, the expand and × stay 44 px.
+⋯ carries „In neuem Tab öffnen" and „Link kopieren" to the document on its
+page (`documentPageHref`) wherever the view stands, beside a conversation too,
+and „Anmerkungen exportieren" (the Protokoll) once it has Anmerkungen. The round
+starts from ⋯: „Planlauf starten" (or „Einladen" while one runs) opens the
+round's own dialog with its guest links (`document-view/view-round.tsx`, the
+`useRoundControls` the guest page uses), on the current Fassung and only where
+the annotations read says `canInvite` (the `review-invites` flag). Inside a
+running round, ⋯ also starts a meeting and writes its minutes, and a running
+meeting's bar, record, header and J/K keys come from the review's own
+`useMeetingInReview`, where the read says `canMeet` (the `review-meetings`
+flag). The full
+review screen (`DocumentReviewMode`) is the guest's page alone
+(`review/guests/guest-review-page.tsx`).
+
+**The answer on the plan** (`document-view/plan-answer.tsx`). `usePlanAnswer`
+reads the shown conversation's look cards for this document through
+`apps/workspace/shared/cards/answer-places.ts`, the parser the BFF's draft reads too: lettered
+`answer` places on the page (never an image the answer looked at) and
+`counts[].rings`, only those read on the Fassung on screen (`planRevisionOf`:
+an item's or a count's `revision_id`, else the Fassung current when the answer
+was given, from its `currentFrom`). The card holds at most four counts a
+document and a bounded number of rings a count, and the tool's reply says only
+what lands (`note_count` in `tools/look/counts.py`): nothing of rings for a
+fifth count, and only that some are ringed when a list was cut (more than 200
+found, or 200 to check).
+The answer reads the list of Fassungen itself (`usePlanRevision`, with read
+access alone), whatever the review measures: an office without the
+drawing-measure entitlement, or a plan that is a page picture, letters its
+plans by looking, and a colleague may have uploaded a newer Fassung since. The
+Fassung on screen is the one the review opened, else the current one. Until the
+list has answered, or when it failed, the plan draws nothing and moves nowhere.
+It shows the newest answer or the one a letter was picked in; a new turn lets
+go of the pick (`forgetAnswerPick` in `beginTurn`). `AnswerPlacesLayer` draws
+letters and rings in paper ink, a ring dashed when `unsure`. The plan moves to
+an answer once per document and answer (`${documentId}:${messageId}`), zoomed
+to fit its places on their first page (a focus with a `box`, framed by the PDF
+view's bounded `regionZoom`, which zooms out for a box larger than the view; a
+later focus without a box cancels the framing still settling), and never when the view was opened at a place of
+its own (a viewer target, a linked locus or a selected mark). The letters point
+both ways through `features/chat/answer-on-plan.ts`: a letter in the text
+(`PlaceLetterChip`, given `AnswerData.places` by `use-answer-place-links.ts`)
+opens its own document beside the chat when it is not shown
+(`documents/open-answer-place.ts`; a toast when it cannot, and the answer the
+plan showed comes back unless a later letter was pressed; a slower open gives
+way to a later letter's) and brings its place into view, at once under reduced
+motion. The press decides with the plan's own rule whether the view draws the
+letter (`readsOn`): its `revision_id` against the Fassung the view reports
+through `showAnswersOn`, and a letter without one by its answer's time against
+that Fassung's window. A press while the view beside the chat has not reported
+its Fassung yet (its revision list still loading) waits on the `useAnswerOnPlan`
+store for the report, at most two seconds, and then decides the same way; when
+none comes, a letter with a `revision_id` opens in the dialog, since the view
+draws no answer before it reports, and one without stays pointed at for a late
+report to draw. A view closed during the wait makes it end without acting: the plan gets back the
+answer it showed, and no dialog opens over what the person turned to. Only the newest press acts: a later one ends an earlier wait or
+open, even when it gives back the answer the plan showed. For a closed document the press reads no revision list: the peek's
+`/status` read answers `currentRevisionId`, and `beforeOpen` keeps the view
+closed when the letter's `revision_id` is another (a letter without one opens
+the view). A letter with a `revision_id` the view would not draw opens that
+Fassung in the page-place dialog at its page and region instead (`PagePlaceDialog`,
+held by the answer), the way a place on an earlier Fassung keeps the dialog, and
+the plan keeps the answer it showed; the dialog says itself when that Fassung
+cannot be read, and gives focus back to the letter when it closes: the chip the
+click hands over, never `document.activeElement`, which Safari leaves on the
+body or the composer since it focuses no button on a click or tap. A letter
+without one that the view would not draw names no Fassung to open, so it never
+opens the dialog on the current file: the plan keeps its answer and a toast says
+the answer does not say which Fassung it read the place on. `openAnswerPlace`
+answers why it showed nothing (`PlaceNotShown`: `revisionUnknown`, or
+`notOpened` when the document did not open), and the chat words each. Once the answer is settled, a letter no card item places is plain
+text, with no mark that it is drawn; a letter placed where the answer cannot
+open a document (a read-only conversation) is a mark without a press. A letter pressed for one
+document keeps another from fitting its answer only on its own document. A
+letter on the plan lights the one in the text. „Als Anmerkung“ in
+the answer's actions stands wherever the answer letters a place on a document,
+and reads `answer-annotation-draft` fresh on every press, waiting out a 404
+while the agent host is still storing the answer (`readFreshAnswerDraft`): no
+draft is kept, so a refused one is never set again. A reader without `canSet`
+is told why. An answer `alreadySet`, or set in this session, names its
+Anmerkung, and the press opens the document with it selected
+(`openAnswerAnnotation`, `useBroughtAnswerMark`), back on the current Fassung
+first, letting go of any draft still held for the document. The Anmerkung is sought among every mark of that Fassung: one a meeting
+with guests hides (an answer's Anmerkung is for the office only) is said to be
+hidden and kept; only one since deleted is forgotten, and the word offers the
+answer again. A press still reading when its card goes, or the shown
+conversation changes, holds, opens and selects nothing, and leaves nothing
+behind for the next time the document opens. Otherwise the press holds the
+draft (`documents/answer-draft.ts`) and opens the document; the view
+(`answer-draft-hold.ts`) goes back to the current Fassung when an older one is
+on screen, then opens the DraftCard at the draft's place
+with its text, or, with no place, arms the point tool and gives the held text to
+the draft the next click places. A draft the person is writing there, one
+with text in it (the DraftCard reports what is typed, `draft-written.ts`), is
+kept against both presses, and a toast asks to place or discard it first; an
+untouched empty one is replaced, and closed when the press arms the point
+tool, so nothing typed in it later is lost to the click. With the point tool already in hand, a
+press for an answer with no place waits for the next click again; a draft that
+brings its own text meanwhile (a change annotated from the change list) is
+placed as it is, the answer is let go and the tool goes back to select. An answer's own draft counts once its text
+differs from the answer's, unless the press is for that same answer, which
+opens it afresh. A held draft or a selection waiting for its plan is let go
+when that plan's review cannot be read or the view closes (`useLetGoWithTheView`,
+a microtask late, so React's second mount in Strict Mode keeps it). The draft remembers its answer, so Setzen sends
+it to `answer-annotation-create` with the edited text, place and Fassung
+(`createDraftedAnnotation`), and the card says each refusal in its own words
+(`review.answerDraft.*`, `thread-card/answer-draft-rules.ts`). A draft refused
+as `version_changed` is closed with a toast to press „Als Anmerkung“ again,
+never moved to the new Fassung: its place was read on the old one. An Anmerkung from
+an answer stays with the office, and guests who may open the document do not
+see it: its draft offers no guest to mention and asks to share with no one, and the client refuses a `sharedWith`
+rather than drop it.
 
 ### A reply its author takes back or rewords
 
@@ -696,18 +1088,22 @@ longer fits is resolved and set again instead.
   at the last one they can) the mark cannot
   move. B's number is what a Protokoll and a Jour fixe named; its thread is
   anchored on B in every inbox row (`resourceId` and the group key both name B),
-  wake and change record that points at it; and C has numbers of its own.
+  wake and change record that points at it; and C has marks of its own.
   Moving the row (a new `document_id`) would cut all of that, or need every one
   of those rows rewritten. So C receives a **linked mark** instead: set on C's
   current Fassung with B's place, text, kind, Grundlage, author, Zuständige (while
-  they may still answer on C) and date, numbered on C, `carried_from_id`
-  pointing back; and B's mark is closed (`resolved`, by the carrier) in the same
+  they may still answer on C) and date, under B's number unless C already gave
+  it (then the next above both), `carried_from_id` pointing back. C's floor
+  is B's highest number from the moment the link is made (`keepNumbersAboveReplaced`,
+  from `markSuperseded` in `revision-service.ts`, for a link by hand and one
+  chosen at upload), and the carry raises it again before it picks the number,
+  so C's own numbers stay above B's; and B's mark is closed (`resolved`, by the carrier) in the same
   transaction (`carryAnnotationToDocument`), compared and swapped on `open` and
   on `delegated_by` being null, so a delegation that lands between the
   service's read and the close makes the carry a conflict (409), like a
   colleague's close. B's thread stays readable where
   every link expects it; C's card says „Übernommen aus „B“, Anmerkung 4“ and
-  B's „Weiter in „C“ als Anmerkung 7“, each a link to the other review where
+  B's „Weiter in „C“ als Anmerkung 4“, each a link to the other review where
   the page addresses documents by `?doc=` (Dateien, the Bürobibliothek; over the
   chat the name stands without a link, `features/documents/lib/revision-links.ts`).
   Closing B's mark settles what it asked of people; its Zuständige is asked
@@ -760,25 +1156,54 @@ Not the wake path: nothing happened on a mark that a rule could name, and a wake
 per mark would be N turns, each spending the per-mark and per-person caps, for
 one question.
 
-The agent answers in each mark's thread with `canvas__reply`, „In Fassung 3
-behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
-name from the turn's inventory). It changes no status: the question says so,
-and the `canvas` tools' descriptions hold it on every path, `agent-direct-edits` on or
-off (`update`: a request to check what is fixed asks for no change; `reply`: the
-verdict's form, and no status change; `packages/agent/tests/tools/canvas/test_parity.py`).
+The agent answers in each mark's thread with `annotation-reply-create` through `call_operation`,
+„In Fassung 3 behoben: …“ or „Weiterhin offen: …“, naming B for B's marks (`document`, a file
+name from the turn's inventory, in `id`). It changes no status: the question says so,
+and `annotation_list`' description, read before any act on a mark, holds it on every path,
+`agent-direct-edits` on or off (a reply's form, the status unchanged; an update only for the change
+the person asked for; `packages/agent/src/agent/tools/canvas/register.py`).
 Closing stays the person's: „Erledigt“ in the mark's thread, or for B's marks
 „Erledigen“ on the row in C's review (`resolveCarried`, a PATCH to B's mark
 with the status the row showed). B's threads are in B's room, which C's review
 does not hear, so the group is read again when the check's turn ends, and each
 row shows the agent's newest answer when it is the agent's. Only on request: an upload
 never starts it. Observable as any canvas ask: the turn's trace, with one
-`canvas__reply` observation (and its `canvas.reply` step) per mark; the question
+`call_operation` observation of `annotation-reply-create` (and its `canvas.reply` step) per mark; the question
 is the trace's input. No model call is added.
 
 A carry is a person's edit of a mark, content activity like every other, so it
 is not in the admin audit trail
 ([`workos-provisioning.md`](../deployment/workos-provisioning.md#5-audit-logs-native-workos-product));
 the room hears it, and a carried mark names its source on the mark itself.
+
+### On arrival
+
+The comparison carries by itself (ADR-0218). When `compareRevisions`
+(`apps/workspace/bff/drawing-reviews/changes-job.ts`) has laid every page of a newer
+Fassung on the older one, `carryOnArrival` (`carry-on-arrival.ts`) moves every
+open Anmerkung of the older one on, as a carry by the person the job runs for,
+in place or across exactly as above. It leaves a closed mark, a change item, a
+measurement, a mark on a model view, one the agent works, and one a person took
+back from this Fassung before (`carry_declined_to`). The target is the end of
+the chain (`replacingDocumentOf`) and its published Fassung; a person who may
+not write it carries nothing.
+
+- **Where the pin lands** (`arrivalPlace`, kept as `carry_place`): where the
+  comparison placed it (`revision_comparisons.answers`, `placed`) when its page
+  aligned; otherwise it keeps its share of the paired page, `unchecked`, which
+  the row says as „Ort nicht nachgeprüft“; a page no newer page pairs with is
+  `sheet_gone`, listed and not drawn. Only the pair the job compared places a
+  pin: a mark of an earlier Fassung, or a carry that crosses a link made since,
+  lands `unchecked`. A run for the points a person picked carries nothing; an
+  unreadable or non-PDF pair carries everything `unchecked`.
+- **„Rückgängig“** (`undoCarry`, `carry-undo.ts`): a carry can always be
+  undone, and undo never deletes. In place the mark returns to `carry_before`,
+  its Fassung and place before the move; across the linked mark is dismissed in
+  the name of the person who pressed it, with its thread and photos, and the
+  original opens again. Either way `carry_declined_to` names the Fassung it
+  left, so the next comparison does not take it again.
+- The comparison's verdict is counted, never shown: „sieht erledigt aus“ waits
+  for its bar, and erledigt stays a person's press.
 
 ### Mentioning a colleague
 
@@ -800,7 +1225,16 @@ name that contains it, then a person found only by their e-mail address; the
 server's order stands among equals. Every new letter puts the selection back
 on the best match, so Enter after „@Le“ mentions Lena, not Anna whose address
 reads `…@lehner-architekten.at`. The chat's composer ranks alike: it is the
-same picker.
+same picker. People are offered only where the list answers `canMention`
+(`isCollaborationEnabled`, the gate of the candidates route and of
+`standingMentions`): without it the composer asks for no directory, the draft's
+placeholder drops „@ für Personen“, and only the agent stays where a reply may
+ask it. A new mark in an open Prüfrunde still names its holder through „@“: the
+picker offers the round's office people and nobody else (`reviewMentions` with
+no directory). The person chosen is told as holder, as before this gate
+(`annotation.assigned_to_you`, operational, not behind `collaboration`); only the
+mention tells no one. „@“ offers nobody only in an office with neither
+`collaboration` nor an open round. A list without the field, from an older server, means yes.
 
 **In a review (v2)** the picker groups by who takes part
 (`ui/features/documents/lib/review-mentions.ts`): „Office“ lists the office,
@@ -830,7 +1264,7 @@ names. A list of people that failed to load says so in the picker, never as
 text is dropped as the text changes, and when two picks share a name the
 newest wins (`reconcileMentions`), so a namesake taken back is never told. A
 reply that
-mentions the agent addresses it, as `addressesPiloti` does; an edit of a reply
+mentions the agent addresses it, as `addressesAgent` does; an edit of a reply
 keeps an @agent only where it stood, and wakes nobody (above). Mentions spend the
 chat's one budget (`enforceMentionBounds`, `MENTION_LIMIT`), @agent counted
 like a person as in the chat, before anything is written. A write that closes
@@ -848,8 +1282,8 @@ a stored mention becomes a chip.
 (`document-review-controls.tsx`, under „Freigabe und Fassungen“) names the
 live marks the pane's review holds, before the signature, the agent's untaken
 proposals apart from the open ones as the chip tells them: „2 offene
-Anmerkungen und 12 Vorschläge von {productName} – trotzdem freigeben?“, with „In der Prüfansicht öffnen“ beside it
-as a link in the sentence (`openMarks`, handed down from `file-preview-pane.tsx`
+Anmerkungen und 12 Vorschläge von {productName} – trotzdem freigeben?“, with „Auf der Seite zeigen“ beside it
+as a link in the sentence (`openMarks`, handed down from `document-view/use-document-view-state.tsx`
 through `DocumentRevisions`; drawn as `Button variant="inline"`, underlined at
 rest, because `link` is ink like the sentence around it and underlines only on
 hover). It informs and never blocks: approving with open points
@@ -919,17 +1353,30 @@ left the room it sends nothing more under its peer, so a late send from a timer
 
 The agent reaches marks in two ways.
 
-**By tool.** The `canvas` function group (`packages/agent/src/agent/tools/canvas/`) calls
-`/api/internal/document-annotations`: `canvas__marks` (`list`), `canvas__mark`
-(`propose`, or `create` with `open=true`), `canvas__update` (`update`),
-`canvas__delete` (`delete`), `canvas__reply` (`reply`), `canvas__room`
-(`room`), and the gestures `canvas__point` and `canvas__highlight`.
+**By tool.** The agent writes marks through the person's own operations: `annotation-create`
+pinned as the tool `annotation_create` (ADR-0221), and `annotation-update`,
+`annotation-delete`, `annotation-reply-create` and `annotation-batch-create` through
+`call_operation`, each writing directly (`agentWrites: 'direct'`) and held for a steer like a
+write tool (`steering.hold_for_steer`). The routes read the agent from `actingReaderIsAgent()` and
+run `bff/annotations/agent-acts.ts`. Their presenter (`tools/canvas/writes.py`,
+`tools/canvas/written.py`) resolves the document and a mark's number through
+`annotation-list` and `document-get` on the door (`list_marks` in
+`tools/canvas/calls.py`, which shapes each mark for the model) and words what
+landed; `annotation_list` reads the same way. The `canvas` function group
+(`packages/agent/src/agent/tools/canvas/`) keeps only the agent's presence on
+`/api/internal/document-annotations`, a runtime route: `presence`, which
+reads the room (`room`) without a place and makes the gestures with one: a
+pointer (`point`) at `page`, `x`, `y`, a labelled frame (`highlight`) with `w`
+and `h` as well; and `look` and `leave`. In a shared conversation
+`annotation-list` is one of the door's audience reads (`AUDIENCE_READS` in
+`bff/agent-api/read-gate.ts`): a document's Anmerkungen are what every reader of
+it sees.
 `look` (`packages/agent/src/agent/tools/look/`, ADR-0128), a tool of its own bound in every
 context, renders the page or a box on it and makes the box glow here. The turn sends `leave` when it ends, so the agent's cursor goes with it.
 
-- A tool may name a document (`document`: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the conversation's *subject*. The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
-- With no document named and no subject, the tool gets a typed 422 and asks which document is meant.
-- A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder or another project may write none of them (`tools/canvas/policy.py`).
+- A tool may name a document (`document`, or `id` on a pinned operation: a file name from the turn's inventory, its folder path `Ordner/Name` (`/Name` at the top level), or an id); the name is resolved against the inventory, whose row carries the document's id, and only a row without one has its id read from `GET /api/internal/document-file` with the envelope echoed. A name two documents share is a question naming each folder and id, and a name the BFF finds twice (`409`, `ambiguous_name`) is the same question, never the newest of them. Without one it acts on the document open on the canvas (`focus_document_id`), then on the focus the turn decision signs, which is the conversation's *subject* when the turn names none (`decideTurn`). The server checks a named document against the asker's access and the turn's signed scope (`apps/workspace/bff/annotations/agent.ts`).
+- With no document named and no subject, the tool asks which document is meant (the presence route answers a typed 422; the marks are not read at all).
+- A reply, a proposal, a highlight and a labelled pointer are seen by everyone who opens the document, so a conversation that drew on a restricted folder, another project or the personal shelf may write none of them (`tools/canvas/policy.py` for the gestures, `bff/agent-api/write-gate.ts` for the marks).
 - A held upload reaches no model.
 - A subject in a restricted folder is admitted against the conversation first.
 
@@ -938,31 +1385,31 @@ context, renders the page or a box on it and makes the box glow here. The turn s
 The product decision: there is no difference between what the agent does and what
 a person does, with light reporting. When the person ASKS, the agent may do on a
 document's Anmerkungen everything that person may do, under that person's own
-rights, because every op runs as the asker's pinned session through the same
-service functions the person's own routes use (`apps/workspace/bff/annotations/agent.ts`):
+rights, because every write runs as the asker's acting session through the person's own
+route (`apps/workspace/bff/annotations/agent-acts.ts`), with the person's guards: an assignee
+must be someone who may answer, a share reaches only who may see it, and a mention is told:
 
 | Asked for | Op | Runs | Recorded as |
 |---|---|---|---|
-| Set a mark | `create` | `setAnnotationsForAsker`: born `open`, `author_kind = piloti` | `created_by` and `accepted_by`/`accepted_at` = the asker |
-| Resolve, reopen, dismiss a proposal, take one over, assign, set or clear a date, reword, change the kind | `update` | `updateAnnotationForAsker`, which runs `updateAnnotation` with `actor = AGENT`, then posts `note` as the agent's reply | `closed_by` / `accepted_by` = the asker |
-| Delete a mark | `delete` | `deleteAnnotation`, which allows only a mark the asker set themselves, while nobody else wrote in its thread and it was not carried | nothing left |
+| Set a mark | `annotation-create` with `proposed: false` | `createAgentAnnotation`: born `open`, `author_kind = agent` | `created_by` and `accepted_by`/`accepted_at` = the asker |
+| Resolve, reopen, dismiss a proposal, take one over, assign, set or clear a date, reword, change the kind | `annotation-update` | `updateAnnotationForAsker`, which runs `updateAnnotation` with `actor = AGENT`, then posts `note` as the agent's reply | `closed_by` / `accepted_by` = the asker |
+| Delete a mark | `annotation-delete` | `deleteAnnotation`, which allows only a mark the asker set themselves, while nobody else wrote in its thread and it was not carried | nothing left |
 
 Findings the agent makes on its own initiative, including a whole-document review
-the person did not itemise, stay proposals (`propose`). So do the marks of a
-notice of a new Fassung (ADR-0130), which a job proposes through this same
-function, as the person who made the Fassung, recorded against a message in
-their thread about the document (`apps/workspace/bff/revision-notice/job.ts`). The tool descriptions
-say when to use which: `open=true` only when the person asked for exactly that
-mark; `update` only when they asked for that change to that mark; `delete`
+the person did not itemise, stay proposals (`annotation-create` without `proposed`). No job proposes marks
+unasked any more: the notice of a new Fassung and the check of a new upload
+(ADR-0130) were deleted (ADR-0218), and the marks they proposed stay. The tool descriptions
+say when to use which: `proposed: false` only when the person asked for exactly that
+mark; an update only when they asked for that change to that mark; a deletion
 only on explicit request.
 
 **Only where the office switched it on.** Acting is the organization's choice:
 the WorkOS flag `agent-direct-edits`, an entitlement off by default, so a pilot office
-starts with the agent proposing only. With it off, `runAgentAnnotationRequest`
-refuses `create`, `update` and `delete` before reading or writing anything, a
+starts with the agent proposing only. With it off, `agent-acts.ts`
+refuses an open mark, an update and a deletion before reading or writing anything, a
 403 with code `AGENT_DIRECT_EDITS_OFF` and `details.reason` `agent-direct-edits-off`; the
 canvas tools turn it into a sentence (`tools/canvas/calls.py`): a mark the
-person asked for is proposed instead (`canvas__mark` without `open`), and a
+person asked for is proposed instead (without `proposed: false`), and a
 change or a deletion is left to the person, in the document. Reads, the room,
 pointing, highlighting, replies and proposals never ask the flag.
 
@@ -973,9 +1420,8 @@ The CHECKs of migration 0138, renamed by migration 0242, hold on every path, unc
 - `agent_needs_a_person`: The agent's open or resolved mark carries `accepted_by`, the asker, because the person stood behind it by asking.
 - `closing_complete`: closing goes through `transition()`, which sets `closed_by`/`closed_at` to the asker and clears them on reopening.
 
-`apps/workspace/app/api/internal/document-annotations/route.spec.ts` runs the
-real service over a fake repository and checks every row it leaves against
-these predicates; `repository.integration.spec.ts` sets a born-open mark in
+`apps/workspace/app/api/documents/[id]/annotations/agent.route.spec.ts` runs the
+real service over a fake repository and checks the rows the agent's writes leave; `repository.integration.spec.ts` sets a born-open mark in
 real PostgreSQL and finds the CHECK still refusing one with nobody behind it.
 
 **The note.** Every change the agent makes to an existing mark posts ONE short
@@ -984,11 +1430,11 @@ give („Erledigt: Die lichte Breite ist im Schnitt B-B mit 1,25 m kotiert.").
 The service posts it in the same request as the change, so the two cannot
 drift apart: a full thread refuses the change before it lands, a stale
 `expectedStatus` is a 409 with no note, and a change that moved nothing posts
-nothing. A mark the tool looked up by its number is changed only if its status
+nothing. A mark the presenter looked up through `list` is changed only if its status
 is still the one read (`expectedStatus`).
 
-**Who is assigned.** The model never sees a user id, so `update` takes the
-`assignee` as the person said it. The BFF resolves it against the
+**Who is assigned.** The model never sees a user id, so `annotation-update` takes the
+agent-only `assignee` as the person said it. The BFF resolves it against the
 organization's directory among those who may write the document, as every
 Zuständige must (`resolveAssignee`, `mayWriteDocument`): an exact name or address, then a first name or the start
 of a name. None or several is a 422 naming the candidates, and the tool turns
@@ -1019,7 +1465,7 @@ them in `accepts`.
 
 Mentioning the agent in a thread sends the same turn with `reply_in_thread`. The
 prompt tells the model it was asked in that thread, and the model answers there
-with `canvas__reply`: nothing is posted on its behalf. The turn runs without
+with `call_operation` `annotation-reply-create`: nothing is posted on its behalf. The turn runs without
 restricted folders in scope, so its own research cannot keep the reply out.
 Whether the browser or the server sends that turn is the next section's.
 
@@ -1159,13 +1605,13 @@ audit trail, as the person who took the mark back.
 
 ### The thread always hears back
 
-A turn asked from a thread, whose model did not call `canvas__reply`, posts its
+A turn asked from a thread, whose model did not reply there itself, posts its
 answer into that thread at the end, when the turn ended `answered`
 (`packages/agent/src/agent/turn/annotation_reply.py`, posted by `post_fallback_reply` in
 `apps/agent-host/src/agent_host/chat_turn.py`). It does so only when nothing
 the agent did in that thread already spoke there, and only where everyone who
-opens the document reads. The reply goes through the route the tool uses, as
-the person who asked.
+opens the document reads. The reply goes through the operation the tool uses, `annotation-reply-create` on the
+agent's MCP door, as the person who asked; a thread without its document posts nothing.
 
 ### What the person hears
 
@@ -1178,7 +1624,7 @@ An item about a mark opens the Prüfansicht at that mark (`markId` in
 | `piloti.work_done` | a woken turn ended `answered` | who mentioned, answered or delegated | no |
 | `piloti.work_failed` | a woken turn ended `failed`, or the wake job was refused or gave up before a turn answered (a delegation, a mention or an answer) | who delegated, mentioned or answered | no |
 | `piloti.asks_you` | The agent set a Rückfrage, or replied on its own open one | the mark's Zuständige, else the person its turn acted for | yes |
-| `piloti.revision_checked` | The agent compared a new Fassung unasked and proposed marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md)); anchored on the first mark | the person whose upload or link made the Fassung | no |
+| `piloti.revision_checked` | The agent compared a new Fassung unasked and proposed marks on it ([ADR-0130](../adr/0130-piloti-notices-a-new-fassung.md)); anchored on the first mark. Written by nothing since ADR-0218; the rows kept still open | the person whose upload or link made the Fassung | no |
 | `annotation.assigned_to_you` | a person made someone Zuständige of an open mark (setting it, changing it, taking over the agent's proposal that names one, or carrying it on to a replacing document), or the agent did for the person its turn acted for | the new Zuständige, unless they did it themselves | yes |
 | `annotation.assigned_to_you`, variants `due` / `due_cleared` (`…_piloti`) | someone set, moved or cleared the date of an open mark whose Zuständige stays (a date that comes with a new Zuständige is their assignment) | the Zuständige, unless they did it, in the row they have for the mark | yes |
 | `annotation.assigned_to_you`, variants `due_soon` / `overdue` | the daily reminder: the Frist is today or tomorrow, or it has passed (below) | the Zuständige, while they may open the document; once per reminder and date, the overdue one upgrading the same row | yes |
@@ -1328,7 +1774,7 @@ every request on a mark (`annotation.assigned_to_you`, `piloti.asks_you`,
 | `answerIn` | When | The row offers |
 |---|---|---|
 | `row` | the reader may write the document | „Antworten“, which answers in the thread from the row, and on an assigned mark „Erledigen“ (`status: 'resolved'`, `expectedStatus: 'open'`, so a mark someone moved meanwhile is a `409`, not overwritten). The write waits for the undo window, as archiving a row does (`useUndoableArchive`, `ARCHIVE_UNDO_MS`): the row says „Als erledigt markiert. Rückgängig“ at once, and the PATCH goes when the window ends, the page is hidden or the row goes. „Rückgängig“ inside it lets go and sends nothing, so the request is still open and the list's re-read keeps the row; a write refused when it goes says the row's conflict (409) or failure words. The focus follows: „Rückgängig“ takes it from „Erledigen“, „Erledigen“ takes it back on an undo, and when the window ends with the write, the outcome line (`tabIndex -1`) takes it, since „Erledigen“ is not drawn again (`useFocusBackOnClose`). Under „Für mich“ the re-read after the write drops the row, outcome line and all; the list hands the focus to the row now at its place, or to the list when none is left, without scrolling, so a reader who scrolled on during the window stays where they read (`InboxList`, any row a refresh takes with the focus in it) |
-| `review` | The agent's Rückfrage while events do not wake the agent (`piloti-wakes` off) | „In der Prüfansicht beantworten“ in place of „Zur Anmerkung“: the thread card asks the agent with the answer, which a row cannot |
+| `review` | The agent's Rückfrage while events do not wake the agent (`piloti-wakes` off) | „Im Dokument beantworten“ in place of „Zur Anmerkung“: the thread card asks the agent with the answer, which a row cannot |
 | null | the reader may only read the document (a mention reaches readers too), or the row is no open request | „Zur Anmerkung“ alone |
 
 „Antworten“ opens the thread's own composer (`Composer`, `review/composer.tsx`)
@@ -1511,14 +1957,14 @@ an answer older than the record. Its actions:
    one a colleague just discarded.
 2. „Im Dokument zeigen" puts the document in the peek beside the chat (the
    preview store) and writes `review=1&mark=<id>` onto the chat's own URL with
-   `router.replace`. The pane opens the Prüfansicht at that mark and keeps
-   the params while it is open (below, „The review's address"). Closing the
-   review takes them off, and leaves the document in the peek and the
-   conversation where it was. On the chat the link never carries `doc`,
+   `router.replace`. The view beside the chat opens with that mark selected
+   (above, „The address of a mark"); closing or putting the document aside
+   takes the params off (`MarkLinkRelease`, `components/mark-link-release.tsx`)
+   and leaves the conversation where it was. On the chat the link never carries `doc`,
    because there `doc` is the subject of an ask. A copied link
    (`doc=…&review=1&mark=…`) still works: the chat opens that document
-   beside it, leaves the composer alone, and drops `doc` once the review has
-   closed and taken `review` off. Off the chat the card goes to Dateien with
+   beside it, leaves the composer alone, and drops `doc` once the document has
+   closed and `review` is off. Off the chat the card goes to Dateien with
    all three params.
 
 3. A change carries „Rückgängig“ while the record says it can be undone. The
@@ -1556,8 +2002,9 @@ an answer older than the record. Its actions:
 ## The export: Anmerkungen as a file
 
 A review ends outside the app: as the Protokoll of a Jour fixe, or sent to the
-client or a consultant. „Anmerkungen exportieren“ in the Prüfansicht's ⋯ menu
-(`features/documents/components/review/review-export-menu.tsx`) downloads one.
+client or a consultant. „Anmerkungen exportieren“ under the Anmerkungen in
+the document's Details, and in the guest review's ⋯ menu
+(`features/documents/components/review/review-export-menu.tsx`), downloads one.
 
 `GET /api/documents/[id]/annotations/export?format=pdf|docx|md&scope=open|all&revision=current|all&includeProposals=1`
 (`apps/workspace/bff/annotations/export.ts`; the query and the link in
@@ -1611,7 +2058,7 @@ an entry names its page.
 on the document: format, scope, Fassung, whether proposals were included, and
 the counts, never a name or a word of the marks. A download is also the
 browser's `report_exported` with `kind: 'annotations'` and the format, the
-trigger of the CSAT survey the answer and room-schedule exports fire. Nothing
+trigger of the CSAT survey the answer and the model's Raumbuch exports fire. Nothing
 calls a model, so nothing is traced to Langfuse.
 
 ## The review meeting and its minutes (ADR-0212)
@@ -1644,6 +2091,19 @@ in the whole set ("2 of 7 in the set"), how many office-only items it passed
 over ("2 skipped so far") and how many this sheet holds ("8 on this sheet"), and
 the next sheet's first item. Who is present changes from the header
 (`PATCH …/review/meeting` with `present`); `end: true` ends it.
+
+For a reader who may hold meetings, a sheet's marks are listed only once its
+meeting state is read (`settling` in `useReviewMeeting`), so none flashes on a
+shared screen. Until then the review reads as loading, and the plan's tools wait
+with it. The newest read that succeeds decides; the marks are listed as with no
+meeting only when every read of the sheet failed. A change to the meeting
+(start, who is present, end) outdates the reads still on their way when it
+answers and reads the meeting again, as recording an item does. Starting,
+changing and ending a meeting announce `annotations.changed` with no ids on
+every sheet the meeting walks, and every other screen on those sheets reads the
+meeting again; so does a screen whose room connection or tab comes back
+(`useReadOnReturn`, shared with the list). Coming back to a sheet reads
+its meeting state again.
 
 **Recording.** `POST …/review/meeting/records` keeps the decision, who acts and
 the due day of one item in the running meeting (one row per item and meeting,
@@ -1722,11 +2182,11 @@ organization's directory is read once per page.
 
 **The page** (`features/documents/components/open-points/`). Each row is the
 review list's row (`MarkRowContent`, `review/mark-row.tsx`, which the
-review's own list wears too), here a link into that document's review at the
-mark: Dateien with `doc`, `review=1` and `mark` (`reviewFilesHref`), which the
-pane already answers, and `back`, this page's address with its filters, so
-closing the review returns here (above, „The review's address“). Each
-document's heading has „Prüfansicht öffnen“ for the whole review. The filters
+review's own list wears too), here a link into that document at the mark:
+Dateien with `doc`, `review=1` and `mark` (`reviewFilesHref`), which the
+view answers with the mark selected, and `back`, this page's address with its
+filters, so closing the document returns here (above, „The address of a
+mark“). Each document's heading opens that document („„{name}“ öffnen“). The filters
 are „Zuständig: Alle | Für Sie“ (`isForReader`, the review's word) and „Frist: Alle | Überfällig | Bald“, kept in the
 page's address (`assignee=me`, `due=overdue|soon`); a change replaces the
 address with `window.history.replaceState`, which Next's App Router follows
@@ -1812,7 +2272,7 @@ restriction is the upload's `name_taken` 409, said as such. The toast says
 which („Abgelegt als …“, „Als neue Fassung von … abgelegt“, „liegt schon so im
 Projekt“) and opens the filed document in Dateien (`documentFilesHref`). Offered
 where the document is a project's (not the Bürobibliothek), the reader may manage
-it, and the project is not closed (`protocolFiling`, `file-preview-pane.tsx`).
+it, and the project is not closed (`protocolFiling`, `document-view/view-details-content.tsx`).
 
 ## Guests by link (ADR-0214)
 
@@ -1916,9 +2376,9 @@ attempt, and are discarded with the mark.
 section and the picture. An agent sees no screen, so it names the elements it
 found in the model and leaves the camera out. The outside agent calls
 `annotation-create` with that `viewpoint`. The agent in the product calls
-`canvas__mark` with `elements`, which sends the same `viewpoint` to the internal
-route, and `proposeAnnotations` and `setAnnotationsForAsker` run the same
-`placeMarkViews` and `insertMarkViews` as the person's create. There is no
+`annotation_create` with `elements`, which its presenter turns into the same
+`viewpoint`, and the same route runs the same `placeMarkViews` and
+`insertMarkViews` as the person's create. There is no
 second path for the agent. Such a view is stored with the camera the server
 framed and has no picture until someone sets a new view; the pin stands on the
 elements' centre. A view that still has no camera (stored before the server
@@ -2027,6 +2487,98 @@ the file names another IfcProject than this model's. The import is audited as
 `annotations_bcf_imported` carries its counts. The agent reaches all of this
 through `annotation-viewpoint-get`, `annotation-viewpoint-snapshot-get`,
 `model-marks-bcf-export` and `model-marks-bcf-import`.
+
+## Marks on a passage of a text
+
+A Markdown, CSV or plain text file has no page to put a pin on, so a mark on it
+sits on its words. It is the same Anmerkung as one on a drawing or a model;
+only its place differs.
+
+**The anchor** (migration 0328). `anchor` `passage` holds the words as they read
+on screen in `passage_exact` (1 to 2000 characters), with up to 64 characters
+before and after them (`passage_prefix`, `passage_suffix`) to tell apart words
+that occur twice: W3C Web Annotation's TextQuoteSelector. Like a `view` mark it
+is a point on page 1 and no finding (CHECK
+`document_annotations_passage_is_a_pin`), so every list, count and Postfach row
+reads it without a branch; `document_annotations_passage_quoted` gives the words
+to a passage mark and to no other. The wire is `bff/annotations/passage-wire.ts`.
+
+**Setting one.** `POST …/annotations` with `passage` (`exact`, `prefix`,
+`suffix`). Only a text file takes one (422 `not-a-text`), and a text file takes
+no other mark (422 `text-needs-passage`, `bff/annotations/passage-place.ts`),
+so the batch, which carries no passage, is refused on it as well. The agent's
+`mark` sets one with `passage`, the words copied as they read, and `marks` lists
+it with those words where a page mark has its place. The Protokoll heads it
+„Textstelle“ and quotes the words where a page mark names its page.
+
+**Finding the words again.** The view
+(`ui/features/documents/lib/passage-anchor.ts`) compares letters and digits
+only, so the same words are found however the page renders spaces, quotes or
+Markdown marks, and the words an agent copied from the Markdown source are found
+in the rendered page. Where they stand twice, the place whose neighbours match
+the prefix and suffix best wins. The layer
+(`ui/features/documents/components/document-view/passage-marks-layer.tsx`)
+shades the words through the CSS Custom Highlight API (`::highlight(…)` in
+`app/globals.css`) and sets the mark's `CommentPin` at their end. A click on the
+words or the pin opens the thread below them. A mark whose words are gone is
+named under the text and still opens.
+
+**Selecting.** A selection of the text offers „Anmerkung“ and „Fragen“
+(`passage-pill.tsx`), as the frame on a page does. „Anmerkung“ quotes the
+selection, trimmed and at most 2000 characters, with 64 characters on either
+side (`ui/features/documents/lib/selected-passage.ts`).
+
+**Carrying one.** In place, a passage mark keeps its words and is found again on
+the new Fassung. To a document that replaced its own, it goes only if that
+document is a text file (422 `not-a-text`), with its words and no place read
+from a drawing (`keptByCarry`, `bff/annotations/carry-kept.ts`). A comparison
+reads pages, so nothing carries a passage mark on arrival
+(`carriedOnArrival`).
+
+**Down.** `0328_annotation_passages.down.sql` deletes every passage mark with its
+thread; `scripts/rls-test-db.sh` verifies the CHECKs and the down.
+
+## Narrowing to issues (ADR-0218)
+
+Today a change item, a kept measurement, a kept room and a proposal are rows of
+`document_annotations`; after the switch only issues are
+([the migration](../design/document-workspace/anmerkungen.md#the-migration)).
+This release is the expand: `revision_changes` holds every change, the number
+floor keeps numbers from falling, and the backfill moves what can move.
+
+**The backfill.** `bun run narrow:annotations` (from `apps/workspace`, after
+`bun run build:jobs`; `workers/narrow-annotations.js`, `--organization <id>` for
+one office first) runs `narrowAnnotations` (`narrowing-backfill.ts`):
+
+1. It writes each document's highest number to `annotation_number_floors`.
+2. It copies every change item to `revision_changes` with `from_annotation_id`,
+   at 400 plus its old place, past any place the engine writes, so no rerun
+   rewrites it. Where the engine's row at the item's place is the change the
+   item was written from (its kind and the box the item took,
+   `foundTheItem` in `narrowing-rows.ts`), it names the item on that row
+   instead (`changes_linked`). A change item nobody discussed stays until the contract;
+   its „set“ inbox rows go inert. A discussed one (a reply, a photo, a meeting
+   record, a carry, a holder, a date, a mention, a delegation, or a share with
+   named guests) becomes an open `defect` with the change's words as its text,
+   accepted by the person the comparison ran for; it keeps `found_in` and drops
+   `found_at`, which only a change item carries. A discussed one it cannot copy
+   (its comparison is gone, or another item holds its place) stays a `change`
+   row untouched (`changes_left_discussed`) until the contract decides it.
+3. It adds the value of an open or proposed measurement or kept room, and of a
+   closed one somebody discussed, to its text („Strecke 3,52 m“,
+   „1.05 Zimmer: 13,10 m²“) in its author's language (`narrowing-rows.ts`). The
+   row keeps its shape, points and reading, so this release loses nothing, and
+   the text before is the start of the text after. A text with no room left
+   for the value stays as it was. Turning the row into a region is the
+   contract's step.
+4. It leaves any row the agent is working on (a queued or started wake) for a
+   later run.
+
+It is idempotent: a second run moves nothing and counts again only the change
+items it could not place (`changes_unplaced`, `changes_left_discussed`). Every
+run prints its counts and sends one `annotations_migrated` per organization. It exits 1 while a row
+failed or waits on a wake. The contract (deleting what nobody discussed,
+dropping the change and measurement columns) is a later release the owner holds.
 
 ## Known debts
 

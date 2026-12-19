@@ -54,6 +54,13 @@ export function energyClass(label: string): (typeof ENERGY_CLASSES)[number] | nu
   return (ENERGY_CLASSES as readonly string[]).includes(normal) ? (normal as (typeof ENERGY_CLASSES)[number]) : null
 }
 
+export const PLACE_DIRECTIVE = 'place'
+
+export function placeLetter(label: string | undefined): string | null {
+  const letter = (label ?? '').trim().toUpperCase()
+  return /^[A-Z]$/.test(letter) ? letter : null
+}
+
 export const isDirectiveBlock = (name: string): name is DirectiveBlock =>
   (DIRECTIVE_BLOCKS as readonly string[]).includes(name)
 
@@ -329,6 +336,7 @@ function stripTextDirectives(line: string, options: StripOptions): string {
         ? part
         : part.replace(TEXT_DIRECTIVE, (whole, before: string, _colon, name: string, label?: string) => {
             if (name === ENERGY_CLASS_DIRECTIVE && label !== undefined && energyClass(label)) return `${before}${energyClass(label)}`
+            if (name === PLACE_DIRECTIVE && placeLetter(label)) return `${before}(${placeLetter(label)})`
             if (isDirectiveMarker(name) && label === undefined) return `${before}(${DIRECTIVE_MARKERS[name]})`
             if (name === PROJECT_DIRECTIVE && label !== undefined) {
               const key = label.trim()

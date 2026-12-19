@@ -9,6 +9,7 @@ import { captureServer } from '@/lib/analytics/posthog-server'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { neutralizeCollaborationForProject } from '@/lib/collaboration/cleanup'
 import { listConversationIdsForProject } from '@/lib/conversations/repository'
+import { withSystemReaderInsteadOfPerson } from '@/lib/db/tenant-context'
 import { endFollowsOfClosedProject, rearmParkedOneShots } from './status-effects'
 import { computePurgeAfter, projectGraceDays } from '@/lib/deletion/policy'
 import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
@@ -29,6 +30,8 @@ import { dateToMonth, isMonth, monthToDate, type Month } from './month'
 import { AGENT_SETUP, isAgentSetup, type ProjectSetup } from './create-project-schema'
 import { seedProjectSite, startProjectIntake } from './intake-seed'
 import { undoHalfCreatedProject } from './project-creation-undo'
+import { projectToDelete } from './project-to-delete'
+import { workosResourceName } from '@/lib/workos/resource-name'
 import type { GeocodeResult } from '@/lib/geocoding/types'
 import { nextOffsetCursor, type OffsetPage } from '@/lib/api/offset-page'
 import { shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -171,7 +174,7 @@ export async function createProject(
       resourceTypeSlug: 'project',
       externalId: inserted.id,
       organizationId: session.organizationId,
-      name: input.name,
+      name: workosResourceName(input.name),
     })
 
     await setProjectWorkosResourceId(inserted.id, session.organizationId, resource.id)
@@ -281,20 +284,15 @@ export async function deleteProject(
   confirmName: string,
   request: Request
 ): Promise<{ purgeAfter: Date }> {
-  await requireProjectAccess(session, projectId, 'project:manage', { evenWhenClosed: true })
-
-  const project = await findProjectInOrg(projectId, session.organizationId)
-  if (!project) throw new NotFoundError()
-  if (confirmName !== project.name) {
-    throw new BadRequestError('Project name does not match.')
-  }
-
+  const project = await projectToDelete(session, projectId, confirmName)
   const purgeAfter = computePurgeAfter(new Date(), projectGraceDays())
   await softDeleteProjectAndEnqueue(project, session.userId, purgeAfter)
 
   try {
-    const conversationIds = await listConversationIdsForProject(projectId, session.organizationId)
-    await neutralizeCollaborationForProject(session.organizationId, projectId, conversationIds)
+    await withSystemReaderInsteadOfPerson(session.organizationId, 'collaboration-cleanup', async () => {
+      const conversationIds = await listConversationIdsForProject(projectId, session.organizationId)
+      await neutralizeCollaborationForProject(session.organizationId, projectId, conversationIds)
+    })
   } catch (error) {
     console.warn('[projects] collaboration neutralization on project delete failed:', error)
   }

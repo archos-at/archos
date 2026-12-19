@@ -11,19 +11,21 @@ export const PROFILE_COMPARED_KEYS = [
   'storeys_above_ground',
   'storeys_below_ground',
   'plot_area',
+  'escape_level',
   'construction_method',
   'use',
   'federal_state',
 ] as const
 export type ProfileComparedKey = (typeof PROFILE_COMPARED_KEYS)[number]
 
-type Reading = 'class' | 'count' | 'area' | 'construction' | 'use' | 'state'
+type Reading = 'class' | 'count' | 'area' | 'length' | 'construction' | 'use' | 'state'
 
 const COMPARISONS: Readonly<Record<ProfileComparedKey, { profileKey: string; reading: Reading }>> = {
   building_class: { profileKey: 'building_class', reading: 'class' },
   storeys_above_ground: { profileKey: 'storeys_above_ground', reading: 'count' },
   storeys_below_ground: { profileKey: 'storeys_below_ground', reading: 'count' },
   plot_area: { profileKey: 'plot_area', reading: 'area' },
+  escape_level: { profileKey: 'escape_level_m', reading: 'length' },
   construction_method: { profileKey: 'construction_method', reading: 'construction' },
   use: { profileKey: 'uses', reading: 'use' },
   federal_state: { profileKey: 'federal_state', reading: 'state' },
@@ -192,6 +194,15 @@ const READERS: Readonly<Record<Reading, Reader>> = {
     profile: (values) => numbers(values, germanNumber),
     disagrees: (document, profile) =>
       !document.some((a) => profile.some((b) => Math.abs(Number(a) - Number(b)) <= 0.01 * Math.max(Number(a), Number(b)))),
+  },
+  length: {
+    document: (value, unit) => {
+      if (unit !== null && unit.trim().toLowerCase() !== 'm') return null
+      const number = germanNumber(value)
+      return number === null || number <= 0 ? null : [String(number)]
+    },
+    profile: (values) => numbers(values, germanNumber),
+    disagrees: (document, profile) => !document.some((a) => profile.some((b) => Math.abs(Number(a) - Number(b)) <= 0.05)),
   },
   construction: {
     document: (value) => {

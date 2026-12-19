@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    Your own AI assistant now reads many documents in one step more reliably. Its scripts reach ARCHOS's operations
+    without an import and without a list of them, which half of the failed scripts had missed.

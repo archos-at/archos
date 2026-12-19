@@ -3,8 +3,10 @@ import hashlib
 import hmac
 import json
 
+import pytest
 from agent_testing.deep_prompt import rendered_note
 from langchain_core.messages import HumanMessage
+from pydantic import ValidationError
 
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
@@ -17,7 +19,7 @@ from agent.turn.payload import extract_turn_inputs
 
 HEADING = "## Woken by"
 BOUNDARY_ANCHOR = "<turn_context>"
-CANVAS = [{"name": f"canvas__{tool}", "description": "x"} for tool in ("look", "mark", "reply")]
+CANVAS = [{"name": name, "description": "x"} for name in ("look", "annotation_create", "call_operation")]
 MENTION = TurnTrigger(kind="thread_mention", event_id="reply-7", annotation_id="a-1")
 
 
@@ -45,7 +47,7 @@ def test_it_says_who_what_and_where_to_answer():
 
     assert "Anna Weber mentioned you in the thread of an Anmerkung" in block
     assert "`reply-7`" in block
-    assert "`canvas__reply`" in block and "`a-1`" in block
+    assert "`call_operation` `issue-comment-change`" in block and '"annotationId": "a-1"' in block
     assert "do not wait" in block
 
 
@@ -53,7 +55,7 @@ def test_without_the_canvas_it_answers_in_the_reply_and_still_does_not_wait():
     block = trigger_block(_state(trigger=TurnTrigger(kind="assigned", event_id="as-1")), [])
 
     assert "assigned an Anmerkung to you" in block
-    assert "canvas__reply" not in block
+    assert "issue-comment-change" not in block
     assert "do not wait" in block
 
 
@@ -109,24 +111,10 @@ def test_a_question_from_a_connected_agent_names_the_door_and_answers_in_the_rep
 
     assert "Anna Weber asked you through a connected agent" in block
     assert "`ask-1`" in block
-    assert "canvas__reply" not in block
+    assert "issue-comment-change" not in block
     assert "do not wait" in block
 
 
-def test_a_new_document_check_says_what_woke_it_and_has_no_anmerkung():
-    trigger = TurnTrigger(kind="new_document", event_id="check-1")
-    block = trigger_block(_state(trigger=trigger), [tool["name"] for tool in CANVAS])
-
-    assert "Anna Weber uploaded a new document" in block
-    assert "`check-1`" in block
-    assert "canvas__reply" not in block
-    assert "do not wait" in block
-
-
-def test_a_plan_check_says_who_started_it_and_where_to_read_it():
-    trigger = TurnTrigger(kind="plan_check", event_id="check-2")
-    block = trigger_block(_state(trigger=trigger), [tool["name"] for tool in CANVAS])
-
-    assert "Anna Weber started a plan check" in block
-    assert "plan-check-get" in block
-    assert "`check-2`" in block
+def test_a_new_document_is_no_trigger_since_the_agent_speaks_only_when_asked():
+    with pytest.raises(ValidationError):
+        TurnTrigger(kind="new_document", event_id="check-1")

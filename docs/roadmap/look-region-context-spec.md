@@ -1,7 +1,12 @@
 # A look at a region shows its surroundings: the build specification
 
 *Written 2026-12-09 for [KAN-104](https://arch-os.atlassian.net/browse/KAN-104)
-("Planprüfung schneidet Planausschnitte zu knapp zu"). Nothing built. Every
+("Planprüfung schneidet Planausschnitte zu knapp zu"). Built for the place a
+question carries only (2026-12-10): `tools/look/place_look.py` grows the frame,
+dims and outlines it and adds the locator, with the constants of sections 1, 3
+and 4. A `look` the model calls renders the context box with the mark and the texts of
+section 5 since 2026-12-15 (#2181); its locator image (section 4) and the budget sizing
+(section 6) wait on the golden run. Every
 path named was read on 2026-12-09. The design follows
 [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/):
 give the model the information and the goal, not the steps, and size limits
@@ -25,7 +30,7 @@ and counts it if the bed's centre lies inside the frame.
 | A person's drawn frame gets the same instruction: „Answer about what lies within the frame, and say so if you need something outside it for that.“ | `agent/core/prompt.py` `focus_region_block` |
 | The model never sees where its box sits on the page, so it cannot tell whether there is more. | the look result carries one image only |
 | Texts script the looking instead of stating the goal: „Look at it before you answer“, „look at the same crop in that Fassung“. | `focus_region_block` |
-| Looking again costs budget: 6 looks a turn, 2 of them whole pages. The numbers were not sized from the looks a counting question needs. | `agent/common/image_view_budget.py`, ADR-0128 |
+| Looking again costs budget: 12 looks a turn, 4 of them whole pages (raised from 6 and 2 on 2026-12-16). The numbers were not sized from the looks a counting question needs. | `agent/common/image_view_budget.py`, ADR-0128 |
 
 ## The rules this design follows
 
@@ -169,8 +174,7 @@ visual turn costs.
 
 - The repro case of KAN-104 answers the counts with no cut-frame caveat.
   This needs the pilot's hotel floor plan, or a dev fixture plan with
-  furniture on the crop edges, added as a golden case in
-  [plan-checks-golden-cases.md](plan-checks-golden-cases.md).
+  furniture on the crop edges, added as a golden case of the golden run.
 - The golden run on dev, before and after, shows no lost case. The visual
   tokens per visual turn are reported for both runs; if the locator raises
   them without a gain, it goes to the first look per page only.

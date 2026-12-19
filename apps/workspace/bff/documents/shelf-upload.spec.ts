@@ -38,6 +38,9 @@ vi.mock('./repository', () => ({
   replaceDocumentFile: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(async (values: Record<string, unknown>) => ({
     version: { id: 'version_1', state: 'published', versionNumber: 1, ...values },
@@ -446,7 +449,7 @@ describe('what the uploader chose is written on the row, for the declaration to 
 
     await uploadDocument(session, { ...makeInput({ name: 'Grundriss_EG_Index_C.pdf' }), revisionOf: OLDER_ID }, REQUEST)
 
-    expect(rowMetadata()).toEqual({ filingChoice: { revisionOfId: OLDER_ID }, ingestContentHash: HASH })
+    expect(rowMetadata()).toEqual({ filingChoice: { revisionOfId: OLDER_ID, chosenAt: expect.any(String) }, ingestContentHash: HASH })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'document.uploaded', metadata: expect.objectContaining({ revisionOf: OLDER_ID }) }),
     )
@@ -810,6 +813,23 @@ describe('an upload into a folder that holds the name: the Finder’s three answ
     expect(result).toMatchObject({ documentId: 'doc-plan', filename: 'Plan.pdf' })
     expect(insertDocument).not.toHaveBeenCalled()
     expect(replaceDocumentFile).toHaveBeenCalledWith('org-1', 'doc-plan', expect.objectContaining({ folderId: PLANS }))
+  })
+
+  it('lands on the document it names, whatever another document in the folder is called', async () => {
+    const result = await into({ replaces: 'doc-named' })
+
+    expect(result.documentId).toBe('doc-named')
+    expect(findLiveDocumentByFilename).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(replaceDocumentFile).toHaveBeenCalledWith('org-1', 'doc-named', expect.objectContaining({ folderId: PLANS }))
+  })
+
+  it('refuses when the document it names is gone, and never files the bytes as another document', async () => {
+    vi.mocked(findDocumentInOrg).mockResolvedValue(null)
+
+    await expect(into({ replaces: 'doc-gone' })).rejects.toMatchObject({ status: 409, details: { reason: 'replaced_document_gone' } })
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(forgotten()).toEqual(storedIds())
   })
 
   it('tells nothing about a held file of somebody else: the name is taken, and that is all', async () => {

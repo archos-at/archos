@@ -31,6 +31,7 @@ export type MessagesSlice = {
   lastChatBySide: Record<string, string>
   composerPrefill: ComposerPrefill | null
   composerSubject: ComposerSubject | null
+  composerSubjectSide: string | null | undefined
   composerTemporary: boolean
   composerExcerpt: ComposerExcerpt | null
   composerDrafts: Record<string, string>
@@ -62,7 +63,7 @@ export type MessagesSlice = {
   dismissErrorCard: (messageId: string) => void
   dismissConnectionErrors: (conversationId?: string) => void
   setProjectId: (projectId: string | null) => void
-  enterSide: (projectId: string | null) => void
+  enterSide: (projectId: string | null, linkedId?: string | null) => void
   setComposerPrefill: (text: string, mentions?: DraftMention[], subject?: ComposerSubject) => void
   setComposerSubject: (subject: ComposerSubject | null) => void
   setComposerTemporary: (temporary: boolean) => void

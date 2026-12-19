@@ -21,12 +21,11 @@ export const savedSearchOperations = [
     domain: 'documents',
     summary: 'List saved searches',
     description:
-      'The caller’s own saved searches and the ones colleagues shared with the office, newest first: ' +
-      '`{ savedSearches: [{ id, name, scope, query, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, a page of `limit` ' +
-      '(default 50, max 200). To run one, pass its `scope` as the query and its `query` as the body of the search ' +
-      'operation; it runs with the caller’s own rights, so a shared one finds only what the caller may read. ' +
-      '`ownerName` names the colleague who saved a shared one (null on the caller’s own). ' +
-      'Only rows with `ownedByMe` can be changed with saved-search-update or saved-search-delete.',
+      'The caller’s saved searches and those shared with the office, newest first: `{ savedSearches: [{ id, name, ' +
+      'scope, query, shared, ownedByMe, ownerName, createdAt }], nextCursor }`, `limit` default 50, max 200. To run' +
+      ' one, pass its `scope` as the query and its `query` as the body of the search operation; it runs with the ' +
+      'caller’s rights. `ownerName` is null on the caller’s own. Only `ownedByMe` rows can be changed ' +
+      '(preference-change `act: saved-search-update` or `saved-search-delete`).',
     method: 'GET',
     path: '/api/search/saved',
     query: listSavedSearchesQuerySchema,
@@ -53,7 +52,7 @@ export const savedSearchOperations = [
     summary: 'Rename or share a saved search',
     description:
       'Renames (`name`) or shares and unshares (`shared`) one of the caller’s own saved searches, by its id from ' +
-      'saved-search-list. A colleague’s answers 404. Returns `{ savedSearch }`; a name already used answers 409.',
+      'preference-get `view: saved-searches`. A colleague’s answers 404. Returns `{ savedSearch }`; a name already used answers 409.',
     method: 'PATCH',
     path: '/api/search/saved/[id]',
     params: savedSearchParamsSchema,
@@ -66,7 +65,7 @@ export const savedSearchOperations = [
     domain: 'documents',
     summary: 'Delete a saved search',
     description:
-      'Permanently deletes one of the caller’s own saved searches, by its id from saved-search-list; colleagues it was ' +
+      'Permanently deletes one of the caller’s own saved searches, by its id from preference-get `view: saved-searches`; colleagues it was ' +
       'shared with lose it too. Documents are untouched. A colleague’s answers 404.',
     method: 'DELETE',
     path: '/api/search/saved/[id]',

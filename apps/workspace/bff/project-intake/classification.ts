@@ -4,20 +4,18 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { gateNamesLaw } from '@/lib/base-knowledge/wire/project-law'
 import { contextForPage } from '@/lib/base-knowledge/context/service'
-import { buildingClassFacts, candidateMeanings, classifyWithTable } from '@/lib/base-knowledge/rulesets/building-class'
-import { evaluateDecisionTable } from '@/lib/base-knowledge/rulesets/decision-table'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import { siteCountry } from '@/lib/project-profile/site'
-import type { ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
+import type { ProjectProfile } from '@/lib/project-profile/types'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
 import {
   classificationEvaluateRequestSchema,
   type ClassificationEvaluateRequest,
   type ClassificationEvaluation,
-  type ClassificationOutcome,
 } from './classification-wire'
+import { existingInputsOf, outcomeOf, shiftOf } from './class-shift'
 import { buildingClassInputsFor } from './needs'
 import { readSetupRecords } from './setup-records'
 import {
@@ -26,65 +24,8 @@ import {
   factSourcesOf,
   hasSetupRecords,
   setupScopeOf,
-  type BuildingClassification,
   type SetupScope,
 } from './setup-scope'
-
-type Inputs = Record<string, ProjectPrimitiveValue | undefined>
-
-function outcomeOf(classification: BuildingClassification, inputs: Inputs): ClassificationOutcome {
-  const { table, derivation, definitions } = classification
-  const facts = buildingClassFacts(table, inputs, definitions.facts)
-  const result = classifyWithTable(table, derivation, inputs, definitions.facts)
-  const evaluated = evaluateDecisionTable(table, facts)
-  const possible =
-    evaluated.status === 'undetermined' && evaluated.reason === 'unknown_inputs'
-      ? candidateMeanings(evaluated.candidates, derivation).map(({ value, hochhaus, applicable }) => ({
-          value,
-          highRise: hochhaus,
-          applicable,
-        }))
-      : []
-  return {
-    value: result.value,
-    highRise: result.hochhaus,
-    applicable: result.applicable,
-    inputs: { ...facts },
-    missing: result.missing,
-    possible,
-  }
-}
-
-const valueAt = (profile: ProjectProfile, key: string) => profile.facts[key]?.value ?? profile.assumptions[key]?.value
-
-function existingInputs(
-  profile: ProjectProfile,
-  classification: BuildingClassification,
-  planned: Inputs,
-  request: { buildingId: string; existing?: Inputs }
-): Inputs | null {
-  const isExisting = valueAt(profile, `construction_status@${request.buildingId}`) === 'existing'
-  if (!isExisting && !request.existing) return null
-  const existing: Inputs = { ...planned }
-  for (const fact of classification.definitions.facts) {
-    if (!fact.existingKey || !(fact.key in planned)) continue
-    existing[fact.key] = valueAt(profile, `${fact.existingKey}@${request.buildingId}`) ?? undefined
-  }
-  return { ...existing, ...request.existing }
-}
-
-function shiftOf(existing: ClassificationOutcome | null, planned: ClassificationOutcome) {
-  if (!existing) return null
-  const decided = (outcome: ClassificationOutcome) => outcome.missing.length === 0
-  const same = (a: ClassificationOutcome, b: ClassificationOutcome) =>
-    a.value === b.value && a.highRise === b.highRise && a.applicable === b.applicable
-  return {
-    changed: decided(existing) && decided(planned) ? !same(existing, planned) : null,
-    differingInputs: Object.keys(planned.inputs).filter(
-      (key) => JSON.stringify(planned.inputs[key]) !== JSON.stringify(existing.inputs[key])
-    ),
-  }
-}
 
 function requestsFor(scope: SetupScope, open: ReadonlySet<string>): ClassificationEvaluation['requests'] {
   const entries = factSourcesOf(scope)?.entries ?? []
@@ -125,7 +66,7 @@ export function evaluateClassification(
   const fromProfile = buildingClassInputsFor(profile, definition, request.buildingId, classificationInputs(classification))
   const plannedInputs = { ...fromProfile, ...request.planned }
   const planned = outcomeOf(classification, plannedInputs)
-  const existingValues = existingInputs(profile, classification, plannedInputs, request)
+  const existingValues = existingInputsOf(profile, classification, plannedInputs, request)
   const existing = existingValues ? outcomeOf(classification, existingValues) : null
   const open = new Set([...planned.missing, ...(existing?.missing ?? [])])
   return {

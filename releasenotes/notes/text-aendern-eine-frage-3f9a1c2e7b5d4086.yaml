@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    When you ask ARCHOS to change a text it filed, it now writes the change into a new Fassung right away and asks you once, to file it or to send it for approval, instead of showing two cards for one change.

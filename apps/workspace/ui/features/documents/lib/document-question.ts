@@ -1,5 +1,10 @@
+import type { ComposerSubject } from '@/features/chat/composer-types'
+import { PERSONAL_CHAT_PATH } from '@/components/shell/rail-mode'
+import { isUuid } from '@/lib/ids'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 import type { PhotoCapture } from '@/lib/documents/photo-capture'
+import type { RevisionFacts } from '@/lib/documents/revision-facts'
+import type { RevisionLinks } from '@/lib/documents/revision-links'
 
 export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | 'oib' = 'open'): string {
   switch (kind) {
@@ -12,15 +17,41 @@ export function documentAskQuestion(name: string, kind: 'open' | 'keyPoints' | '
   }
 }
 
+export type OutsideProjectShelf = 'office_shelf' | 'personal'
+
+export type DocumentShelfPlace = { projectId: string } | { projectId: null; shelf: OutsideProjectShelf }
+
+const OUTSIDE_PROJECT_SHELVES: readonly OutsideProjectShelf[] = ['office_shelf', 'personal']
+
 export function documentQuestionHref(
-  projectId: string,
+  place: string | DocumentShelfPlace,
   documentId: string,
   options: { ask?: string; filename?: string } = {},
 ): string {
+  const at: DocumentShelfPlace = typeof place === 'string' ? { projectId: place } : place
   const params = new URLSearchParams({ new: '1', doc: documentId })
   if (options.ask) params.set('ask', options.ask)
   if (options.filename) params.set('file', options.filename)
-  return `/app/projects/${encodeURIComponent(projectId)}/chat?${params.toString()}`
+  if (at.projectId !== null) return `/app/projects/${encodeURIComponent(at.projectId)}/chat?${params.toString()}`
+  params.set('shelf', at.shelf)
+  return `${PERSONAL_CHAT_PATH}?${params.toString()}`
+}
+
+export interface DocumentQuestionArrival {
+  ask: string
+  subject: ComposerSubject
+}
+
+export function documentQuestionArrival(params: URLSearchParams | null | undefined): DocumentQuestionArrival | null {
+  const documentId = params?.get('doc') ?? null
+  if (!documentId || !isUuid(documentId)) return null
+  const filename = params?.get('file') ?? null
+  const shelf = OUTSIDE_PROJECT_SHELVES.find((value) => value === params?.get('shelf'))
+  if (!shelf) return null
+  return {
+    ask: params?.get('ask') ?? '',
+    subject: { resourceType: 'document', resourceId: documentId, filename, title: filename, shelf },
+  }
 }
 
 export function documentFilesHref(projectId: string, documentId: string): string {
@@ -39,6 +70,7 @@ export function fileItemFromStatus(body: {
   displayName?: string | null
   fileSize?: number | null
   contentType?: string | null
+  contentHash?: string | null
   status?: string | null
   createdAt?: string | Date
   errorMessage?: string | null
@@ -51,12 +83,15 @@ export function fileItemFromStatus(body: {
   capture?: PhotoCapture | null
   authoredBy?: DocumentAuthor | null
   versionCount?: number | null
+  revisionFacts?: RevisionFacts | null
+  revision?: RevisionLinks | null
 }): {
   id: string
   filename: string
   displayName: string | null
   fileSize: number | null
   contentType: string | null
+  contentHash?: string | null
   status: string | null
   folderId: null
   createdAt: string
@@ -70,6 +105,8 @@ export function fileItemFromStatus(body: {
   capture: PhotoCapture | null
   authoredBy?: DocumentAuthor
   versionCount: number | null
+  revisionFacts: RevisionFacts | null
+  revision: RevisionLinks | null
 } {
   return {
     id: body.id,
@@ -77,6 +114,7 @@ export function fileItemFromStatus(body: {
     displayName: body.displayName ?? null,
     fileSize: body.fileSize ?? null,
     contentType: body.contentType ?? null,
+    ...(body.contentHash !== undefined ? { contentHash: body.contentHash } : {}),
     status: body.status ?? null,
     folderId: null,
     createdAt:
@@ -92,6 +130,8 @@ export function fileItemFromStatus(body: {
     topics: body.topics ?? null,
     capture: body.capture ?? null,
     versionCount: body.versionCount ?? null,
+    revisionFacts: body.revisionFacts ?? null,
+    revision: body.revision ?? null,
     ...(body.authoredBy ? { authoredBy: body.authoredBy } : {}),
   }
 }

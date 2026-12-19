@@ -26,7 +26,7 @@ describe('one’s own reply in the thread', () => {
     createdBy: 'user_me',
     createdByName: 'Miriam Hofer',
     createdAt: '2026-10-01T09:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     mentions: [ANNA_MENTION],
     editedAt: null,
     ...overrides,
@@ -163,7 +163,7 @@ describe('one’s own reply in the thread', () => {
   })
 
   it('offers no change of a reply that mentions the agent while this tab’s own ask of the agent about it is thinking (wakes off)', async () => {
-    const asked = reply({ id: 'r1', body: `@${PRODUCT_NAME} Stimmt die Breite?`, mentions: [], addressesPiloti: true })
+    const asked = reply({ id: 'r1', body: `@${PRODUCT_NAME} Stimmt die Breite?`, mentions: [], addressesAgent: true })
     serve([view({ id: 'ann_1', shape: 'region', x: 0.1, y: 0.2, w: 0.3, h: 0.25 })])
     serveConversation()
     server.use(
@@ -181,7 +181,7 @@ describe('one’s own reply in the thread', () => {
     const thread = await openThread()
     const box = within(thread).getByTestId('thread-reply')
     await userEvent.type(box, `@${PRODUCT_NAME.slice(0, 3).toLowerCase()}`)
-    await userEvent.click(pickerOption(thread, 'agent:core'))
+    await userEvent.click(pickerOption('agent:core'))
     await userEvent.type(box, 'Stimmt die Breite?{Enter}')
     await waitFor(() => expect(agent.questions()).toHaveLength(1))
 
@@ -196,7 +196,7 @@ describe('one’s own reply in the thread', () => {
   })
 
   it('offers no change of a colleague’s reply, of the agent’s, on a closed mark, or of one the agent answered', async () => {
-    const forAgent = reply({ body: `@${PRODUCT_NAME} stimmt das?`, mentions: [], addressesPiloti: true })
+    const forAgent = reply({ body: `@${PRODUCT_NAME} stimmt das?`, mentions: [], addressesAgent: true })
     const answer = reply({
       id: 'rep_2',
       authorKind: 'piloti',

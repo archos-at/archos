@@ -7,9 +7,9 @@ export type RendererLike = Pick<
   | 'addMeshes'
   | 'fitToView'
   | 'render'
-  | 'resize'
   | 'destroy'
   | 'pick'
+  | 'pickRect'
   | 'raycastScene'
   | 'onDeviceLost'
   | 'getModelBounds'
@@ -17,6 +17,13 @@ export type RendererLike = Pick<
   | 'getPipeline'
   | 'captureScreenshot'
   | 'enableQuantizedBatches'
+  | 'setOverlayTheme'
+  | 'consumeRenderRequest'
+  | 'uploadSection2DOverlay'
+  | 'clearSection2DOverlay'
+  | 'setLineOverlay'
+  | 'getFrameStats'
+  | 'onPersistentRenderDegradation'
 > & {
   getCamera(): CameraLike
   getScene(): SceneLike
@@ -29,12 +36,18 @@ export type CameraLike = Pick<
   | 'zoom'
   | 'update'
   | 'setOrbitCenter'
-  | 'setAspect'
   | 'frameBounds'
   | 'zoomExtent'
   | 'setPresetView'
+  | 'resetPresetTracking'
   | 'setProjectionMode'
   | 'fitBoundsAdaptive'
+  | 'setLensShift'
+  | 'getLensShift'
+  | 'animateTo'
+  | 'animateToWithUp'
+  | 'getAspect'
+  | 'setAspect'
   | 'stopInertia'
   | 'setSceneBounds'
   | 'projectToScreen'
@@ -61,6 +74,8 @@ export type SceneLike = Pick<
   | 'getEntityBoundingBox'
   | 'setLodBuildsEnabled'
   | 'finalizeStreamingAsync'
+  | 'forEachMeshData'
+  | 'getResidentGpuBytes'
 >
 
 export const HOVER_BUDGET_MS = 24

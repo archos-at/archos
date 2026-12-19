@@ -38,6 +38,15 @@ class TestExtractTurnInputs:
         assert extract_turn_inputs(_message("und sonst?")).answer_excerpt is None
         assert extract_turn_inputs("eine Frage").answer_excerpt is None
 
+    def test_lifts_the_plan_beside_the_chat_without_focusing_the_turn_on_it(self):
+        asked = extract_turn_inputs(
+            _message("Und hier?", beside_document_id="doc-og", beside_file_name="Grundriss_OG.pdf")
+        )
+
+        assert (asked.beside_file_name, asked.beside_document_id) == ("Grundriss_OG.pdf", "doc-og")
+        assert asked.focus_file_name is None
+        assert get_focused_file_name() is None
+
     def test_a_plain_question_is_the_whole_question_and_states_nothing_else(self):
         inputs = extract_turn_inputs('  {"query": "x", "data_sources": ["web_search"]}  ')
 
@@ -129,15 +138,44 @@ class TestTheReviewCanvas:
 
         assert inputs.focus_region is not None and inputs.focus_region.page == 2
         assert inputs.reply_in_thread is False
-        assert inputs.surface == "review_canvas"
+        assert inputs.surface == "document_question"
 
     def test_a_thread_reply_needs_the_mark_the_box_belongs_to(self):
         region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
         without_mark = extract_turn_inputs(_message(focus_region=region, reply_in_thread=True))
         with_mark = extract_turn_inputs(_message(focus_region={**region, "annotation_id": "a-1"}, reply_in_thread=True))
 
-        assert without_mark.reply_in_thread is False and without_mark.surface == "review_canvas"
+        assert without_mark.reply_in_thread is False and without_mark.surface == "document_question"
         assert with_mark.reply_in_thread is True and with_mark.surface == "annotation_thread"
+
+    def test_an_element_is_lifted_and_the_turn_is_a_question_about_the_document(self):
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH", "ifc_class": "IfcDoor"}
+        inputs = extract_turn_inputs(_message(focus_element=element))
+
+        assert inputs.focus_element is not None and inputs.focus_element.ifc_class == "IfcDoor"
+        assert inputs.focus_region is None and inputs.surface == "document_question"
+        assert extract_turn_inputs(_message()).focus_element is None
+
+    def test_a_question_with_a_region_is_about_the_region_and_not_an_element(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH"}
+        inputs = extract_turn_inputs(_message(focus_region=region, focus_element=element))
+
+        assert inputs.focus_region is not None and inputs.focus_element is None
+
+    def test_a_passage_is_lifted_and_the_turn_is_a_question_about_the_document(self):
+        inputs = extract_turn_inputs(_message(focus_passage={"text": "§ 3 Abs. 2"}))
+
+        assert inputs.focus_passage is not None and inputs.focus_passage.text == "§ 3 Abs. 2"
+        assert inputs.surface == "document_question"
+
+    def test_a_question_with_a_region_or_an_element_is_not_about_a_passage(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.2}
+        element = {"global_id": "2O2Fr$t4X7Zf8NOew3FLOH"}
+        passage = {"text": "§ 3 Abs. 2"}
+
+        assert extract_turn_inputs(_message(focus_region=region, focus_passage=passage)).focus_passage is None
+        assert extract_turn_inputs(_message(focus_element=element, focus_passage=passage)).focus_passage is None
 
     def test_a_plain_question_is_a_chat_turn(self):
         assert extract_turn_inputs(_message()).surface == "chat"
@@ -151,3 +189,28 @@ class TestTheReviewCanvas:
 
         extract_turn_inputs(_message())
         assert get_focused_document_id() is None
+
+
+class TestTheFocusTheDecisionSigns:
+    DOCUMENT = "5a5a5a5a-0000-4000-8000-0000000000d1"
+    VERSION = "5a5a5a5a-0000-4000-8000-0000000000e1"
+
+    def test_names_the_open_document_its_version_and_the_drawn_box_once(self):
+        region = {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}
+        inputs = extract_turn_inputs(
+            _message(focus_document_id=self.DOCUMENT, focus_version_id=self.VERSION, focus_region=region)
+        )
+
+        focus = inputs.decision_focus
+        assert focus is not None
+        wired = focus.wire()
+        assert wired["documentId"] == self.DOCUMENT and wired["versionId"] == self.VERSION
+        assert wired["region"]["page"] == 2
+        assert wired["region"]["x"] == pytest.approx(0.1) and wired["region"]["w"] == pytest.approx(0.3)
+
+    def test_names_nothing_without_a_document_and_never_what_the_bff_would_refuse(self):
+        assert extract_turn_inputs(_message()).decision_focus is None
+        assert extract_turn_inputs("eine Frage").decision_focus is None
+        assert extract_turn_inputs(_message(focus_document_id="not-a-uuid")).decision_focus is None
+        focus = extract_turn_inputs(_message(focus_document_id=self.DOCUMENT, focus_version_id="v-1")).decision_focus
+        assert focus is not None and focus.version_id is None

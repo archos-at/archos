@@ -11,7 +11,7 @@ import { sanitizeAnswerMeta } from '@/lib/conversations/message-answer-meta'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 import { sanitizeRetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import { sanitizeQuoteStamps } from '@/lib/conversations/message-quote-stamps'
-import { sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
+import { gradeMayStillLand, sanitizeConfidenceCheck } from '@/lib/conversations/confidence-check'
 import { isChatEffort } from '@/lib/reasoning-settings/catalog'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { sanitizePromptOptions } from '@/lib/conversations/message-prompt'
@@ -62,15 +62,9 @@ function markedAt(mark: unknown): string | undefined {
   return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : undefined
 }
 
-function readPlanCheckRun(value: unknown): { checkId: string; title: string } | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const { checkId, title } = value as { checkId?: unknown; title?: unknown }
-  return typeof checkId === 'string' && typeof title === 'string' ? { checkId, title } : undefined
-}
-
 export const mapServerMessageToChatMessage = (message: ServerMessageInput): ChatMessage | null => {
   const mapped = mapStoredMessage(message)
-  return mapped ? settleStoredConfidence(mapped) : null
+  return mapped ? settleStoredConfidence(mapped, gradeMayStillLand(mapped.timestamp)) : null
 }
 
 const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
@@ -141,10 +135,6 @@ const mapStoredMessage = (message: ServerMessageInput): ChatMessage | null => {
     ...(() => {
       const answerExcerpt = readStoredExcerpt(metadata.answerExcerpt)
       return answerExcerpt ? { answerExcerpt } : {}
-    })(),
-    ...(() => {
-      const run = readPlanCheckRun(metadata.planCheck)
-      return run ? { planCheckRun: run } : {}
     })(),
     ...(() => {
       const stages = sanitizeStages(metadata.stages)

@@ -2,19 +2,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
+from functools import partial
 from typing import Any
 
 from pydantic import Field
 
 from agent.common.action_rows import ActionRow
+from agent.common.image_view_budget import MAX_CONTACT_SHEETS_PER_TURN
 from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
 from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
-from agent.common.tool_declaration import NotASource
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
+from agent.common.image_view_budget import PAGES_PER_CONTACT_SHEET
 from agent.observability.retrieval_trace import emit_step_span
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
@@ -26,10 +24,14 @@ from ..canvas.presence import current_canvas_presence
 from ..canvas.presence import show_reading
 from .cards import looked_document
 from .cards import note_look
+from .draft import draft_view
+from .draft import names_draft
+from .draft import run_file_view
 from .place import PlaceFacts
 from .place import document_licence
 from .place import place_facts
 from .place import render_place
+from .place_look import context_of
 from .resolve import Resolved
 from .resolve import resolve_document
 
@@ -44,41 +46,31 @@ def _default_max_dim() -> int:
     return default_max_dim()
 
 
-DESCRIPTION = (
-    "Shows you a page of a document as an image; with `region=[x, y, w, h]` only that box, sharper. "
-    "`document`: the file name from the inventory or from a hit's `Citation:` line, or a document id; empty means "
-    "the document open on the canvas, then this chat's document. `page` starts at 1. `region` is shares of the "
-    "page as shown: 0 to 1, origin top left, never pixels. A hit's `Region:` line gives the numbers for the "
-    "place it sits. "
-    "Where something lies on a sheet is read off the image, not off the text. "
-    "`question` (optional): a second reader, the office's vision model, answers it from the same crop as short "
-    "lines starting `Gelesen:`, a reading of the drawing and never a measurement; a reading does not cost a "
-    "look. A look's result carries its `[N]` to cite. A look that finds nothing is reported as absence in the "
-    f"prose, not shown as a card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
-    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages; every result says how many are left. Fails open with a "
-    "sentence saying why."
+NOT_A_DRAFT_SHEET = (
+    "A contact sheet is drawn of a draft of this chat (`/drafts/…`) or of a file a script-run returned (`run_file`) "
+    "only. Look at the pages of this document one by one."
 )
 
-
-declare(
-    ToolDeclaration(
-        name="look",
-        nat_type="look",
-        chat=True,
-        evidence=NotASource(
-            "shows a page, a region of it or an image of a document already searchable; an image is no passage"
-        ),
-        corpus=None,
-        status="status.action.look",
-        step="drawing",
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(
-            RestrictedKind.REPORTS,
-            "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",
-        ),
-    )
+DESCRIPTION = (
+    "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue "
+    "in its lightened surroundings, so what it cuts is seen whole. "
+    "`document`: the file name from the inventory or a hit's citation, a document id, or a draft's path "
+    "(`/drafts/…`), `@v3` added for a version; empty means the document "
+    "open on the canvas, then this chat's document. `page` starts at 1. "
+    "`run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, "
+    "PowerPoint, PNG or JPEG), while its link lives. "
+    f"`contact_sheet=true` tiles up to {PAGES_PER_CONTACT_SHEET} pages of a draft or a run's file from `page` on into "
+    "one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a "
+    "deck on a contact sheet, closer where one seems off, and again after the fix. "
+    "`region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `region` "
+    "gives its place. "
+    "Where something lies on a drawing is read off the image, not off the text. "
+    "`question` (optional): a second reader, the office's vision model, answers it from the same crop in "
+    "lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document is "
+    "headed by its id `[S…]`, which the answer cites. When a look finds nothing, say so in the prose: an absence "
+    f"is no card. At most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn, at most "
+    f"{MAX_OVERVIEW_VIEWS_PER_TURN} of them whole pages and {MAX_CONTACT_SHEETS_PER_TURN} contact sheets; every "
+    "result says how many are left. Fails open with a sentence saying why."
 )
 
 
@@ -94,7 +86,9 @@ def _may_glow(resolved: Resolved) -> bool:
     return resolved.target is not None and resolved.signed is not None and current_canvas_presence() is not None
 
 
-def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False) -> None:
+def _observe(
+    document: str, page: int, region: Any, result: Any, resolved: Any, *, asked: bool = False, sheet: bool = False
+) -> None:
     emit_step_span(
         TOOL,
         {
@@ -102,6 +96,8 @@ def _observe(document: str, page: int, region: Any, result: Any, resolved: Any, 
             "region": region is not None,
             "named": bool((document or "").strip()),
             "question": asked,
+            "draft": names_draft(document),
+            "contact_sheet": sheet,
         },
         {
             "viewed": isinstance(result, list),
@@ -140,14 +136,14 @@ def refuse_unattested_look(licence: Any) -> None:
 
 def with_printed(text: str, printed: Any) -> str:
     from agent.common.image_view_budget import remaining_views_text
-    from agent.common.passage_fence import fence
+    from agent.common.quoted_lines import quote
 
     if printed is None:
         return text
     left = remaining_views_text()
     tail = f"\n\n{left}" if left and text.endswith(left) else ""
     text = text[: len(text) - len(left)].rstrip() if tail else text
-    lines = f"\n{fence(chr(10).join(printed.lines))}" if printed.lines else ""
+    lines = f"\n{quote(chr(10).join(printed.lines))}" if printed.lines else ""
     return f"{text}\n\n{printed.head}{lines}{tail}"
 
 
@@ -216,10 +212,16 @@ async def run_look(
     question: str = "",
     *,
     limits: Any = None,
+    contact_sheet: bool = False,
+    run_file: str = "",
 ) -> list[dict] | str:
-    row = ActionRow("look", target=(document or "").strip(), pages=str(page))
+    row = ActionRow("look", target=(document or run_file or "").strip(), pages=str(page))
     try:
-        result, resolved = await _run_look(document, page, region, question, limits=limits)
+        if (run_file or "").strip():
+            result: list[dict] | str = await _look_at_run_file(run_file, page, region, question, limits, contact_sheet)
+            row.finish("ok" if isinstance(result, list) else "error")
+            return result
+        result, resolved = await _run_look(document, page, region, question, limits=limits, sheet=contact_sheet)
     except BaseException:
         row.finish("error")
         raise
@@ -243,35 +245,23 @@ async def _run_look(
     question: str,
     *,
     limits: Any,
+    sheet: bool = False,
 ) -> tuple[list[dict] | str, Resolved | str | None]:
     from knowledge_layer.view_image import View
-    from knowledge_layer.view_image import render_view
     from knowledge_layer.view_image import turn_sees
 
     resolved: Resolved | str | None = None
     try:
-        resolved = await resolve_document(document)
-        if isinstance(resolved, str):
-            result: list[dict] | str = resolved
+        if names_draft(document):
+            result: list[dict] | str = await _look_at_draft(document, page, region, question, limits, sheet)
+        elif sheet:
+            result = NOT_A_DRAFT_SHEET
+        elif isinstance(resolved := await resolve_document(document), str):
+            result = resolved
         else:
-            render = render_view(
-                resolved.file_name,
-                page,
-                resolved.collection,
-                region,
-                limits=limits,
-                tool=TOOL,
-                document_id=resolved.document_id,
-            )
-            if _may_glow(resolved):
-                _, rendered = await asyncio.gather(
-                    show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region),
-                    render,
-                )
-            else:
-                rendered = await render
+            rendered = await _rendered(resolved, page, region, limits)
             if isinstance(rendered, View):
-                place = place_facts(resolved, page, rendered.region)
+                place = place_facts(resolved, page, rendered.region, rendered.version)
                 licence = await licence_of(resolved)
                 refuse_unattested_look(licence)
                 sees = await turn_sees()
@@ -289,8 +279,153 @@ async def _run_look(
                 result = rendered
     except Refused as refused:
         result = refused.message
-    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()))
+    _observe(document, page, region, result, resolved, asked=bool((question or "").strip()), sheet=sheet)
     return result, resolved
+
+
+async def _look_at_draft(
+    document: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
+) -> list[dict] | str:
+    roi = None if sheet else _roi(region)
+    shown = list(context_of(roi)) if roi else region
+    rendered = await draft_view(document, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
+    return await _made_file_blocks(rendered, roi, region, question)
+
+
+async def _look_at_run_file(
+    run_file: str, page: int, region: list[float] | None, question: str, limits: Any, sheet: bool = False
+) -> list[dict] | str:
+    roi = None if sheet else _roi(region)
+    shown = list(context_of(roi)) if roi else region
+    rendered = await run_file_view(run_file, page, shown, limits=limits, tool=TOOL, contact_sheet=sheet)
+    result = await _made_file_blocks(rendered, roi, region, question)
+    _observe("", page, region, result, None, asked=bool((question or "").strip()), sheet=sheet)
+    return result
+
+
+async def _made_file_blocks(rendered: Any, roi: Any, region: list[float] | None, question: str) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import turn_sees
+
+    if not isinstance(rendered, View):
+        return rendered
+    if roi is not None:
+        rendered = await asyncio.to_thread(_marked, rendered, roi)
+    blocks, _, _ = await _blocks_for(rendered, question or "", await turn_sees(), region)
+    return blocks
+
+
+async def _rendered(resolved: Resolved, page: int, region: list[float] | None, limits: Any) -> Any:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import render_view
+
+    roi = _roi(region)
+    render = render_view(
+        resolved.file_name,
+        page,
+        resolved.collection,
+        list(context_of(roi)) if roi else region,
+        limits=limits,
+        tool=TOOL,
+        document_id=resolved.document_id,
+        text_region=roi,
+        version=resolved.version,
+    )
+    if _may_glow(resolved):
+        glow = show_reading(resolved.target.body(), resolved.target.document_id, resolved.signed, page, region)
+        _, rendered = await asyncio.gather(glow, render)
+    else:
+        rendered = await render
+    if isinstance(rendered, View) and roi is not None:
+        return await asyncio.to_thread(_marked, rendered, roi)
+    return rendered
+
+
+def _roi(region: Any) -> tuple[float, float, float, float] | None:
+    from knowledge_layer.view_image import parse_region
+
+    try:
+        return parse_region(region) if region is not None else None
+    except ValueError:
+        return None
+
+
+def _marked(rendered: Any, roi: tuple[float, float, float, float]) -> Any:
+    from agent.common.image_view_budget import remaining_views_text
+
+    from .place_look import framed_jpeg
+    from .place_look import rectangle
+    from .place_look import region_text
+
+    shown = rendered.region
+    left = remaining_views_text()
+    tail = f" {left}" if left and rendered.text.endswith(left) else ""
+    text = region_text(roi, shown, rendered.what, (rendered.width, rendered.height)) + tail
+    return replace(rendered, jpeg=framed_jpeg(rendered.jpeg, shown, rectangle(roi)), region=roi, text=text)
+
+
+async def run_place_look(document: str, frame: Any, *, limits: Any = None) -> list[dict] | str:
+    from knowledge_layer.view_image import ViewLimits
+
+    row = ActionRow("look", target=(document or "").strip(), pages=str(frame.page))
+    try:
+        result, resolved = await _look_at_place(document, frame, limits or ViewLimits(max_dim=_default_max_dim()))
+    except BaseException:
+        row.finish("error")
+        raise
+    row.finish("ok" if isinstance(result, list) else "error", **_row_document(resolved))
+    return result
+
+
+async def _look_at_place(document: str, frame: Any, limits: Any) -> tuple[list[dict] | str, Resolved | str | None]:
+    resolved: Resolved | str | None = None
+    try:
+        resolved = await resolve_document(document)
+        result = resolved if isinstance(resolved, str) else await _place_blocks(resolved, frame, limits)
+    except Refused as refused:
+        result = refused.message
+    _observe(document, frame.page, frame.box, result, resolved)
+    return result, resolved
+
+
+async def _place_blocks(resolved: Resolved, frame: Any, limits: Any) -> list[dict] | str:
+    from knowledge_layer.view_image import View
+    from knowledge_layer.view_image import ViewLimits
+    from knowledge_layer.view_image import render_view
+    from knowledge_layer.view_image import turn_sees
+
+    from .place_look import LOCATOR_LONG_SIDE
+    from .place_look import LOCATOR_TEXT
+    from .place_look import framed_jpeg
+    from .place_look import image_block
+    from .place_look import located_jpeg
+    from .place_look import place_text
+    from .place_look import surroundings
+
+    shown = surroundings(frame)
+    render = partial(
+        render_view, resolved.file_name, frame.page, resolved.collection, tool=TOOL, document_id=resolved.document_id
+    )
+    rendered, whole = await asyncio.gather(
+        render(list(shown), limits=limits, text_region=frame.box),
+        render(None, limits=ViewLimits(max_dim=LOCATOR_LONG_SIDE, timeout=limits.timeout), counted=False),
+    )
+    if not isinstance(rendered, View):
+        return rendered
+    licence = await licence_of(resolved)
+    refuse_unattested_look(licence)
+    sees = await turn_sees()
+    jpeg = await asyncio.to_thread(framed_jpeg, rendered.jpeg, shown, frame.outline)
+    view = replace(
+        rendered, jpeg=jpeg, text=place_text(frame, resolved.file_name, shown, (rendered.width, rendered.height))
+    )
+    place = place_facts(resolved, frame.page, frame.box, rendered.version)
+    blocks, reading, read = await _blocks_for(view, "", sees, frame.box, place, licence)
+    note_look(resolved, frame.page, frame.box, "", reading=reading, read=read, revision_id=rendered.version_id)
+    if sees is False or isinstance(whole, str) or (licence is not None and licence.licensed):
+        return blocks
+    located = await asyncio.to_thread(located_jpeg, whole.jpeg, frame.outline)
+    return [*blocks, {"type": "text", "text": LOCATOR_TEXT}, image_block(located)]
 
 
 @register_function(config_type=LookToolConfig)
@@ -304,7 +439,11 @@ async def look(config: LookToolConfig, _builder: Builder):
         page: int = 1,
         region: list[float] | None = None,
         question: str = "",
+        contact_sheet: bool = False,
+        run_file: str = "",
     ) -> list[dict] | str:
-        return await run_look(document, page, region, question, limits=limits)
+        return await run_look(
+            document, page, region, question, limits=limits, contact_sheet=contact_sheet, run_file=run_file
+        )
 
     yield FunctionInfo.from_fn(_look, description=DESCRIPTION)

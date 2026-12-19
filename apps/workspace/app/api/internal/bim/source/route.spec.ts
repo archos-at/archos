@@ -4,15 +4,16 @@
  * The agent's way to a building's BYTES.
  *
  * This route names the file of the raw `.ifc` in the file service to a caller
- * holding a service token and no session, which makes it the most
- * consequential of the two internal BIM routes. The assertions below are the
- * ones that keep it from being a wider door than `POST /api/internal/bim/query`:
- * the same `ifc-models` gate, the same project + Archiv scope, the same refusal
+ * holding a service token and a person's signed request context, which makes it the most
+ * consequential of the internal BIM routes. The assertions below are the
+ * ones that keep it from being a wider door than the project's model list:
+ * the same envelope, the same `ifc-models` gate, the same project + Archiv scope, the same refusal
  * to treat a model that is still extracting as one that can be read.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 
 vi.mock('@/lib/bim/repository', () => ({ listBimModels: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -24,6 +25,9 @@ import { listBimModels, type BimModelHeader } from '@/lib/bim/repository'
 import { findDocumentInOrg } from '@/lib/documents/repository'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { getRestrictedFolderIds } from '@/lib/authz/folder-access'
+import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 const PROJECT = '44444444-4444-4444-4444-444444444444'
 const FILE = '55555555-5555-4555-8555-555555555555'
@@ -45,11 +49,29 @@ const model = (over: Partial<BimModelHeader> & Pick<BimModelHeader, 'id' | 'file
 const NEW = model({ id: '11111111-1111-1111-1111-111111111111', filename: 'Haus-A_V3.ifc' })
 const OLD = model({ id: '22222222-2222-2222-2222-222222222222', filename: 'Haus-A_V2.ifc' })
 
-const post = (body: unknown): Promise<Response> =>
+function envelopeHeaders(projectId: string | null = PROJECT) {
+  const { header, signature } = buildRequestContextEnvelope(
+    {
+      organizationId: 'org-1',
+      userId: 'user-1',
+      projectId,
+      conversationId: 'conv-1',
+      collectionScope: [],
+      issuedAt: Date.now(),
+    },
+    'test-token'
+  )
+  return {
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT]: header,
+    [REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG]: signature ?? '',
+  }
+}
+
+const post = (body: unknown, envelope: Record<string, string> = envelopeHeaders()): Promise<Response> =>
   POST(
     new Request('http://localhost/api/internal/bim/source', {
       method: 'POST',
-      headers: { 'x-grid-internal-token': 'test-token', 'Content-Type': 'application/json' },
+      headers: { 'x-internal-token': 'test-token', 'Content-Type': 'application/json', ...envelope },
       body: JSON.stringify(body),
     })
   )
@@ -62,6 +84,7 @@ describe('POST /api/internal/bim/source', () => {
     vi.mocked(listBimModels).mockResolvedValue([NEW, OLD])
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
     vi.mocked(findDocumentInOrg).mockResolvedValue({ id: 'doc-1', fileId: FILE } as never)
+    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue({ userId: 'user-1' } as AuthorizedSession)
   })
 
   it('rejects a request without the service token', async () => {
@@ -73,6 +96,29 @@ describe('POST /api/internal/bim/source', () => {
     )
     expect(denied.status).toBe(403)
     expect(findDocumentInOrg).not.toHaveBeenCalled()
+  })
+
+  describe('the signed request context', () => {
+    const named = { organizationId: 'org-1', projectId: PROJECT, modelName: 'V3' }
+
+    it('names no file to the service token alone', async () => {
+      expect((await post(named, {})).status).toBe(401)
+      expect(listBimModels).not.toHaveBeenCalled()
+    })
+
+    it('names no file of an organization or a project the envelope does not name', async () => {
+      expect((await post({ ...named, organizationId: 'org-2' })).status).toBe(400)
+      expect((await post({ ...named, projectId: '33333333-3333-3333-3333-333333333333' })).status).toBe(400)
+      expect((await post(named, envelopeHeaders(null))).status).toBe(400)
+      expect(listBimModels).not.toHaveBeenCalled()
+    })
+
+    it('names no file to a person who is no longer a member of the office', async () => {
+      vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+
+      expect((await post(named)).status).toBe(403)
+      expect(findDocumentInOrg).not.toHaveBeenCalled()
+    })
   })
 
   it('names the file of the named model, and nothing else about where its bytes are', async () => {

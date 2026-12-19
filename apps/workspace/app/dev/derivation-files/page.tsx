@@ -19,9 +19,9 @@ const step = (
   ...fields,
 })
 
-const prepare = step('skill:office-excel', 0, {
+const prepare = step('skill:xlsx', 0, {
   kind: 'skill',
-  skill: 'office-excel',
+  skill: 'xlsx',
   detail: { phase: 'loaded', hidden: false, title: 'Excel-Dateien' },
 })
 

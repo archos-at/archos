@@ -1,26 +1,24 @@
+import { useRef, useState } from 'react'
 import { ArrowUp, FileText, Loader2, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { AnimatePresence, motion } from '@/components/motion'
-import { EffortDial } from '@/features/chat/components/effort-dial'
+import { EffortDial, type EffortDialHandle } from '@/features/chat/components/effort-dial'
 import { TemporaryChatToggle } from '@/features/chat/conversation-privacy'
 
 import { DictationButton } from '@/features/dictation'
 import { ComposerAttach } from '../ComposerAttach'
 import { AddresseeIndicator } from '@/features/collaboration/components/AddresseeIndicator'
 import type { InputAreaController } from './use-input-area-controller'
+import { COMPOSER_ACTIONS, COMPOSER_ROW, EFFORT_IN_ROW } from './composer-helpers'
 
 export function ComposerControls({ controller }: { controller: InputAreaController }) {
+  const effortDial = useRef<EffortDialHandle>(null)
+  const [effortInMenu, setEffortInMenu] = useState<string | null>(null)
   return (
     <>
-      {/* ONE row at every width: the mention offer at its start, the actions at its
-          end (ticket #38, R2). It was a column below `sm`, so a phone stacked the
-          actions and the offer on lines of their own and the composer grew by a
-          row for a hint. The offer folds to its `@` where the card is narrow
-          (`AddresseeIndicator`, against the card's `@container`); only a
-          statement about who receives the message takes a line of its own. */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className={COMPOSER_ROW}>
         {/* The hold, said out loud. Without it the message simply
                       vanishes from the composer and nothing arrives — which reads
                       as a dropped send, the one impression a held message must not
@@ -85,7 +83,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
 
           {/* Right Actions: manage-files, effort, attach, dictation, send —
                   pushed right. Dictation sits beside Send, where the thumb ends up. */}
-          <div className="order-3 ml-auto flex shrink-0 items-center gap-1">
+          <div data-testid="composer-actions" className={COMPOSER_ACTIONS}>
             {/* Manage files — opens a Dialog hosting the full FileSourcesTab
                     (browse, upload zone, per-file delete). Replaces the old
                     right-panel toggle. Shown only when files exist. */}
@@ -93,7 +91,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground hidden h-8 rounded-lg px-2.5 sm:inline-flex pointer-coarse:h-11"
+                className="text-muted-foreground hidden h-8 rounded-lg px-2.5 @sm:inline-flex pointer-coarse:h-11"
                 disabled={controller.cannotContribute || !controller.knowledgeLayerAvailable}
                 onClick={() => controller.setManageFilesOpen(true)}
                 aria-label={controller.t('inputArea.manageFilesCount', {
@@ -123,11 +121,13 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             {/* How hard the agent thinks, for this chat. A HITL response is
                         not a question, so the dial has nothing to say there. It is
                         hidden rather than unmounted: it keeps its box, so the
-                        buttons to its right do not shift when a prompt arrives. */}
-            {/* On a phone the chevron goes: the row is 294px wide. The
-                          dial still opens. */}
+                        buttons to its right do not shift when a prompt arrives.
+                        In a narrow card on a touch screen it leaves the row for
+                        the paperclip's menu, which opens it from there. */}
             <EffortDial
-              className="max-sm:px-1.5 max-sm:[&>svg]:hidden"
+              ref={effortDial}
+              onMenuEntry={setEffortInMenu}
+              className={EFFORT_IN_ROW}
               conversationId={controller.currentConversationId}
               disabled={controller.cannotContribute}
               hidden={controller.isResponseMode}
@@ -140,20 +140,14 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
               acceptedTypes={controller.fileUploadConfig.acceptedTypes}
               photos={controller.photos}
               personal={!controller.chatHasProject}
-              disabled={
-                controller.cannotContribute ||
-                controller.isUploading ||
-                controller.isBusy ||
-                !controller.knowledgeLayerAvailable
-              }
-              title={
-                controller.isBusy
-                  ? controller.t('inputArea.uploadDisabledBusy')
-                  : !controller.knowledgeLayerAvailable
-                    ? controller.t('inputArea.uploadNotAvailable')
-                    : controller.t('inputArea.selectFiles')
-              }
+              disabled={controller.cannotContribute}
+              refusal={controller.attachRefusal}
               onFiles={(files, source) => void controller.handleFilesSelected(files, source)}
+              effort={
+                effortInMenu
+                  ? { label: effortInMenu, open: (anchor) => effortDial.current?.openFrom(anchor) }
+                  : null
+              }
             />
 
             {/* Voice dictation, beside Send: the most used one-handed action
@@ -186,7 +180,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
             <Button
               size="icon"
               className={cn(
-                'relative size-9 rounded-lg shadow-md active:scale-[0.96]'
+                'relative size-9 shrink-0 rounded-lg shadow-md active:scale-[0.96]'
               )}
               disabled={
                 controller.showStop

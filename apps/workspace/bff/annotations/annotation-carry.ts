@@ -8,12 +8,16 @@ import { isMeasureShape } from './measure-shapes'
 import {
   AlreadyCarriedError,
   carryAnnotationToDocument,
+  findDocumentAnnotation,
   updateDocumentAnnotation,
   type AnnotationRecord,
 } from './repository'
+import { findDocumentVersion } from '@/lib/documents/version-repository'
+import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations'
 import { keepMentions } from './mentions'
-import type { AnnotationView } from './types'
+import { isChangeItem, isOpenItem, type AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import { type AnnotationActor, isAssignable, requireWritableDocument } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
 import { viewOf } from './annotation-views'
@@ -22,6 +26,24 @@ import { traceSettled, traceAssigned } from './annotation-notifications'
 import { carryPicture, insertCarriedView, prepareViewCarry, readyModelOf } from './viewpoint-carry'
 import type { AnnotationViewpointRow } from '@/lib/db/schema/annotation-viewpoints'
 
+export async function versionNamed(session: AuthorizedSession, doc: Document, versionId: string | undefined): Promise<string | null> {
+  if (!versionId) return doc.publishedVersionId ?? null
+  const version = await findDocumentVersion(versionId, doc.id, session.organizationId)
+  if (!version) throw new UnprocessableError('That Fassung is not one of this document.', { field: 'versionId', reason: 'not-this-document' })
+  return version.id
+}
+
+export async function carryWhenSuperseded(
+  session: AuthorizedSession,
+  doc: Document,
+  created: DocumentAnnotationRow,
+  actor: AnnotationActor
+): Promise<{ annotation: AnnotationView } | null> {
+  if (!isOpenItem(created)) return null
+  if ((created.versionId ?? null) === (doc.publishedVersionId ?? null)) return null
+  const existing = await findDocumentAnnotation(session.organizationId, doc.id, created.id)
+  return existing ? carryToCurrent(session, doc, existing, actor) : null
+}
 
 export async function carryToCurrent(
   session: AuthorizedSession,
@@ -39,6 +61,12 @@ export async function carryToCurrent(
     throw new UnprocessableError('A measurement belongs to the Fassung it was measured on. Measure again on the current one.', {
       field: 'carryToCurrent',
       reason: 'measurement',
+    })
+  }
+  if (isChangeItem(existing)) {
+    throw new UnprocessableError('A change belongs to the comparison that found it, not to the Anmerkungen.', {
+      field: 'carryToCurrent',
+      reason: 'change',
     })
   }
   const replacing = await replacingDocumentOf(session, doc)
@@ -78,9 +106,12 @@ async function carryAcross(
   const assignee =
     existing.assigneeUserId && (await isAssignable(session, target, existing.assigneeUserId)) ? existing.assigneeUserId : null
   const mentions = await keepMentions(session, target, existing.body, existing.mentions, { agent: false, sharedWith: existing.sharedWith })
+  if (existing.anchor === 'passage' && surfaceOf(target).kind !== 'text') {
+    throw new UnprocessableError('An Anmerkung on a passage goes on only with a text file.', { field: 'carryToCurrent', reason: 'not-a-text' })
+  }
   const model = existing.anchor === 'view' ? await readyModelOf(session, target) : null
   const prepared = model ? await prepareViewCarry(session, existing.id, model.id) : null
-  const place = model ? null : await placeOnReplacement(session, doc, target, existing)
+  const place = model || existing.anchor === 'passage' ? null : await placeOnReplacement(session, doc, target, existing)
   let carried: AnnotationViewpointRow | null = null
   const row = await carryAnnotationToDocument({
     organizationId: session.organizationId,

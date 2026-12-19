@@ -4,6 +4,7 @@ import { requirePersonalShelfDoor } from '@/lib/documents/personal-shelf-door'
 import { files } from '@/lib/files/client'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { captureServer } from '@/lib/analytics/posthog-server'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import { getHiddenFolderIds, isFolderVisibleTo } from '@/lib/authz/folder-access'
 
@@ -110,16 +111,41 @@ async function modelListReader(session: AuthorizedSession, projectId: string): P
 
 export async function listAccessibleModels(
   session: AuthorizedSession,
-  projectId: string
+  projectId: string,
+  page: { limit?: number; offset?: number } = {}
 ): Promise<BimModelHeader[]> {
   assertIfcModelsEnabled(session)
   await requireProjectAccess(session, projectId, 'project:view')
   return listBimModels(session.organizationId, {
     projectId,
     includeOfficeShelf: true,
+    ...page,
     hiddenFolderIds: await getHiddenFolderIds(session, projectId),
     reader: await modelListReader(session, projectId),
   })
+}
+
+async function runBimQueryAnnounced(
+  request: BimQuery,
+  context: { modelId: string; organizationId: string }
+): Promise<BimQueryResult> {
+  const announce = (ok: boolean): void => {
+    if (!actingReaderIsAgent()) return
+    captureServer({
+      event: 'bim_query_executed',
+      distinctId: null,
+      organizationId: context.organizationId,
+      properties: { kind: request.op, ok },
+    })
+  }
+  try {
+    const result = await runBimQuery(request, context)
+    announce(true)
+    return result
+  } catch (error) {
+    announce(false)
+    throw error
+  }
 }
 
 export async function queryAccessibleModel(
@@ -132,7 +158,7 @@ export async function queryAccessibleModel(
   if (typeof baseModelId === 'string' && baseModelId !== model.id) {
     await getAccessibleModel(session, baseModelId)
   }
-  const result = await runBimQuery(request, { modelId: model.id, organizationId: session.organizationId })
+  const result = await runBimQueryAnnounced(request, { modelId: model.id, organizationId: session.organizationId })
   if (request.op === 'compliance' && result.complianceSummary) {
     const summary = result.complianceSummary
     captureServer({

@@ -3,34 +3,39 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
+from pydantic import BaseModel
 from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.action_rows import ActionRow
-from agent.common.tool_calls import LEGAL_DATABASE
-from agent.common.tool_declaration import Restricted
-from agent.common.tool_declaration import RestrictedKind
-from agent.common.tool_declaration import Scripts
-from agent.common.tool_declaration import Source
-from agent.common.tool_declaration import ToolDeclaration
-from agent.common.tool_declaration import declare
 from agent.knowledge.law_lookup.address import parse_address
 from agent.knowledge.law_lookup.as_of import as_of_error
+from agent.knowledge.law_lookup.as_of import parse_day
 from agent.knowledge.law_lookup.as_of import reads_today
 from agent.knowledge.law_lookup.as_of import today
 from agent.knowledge.law_lookup.as_of import today_note
+from agent.knowledge.law_lookup.asked import in_force_lines
+from agent.knowledge.law_lookup.asked import reads_for
+from agent.knowledge.law_lookup.asked import swap_lines
+from agent.knowledge.law_lookup.asked import unfound_lines
 from agent.knowledge.law_lookup.cache import ttl_seconds
 from agent.knowledge.law_lookup.candidates import Search
 from agent.knowledge.law_lookup.candidates import collect_candidates
+from agent.knowledge.law_lookup.candidates import picked_versions
+from agent.knowledge.law_lookup.candidates import territory_example
 from agent.knowledge.law_lookup.client import SourceClient
 from agent.knowledge.law_lookup.description import describe
+from agent.knowledge.law_lookup.description import input_model
+from agent.knowledge.law_lookup.edition_in_force import edition_in_force_answer
 from agent.knowledge.law_lookup.extract import select_passages
 from agent.knowledge.law_lookup.fetch import fetch_documents
 from agent.knowledge.law_lookup.ingest import ingest_documents
 from agent.knowledge.law_lookup.miss import miss_message
 from agent.knowledge.law_lookup.passages import build_passages
+from agent.knowledge.law_lookup.passages import picked_sections
 from agent.knowledge.law_lookup.picker import make_picker
 from agent.knowledge.law_lookup.planner import make_planner
+from agent.knowledge.law_lookup.render import format_edition_answer
 from agent.knowledge.law_lookup.render import format_listing
 from agent.knowledge.law_lookup.render import format_passages
 from agent.knowledge.law_lookup.render import listing_notes
@@ -56,23 +61,6 @@ from nat.plugin_api import register_function
 logger = logging.getLogger(__name__)
 
 _MAX_BOUND = 16
-
-
-declare(
-    ToolDeclaration(
-        name="law_lookup",
-        nat_type="law_lookup",
-        chat=True,
-        evidence=Source(source=LEGAL_DATABASE),
-        corpus=LEGAL_DATABASE,
-        status=None,
-        step=LEGAL_DATABASE,
-        writes_project_state=False,
-        needs=frozenset(),
-        scripts=Scripts.IN_THE_RUN,
-        restricted=Restricted(RestrictedKind.EXTERNAL, "a public law source, read through its source record"),
-    )
-)
 
 
 class LawLookupToolConfig(FunctionBaseConfig, name="law_lookup"):
@@ -118,15 +106,13 @@ async def law_lookup(tool_config: LawLookupToolConfig, builder: Builder):
     fallback = law_source(tool_config.source)
     lookup = _Lookup(tool_config, await _resolve_llms(tool_config, builder))
 
-    async def _law_lookup(
-        question: str,
-        conclusion: str = "",
-        jurisdiction: str = "",
-        instrument: str = "",
-        application: str = "",
-        as_of: str = "",
-    ) -> str:
-        return await lookup.call(question, jurisdiction, instrument, application, as_of)
+    async def _law_lookup(arguments: BaseModel) -> str:
+        asked = arguments.model_dump()
+        return await lookup.call(
+            asked["question"], asked["jurisdiction"], asked["instrument"], asked["application"], asked["as_of"]
+        )
+
+    _law_lookup.__annotations__ = {"arguments": input_model(fallback), "return": str}
 
     try:
         yield FunctionInfo.from_fn(_law_lookup, description=describe(fallback))
@@ -218,14 +204,19 @@ class _Lookup:
         address = parse_address(question, instrument, jurisdiction, law)
         now = today()
         current = bool(as_of) and reads_today(as_of, now)
+        if edition := edition_in_force_answer(question, address, as_of=as_of):
+            outcome.hits = len(edition.laws)
+            return format_edition_answer(edition, law, tool, [note] if note else [])
         trace = LookupTrace(
             collection=application, as_of="" if current else as_of, as_of_today=as_of if current else ""
         )
         trace.source, trace.source_revision, trace.source_origin = law.source.id, bound.revision, bound.origin
         trace.candidates = await collect_candidates(bound.search, question, address, trace, trace.as_of)
-        documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl)
-        selections = await select_passages(bound.picker, question, address, documents, trace, law)
-        passages = build_passages(selections, address, law)
+        reads = reads_for(trace.candidates, address)
+        documents = await fetch_documents(bound.client, trace.candidates, trace, self.ttl, reads)
+        selections = await select_passages(bound.picker, question, address, documents, trace, law, reads)
+        dates = await picked_versions(bound.search, picked_sections(selections), address)
+        passages = build_passages(selections, address, law, now, dates)
         ingested = await ingest_documents(
             documents, self.config.ingest_into_knowledge, law, self.ttl, listings=trace.listings
         )
@@ -235,10 +226,15 @@ class _Lookup:
         if not passages and trace.listings:
             return format_listing(trace.listings, address, law, tool, notes)
         if not passages:
-            return "\n".join([*notes, miss_message(question, address, trace, law)])
+            matched = [candidate.title for candidate in trace.candidates]
+            example = territory_example(bound.search, address.territory, matched)
+            return "\n".join([*notes, miss_message(question, address, trace, law, example)])
         capture_passages(passages)
+        day = parse_day(trace.as_of) or now
+        facts = swap_lines(passages, address, law) + in_force_lines(passages, now)
+        facts += unfound_lines(passages, address, trace, law, f"on {day.isoformat()}" if trace.as_of else "today")
         notes += unread_versions(trace, law) + listing_notes(trace.listings, law)
-        return format_passages(passages, ingested, address, law, tool, notes)
+        return format_passages(passages, ingested, address, law, tool, notes, facts)
 
 
 async def _resolve_llms(tool_config: LawLookupToolConfig, builder: Builder):

@@ -14,11 +14,12 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { motion, AnimatePresence, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
+import { motion, AnimatePresence, motionInstant, motionMove, motionQuick, motionQuickExit } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { SlideBelowScope, useSlideBelow } from '@/components/motion/slide-below'
 import { useHeightGlide } from '@/components/motion/height-glide'
+import { useMorph } from '@/components/motion/morph'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
@@ -36,7 +37,6 @@ import { useElapsedSeconds, formatElapsed, type ElapsedSince } from '../hooks/us
 import { useThrottledText } from '../hooks/use-throttled-text'
 import { ReasoningFlow } from './reasoning/ReasoningFlow'
 import { SubagentGroups } from './reasoning/SubagentGroups'
-import { FileWorkList } from './reasoning/FileWorkList'
 import { derivationOverview, documentLocation } from '../lib/derivation-basis'
 import { hasActions } from '../lib/work-list'
 import { settledHead, workParts } from '../lib/work-sentence'
@@ -54,9 +54,9 @@ import {
   isSettledAnswer,
   worstFinding,
 } from '../lib/derivation-header'
-import { type Disclosure, nextDisclosure } from '../lib/thinking-disclosure'
 import { splitCount } from '../lib/split-count-label'
 import { ROLL_OFFSET, type RollMotion } from './chat-thinking/roll-motion'
+import { WidthGlide } from './chat-thinking/width-glide'
 import { contentVariants } from './chat-thinking/disclosure-motion'
 import { RollingCount } from './chat-thinking/rolling-count'
 import { StatusIcon } from './chat-thinking/status-icon'
@@ -85,14 +85,18 @@ export interface ChatThinkingProps {
   since?: ElapsedSince
   answerDurationMs?: number
   defaultOpen?: boolean
-  autoOpen?: boolean
 }
 
 const JOIN = '\u00A0· '
 
 const PHASE_NOTE_MIN_GAP_MS = 3000
+const ACTIVITY_MIN_HOLD_MS = 1200
+const CLOCK_FROM_SECONDS = 15
 
 type SettleVariant = 'panel' | 'single' | 'no-research'
+
+// No box: only the Herleitung that opens wears the grey sheet and its chevron.
+const ONE_LINER = 'w-full px-4 py-1.5'
 
 const SettleFrame: FC<{ variant: SettleVariant; children: ReactNode }> = ({ variant, children }) => {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -131,7 +135,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   since,
   answerDurationMs,
   defaultOpen = false,
-  autoOpen,
 }) => {
   const t = useTranslations(chatCopy)
   const reducedMotion = useReducedMotion()
@@ -140,23 +143,12 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const settleBlocks = useSlideBelow(blocksRef, panelRef)
   const showTechnicalSteps = useLayoutStore((s) => s.showTechnicalReasoning)
 
-  const [disclosure, setDisclosure] = useState<Disclosure>(() => ({
-    open: autoOpen ?? defaultOpen,
-    closeReason: 'toggle',
-    autoOpen,
-    userToggled: false,
-    autoOpened: autoOpen ?? defaultOpen,
-  }))
-  const derived = nextDisclosure(disclosure, autoOpen)
-  if (derived !== disclosure) setDisclosure(derived)
-  const { open, closeReason } = derived
-
+  const [open, setOpen] = useState(defaultOpen)
+  useMorph(panelRef, open, '[data-derivation-trigger]')
   const [opening, startOpening] = useTransition()
   const handleOpenChange = (next: boolean) => {
-    const apply = () =>
-      setDisclosure((d) => ({ ...d, open: next, closeReason: 'toggle', userToggled: true }))
-    if (next && !isThinking) startOpening(apply)
-    else apply()
+    if (next && !isThinking) startOpening(() => setOpen(next))
+    else setOpen(next)
   }
 
   const sourceCards = useMemo(
@@ -177,8 +169,8 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   const overview = useMemo(() => derivationOverview(steps, sourceCards), [steps, sourceCards])
   const citedCount = overview.cited
 
-  const liveActivity = liveLine(steps, t)
-  const activityLabel = liveActivity ?? t('thinking.working')
+  const liveActivity = liveLine(steps, t, userQuestion || null)
+  const activityLabel = useThrottledText(liveActivity ?? t('thinking.working'), ACTIVITY_MIN_HOLD_MS)
   const elapsedSeconds = useElapsedSeconds(isThinking || isWaiting, since)
   const [sawLive, setSawLive] = useState(isThinking)
   if (isThinking && !sawLive) setSawLive(true)
@@ -205,7 +197,6 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
   const works = useMemo(() => fileWork(steps, isThinking), [steps, isThinking])
   const filesMade = works.filter((work) => work.file && work.outcome === 'made').length
-  const filesOnly = works.length > 0 && overview.steps === 0 && sourceCards.length === 0
 
   const hasSignal =
     steps.length > 0 ||
@@ -279,7 +270,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     !isThinking && answerDurationMs !== undefined
       ? Math.max(Math.floor(answerDurationMs / 1000), sawLive ? elapsedSeconds : 0)
       : elapsedSeconds
-  const showElapsed = sawLive && shownSeconds > 2 && (isThinking || isWaiting)
+  const showElapsed = sawLive && shownSeconds >= CLOCK_FROM_SECONDS && (isWaiting || (isThinking && !answering))
 
   const enter = reducedMotion ? motionInstant : motionQuick
   const leave = reducedMotion ? motionInstant : motionQuickExit
@@ -288,6 +279,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     animate: { opacity: 1, transition: enter },
     exit: { opacity: 0, transition: leave },
   }
+  const glide = reducedMotion ? motionInstant : motionMove
   const roll: RollMotion = {
     initial: { opacity: 0, y: ROLL_OFFSET },
     animate: { opacity: 1, y: 0, transition: enter },
@@ -309,7 +301,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
       <SettleFrame variant="no-research">
         <div
           data-testid={askedBack ? 'derivation-asked-back' : 'derivation-no-research'}
-          className="bg-muted w-full rounded-surface px-4 py-3 shadow-xs"
+          className={ONE_LINER}
         >
           <p className="text-foreground flex min-h-6 items-center gap-2 text-sm font-medium">
             <Glyph aria-hidden className={cn('size-5 shrink-0', tone)} />
@@ -346,7 +338,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
     return citationScope(
       <div
         data-testid="derivation-single"
-        className="bg-muted grid w-full grid-cols-[20px_minmax(0,1fr)] gap-x-2 rounded-surface px-4 py-3 shadow-xs"
+        className={cn(ONE_LINER, 'grid grid-cols-[20px_minmax(0,1fr)] gap-x-2')}
       >
         <CheckCircle2 aria-hidden className="text-success size-5" />
         <p className="text-sm leading-5 [overflow-wrap:anywhere]">
@@ -365,7 +357,13 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
   }
 
   return citationScope(
-    <div ref={panelRef} className="@container w-full rounded-surface bg-muted shadow-xs">
+    <div
+      ref={panelRef}
+      className={cn(
+        '@container w-full rounded-surface transition-colors duration-quick ease-out motion-reduce:transition-none',
+        open ? 'bg-desk' : 'bg-transparent'
+      )}
+    >
       <Collapsible open={open || opening} onOpenChange={handleOpenChange}>
         <CollapsibleTrigger asChild aria-controls={undefined /* no CollapsibleContent to name */}>
           {/* The trigger's name is the PHASE and the panel (`sr-only` below),
@@ -377,7 +375,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             type="button"
             data-derivation-trigger
             className={cn(
-              'group relative flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-3 text-left outline-none transition-colors duration-snap ease-out motion-reduce:transition-none',
+              'group relative flex min-h-10 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-surface px-4 py-2 text-left outline-none transition-colors duration-snap ease-out motion-reduce:transition-none',
               FOCUS_RING_INSET
             )}
           >
@@ -391,7 +389,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                 the reader's eye. The label gives way (ellipsis) instead; the
                 trigger's `sr-only` name above carries it whole. */}
             <span
-              className="relative mr-auto flex min-w-0 flex-nowrap items-center gap-x-2"
+              className="relative flex min-w-0 flex-nowrap items-center gap-x-2"
               aria-hidden="true"
             >
               {/* Fixed icon slot, shared by every state: without it the text
@@ -400,26 +398,21 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
               <AnimatePresence mode="popLayout" initial={false}>
                 <StatusIcon key={status} status={status} t={t} enter={enter} leave={leave} />
               </AnimatePresence>
-              {/* The label rolls: the old one leaves upward, fading, while the
-                  new one rises into its place from below, overlapping
-                  (`popLayout`) inside a clip one line tall. Neither `wait` nor
-                  a cross-fade at one origin: `wait` left the header with no
-                  label for a few frames at the fold and the settle, and two
-                  phrases superimposed at one origin read as one garbled word
-                  („Fertigtung"). Offset vertically, they never share a
-                  position while both are legible.
-
-                  Keyed by the label's WORDS, not its count: when only the
-                  source count changes (it often does at the settle), this
-                  node stays and only the digits roll (`RollingCount`). */}
-              <span className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
+              {/* The label rolls (old one up and out, new one up from below,
+                  `popLayout`): `wait` left the header blank for frames, and two
+                  phrases at one origin read as one word („Fertigtung"). Its box
+                  opens to the new width. Keyed by the WORDS: a new count rolls
+                  only the digits (`RollingCount`). */}
+              <WidthGlide glideKey={labelKey} transition={glide} className="relative max-w-[calc(100%-1.75rem)] min-w-0 overflow-y-clip">
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
                     key={labelKey}
                     data-derivation-label
                     className={cn(
                       'block truncate text-sm font-medium',
-                      shimmer ? undefined : 'text-foreground'
+                      shimmer
+                        ? undefined
+                        : 'text-muted-foreground group-hover:text-foreground group-data-[state=open]:text-foreground transition-colors duration-quick ease-out motion-reduce:transition-none'
                     )}
                     {...roll}
                   >
@@ -438,7 +431,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                     )}
                   </motion.span>
                 </AnimatePresence>
-              </span>
+              </WidthGlide>
               {warning && (
                 <span
                   data-testid="derivation-warning"
@@ -460,24 +453,24 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
 
             {/* No box: a part that comes, goes or rolls stands left of the ones that stay. */}
             <span className="contents" aria-hidden="true">
-              {/* While the label is the activity, the summary sits here once
-                  the PANEL is 28rem wide: beside it, at 390 px, the label read
-                  only „Such…" (Herleitung audit, 2026-09). A container query,
-                  not `sm:`: a wide window with a narrow chat column is a phone
-                  to this header. From the answer's first word the label IS the
-                  summary, and this slot stays empty for good. */}
-              <AnimatePresence mode="popLayout" initial={false}>
-                {shimmer && (
-                  <motion.span
-                    key={`summary:${summaryLabel}`}
-                    data-derivation-summary
-                    className="hidden shrink-0 text-xs text-muted-foreground @md:inline"
-                    {...swap}
-                  >
-                    {summaryLabel}
-                  </motion.span>
-                )}
-              </AnimatePresence>
+              {/* Beside the activity once the PANEL (a container query, not `sm:`)
+                  is 28rem wide: at 390 px the label read „Such…" (Herleitung
+                  audit, 2026-09). From the answer's first word the label IS the
+                  summary, and this slot stays empty. */}
+              <WidthGlide glideKey={summaryLabel} transition={glide} className="relative hidden shrink-0 overflow-y-clip empty:hidden @md:block">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {shimmer && (
+                    <motion.span
+                      key={`summary:${summaryLabel}`}
+                      data-derivation-summary
+                      className="block text-xs whitespace-nowrap text-muted-foreground"
+                      {...swap}
+                    >
+                      {summaryLabel}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </WidthGlide>
               {/* The ending word rolls like the label beside it. `wait` left
                   the slot empty for the whole exit before the next word came. */}
               <span className="relative shrink-0 overflow-y-clip empty:hidden">
@@ -489,6 +482,7 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   )}
                 </AnimatePresence>
               </span>
+              <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-quick ease-out -rotate-90 group-data-[state=open]:rotate-0 motion-reduce:transition-none" />
               {(isThinking || isWaiting) && (
                 <span
                   data-derivation-elapsed
@@ -503,26 +497,20 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
                   </AnimatePresence>
                 </span>
               )}
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-quick ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
             </span>
           </button>
         </CollapsibleTrigger>
 
         {/* Expanded content. It fades in (no height: growing it laid the page
             out on every frame while the graph inside was still mounting, 300–
-            417 ms frame gaps on a phone, Herleitung audit 2026-09).
-
-            How it leaves depends on why (`custom`). The FOLD, when the answer
-            starts: the content fades on the exit easing with its height held,
-            then gives up its height in one frame while invisible, so the reader
-            never watches a box slide. A reader's own close keeps the collapse
-            (height and opacity together), on the exit easing. Reduced motion:
-            both instant. `overflow-hidden` so the collapse clips. */}
-        <AnimatePresence initial={false} custom={{ reason: closeReason, reducedMotion }}>
+            417 ms frame gaps on a phone, Herleitung audit 2026-09). It leaves
+            with height and opacity together on the exit easing; instant under
+            reduced motion. `overflow-hidden` so the collapse clips. */}
+        <AnimatePresence initial={false} custom={reducedMotion}>
           {open && (
             <motion.div
               key="derivation-content"
-              custom={{ reason: closeReason, reducedMotion }}
+              custom={reducedMotion}
               variants={contentVariants}
               initial="hidden"
               animate="shown"
@@ -531,22 +519,19 @@ const ChatThinkingView: FC<ChatThinkingProps> = ({
             >
               <SlideBelowScope.Provider value={settleBlocks}>
               <div ref={blocksRef} className="relative">
-                  {(!filesOnly || showTechnicalSteps) && (
-                    <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
-                      <ReasoningFlow
-                        steps={steps}
-                        userQuestion={userQuestion}
-                        answerConfidence={answerConfidence}
-                        citations={citations}
-                        escalationReason={escalationReason}
-                        retrievalLedger={retrievalLedger}
-                        live={isThinking}
-                        sourceCards={sourceCards}
-                      />
-                    </div>
-                  )}
-
-                  <FileWorkList works={works} className="border-base border-t px-4 pb-3 pt-3" />
+                  <div className="border-base border-t px-2 pb-3 pt-3 sm:px-4">
+                    <ReasoningFlow
+                      steps={steps}
+                      userQuestion={userQuestion}
+                      answerConfidence={answerConfidence}
+                      citations={citations}
+                      escalationReason={escalationReason}
+                      retrievalLedger={retrievalLedger}
+                      live={isThinking}
+                      sourceCards={sourceCards}
+                      works={works}
+                    />
+                  </div>
 
                   {/* The subagents the turn ran (AG-UI 1.0 SUBAGENT_*), nested; nothing without one. */}
                   <SubagentGroups steps={steps} className="border-base border-t px-4 pb-3 pt-3" />

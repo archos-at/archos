@@ -19,7 +19,7 @@ import {
   TypingIndicator,
   WelcomeState,
 } from '../chat-area/chat-area-states'
-import { turnEnding, NO_MESSAGES, welcomeEntrance } from '../chat-area/chat-area-helpers'
+import { turnEnding, LIST_END, NO_MESSAGES, welcomeEntrance } from '../chat-area/chat-area-helpers'
 import type { ChatAreaController } from './use-chat-area-controller'
 
 export function ChatMessageList({ controller }: { controller: ChatAreaController }) {
@@ -87,7 +87,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                 'flex flex-col gap-4',
                 TOOLBAR_CLEAR_PADDING
               )}
-              style={{ paddingBottom: 'calc(var(--composer-h, 11rem) + 1.5rem)' }}
+              style={{ paddingBottom: LIST_END }}
             >
               {/* The observed list holds the messages and nothing else. The
                   anchor spacer below is its sibling: the observer refits the spacer,
@@ -111,6 +111,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                   initial={switchedFrom === null ? false : { opacity: 0 }}
                   animate={{ opacity: 1, transition: controller.arrivalFade }}
                   data-testid="thread-turns"
+                  data-morph-flow
                 >
                 <AnimatePresence initial={false} presenceAffectsLayout={false}>
                   {controller.displayableMessages.map((message) => {
@@ -185,9 +186,6 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         body: message.content,
                       })
 
-                    if (message.id === controller.heldAnswerId) return null
-                    controller.renderedIdsRef.current.add(message.id)
-
                     const isAnchorTarget = isUserMessage && message.id === controller.anchorId
 
                     const messageAuthorship = controller.authorship.get(message.id)
@@ -242,16 +240,14 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                         {/* Assistant-side thread spine: the Herleitung shares the
                             answer card's width and left alignment, so the reasoning and
                             the answer stack as ONE left column (the user bubble stays
-                            right-aligned). Shown from the send, open while the turn
-                            works, folded to its one-line bar when the answer's first
-                            words arrive; the bar stays live until the settle, which
-                            then changes only its status. */}
+                            right-aligned). Shown from the send as one line that opens
+                            only when the reader asks; the line stays live until the
+                            settle, which then changes only its status. */}
                         {showDerivation && (
                           <div className="w-full">
                             <ChatThinking
                               steps={messageSteps}
                               isThinking={isCurrentlyStreaming}
-                              autoOpen={isCurrentlyStreaming && hasThinkingSteps && !answering}
                               answering={answering}
                               since={message.timestamp}
                               answerDurationMs={agentMsg?.answerDurationMs}
@@ -420,6 +416,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                           <SpectatedTurn
                             turn={spectatedTurn}
                             label={controller.turnInFlightLabel}
+                            question={controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.content}
                             since={
                               controller.messages?.find((m) => m.id === spectatedTurn.turnId)?.timestamp
                             }

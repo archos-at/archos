@@ -25,7 +25,7 @@ async def test_a_second_question_about_the_same_law_downloads_nothing_either():
         output = await lookup.call(question="How high may one build? § 75", instrument="Building Code")
 
     assert portal.documents_requested == [xa.CODE_URL]
-    assert "Punkt: § 75" in output
+    assert "\n[1] § 75" in output
 
 
 @pytest.mark.parametrize("name", ["law_lookup", "ris_lookup", "ris_lookup_tool"])

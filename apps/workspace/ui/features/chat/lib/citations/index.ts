@@ -11,6 +11,7 @@ export {
   identityMatches,
   isCited,
   locusKey,
+  locusNumbers,
   locusOf,
   normalizeFileKey,
   normalizeFileName,
@@ -56,6 +57,7 @@ export { buildCitationModel, citationSnippet, type CitationInputs } from './buil
 export {
   citedFileName,
   openAtLocus,
+  citedAndOpenedPage,
   resolveCitationTarget,
   type CitationTarget,
   type StoredDocumentRef,

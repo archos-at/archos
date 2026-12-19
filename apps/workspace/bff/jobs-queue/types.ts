@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BFF_JOB_PRIORITY, type BffJobPriority } from '@/lib/db/schema/bff-job-queue'
+import { UPLOAD_BATCH_REVISION_NOTICES } from '@/lib/db/schema/upload-batches'
 import { filesPrioritySchema } from '@/lib/files-contract/zod.generated'
 import { requesterSchema } from './requester'
 
@@ -23,9 +24,8 @@ export const BFF_JOB_KINDS = [
   'filing_review',
   'inbox_push',
   'annotation_due_reminders',
-  'revision_notice',
   'revision_changes',
-  'document_check',
+  'revision_told',
   'inbound_mail_receive',
   'inbound_mail_suggest',
   'inbound_mail_file',
@@ -203,13 +203,15 @@ export const annotationDueRemindersPayloadSchema = z.object({
 })
 export type AnnotationDueRemindersPayload = z.infer<typeof annotationDueRemindersPayloadSchema>
 
-export const revisionNoticePayloadSchema = z.object({
-  noticeId: z.guid(),
-  newerId: z.guid(),
-  olderId: z.guid(),
-  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
+export const revisionTellSchema = z.object({
+  anchorId: z.string().min(1).max(200),
+  actorUserId: z.string().min(1).nullable(),
+  versionId: z.guid().nullable(),
+  previousUploaderIds: z.array(z.string().min(1)).max(20),
+  changeSummary: z.string().max(8000).nullable(),
+  audience: z.enum(UPLOAD_BATCH_REVISION_NOTICES).optional(),
 })
-export type RevisionNoticePayload = z.infer<typeof revisionNoticePayloadSchema>
+export type RevisionTell = z.infer<typeof revisionTellSchema>
 
 export const revisionChangesPayloadSchema = z.object({
   documentId: z.guid(),
@@ -218,17 +220,12 @@ export const revisionChangesPayloadSchema = z.object({
   olderVersionId: z.guid().nullable(),
   actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
   pages: z.array(z.number().int().positive()).min(1).optional(),
+  tell: revisionTellSchema.optional(),
 })
 export type RevisionChangesPayload = z.infer<typeof revisionChangesPayloadSchema>
 
-export const documentCheckPayloadSchema = z.object({
-  checkId: z.guid(),
-  documentId: z.guid(),
-  actor: z.object({ userId: z.string().min(1), email: z.string().nullable() }),
-  conversationId: z.string().min(1).nullable(),
-  waits: z.number().int().nonnegative(),
-})
-export type DocumentCheckPayload = z.infer<typeof documentCheckPayloadSchema>
+export const revisionToldPayloadSchema = z.object({ newerId: z.guid(), olderId: z.guid(), tell: revisionTellSchema })
+export type RevisionToldPayload = z.infer<typeof revisionToldPayloadSchema>
 
 export const sitePhotoCheckPayloadSchema = z.object({
   photoId: z.guid(),

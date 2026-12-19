@@ -59,8 +59,8 @@ describe('useProjectBimModels', () => {
     await waitFor(() => expect(b.result.current.isLoading).toBe(false))
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      '/api/projects/proj-1/bim/models',
-      '/api/projects/proj-2/bim/models',
+      '/api/projects/proj-1/bim/models?detail=full',
+      '/api/projects/proj-2/bim/models?detail=full',
     ])
   })
 
@@ -165,6 +165,39 @@ describe('waiting for an extraction', () => {
     await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS - 1))
     expect(fetchMock).toHaveBeenCalledTimes(1)
     await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the models it shows when a re-read fails, and reads again on the slow clock', async () => {
+    fetchMock
+      .mockResolvedValueOnce(listing('extracting'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(listing('ready'))
+    const { result } = renderHook(() => useProjectBimModels('proj-1'))
+    await landed()
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
+    expect(result.current.data?.[0]?.status).toBe('extracting')
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(result.current.data?.[0]?.status).toBe('ready')
+  })
+
+  it('drops the models and stops reading when a re-read is refused', async () => {
+    fetchMock
+      .mockResolvedValueOnce(listing('extracting'))
+      .mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })
+    const { result } = renderHook(() => useProjectBimModels('proj-1'))
+    await landed()
+
+    await act(() => vi.advanceTimersByTimeAsync(EXTRACTION_FALLBACK_POLL_MS))
+    expect(result.current.data).toBeNull()
+    expect(result.current.error).toBe('load-failed')
+    expect(live.current!.open()).toEqual([])
+
+    await act(() => vi.advanceTimersByTimeAsync(3 * EXTRACTION_FALLBACK_POLL_MS))
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 

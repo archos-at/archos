@@ -4,7 +4,8 @@ import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-t
 
 export const createComposerActions = (
   set: MessagesSet,
-  get: MessagesGet
+  get: MessagesGet,
+  pageSide: () => string | null | undefined
 ): Pick<
   MessagesSlice,
   | 'setComposerPrefill'
@@ -25,7 +26,7 @@ export const createComposerActions = (
       set(
         {
           composerPrefill: prefill,
-          ...(subject !== undefined ? { composerSubject: subject ?? null } : {}),
+          ...(subject !== undefined ? { composerSubject: subject ?? null, composerSubjectSide: pageSide() } : {}),
         },
         false,
         'setComposerPrefill'
@@ -37,7 +38,7 @@ export const createComposerActions = (
     },
 
     setComposerSubject: (subject: ComposerSubject | null) => {
-      set({ composerSubject: subject }, false, 'setComposerSubject')
+      set({ composerSubject: subject, composerSubjectSide: pageSide() }, false, 'setComposerSubject')
     },
 
     setComposerTemporary: (temporary: boolean) => {

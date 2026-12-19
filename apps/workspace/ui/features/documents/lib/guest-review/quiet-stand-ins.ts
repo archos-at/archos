@@ -21,6 +21,7 @@ export const guestInbox: InboxClient = {
   markAllRead: async () => NOTHING,
   markMarkRead: async () => NOTHING,
   markMarksSetRead: async () => NOTHING,
+  markRevisionRead: async () => NOTHING,
   unreadMarks: async () => [],
   markUnread: async () => NOTHING,
   archive: async () => NOTHING,

@@ -23,6 +23,7 @@ from agent.common.profiler import track_agent_profile
 from agent.common.retrieval_status import documents_loading_step
 from agent.common.turn_decision import MISSING_TRACE
 from agent.common.turn_decision import TurnDecision
+from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
 from agent.common.wire_v2 import EventBody
@@ -117,7 +118,7 @@ class ChatDeepResearcherConfig(FunctionBaseConfig, name="chat_deepresearcher_age
         description=(
             "Optional LLM for the async post-answer memory-reflection stage. When set, after each "
             "answer is returned a background task reviews the turn against the project's existing "
-            "memory and records any durable finding the in-turn `remember` tool missed. Unset "
+            "memory and records any durable finding the in-turn memory notes missed. Unset "
             "disables reflection entirely (no extra LLM call)."
         ),
     )
@@ -174,9 +175,13 @@ def _turn_state(
         focus_file_name=inputs.focus_file_name,
         focus_shelf=inputs.focus_shelf,
         focus_region=inputs.focus_region,
+        focus_element=inputs.focus_element,
+        focus_passage=inputs.focus_passage,
         reply_in_thread=inputs.reply_in_thread,
         trigger=inputs.trigger,
         answer_excerpt=inputs.answer_excerpt,
+        beside_file_name=inputs.beside_file_name,
+        beside_document_id=inputs.beside_document_id,
         project_context=context.project_context,
         project_memory=context.project_memory,
         office_memory=context.office_memory,
@@ -372,9 +377,11 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
     )
 
 
-async def _bind_turn_decision(request: RequestContext | None, conversation_id: str | None) -> None:
+async def _bind_turn_decision(
+    request: RequestContext | None, conversation_id: str | None, focus: TurnFocus | None = None
+) -> None:
     answer_id = turn_answer_message_id(conversation_id)
-    decision = await spanned("setup.turn_decision", _decide_turn(request, conversation_id, answer_id))
+    decision = await spanned("setup.turn_decision", _decide_turn(request, conversation_id, answer_id, focus))
     bind_turn_decision(decision)
     if decision is None:
         record_trace_metadata(**MISSING_TRACE)
@@ -385,7 +392,7 @@ async def _bind_turn_decision(request: RequestContext | None, conversation_id: s
 
 
 async def _decide_turn(
-    request: RequestContext | None, conversation_id: str | None, answer_id: str | None
+    request: RequestContext | None, conversation_id: str | None, answer_id: str | None, focus: TurnFocus | None = None
 ) -> TurnDecision | None:
     header = getattr(request, "envelope_header", None)
     signature = getattr(request, "envelope_signature", None)
@@ -399,6 +406,7 @@ async def _decide_turn(
         answer_message_id=answer_id,
         user_id=getattr(request, "user_id", None),
         organization_id=getattr(request, "organization_id", None),
+        focus=focus,
     )
 
 
@@ -411,7 +419,7 @@ def _turn_runner(agent: AnsweringAgent, config: ChatDeepResearcherConfig, stage_
         request = RequestContext.from_context()
         inputs = extract_turn_inputs(query)
         logger.info("ChatDeepResearcherAgent: %s (data sources: %s)", inputs.query_text, inputs.data_sources)
-        await _bind_turn_decision(request, conversation_id)
+        await _bind_turn_decision(request, conversation_id, inputs.decision_focus)
         if inputs.reply_in_thread:
             withhold_restricted_for_thread()
         bind_cross_project_turn(CrossProjectTurn())

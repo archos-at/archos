@@ -31,7 +31,7 @@ uv workspace. How they fit and how they are tested:
 - Read a third-party key from the tool's config at build time, never from
   `os.environ` at import.
 - Return citable evidence as `GroundingHit` records through
-  `render_grounding_block`, every body inside the `passage_fence` fence. Before
+  `render_grounding_block`, and put other text from outside through `quote()` or `named()`. Before
   you change a producer, read
   [Returning evidence](../docs/architecture/python-packages.md#returning-evidence).
 - Say "no supporting passage" only through `GroundingBlock.coverage_gap`, and

@@ -4,8 +4,12 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { documentFileUrl } from '@/lib/documents/urls'
+import { useDocumentsGeneration } from '@/lib/documents/document-changes'
+import { documentFileUrl, documentVersionFileUrl } from '@/lib/documents/urls'
 import { openAtLocus, type CitationLocus, type CitationRef } from '../../lib/citations'
+import { showCitedInView } from '../../cited-in-view'
+import { loadCitedVersionStanding } from '../../hooks/use-cited-version'
+import { citedVersionOf } from '../../lib/citations/cited-version'
 import {
   RENDITION_PENDING_NOTICE_MS,
   asDownloadTarget,
@@ -17,7 +21,7 @@ import {
 import { useCitationDownload } from './use-citation-download'
 import { CitationDocumentDialog } from './citation-document-dialog'
 
-export type PreviewOutcome = 'opened' | 'downloaded' | 'failed'
+export type PreviewOutcome = 'opened' | 'inView' | 'downloaded' | 'failed' | 'superseded'
 
 export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRef) => {
   const t = useTranslations(chatCopy)
@@ -33,18 +37,44 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [citation?.locus?.key])
 
+  const generation = useDocumentsGeneration()
   const isImage = isImageTarget(target)
   const rendition = isRenditionTarget(target)
   const { download } = useCitationDownload(asDownloadTarget(target))
 
   const openPreview = async (locus?: CitationLocus): Promise<PreviewOutcome> => {
-    if (locus && citation) setActiveLocus(openAtLocus(citation.document, locus))
-    else if (locus) setActiveLocus(locus)
+    const shown = locus && citation ? openAtLocus(citation.document, locus) : (locus ?? activeLocus)
+    if (locus) setActiveLocus(shown)
     if (target.document.type === 'base') {
       setIsOpen(true)
       return 'opened'
     }
     setIsResolving(true)
+    const cited = citation && !rendition ? citedVersionOf(citation, shown ?? citation.locus) : null
+    const pinned =
+      cited && cited.documentId === target.document.id
+        ? (await loadCitedVersionStanding(cited, generation, target.document.contentType)).openVersionId
+        : null
+    if (pinned) {
+      setSrc(documentVersionFileUrl(target.document.id, pinned))
+      setIsOpen(true)
+      setIsResolving(false)
+      return 'opened'
+    }
+    if (target.document.shelf !== 'session') {
+      const regions = shown?.regions
+      const inView = await showCitedInView({
+        documentId: target.document.id,
+        documentName: target.document.filename,
+        page: shown?.page ?? target.page,
+        passage: regions?.length ? null : (shown?.snippet ?? target.snippet),
+        regions,
+      })
+      if (inView.outcome === 'shown' || inView.outcome === 'superseded') {
+        setIsResolving(false)
+        return inView.outcome === 'shown' ? 'inView' : 'superseded'
+      }
+    }
     let pendingToast: string | number | undefined
     const pendingTimer = rendition
       ? setTimeout(() => {

@@ -50,7 +50,13 @@ export function useRevisionUpload({
             ? null
             : uploaded.unchanged
               ? { kind: 'unchanged', number }
-              : { kind: 'uploaded', number, day: localCalendarDay(new Date(uploaded.revision?.uploadedAt ?? Date.now())), reviewDueOn }
+              : {
+                  kind: 'uploaded',
+                  number,
+                  day: localCalendarDay(new Date(uploaded.revision?.uploadedAt ?? Date.now())),
+                  reviewDueOn,
+                  ...(uploaded.staleDraft ? { staleDraft: uploaded.staleDraft.versionNumber } : {}),
+                }
         )
         onUploaded?.(uploaded)
       } catch (error) {

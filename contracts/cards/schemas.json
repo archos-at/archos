@@ -1429,10 +1429,10 @@
                 "draft",
                 "in_review",
                 "changes_requested",
-                "approved",
                 "published",
                 "superseded",
-                "rejected"
+                "rejected",
+                "discarded"
               ],
               "type": "string"
             },
@@ -1816,7 +1816,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals). Absent: the proposal was not stored, and the card is a read-only notice that nothing was proposed",
+          "description": "The server proposal this card shows (proposal-create). Absent: the proposal was not stored, and the card is a read-only notice that nothing was proposed",
           "title": "Proposal Id"
         },
         "title": {
@@ -2238,7 +2238,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model as ifc_query reported it. Empty when the project has one model.",
+          "description": "File name of the model as bim-model-query reported it. Empty when the project has one model.",
           "title": "Model File"
         },
         "note": {
@@ -2255,7 +2255,7 @@
           "title": "Note"
         },
         "rule_ids": {
-          "description": "Rule ids from ifc_query operation='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to the requirements this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
+          "description": "Rule ids from bim-model-query op='compliance' (e.g. 'oib2-fire-resistance-load-bearing') to narrow the card to the requirements this answer is about. Empty shows all. Use ONLY ids the tool reported; the card says so when one does not resolve.",
           "items": {
             "type": "string"
           },
@@ -2286,7 +2286,7 @@
       "description": "What changed between two revisions of the model.\n\nNames the two files; the frontend computes the comparison by IFC GlobalId.\nUse for \"what changed since the last submission\" \u2014 the question a pair of\nplan PDFs cannot answer.",
       "properties": {
         "base_model_file": {
-          "description": "The OLDER revision's file name",
+          "description": "The older revision's file name",
           "minLength": 1,
           "title": "Base Model File",
           "type": "string"
@@ -2301,7 +2301,7 @@
             }
           ],
           "default": null,
-          "description": "The NEWER revision's file name. Empty uses the project's current model.",
+          "description": "The newer revision's file name. Empty uses the project's current model.",
           "title": "Model File"
         },
         "note": {
@@ -2341,7 +2341,7 @@
       "description": "One element of the model, in full, with a link into the 3D view.\n\nUse when the answer is ABOUT a specific element the user will want to look\nat \u2014 the wall that fails a requirement, the door being discussed. The card\ncarries only the GlobalId; every property shown is read live from the model.",
       "properties": {
         "global_id": {
-          "description": "IFC GlobalId returned by ifc_query. NEVER invent one \u2014 an id you did not see resolves to nothing.",
+          "description": "IFC GlobalId returned by bim-model-query. Never invent one: an unseen id resolves to nothing.",
           "minLength": 1,
           "title": "Global Id",
           "type": "string"
@@ -2393,7 +2393,7 @@
       "type": "object"
     },
     "IfcElementMatch": {
-      "description": "The SET of elements to highlight, as a filter rather than a list of ids.\n\nExactly the ``filters`` object passed to ``ifc_query`` \u2014 the browser re-runs\nit against the model, so the highlight covers every matching element and\nnothing has to survive the model's context window.\n\n``ifc_query`` spells its filter keys in camelCase (``ifcTypes``,\n``nameContains``) and this card is authored in snake_case like every other\ncard field. The agent is told to reuse the filter it already wrote, so BOTH\nspellings are accepted and normalise to the snake_case field: without the\naliases a copied filter validated cleanly with every key silently dropped,\nleaving an empty match, and a highlight group that selects nothing.",
+      "description": "The SET of elements to highlight, as a filter rather than a list of ids.\n\nExactly the ``filter`` object in the ``body`` of ``bim-model-query`` \u2014 the browser re-runs\nit against the model, so the highlight covers every matching element and\nnothing has to survive the model's context window.\n\n``bim-model-query`` spells its filter keys in camelCase (``ifcTypes``,\n``nameContains``) and this card is authored in snake_case like every other\ncard field. The agent is told to reuse the filter it already wrote, so BOTH\nspellings are accepted and normalise to the snake_case field: without the\naliases a copied filter validated cleanly with every key silently dropped,\nleaving an empty match, and a highlight group that selects nothing.",
       "properties": {
         "classification": {
           "anyOf": [
@@ -2503,7 +2503,7 @@
             }
           ],
           "default": null,
-          "description": "IFC GlobalIds returned by ifc_query OR by ifc_measure. NEVER invent these \u2014 an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a MEASUREMENT, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
+          "description": "IFC GlobalIds returned by bim-model-query or by ifc_measure. Never invent these: an id you did not see is a wrong answer. Use for a handful of elements the answer names; use 'match' for a set. When the answer came from a measurement, the ids to highlight are the ones the measurement itself names: every ifc_measure answer ends with a 'Bezug:' line listing exactly the elements the number was derived from, and highlighting those shows the user the thing that was measured rather than a description of it.",
           "title": "Global Ids"
         },
         "label": {
@@ -2522,7 +2522,7 @@
             }
           ],
           "default": null,
-          "description": "The ifc_query filter that selects this set. Preferred over global_ids for anything larger than a few elements \u2014 reuse the exact filters you queried with."
+          "description": "The bim-model-query filter that selects this set. Preferred over global_ids for anything larger than a few elements \u2014 reuse the exact filters you queried with."
         },
         "status": {
           "default": "info",
@@ -2579,7 +2579,7 @@
       "type": "object"
     },
     "IfcPropertyMatch": {
-      "description": "One property predicate, in ifc_query's own filter grammar.",
+      "description": "One property predicate, in the filter grammar of bim-model-query.",
       "properties": {
         "name": {
           "description": "Property name, e.g. 'IsExternal' or 'FireRating'",
@@ -2666,7 +2666,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model as ifc_query reported it. Empty when the project has one model.",
+          "description": "File name of the model as bim-model-query reported it. Empty when the project has one model.",
           "title": "Model File"
         },
         "note": {
@@ -2743,7 +2743,7 @@
             }
           ],
           "default": null,
-          "description": "File name of the model, exactly as ifc_query reported it (e.g. 'haus-a.ifc'). Leave empty when the project has only one model.",
+          "description": "File name of the model, exactly as bim-model-query reported it (e.g. 'haus-a.ifc'). Leave empty when the project has only one model.",
           "title": "Model File"
         },
         "note": {
@@ -2794,6 +2794,23 @@
     "LookCard": {
       "description": "Where the agent looked on one document in this turn, and what it showed the room there.\n\nSystem-emitted (``tools/look/cards.py``) once the answer is final, from the\nlooks the answer relies on; the model cannot emit it (``SYSTEM_CARD_TYPES``).",
       "properties": {
+        "counts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/LookCount"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The counts the answer states on this document, each with its places ringed",
+          "title": "Counts"
+        },
         "document": {
           "$ref": "#/$defs/LookDocument"
         },
@@ -2803,7 +2820,6 @@
             "$ref": "#/$defs/LookItem"
           },
           "maxItems": 12,
-          "minItems": 1,
           "title": "Items",
           "type": "array"
         },
@@ -2819,6 +2835,97 @@
         "items"
       ],
       "title": "LookCard",
+      "type": "object"
+    },
+    "LookCount": {
+      "description": "A count the answer states, with a ring for every place it found.",
+      "properties": {
+        "page": {
+          "description": "The page counted, from 1",
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "revision_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The Fassung counted; absent means the Fassung current when the answer was given",
+          "title": "Revision Id"
+        },
+        "rings": {
+          "description": "A ring per place found, sure ones first, in reading order; fewer than `total` and `unsure` together when the count listed fewer places than it found",
+          "items": {
+            "$ref": "#/$defs/LookRing"
+          },
+          "maxItems": 400,
+          "title": "Rings",
+          "type": "array"
+        },
+        "total": {
+          "description": "The places found for sure",
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "unsure": {
+          "default": 0,
+          "description": "The places to check: they may be one, but were not clearly so",
+          "minimum": 0,
+          "title": "Unsure",
+          "type": "integer"
+        },
+        "what": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What was counted, as it was asked",
+          "title": "What"
+        },
+        "within": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "[x, y, w, h] of the area counted, as shares of the page; absent for the whole page",
+          "title": "Within"
+        }
+      },
+      "required": [
+        "page",
+        "total",
+        "rings"
+      ],
+      "title": "LookCount",
       "type": "object"
     },
     "LookDocument": {
@@ -2864,7 +2971,7 @@
       "type": "object"
     },
     "LookItem": {
-      "description": "One place on the document: a look the agent took, or a box or pointer it showed the room (`reference`).",
+      "description": "One place on the document: a look the agent took, a box or pointer it showed the room (`reference`), or a place the answer is about (`answer`): named by its letter, or, without one, the place the question framed.",
       "properties": {
         "frame": {
           "default": "page",
@@ -2905,12 +3012,27 @@
           "description": "A reference's label, as the room saw it",
           "title": "Label"
         },
+        "letter": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The letter the answer names an `answer` place by, A, B, \u2026 in this message only; absent on the place the question framed",
+          "title": "Letter"
+        },
         "origin": {
           "default": "look",
-          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here",
+          "description": "`look`: the agent looked here; `reference`: the agent pointed the room here; `answer`: the answer names this place by its `letter`, or, without one, it is the place the question framed",
           "enum": [
             "look",
-            "reference"
+            "reference",
+            "answer"
           ],
           "title": "Origin",
           "type": "string"
@@ -3040,8 +3162,36 @@
       "title": "LookItem",
       "type": "object"
     },
+    "LookRing": {
+      "description": "One place a count found: a ring around it on the page, without a number.",
+      "properties": {
+        "region": {
+          "description": "[x, y, w, h] of the symbol as shares of the page, origin top left",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Region",
+          "type": "array"
+        },
+        "unsure": {
+          "default": false,
+          "description": "A place that may be one but was not clearly so: drawn dashed",
+          "title": "Unsure",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "region"
+      ],
+      "title": "LookRing",
+      "type": "object"
+    },
     "MemoryProposalCard": {
-      "description": "A proposal to save a finding to long-term memory, confirmed by the user.\n\nSystem-emitted by the `remember` tool when an org-scoped write needs human\nauthorization. With `proposal_id` the note is a stored proposal (kind\n`memory`) the server files in the accepting person's session, org-wide or,\nif they choose, in the project; without one the browser writes it through the\nreader's own session.",
+      "description": "A proposal to save a finding to long-term memory, confirmed by the user.\n\nSystem-emitted by `organization-memory-create` when an org-scoped write needs human\nauthorization. With `proposal_id` the note is a stored proposal (kind\n`memory`) the server files in the accepting person's session, org-wide or,\nif they choose, in the project; without one the browser writes it through the\nreader's own session.",
       "properties": {
         "confidence": {
           "default": "medium",
@@ -3081,7 +3231,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals). Absent: the browser writes the note through the reader's own session, as before proposals were server objects",
+          "description": "The server proposal this card shows (proposal-create). Absent: the browser writes the note through the reader's own session, as before proposals were server objects",
           "title": "Proposal Id"
         },
         "supersedes": {
@@ -3133,7 +3283,7 @@
       "type": "object"
     },
     "NormReference": {
-      "description": "A verifiable pointer into a regulation (the atom of grounding).\n\nEvery required value MUST carry one so the architect can verify it against\nthe source. Never fabricate a reference.",
+      "description": "A verifiable pointer into a regulation (the atom of grounding).\n\nEvery required value carries one so the architect can verify it against\nthe source. A reference nothing retrieved cannot be verified, so never make one up.",
       "properties": {
         "document": {
           "description": "Regulation name, e.g. 'OIB-Richtlinie 2', '\u00d6NORM B 1600'",
@@ -3258,44 +3408,6 @@
       "title": "OperationProposalCard",
       "type": "object"
     },
-    "PlanCheckCard": {
-      "description": "A plan check the agent drew up, as the person decides and follows it: the check plan with Start,\nChange and Discard while it is planned, its progress while it runs, its counts once done.\n\nSystem-emitted (``tools/workspace/cards.py``) from a ``plan-check-create`` result; the model\ncannot emit it (``SYSTEM_CARD_TYPES``). The card carries ids only and reads the check live.",
-      "properties": {
-        "plan_check_id": {
-          "description": "The plan check's id",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Plan Check Id",
-          "type": "string"
-        },
-        "project_id": {
-          "description": "The project the check belongs to",
-          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "title": "Project Id",
-          "type": "string"
-        },
-        "title": {
-          "description": "The check's title when it was drawn up; the live check's title wins",
-          "maxLength": 200,
-          "minLength": 1,
-          "pattern": "^(?!\\s*[dD][aA][tT][aA]:)",
-          "title": "Title",
-          "type": "string"
-        },
-        "type": {
-          "const": "plan_check",
-          "default": "plan_check",
-          "title": "Type",
-          "type": "string"
-        }
-      },
-      "required": [
-        "plan_check_id",
-        "project_id",
-        "title"
-      ],
-      "title": "PlanCheckCard",
-      "type": "object"
-    },
     "ProjectProfilePatchCard": {
       "description": "Propose an update to the project brief (hard project facts) \u2014 applied only if the user accepts.",
       "properties": {
@@ -3325,7 +3437,7 @@
             }
           ],
           "default": null,
-          "description": "The server proposal this card shows (POST /api/internal/proposals), set where the answer's cards become final and never by the model. Absent: the browser applies the patch, as before proposals were server objects",
+          "description": "The server proposal this card shows (proposal-create), set where the answer's cards become final and never by the model. Absent: the browser applies the patch, as before proposals were server objects",
           "title": "Proposal Id"
         },
         "rationale": {
@@ -4372,7 +4484,6 @@
       "look": "#/$defs/LookCard",
       "memory_proposal": "#/$defs/MemoryProposalCard",
       "operation_proposal": "#/$defs/OperationProposalCard",
-      "plan_check": "#/$defs/PlanCheckCard",
       "project_profile_patch": "#/$defs/ProjectProfilePatchCard",
       "revision_compare": "#/$defs/RevisionCompareCard",
       "setback_plan": "#/$defs/SetbackPlanCard",
@@ -4442,9 +4553,6 @@
     },
     {
       "$ref": "#/$defs/RevisionCompareCard"
-    },
-    {
-      "$ref": "#/$defs/PlanCheckCard"
     },
     {
       "$ref": "#/$defs/IfcViewerCard"

@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 CARD_TYPE = "operation_proposal"
 
+PROPOSAL_KEY = "proposal"
+
 PROPOSE_DECISION = "propose"
 
 
@@ -26,10 +28,18 @@ class OperationProposal:
     summary: str
 
 
-def proposal_from(structured: object) -> OperationProposal | None:
-    if not isinstance(structured, dict) or structured.get("decision") != PROPOSE_DECISION:
-        return None
-    proposal_id, operation, summary = (structured.get(key) for key in ("proposalId", "operation", "summary"))
+def _stated_proposal(records: dict[str, Any], structured: dict[str, Any] | None) -> dict[str, Any]:
+    stated = records.get(PROPOSAL_KEY)
+    if isinstance(stated, dict):
+        return stated
+    if structured is None or structured.get("decision") != PROPOSE_DECISION:
+        return {}
+    return {**structured, "id": structured.get("proposalId")}
+
+
+def proposal_from(records: dict[str, Any], structured: dict[str, Any] | None) -> OperationProposal | None:
+    stated = _stated_proposal(records, structured)
+    proposal_id, operation, summary = (stated.get(key) for key in ("id", "operation", "summary"))
     if not (isinstance(proposal_id, str) and isinstance(operation, str) and isinstance(summary, str)):
         return None
     try:
@@ -63,31 +73,6 @@ def emit_operation_proposal_card(proposal: OperationProposal, call_input: dict[s
     registry.add(card)
     logger.info("Showed operation %s as proposal %s", proposal.operation, proposal.proposal_id)
     return True
-
-
-PLAN_CHECK_CREATE_OPERATION = "plan-check-create"
-PLAN_CHECK_CARD_TYPE = "plan_check"
-
-
-def emit_plan_check_card(structured: object) -> int | None:
-    registry = get_card_registry()
-    if registry is None or not isinstance(structured, dict):
-        return None
-    check_id, project_id, title = (structured.get(key) for key in ("id", "projectId", "title"))
-    if not (isinstance(check_id, str) and isinstance(project_id, str) and isinstance(title, str)):
-        return None
-    for index, shown in enumerate(registry.snapshot()):
-        if shown.get("type") == PLAN_CHECK_CARD_TYPE and shown.get("plan_check_id") == check_id:
-            return index + 1
-    try:
-        card = answer_card_adapter.validate_python(
-            {"type": PLAN_CHECK_CARD_TYPE, "plan_check_id": check_id, "project_id": project_id, "title": title[:200]}
-        ).model_dump(exclude_none=True)
-    except ValidationError:
-        logger.warning("The plan check could not be shown as a card", exc_info=True)
-        return None
-    registry.add(card)
-    return len(registry)
 
 
 REVISION_COMPARE_OPERATION = "document-revision-compare"
@@ -181,3 +166,36 @@ def emit_revision_compare_card(structured: object, call_input: dict[str, Any] | 
             return index + 1
     registry.add(card)
     return len(registry)
+
+
+def _task_text(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def emit_task_card(body: dict[str, Any], *, goal: str, kind: str) -> bool:
+    registry = get_card_registry()
+    if registry is None:
+        return False
+
+    task_id = _task_text(body.get("taskId"))
+    if not task_id:
+        logger.warning("Task API answered without a task id; no card emitted")
+        return False
+
+    card = {
+        "type": "task_created",
+        "task_id": task_id,
+        "kind": _task_text(body.get("kind")) or kind,
+        "title": _task_text(body.get("title")) or goal,
+        "goal": goal,
+        "due_at": _task_text(body.get("dueAt")),
+        "conversation_id": _task_text(body.get("conversationId")),
+    }
+    try:
+        validated = answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+    except ValidationError:
+        logger.exception("Failed to build task_created card for %s", task_id)
+        return False
+    registry.add(validated)
+    logger.info("Emitted task_created card (task=%s kind=%s)", task_id, card["kind"])
+    return True

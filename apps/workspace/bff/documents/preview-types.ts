@@ -10,6 +10,20 @@ export const INLINE_PREVIEW_CONTENT_TYPES = [
   'image/tiff',
 ] as const
 
+export type PagePictureType = 'image/png' | 'image/jpeg' | 'image/webp'
+
+const PAGE_PICTURES = new Map<string, PagePictureType>([
+  ['image/png', 'image/png'],
+  ['image/jpeg', 'image/jpeg'],
+  ['image/jpg', 'image/jpeg'],
+  ['image/webp', 'image/webp'],
+])
+
+export const pagePictureType = (contentType: string | null | undefined): PagePictureType | null =>
+  contentType == null ? null : (PAGE_PICTURES.get(contentType.trim().toLowerCase()) ?? null)
+
+export const isPagePicture = (contentType: string | null | undefined): boolean => pagePictureType(contentType) !== null
+
 export const TEXT_PREVIEW_CONTENT_TYPES = [
   'text/plain',
   'text/markdown',
@@ -88,9 +102,23 @@ export function isDrawingRenditionSource(file: { contentType?: string | null; fi
   return matchesTypeOrExtension(file, drawingTypes, drawingExtensions)
 }
 
+export const mediaTypeOf = (contentType: string | null | undefined): string =>
+  contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+
+const PICTURE_BY_NAME: Record<string, PagePictureType> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+}
+
+const pictureNamed = (name: string): PagePictureType | null =>
+  PICTURE_BY_NAME[name.trim().toLowerCase().split('.').pop() ?? ''] ?? null
+
 export function storedContentType(file: { name: string; type: string }): string | null {
   if (isDrawingRenditionSource({ filename: file.name })) return 'application/dxf'
-  return file.type || null
+  const unnamed = !file.type || mediaTypeOf(file.type) === 'application/octet-stream'
+  return (unnamed ? pictureNamed(file.name) : null) ?? (file.type || null)
 }
 
 export function isRenditionSource(file: { contentType?: string | null; filename?: string | null }): boolean {

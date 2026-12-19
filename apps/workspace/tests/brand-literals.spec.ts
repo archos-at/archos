@@ -18,6 +18,7 @@ const BRAND_TOKENS = 'shared/brand/tokens.vars.css'
 const inTree = (path: string): boolean =>
   (path.startsWith('app/') || path.startsWith('ui/') || path.startsWith('shared/')) &&
   !path.startsWith('shared/brand/') &&
+  !path.startsWith('shared/document-design/') &&
   !path.split('/').includes('dev')
 
 const tsFiles = (): string[] => productionSources().filter(inTree)
@@ -239,12 +240,11 @@ const DATEIEN_MODULES = modulesOf(
   'FilesHeaderControls',
   'OpenMarksChip',
   'usePhoneRootTools',
-  'FilePreviewDetailsPanel',
+  'ViewDetailsContent',
   'PageReadings',
   'FolderReadState',
   'FileName',
-  'ReaderHeader',
-  'FilePreviewChrome',
+  'ViewHeader',
   'FileSearchBar',
   'FolderBinPanel',
   'OpenPointsPanel',
@@ -277,7 +277,7 @@ function pressKeyOf(element: Opening): string {
 }
 
 const BOLD_ALLOWED = modulesOf('Logo', 'ReadingMilestoneCard')
-const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'ReviewPageLayer', 'PageMarks', 'MermaidDiagram', 'OlderPage', 'MinutesPaper', 'MinutesPage')
+const WHITE_ALLOWED = modulesOf('LiveCursor', 'CommentPin', 'PageThumbnailButton', 'SketchFigure', 'QuestionControl', 'PageMarks', 'MermaidDiagram', 'OlderPage', 'MinutesPaper', 'MinutesPage')
 const CAPITALS_ALLOWED = new Set([...modulesOf('Logo', 'FileExtChip', 'FileListView', 'FolderBinPanel', 'DocumentKindThumbnail', 'MessageAuthor', 'AuthorityTag'), moduleOf('FileCard', 'ui/features/documents/')])
 const H1_ALLOWED = modulesOf('WelcomeState', 'StatusScreen', 'OrganizationSetup', 'ReadingStep', 'RoundList', 'MarkdownH1')
 const LEGAL_DIRECTORY = 'app/legal/[slug]/'
@@ -450,6 +450,27 @@ describe('tracking', () => {
       }),
     ]
     expect(offenders).toEqual([])
+  })
+})
+
+describe('the marks on a plan (globals.css)', () => {
+  const tintOf = (selector: string, prop: string): (string | undefined)[] => rulesWith(sheet(GLOBALS), selector).map((rule) => declarationsOf(rule).get(prop))
+
+  it('ring the open change without widening its border, so the label inside the patch keeps its place', () => {
+    const open = rulesWith(sheet(GLOBALS), ".change-mark[aria-current='true']")
+    expect(open.length).toBeGreaterThan(0)
+    const widths = open.flatMap((rule) => [...declarationsOf(rule).keys()].filter((prop) => prop === 'border' || /^border(-[a-z]+)?-width$/.test(prop)))
+    expect(widths).toEqual([])
+  })
+
+  it('draw a Brandschutz change in the paper’s red, which does not turn with the theme', () => {
+    expect(tintOf(".change-mark[data-guard='fire_rating']", '--change-ink')).toEqual(['var(--paper-error)'])
+    expect(tintOf(".change-mark-fold[data-guard='fire_rating']", '--change-ink')).toEqual(['var(--paper-error)'])
+  })
+
+  it('give a cited region’s label the evidence ink its frame takes', () => {
+    expect(tintOf('.evidence-plan .region-label', '--passage-tint')).toEqual(['var(--evidence-ink)'])
+    expect(tintOf('.evidence-plan .region-highlight', '--passage-tint')).toContain('var(--evidence-ink)')
   })
 })
 
@@ -662,6 +683,11 @@ describe('press, thumb and sheet', () => {
     expect(ratio(layer.get('--field-border') ?? '', layer.get('--desk') ?? '')).toBeGreaterThanOrEqual(3)
   })
 
+  it('a field’s list keeps its field’s border as its edge in dark, where it opens over a dialog nearly its own grey', () => {
+    expect(dark().get('--elevation-list')?.startsWith('0 0 0 1px var(--field-border)')).toBe(true)
+    expect(literalHasRun(moduleOf('SelectContent'), ['rounded-surface', 'shadow-list'])).toBe(true)
+  })
+
   it('a folder is a sheet that opens: 56px, radius 4 inside its frame, elevation 1, a chevron at its end', () => {
     expect(stringConst(parseSource(moduleOf('FOLDER_SHEET')), 'FOLDER_SHEET')).toBe('rounded-surface bg-sheet shadow-sm')
     const tile = parseSource(moduleOf('FolderCard'))
@@ -729,7 +755,7 @@ describe('lines for lists, space for sections', () => {
   })
 
   it('Dateien names its planes: no „one grey“ fill (bg-muted, bg-secondary) where a desk, a sheet or a selection is meant', () => {
-    const surfaces = new Set([...modulesOf('DocumentKindThumbnail', 'FilePreviewDocumentPanel', 'FileTextPage', 'InspectorGroup')])
+    const surfaces = new Set([...modulesOf('DocumentKindThumbnail', 'ViewPlan', 'FileTextPage', 'InspectorGroup')])
     const offenders = tsFiles()
       .filter((path) => inDateien(path) || surfaces.has(path))
       .filter((path) => classesOf(path).some((token) => unvaried(token) && ['bg-muted', 'bg-secondary'].includes(utilityOf(token))))
@@ -970,8 +996,8 @@ describe('a folder row in the table’s columns', () => {
 })
 
 describe('said once per view', () => {
-  it('the preview header draws no format box and no type chip', () => {
-    const chrome = parseSource(moduleOf('FilePreviewChrome'))
+  it('the view’s header draws no format box and no type chip', () => {
+    const chrome = parseSource(moduleOf('ViewHeader'))
     expect(elementsNamed(chrome, ['FileExtChip'])).toEqual([])
     expect(nodesOf(chrome, ts.isCallExpression).filter((call) => calleeName(call) === 'tagLabel')).toEqual([])
   })
@@ -1131,9 +1157,9 @@ describe('rows, weights and the phone', () => {
         return stringAttribute(element, 'className') === 'text-balance text-section text-foreground' && parent !== undefined && childShapes(parent).includes('title')
       }),
     ).toBe(true)
-    const address = moduleOf('InboundMailAddressBlock')
-    expect(classRunsOf(address).filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
-    expect(classRunsOf(address).some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
+    const addressRuns = [moduleOf('InboundMailAddressBlock'), moduleOf('AddressValue', 'ui/features/inbound-mail/')].flatMap(classRunsOf)
+    expect(addressRuns.filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
+    expect(addressRuns.some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
   })
 
   it('a field is white with the 3:1 field border, never a desk well', () => {
@@ -1175,12 +1201,13 @@ describe('rows, weights and the phone', () => {
     expect(classes.some((token) => token.includes('-mx-') || token.includes('rounded-none'))).toBe(false)
   })
 
-  it('the preview’s title is the section step and its page lies at elevation 2 on the desk', () => {
-    expect(hasClassAttribute(parseSource(moduleOf('FilePreviewChrome')), 'text-foreground truncate text-section')).toBe(true)
-    for (const name of ['FilePreviewDocumentPanel', 'FileTextPage']) {
-      expect(summaryOf(moduleOf(name)).literals.includes('shadow-lg'), name).toBe(false)
+  it('the view’s name is a step of its crumb, and its page lies at elevation 2 on the desk at any width', () => {
+    expect(summaryOf(moduleOf('DocumentHeader')).literals).toContain('text-foreground min-w-0 truncate text-sm font-medium')
+    expect(mentions(moduleOf('ViewHeader'), 'DOCUMENT_HEADER_NAME')).toBe(true)
+    for (const name of ['ViewPlan', 'FileTextPage']) {
+      expect(summaryOf(moduleOf(name)).literals.some((literal) => literal.split(' ').includes('shadow-lg')), name).toBe(false)
     }
-    expect(hasShape(parseSource(moduleOf('FilePreviewBody')), "! peeking && ! reader && 'bg-desk'")).toBe(true)
+    expect(summaryOf(moduleOf('ViewPlan')).literals.some((literal) => literal.split(' ')[0] === 'bg-desk')).toBe(true)
   })
 
   it('the label step is 12/16/500 (`SectionLabel`, the card eyebrow)', () => {

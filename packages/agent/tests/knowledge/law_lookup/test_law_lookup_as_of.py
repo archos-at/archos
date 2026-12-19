@@ -116,11 +116,11 @@ def test_a_date_with_trailing_text_is_no_date_but_a_timestamp_is_its_day():
     assert in_force_on({engine.in_force_from: "2015-01-01 (provisional)"}, date(2020, 1, 1), engine) is False
 
 
-def _offered(tool) -> tuple[str, set[str]]:
+def _offered(tool) -> tuple[str, dict[str, dict]]:
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
     function = convert_to_openai_tool(tool)["function"]
-    return function["description"], set(function["parameters"]["properties"])
+    return function["description"], function["parameters"]["properties"]
 
 
 @pytest.mark.asyncio
@@ -140,8 +140,11 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
             {"question": "What does § 3 say?", "application": "National", "as_of": "2019-06-01"}
         )
 
-    assert arguments == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
-    assert description == describe(law_source(xa.FALLBACK_SOURCE)) and "as_of (str)" in description
+    assert set(arguments) == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
+    assert description == describe(law_source(xa.FALLBACK_SOURCE))
+    described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
+    assert described == list(arguments), "the description says what each argument takes"
+    assert "`project-get` `view: base`" in description
     assert "old version" in output and "new version" not in output
 
 
@@ -161,7 +164,7 @@ async def test_today_reads_the_consolidated_law_and_dates_it_with_no_hits_versio
     assert "Today's version applies" in output
 
     assert set(portal.documents_requested) == {xa.CODE_URL}
-    assert "Fassung 2015-01-01" not in output and "Fassung 2021-01-01" not in output
+    assert "version of" not in output
 
 
 @pytest.mark.asyncio
@@ -172,7 +175,7 @@ async def test_a_hit_read_from_its_own_version_document_keeps_its_date():
     output = await _ask(portal, **_ARGS)
 
     assert portal.documents_requested == [OLD_URL]
-    assert "Fassung 2015-01-01" in output
+    assert "\n[1] § 3, version of 2015-01-01\n" in output
 
 
 TODAY = date(2026, 11, 12)
@@ -247,8 +250,8 @@ async def test_today_as_the_day_reads_the_named_act_as_a_call_without_a_day_does
     portal = _regional_versions(*_ALL_VERSIONS)
     output = await _ask_on(portal, catalog=[_regional_code()], **_REGIONAL_ARGS, as_of="2026-11-12")
 
-    assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
-    assert "Every new building provides parking spaces" in output
+    assert portal.documents_requested == [NEW_60]
+    assert "One parking space per two flats (2021)" in output
     assert output.startswith("as_of 2026-11-12 is today")
     assert "version document of that day" not in output
 
@@ -258,7 +261,7 @@ async def test_a_later_day_reads_today_and_says_it_is_todays_text():
     portal = _regional_versions(*_ALL_VERSIONS)
     output = await _ask_on(portal, catalog=[_regional_code()], **_REGIONAL_ARGS, as_of="2027-03-01")
 
-    assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
+    assert portal.documents_requested == [NEW_60]
     assert output.startswith("as_of 2027-03-01 is after today (2026-11-12): the text in force today.")
 
 
@@ -334,7 +337,7 @@ async def test_the_note_of_a_day_read_as_today_keeps_the_answers_records():
 
 
 @pytest.mark.asyncio
-async def test_a_past_days_version_found_and_not_read_is_named():
+async def test_every_asked_version_of_a_past_day_is_read():
     portal = _regional_versions(*_ALL_VERSIONS)
     old_62 = f"https://{xa.DOCS}/documents/regional/XAR62-2015.html"
     old_63 = f"https://{xa.DOCS}/documents/regional/XAR63-2015.html"
@@ -352,5 +355,6 @@ async def test_a_past_days_version_found_and_not_read_is_named():
     args = {**_REGIONAL_ARGS, "instrument": f"§§ 61, 62 and 63 {REGIONAL}"}
     output = await _ask_on(portal, **args, as_of="2019-06-01")
 
-    assert len(portal.documents_requested) == 2
-    assert "Versions of 2019-06-01 found and not read in this call: § 63." in output
+    assert len(portal.documents_requested) == 3
+    assert "Provision 63 (2015)" in output
+    assert "found and not read" not in output

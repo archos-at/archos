@@ -8,8 +8,6 @@ export const sheetReview: typeof en = {
   compare: {
     title: 'Vergleichen mit …',
     older: 'Älterer Fassung',
-    other: 'Anderer Zeichnung',
-    list: 'Raumliste',
     nothing: 'Noch nichts zum Vergleichen',
   },
   share: {
@@ -76,6 +74,7 @@ export const sheetReview: typeof en = {
     noNumberHint: 'Das heißt nicht, dass es keine gibt. Versuchen Sie es gleich noch einmal, oder tippen Sie eines auf dem Blatt an.',
     notLookedAt: '{count, plural, one {# Stelle konnte nicht angesehen werden.} other {# Stellen konnten nicht angesehen werden.}}',
     leftOut: '{count, plural, one {# weiteres wurde nicht angesehen.} other {# weitere wurden nicht angesehen.}} Ziehen Sie einen kleineren Rahmen, um den Rest zu zählen.',
+    unreadAreas: '{count, plural, one {Ein Teil des Blatts wurde} other {# Teile des Blatts wurden}} nicht rechtzeitig angesehen, dort ist nichts gezählt. Das heißt nicht, dass dort keine sind.',
     exampleInLegend: 'Das gewählte ist das Muster der Legende und wird darum nicht mitgezählt.',
     toCheck: '{count, plural, one {# Stelle zu prüfen} other {# Stellen zu prüfen}}',
     checked: 'Alle Stellen geprüft.',
@@ -117,5 +116,17 @@ export const sheetReview: typeof en = {
     number: 'Unterschied {number}',
     end: 'Beenden',
     hint: 'Was Sie bestätigen, kommt ins Protokoll.',
+  },
+  notRaised: {
+    earlier: '{count, plural, one {Ein früher beiseitegelegter Befund wurde} other {# früher beiseitegelegte Befunde wurden}} nicht erneut gemeldet',
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+    page: 'Seite {page}',
+    byOn: '{name}, {date}',
+    reasons: {
+      intended: 'Gewollt',
+      agreed_with_client: 'Mit dem Bauherrn abgestimmt',
+      not_relevant: 'Hier nicht relevant',
+    },
   },
 }

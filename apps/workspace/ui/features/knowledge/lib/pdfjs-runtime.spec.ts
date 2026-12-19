@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { PDFPageProxy } from 'pdfjs-dist'
-import { loadPdfjs, readPageTextItems } from './pdfjs-runtime'
+import { documentDataParameters, documentParameters, loadPdfjs, readPageTextItems } from './pdfjs-runtime'
 
 type TextStream = ReturnType<PDFPageProxy['streamTextContent']>
 
@@ -67,6 +67,18 @@ describe('readPageTextItems', () => {
     const items = await readPageTextItems(page)
 
     expect(items.map((item) => item.str)).toEqual(['Absatz'])
+  })
+})
+
+describe('the parameters a document opens with', () => {
+  it('point pdf.js at the wasm decoders, without which a JBIG2, CCITT fax or JPEG 2000 scan opens without its image', () => {
+    expect(documentParameters('/api/documents/d/file').wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
+    expect(documentDataParameters(new Uint8Array()).wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
+  })
+
+  it('keep the fetches on the page, so the wasm URL does not also switch on colour management', () => {
+    expect(documentParameters('/api/documents/d/file').useWorkerFetch).toBe(false)
+    expect(documentDataParameters(new Uint8Array()).useWorkerFetch).toBe(false)
   })
 })
 

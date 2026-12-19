@@ -9,7 +9,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { citationSnippet, type CitationRef } from '../lib/citations'
-import { useHoverPopover, type HoverPopover } from '@/hooks/use-hover-popover'
+import { useHoverPopover } from '@/hooks/use-hover-popover'
 import { useCitationScope } from './CitationScope'
 import { thumbnailDocumentId } from './CitationPageThumbnail'
 import { CitationPeek } from './CitationPeek'
@@ -21,8 +21,16 @@ import { useChatStore } from '../store'
 import { PENDING_CITATION_ANCHOR_PREFIX } from '@/features/layout/lib/citation-markers'
 import { useAnswerLive } from './CardSlotArrival'
 import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { MARKER_PILL, markerTint } from './marker-pill'
 
-export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href, fallback }) => {
+/** Out of running text a marker takes a whole touch target; in a sentence it keeps to its line. */
+const OUT_OF_TEXT = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
+
+export const CitationMarker: FC<{ href: string; fallback: ReactNode; inText?: boolean }> = ({
+  href,
+  fallback,
+  inText = true,
+}) => {
   const scope = useCitationScope()
   const t = useTranslations(chatCopy)
   const [openDocument, setOpenDocument] = useState<CitationRef | null>(null)
@@ -33,7 +41,7 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
   const openFromMarker = useRef<(() => void) | null>(null)
 
   const pending = numberFromHref(href, PENDING_CITATION_ANCHOR_PREFIX)
-  if (pending != null) return live ? <PendingCitationMarker number={pending} /> : <>{`[${pending}]`}</>
+  if (pending != null) return live ? <PendingCitationMarker number={pending} inText={inText} /> : <>{`[${pending}]`}</>
   const number = scope ? numberFromHref(href, scope.anchorPrefix) : null
   const ref = number != null ? scope?.referenceFor(number) : undefined
   if (!scope || number == null || !ref) return <>{fallback}</>
@@ -61,17 +69,13 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
           label: ref.document.title,
         })}
         className={cn(
-          'inline-flex items-center rounded-control px-[3px]',
-          'relative -top-[0.15em] text-[0.68em] font-semibold leading-[1.45] tabular-nums',
-          'pointer-coarse:min-h-[26px] pointer-coarse:justify-center pointer-coarse:px-[7px] pointer-coarse:text-[0.78em]',
+          MARKER_PILL,
+          !inText && OUT_OF_TEXT,
           PRESSABLE,
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
           'hover:brightness-95 dark:hover:brightness-125'
         )}
-        style={{
-          backgroundColor: `var(--source-${ref.document.tint}-tint, var(--muted))`,
-          color: `var(--source-${ref.document.tint}-text, var(--muted-foreground))`,
-        }}
+        style={markerTint(ref.document.tint)}
       >
         {number}
       </button>
@@ -81,8 +85,10 @@ export const CitationMarker: FC<{ href: string; fallback: ReactNode }> = ({ href
       {touch ? (
         peek.engaged && (
           <CitationSheet
-            peek={peek}
-            number={number}
+            open={peek.open}
+            onOpenChange={peek.onOpenChange}
+            onInteractOutside={peek.contentProps.onInteractOutside}
+            title={ref.document.title}
             onReturnFocus={() => {
               returningFocus.current = true
               peek.anchorRef.current?.focus({ preventScroll: true })
@@ -136,6 +142,7 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
             key={number}
             href={`#${scope.anchorPrefix}${number}`}
             fallback={<>{`[${number}]`}</>}
+            inText={false}
           />
         ) : (
           <span key={number}>{`[${number}]`}</span>
@@ -145,29 +152,31 @@ export const CitationMarkers: FC<{ numbers: readonly number[]; className?: strin
   )
 }
 
-const CitationSheet: FC<{
-  peek: HoverPopover
-  number: number
+export const CitationSheet: FC<{
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onInteractOutside?: (event: Event) => void
+  title: string
   onReturnFocus: () => void
   children: ReactNode
-}> = ({ peek, number, onReturnFocus, children }) => {
+}> = ({ open, onOpenChange, onInteractOutside, title, onReturnFocus, children }) => {
   const t = useTranslations(chatCopy)
   const tCommon = useTranslations(commonCopy)
   return (
-    <Sheet open={peek.open} onOpenChange={peek.onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
         closeLabel={tCommon('actions.close')}
-        onInteractOutside={peek.contentProps.onInteractOutside}
+        onInteractOutside={onInteractOutside}
         data-citation-sheet=""
-        className="max-h-[82dvh] gap-3 rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
+        className="max-h-[82dvh] gap-3 overflow-hidden rounded-t-2xl px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           onReturnFocus()
         }}
       >
         <SheetHeader className="pr-11">
-          <SheetTitle className="text-sm">{t('citationPeek.sheetTitle', { number })}</SheetTitle>
+          <SheetTitle className="break-words text-sm">{title}</SheetTitle>
           <SheetDescription className="sr-only">{t('citationPeek.sheetDescription')}</SheetDescription>
         </SheetHeader>
         {children}
@@ -176,19 +185,14 @@ const CitationSheet: FC<{
   )
 }
 
-const PendingCitationMarker: FC<{ number: number }> = ({ number }) => {
+const PendingCitationMarker: FC<{ number: number; inText: boolean }> = ({ number, inText }) => {
   const t = useTranslations(chatCopy)
   return (
     <span
       data-citation-pending={number}
       role="img"
       aria-label={t('citationPeek.pendingAria', { number })}
-      className={cn(
-        'inline-flex items-center rounded-control px-[3px]',
-        'relative -top-[0.15em] text-[0.68em] font-semibold leading-[1.45] tabular-nums',
-        'pointer-coarse:min-h-[26px] pointer-coarse:justify-center pointer-coarse:px-[7px] pointer-coarse:text-[0.78em]',
-        'bg-muted text-muted-foreground'
-      )}
+      className={cn(MARKER_PILL, !inText && OUT_OF_TEXT, 'bg-muted text-muted-foreground')}
     >
       {number}
     </span>

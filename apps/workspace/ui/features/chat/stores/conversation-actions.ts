@@ -13,8 +13,8 @@ import {
 } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
-
-const sideKeyOf = (projectId: string | null): string => projectId ?? ''
+import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
+import { rememberedOnSide } from '../lib/project-scope'
 
 const withoutOpenConversation = (projectId: string | null) => ({
   projectId,
@@ -346,17 +346,20 @@ export const createConversationActions = (
       set({ projectId }, false, 'setProjectId')
     },
 
-    enterSide: (projectId: string | null) => {
-      const { currentConversation: open, conversations, currentUserId, lastChatBySide } = get()
+    enterSide: (projectId: string | null, linkedId: string | null = null) => {
+      if (composerSubjectFor(get(), projectId) !== get().composerSubject) {
+        set(subjectOnSide(null, undefined), false, 'enterSide:dropOtherSideSubject')
+      }
+      const { currentConversation: open, conversations, currentUserId } = get()
       const onSide = (c: Conversation): boolean => (projectId === null ? !c.projectId : c.projectId === projectId)
       if (open && onSide(open)) {
         set({ projectId }, false, 'enterSide')
         return
       }
-      const left = open ? { ...lastChatBySide, [sideKeyOf(open.projectId ?? null)]: open.id } : lastChatBySide
-      if (open) set({ ...withoutOpenConversation(projectId), lastChatBySide: left }, false, 'enterSide:leaveOtherSide')
+      if (open) set(withoutOpenConversation(projectId), false, 'enterSide:leaveOtherSide')
       else set({ projectId }, false, 'enterSide')
-      const last = conversations.find((c) => c.id === left[sideKeyOf(projectId)] && onSide(c) && c.userId === currentUserId)
+      const reopen = linkedId ?? rememberedOnSide(get(), projectId)
+      const last = conversations.find((c) => c.id === reopen && onSide(c) && c.userId === currentUserId)
       if (last) get().selectConversation(last.id)
     },
 

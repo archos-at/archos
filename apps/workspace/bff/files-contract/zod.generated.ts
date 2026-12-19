@@ -115,6 +115,7 @@ export const filesFactKeySchema = z.enum([
     'storeys_above_ground',
     'storeys_below_ground',
     'building_height',
+    'escape_level',
     'gross_floor_area',
     'usable_floor_area',
     'plot_area',

@@ -164,3 +164,7 @@ What it is:
 The agent reads `applicability` on each use as plain data. Nothing in the
 Python tier changes for the narrowing itself, since a dropped edition is
 simply not in the turn.
+The search ranks by the same verdict: a part left at `check` goes behind the
+general part unless the question names it ([backend-deep-dive](../architecture/backend-deep-dive.md), step 3c),
+by its number, a title word only it has, or a word of the edition's `scopeTerms`
+(0348): what people call the buildings of the scope, such as "Hochhaus".

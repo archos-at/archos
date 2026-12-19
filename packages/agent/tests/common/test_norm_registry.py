@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -240,6 +241,55 @@ class TestOibDocClass:
     )
     def test_real_filenames(self, filename, expected):
         assert nr.oib_doc_class(filename) == expected
+
+    def test_a_family_is_read_from_the_stored_title_and_class_not_the_file_name(self):
+        from types import SimpleNamespace
+
+        def row(name, title, doc_class="oib_guideline"):
+            return SimpleNamespace(file_name=name, display_title=title, doc_class=doc_class)
+
+        rows = [
+            row("oib-rl-2-2023-text-80c174ce27a0.pdf", "OIB-Richtlinie 2, Ausgabe Mai 2023"),
+            row("oib-rl-2-2-2023-text-0a1b2c3d4e5f.pdf", "OIB-Richtlinie 2.2, Ausgabe Mai 2023"),
+            row(
+                "oib-rl-2-erlaeuterungen-2023-text-e46d560b1ab3.pdf",
+                "OIB-Richtlinie 2 - Erläuterungen",
+                "oib_explanatory_note",
+            ),
+            row("oib-rl-5-2023-text-111111111111.pdf", "OIB-Richtlinie 5, Ausgabe Mai 2023"),
+        ]
+        assert {f.key: f.members for f in nr.oib_families(rows)} == {"2": ("2", "2.2"), "5": ("5",)}
+
+    def test_a_part_keeps_every_edition_newest_first(self):
+        from types import SimpleNamespace
+
+        def row(name, title):
+            return SimpleNamespace(file_name=name, display_title=title, doc_class="oib_guideline")
+
+        rows = [
+            row("oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf", "OIB-Richtlinie 2.1, Ausgabe April 2019"),
+            row("oib-rl-2-2023-text-dddddddddddd.pdf", "OIB-Richtlinie 2, Ausgabe Mai 2023"),
+            row("oib-rl-2-1-2023-text-cccccccccccc.pdf", "OIB-Richtlinie 2.1, Ausgabe Mai 2023"),
+            row("oib-rl-2-1-2023-text-cccccccccccc.pdf", "OIB-Richtlinie 2.1, Ausgabe Mai 2023"),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.members == ("2", "2.1")
+        assert family.file_members == ("2", "2.1", "2.1")
+        assert family.files == (
+            "oib-rl-2-2023-text-dddddddddddd.pdf",
+            "oib-rl-2-1-2023-text-cccccccccccc.pdf",
+            "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf",
+        )
+
+    def test_a_title_without_a_year_orders_its_editions_by_the_file_name(self):
+        from types import SimpleNamespace
+
+        rows = [
+            SimpleNamespace(file_name="oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf", display_title="OIB-Richtlinie 2.1"),
+            SimpleNamespace(file_name="oib-rl-2-1-2023-text-cccccccccccc.pdf", display_title="OIB-Richtlinie 2.1"),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.files == ("oib-rl-2-1-2023-text-cccccccccccc.pdf", "oib-rl-2-1-2019-text-bbbbbbbbbbbb.pdf")
 
     def test_non_oib_returns_none(self):
         assert nr.oib_doc_class("bauordnung_wien.pdf") is None
@@ -734,6 +784,22 @@ class TestFamilyQueryNumber:
 
         assert family_query_number(query) is None
 
+    @pytest.mark.parametrize(
+        ("query", "part"),
+        [
+            ("OIB 2.2", "2.2"),
+            ("Was weißt du über die OIB-Richtlinie 2.3?", "2.3"),
+            ("OIB 2", None),
+            ("Was weißt du über die OIB 2?", None),
+            ("OIB 2 und 2.1", None),
+            ("OIB 2.2 Fluchtweglänge", None),
+        ],
+    )
+    def test_one_dotted_number_narrows_the_overview_to_that_part(self, query, part):
+        from agent.common.norm_registry import family_query_part
+
+        assert family_query_part(query) == part
+
     def test_two_families_named_at_once_are_not_one_overview(self):
         from agent.common.norm_registry import family_query_number
 
@@ -752,6 +818,48 @@ class TestFamilyQueryNumber:
         from agent.common.norm_registry import family_query_number
 
         assert family_query_number(query) == "2"
+
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "OIB RL 2",
+            "OIB-Richtlinie 2",
+            "OIB 2.2",
+            "OIB-Richtlinie Nr. 2",
+            "Richtlinei 2",
+            "OIB 2 Ueberblik",
+            "OIB 2 Zusammenfasung",
+            "what is OIB guideline 2",
+            "Was regelt die OIB-RL 2?",
+        ],
+    )
+    def test_a_phrasing_or_typo_still_names_the_family(self, query):
+        from agent.common.norm_registry import family_query_number
+
+        assert family_query_number(query) == "2"
+
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "OIB 2 Brandschutz Garagen",
+            "Richtlinie 2 Brandschutz",
+            "Fluchtweglänge GK 4 in der OIB 2",
+            "OIB-RL 2 Schallschutz",
+        ],
+    )
+    def test_a_topic_beside_the_number_stays_an_ordinary_search(self, query):
+        from agent.common.norm_registry import family_query_number
+
+        assert family_query_number(query) is None
+
+    def test_a_number_the_turns_corpus_lacks_is_no_family(self):
+        from agent.common.norm_registry import family_query_number
+        from agent.common.norm_registry import oib_families
+
+        families = oib_families(["oib-rl_2_ausgabe_mai_2023.pdf"])
+
+        assert family_query_number("OIB 2", families) == "2"
+        assert family_query_number("OIB 7", families) is None
 
     def test_the_detected_number_is_the_key_oib_families_groups_by(self):
         from agent.common.norm_registry import family_query_number
@@ -910,6 +1018,17 @@ class TestPublishedOibFilenames:
         corpus = {r["corpusFile"] for r in pack["records"] if r["type"] == "manifestation"}
         assert {name for name, *_ in PUBLISHED_OIB_OTHER_EDITIONS} <= corpus
 
+    def test_a_family_carries_the_stored_title_of_each_released_file(self):
+        rows = [
+            SimpleNamespace(file_name="oib-rl-2-text-80c174ce27a0.pdf", display_title="OIB-Richtlinie 2, Ausgabe 2023"),
+            SimpleNamespace(
+                file_name="oib-rl-2-3-text-b0617800e09a.pdf", display_title="OIB-Richtlinie 2.3, Ausgabe 2023"
+            ),
+        ]
+        (family,) = nr.oib_families(rows)
+        assert family.members == ("2", "2.3")
+        assert family.titles == ("OIB-Richtlinie 2, Ausgabe 2023", "OIB-Richtlinie 2.3, Ausgabe 2023")
+
     def test_oib_2_family_holds_all_four_parts_under_published_names(self):
         families = nr.oib_families(name for name, *_ in PUBLISHED_OIB_2023)
         oib_2 = next(family for family in families if family.key == "2")
@@ -958,23 +1077,32 @@ class TestPublishedOibFilenames:
         assert nr.oib_family_member(file_name) is None
         assert nr.guess_display_title(file_name) is None
 
-    def test_every_diff_published_beside_another_edition_is_excluded_from_retrieval(self):
-        config = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
-        excluded = set(config["functions"]["knowledge_search"]["exclude_file_names"])
-        diffs = {
-            f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf"
-            for n in ("1", "2", "2.1", "2.2", "2.3", "3", "4", "5", "6")
-        }
-        assert (
-            diffs | {"oib-rl-6-aenderungen-gegenueber-version-2011.pdf", "aenderungen_oib-rl_6_september_2025.pdf"}
-            <= excluded
-        )
+    @pytest.mark.parametrize(
+        ("file_name", "guideline"),
+        [
+            *((f"oib-rl-{n}-aenderungen-gegenueber-version-2015.pdf", n) for n in ("1", "2", "2.1", "3", "6")),
+            ("oib-rl-6-aenderungen-gegenueber-version-2011.pdf", "6"),
+            ("leitfaden-oib-rl-2-aenderungen-gegenueber-version-2015.pdf", "2"),
+            ("begriffsbestimmungen-aenderungen-gegenueber-version-2015.pdf", None),
+            ("aenderungen_oib-rl_6_september_2025.pdf", "6"),
+            ("aenderungen_oib-richtlinie_2.2_ausgabe_mai_2023.pdf", "2.2"),
+            ("aenderungen_oib-rl_6-leitfaden_ausgabe_mai_2023.pdf", "6"),
+        ],
+    )
+    def test_every_change_document_is_classed_as_one_with_the_guideline_it_changes(self, file_name, guideline):
+        from agent.common.change_documents import names_guideline
 
-    def test_every_published_amendments_file_is_excluded_from_retrieval(self):
-        config = yaml.safe_load((REPO_ROOT / "configs" / "config_oib_openrouter.yml").read_text(encoding="utf-8"))
-        excluded = set(config["functions"]["knowledge_search"]["exclude_file_names"])
-        published_diffs = {name for name, doc_class, *_ in PUBLISHED_OIB_2023 if doc_class == "aenderungen"}
-        assert published_diffs - excluded == set()
+        assert nr.guess_doc_class(file_name) == "oib_amendment"
+        named = [number for number in ("1", "2", "2.1", "2.2", "3", "6") if names_guideline(file_name, [number])]
+        assert named == ([guideline] if guideline else [])
+
+    def test_every_published_amendments_file_is_classed_as_a_change_document(self):
+        published_diffs = {name for name, doc_class, *_ in PUBLISHED_OIB_2023 if doc_class == "amendment"}
+        assert len(published_diffs) == 8
+        assert {nr.guess_doc_class(name) for name in published_diffs} == {"oib_amendment"}
+
+    def test_a_guideline_is_not_a_change_document(self):
+        assert nr.guess_doc_class("oib-rl_2_ausgabe_mai_2023.pdf") == "oib_guideline"
 
 
 class TestRegistryStoredBeforeTheEnglishNames:

@@ -31,7 +31,7 @@ export function ShareLink({ url }: { url: string }): JSX.Element {
 
   const Icon = outcome === 'copied' ? Check : native ? Share : Link2
   return (
-    <section className="space-y-2" data-testid="share-link">
+    <section className="space-y-3" data-testid="share-link">
       <SectionLabel as="h3">{t('sharing.link.heading')}</SectionLabel>
       <Button
         variant="secondary"

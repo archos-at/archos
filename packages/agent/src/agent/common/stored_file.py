@@ -8,6 +8,10 @@ from typing import Literal
 
 from agent.common import bff_http
 from agent.common import file_service
+from agent.common.files_contract import RefusalCode
+from agent.common.version_ref import ServedVersion
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import served_version
 
 DOCUMENT_FILE_PATH = "/api/internal/document-file"
 
@@ -18,8 +22,22 @@ READ_TIMEOUT_SECONDS = 30.0
 MISSING_FILE_MESSAGE = "The file of '{name}' is missing from storage; ask the person to upload it again."
 
 Reason = Literal[
-    "refused", "unreachable", "missing", "no_store", "no_organization", "too_large", "read_failed", "ambiguous"
+    "refused",
+    "unreachable",
+    "missing",
+    "no_store",
+    "no_organization",
+    "too_large",
+    "read_failed",
+    "ambiguous",
+    "no_pdf_form",
+    "no_such_version",
+    "version_held",
 ]
+
+VERSION_REFUSALS: frozenset[str] = frozenset({"no_such_version", "version_held"})
+
+INDEX_FALLBACK_REASONS: frozenset[str] = frozenset({"missing", "no_store", "unreachable", "no_organization"})
 
 
 class StoredFileUnavailable(Exception):
@@ -57,6 +75,10 @@ class StoredFile:
     def content_type(self) -> str | None:
         return self._text("contentType")
 
+    @property
+    def served(self) -> ServedVersion | None:
+        return served_version(self.answer)
+
 
 def ambiguous_name_message(file_name: str) -> str:
     return (
@@ -66,17 +88,47 @@ def ambiguous_name_message(file_name: str) -> str:
     )
 
 
-def document_file_query(collection: str, file_name: str, document_id: str | None = None) -> dict[str, str]:
+def document_file_query(
+    collection: str, file_name: str, document_id: str | None = None, version: VersionSelector | None = None
+) -> dict[str, str]:
     query = {"collection": collection, "filename": file_name}
     if document_id:
         query["documentId"] = document_id
+    if version is not None:
+        query["version"] = version.query
     return query
 
 
-def names_several_documents(refusal: bff_http.BffRefusedError) -> bool:
+def _refusal_reason(refusal: bff_http.BffRefusedError) -> str | None:
     details = refusal.body.get("details")
     reason = details.get("reason") if isinstance(details, dict) else refusal.body.get("reason")
-    return refusal.status == 409 and reason == AMBIGUOUS_NAME
+    return reason if isinstance(reason, str) else None
+
+
+def version_refusal_message(file_name: str, version: VersionSelector | None, reason: str) -> str:
+    asked = f"{file_name}@{version.shown()}" if version is not None else file_name
+    if reason == "no_such_version":
+        return f"'{asked}' does not exist. List the versions with `document-version-get` and `view: list`."
+    return f"The bytes of '{asked}' have not passed screening, so no model may read them; tell the person."
+
+
+def names_several_documents(refusal: bff_http.BffRefusedError) -> bool:
+    return refusal.status == 409 and _refusal_reason(refusal) == AMBIGUOUS_NAME
+
+
+def _reason_of(refusal: bff_http.BffRefusedError) -> Reason:
+    if names_several_documents(refusal):
+        return "ambiguous"
+    reason = _refusal_reason(refusal)
+    if refusal.status == 404 and reason == "no_such_version":
+        return "no_such_version"
+    if refusal.status == 404 and reason == "version_held":
+        return "version_held"
+    if refusal.status == 404 and reason == "no_bytes":
+        return "missing"
+    if refusal.status >= 500:
+        return "unreachable"
+    return "refused"
 
 
 def _organization(organization_id: str | None) -> str:
@@ -96,8 +148,12 @@ def locate_stored_file(
     document_id: str | None = None,
     organization_id: str | None = None,
     calibrations_page: int | None = None,
+    version: VersionSelector | None = None,
+    history: bool = False,
 ) -> StoredFile:
-    query: dict[str, Any] = document_file_query(collection, file_name, document_id)
+    query: dict[str, Any] = document_file_query(collection, file_name, document_id, version)
+    if history:
+        query["history"] = "1"
     if organization_id:
         query["organizationId"] = organization_id
     if calibrations_page is not None:
@@ -105,7 +161,7 @@ def locate_stored_file(
     try:
         body = bff_http.get_json(DOCUMENT_FILE_PATH, timeout=10.0, query=query, headers=headers)
     except bff_http.BffRefusedError as exc:
-        raise StoredFileUnavailable("ambiguous" if names_several_documents(exc) else "refused") from exc
+        raise StoredFileUnavailable(_reason_of(exc)) from exc
     except bff_http.BffError as exc:
         raise StoredFileUnavailable("unreachable") from exc
     file_id = body.get("fileId") if isinstance(body, dict) else None
@@ -119,6 +175,8 @@ def unavailable(error: file_service.FileServiceError) -> StoredFileUnavailable:
         return StoredFileUnavailable("no_store")
     if isinstance(error, file_service.FileTooLargeError):
         return StoredFileUnavailable("too_large", size=error.size)
+    if isinstance(error, file_service.FileServiceRefusedError) and error.code == RefusalCode.no_such_form:
+        return StoredFileUnavailable("no_pdf_form")
     if isinstance(error, file_service.FileServiceRefusedError) and error.no_such_file:
         return StoredFileUnavailable("missing")
     return StoredFileUnavailable("read_failed")

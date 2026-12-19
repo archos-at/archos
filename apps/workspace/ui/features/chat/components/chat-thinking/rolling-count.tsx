@@ -1,7 +1,6 @@
 import { type FC, useLayoutEffect, useRef } from 'react'
-import type { Transition } from 'motion/react'
 import { AnimatePresence, motion } from '@/components/motion'
-import type { RollMotion } from './roll-motion'
+import { cssEasing, type RollMotion } from './roll-motion'
 
 export const RollingCount: FC<{ value: string; after: string; roll: RollMotion }> = ({ value, after, roll }) => {
   const sizer = useRef<HTMLSpanElement>(null)
@@ -40,8 +39,3 @@ export const RollingCount: FC<{ value: string; after: string; roll: RollMotion }
     </>
   )
 }
-
-const cssEasing = (ease: Transition['ease']): string =>
-  Array.isArray(ease) && ease.length === 4 && ease.every((n) => typeof n === 'number')
-    ? `cubic-bezier(${ease.join(', ')})`
-    : 'ease-out'

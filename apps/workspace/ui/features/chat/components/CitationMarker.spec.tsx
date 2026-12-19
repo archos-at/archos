@@ -362,7 +362,7 @@ describe('an inline citation marker', () => {
       await user.click(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
       const peek = await screen.findByRole('dialog')
 
-      expect(await within(peek).findByText('Older revision. Current:')).toBeInTheDocument()
+      expect(await within(peek).findByText(/· Older revision$/)).toBeInTheDocument()
       expect(
         within(peek).getByRole('button', {
           name: 'Open the current revision: brandschutzkonzept_ausgabe_2026_b.pdf',

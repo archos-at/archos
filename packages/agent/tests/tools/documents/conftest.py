@@ -13,7 +13,7 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.tools.documents import draft_store
-from agent.tools.documents import filing
+from agent.tools.documents import filing_door
 from agent.tools.documents import register as filing_tools
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
@@ -55,11 +55,6 @@ class _Context:
 
 
 @pytest.fixture
-def calls() -> list[tuple[dict[str, Any], filing.SignedEnvelope]]:
-    return []
-
-
-@pytest.fixture
 def registry() -> Any:
     bound = CardRegistry()
     token = set_card_registry(bound)
@@ -80,6 +75,7 @@ def _one_store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 
     monkeypatch.setattr(draft_store, "get_draft_backend", _backend)
     monkeypatch.setattr(filing_tools, "get_draft_backend", _backend)
+    monkeypatch.setattr(filing_door, "get_draft_backend", _backend)
     return store
 
 
@@ -89,9 +85,9 @@ def _context(monkeypatch: pytest.MonkeyPatch) -> None:
     _bind_context(
         monkeypatch,
         headers={
-            "x-grid-project-id": PROJECT,
-            "x-grid-request-context": ENVELOPE_HEADER,
-            "x-grid-request-context-sig": ENVELOPE_SIG,
+            "x-project-id": PROJECT,
+            "x-request-context": ENVELOPE_HEADER,
+            "x-request-context-sig": ENVELOPE_SIG,
         },
         conversation_id=CONVERSATION,
     )
@@ -102,18 +98,6 @@ def _bind_context(monkeypatch: pytest.MonkeyPatch, *, headers: dict[str, str], c
 
     context = _Context(headers, conversation_id)
     monkeypatch.setattr(Context, "get", staticmethod(lambda: context))
-
-
-def _responder(responses: list[dict[str, Any]], calls: list) -> Any:
-    def _post(payload: dict[str, Any], signed: filing.SignedEnvelope) -> dict[str, Any]:
-        calls.append((payload, signed))
-        return responses[len(calls) - 1]
-
-    return _post
-
-
-def _version(version_id: str, state: str, content_hash: str) -> dict[str, Any]:
-    return {"id": version_id, "documentId": "doc-1", "state": state, "contentHash": content_hash}
 
 
 async def _write(store: InMemoryStore, text: str = BODY) -> None:
@@ -132,8 +116,3 @@ def _stored(store: InMemoryStore) -> dict:
     item = store.get(draft_store.draft_namespace(CONVERSATION), DRAFT)
     assert item is not None
     return item.value
-
-
-async def _file(monkeypatch: pytest.MonkeyPatch, responses: list[dict], calls: list, title: str = "") -> str:
-    monkeypatch.setattr(filing_tools, "post_document_version", _responder(responses, calls))
-    return await filing_tools.run_file_draft(DRAFT, title)

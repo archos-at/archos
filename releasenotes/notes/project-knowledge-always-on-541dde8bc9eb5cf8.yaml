@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-15
+fixes:
+  - >
+    A project chat now always searches the project's own files, whichever
+    sources you chose for the message. Before, it could answer that project
+    knowledge was not switched on for it, although the documents lay in the
+    project.

@@ -4,19 +4,24 @@ from collections.abc import Sequence
 from types import SimpleNamespace
 
 from knowledge_layer.search import trace_lanes_for_chunks as _trace_lanes_for_chunks
+from knowledge_layer.search import trace_lanes_for_hits
 
-from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import SourceRevision
 from agent.common.grounding_block import render_grounding_block
-from agent.common.passage_fence import fence
+from agent.common.passage_print import TRUNCATION_MARKER
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import quote
 from agent.common.source_kinds import Shelf
 from agent.common.wire_v2 import TraceLane
 from agent.knowledge.law_lookup.address import Address
 from agent.knowledge.law_lookup.address import territory_sentence
 from agent.knowledge.law_lookup.as_of import parse_day
+from agent.knowledge.law_lookup.edition_in_force import BindingLaw
+from agent.knowledge.law_lookup.edition_in_force import EditionAnswer
 from agent.knowledge.law_lookup.passages import DOC_CLASS
+from agent.knowledge.law_lookup.passages import SCORE_ADDRESSED
 from agent.knowledge.law_lookup.passages import Passage
 from agent.knowledge.law_lookup.source import LawSource
 
@@ -28,10 +33,11 @@ def format_passages(
     law: LawSource,
     tool: str,
     notes: Sequence[str] = (),
+    facts: Sequence[str] = (),
 ) -> str:
     return render_grounding_block(
         GroundingBlock(
-            preamble="\n".join([*notes, *_preamble_lines(passages, ingested_name, address, law)]),
+            preamble="\n".join([*notes, *_preamble_lines(passages, ingested_name, address, law), *facts]),
             degraded_banner="",
             hits=tuple(_hit(passage, law) for passage in passages),
             lanes=_trace_lanes(passages),
@@ -40,16 +46,55 @@ def format_passages(
     )
 
 
+def format_edition_answer(answer: EditionAnswer, law: LawSource, tool: str, notes: Sequence[str]) -> str:
+    text = "\n".join([*notes, answer.text])
+    if not answer.laws:
+        return text
+    hits = tuple(_binding_hit(binding, law) for binding in answer.laws)
+    return render_grounding_block(
+        GroundingBlock(preamble=text, degraded_banner="", hits=hits, lanes=citation_lanes(hits), tool=tool)
+    )
+
+
+BINDING_RECORD_NOTE = "Binding record of the base knowledge, not the wording of the law."
+
+
+def _binding_hit(binding: BindingLaw, law: LawSource) -> GroundingHit:
+    named = binding.address and binding.title in binding.address
+    citation = binding.address if named else ", ".join(part for part in (binding.title, binding.address) if part)
+    url = law.public_host(binding.source_url) if binding.source_url else ""
+    return GroundingHit(
+        citation_key=citation,
+        file_name=citation,
+        page=None,
+        shelf=Shelf.BASE,
+        collection="/".join((law.namespace, law.lookup.unplaced_collection, binding.territory)),
+        doc_class=DOC_CLASS,
+        display_title=binding.title,
+        folder_path=None,
+        clause=binding.address,
+        score=SCORE_ADDRESSED,
+        content_type="text",
+        provenance=None,
+        stored_image_index=None,
+        status_note=BINDING_RECORD_NOTE,
+        body=binding.statement,
+        public_url=url if law.addressable(url) else None,
+        work_id=binding.work_id,
+    )
+
+
 def _preamble_lines(passages: list[Passage], ingested_name: str | None, address: Address, law: LawSource) -> list[str]:
-    documents = len({passage.url for passage in passages})
-    lines = [f"Found {len(passages)} relevant passage(s) in {documents} document(s):"]
+    documents = len({(passage.collection, passage.title) for passage in passages})
+    found = f"{len(passages)} passage" + ("s" if len(passages) != 1 else "")
+    lines = [f"{found} in {documents} document" + ("s." if documents != 1 else ".")]
     if address.territory:
         lines.append(territory_sentence(address, law))
     if address.unread:
         lines.append(unread_sentence(address, law))
     if ingested_name:
         lines.append(
-            f'[The complete document was added to the knowledge base as "{ingested_name}" — '
+            f"[The complete document was added to the knowledge base as {named(ingested_name, None)} — "
             f"read_passage reopens any other {law.section_sign} of it.]"
         )
     return lines
@@ -71,7 +116,7 @@ def format_listing(listings: dict[str, str], address: Address, law: LawSource, t
                 f"no {sign} text was read, only the table of contents of the instrument; ask for one {sign} of it "
                 f"by name, e.g. instrument='{sign} 1 <its title>'"
             ),
-            trailer=f"Its {plural} (INDEX, not evidence):\n" + fence("\n\n".join(listings.values())),
+            trailer=f"Its {plural} (an index, not evidence):\n" + quote("\n\n".join(listings.values())),
         )
     )
 
@@ -87,7 +132,7 @@ def listing_notes(listings: dict[str, str], law: LawSource) -> list[str]:
 def unread_versions(trace, law: LawSource) -> list[str]:
     if not trace.as_of:
         return []
-    unread = [c for c in trace.candidates if c.fetchable and c.url not in trace.fetched]
+    unread = [c for c in trace.candidates if c.fetchable and not c.read_in(trace.fetched)]
     if not unread:
         return []
     labels = ", ".join(c.provision or c.citation_url for c in unread)
@@ -181,5 +226,24 @@ def _trace_lanes(passages: list[Passage]) -> tuple[TraceLane, ...]:
             metadata={"collection": passage.collection, "shelf": "base", "doc_class": DOC_CLASS},
         )
         for passage in passages
+    ]
+    return _trace_lanes_for_chunks(chunks, {}, {})
+
+
+def lanes_for_hits(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
+    return trace_lanes_for_hits(list(hits))
+
+
+def citation_lanes(hits: Sequence[GroundingHit]) -> tuple[TraceLane, ...]:
+    chunks = [
+        SimpleNamespace(
+            file_name=hit.file_name,
+            page_number=hit.page,
+            content=hit.body,
+            content_type=SimpleNamespace(value=hit.content_type),
+            score=hit.score,
+            metadata={"collection": hit.collection, "shelf": str(hit.shelf or Shelf.BASE), "doc_class": hit.doc_class},
+        )
+        for hit in hits
     ]
     return _trace_lanes_for_chunks(chunks, {}, {})

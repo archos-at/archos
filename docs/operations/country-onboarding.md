@@ -73,7 +73,34 @@ intake does not ask can only answer „zu prüfen“. Where a text has no scope
 clause, as OIB-RL 2.1 to 2.3 have none, its title and the terms it defines are
 its scope. Austria's are `configs/knowledge-packs/at-scopes.json`: the editions
 again with their scope, proposed as a change request of their own after the
-pack.
+pack. Search reads the same verdict: a part whose scope stays open
+for the building ranks behind the general part, at the end of the hits but never
+left out, unless the question names it by
+its designation's number, a title word only it has, or one of its `scopeTerms`:
+the words people use for its buildings that the title does not ("Hochhaus" for
+OIB-RL 2.3), each quoted in a citation where the source uses it for them.
+
+An ordinance that adopts a guideline often names more than the guideline: a
+list of terms, a list of cited standards, a guide to applying it. Read the whole
+adopting clause and give each document it names its own `makes_binding`
+relation, with the edition the clause states; a guide is a `commentary` and
+binds through that relation all the same (ADR-0168). Never carry one state's
+list to another. Austria's are
+`configs/knowledge-packs/at-companion-documents.json`, a change request of its
+own after the works and editions it names are released.
+
+Where the adopting law sets the guideline aside in places ("gilt mit folgender
+Maßgabe", "abweichend von Punkt …"), add a `deviates_from` relation from that
+law to the edition, with the clauses paired in `anchors`, the `provision` that
+says so and its own `validFrom`/`validTo`, one per version of the law: every
+binding answer then says "with deviations (…)". Name a § as the source's
+consolidated text titles the law, since `law-lookup` reads it by that name; a
+deviation printed in an annex is named but read from its citation. On the
+`makes_binding` that starts a new edition, `transition` says what the law does
+with procedures pending at the change: `keep_earlier`, `take_new`, or `no_rule`
+when the amending act sets none, with the `provision` that says so and
+`pendingOn` when the cut-off is another day than `validFrom`. Austria's are in
+`configs/knowledge-packs/at.json`.
 
 ## Setup, classification and site placement
 
@@ -145,7 +172,7 @@ publish without them (migration 0212).
 
 ## Known limits
 
-- **A large request cannot be read whole through the door.** Every door result is cut at `MAX_RESULT_CHARS` (40,000 characters, `apps/workspace/bff/agent-api/discovery-results.ts`), and `platform-knowledge-change-request-get` takes no filter or page. Austria's dev request (408 revisions) answers about 400,000 characters, so an agent sees its first records and none of its relations. The platform view reads it through the route, unaffected. What closes it: a `type` filter or a cursor on `change-request-get`, sharing the route's schema.
+- **A large request takes many pages through the door.** `platform-knowledge-change-request-get` takes no filter, and Austria's dev request (408 revisions) is about 400,000 characters of JSON, so an agent reads it page by page with `answerPage` ([what every answer looks like](../architecture/agent-surface.md#what-every-answer-looks-like)). What shortens it: a `type` filter or a cursor on `change-request-get`, sharing the route's schema.
 
 ## The measure
 

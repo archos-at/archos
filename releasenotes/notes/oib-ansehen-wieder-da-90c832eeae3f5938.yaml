@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-15
+fixes:
+  - >
+    A card that cites an OIB-Richtlinie shows „Ansehen“ again and opens the
+    Richtlinie in the edition the card names, or the newest one.

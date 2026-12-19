@@ -107,6 +107,22 @@ Listed in the cheatsheet only for offices with project mail:
 | **E** | Review and file, and in its overview: file („Einordnen“, in der Übersicht „Ablegen“) |
 | **⌫** | Dismiss the mail |
 
+## In a model
+
+While an IFC model is open and the pointer is over it
+([the model guide](bim-models.md) has the rest):
+
+| Shortcut | What it does |
+|---|---|
+| **Shift** or **⌘** / **Ctrl** held while clicking | Add a component to the selection, or take it out |
+| **⌘** / **Ctrl** held while dragging | Select every component wholly inside the box |
+| **Shift** held while dragging | Pan instead of orbit (3D) |
+| **F** | Fit the whole model |
+| **W A S D**, **↑ ↓** | Walk, while **Begehen** stands you on a floor; **Shift** walks faster |
+| **← →** | Turn, while walking |
+| **Enter**, **Space** | Set a measuring point where the cursor rests, while **Messen** is on |
+| **Esc** | One step back: the measuring chain, the tool (walking ends where it began), the selection |
+
 ## The search window
 
 ⌘K and the magnifier at the top of the sidebar open the same window. The field

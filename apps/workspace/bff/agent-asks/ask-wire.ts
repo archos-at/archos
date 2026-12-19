@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import { conversationIdSchema } from '@/lib/session-documents/conversation-id'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { pagePointSchema, spansAnArea } from '@/lib/annotations/measure-shapes'
 import type { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 
 type SourceKind = (typeof SOURCE_KINDS)[number]
@@ -41,6 +42,72 @@ const OUTCOME_NOTICE_GRACE_SECONDS = 120
 
 export const DEFAULT_ASK_MAX_SECONDS = CHAT_TURN_DEADLINE_SECONDS + OUTCOME_NOTICE_GRACE_SECONDS
 
+export const MAX_OUTLINE_POINTS = 64
+
+export const askRegionSchema = z
+  .object({
+    page: z.number().int().min(1).describe('The page, from 1.'),
+    points: z
+      .array(pagePointSchema)
+      .min(3)
+      .max(MAX_OUTLINE_POINTS)
+      .refine(spansAnArea, 'The outline has no area: its points lie on one line.')
+      .describe(
+        'The place as an outline: [x, y] shares of the page from 0 to 1, origin top left, in drawing order. ' +
+          'A box is its four corners.',
+      ),
+  })
+  .strict()
+
+export const askElementSchema = z
+  .object({
+    globalId: z
+      .string()
+      .regex(/^[0-9A-Za-z_$]{22}$/, 'An IFC GlobalId has 22 characters.')
+      .describe('Its IFC GlobalId, from bim-model-query or an earlier answer.'),
+  })
+  .strict()
+
+export const askPassageSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('The passage, word for word as the document has it, at most 2000 characters.'),
+  })
+  .strict()
+
+export const askFocusSchema = z
+  .object({
+    documentId: z.guid().describe('The document the question is about, from document-list or document-search.'),
+    region: askRegionSchema
+      .optional()
+      .describe(
+        'A place on one of its pages: the answer looks at that place cropped from the page first, and is about ' +
+          'what lies within it. Omit to ask about the whole document.',
+      ),
+    element: askElementSchema
+      .optional()
+      .describe(
+        'An element of the document when it is an IFC model: the answer reads that element from the model first ' +
+          'and is about it. Not with region.',
+      ),
+    passage: askPassageSchema
+      .optional()
+      .describe(
+        'A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that ' +
+          'passage. Not with region or element.',
+      ),
+  })
+  .strict()
+  .refine(
+    (focus) => [focus.region, focus.element, focus.passage].filter(Boolean).length <= 1,
+    'Name one place: a region on a page, an element of a model or a passage of a text, not two.',
+  )
+export type AskFocus = z.infer<typeof askFocusSchema>
+
 export const createAskSchema = z
   .object({
     question: z
@@ -65,8 +132,14 @@ export const createAskSchema = z
     conversationId: conversationIdSchema
       .optional()
       .describe(
-        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ' +
+        'Continue an earlier ask: its conversationId, from agent-ask `act: ask` or agent-ask-get. ' +
           PRODUCT_NAME + ' then sees the earlier questions and answers. Omit to start a new conversation.',
+      ),
+    focus: askFocusSchema
+      .optional()
+      .describe(
+        'The document, and a place on it, the question is about. Without projectId or conversationId the ask ' +
+          'runs in the document’s project.',
       ),
     waitSeconds: z
       .number()
@@ -83,7 +156,7 @@ export const createAskSchema = z
 export type CreateAskRequest = z.infer<typeof createAskSchema>
 
 export const askParamsSchema = z.object({
-  id: z.guid().describe('The ask id, from agent-ask-create.'),
+  id: z.guid().describe('The ask id, from agent-ask `act: ask`.'),
 })
 
 export const getAskQuerySchema = z
@@ -127,6 +200,7 @@ export interface AskConfidence {
 export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
+  confidencePending?: true
 }
 
 export interface AskView {

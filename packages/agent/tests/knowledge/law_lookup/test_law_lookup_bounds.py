@@ -73,7 +73,7 @@ async def test_at_most_six_passages_come_back():
         output = await lookup.call(question="What does the building code regulate?")
 
     assert MAX_PASSAGES == 6
-    assert output.count("--- Result ") == MAX_PASSAGES
+    assert output.count("\n[") == MAX_PASSAGES
 
 
 async def test_passages_come_from_at_most_two_documents():
@@ -82,7 +82,7 @@ async def test_passages_come_from_at_most_two_documents():
     async with xa.session(portal, catalog=_parts(portal, 6), picker_call=picker) as lookup:
         output = await lookup.call(question="What does the building code regulate?")
 
-    laws = {line for line in output.splitlines() if line.startswith("Source: ")}
+    laws = {line for line in output.splitlines() if line.startswith("document ")}
     assert MAX_DOCUMENTS == 2
     assert len(laws) == MAX_DOCUMENTS
 
@@ -96,4 +96,21 @@ async def test_a_nine_hundred_kilobyte_law_does_not_reach_the_transcript():
         output = await lookup.call(question="What does § 63 Building Code require?", instrument="Building Code")
 
     assert len(output) < 10_000
-    assert "Punkt: § 63" in output
+    assert "\n[1] § 63" in output
+
+
+async def test_the_picker_sees_every_provision_of_a_long_law():
+    portal = xa.Portal()
+    portal.set_text(
+        xa.CODE_URL,
+        "Building Code",
+        "\n".join(f"Title {n}\n§ {n}. (1) The content of section {n}." for n in range(1, 196)),
+    )
+    picker = xa.picker("§ 190")
+    async with xa.session(portal, catalog=[xa.catalog_entry()], picker_call=picker) as lookup:
+        output = await lookup.call(question="What does the building code say on lifts?", instrument="Building Code")
+
+    _question, index = picker.calls[0]
+    assert "§ 190 — Title 190" in index, "a law of 195 provisions is not cut at the 120th"
+    assert "index truncated" not in index
+    assert "\n[1] § 190" in output

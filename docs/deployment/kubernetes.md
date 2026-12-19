@@ -31,7 +31,7 @@ their own namespaces.
 | `gotenberg` (office → PDF, ADR-0070; required to index Word, presentation, `.xls` and `.ods` files, ADR-0071; `gotenbergEnabled`, default on) | Deployment | `gotenbergReplicas` (sized to the file service's conversion ceiling, its bulk pool's at `filesBulkMaxReplicas`: prod 5, dev 3; §6.3c) | — | n/a (stateless. A conversion it drops fails that ingest retryably, so a rollout drains for up to 120s) |
 | `code-runner` (the agent's `execute` tool: one fresh isolate per run, no network, nothing kept; [`agent-code-execution.md`](../design/agent-code-execution.md); `codeRunnerEnabled`, default off, set per stack in its `Pulumi.<stack>.yaml` by [`code-runner-runbook.md`](code-runner-runbook.md); CI publishes its image `code-runner` with the others) | Deployment + KEDA ScaledObject + PDB | `codeRunnerMinReplicas`→`codeRunnerMaxReplicas` (default 2→10; dev 1→3) | memory-backed emptyDir `/run/code-runner/do` (1 Gi, a run's files while it runs) and an emptyDir `/tmp`; nothing durable | Horizontally, on CPU utilisation through metrics-server (`codeRunnerCpuTargetPercent` 70); not on memory, which workerd does not hand back after a run. A rollout waits up to 200 s, so a run of the 180 s maximum finishes |
 | `browser-renderer` (headless Chromium for Puppeteer in a code-runner run: one sandboxed process per run, no egress, only the code runner may reach it; [`apps/browser-renderer/README.md`](../../apps/browser-renderer/README.md); `browserRendererEnabled`, default off, needs `codeRunnerEnabled` and nodes that allow unprivileged user namespaces, [the runbook](code-runner-runbook.md#the-browser-puppeteer-in-a-run)) | Deployment + KEDA ScaledObject, no PDB | `browserRendererMinReplicas`→`browserRendererMaxReplicas` (default 1→3), 2 browsers per pod (`browserRendererSessionsPerPod`) | memory-backed emptyDir `/tmp` (512 Mi, a run's profile); nothing durable | Horizontally, on CPU and memory utilisation (`browserRendererCpuTargetPercent` 70, `browserRendererMemoryTargetPercent` 80); 500m CPU and 512 Mi requested, 2 CPU and 1.5 Gi limit |
-| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker` and the deploy's backfills (`app-backfill`) on 8700, and `files-egress` lets it reach only the in-cluster stores and services it uses and public addresses on 443; every stack runs it; CI publishes its image `files` with the others. Where `filesBulkMaxReplicas` is above 0 a second Deployment of the same image, `files-bulk`, reads the bulk imports on the batch node group and admits no caller, and `files` reads everything else, §6.3d) | Deployment + PDB; `files-bulk`: Deployment + KEDA ScaledObject + PDB | `filesReplicas` (default 2); `files-bulk` 0→`filesBulkMaxReplicas` (default 0, the pool off; prod 6, dev 2) on the bulk backlog | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
+| `files` (the file service, `apps/files`: stores, reads and indexes an office's files; internal only, the `files-callers-only` NetworkPolicy admits `frontend`, `bff-jobs`, `purger`, `chat`, `api`, `agent-worker`, `folder-cards-worker` and the deploy's backfills (`app-backfill`) on 8700, and `files-egress` lets it reach only the in-cluster stores and services it uses and public addresses on 443; every stack runs it; CI publishes its image `files` with the others. Where `filesBulkMaxReplicas` is above 0 a second Deployment of the same image, `files-bulk`, reads the bulk imports on the batch node group and admits no caller, and `files` reads everything else, §6.3d) | Deployment + PDB; `files-bulk`: Deployment + KEDA ScaledObject + PDB | `filesReplicas` (default 2); `files-bulk` 0→`filesBulkMaxReplicas` (default 0, the pool off; prod 6, dev 2) on the bulk backlog | — (its tables are schema `files` in its own database `files`, which its own role `files` owns and nothing else can reach; its objects in the documents bucket) | n/a (it migrates its own schema at start; on SIGTERM a pod claims nothing more and gives back what it is reading at once, without counting an attempt; a pod that is killed gives its work back when the lease of 30 s runs out) |
 | `clamav` (clamd and freshclam, the malware scanner for what strangers send, ADR-0157; `malwareScanEnabled`, default off) | Deployment | 1 | emptyDir `/var/lib/clamav` (signatures, seeded from the image, then freshclam's) | n/a (fail closed: while no pod is ready every scan fails and is retried; ready only while its signatures are under 48 h old) |
 | `qdrant` (the vector store, ADR-0115; always deployed) | StatefulSet (`Parallel`) + PDB + `qdrant-snapshot` CronJob | `qdrantReplicas` (default 3, one per node; 1 runs without cluster mode) | RWO PVC `/qdrant/storage` per peer, `Retain` | Peers by hand, shards moved by the runbook ([`qdrant-runbook.md`](qdrant-runbook.md)) |
 | `seaweedfs` (filer + S3 gateway) | StatefulSet | 1 (`single`) / N (`split`) | RWO PVC `/data` (unused under the Postgres filer store) | See §4 |
@@ -131,9 +131,12 @@ The provider's CSI is **block** storage (NVMe/TCP, Lightbits under the hood),
 exposed as **StorageClasses** that hand out fast ReadWriteOnce PVCs. It is *not*
 an object store. So:
 
-- Three classes ship, differing only in storage-level replica count:
-  `premium` (**default**, 3 replicas), `standard` (2), `single-replica` (1).
-  Set the one you want once via `grid-oib:storageClass` (prod → `premium`).
+- Two classes ship, differing only in storage-level replica count:
+  `premium` (**default**, 3 replicas) and `standard` (2). IPAX retired
+  `single-replica` in 2026-12: a new volume on it never binds, so the plan
+  refuses it (`src/config/storage-class.ts`). Set the class once via
+  `grid-oib:storageClass`; dev and prod both run `premium`, billed per GB
+  provisioned, used or not.
   `lightbits` is the **VolumeSnapshotClass** name (driver
   `csi.lightbitslabs.com`), *not* a StorageClass — don't set `storageClass` to it.
 - **Only ReadWriteOnce** — no RWX. Every PVC here is RWO and each is mounted by a
@@ -152,8 +155,7 @@ an object store. So:
   **SeaweedFS (`single`) grows via config**: with `seaweedfsGrowVolume: "true"`
   (dev and prod) the deploy reads `data-seaweedfs-0` and patches it to the
   larger of its current size and `seaweedfsStorageSize`, so raising the value
-  grows the volume and a smaller value is a no-op, never a shrink
-  (`src/data/pvc-grow.ts`). Prod sets 200Gi: grown by hand to about 100Gi, it
+  grows the volume (`src/data/pvc-grow.ts`); a smaller value is a move (below). Prod sets 200Gi: grown by hand to about 100Gi, it
   was 91 % full on 2026-11-14, 74 GB of it Qdrant snapshots retaken by failed
   retries of the snapshot Job (since fixed in its script). **On a new cluster, leave `seaweedfsGrowVolume`
   unset for the first `pulumi up`**: the read fails while `data-seaweedfs-0`
@@ -164,6 +166,43 @@ an object store. So:
   then update the config value so future clusters start at the new size. Only
   `pgStorageSize` (CNPG manages its own PVCs) expands via config + `pulumi up`.
   Volumes cannot shrink. **VolumeSnapshots** via the `lightbits` SnapshotClass.
+- **The deploy moves a volume to a smaller size or another class.** For Qdrant,
+  ClickHouse and SeaweedFS (`single`), the Job `<store>-volume-move`
+  (`src/data/volume-move.ts`) runs after the StatefulSet when `storageClass` or
+  the store's size changes. A volume on another class, or asking for more than
+  the configured size, is copied: the store stops (every Qdrant peer at once,
+  so search is down for the copy, minutes for a few GB), each volume is copied
+  to a new one with `cp -a --sparse=always`, the file counts are compared, the
+  new volume takes the old claim's name, with its labels, annotations and
+  owner, and the store starts again. The old
+  volume is kept until the store is back, then released. A failed copy leaves
+  the old volume in place and restarts the store; the deploy fails. A run that
+  fails after deleting a claim, or while one is still being deleted, leaves the
+  store stopped rather than start
+  it on an empty volume: the copy is the PV annotated
+  `volume-move/claim=<namespace>/<claim>` and the next run of the Job
+  binds it; the old volume is the PV annotated `volume-move/replaced`.
+  The Job deletes its copy pods (`move-<claim>`) before it deletes a claim:
+  Kubernetes keeps a claim that any pod still mounts, a finished one too, so a
+  deletion ahead of the pod never returns. Every delete has a five-minute
+  timeout, and a run first clears what an earlier one left: copy pods, the
+  `-next` claim and a copy it never swapped in. Apps, backfills, Langfuse and
+  SeaweedFS's bucket Job wait for the move. Its pods log unsampled to PostHog.
+  The StatefulSet's `volumeClaimTemplates` keep the old class and size (they
+  are immutable and `ignoreChanges`d), which matters only when a claim is
+  deleted by hand: the next move after it puts it right.
+- **Postgres and RabbitMQ move to a new class the same way, never to a smaller
+  size.** The three CNPG clusters (app, `background-work-pg`, `cms-pg`) stop
+  by hibernation (`cnpg.io/hibernation=on`), and their copy pods run as the
+  postgres user (uid 26), which `cms-pg`'s restricted namespace admits.
+  RabbitMQ stops with its operator paused (`rabbitmq.com/pauseReconciliation`);
+  afterwards the Job deletes the StatefulSet with `--cascade=orphan` and the
+  operator rebuilds it, so its template names the new class too. It does that
+  without stopping a node when only the template is stale. Everything that
+  reads a database (the init, rename and migration Jobs, Hatchet, the CMS)
+  waits for its move. CNPG refuses a smaller `pgStorageSize` or
+  `backgroundWorkPgStorageSize`, so a larger volume on the right class is left
+  as it is.
 - The **CSI driver / StorageClasses are provider-installed**; Pulumi only
   references a class by name. We do not install the driver.
 - **S3 is provided by SeaweedFS**, which runs on top of one of these PVCs (§4).
@@ -227,7 +266,7 @@ Prod has three IPAX worker groups. IPAX labels every node
 | Group | Nodes | Size | For |
 |---|---|---|---|
 | `Node` | k8s1.gp.large, 4 vCPU / 16 GB | autoscale 2-6 | the app tier |
-| `data` | k8s1.m.large, 4 vCPU / 32 GB | fixed, 4 | the data stores |
+| `data` | k8s1.gp.xlarge, 8 vCPU / 32 GB | fixed, 4 | the data stores |
 | `batch` | k8s1.m.xlarge, 8 vCPU / 64 GB | autoscale 2-4 | ingestion |
 
 The groups are created, sized and deleted only in the IPAX Control Center.
@@ -3071,7 +3110,7 @@ depends on §9, whose guard already refuses `networkPolicies=false`.
 - **Web and worker images must be the same Langfuse version.** They are two
   config keys because upstream publishes two images; digests are opaque, so
   nothing can verify it for you. Both defaults are pinned from the same tag
-  (4.91.0). Bump them together.
+  (4.96.0). Bump them together.
 - **ClickHouse must run UTC.** On any other server timezone Langfuse's queries
   return empty or shifted results — a dashboard reporting "no data" for a system
   that is plainly running. `TZ=UTC` is pinned on the container; do not override.

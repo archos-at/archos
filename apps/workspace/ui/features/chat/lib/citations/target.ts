@@ -202,3 +202,12 @@ export const resolveCitationTarget = (
 
   return { kind: 'info', title: doc.title, snippet }
 }
+
+export const citedAndOpenedPage = (
+  citation: { locus?: Pick<CitationLocus, 'page'> },
+  target: CitationTarget
+): { cited_page: number | null; opened_page: number | null; has_passage: boolean } => ({
+  cited_page: citation.locus?.page ?? null,
+  opened_page: target.kind === 'document' ? (target.page ?? null) : null,
+  has_passage: target.kind === 'document' && Boolean(target.snippet?.trim()),
+})

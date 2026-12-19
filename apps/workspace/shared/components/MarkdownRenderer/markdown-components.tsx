@@ -2,7 +2,14 @@
 
 import type { Components, ExtraProps } from 'react-markdown'
 import { AnswerProject } from './project-binding'
-import { ANSWER_BLOCK_LABEL_TAG, ANSWER_BLOCK_TAG, ANSWER_ENERGY_TAG, ANSWER_MARKER_TAG, ANSWER_PROJECT_TAG } from './directives'
+import {
+  ANSWER_BLOCK_LABEL_TAG,
+  ANSWER_BLOCK_TAG,
+  ANSWER_ENERGY_TAG,
+  ANSWER_MARKER_TAG,
+  ANSWER_PLACE_TAG,
+  ANSWER_PROJECT_TAG,
+} from './directives'
 import {
   BLOCK_BODY_TAG,
   COMPARE_LABEL_TAG,
@@ -31,6 +38,7 @@ import {
   AnswerBlockquote,
   AnswerEnergy,
   AnswerMarker,
+  AnswerPlace,
   CompareLabel,
   CompareRow,
   CompareStack,
@@ -109,6 +117,7 @@ export const MARKDOWN_COMPONENTS = {
   [ANSWER_MARKER_TAG]: AnswerMarker,
   [ANSWER_ENERGY_TAG]: AnswerEnergy,
   [ANSWER_PROJECT_TAG]: AnswerProject,
+  [ANSWER_PLACE_TAG]: AnswerPlace,
   [NOT_FOUND_TAG]: NotFound,
   [PANE_TAG]: Pane,
   [SUBSUMPTION_TAG]: Subsumption,

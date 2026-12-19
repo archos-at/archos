@@ -12,11 +12,8 @@ from agent.knowledge.document_metadata_store import DocumentMetadataStore
 from agent.knowledge.factory import clear_active_ingestor
 from agent.knowledge.factory import configure_summary_db
 from agent.knowledge.factory import set_active_ingestor
-from agent.knowledge.schema import AvailableDocument
 from agent_host.routes import document_revisions
-from agent_host.routes import revision_compare
 from agent_host.routes.documents import add_document_routes
-from agent_host.routes.revision_compare import add_revision_compare_routes
 
 COLLECTION = "proj_a"
 BESTAND = "aaaaaaaa-0000-4000-8000-00000000000a"
@@ -86,32 +83,3 @@ class TestARevisionLinkBetweenTwoDocumentsOfOneName:
         response = await self._put({"older_id": BESTAND, "linked": True})
 
         assert response.status_code == 422
-
-
-class TestTheChangedPagesOfTwoDocumentsOfOneName:
-    async def test_each_side_is_read_from_the_index_by_its_id(self, monkeypatch):
-        async def available(collection):
-            return [
-                AvailableDocument(file_name="Plan.pdf", document_id=BESTAND),
-                AvailableDocument(file_name="Plan.pdf", document_id=DRAFT),
-            ]
-
-        chunks = {
-            BESTAND: [("Schnitt\nREI 90", {"page_label": "1"})],
-            DRAFT: [("Schnitt\nREI 60", {"page_label": "1"})],
-        }
-        read: list[str | None] = []
-
-        def read_chunks(collection, name, document_id=None):
-            read.append(document_id)
-            return chunks[document_id]
-
-        monkeypatch.setattr(revision_compare, "get_available_documents_async", available)
-        monkeypatch.setattr("agent.knowledge.collection_pages.read_chunks", read_chunks)
-        async with _client(add_revision_compare_routes) as client:
-            response = await client.post(
-                f"/v1/collections/{COLLECTION}/revision-pages", json={"older_id": BESTAND, "newer_id": DRAFT}
-            )
-
-        assert response.status_code == 200 and response.json()["pages"] == [1]
-        assert sorted(read) == [BESTAND, DRAFT]

@@ -11,7 +11,13 @@ tasks:
     cmds:
       - uv run --project packages/ifc-spatial-py --all-extras pytest packages/ifc-spatial-py/tests -q -n logical --dist loadfile
 
+  pkg:test:document-design:
+    desc: "packages/document-design: the compiler's snapshots and refusals, the accent ground's rule, its theme in real Office files and typst.typ in the runner's Typst (needs task runner:install; print.css runs in website:verify)"
+    cmds:
+      - node --test packages/document-design/test/compile.test.mjs packages/document-design/test/refusals.test.mjs packages/document-design/test/accent-ground.test.mjs packages/document-design/test/office-files.test.mjs packages/document-design/test/typst.test.mjs
+
   pkg:test:
-    desc: The standalone package suite (packages/ifc-spatial-py)
+    desc: The standalone package suites (packages/ifc-spatial-py, packages/document-design)
     cmds:
       - task: pkg:test:py
+      - task: pkg:test:document-design

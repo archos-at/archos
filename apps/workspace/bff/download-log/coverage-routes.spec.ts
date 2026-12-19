@@ -33,11 +33,24 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/answer-feedback/export/route.ts': { exempt: 'platform feedback export for the platform owner; no tenant document.' },
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
   'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
+  'design-systems/[id]/route.ts': {
+    exempt: 'a file of a design system (compiled styles, an embeddable face); the office’s look, never a stored document.',
+  },
+  'design-systems/import/route.ts': {
+    exempt:
+      'answers a proposed look; each stored document it reads goes through storedDocument, which asks getAccessibleDocument and records it as a download before the proposal leaves.',
+  },
+  'internal/design-system/route.ts': {
+    exempt: 'a run’s design-system folder for the code runner, and a 304 to a cached revision; no stored document.',
+  },
   'conversations/[id]/messages/[messageId]/export/route.ts': {
     exempt: 'renders one chat answer as a document; it is not a stored file, and the answer is the conversation’s own content.',
   },
   'documents/[id]/annotations/export/route.ts': {
     exempt: 'renders the document’s Anmerkungen and their threads as a Protokoll; none of the document’s bytes, and the audit event document.annotations.exported records it.',
+  },
+  'documents/[id]/rooms/export/route.ts': {
+    exempt: 'renders the rooms read on a plan as an Excel room list (numbers, names, areas, printed stamps); none of the document’s bytes, and the audit event document.rooms.exported records it.',
   },
   'projects/[id]/annotations/export/route.ts': {
     exempt: 'renders the open Anmerkungen of a project’s documents and their threads as one Protokoll; none of a document’s bytes, and the audit event project.annotations.exported records it.',
@@ -55,7 +68,7 @@ const ROUTES: Record<string, RouteDisposition> = {
   },
   'guest/review/file/route.ts': {
     exempt:
-      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPdfOf; the download log names members only, so it is not recorded there.',
+      'a review guest’s PDF of the one sheet their link opens (ADR-0214), through streamPagesOf; the download log names members only, so it is not recorded there.',
   },
   'search/export/route.ts': {
     exempt: 'renders the documents a search finds as a Planliste (names, Plankopf facts, dates); none of a document’s bytes, and the audit event search.plan_list.exported records it.',

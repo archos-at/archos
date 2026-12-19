@@ -84,6 +84,11 @@ const LLM_CREDENTIAL_WRITE_METADATA = /** @type {const} */ ({
   rotatedFrom: 'string',
 })
 
+const DOCUMENT_VERSION_ACT = /** @type {const} */ ({
+  targets: [{ type: 'document' }],
+  metadata: { versionId: 'string', versionNumber: 'number', state: 'string', projectId: 'string', withComment: 'boolean' },
+})
+
 export const AUDIT_SCHEMAS = /** @type {const} */ ({
   'org.created': {
     targets: [{ type: 'organization' }],
@@ -363,66 +368,15 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     targets: [{ type: 'task' }],
     metadata: { projectId: 'string', kind: 'string', trigger: 'string' },
   },
-  'document.version.drafted': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
-  'document.version.submitted': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
-  'document.version.approved': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
-  'document.version.changes_requested': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
-  'document.version.rejected': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
-  'document.version.published': {
-    targets: [{ type: 'document' }],
-    metadata: {
-      versionId: 'string',
-      versionNumber: 'number',
-      state: 'string',
-      projectId: 'string',
-      withComment: 'boolean',
-    },
-  },
+  'document.version.drafted': DOCUMENT_VERSION_ACT,
+  'document.version.submitted': DOCUMENT_VERSION_ACT,
+  'document.version.withdrawn': DOCUMENT_VERSION_ACT,
+  'document.version.approved': DOCUMENT_VERSION_ACT,
+  'document.version.changes_requested': DOCUMENT_VERSION_ACT,
+  'document.version.rejected': DOCUMENT_VERSION_ACT,
+  'document.version.discarded': DOCUMENT_VERSION_ACT,
+  'document.version.restored': DOCUMENT_VERSION_ACT,
+  'document.version.published': DOCUMENT_VERSION_ACT,
   'document.archived': {
     targets: [{ type: 'document' }],
     metadata: { projectId: 'string', filename: 'string', collectionName: 'string', nameWithheld: 'boolean' },
@@ -465,6 +419,10 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
       markCount: 'number',
       proposalCount: 'number',
     },
+  },
+  'document.rooms.exported': {
+    targets: [{ type: 'document' }],
+    metadata: { format: 'string', pages: 'number', rooms: 'number' },
   },
   'project.annotations.exported': {
     targets: [{ type: 'project' }],

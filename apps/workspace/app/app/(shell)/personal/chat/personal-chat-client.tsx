@@ -1,12 +1,14 @@
 'use client'
 
-import { type ReactNode, Suspense, useCallback, useEffect, useRef } from 'react'
+import { type ReactNode, Suspense, useCallback, useEffect, useEffectEvent, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/adapters/auth'
 import { MainLayout } from '@/features/layout'
 import { useChatStore } from '@/features/chat/store'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
+import { linkedSession } from '@/features/chat/stores/server-sides'
+import { useDocumentQuestionArrival } from '@/features/documents/hooks/use-document-question-arrival'
 
 interface PersonalChatClientProps {
   canCollaborate: boolean
@@ -26,25 +28,32 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   const startNewSessionDraft = useChatStore((s) => s.startNewSessionDraft)
   const selectConversation = useChatStore((s) => s.selectConversation)
   const conversationCount = useChatStore((s) => s.conversations.length)
-  const serverLoaded = useChatStore((s) => s.serverConversationsLoaded)
   const userId = useChatStore((s) => s.currentUserId)
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
 
+  const sessionParam = searchParams?.get('session') ?? null
+  const enterThisSide = useEffectEvent(() => enterSide(null, sessionParam))
   useEffect(() => {
-    enterSide(null)
+    enterThisSide()
     void loadServerConversations(undefined, 'personal')
-  }, [enterSide, loadServerConversations])
+  }, [loadServerConversations])
 
   const newParam = searchParams?.get('new') ?? null
   const startNewChat = useCallback(() => {
     startNewSessionDraft()
-    if (pathname) router.replace(pathname, { scroll: false })
-  }, [pathname, router, startNewSessionDraft])
+    if (!pathname) return
+    const params = new URLSearchParams(searchParams?.toString() ?? '')
+    params.delete('new')
+    params.delete('session')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [pathname, router, searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
+  useDocumentQuestionArrival(Boolean(newParam))
 
-  const sessionParam = searchParams?.get('session') ?? null
+  const linked = useChatStore((s) => (sessionParam ? linkedSession(s, null, sessionParam) : null))
   useEffect(() => {
     if (sessionParam) void loadServerConversations(undefined, 'personal', sessionParam)
   }, [sessionParam, loadServerConversations])
@@ -53,12 +62,12 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
     if (!isAuthenticated || !sessionParam || newParam || !userId || hydrated.current === sessionParam) return
     const target = useChatStore.getState().conversations.find((c) => c.id === sessionParam)
     if (!target) {
-      if (serverLoaded) hydrated.current = sessionParam
+      if (linked === 'gone') hydrated.current = sessionParam
       return
     }
     hydrated.current = sessionParam
     if (opensHere(target, userId)) selectConversation(sessionParam)
-  }, [isAuthenticated, sessionParam, newParam, userId, conversationCount, serverLoaded, selectConversation])
+  }, [isAuthenticated, sessionParam, newParam, userId, conversationCount, linked, selectConversation])
 
   return (
     <ChatArrivalProvider value={arrival ?? NO_ARRIVAL}>

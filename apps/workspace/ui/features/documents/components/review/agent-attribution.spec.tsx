@@ -167,7 +167,7 @@ const reply = (overrides: Partial<AnnotationView['replies'][number]> = {}): Anno
   createdBy: 'user_anna',
   createdByName: 'Anna Berger',
   createdAt: '2026-10-01T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 
@@ -245,7 +245,7 @@ describe('the agent’s marks name the person they were set for', () => {
 
   it('in the list row, as the one who took it over: its ink and its „from" are theirs', () => {
     render(<ReviewPanel review={reviewOf([mark()])} onOpen={() => {}} />)
-    expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Correction from Anna Berger/)
+    expect(screen.getByTestId('review-row-meta')).toHaveTextContent(/^Annotation from Anna Berger/)
   })
 
   it('in the thread: the finding’s byline, and a proposal’s', () => {

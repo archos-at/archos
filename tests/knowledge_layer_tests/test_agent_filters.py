@@ -93,21 +93,22 @@ def test_empty_search_message_steers_and_forbids_invented_citations() -> None:
     assert "fehlend.pdf" in text
     assert "inventory" in text
     assert "do not invent" in text.lower()
-    assert "surface_documents" not in text and "open a document by the name" in text
+    assert "surface_documents" not in text and "open a document by the id" in text
 
 
 def test_knowledge_search_description_is_a_contract_for_the_evidence_tool() -> None:
     desc = _KNOWLEDGE_SEARCH_DESCRIPTION
     assert "evidence" in desc.lower()
-    assert "surface_documents" in desc
+    assert "surface_documents" not in desc, "intake has no surface_documents; the chat wording adds it"
+    assert "[S…]" not in desc, "only the chat's grounding middleware heads passages with [S…] ids"
     assert "file_name=" in desc and "never invent" in desc
-    assert "Citation" in desc
+    assert "`> `" in desc
     assert "WHEN TO CALL" not in desc and "WHEN NOT TO CALL" not in desc
     assert "ALWAYS" not in desc
 
 
 def test_the_description_says_what_an_agent_document_may_be_cited_for() -> None:
-    from agent.common.grounding_block import AGENT_DOCUMENT_NOTE
+    from agent.common.passage_print import AGENT_DOCUMENT_NOTE
 
     assert "Piloti-Dokument" not in _KNOWLEDGE_SEARCH_DESCRIPTION
     assert "never a source for a normative value" in AGENT_DOCUMENT_NOTE

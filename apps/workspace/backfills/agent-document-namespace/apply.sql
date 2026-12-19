@@ -1,4 +1,4 @@
--- drop after release 2026-W51: ADR-0182 phase 4, deploy 2, step 3 (app database).
+-- drop after release 2027-W02: ADR-0182 phase 4, deploy 2, step 3 (app database).
 -- An agent document's filename moves from piloti/<id>/<name> to generated/<id>/<name>, with
 -- the two tables that copy it, in one transaction. Idempotent.
 

@@ -68,7 +68,7 @@ vi.mock('@/lib/upload-screening/service', async () => {
 
 import { getDb } from '@/lib/db'
 import { mockSelectChain } from './memory-service-db.fixtures'
-import { listProjectMemory, memoryVisibleTo, organizationExists } from './memory-service'
+import { listProjectMemory, memoryVisibleTo } from './memory-service'
 import { and, eq, isNull, openOnly, or } from './memory-service.fixtures'
 
 beforeEach(() => {
@@ -119,18 +119,5 @@ describe('listProjectMemory', () => {
         memoryVisibleTo(['proj_x_raaaaaaaaaaaa'])
       )
     )
-  })
-})
-
-describe('organizationExists', () => {
-  it('is true when at least one project belongs to the org', async () => {
-    const { where } = mockSelectChain([{ id: 'proj-1' }])
-    await expect(organizationExists('org-1')).resolves.toBe(true)
-    expect(where).toHaveBeenCalledWith(eq('p.organizationId', 'org-1'))
-  })
-
-  it('is false for an unknown org', async () => {
-    mockSelectChain([])
-    await expect(organizationExists('org-nope')).resolves.toBe(false)
   })
 })

@@ -46,7 +46,7 @@ def two_plans():
 def located(monkeypatch) -> list[dict[str, Any]]:
     asked: list[dict[str, Any]] = []
 
-    async def locate(collection, file_name, organization_id=None, document_id=None):
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append({"collection": collection, "file_name": file_name, "document_id": document_id})
         return StoredFile(ORGANISATION, FILE_ID, {"documentId": document_id})
 
@@ -77,6 +77,19 @@ class TestTwoDocumentsShareAName:
         assert "„Bestand“" in answer and "„Entwurf“" in answer
         assert BESTAND in answer and DRAFT in answer
         assert lookups == []
+
+    async def test_a_project_and_an_office_copy_are_told_apart_by_where_each_lives(self, lookups) -> None:
+        project = AvailableDocument(file_name="Plan.pdf", shelf="project", collection="proj_1", document_id=BESTAND)
+        office = AvailableDocument(file_name="Plan.pdf", shelf="office_shelf", collection="office_1", document_id=DRAFT)
+        set_turn_documents([project, office])
+        try:
+            answer = await resolve.resolve_document("Plan.pdf")
+        finally:
+            set_turn_documents(None)
+
+        assert isinstance(answer, str) and answer.startswith("Ambiguous:")
+        assert "in this project" in answer and "on the office shelf" in answer
+        assert BESTAND in answer and DRAFT in answer
 
     async def test_a_bare_name_is_a_question_even_when_one_of_them_lies_at_the_top_level(self, lookups) -> None:
         top = AvailableDocument(file_name="Plan.pdf", shelf="project", collection="proj_1", document_id=BESTAND)
@@ -168,7 +181,7 @@ class TestTheStoredFileIsAskedForById:
     async def test_a_stored_document_never_renders_the_base_corpus_file_of_its_name(self, monkeypatch) -> None:
         asked: list[str | None] = []
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             asked.append(document_id)
             return StoredFile(ORGANISATION, FILE_ID)
 

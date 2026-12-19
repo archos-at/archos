@@ -132,7 +132,7 @@ called explicitly by each entry point rather than run at import time.
 Agents, tools and data sources are found through `nat.plugins` entry points in
 the root `pyproject.toml`, not by importing a registry module. This is what lets
 a tool with heavy optional dependencies stay independently loadable:
-`bim_measure` is a second entry point precisely so `ifc_query` keeps working
+`bim_measure` is a second entry point precisely so `bim_model_query` keeps working
 where ifcopenshell and shapely are not installed.
 
 A function that is registered but has no entry point does not exist at runtime.
@@ -256,11 +256,12 @@ counted, so review is the gate for it.
 8. Spec the handler beside `handlers.intake.spec.ts`, and run
    `queue.integration.spec.ts` if you touch the claim.
 
-### A job nobody asked for (ADR-0129, ADR-0130)
+### A job nobody asked for (ADR-0129)
 
-The newest unasked background features (`lib/revision-notice/`,
-`lib/document-check/`, `lib/office-conventions/`, `lib/filing/root-sort-*`)
-share a shape; copy the closest one, since none has every part.
+The unasked background features (`lib/office-conventions/`,
+`lib/filing/root-sort-*`, `lib/annotations/site-photo-*`) share a shape; copy
+the closest one, since none has every part. Nothing unasked writes onto a
+document's plan (ADR-0218, „The agent speaks when asked“).
 
 - `queue.ts` (`import 'server-only'`): the gate (the organization's flag through
   `isOrgFeatureEnabled`, as no session is at hand), then `insertJobIfAbsent`

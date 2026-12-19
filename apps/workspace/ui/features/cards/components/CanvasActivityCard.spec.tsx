@@ -468,7 +468,7 @@ describe('CanvasActivityCard — what the person asked for', () => {
 })
 
 describe('CanvasActivityCard — into the document', () => {
-  it('opens the Prüfansicht at the row’s mark', async () => {
+  it('opens the document at the row’s mark', async () => {
     const user = userEvent.setup()
     renderCard([STAIR, DOOR])
 
@@ -885,7 +885,7 @@ describe('CanvasActivityCard — the thread at a glance', () => {
     createdBy: 'user_1',
     createdByName: 'Anna',
     createdAt: '2026-10-13T08:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     ...patch,
   })
 

@@ -10,6 +10,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { assignInks } from '@/lib/person-inks/repository'
 import type { PersonInks } from '@/lib/person-inks/wire'
 import { replacingDocumentOf } from './carry'
+import { carryUndoable } from './carry-wire'
 import { findReview } from '@/lib/drawing-reviews/repository'
 import {
   findDocumentAnnotation,
@@ -28,13 +29,13 @@ import {
   type CarryTargetView,
   type FindingLinkView,
 } from './types'
-import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
-import { isMeasureShape } from './measure-shapes'
+import { mayDeleteMark, deleteRefusalOf } from './annotation-access'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
 import { messagePhotos } from '@/lib/annotation-photos/attach'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 import { viewpointSummaryOf } from './viewpoint-view'
+import { passageOfRow } from './passage-wire'
 
 type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
@@ -97,7 +98,7 @@ function toReplyView(
     createdBy: reply.createdBy,
     createdByName: nameOf(names, reply.createdBy),
     createdAt: reply.createdAt.toISOString(),
-    addressesPiloti: reply.addressesAgent,
+    addressesAgent: reply.addressesAgent,
     wokenBy: wakeOfReply(reply, wakes),
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
@@ -179,12 +180,15 @@ export function toView(
     carriedFrom: linkView(record.carriedFrom, linked),
     carriedTo: linkView(record.carriedTo, linked),
     carryTarget: writable ? carryTargetOf(record, doc, carryWay) : null,
+    carryPlace: record.carryPlace ?? null,
+    canUndoCarry: writable && carryUndoable(record),
     canEdit: writable,
     canDelete: own && deleteRefused === null,
     deleteRefused,
     inks: inksOf(names, record, wake),
     anchor: record.anchor,
     viewpoint: record.viewpoint ? viewpointSummaryOf(record.viewpoint) : null,
+    passage: passageOfRow(record),
     sourceTopicGuid: record.sourceTopicGuid ?? null,
     ...(record.sourceAuthor || record.sourceDate || record.sourceWords
       ? {
@@ -247,7 +251,7 @@ interface CarryWay {
 export async function carryWayOf(
   session: AuthorizedSession,
   doc: Document,
-  records: readonly Pick<AnnotationRecord, 'status' | 'shape'>[]
+  records: readonly Pick<AnnotationRecord, 'status' | 'shape' | 'kind'>[]
 ): Promise<CarryWay | null> {
   if (!records.some(isOpenItem)) return null
   const replacing = await replacingDocumentOf(session, doc).catch((error: unknown) => {
@@ -256,12 +260,12 @@ export async function carryWayOf(
   })
   if (replacing === undefined) return null
   if (!replacing) return { to: { documentId: doc.id, documentName: documentDisplayName(doc) }, across: false }
-  if (!annotatable(replacing) || !(await canWriteDocument(session, replacing.id))) return null
+  if (!(await canWriteDocument(session, replacing.id))) return null
   return { to: { documentId: replacing.id, documentName: documentDisplayName(replacing) }, across: true }
 }
 
 function carryTargetOf(record: AnnotationRecord, doc: Document, way: CarryWay | null): CarryTargetView | null {
-  if (!way || record.status !== 'open' || isMeasureShape(record.shape)) return null
+  if (!way || !isOpenItem(record)) return null
   if (way.across) return record.delegatedBy ? null : way.to
   return (record.versionId ?? null) === (doc.publishedVersionId ?? null) ? null : way.to
 }

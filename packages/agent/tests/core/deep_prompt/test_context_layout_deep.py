@@ -28,7 +28,7 @@ DROPPED = {
     "card_shapes_block": "decide.turn is gone; the card index is in the static prompt",
     "already_read_block": "the history is append-only and says what was read",
     "drafting_enabled": "write_file is always bound and refuses without a conversation",
-    "reference_projects": "project_lookup ranks the office's projects itself",
+    "reference_projects": "cross-project-search ranks the office's projects itself",
     "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
     "confined": "the deep-research gate and the confined tools refuse; nothing to tell in advance",
     "available_documents": "ls and glob list the files; a listing is a tool call, not a prompt block",
@@ -199,3 +199,33 @@ def test_an_office_without_instructions_gets_the_static_prompt_alone():
     turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES)
     system = with_static_block(None, "STATIC", context.extras[OFFICE_KEY])
     assert content_to_text(system.content) == "STATIC" and len(system.content) == 1
+
+
+async def test_a_place_the_question_carries_is_shown_after_it_as_a_look_already_answered(monkeypatch):
+    from langchain_core.messages import AIMessage
+    from langchain_core.messages import ToolMessage
+
+    from agent.tools.look import place_look
+
+    call = {
+        "name": "call_operation",
+        "args": {"name": "document-look", "input": {"page": 1}},
+        "id": "call_place_1",
+        "type": "tool_call",
+    }
+    shown = [AIMessage(content="", tool_calls=[call]), ToolMessage(content="the place", tool_call_id="call_place_1")]
+
+    async def static(_messages):
+        return "STATIC"
+
+    async def place(_turn, tool_names, _model=None):
+        return shown if "call_operation" in tool_names else []
+
+    monkeypatch.setattr(deep_prompt, "stamp_static_prompt_for_turn", static)
+    monkeypatch.setattr(place_look, "place_look", place)
+    question = HumanMessage("Was ist hier?")
+
+    opening = await deep_prompt.prepare_turn(_context(), [], question, (*TOOL_NAMES, "call_operation"))
+
+    assert opening[-3:] == [question, *shown]
+    assert (await deep_prompt.prepare_turn(_context(), [], question, TOOL_NAMES))[-1] is question

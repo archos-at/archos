@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-16
+fixes:
+  - >
+    A Fluchtniveau stated in a document that differs from the one in the project profile now appears among the
+    document's findings, and the intake reading raises it instead of calling it consistent.

@@ -10,7 +10,6 @@ import {
   isAgentActsEnabled,
   isAgentAskEnabled,
   isAgentAuthoredDocumentsEnabled,
-  isAgentNoticesEnabled,
   isAgentWakesEnabled,
   isCollaborationEnabled,
   isFeatureEnabled,
@@ -58,7 +57,6 @@ describe('the registry', () => {
         'platform-agent-mcp',
         'review-invites',
         'review-meetings',
-        'revision-suggestions',
         'runtime-model-config',
         'skills',
         'source-monitors',
@@ -191,7 +189,6 @@ describe('the agent switches renamed in WorkOS (ADR-0149): only the new key turn
   it.each([
     ['isAgentWakesEnabled', isAgentWakesEnabled, 'agent-thread-replies'],
     ['isAgentActsEnabled', isAgentActsEnabled, 'agent-direct-edits'],
-    ['isAgentNoticesEnabled', isAgentNoticesEnabled, 'revision-suggestions'],
     ['isAgentAskEnabled', isAgentAskEnabled, 'agent-requests'],
   ] as const)('%s is on for its registry key and for no other key', (_name, enabled, slug) => {
     expect(enabled({ featureFlags: [slug] })).toBe(true)

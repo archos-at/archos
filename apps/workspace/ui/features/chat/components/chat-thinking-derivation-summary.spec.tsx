@@ -10,6 +10,7 @@ import {
   foldScene,
   mockupCitations,
   mockupScene,
+  retriedCallScene,
   singleReadCitations,
   singleReadScene,
 } from '@/test-utils/work-list-scenes'
@@ -58,6 +59,17 @@ describe('ChatThinking', () => {
         />
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent('1 call failed')
+    })
+
+    test('a failed call the turn made good by trying again warns of nothing', () => {
+      render(
+        <ChatThinking
+          steps={foldScene(retriedCallScene())}
+          citations={failedCallCitations()}
+          isThinking={false}
+        />
+      )
+      expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
     })
 
     test('no warning while the turn works', () => {
@@ -227,6 +239,19 @@ describe('ChatThinking', () => {
       expect(within(single).getByRole('button')).toHaveAttribute('data-citation-marker', '1')
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+    })
+
+    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
+      render(
+        <ChatThinking
+          steps={foldScene(singleReadScene())}
+          citations={singleReadCitations()}
+          isThinking={false}
+        />
+      )
+      const single = screen.getByTestId('derivation-single')
+      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
+      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
     })
   })
 })

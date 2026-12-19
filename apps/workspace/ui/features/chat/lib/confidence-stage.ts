@@ -2,8 +2,6 @@ import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { StoredConfidenceStage } from '@/lib/conversations/message-stages'
 import type { ChatMessage } from '../types'
 
-export const CONFIDENCE_PENDING_MS = 2 * 60_000
-
 const UNAVAILABLE: ConfidenceCheck = { status: 'unavailable', findings: [] }
 
 type ConfidenceFields = Pick<
@@ -42,7 +40,7 @@ const withFields = (message: ChatMessage, fields: ConfidenceFields): ChatMessage
 
 export const settleStoredConfidence = (
   message: ChatMessage,
-  now: number = Date.now()
+  mayStillLand: boolean
 ): ChatMessage => {
   if (message.stages?.confidence)
     return withFields(message, landedConfidence(message.stages.confidence))
@@ -51,6 +49,6 @@ export const settleStoredConfidence = (
     const { confidencePending: _stale, ...landed } = message
     return landed
   }
-  if (now - message.timestamp.getTime() < CONFIDENCE_PENDING_MS) return message
+  if (mayStillLand) return message
   return withFields(message, unavailableConfidence())
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import shapely
@@ -11,12 +12,12 @@ from shapely.strtree import STRtree
 
 from agent.drawings.sheet_types import Point
 from agent.drawings.sheet_types import Sheet
-from agent.drawings.sheet_walls import WallPlan
 from agent.drawings.sheet_walls import read_walls
 from agent.drawings.wall_rooms import CLOSE_M
 from agent.drawings.wall_rooms import linked
 from agent.drawings.wall_rooms import room_at
 from agent.drawings.wall_types import Role
+from agent.drawings.wall_types import Wall
 
 MERGE_STEPS_M = (0.1, 0.2, 0.3, 0.5)
 DOOR_WIDE_M = 1.2  # wider than a door: an opening this wide may as well join two rooms as part them
@@ -41,6 +42,13 @@ def walled_room(sheet: Sheet, point: Point, metres: float) -> WalledRoom | None:
         return None
     if plan.box is not None and not shapely.box(*plan.box).buffer(-1.0 / metres).contains(parts[0]):
         return None  # it runs out of the window read: not a room this reading can close
+    return walled_of(plan.walls, plan.cells, parts, metres, [ShapelyPoint(*label) for label in labels])
+
+
+def walled_of(
+    walls: Sequence[Wall], cells: Sequence[Polygon], parts: list[Polygon], metres: float, marks: Sequence[ShapelyPoint]
+) -> WalledRoom:
+    """The room the cells in parts make, the first the room itself and the rest its annexes."""
     merged = _one_outline(parts, metres)
     if merged is None:
         parts = parts[:1]
@@ -53,26 +61,27 @@ def walled_room(sheet: Sheet, point: Point, metres: float) -> WalledRoom | None:
         len(holes),
         parts[0].area,
         sum(hole.area for hole in holes),
-        _wide_openings(plan, parts, metres, labels),
+        _wide_openings(walls, cells, parts, metres, marks),
     )
 
 
-def _wide_openings(plan: WallPlan, parts: list[Polygon], metres: float, labels: list[Point]) -> tuple[float, ...]:
-    me = next(k for k, cell in enumerate(plan.cells) if cell is parts[0])
-    tree = STRtree(list(plan.cells))
+def _wide_openings(
+    walls: Sequence[Wall], cells: Sequence[Polygon], parts: list[Polygon], metres: float, marks: Sequence[ShapelyPoint]
+) -> tuple[float, ...]:
+    me = next(k for k, cell in enumerate(cells) if cell is parts[0])
+    tree = STRtree(list(cells))
     reach = 2 * CLOSE_M / metres
-    marks = [ShapelyPoint(*label) for label in labels]
     wide = []
-    for wall in plan.walls:
+    for wall in walls:
         if wall.role is not Role.OPENING or wall.length_m <= DOOR_WIDE_M:
             continue
-        across = linked([wall.strip], plan.cells, tree, reach).get(me, set())
-        if any(_unnamed(plan.cells[k], marks) for k in across):
+        across = linked([wall.strip], cells, tree, reach).get(me, set())
+        if any(_unnamed(cells[k], marks) for k in across):
             wide.append(wall.length_m)
     return tuple(sorted(wide, reverse=True))
 
 
-def _unnamed(cell: Polygon, marks: list[ShapelyPoint]) -> bool:
+def _unnamed(cell: Polygon, marks: Sequence[ShapelyPoint]) -> bool:
     return not any(cell.contains(mark) for mark in marks)
 
 

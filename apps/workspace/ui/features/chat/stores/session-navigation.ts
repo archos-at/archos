@@ -9,8 +9,17 @@ import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversatio
 import { turnStateFor } from './messages-store'
 import { withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
+import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
+
+const ANSWERS = new Set(['assistant', 'agent_response', 'error'])
+
+const answeredSince = (conversation: Conversation, resumable: SessionsSlice['resumableTurn']): boolean => {
+  if (resumable?.conversationId !== conversation.id) return false
+  const asked = conversation.messages.findIndex((m) => m.id === resumable.turnId)
+  return asked === -1 || conversation.messages.slice(asked + 1).some((m) => ANSWERS.has(m.messageType ?? ''))
+}
 
 const getDefaultEnabledDataSourceIds = (): string[] => {
   const layoutStore = useLayoutStore.getState()
@@ -86,7 +95,7 @@ export const createSessionNavigationSlice: StateCreator<
 
   setCurrentUser: (userId: string | null) => {
     const { conversations, currentConversation, projectId } = get()
-    if (sideLoadsChangeHands(userId)) set({ serverSides: {}, serverConversationsLoaded: false }, false, 'forgetServerSides')
+    if (sideLoadsChangeHands(userId)) set({ serverSides: {}, linkAsks: {}, serverConversationsLoaded: false }, false, 'forgetServerSides')
 
     const shouldClearCurrent =
       currentConversation && (userId === null || currentConversation.userId !== userId)
@@ -171,7 +180,7 @@ export const createSessionNavigationSlice: StateCreator<
     set(
       {
         currentConversation: null,
-        composerSubject: null,
+        ...subjectOnSide(null, undefined),
         composerTemporary: false,
         isStreaming: false,
         isLoading: false,
@@ -236,13 +245,12 @@ export const createSessionNavigationSlice: StateCreator<
           unseenAnswers: withoutUnseenAnswer(get().unseenAnswers, conversation.id),
           pendingMessagesFor: null,
           composerTemporary: false,
-          composerSubject: conversation.subjectResourceId
-            ? {
-                resourceType: 'document' as const,
-                resourceId: conversation.subjectResourceId,
-                title: null,
-              }
-            : null,
+          ...subjectOnSide(
+            conversation.subjectResourceId
+              ? { resourceType: 'document' as const, resourceId: conversation.subjectResourceId, title: null }
+              : null,
+            conversation.projectId ?? null
+          ),
         },
         false,
         'selectConversation'
@@ -250,10 +258,7 @@ export const createSessionNavigationSlice: StateCreator<
 
       get().restoreSessionState(conversation)
       restoreConversationDataSources(conversation)
-
-      if (conversation.messages.length === 0 || isAwaitingServerMessages(conversation.id)) {
-        void get().hydrateConversationMessages(conversation.id)
-      }
+      void get().hydrateConversationMessages(conversation.id)
     }
   },
 
@@ -266,12 +271,13 @@ export const createSessionNavigationSlice: StateCreator<
     const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
     const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
     const turnId =
-      last?.messageType === 'user' && mine
+      last?.messageType === 'user' && mine && !last.unsent
         ? last.id
         : last?.messageType === 'prompt'
           ? last.promptParentId
           : undefined
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
+    else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')
   },
 
   hasAnyBusySession: () => Object.values(get().turns).some((view) => view.phase === 'running'),

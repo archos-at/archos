@@ -1,8 +1,9 @@
 import 'server-only'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import { getBackendUrl } from '@/lib/backend-url'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import type { CollectionFileRef } from './collection-file-ref'
-import { parseRevisionLinkNames, type RawRevisionLinkFields, type RevisionLinkNames } from './revision-links'
+import { parseRevisionLinkNames, type RawRevisionLinkFields, type RevisionBasis, type RevisionLinkNames } from './revision-links'
 
 const FETCH_TIMEOUT_MS = 5000
 const LISTING_TTL_MS = 15_000
@@ -81,6 +82,33 @@ export async function readRevisionLinkNames(ref: CollectionFileRef): Promise<Rev
   return links.byName.get(ref.filename) ?? null
 }
 
-export async function refreshRevisionLinkNames(collectionName: string): Promise<void> {
-  await listFresh(collectionName)
+/** Reads the collection's links again; false when the document service could not be read. */
+export async function refreshRevisionLinkNames(collectionName: string): Promise<boolean> {
+  return (await listFresh(collectionName)) !== null
+}
+
+export const REVISION_LINK_SOURCES = ['upload', 'plan', 'details'] as const
+export type RevisionLinkFrom = (typeof REVISION_LINK_SOURCES)[number]
+
+interface LinkActor {
+  organizationId: string
+  userId: string
+}
+
+export function markRevisionLinked(actor: LinkActor, newerId: string, from: RevisionLinkFrom, likely: boolean): void {
+  captureServer({
+    event: 'document_revision_linked',
+    distinctId: actor.userId,
+    organizationId: actor.organizationId,
+    properties: { document_id: newerId, from, likely },
+  })
+}
+
+export function markLikelyPredecessor(actor: LinkActor, newerId: string, basis: RevisionBasis): void {
+  captureServer({
+    event: 'document_revision_likely',
+    distinctId: actor.userId,
+    organizationId: actor.organizationId,
+    properties: { document_id: newerId, basis },
+  })
 }

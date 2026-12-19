@@ -4,6 +4,7 @@ import { answersFromProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
 import type { DerivationEvidence, DerivationInput, ProfileAlternative } from '@/lib/project-profile/evidence-schema'
 import type { ProjectProfile } from '@/lib/project-profile/types'
+import { classShiftFor } from './class-shift'
 import { deriveBuildingClass } from './derivations'
 import { buildingClassInputsFor } from './needs'
 import {
@@ -67,6 +68,7 @@ export function deriveForBuilding(
     inputs.push({ key, value, suggested: !(key in profile.facts) })
   }
   const result = deriveBuildingClass(classification, known)
+  const shift = classShiftFor(profile, classification, buildingId, known)
   return {
     buildingId: buildingId,
     rule: BUILDING_CLASS_RULE,
@@ -75,6 +77,7 @@ export function deriveForBuilding(
     highRise: result.hochhaus,
     inputs,
     missing: [...result.missing],
+    ...(shift ? { shift } : {}),
   }
 }
 

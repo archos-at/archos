@@ -16,8 +16,7 @@ import { AnimatePresence, motion, motionInstant, motionQuick, motionQuickExit } 
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { SectionLabel } from '@/components/ui/section-label'
-import { PagePlaceDialog, type PagePlace } from '@/features/knowledge'
+import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -28,6 +27,7 @@ import { formatElapsed } from '../../hooks/use-elapsed-seconds'
 import {
   LONG_RUN_MS,
   fileDisplayName,
+  fileWorkHeading,
   resultText,
   type FilePhase,
   type FileRunInput,
@@ -73,8 +73,8 @@ const placeOf = (input: FileRunInput): PagePlace | null =>
 
 const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
   const t = useTranslations(chatCopy)
-  const [open, setOpen] = useState(false)
   const place = placeOf(input)
+  const { open, dialogOpen, setDialogOpen } = useOpenPlace(place)
   if (!place) return <span className="text-foreground">{input.name}</span>
   return (
     <>
@@ -82,7 +82,7 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
         type="button"
         data-testid="file-work-input"
         aria-label={t('thinking.files.openInput', { name: input.name })}
-        onClick={() => setOpen(true)}
+        onClick={open}
         className={cn(
           'text-foreground rounded-control underline decoration-border underline-offset-2 outline-none transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
           FOCUS_RING
@@ -90,7 +90,7 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
       >
         {input.name}
       </button>
-      {open && <PagePlaceDialog place={place} open={open} onOpenChange={setOpen} />}
+      {dialogOpen && <PagePlaceDialog place={place} open={dialogOpen} onOpenChange={setDialogOpen} />}
     </>
   )
 }
@@ -203,7 +203,7 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
             type="button"
             data-testid="file-work-toggle"
             className={cn(
-              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-control px-2 py-2 text-left text-[13px] leading-[19px] outline-none transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
+              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,max-content)_auto] justify-start items-center gap-x-2.5 rounded-control px-2 py-2 text-left text-[13px] leading-[19px] outline-none transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
               FOCUS_RING
             )}
           >
@@ -283,17 +283,15 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
 export const FileWorkList: FC<{ works: readonly FileWork[]; className?: string }> = ({ works, className }) => {
   const t = useTranslations(chatCopy)
   if (works.length === 0) return null
-  const files = works.some((work) => work.file)
-  const calculations = works.some((work) => !work.file)
-  const heading = files && calculations ? 'both' : files ? 'files' : 'calculations'
   return (
-    <section data-testid="file-work" className={cn('flex flex-col gap-1', className)}>
-      <SectionLabel as="h3">{t(`thinking.files.heading.${heading}`)}</SectionLabel>
-      <ul aria-label={t(`thinking.files.heading.${heading}`)} className="flex flex-col">
-        {works.map((work) => (
-          <FileWorkRow key={work.key} work={work} />
-        ))}
-      </ul>
-    </section>
+    <ul
+      data-testid="file-work"
+      aria-label={t(`thinking.files.heading.${fileWorkHeading(works)}`)}
+      className={cn('flex flex-col', className)}
+    >
+      {works.map((work) => (
+        <FileWorkRow key={work.key} work={work} />
+      ))}
+    </ul>
   )
 }

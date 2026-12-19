@@ -39,9 +39,9 @@ ingest (per document, adapter.py loop)
   permit_records / permit_requirements (RLS, organization_id)
         ▲
         │ searchPermitRequirements (hybrid rank, reach + folder clearance)
-  POST /api/internal/cross-project/search → `permits` beside `decisions`
+  POST /api/cross-project/search → `permits` beside `decisions`
         ▲
-        │ project_lookup renders each record as one citable source
+        │ the cross-project presenter renders each record as one citable source
   agent
 ```
 
@@ -196,7 +196,7 @@ response, like passages and decisions.
 
 ### Agent
 
-`project_lookup`'s search renders each permit record as one citable source
+The `cross-project-search` presenter renders each permit record as one citable source
 citing the DOCUMENT (its file name, collection and the first requirement's
 page), titled by kind, authority and date, placed after decisions and before
 passages, carrying the `Projekt:` and `Bundesland:` lines every cross-project

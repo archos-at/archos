@@ -32,45 +32,186 @@ downloads.
 An archive has to contain exactly one `.ifc`. Two models in one `.ifczip` are
 refused by name rather than one of them being picked for you.
 
-## Opening a model from Files
+## Opening a model
 
-An `.ifc` opens like every other file — click it in **Ablage** and the preview
-shows the **building**, turnable, in the pane where a PDF shows its pages.
+An `.ifc` opens like every other file, in the same view as a plan: click it in
+**Ablage**, open it from an answer, or follow a link to it. On the page or
+beside the chat, the building takes the place where a PDF shows its pages,
+turnable, and the view works down to a 320 px wide pane.
 
-The column beside it leads with **Aus dem Modell**: storeys, Bauteile, Räume,
-the IFC schema, and the net floor area *if the export published one*. A quantity
-your export does not carry is left out of that list rather than shown as `0` —
-an absent area is not an area of nothing. Below it sits the ordinary metadata:
-summary, tags, size, status.
+A model opens on the **Grundriss** of its ground storey — the one at ±0,00 —
+cut a metre above the floor, the way a plan is drawn. **Grundriss | 3D** at the
+top left switches between that plan and the turnable building. In the
+Grundriss a drag moves the sheet and never turns the building, and the wheel
+zooms; **3D** keeps the cut, so you look into the storey from above, and
+**Grundriss** comes back at the same height above the floor. A link that names
+a view, a storey or a component opens there instead.
 
-The preview is deliberately just the picture. Everything you *analyse* — the
-tabs, the element table, the requirement check, the Raumbuch — is one click
-away on **Im Modellbereich öffnen**, which opens this model (not whichever one
-the page would default to) in the model page below.
+The tools stand in a rail at the building's right edge, square glyphs as in
+the file view, each named with a short hint when you rest the pointer on it:
 
-While the model is still being read the preview says so, and a file whose
-extraction failed says that instead — the two are never the same message.
+- **Messen** measures distances and areas, point by point (below). It is not offered on a
+  phone, where a finger covers the point it would snap to. With a mouse, what
+  it waits for, **Ersten Punkt anklicken** or **Nächsten Punkt anklicken**,
+  follows the pointer, with **Esc** beside it; once measurements exist, their
+  count and **Messungen löschen** stand beside it, left of the Schnitt slider
+  when that is open. Two areas or more add up to a **Summe** there
+  (**Summe 33,08 m²**), and so do two lengths or more that are not sides of an area.
+- **Schnitt** cuts the building horizontally (below), or vertically in an
+  elevation; a slim upright slider for its height, with the arrow for **Blick nach unten / oben** under it,
+  stands beside it and leaves the building in view. In the Grundriss the cut
+  is always on, so **Schnitt** only offers its slider there.
+- **Begehen** walks through the building at eye height (below), in 3D only;
+  what to do next stands beside it, **Auf einen Boden klicken, um dort zu
+  stehen** and then **Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet**.
+- **Anmerkung** annotates the view you are looking at (below), when you may
+  annotate.
+
+When the properties or the annotations are open, the rail moves to their left.
+In a narrow pane a sheet from the bottom takes the place of the rail until it
+closes.
+
+At the left edge, from a pane of 720 px up, the storeys stand from the top floor
+down, each with its height (**EG ±0,00**), and under them the cut's height
+above that storey's floor (**Schnitt +1,00**). One click shows that storey
+alone, and the cut moves with you: from **EG** at +1,00 to **1. OG** lands at
++1,00 over the 1. OG floor. In 3D, a second click or **Alle Geschoße** shows the
+whole building again; a Grundriss always shows one storey. A scale bar at the
+bottom right of the Grundriss gives a round length, such as **2 m**, and
+grows and shrinks as you zoom. A north arrow above it points to
+true north when the file states it (its TrueNorth), and to the project's north otherwise.
+Each room the Grundriss cuts through carries a stamp in its middle: its name
+and, when the file publishes one, its net floor area, the same number as in
+the Raumbuch. A room too small on screen for its stamp gets one once you zoom in.
+A click on a stamp selects the room, which a click on its floor cannot: the
+floor selects the slab beneath. The selected room's stamp shows inverted.
+When the model has an IfcGrid, its axes run across the Grundriss as thin
+dash-dot lines, each tagged in a circle at both ends (**1**, **2**, **A**, **B**).
+A tag whose end lies off screen or under a panel waits at the edge of the free
+space, on its line, so you can always tell which axis you are looking at.
+In 3D and on the elevations the axes keep their tags only where they end on
+screen; one cut off by the edge or a panel shows no tag there.
+Between neighbouring parallel axes, at the end where their tags stand, the
+Grundriss writes their distance in metres (**5,24**, **4,50**); a gap too
+narrow on screen for the number shows it once you zoom in.
+The elevations (**Nord**, **Süd**, **Ost**, **West** under **Ansicht**) mark each
+storey as a dash-dot line across the building, with its height above the line
+(**±0,00**, **+2,50**) and its name below. The grid axes the elevation looks
+along stand as vertical lines through the building, tagged at the top.
+In 3D the axes lie on the ground as thin lines the building hides where it
+stands in front of them, with their tags at the ends; a tag the building
+covers fades back once the view comes to rest.
+
+While something is isolated, a pill above the bar says what, such as **Nur
+Wände (12)** or **Nur AW 38**, and its × shows the rest again; what you hid stays hidden.
+
+Under the building, in a pill of their own, sit **Letzte Änderung rückgängig machen**,
+**Alle Bauteile wieder einblenden** once something is hidden, **Suchen**, **Einpassen**, and
+the view menu: Draufsicht and the four elevations, Parallel, Durchsichtig,
+**Bild speichern**, in the Grundriss **Grundriss als PDF speichern** and
+**Grundriss als DXF speichern**, in a cut elevation **Schnitt als PDF speichern**
+and **Schnitt als DXF speichern**, and **Ansicht kopieren**.
+
+In 3D a small cube at the top right turns with the model and shows where you
+look from: **Oben**, **N**, **S**, **O** and **W**. A click on a face turns the
+view to it; the Grundriss has no cube, since it always looks from above.
+
+**Suchen** (or `/`, or ⌘F / Strg+F while the model has the focus) drops a field
+in at the top of the model. It finds components by name, class („Tür“ finds the
+doors), storey, Kennzeichen or GlobalId; picking one selects it on its storey
+and zooms to it, and with more than one hit the first row isolates them all
+and zooms to them. Zooming to a component leaves the room around it in view,
+beside any open panel; in 3D the camera looks down on it from at least 50°, so
+the walls in front of it do not hide it. **Heranzoomen** does the same.
+Esc closes the field and leaves the selection as it was.
+
+Resting the pointer on a component outlines it and says what it is, with its
+storey when the pane is wide enough. The pointer, a click and the right-click
+look through rooms and openings to the component you see behind them, so
+pointing at a room's floor finds the floor; a room itself is picked once only
+rooms are shown, as after a search for Räume whose first row isolates them all.
+Rooms are not drawn either: a room appears once you select it, from its stamp on
+the Grundriss or from a search, or when only rooms are shown.
+On the Grundriss the floor and its coverings stay quiet under a resting
+pointer, since they lie under every room; a click still selects them, and a
+room's stamp selects the room. A click names it in a small pill above the
+bar and offers
+**Fragen** ([below](#asking-questions-in-chat)), **Anmerkung** from a tablet up, and
+**Eigenschaften**, which stays open while you click one component after
+another and opens its property sets, quantities, materials and
+classifications. Quantities stand under **Mengen** with their German names
+(**Breite**, **Bruttofläche**, **Umfang**) and the unit the model declares for
+each dimension (**470 mm**, **146,20 m²**); a quantity of a kind ARCHOS does not
+know keeps the file's name and number. The panel opens beside the building
+with the **Ausblenden / Isolieren** switches, or as a sheet from the bottom in
+a narrow pane. The selected component keeps its own
+colour under a tint of neutral ink, so a selected floor slab still reads as a
+slab, and is outlined in that ink, the page's own in light and dark, never in a person's
+colour or the viewer's blue, so a selection is never mistaken for someone's
+annotation. Esc steps back one layer at a time: the measurement,
+the open tool, the properties, the box, the selection.
+
+Shift-click, or ⌘- or Ctrl-click, adds a component to the selection, and the
+same click on a selected one takes it out again. With two or more, the pill
+counts them (**3 Bauteile**) and offers **Isolieren**, which frames them,
+**Ausblenden** and **×**, which clears the selection. A plain click goes back
+to one component. ⌘-drag, or Ctrl-drag, draws a box and adds every component
+that lies wholly inside it, as a window selection in CAD does, so a box around
+the furniture leaves the floor and walls it crosses alone.
+
+A right-click on a component selects it and opens a short menu, also by a long
+press on a tablet or the context-menu key on the selected component:
+**Eigenschaften**, **Fragen**, **Heranzoomen**, **Isolieren** (or **Rest wieder
+zeigen**), **Alle Wände auswählen (12)**, which selects every component of its class in the
+model so the pill can isolate them, and they stay isolated as you move between
+storeys, or hide them all, **Box um Auswahl**, which cuts away everything outside a
+box around the component and zooms to it, **Ausblenden** and **Auf dieser Höhe schneiden**, which puts the
+Schnitt at the height you clicked. The box shows as **Box um …** at the bottom of the model;
+its × or Escape takes it off again. Below them, and alone on empty space, sit
+what concerns the whole view: **Alle Bauteile wieder einblenden**, **Box entfernen** and **Schnitt
+entfernen** when you changed them, and **Ganzes Modell einpassen**. While measuring, the menu
+ends the measurement instead. Dragging with the right button still pans; the
+menu opens only when the button is released where it was pressed.
+
+**Details** holds the file and the rarer tools. It leads with **Aus dem
+Modell**: storeys, Bauteile, Räume, the IFC schema, and the net floor area *if
+the export published one*. A quantity your export does not carry is left out
+of that list rather than shown as `0`. Below it sit the tools, one row each:
+
+| Row | Opens |
+|---|---|
+| **Struktur** | the spatial tree and the element list (below) |
+| **Tabellen** | the Raumbuch and the Massenermittlung |
+| **Modell prüfen** | the Anforderungsprüfung, in a project |
+| **Anmerkungen** | the annotations on the model, with how many are open |
+| **BCF** | download and import of the annotations as BCF |
+
+A tool opens over the building, in the same view, never on another page; its
+panel still carries the five tabs below, so no tool of the old model page is
+gone. Beside the chat a tool takes the pane and Details closes, so the panel
+has room; Esc or its own **✕** brings the building back.
+
+The view shows one model, the file you opened. The model page's list of a
+project's models is gone with the page: to switch models, open the other
+`.ifc` in the **Ablage**. A tool that names another model, such as a step in
+**Revisionen**, opens that model as its own file in the same view, so the
+header, the Details and a copied link always belong to the model on screen.
+
+While the model is still being read the view says so, and a file whose
+extraction failed says that instead: the two are never the same message.
 
 ## Models in the Bürobibliothek
 
-The same preview opens in the org-wide **Bürobibliothek**: an `.ifc` uploaded there
-shows the building and its **Aus dem Modell** figures exactly as it does in a
-project's Ablage. Only **Im Modellbereich öffnen** is missing, because the
-model page belongs to a project and the Bürobibliothek sits above all of them — a
-Bürobibliothek model is reachable from any project's Ablage through `?model=`, since
-the Bürobibliothek is shared by every project.
+The same view opens in the org-wide **Bürobibliothek**: an `.ifc` uploaded there
+shows the building, its **Aus dem Modell** figures and its tools as it does in
+a project's Ablage. Only **Modell prüfen** is missing, because the
+requirements belong to a project and the Bürobibliothek sits above all of them.
 
-## The model page
+## The tools
 
-Opening a model fills the screen with the building and nothing else. Everything
-below lives behind one button in the dock — **Details & Prüfung** — which opens
-a drawer on the right holding five tabs. The building stays on screen behind
-it; the drawer is a panel over the model, not a page beside it.
-
-The top-right chrome is the same file chrome as the Ablage: **Ask ARCHOS** (the
-building is the chat subject), and — when collaboration is on — who is
-responsible, with the same assign popover as a PDF. Rename and delete stay in
-the ⋯ menu next to those.
+The project's **Modell** entry and every model link (`?model=`) open the model
+in this one view too. The tools below are the tabs of the panel the Details
+rows open.
 
 ### Überblick
 
@@ -181,7 +322,10 @@ do real damage.
 
 **Massenermittlung** — one quantity (`NetSideArea`, `NetVolume`, …) summed per
 element type, optionally split by material for a Kostenschätzung. Same rule:
-each row states how many of its elements publish no value.
+each row states how many of its elements publish no value. **CSV** downloads
+the table as shown, with the quantity and unit in its header, a column for the
+elements without a value, and the notes
+about missing values as its last lines.
 
 ### Revisionen
 
@@ -191,14 +335,18 @@ each row states how many of its elements publish no value.
 
 ### The 3D view
 
-Drag to orbit, Shift-drag to pan, scroll to zoom, click to select.
+Drag to orbit, Shift-drag to pan, scroll to zoom, click to select. Scrolling
+zooms into whatever is under the pointer and stops when the wheel stops; a
+trackpad pinch zooms as far as your fingers spread. A drag turns the model
+around the point you grabbed, or around the selected element when there is
+one, and follows your hand without gliding on.
 **Durchsichtig** ghosts everything that is not selected or highlighted, so a wall
 inside a building is still findable.
 
 Orbit is the least of it. The toolbar stands the model square and cuts it:
 
-- **Grundriss, Nord, Süd, Ost, West** snap the camera to a plan or one of the
-  four elevations. **Nord** means looking *at* the north facade — you are
+- **Draufsicht, Nord, Süd, Ost, West** snap the camera to the view from above,
+  uncut, or one of the four elevations; the cut plan is **Grundriss**. **Nord** means looking *at* the north facade — you are
   standing to the north.
 - **Parallel** switches off perspective, and picking any of those views
   switches it off for you. A plan in perspective is a picture: parallel walls
@@ -206,17 +354,39 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
 - **Schnitt** cuts the building horizontally. It lands a metre above the floor
   of the storey you have selected — where a Grundriss is cut, high enough to
   pass through doors and windows, low enough to stay under the lintel — and the
-  slider moves it. The number beside the slider is the height the plane is
-  actually at, in metres in the model's own coordinates. **Blick nach unten /
-  oben** flips which half you keep.
+  upright slider beside the rail moves it, up for higher. The number on top
+  of the slider is the height the plane is actually at, in metres in the
+  model's own coordinates. The arrow under it, **Blick nach unten / oben**,
+  flips which half you keep.
+  In an elevation (**Nord**, **Süd**, **Ost**, **West**), **Schnitt** cuts the
+  building upright instead, parallel to what you look at and through its
+  middle: a Gebäudeschnitt, with the half in front of you taken away. The
+  slider then reads **Schnitttiefe**, the distance behind the building's near
+  face, and has no arrow. Picking an elevation while a cut is on turns the cut
+  to face it, so a Grundriss cut becomes the section. The section stays when you turn to **Frei**, which
+  gives a section perspective; the Grundriss always cuts horizontally.
 
-  The cut face is currently **open**, not hatched: you are looking into the
-  rooms rather than at a poché section. A filled cut face needs the exact
-  cut polygons, and computing those is on the list below rather than in the
-  build.
-- **Messen** measures between two points. Click the first, click the second;
-  Esc drops a half-placed measurement, and the tool stays on so you can take
-  the next one. The cursor snaps to corners, edges and faces, and the marker
+  The cut face is **filled**, as on a drawn plan: walls, slabs and columns the
+  plane passes through in solid ink, windows and doors in white with their
+  outline, and the element you selected in grey. Rooms are volumes, not
+  solids, so they are never filled. Everything below the cut fades back toward
+  the page, greyer, while the cut is on, so the cut stands out from what you look down on.
+  Each component fades from the colour that covers most of it, so a blue couch
+  with a white frame stays a faded blue and a wooden door does not turn dark from its handle;
+  colours ARCHOS paints on the model itself, such as a check's findings, keep
+  their colour. Each door the cut passes through gets its leaf and swing drawn
+  in, as on a drawn plan, where the file states how it opens; a room's stamp
+  steps aside from a swing that crosses its middle.
+- **Messen** measures as the drawing view's tape does: click point after point,
+  and each click adds a measured line to the chain. A click on the first point
+  closes the chain into an area, filled and labelled in square metres (on a
+  touch screen a tap within a finger's width of it does); Esc, a
+  double click or a click on the last point ends the chain, and the next click
+  starts a new one. In the Grundriss every point after the first takes the
+  first one's height, so lines read as plan dimensions and an area is the floor
+  area; in 3D an area lies in the plane of its corners, a wall or a roof. A
+  snap that would land farther from the pointer than its own reach is ignored,
+  so a click is measured where it was made. The cursor snaps to corners, edges and faces, and the marker
   shape says which — a square is a corner, a diamond an edge, a circle a point
   on a face. A measurement between two corners is a stronger claim than one
   between two faces, and you can see which you took.
@@ -227,10 +397,49 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   questions anyone measures a building to answer. Measurements stay on screen
   while you orbit and clear when you say so or when you open another model.
   They do **not** travel in the link: they are working notes, not a view.
+- **Begehen** puts you inside the building. Arm it, then click a floor: the
+  camera glides down to 1.60 m above that spot, looking level the way you were
+  looking, and the cut and the storey filter lift so the rooms have their
+  walls and ceilings. Drag to look around, W A S D or the arrow keys to walk
+  (the left and right arrows turn; Shift walks faster), the wheel to step;
+  click another floor, a landing or the next storey to go there. A click on
+  anything that is not a floor selects it as usual. Walls, railings and
+  furniture stop you, and you slide along them; doors, openings and rooms let
+  you through, and stairs and ramps carry you up and down.
+  While you stand, the corner shows the storey you are on as a small plan,
+  north up, with you as a dot and a cone for where you look; it redraws when
+  stairs take you a storey up or down. Click a spot on it to go there on the
+  same storey, still looking the same way.
+  **Esc** or **Begehen** again glides back to where you started, with the cut
+  as it was; switching to the Grundriss ends the walk too.
 - **Bild speichern** saves what is on screen as a PNG, named for the model and
   stamped to the second. The captured frame is drawn at full detail — the
   shortcuts the viewport takes to stay smooth while you orbit are switched off
   for it — so the image is complete enough to attach to a Befund.
+- **Grundriss als PDF speichern** and **Grundriss als DXF speichern**, in the
+  view menu of the Grundriss, draw the floor you look at as a plan at the height
+  of the cut: walls and columns cut, filled and hatched by type (in the PDF, where each type also
+  keeps its own pen width, cut walls heaviest and furniture finest), what lies below in projection,
+  windows and doors as plan symbols, and stair arrows. A stair gets its arrow
+  when the file splits it into flights; a stair with several flights saved as
+  one body gets none. A door swings the way the
+  file states, on the door or else on its type (an IFC2x3 door style included);
+  a door that states no operation stays drawn as it is. Each room the cut passes
+  through is named with its net floor area, in its middle or, where a door
+  swings or a wall runs there, beside it. What you hid stays out.
+  The PDF is to scale: 1:100 on the smallest landscape sheet from A4 to A0 that
+  holds the floor, 1:200 or coarser when none does, with the model, storey and
+  scale in the corner and a scale bar. The DXF is in metres on the model's own
+  coordinates, north up, so it lands where the model sits when you reference it
+  in a CAD drawing; the room names are on their own layer, IFC-ROOMS.
+- **Schnitt als PDF speichern** and **Schnitt als DXF speichern**, in the view
+  menu of an elevation with the cut on, draw the building section you look at:
+  what the plane cuts, filled and drawn heavy, and everything behind it in
+  projection, read from the same side as on screen. What you hid stays out, and
+  with one storey chosen only that storey is drawn. The PDF is to scale as the
+  Grundriss is. In the DXF a height is the model's own elevation and the
+  horizontal runs along the cut in the model's metres, so a level reads off it
+  directly.
 - **Ausblenden / Isolieren**, on the card of a selected component, take that
   component out of the way or keep only it. They are different moves:
   *Ausblenden* removes the slab in front of the stair, *Isolieren* removes
@@ -250,9 +459,18 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   hide and every isolation at once, which is what you want after eight of them
   and never after one. For one, use the switch itself, or **Letzte Änderung
   rückgängig machen** below.
-- **Einpassen** re-frames the whole building without reloading it.
+- **Einpassen** re-frames the whole building without reloading it, or only what
+  is isolated while something is. It resets the zoom in the Grundriss and the
+  elevations too, and frames the model in the space the storey list, the tool
+  rail and an open panel leave free. The Grundriss and the elevations fill that
+  space as a drawing fills a sheet, with a narrow margin for the axis tags and
+  level marks; opening the model and switching views frame them the same way.
+  In 3D it looks at the building from the south-east, close enough that the
+  whole building fills the free space with a small margin. With a horizontal
+  cut it frames what the cut leaves, so a storey cut at +1,00 sits in the
+  middle instead of under the roof it hides.
 - **Letzte Änderung rückgängig machen** steps back through what you changed —
-  the element you selected, the level you filtered to, the cut, the drawer, the
+  the element you selected, the level you filtered to, the cut, the open tool, the
   model, and anything you hid or isolated. It sits beside Einpassen because the
   two answer the same question: Einpassen returns the camera, this returns the
   state. It never leaves the model.
@@ -268,16 +486,14 @@ Orbit is the least of it. The toolbar stands the model square and cuts it:
   when you switch models: the identifiers are per file, so replaying them in
   another building would take away components you never touched.
 
-  Your browser's own Back button deliberately does not do this. The whole view
-  is one address, so every element you clicked would be an entry in it, and
-  pressing Back enough times would take you out of the building altogether.
+  Your browser's own Back button deliberately does not do this: every element
+  you clicked would be an entry in it, and pressing Back enough times would
+  take you out of the building altogether.
 
 On a tablet or a phone the same gestures are there under a finger: one finger
 orbits, two pinch to zoom and move to pan, and lifting one of the two leaves you
-still orbiting with the other. A tap selects. The dock scrolls sideways when the
-screen is too narrow to hold it, and opening **Details & Prüfung** on a phone
-gives the drawer the whole screen — Esc or its own **✕** brings the controls
-back.
+still orbiting with the other. A tap selects. The bar wraps when the pane is
+too narrow to hold it on one line; it never scrolls sideways.
 
 The viewer needs **WebGPU** (Chrome and Edge today, Safari and Firefox depending
 on version). Without it you get a short note in place of the picture and
@@ -294,23 +510,32 @@ a support message can quote it.
 
 Which model, which tab, which storey, which element, what is highlighted,
 whether x-ray is on — and the camera direction, the projection and the cut
-height — all live in the address bar. Measurements and anything you have
-hidden do not: those are working notes taken while reading, and a link that
-arrives with three components silently missing is a link whose recipient is
-looking at a different building from the one they think they are.
+height — make up the view, and a copied link carries it. Measurements and
+anything you have hidden do not: those are working notes taken while reading,
+and a link that arrives with three components silently missing is a link whose
+recipient is looking at a different building from the one they think they are.
+
+**Ansicht kopieren** is offered only where a link can open the model again: in
+a project's **Ablage** and in the Bürobibliothek, not for a file in a chat or on
+your own shelf. Every model card in an answer (the model, one element, a
+Raumbuch, a requirement check, a comparison, the list of models) opens the
+model beside the chat at the view the card shows; with Ctrl or ⌘ it opens the
+Ablage in a new tab instead.
 
 *"Schnitt bei +2,60 m, Blick nach Norden, diese drei Wände markiert"* is
 something you send, not something you talk someone through. **Ansicht kopieren**
-copies the current one. That is what makes "the third wall on the left in the
+in the view menu copies the current one. That is what makes "the third wall on the left in the
 ground floor" unnecessary: you send the wall.
 
 ### Annotations on the model
 
-The 3D view has **Annotations**. On a phone it is in **More**. Turn and cut the
-model to what you want to point out, select the elements it is about, and
-choose **Annotate this view**. ARCHOS keeps the camera, the section, what is
+**Anmerkung** on the bar, or on the pill of a selected component, annotates
+the view. Turn and cut the model to what you want to point out, select the
+elements it is about, and choose **Anmerkung**. ARCHOS keeps the camera, the section, what is
 selected and what is hidden, and a picture of the view. You then write the
-annotation as on a drawing: kind, text, Zuständige and Frist.
+annotation as on a drawing: one text field, where the first @ names whom it
+goes to. With collaboration on, whoever can edit it hands it on with
+„Weitergeben“ on its card; a Frist it already has shows as its date.
 
 It is the same Anmerkung as on a plan. It has the same inbox row, Frist
 reminder, mentions, thread and Protokoll, and it appears in the project's
@@ -326,7 +551,7 @@ history.
 
 ### Annotations as BCF
 
-**BCF** in the annotation list exchanges the annotations with Revit, ArchiCAD,
+**BCF**, a row in Details and a menu in the annotation list, exchanges the annotations with Revit, ArchiCAD,
 Solibri, BIMcollab and any other tool that reads BCF.
 
 - **Download** writes the open annotations, or all of them, as a `.bcfzip`.
@@ -406,10 +631,11 @@ something the model cannot decide, green for what passes.
 **Element names in an answer are links.** When the assistant names a wall, the
 name is a chip — click it and the model opens with that wall selected,
 highlighted and, where it helps, with everything else ghosted. It goes the other
-way too: with an element selected on the model page, **Besprechen**
-starts a chat about exactly that element, carrying its GlobalId so the
-assistant queries the same one you are looking at rather than one it guessed
-from a description.
+way too: **Fragen** in a clicked element's pill asks about exactly that element,
+carrying its GlobalId so the assistant queries the same one you are looking at
+rather than one it guessed from a description. Beside a chat the element waits
+above the composer as „Bauteil · <Name>“ for the question you type; on the page
+it opens your conversation about the model beside it.
 
 The assistant can also answer with a **card**: a Raumbuch for one storey, one
 element with its property sets, or the diff between two revisions. Those cards

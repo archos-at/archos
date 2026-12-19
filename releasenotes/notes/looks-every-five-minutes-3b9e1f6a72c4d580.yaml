@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An AI client you connected, such as Claude or Cursor, now gets its twelve
+    looks at pages back every five minutes instead of every hour, so it can
+    check a plan or its own slides again without waiting. Every answer says how
+    many looks are left in these five minutes.

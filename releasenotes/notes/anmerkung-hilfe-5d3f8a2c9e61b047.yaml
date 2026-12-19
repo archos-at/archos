@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    Beside Anmerkung, a „?“ now shows how to set one: click the place for a
+    point, or drag a frame around a detail. The ? key opens it too, as beside Messen.

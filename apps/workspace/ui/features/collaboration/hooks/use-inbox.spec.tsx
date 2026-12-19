@@ -28,6 +28,7 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
     markAllRead: vi.fn(ok),
     markMarkRead: vi.fn(ok),
     markMarksSetRead: vi.fn(ok),
+    markRevisionRead: vi.fn(ok),
     unreadMarks: vi.fn(async () => []),
     markUnread: vi.fn(ok),
     archive: vi.fn(ok),

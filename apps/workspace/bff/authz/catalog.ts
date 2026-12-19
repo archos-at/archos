@@ -105,6 +105,13 @@ export const ORG_PERMISSION_SPECS: readonly PermissionSpec[] = [
     tier: 'org',
   },
   {
+    slug: 'org:design-systems:manage',
+    name: 'Manage design systems',
+    description:
+      'Create, change and delete the design systems that give the office’s files their look. Every member reads them; a project’s own needs project:manage.',
+    tier: 'org',
+  },
+  {
     slug: 'org:projects:create',
     name: 'Create projects',
     description:

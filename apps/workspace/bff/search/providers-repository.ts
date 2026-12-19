@@ -2,7 +2,7 @@ import 'server-only'
 import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
-import { documentAnnotationReplies, documentAnnotations } from '@/lib/db/schema/document-annotations'
+import { anmerkungRows, documentAnnotationReplies, documentAnnotations } from '@/lib/db/schema/document-annotations'
 import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documents, type DocumentScope } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
@@ -78,6 +78,7 @@ function annotationWhere(reach: SearchReach, query: AnnotationQuery): SQL | unde
     eq(documentAnnotations.organizationId, reach.organizationId),
     documentSearchWhere(reach, { ...query.documents, text: null }),
     inArray(documentAnnotations.status, [...query.statuses]),
+    anmerkungRows(),
     query.kinds?.length ? inArray(documentAnnotations.kind, [...query.kinds]) : undefined,
     query.assigneeUserId ? eq(documentAnnotations.assigneeUserId, query.assigneeUserId) : undefined,
     query.createdBy ? eq(documentAnnotations.createdBy, query.createdBy) : undefined,

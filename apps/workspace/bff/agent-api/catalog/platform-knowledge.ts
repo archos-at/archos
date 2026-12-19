@@ -505,7 +505,7 @@ export const platformKnowledgeOperations = [
     description:
       'Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` ' +
       'those of a change request published to preview. Each case is asked as you, in the platform organization, as ' +
-      'agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; ' +
+      'an outside agent asks, at the site and with the facts the case states, on the law released for that country; ' +
       'the platform organization must be entitled to it. Each answer is scored against its case: expected values ' +
       'present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, ' +
       'with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and ' +

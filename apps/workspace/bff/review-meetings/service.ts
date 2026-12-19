@@ -224,6 +224,10 @@ export async function readMeetingProposal(session: AuthorizedSession, documentId
   return { proposal: { sheets: sheets.map((sheet) => ({ documentId: sheet.id, name: sheetName(sheet) })), people } }
 }
 
+function announceMeeting(session: AuthorizedSession, documentIds: readonly string[]): void {
+  for (const documentId of documentIds) announce(session, documentId, [], 'updated', PERSON)
+}
+
 export async function startMeeting(session: AuthorizedSession, documentId: string, input: StartMeetingRequest): Promise<{ meeting: MeetingView }> {
   requireMeetings(session)
   const parsed = startMeetingRequestSchema.parse(input)
@@ -248,7 +252,7 @@ export async function startMeeting(session: AuthorizedSession, documentId: strin
     people: invited.map((person) => ({ ...person, present: here.has(person.personId) })),
   })
   if (!id) throw new ConflictError('A meeting is already running on this sheet.')
-  announce(session, doc.id, [], 'updated', PERSON)
+  announceMeeting(session, ids)
   return { meeting: await meetingView(session, (await findMeeting(session.organizationId, id)) as MeetingRecord) }
 }
 
@@ -274,7 +278,7 @@ export async function changeMeeting(session: AuthorizedSession, documentId: stri
     end: parsed.end ? { by: session.userId, at: new Date() } : undefined,
   })
   if (!done) throw new ConflictError('The meeting ended in the meantime.')
-  announce(session, doc.id, [], 'updated', PERSON)
+  announceMeeting(session, running.documentIds)
   return { meeting: await meetingView(session, (await findMeeting(session.organizationId, running.id)) as MeetingRecord) }
 }
 

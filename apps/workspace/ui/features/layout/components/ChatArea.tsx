@@ -22,6 +22,7 @@ import { MessageListSkeleton } from './chat-area/chat-area-states'
 import { useChatAreaController } from './chat-area/use-chat-area-controller'
 import type { ChatAreaProps } from './chat-area/use-chat-area-controller'
 import { ChatMessageList } from './chat-area/chat-message-list'
+import { LIST_END_RESERVE } from './chat-area/chat-area-helpers'
 
 export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
   const controller = useChatAreaController(props)
@@ -51,6 +52,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           ref={controller.scrollContainerRef}
           onScroll={controller.handleScroll}
           className="scrollbar-hide flex flex-1 flex-col overflow-y-auto overscroll-contain"
+          style={LIST_END_RESERVE}
           role="region"
           tabIndex={0}
           aria-label={controller.t('chatArea.ariaMessages')}
@@ -148,13 +150,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </span>
         </div>
 
-        {/* Floating "scroll to latest" button — appears when the user has scrolled
-          up and newer content is below. Pinned to the wrapper (not the scroll
-          content) so it stays put while the thread scrolls behind it. Above the
-          status dock while it speaks. On a phone it sits at the trailing edge,
-          where a right thumb rests (centred, it covered the middle of the line
-          being read), 36px seen and 44px to a finger, 4px above the composer:
-          44px seen at 1rem up covered the ends of two lines. */}
+        {/* The jump-to-latest button floats over the thread as a small sheet in a soft halo that blurs the
+            text under it; a band of the page's colour cut the answer off in a hard bar. Above the status
+            dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div
@@ -174,18 +172,25 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               }}
               transition={controller.prefersReducedMotion ? motionInstant : motionQuick}
             >
-              <button data-attr="chat-scroll-to-latest"
-                type="button"
-                onClick={controller.handleScrollToLatest}
-                aria-label={controller.t('chatArea.scrollToLatest')}
-                className={cn(
-                  PRESSABLE,
-                  FOCUS_RING,
-                  'bg-card text-muted-foreground hover:text-foreground touch-target pointer-events-auto flex size-9 items-center justify-center rounded-control outline-none shadow-md'
-                )}
-              >
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </button>
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  data-testid="chat-scroll-to-latest-halo"
+                  className="bg-background/70 pointer-events-none absolute top-1/2 left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 backdrop-blur-[2px] [mask-image:radial-gradient(closest-side,#000_55%,transparent)]"
+                />
+                <button data-attr="chat-scroll-to-latest"
+                  type="button"
+                  onClick={controller.handleScrollToLatest}
+                  aria-label={controller.t('chatArea.scrollToLatest')}
+                  className={cn(
+                    PRESSABLE,
+                    FOCUS_RING,
+                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control outline-none shadow-md'
+                  )}
+                >
+                  <ArrowDown className="size-4" aria-hidden="true" />
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

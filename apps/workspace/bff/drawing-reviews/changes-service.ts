@@ -2,8 +2,13 @@ import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireWritableDocument } from '@/lib/annotations/annotation-access'
+import type { RevisionChangeRow } from '@/lib/db/schema/revision-changes'
 import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons'
+import type { Document } from '@/lib/db/schema/documents'
+import { withTenant } from '@/lib/db/tenant-context'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { AWAITING_DECLARATION, IN_FLIGHT_DOCUMENT_STATUSES } from '@/lib/documents/document-status'
+import { findOpenJobId } from '@/lib/jobs-queue/repository'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { planRevisionChanges, queueRevisionChanges } from './changes-queue'
@@ -12,27 +17,17 @@ import {
   comparisonReasonSchema,
   type AlignByPointsResponse,
   type AnswerView,
+  type ChangeView,
+  type ComparisonStatus,
   type ComparisonView,
   type RevisionChangesResponse,
   type RevisionFactsView,
 } from './changes-wire'
 import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
+import { currentComparisons } from './current-comparisons'
+import { listChanges } from './revision-changes-repository'
 import { listBulkNotes } from './repository'
 import { bulkNoteView } from './service'
-
-const pairKey = (row: RevisionComparisonRow): string =>
-  `${row.versionId ?? ''}:${row.olderDocumentId}:${row.olderVersionId ?? ''}`
-
-/** The pages of the newest comparison of the sheet as it is now: one pair of revisions, every page of it. */
-export function currentComparisons(
-  rows: readonly RevisionComparisonRow[],
-  publishedVersionId: string | null
-): RevisionComparisonRow[] {
-  const ofNow = publishedVersionId ? rows.filter((row) => row.versionId === publishedVersionId) : [...rows]
-  const newest = [...ofNow].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
-  if (!newest) return []
-  return ofNow.filter((row) => pairKey(row) === pairKey(newest)).sort((a, b) => a.page - b.page)
-}
 
 export function comparisonView(row: RevisionComparisonRow): ComparisonView {
   return {
@@ -58,7 +53,41 @@ export function comparisonView(row: RevisionComparisonRow): ComparisonView {
     comparedAt: row.comparedAt?.toISOString() ?? null,
     olderDocumentId: row.olderDocumentId,
     olderVersionId: row.olderVersionId,
+    olderPage: row.olderPage,
+    declared: row.declared,
   }
+}
+
+export function changeView(row: RevisionChangeRow, comparison: RevisionComparisonRow): ChangeView {
+  return {
+    id: row.id,
+    comparisonId: row.comparisonId,
+    page: comparison.page,
+    olderPage: comparison.olderPage,
+    foundAt: row.foundAt,
+    kind: row.kind,
+    guard: row.guard,
+    area: row.area,
+    words: row.words,
+    wordsBy: row.wordsBy,
+    newerBox: row.newerBox,
+    olderBox: row.olderBox,
+    figures: row.figures,
+    shiftMm: row.move?.shift_mm ?? null,
+    inkBefore: row.inkBefore,
+    annotationId: row.annotationId,
+  }
+}
+
+export async function changesOf(organizationId: string, rows: readonly RevisionComparisonRow[]): Promise<ChangeView[]> {
+  const aligned = new Map(rows.filter((row) => row.state === 'aligned').map((row) => [row.id, row]))
+  const changes = await listChanges(organizationId, [...aligned.keys()])
+  return changes
+    .flatMap((change) => {
+      const comparison = aligned.get(change.comparisonId)
+      return comparison ? [changeView(change, comparison)] : []
+    })
+    .sort((a, b) => a.page - b.page || a.foundAt - b.foundAt)
 }
 
 /** What the new revision did at each annotation that asked for something; a page that did not align answers nothing. */
@@ -90,15 +119,66 @@ async function revisionFacts(
   }
 }
 
+export function unlistedOf(rows: readonly RevisionComparisonRow[], changes: readonly ChangeView[]): number {
+  const listed = new Map<string, number>()
+  for (const change of changes) listed.set(change.comparisonId, (listed.get(change.comparisonId) ?? 0) + 1)
+  return rows
+    .filter((row) => row.state === 'aligned')
+    .reduce((sum, row) => sum + Math.max(0, row.differences - row.leftOut - (listed.get(row.id) ?? 0)), 0)
+}
+
+export const ASK_AGAIN_SECONDS: Record<ComparisonStatus, number | null> = { compared: null, none: null, comparing: 30, reading: 60 }
+
+export function comparisonStatus(facts: { compared: boolean; comparing: boolean; reading: boolean }): ComparisonStatus {
+  if (facts.comparing) return 'comparing'
+  if (facts.compared) return 'compared'
+  return facts.reading ? 'reading' : 'none'
+}
+
+async function comparisonRunning(organizationId: string, doc: Document): Promise<boolean> {
+  const matching = { documentId: doc.id, ...(doc.publishedVersionId ? { versionId: doc.publishedVersionId } : {}) }
+  return (await withTenant({ organizationId }, () => findOpenJobId({ kind: 'revision_changes', organizationId, matching }))) !== null
+}
+
+async function awaitsReading(organizationId: string, doc: Document): Promise<boolean> {
+  const unread = doc.status === AWAITING_DECLARATION || IN_FLIGHT_DOCUMENT_STATUSES.has(doc.status)
+  if (!unread || !doc.publishedVersionId) return false
+  const version = await findDocumentVersion(doc.publishedVersionId, doc.id, organizationId)
+  return (version?.versionNumber ?? 1) > 1
+}
+
+export interface ComparedRevision {
+  status: ComparisonStatus
+  askAgainInSeconds: number | null
+  current: RevisionComparisonRow[]
+  changes: ChangeView[]
+  unlisted: number
+}
+
+export async function comparedRevision(organizationId: string, doc: Document): Promise<ComparedRevision> {
+  const current = currentComparisons(await listComparisons(organizationId, doc.id), doc.publishedVersionId ?? null)
+  const [changes, comparing, reading] = await Promise.all([
+    changesOf(organizationId, current),
+    comparisonRunning(organizationId, doc),
+    current.length > 0 ? false : awaitsReading(organizationId, doc),
+  ])
+  const status = comparisonStatus({ compared: current.length > 0, comparing, reading })
+  return { status, askAgainInSeconds: ASK_AGAIN_SECONDS[status], current, changes, unlisted: unlistedOf(current, changes) }
+}
+
 export async function readRevisionChanges(session: AuthorizedSession, documentId: string): Promise<RevisionChangesResponse> {
   const doc = await getAccessibleDocument(session, documentId, 'read')
-  const [rows, bulkNotes] = await Promise.all([
-    listComparisons(session.organizationId, doc.id),
+  const [compared, bulkNotes] = await Promise.all([
+    comparedRevision(session.organizationId, doc),
     listBulkNotes(session.organizationId, doc.id),
   ])
-  const current = currentComparisons(rows, doc.publishedVersionId ?? null)
+  const { current } = compared
   return {
+    status: compared.status,
+    askAgainInSeconds: compared.askAgainInSeconds,
+    unlisted: compared.unlisted,
     comparisons: current.map(comparisonView),
+    changes: compared.changes,
     answers: answersOf(current),
     revision: await revisionFacts(session, doc.id, current[0]),
     bulkNotes: bulkNotes.map(bulkNoteView),

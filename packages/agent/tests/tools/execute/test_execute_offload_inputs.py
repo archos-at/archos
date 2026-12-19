@@ -8,7 +8,7 @@ import httpx
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from agent.tools.bim import register as query_register
+from agent.tools.bim import model_query
 from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.scratch import LARGE_RESULTS_ROOT
@@ -16,6 +16,7 @@ from agent.tools.documents.scratch import read_scratch
 from agent.tools.documents.scratch import write_scratch
 from agent.tools.execute import run
 from agent.tools.execute import runner_client
+from agent.tools.workspace import presenters as workspace_presenters
 from agent.tools.workspace import register as workspace_register
 from agent.tools.workspace.client import ToolResult
 
@@ -45,8 +46,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
     monkeypatch.setattr(run, "get_draft_store", _store)
     monkeypatch.setattr(run, "get_draft_backend", _backend)
     monkeypatch.setattr(Context, "get", staticmethod(lambda: _Context(CONVERSATION)))
-    monkeypatch.setattr(query_register, "get_organization_id_from_context", lambda: "org-1")
-    monkeypatch.setattr(query_register, "get_project_id_from_context", lambda: "proj-1")
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: "proj-1")
     return memory
 
 
@@ -74,7 +74,7 @@ def _workspace_answers(monkeypatch: pytest.MonkeyPatch, structured: dict[str, An
         "call_tool_result",
         lambda *_, **__: ToolResult(text="3 Projekte", structured=structured, is_error=False),
     )
-    monkeypatch.setattr(workspace_register, "_record_read", lambda *_: None)
+    monkeypatch.setattr(workspace_presenters, "_record_read", lambda *_: None)
 
 
 def _path_in(text: str) -> str:
@@ -94,14 +94,19 @@ async def test_any_workspace_read_lands_in_scratch_whole_and_names_its_path(stor
     assert stored["result"] == projects and stored["operation"] == "project-list"
 
 
-async def test_an_ifc_query_is_kept_in_scratch(store, monkeypatch):
-    result = {"resolved": True, "op": "schedule", "model": {"filename": "Wohnbau.ifc"}, "schedule": {"storeys": []}}
-    monkeypatch.setattr(query_register, "run_bim_query", lambda **_: result)
+async def test_a_model_query_is_kept_in_scratch(store, monkeypatch):
+    result = {"op": "schedule", "model": {"filename": "Wohnbau.ifc"}, "schedule": {"storeys": []}}
+    monkeypatch.setattr(model_query, "get_project_id_from_context", lambda: "p1")
+    arguments = {"name": "bim-model-query", "input": {"body": {"op": "schedule"}}}
 
-    answer = await query_register._query(query_register.IfcQueryInput(operation="schedule"), 25)
+    answer = await model_query.present(ToolResult(text="", structured=result), arguments, {})
 
     path = _path_in(answer.splitlines()[-1])
-    assert json.loads(await read_scratch(store, CONVERSATION, path))["result"] == result
+    assert json.loads(await read_scratch(store, CONVERSATION, path))["result"] == {
+        "resolved": True,
+        **result,
+        "selection": None,
+    }
 
 
 async def test_execute_stages_an_offloaded_result_into_in(store, monkeypatch):

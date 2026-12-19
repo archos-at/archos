@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { MAIL_ENTRY_PARAM } from '../components/mail-thread/mail-thread-model'
 import type { FileItem } from '../file-types'
@@ -22,82 +22,76 @@ export interface PreviewHandlers {
   onMarksChanged: NonNullable<FilePreviewContext['onMarksChanged']>
 }
 
+function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers): FilePreviewContext {
+  return {
+    projectId: shelf.projectId ?? undefined,
+    projectName: shelf.projectName,
+    scope: shelf.documentScope,
+    shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
+    canManage: shelf.canManage,
+    canCollaborate: shelf.canCollaborate,
+    showModels: shelf.showModels,
+    lifecyclePermissions: shelf.lifecyclePermissions,
+    viewerUserId: shelf.currentUserId,
+    ...handlers,
+  }
+}
+
 export function usePreviewChannel(
   shelf: FileShelf,
   files: readonly FileItem[],
   handlers: PreviewHandlers
 ) {
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
-  const [dialogHeld, setDialogHeld] = useState<FileItem | null>(null)
-  const viaStore = shelf.preview.kind === 'store'
-  const dialogFile = viaStore ? null : dialogHeld
-  const openId = viaStore ? storeFileId : (dialogFile?.id ?? null)
-  const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
-
-  const open = useCallback(
-    (file: FileItem) => {
-      if (!viaStore) {
-        setDialogHeld(file)
-        return
-      }
-      useFilePreviewStore.getState().open(file, 'modal', {
-        projectId: shelf.projectId ?? undefined,
-        projectName,
-        scope: shelf.documentScope,
-        canCollaborate: shelf.canCollaborate,
-        showModels: shelf.showModels,
-        lifecyclePermissions: shelf.lifecyclePermissions,
-        viewerUserId: shelf.currentUserId,
-        ...handlers,
-      })
-    },
-    [viaStore, shelf, projectName, handlers]
+  const storeParked = useFilePreviewStore(
+    (state) => state.file !== null && !state.handoff && (state.hidden || state.mode !== 'modal')
   )
+  const parkedId = storeParked ? storeFileId : null
+  const openId = storeParked ? null : storeFileId
 
-  const close = useCallback(() => {
-    if (viaStore) useFilePreviewStore.getState().close()
-    else setDialogHeld(null)
-  }, [viaStore])
+  const context = useCallback((): FilePreviewContext => shelfPreviewContext(shelf, handlers), [shelf, handlers])
+
+  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context()), [context])
+
+  const show = useCallback(() => {
+    const held = useFilePreviewStore.getState().file
+    if (held) useFilePreviewStore.getState().reveal(held, context())
+  }, [context])
+
+  const close = useCallback(() => useFilePreviewStore.getState().close(), [])
+
+  const drop = useCallback((fileId: string) => useFilePreviewStore.getState().drop(fileId), [])
+
+  const patchHeld = useCallback((fileId: string, patch: Partial<FileItem>) => {
+    const store = useFilePreviewStore.getState()
+    if (store.file?.id === fileId) store.patchFile(patch)
+  }, [])
 
   useEffect(() => {
-    if (viaStore) return
-    setDialogHeld((held) => (held ? (files.find((f) => f.id === held.id) ?? held) : held))
-  }, [viaStore, files])
-
-  const patchHeld = useCallback(
-    (fileId: string, patch: Partial<FileItem>) => {
-      if (viaStore) {
-        const store = useFilePreviewStore.getState()
-        if (store.file?.id === fileId) store.patchFile(patch)
-        return
-      }
-      setDialogHeld((held) => (held?.id === fileId ? { ...held, ...patch } : held))
-    },
-    [viaStore]
-  )
-
-  useEffect(() => {
-    if (!viaStore) return
     const store = useFilePreviewStore.getState()
     const held = store.file
     const fresh = held && files.find((f) => f.id === held.id)
     if (!held || !fresh) return
     const patch = refreshedFileFields(held, fresh)
     if (patch) store.patchFile(patch)
-  }, [viaStore, files])
+  }, [files])
 
-  return { openId, open, close, dialogFile, patchHeld }
+  return { openId, parkedId, open, show, close, drop, patchHeld }
 }
 
 export function useDocParamSync({
   openId,
+  parkedId,
   files,
   onUrlOpen,
+  onUrlShow,
   onUrlClose,
 }: {
   openId: string | null
+  parkedId: string | null
   files: readonly FileItem[]
   onUrlOpen: (id: string) => void
+  onUrlShow: () => void
   onUrlClose: () => void
 }): void {
   const router = useRouter()
@@ -106,6 +100,14 @@ export function useDocParamSync({
   const docParam = searchParams?.get('doc')
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
+
+  useEffect(
+    () => () => {
+      previousDocRef.current = null
+      previousOpenRef.current = null
+    },
+    []
+  )
 
   useEffect(() => {
     const wanted = docParam ?? null
@@ -147,8 +149,13 @@ export function useDocParamSync({
       onUrlClose()
       return
     }
+    if (wanted === parkedId) {
+      previousDocRef.current = wanted
+      onUrlShow()
+      return
+    }
     if (!files.some((file) => file.id === wanted)) return
     previousDocRef.current = wanted
     onUrlOpen(wanted)
-  }, [docParam, openId, files, onUrlOpen, onUrlClose, pathname, router, searchParams])
+  }, [docParam, openId, parkedId, files, onUrlOpen, onUrlShow, onUrlClose, pathname, router, searchParams])
 }

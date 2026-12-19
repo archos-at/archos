@@ -240,6 +240,7 @@ export async function fileGeneratedDocument(
       fileSize: stored.fileSize,
       contentType: rendered.contentType,
       contentHash: stored.contentHash,
+      screenedHash: stored.contentHash,
       status: 'stored',
     })
   } catch (error) {

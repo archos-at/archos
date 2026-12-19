@@ -22,6 +22,7 @@ import { ReasoningFlow } from './ReasoningFlow'
 import { planFan } from './flow/flow-layout'
 import { buildGraph } from './flow/build-graph'
 import { RoundCalls, placeOfAction } from './WorkList'
+import { citedPlaceOf } from '@/features/knowledge/lib/page-place'
 
 const state = vi.hoisted((): FakePdfState => ({
   fail: false,
@@ -264,6 +265,7 @@ describe('the calls inside the graph', () => {
         citations={mockupCitations()}
       />
     )
+    await userEvent.click(screen.getAllByTestId('work-round-gist')[1]!)
     const read = screen.getByRole('button', { name: /^Liest Einreichplan EG, S\./ })
     await userEvent.click(read)
     const cards = screen
@@ -279,7 +281,7 @@ describe('the calls inside the graph', () => {
     restore()
   })
 
-  test('tapping a card lights up the row of the call that returned it', async () => {
+  test('tapping a card opens the step that read it and lights up its row; the other step stays folded', async () => {
     const restore = installLayoutObservers()
     render(
       <ReasoningFlow
@@ -299,10 +301,7 @@ describe('the calls inside the graph', () => {
       'aria-pressed',
       'true'
     )
-    expect(screen.getByRole('button', { name: /^Liest Einreichplan/ })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(screen.queryByRole('button', { name: /^Liest Einreichplan/ })).toBeNull()
     restore()
   })
 })
@@ -329,6 +328,12 @@ describe('placeOfAction', () => {
     })
     expect(placeOfAction({ verb: 'list', status: 'ok', target: 'A', documentId: 'd1' })).toBeNull()
     expect(placeOfAction({ verb: 'read', status: 'ok', target: 'A.pdf' })).toBeNull()
+  })
+
+  test('keeps a file of this conversation on its session shelf, so it opens in its reader, not the view', () => {
+    const place = placeOfAction({ verb: 'read', status: 'ok', target: 'Skizze.pdf', documentId: 'd9', shelf: 'session', pages: '2' })
+    expect(place).toMatchObject({ document: { id: 'd9', shelf: 'session' }, page: 2 })
+    expect(citedPlaceOf(place!)).toBeNull()
   })
 })
 

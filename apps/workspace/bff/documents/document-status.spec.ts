@@ -62,10 +62,9 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
     "a SELECT of a review item's status (document_annotations), not documents.status",
   'bff/documents/repository/lookup-by-ref.ts: documents.status': 'a SELECT projection, not a write',
   'bff/documents/repository/name-lookup.ts: documents.status': 'a SELECT projection, not a write',
+  'bff/documents/repository/storage.ts: documents.status': 'a SELECT projection, not a write',
   'bff/session-documents/repository.ts: documents.status': 'a SELECT projection, not a write',
   'bff/office-shelf/project-norms/repository.ts: documents.status': 'a SELECT projection, not a write',
-  'bff/documents/room-schedule-compare-wire.ts: z.enum(STATUSES)':
-    "a room's outcome in the room schedule check's wire schema, not documents.status",
   'bff/documents/name-probe-types.ts: z.string()':
     "the name probe's wire schema, carrying the status the probe read to the upload planner; never a write",
   'bff/documents/reingest.ts: doc.status': 'the row being read back, returned to the caller',
@@ -76,6 +75,7 @@ const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/session-documents/service.ts: await answeredStatusOf(session, documentId)':
     'the row read back after the declaration, answered to the uploader, not a write',
   'bff/documents/document-details.ts: reconciled.status': 'a reconciled status, returned to the caller',
+  'bff/documents/document-details.ts: compared.status': 'the state of the revision comparison, answered to the caller; not documents.status',
   'bff/documents/list-projection.ts: row.status': 'a row being serialized, not a write',
   'bff/documents/shelf-listing.ts: row.status': 'a row handed to the retry rule, not a write',
   "bff/documents/announce-settled.ts: row.status as FinishedIngest['status']":

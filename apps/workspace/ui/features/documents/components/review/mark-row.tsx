@@ -15,6 +15,7 @@ import { markInk, pinLabel } from './review-page-layer'
 import { isAgentKind } from '@/lib/agent-kind'
 import { FindingGlyph } from './finding-look'
 import { foundByAgent, waitsOn } from '../../lib/review-balls'
+import { markWordKey } from '../../lib/mark-word'
 
 export const markRowClassName = (selected = false): string =>
   cn(
@@ -71,7 +72,7 @@ export function MarkRowContent({
   const measured = isMeasurement(annotation)
   const kind = (
     <span className="whitespace-nowrap" data-testid="mark-row-kind">
-      {measured ? t('annotations.measurement') : t(`annotations.kinds.${annotation.kind}`)}
+      {t(markWordKey(annotation))}
     </span>
   )
   const finding = annotation.finding ? (

@@ -11,7 +11,7 @@ import { FieldError } from '@/components/ui/field'
 import { Kbd } from '@/components/ui/kbd'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { PERSON_KINDS, isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
+import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/types'
 import { wakeTurnId } from '@/lib/annotations/wake-ids'
 import { cn } from '@/lib/utils'
 import { isAgentKind } from '@/lib/agent-kind'
@@ -40,14 +40,15 @@ import { BallLine } from './thread-card/ball-line'
 import { VisibilityChip } from './thread-card/visibility-chip'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
+import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
+import { toggleDelegation } from './thread-card/delegation'
 
 export { DraftCard } from './thread-card/draft-card'
 
-export const toggleDelegation = (review: DocumentReview, annotation: AnnotationView) =>
-  review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })
+export { toggleDelegation } from './thread-card/delegation'
 export { KIND_ICONS } from './thread-card/kind-picker'
-export { ReviewCard, type CardPlacement } from './thread-card/review-card'
+export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 
 export function ThreadCard({
   review,
@@ -101,7 +102,7 @@ export function ThreadCard({
     if (shownTo.length > before.length) await review.update(annotation.id, { sharedWith: shownTo })
     thread.follow()
     const { annotation: after, wake, replyId } = await review.reply(annotation.id, body, {
-      addressesPiloti: mentioned,
+      addressesAgent: mentioned,
       mentions,
       photoIds,
     })
@@ -168,13 +169,6 @@ export function ThreadCard({
           },
         ]
       : []),
-    ...PERSON_KINDS.filter((kind) => kind !== annotation.kind && annotation.canEdit && !measured && annotation.kind !== 'change').map((kind) => ({
-      type: 'item' as const,
-      id: `kind-${kind}`,
-      label: t('review.makeKind', { kind: t(`annotations.kinds.${kind}`) }),
-      icon: KIND_ICONS[kind],
-      onSelect: () => void act(() => review.update(annotation.id, { kind })),
-    })),
     ...(piloti.available && annotation.onCurrentRevision
       ? [
           {
@@ -191,7 +185,7 @@ export function ThreadCard({
           {
             type: 'item' as const,
             id: 'delegate',
-            label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToPiloti'),
+            label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToAgent'),
             icon: annotation.delegatedBy ? Undo2 : Sparkles,
             onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },
@@ -283,7 +277,7 @@ export function ThreadCard({
         {/* What the card is about, which names it as a dialog: the kind, the number, its state. */}
         <span id={headerId} className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span className="text-muted-foreground truncate text-[13px]">
-            {measured ? t('annotations.measurement') : isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(`annotations.kinds.${annotation.kind}`)}
+            {isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(markWordKey(annotation))}
             <span className="sr-only">{` #${annotation.number}`}</span>
             {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
           </span>
@@ -372,7 +366,7 @@ export function ThreadCard({
               testId="thread-edit-body"
               placeholder={t('review.editLabel', { number: annotation.number })}
               submitLabel={t('review.save')}
-              documentId={review.documentId}
+              documentId={review.canMention ? review.documentId : undefined}
               initialBody={annotation.body}
               initialMentions={annotation.mentions}
               describeFailure={() => t('review.saveFailed')}
@@ -483,7 +477,7 @@ export function ThreadCard({
             placeholder={t('review.replyPlaceholder')}
             submitLabel={t('review.send')}
             mentionAgent={piloti.available}
-            documentId={review.documentId}
+            documentId={review.canMention ? review.documentId : undefined}
             photos={replyPhotos}
             round={{ people: review.round.review?.people ?? [], namesAssignee: false }}
             pickerSide="above"

@@ -23,17 +23,21 @@ from agent.common.prompt_store import ResolvedPrompt
 from agent.common.prompt_store import git_blob_version
 from agent.common.prompt_store import prompt_store
 from agent.common.question_language import answer_language_line
+from agent.common.question_language import question_language
 from agent.common.question_language import trace_metadata as question_language_metadata
-from agent.common.question_language import turn_language
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
 from agent.core.prompt import AGENT_DIR
+from agent.core.prompt import DOOR_TOOL
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
+from agent.core.prompt import answer_places_line
+from agent.core.prompt import focus_element_block
 from agent.core.prompt import focus_file_path
+from agent.core.prompt import focus_passage_block
 from agent.core.prompt import focus_region_block
 from agent.core.prompt import record_static_prompt_metadata
 from agent.core.prompt import shelf_label
@@ -79,6 +83,8 @@ NOTE_VALUES = frozenset(
         "focus_shelf_label",
         "focus_file_path",
         "focus_region_block",
+        "focus_element_block",
+        "focus_passage_block",
         "trigger_block",
         "answer_excerpt_block",
         "workspace_block",
@@ -123,10 +129,10 @@ def resolve_static_block() -> ResolvedPrompt:
     return resolved
 
 
-async def stamp_static_prompt_for_turn(messages: Sequence[BaseMessage] = (), trigger_kind: str | None = None) -> str:
+async def stamp_static_prompt_for_turn(messages: Sequence[BaseMessage] = ()) -> str:
     static_text = await asyncio.to_thread(lambda: render_static_block(resolve_static_block().text))
     record_static_prompt_metadata()
-    record_trace_metadata(**question_language_metadata(turn_language(messages, trigger_kind)))
+    record_trace_metadata(**question_language_metadata(question_language(messages)))
     return static_text
 
 
@@ -214,7 +220,14 @@ def _focus(turn: Any, tool_names: Sequence[str]) -> str | None:
         f"## Open file: **{turn.focus_file_name}**" + (f" ({label})" if label else "") + (f", `{path}`" if path else "")
     )
     where = _IN_MEINE_ABLAGE if personal else ""
-    return f"{head}{where}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file."
+    places = (
+        f"\n{answer_places_line(selected=False)}"
+        if DOOR_TOOL in tool_names and getattr(turn, "focus_region", None) is None
+        else ""
+    )
+    return (
+        f"{head}{where}\nA bare reference in the message („dieses Dokument“, „das PDF“, „it“) means this file.{places}"
+    )
 
 
 def recalled_notes(turn: Any) -> str | None:
@@ -244,6 +257,8 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
         head,
         _focus(turn, tool_names),
         focus_region_block(turn, tool_names),
+        focus_element_block(turn, tool_names),
+        focus_passage_block(turn),
         trigger_block(turn, tool_names),
         answer_excerpt_block(turn),
         in_flight_paragraph(turn.in_flight_documents),
@@ -257,13 +272,8 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     return f"{NOTE_OPEN}\n{body}\n{NOTE_CLOSE}"
 
 
-def _trigger_kind(context: ChatTurnContext) -> str | None:
-    trigger = getattr(context.turn, "trigger", None)
-    return trigger.kind if trigger is not None else None
-
-
-def with_answer_language(note: str, question: BaseMessage, trigger_kind: str | None = None) -> str:
-    line = answer_language_line(turn_language([question], trigger_kind))
+def with_answer_language(note: str, question: BaseMessage) -> str:
+    line = answer_language_line(question_language([question]))
     return note if line is None else f"{note.rstrip()}\n\n{line}"
 
 
@@ -278,7 +288,7 @@ def turn_messages(
     context.extras[OFFICE_KEY] = delivered[0] if delivered else current
     changed = bool(delivered) and delivered[-1] != current
     note = HumanMessage(
-        content=with_answer_language(render_turn_note(context, tool_names), question, _trigger_kind(context)),
+        content=with_answer_language(render_turn_note(context, tool_names), question),
         additional_kwargs={TURN_NOTE_TAG: True} if delivered else {TURN_NOTE_TAG: True, OFFICE_TAG: current},
     )
     return [*head_messages(context, stored), *([office_update(current)] if changed else []), note, question]
@@ -290,8 +300,14 @@ async def prepare_turn(
     question: HumanMessage,
     tool_names: Sequence[str] = (),
 ) -> list[BaseMessage]:
-    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question], _trigger_kind(context))
-    return turn_messages(context, stored, question, tool_names)
+    from agent.common.model_vision import model_name_of
+    from agent.tools.look.place_look import place_look
+
+    from .turn import turn_model
+
+    context.extras[STATIC_KEY] = await stamp_static_prompt_for_turn([question])
+    place = await place_look(context.turn, tool_names, model_name_of(turn_model(context)))
+    return [*turn_messages(context, stored, question, tool_names), *place]
 
 
 def middleware(build: BuildContext) -> list[Any]:

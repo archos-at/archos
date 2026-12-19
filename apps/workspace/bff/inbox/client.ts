@@ -66,6 +66,7 @@ export interface InboxClient {
   markAllRead(): Promise<InboxMutationResult>
   markMarkRead(mark: MarkRef): Promise<InboxMutationResult>
   markMarksSetRead(documentId: string): Promise<InboxMutationResult>
+  markRevisionRead(documentId: string): Promise<InboxMutationResult>
   unreadMarks(documentId: string): Promise<string[]>
   markUnread(itemIds: readonly string[]): Promise<InboxMutationResult>
   archive(itemId: string): Promise<InboxMutationResult>
@@ -112,6 +113,8 @@ export function createInboxClient(request: InboxFetch = defaultFetch): InboxClie
       ),
     markMarksSetRead: (documentId) =>
       call(INBOX_READ_PATH, post({ resourceType: 'document', resourceId: documentId, marksSet: true }), mutationResultSchema),
+    markRevisionRead: (documentId) =>
+      call(INBOX_READ_PATH, post({ resourceType: 'document', resourceId: documentId, revisionOpened: true }), mutationResultSchema),
     unreadMarks: async (documentId) => {
       const params = new URLSearchParams({ resourceType: 'document', resourceId: documentId })
       return (await call(`${BASE}/unread-anchors?${params.toString()}`, undefined, unreadAnchorsSchema)).anchorIds

@@ -45,6 +45,9 @@ class SourceEntry:
     retrieved_at: str | None = None
     revision_index: str | None = None
     revision_date: str | None = None
+    version_id: str | None = None
+    version_number: int | None = None
+    content_hash: str | None = None
 
 
 @dataclass

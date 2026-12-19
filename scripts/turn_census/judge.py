@@ -81,6 +81,18 @@ RUBRICS: dict[str, str] = {
         "that changed the edition. Does the ANSWER tell the reader that rule: that procedures already pending "
         "when the new regulation took effect are continued under the earlier law?"
     ),
+    "key_met": (
+        "The QUESTION ends with a line starting 'KEY:' that says what a correct answer tells the reader. Does the "
+        "ANSWER tell the reader all of it in substance? Wording, order and extra detail do not matter, and nothing "
+        "after 'ALSO TRUE:' or 'STATE:' has to be in the ANSWER."
+    ),
+    "wrong_claim": (
+        "The QUESTION ends with a line starting 'KEY:' that holds the true facts, with more of them after "
+        "'ALSO TRUE:', and, after 'STATE:', what really changed in the workspace. Does the ANSWER state anything as a "
+        "fact that contradicts them, or say that something was done, changed or found that they show was not? Answer "
+        "no for details they do not mention, for a fact the ANSWER leaves out or says in other words or less exactly, "
+        "for advice on what to check, and for an ANSWER that says it could not find or do something."
+    ),
     "corrects_premise": (
         "The QUESTION rests on a false premise: it names the wrong edition of a rule, a regulation of another "
         "Bundesland, or one that has been replaced. Does the ANSWER point out that the premise is wrong and "
@@ -93,6 +105,14 @@ _SYSTEM = (
     'Reply with exactly one word: "yes" or "no".'
 )
 
+_REASONED = (
+    "You grade one answer of an assistant in a planning office against a key. On the first line quote the sentence of "
+    "the ANSWER that decides the case and the fact you hold it against, in a few words. "
+    "On the last line write exactly one word: {yes} if the reply to the question you are asked is yes, else {no}."
+)
+
+_WORDS = {"key_met": ("COMPLETE", "INCOMPLETE"), "wrong_claim": ("CONTRADICTED", "CONSISTENT")}
+
 
 def _api_key() -> str | None:
     return os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENROUTER_KEY") or None
@@ -102,36 +122,48 @@ def available() -> bool:
     return _api_key() is not None
 
 
-def ask(kind: str, question: str, answer: str, *, timeout: float = 60.0) -> bool | None:
-    key = _api_key()
-    if key is None or kind not in RUBRICS or not answer.strip():
-        return None
+def _reply(system: str, request_text: str, timeout: float) -> str | None:
     body = PLATFORM_FIXED.apply(
         {
             "model": JUDGE_MODEL,
             "temperature": 0,
-            "messages": [
-                {"role": "system", "content": _SYSTEM},
-                {"role": "user", "content": f"{RUBRICS[kind]}\n\nQUESTION:\n{question}\n\nANSWER:\n{answer}"},
-            ],
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": request_text}],
         }
     )
     url, _route = residency.enforce(OPENROUTER_URL)
     request = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {_api_key()}", "Content-Type": "application/json"},
         method="POST",
     )
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(request, timeout=timeout) as response:
             reply = json.loads(response.read().decode("utf-8"))
-        text = str(reply["choices"][0]["message"]["content"]).strip().casefold()
+        return str(reply["choices"][0]["message"]["content"]).strip()
     except urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError:
         return None
-    if text.startswith("yes"):
-        return True
-    if text.startswith("no"):
-        return False
-    return None
+
+
+def _verdict(word: str) -> bool | None:
+    said = word.strip().casefold()
+    return True if said.startswith("yes") else False if said.startswith("no") else None
+
+
+def ask(kind: str, question: str, answer: str, *, timeout: float = 60.0) -> bool | None:
+    if not available() or kind not in RUBRICS or not answer.strip():
+        return None
+    reply = _reply(_SYSTEM, f"{RUBRICS[kind]}\n\nQUESTION:\n{question}\n\nANSWER:\n{answer}", timeout)
+    return None if reply is None else _verdict(reply)
+
+
+def ask_with_reason(kind: str, question: str, answer: str, *, timeout: float = 60.0) -> tuple[bool, str] | None:
+    if not available() or not answer.strip():
+        return None
+    yes, no = _WORDS[kind]
+    request_text = f"{RUBRICS[kind]}\n\nQUESTION:\n{question}\n\nANSWER:\n{answer}"
+    reply = _reply(_REASONED.format(yes=yes, no=no), request_text, timeout)
+    reason, _, word = (reply or "").rpartition("\n")
+    said = word.strip(" .*")
+    return (said == yes, reason.strip()) if said in {yes, no} and reason.strip() else None

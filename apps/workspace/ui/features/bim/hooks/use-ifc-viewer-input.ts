@@ -1,41 +1,58 @@
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { useCallback, useEffect, useRef } from 'react'
-import { cameraMoveDuration, prefersReducedMotion } from '../lib/reduced-motion'
+import { prefersReducedMotion } from '../lib/reduced-motion'
 import type { BimViewerElement } from '../lib/model-index'
-import { dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
-import { completeMeasurement } from '../lib/viewer-measure'
+import type { Vec3 } from '../lib/viewpoint'
+import { quietUnderfoot } from '../lib/pick-through'
+import { useIfcViewerMarquee } from './use-ifc-viewer-marquee'
+import { continuesWheelGesture, dragSlopFor, isDoubleTap, keyboardCameraStep, pointerDragged, wheelZoomDelta, wheelZooms } from '../lib/viewer-camera'
 import { HOVER_BUDGET_MS, KEY_ORBIT_PX, KEY_PAN_PX } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 import type { IfcViewerCamera } from './use-ifc-viewer-camera'
 import type { IfcViewerMeasure } from './use-ifc-viewer-measure'
+import type { IfcViewerWalk } from './use-ifc-viewer-walk'
 
-export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure) {
+export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcViewerCamera & IfcViewerMeasure & IfcViewerWalk) {
   const {
     anchorRef,
+    cameraLoopRef,
     canvasRef,
     compact,
     cursorRef,
     elementsRef,
     fitModel,
+    frameElement,
     hiddenPickOption,
+    hoveredIdRef,
     interactingRef,
     isolatedRef,
     measureAt,
     measuringRef,
-    onMeasurePendingRef,
-    onMeasureRef,
     onSelectRef,
+    onSelectManyRef,
+    onHoverRef,
+    onContextTargetRef,
     overlayRef,
+    planarRef,
+    placeMeasureAnchor,
     placeMeasurePoint,
+    endMeasureChain,
     ready,
     rendererRef,
     requestFrame,
     runCameraLoop,
     seedMeasureCursor,
+    selectedRef,
     setDragging,
     setHovering,
     sourceUrl,
+    walkingRef,
+    standingRef,
+    standAt,
+    lookBy,
+    stepBy,
+    walkKeyDown,
   } = viewer
   const dragRef = useRef<{
     x: number
@@ -45,7 +62,18 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     button: number
     moved: boolean
     pointerType: string
+    pivoted?: boolean
+    marquee?: boolean
   } | null>(null)
+  const { marqueeRef, showMarquee, hideMarquee, finishMarquee } = useIfcViewerMarquee({
+    rendererRef,
+    canvasRef,
+    isolatedRef,
+    hiddenPickOption,
+    elementsRef,
+    onSelectManyRef,
+  })
+  const wheelPivotRef = useRef<{ at: number; x: number; y: number; point: Vec3 | null } | null>(null)
   const lastTapRef = useRef<{ at: number; x: number; y: number } | null>(null)
   const touchFramedAtRef = useRef(0)
   const pointersRef = useRef(new Map<number, { x: number; y: number }>())
@@ -74,6 +102,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (pointersRef.current.size === 0) {
       interactingRef.current = false
       setDragging(false)
+      if (cameraLoopRef.current === null) requestFrame()
       return
     }
     if (pointersRef.current.size === 1 && dragRef.current === null) {
@@ -93,16 +122,19 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     event.currentTarget.focus({ preventScroll: true })
     event.currentTarget.setPointerCapture(event.pointerId)
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     interactingRef.current = true
     setDragging(true)
+    endHover()
     if (pointersRef.current.size >= 2) {
       pinchRef.current = pinchState()
       dragRef.current = null
       return
     }
+    if ((event.pointerType || 'mouse') !== 'mouse') stageContextTarget(event.clientX, event.clientY)
     dragRef.current = {
       x: event.clientX,
       y: event.clientY,
@@ -111,16 +143,37 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       button: event.button,
       moved: false,
       pointerType: event.pointerType || 'mouse',
+      marquee:
+        (event.pointerType || 'mouse') === 'mouse' &&
+        event.button === 0 &&
+        (event.metaKey || event.ctrlKey) &&
+        !measuringRef.current,
     }
   }
 
   const handlePointerCancel = (event: React.PointerEvent<HTMLCanvasElement>) => {
     dragRef.current = null
+    hideMarquee()
     endPointer(event)
   }
 
   const hoverAffordableRef = useRef(true)
   const hoverFrameRef = useRef<number | null>(null)
+
+  const outline = useCallback(
+    (expressId: number | null) => {
+      if (hoveredIdRef.current === expressId) return
+      hoveredIdRef.current = expressId
+      requestFrame()
+    },
+    [requestFrame]
+  )
+
+  const endHover = useCallback(() => {
+    setHovering(false)
+    onHoverRef.current?.(null)
+    outline(null)
+  }, [setHovering, onHoverRef, outline])
 
   const testHover = useCallback((clientX: number, clientY: number) => {
     const renderer = rendererRef.current
@@ -138,17 +191,22 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
           isolatedIds: isolatedRef.current,
           ...hiddenPickOption(),
         })
-        setHovering(hit?.intersection?.expressId !== undefined)
+        const expressId = hit?.intersection?.expressId
+        const found = expressId === undefined ? null : elementsRef.current.find((candidate) => candidate.expressId === expressId)
+        const element = found && !quietUnderfoot(found.ifcType, planarRef.current) ? found : null
+        setHovering(element !== null)
+        outline(element?.expressId ?? null)
+        onHoverRef.current?.(element ? { element, x: clientX - rect.left, y: clientY - rect.top } : null)
       } catch {
         hoverAffordableRef.current = false
-        setHovering(false)
+        endHover()
       }
       if (performance.now() - started > HOVER_BUDGET_MS) {
         hoverAffordableRef.current = false
-        setHovering(false)
+        endHover()
       }
     })
-  }, [hiddenPickOption])
+  }, [hiddenPickOption, endHover, outline])
 
   useEffect(() => {
     hoverAffordableRef.current = !compact
@@ -193,6 +251,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (!drag) {
       if (!ready) return
       if (measuringRef.current) {
+        outline(null)
         cursorRef.current = measureAt(event.clientX, event.clientY)
         overlayRef.current?.setPending(anchorRef.current, cursorRef.current)
         requestFrame()
@@ -213,14 +272,26 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     ) {
       drag.moved = true
     }
+    if (drag.marquee) {
+      if (drag.moved) showMarquee({ x: drag.originX, y: drag.originY }, { x: event.clientX, y: event.clientY })
+      return
+    }
     if (drag.pointerType !== 'mouse' && !drag.moved) return
     drag.x = event.clientX
     drag.y = event.clientY
     if (drag.pointerType !== 'mouse' && !wasMoved) return
-    if (drag.button === 1 || drag.button === 2 || event.shiftKey) {
-      renderer.getCamera().pan(dx, dy, !prefersReducedMotion())
+    if (walkingRef.current && standingRef.current) {
+      lookBy(dx, dy)
+      return
+    }
+    if (planarRef.current || drag.button === 1 || drag.button === 2 || event.shiftKey) {
+      renderer.getCamera().pan(dx, dy)
     } else {
-      renderer.getCamera().orbit(dx, dy, !prefersReducedMotion())
+      if (!drag.pivoted) {
+        drag.pivoted = true
+        if (selectedRef.current === null) renderer.getCamera().setOrbitCenter(surfaceAt(drag.originX, drag.originY))
+      }
+      renderer.getCamera().orbit(dx, dy)
     }
     runCameraLoop()
   }
@@ -240,18 +311,44 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     return elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null
   }, [hiddenPickOption])
 
+  const surfaceAt = useCallback((clientX: number, clientY: number): Vec3 | null => {
+    const renderer = rendererRef.current
+    const canvas = canvasRef.current
+    if (!renderer?.raycastScene || !canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    try {
+      const hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, {
+        isolatedIds: isolatedRef.current,
+        ...hiddenPickOption(),
+      })
+      return hit ? { ...hit.intersection.point } : null
+    } catch {
+      return null
+    }
+  }, [hiddenPickOption])
+
   const handlePointerUp = async (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wasPinching = pinchRef.current !== null
     const drag = dragRef.current
     dragRef.current = null
     endPointer(event)
     if (wasPinching) return
-    if (!rendererRef.current || !drag || drag.moved || drag.button !== 0) return
-
-    if (measuringRef.current) {
-      placeMeasurePoint(event.clientX, event.clientY)
+    if (drag?.marquee && drag.moved) {
+      await finishMarquee({ x: drag.originX, y: drag.originY }, { x: event.clientX, y: event.clientY })
       return
     }
+    if (!rendererRef.current || !drag || drag.moved) return
+    if (drag.button === 2) {
+      openMenuAt(event.currentTarget, event.clientX, event.clientY)
+      return
+    }
+    if (drag.button !== 0) return
+
+    if (measuringRef.current) {
+      placeMeasurePoint(event.clientX, event.clientY, drag.pointerType !== 'mouse')
+      return
+    }
+    if (walkingRef.current && standAt(event.clientX, event.clientY)) return
 
     if (drag.pointerType !== 'mouse') {
       const tap = { at: performance.now(), x: event.clientX, y: event.clientY }
@@ -265,7 +362,8 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     }
 
     try {
-      onSelectRef.current?.(await pickAt(event.clientX, event.clientY))
+      const add = event.shiftKey || event.metaKey || event.ctrlKey
+      onSelectRef.current?.(await pickAt(event.clientX, event.clientY), { add })
     } catch {
       onSelectRef.current?.(null)
     }
@@ -274,27 +372,65 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   const frameAt = async (clientX: number, clientY: number) => {
     const renderer = rendererRef.current
     if (!renderer || !ready) return
-    if (measuringRef.current) return
+    if (measuringRef.current || walkingRef.current) return
     try {
       const element = await pickAt(clientX, clientY)
       if (!element) {
         fitModel()
         return
       }
-      const box = renderer.getScene().getEntityBoundingBox(element.expressId)
-      if (!box) return
       onSelectRef.current?.(element)
-      const camera = renderer.getCamera()
-      runCameraLoop()
-      void (camera.frameBounds
-        ? camera.frameBounds(box.min, box.max, cameraMoveDuration())
-        : camera.zoomExtent(box.min, box.max, cameraMoveDuration())
-      )
-        .then(() => requestFrame())
-        .catch((error: unknown) => capturePosthogException(error, { source: 'ifc-viewer-frame-pick' }))
+      frameElement(element.expressId)
     } catch (error) {
       capturePosthogException(error, { source: 'ifc-viewer-pick' })
     }
+  }
+
+  const stageContextTarget = (clientX: number, clientY: number): void => {
+    const renderer = rendererRef.current
+    const canvas = canvasRef.current
+    const stage = onContextTargetRef.current
+    if (!renderer || !canvas || !stage) return
+    const rect = canvas.getBoundingClientRect()
+    const x = clientX - rect.left
+    const y = clientY - rect.top
+    let hit: ReturnType<NonNullable<typeof renderer.raycastScene>> = null
+    try {
+      hit = renderer.raycastScene(x, y, { isolatedIds: isolatedRef.current, ...hiddenPickOption() })
+    } catch {
+      hit = null
+    }
+    const expressId = hit?.intersection.expressId
+    stage({
+      x,
+      y,
+      element: expressId === undefined ? null : (elementsRef.current.find((candidate) => candidate.expressId === expressId) ?? null),
+      atMetres: hit ? hit.intersection.point.y : null,
+    })
+  }
+
+  const stageSelectionTarget = (): void => {
+    const selected = selectedRef.current ?? null
+    const element = selected === null ? null : (elementsRef.current.find((candidate) => candidate.expressId === selected) ?? null)
+    onContextTargetRef.current?.({ x: 0, y: 0, element, atMetres: null })
+  }
+
+  const openMenuAt = (canvas: HTMLCanvasElement, clientX: number, clientY: number): void => {
+    if (!onContextTargetRef.current) return
+    canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 }))
+  }
+
+  const handleContextMenu = (event: React.MouseEvent<HTMLCanvasElement>): void => {
+    const native = event.nativeEvent
+    const pointerType = 'pointerType' in native ? String(native.pointerType) : ''
+    const releaseDecides = native.isTrusted && native.button === 2 && pointerType !== 'touch' && pointerType !== 'pen'
+    if (releaseDecides || !ready || !onContextTargetRef.current) {
+      event.preventDefault()
+      return
+    }
+    endHover()
+    if (!native.isTrusted || pointerType === 'touch' || pointerType === 'pen') stageContextTarget(event.clientX, event.clientY)
+    else stageSelectionTarget()
   }
 
   const handleDoubleClick = async (event: React.MouseEvent<HTMLCanvasElement>) => {
@@ -310,61 +446,54 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       if (!renderer) return
       if (!wheelZooms(event, compact, document.activeElement === canvas)) return
       event.preventDefault()
+      if (walkingRef.current && standingRef.current) {
+        stepBy(event.deltaY)
+        return
+      }
       const rect = canvas.getBoundingClientRect()
+      const at = { at: event.timeStamp, x: event.clientX, y: event.clientY }
+      const previous = wheelPivotRef.current
+      const reuse = continuesWheelGesture(previous, at) && previous !== null
+      const point = reuse ? previous.point : surfaceAt(event.clientX, event.clientY)
+      wheelPivotRef.current = reuse ? { ...previous, at: at.at } : { ...at, point }
       renderer
         .getCamera()
         .zoom(
-          wheelZoomDelta(event.deltaY, event.deltaMode, rect.height),
-          !prefersReducedMotion(),
+          wheelZoomDelta(event.deltaY, event.deltaMode, rect.height, event.ctrlKey),
+          false,
           event.clientX - rect.left,
           event.clientY - rect.top,
           rect.width,
           rect.height,
-          event.ctrlKey
+          false,
+          point ?? undefined
         )
       runCameraLoop()
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
-  }, [runCameraLoop, compact])
+  }, [runCameraLoop, compact, surfaceAt, stepBy])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    wheelPivotRef.current = null
     const renderer = rendererRef.current
-    if (!renderer || !ready) return
+    if (!renderer || !ready || walkKeyDown(event)) return
     const step = keyboardCameraStep(event.key)
     if (step === null) {
-      if (event.key === 'f' || event.key === 'F' || event.key === 'Home') {
+      if ((event.key === 'f' || event.key === 'F' || event.key === 'Home') && !event.metaKey && !event.ctrlKey) {
         event.preventDefault()
         fitModel()
       }
       if ((event.key === 'Enter' || event.key === ' ') && measuringRef.current) {
         event.preventDefault()
         const cursor = cursorRef.current ?? seedMeasureCursor()
-        if (cursor) {
-          const pending = anchorRef.current
-          if (!pending) {
-            anchorRef.current = cursor
-            onMeasurePendingRef.current?.(true)
-          } else {
-            const measurement = completeMeasurement(pending, cursor)
-            if (measurement) {
-              anchorRef.current = null
-              onMeasurePendingRef.current?.(false)
-              onMeasureRef.current?.(measurement)
-            }
-          }
-          overlayRef.current?.setPending(anchorRef.current, cursor)
-          requestFrame()
-        }
+        if (cursor) placeMeasureAnchor(cursor)
         return
       }
       if (event.key === 'Escape' && measuringRef.current && anchorRef.current) {
         event.preventDefault()
         event.stopPropagation()
-        anchorRef.current = null
-        onMeasurePendingRef.current?.(false)
-        overlayRef.current?.setPending(null, cursorRef.current)
-        requestFrame()
+        endMeasureChain()
       }
       return
     }
@@ -373,7 +502,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     if (step.kind === 'zoom') {
       const rect = event.currentTarget.getBoundingClientRect()
       camera.zoom(step.amount, !prefersReducedMotion(), rect.width / 2, rect.height / 2, rect.width, rect.height)
-    } else if (event.shiftKey) {
+    } else if (planarRef.current || event.shiftKey) {
       camera.pan(step.x * KEY_PAN_PX, step.y * KEY_PAN_PX, !prefersReducedMotion())
     } else {
       camera.orbit(step.x * KEY_ORBIT_PX, step.y * KEY_ORBIT_PX, !prefersReducedMotion())
@@ -382,6 +511,7 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
   }
 
   return {
+    marqueeRef,
     dragRef,
     lastTapRef,
     touchFramedAtRef,
@@ -399,6 +529,8 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
     hoverAffordableRef,
     hoverFrameRef,
     testHover,
+    endHover,
     handleKeyDown,
+    handleContextMenu,
   }
 }

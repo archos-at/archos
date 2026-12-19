@@ -68,6 +68,18 @@ def _shelf_suffix(model: dict[str, Any]) -> str:
     return ", office shelf, not the project's" if model.get("shelf") == "office" else ""
 
 
+def chosen_notice(result: dict[str, Any]) -> str | None:
+    selection = result.get("selection")
+    if not isinstance(selection, dict) or not selection.get("chosenFromSeveral"):
+        return None
+    where = "office shelf" if selection.get("shelf") == "office" else "this project"
+    when = str(selection.get("updatedAt") or "")[:10]
+    return (
+        f"NOTICE: other models matched this name; this answer reads {selection.get('filename')} "
+        f"(modelId {selection.get('modelId')}, {where}{', ' + when if when else ''}). Say which one it was."
+    )
+
+
 def shelf_notice(result: dict[str, Any]) -> str | None:
     selection = result.get("selection")
     if not isinstance(selection, dict) or selection.get("shelf") != "office":
@@ -96,7 +108,7 @@ def _unresolved_message(result: dict[str, Any], fallback: str) -> str:
     if reason == "no_own_model":
         heading = (
             "This project has NO IFC model of its own. Office-shelf models (they belong to no project, often "
-            "samples; read one only if the user names it, via model_name, and never present it as this "
+            "samples; read one only if the user names it, in params.modelId, and never present it as this "
             "project's building)"
         )
     elif reason in {"no_match", "ambiguous"}:

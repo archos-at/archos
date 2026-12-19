@@ -12,10 +12,10 @@ from langgraph.store.memory import InMemoryStore
 from agent.citations.extraction import extract_sources_from_tool_result
 from agent.common import data_sources
 from agent.common import tool_calls
-from agent.common.citation_collector import hits_from_artifact
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.tool_calls import fetch_signature
+from agent.common.tool_facts import hits_from_artifact
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
 from agent.tools.documents.filesystem import NO_DRAFTS
@@ -116,7 +116,7 @@ class TestTheEstate:
     async def test_a_read_is_a_grounding_block_with_its_records_on_the_artifact(self) -> None:
         message = await _call(_tools(None), "read_file", file_path=PATH, pages="2")
         assert message.status == "success"
-        assert "Citation: Brandschutzkonzept.pdf, p.2" in message.content
+        assert "\n[1] p.2\n" in message.content
         hits = hits_from_artifact(message.artifact)
         assert hits is not None and [hit.citation_key for hit in hits] == ["Brandschutzkonzept.pdf, p.2"]
 
@@ -127,16 +127,6 @@ class TestTheEstate:
         )
         assert [entry.citation_key for entry in entries] == ["Brandschutzkonzept.pdf, p.1"]
         assert entries[0].chunk_text == "Der Fluchtweg führt ins Freie."
-
-    async def test_a_replayed_estate_read_is_parsed_back_from_its_text(self) -> None:
-        message = await _call(_tools(None), "read_file", file_path=PATH, pages="1")
-        end_grounding_capture(begin_grounding_capture())
-        token = begin_grounding_capture()  # a fresh turn: the records are gone, only the text remains
-        try:
-            entries = extract_sources_from_tool_result("read_file", message.content)
-        finally:
-            end_grounding_capture(token)
-        assert [entry.citation_key for entry in entries] == ["Brandschutzkonzept.pdf, p.1"]
 
     async def test_a_draft_read_registers_no_source(self, drafts: DraftBackend) -> None:
         tools = _tools(drafts)
@@ -199,7 +189,7 @@ class TestTheSkillsRoute:
     async def test_the_estate_and_the_drafts_still_read(self, drafts: DraftBackend) -> None:
         tools = self._tools(drafts)
         estate = await _call(tools, "read_file", file_path=PATH, pages="1")
-        assert "Citation: Brandschutzkonzept.pdf, p.1" in estate.content
+        assert "\n[1] p.1\n" in estate.content
         await _call(tools, "write_file", file_path="/drafts/a.md", content="# A")
         assert "# A" in (await _call(tools, "read_file", file_path="/drafts/a.md")).content
 

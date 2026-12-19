@@ -306,8 +306,6 @@ class MyValidator:
 The middleware marks a caller `headless=True` when it cannot take part in a
 back-and-forth (a headless API caller). Pass the `X-Chat-Mode: headless`
 request header to set this for any authenticated caller.
-For one release the old name, `X-AIQ-Mode`, is read too (and `X-AIQ-Access-Channel`
-beside `X-Access-Channel`): the BFF and the backend deploy separately.
 
 ---
 

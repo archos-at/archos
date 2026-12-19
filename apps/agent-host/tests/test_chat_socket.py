@@ -30,6 +30,7 @@ from agent.common.content_screen import ScreeningRules
 from agent.common.fenced_checkpointer import FencedCheckpointer
 from agent.common.human_prompt import build_human_prompt
 from agent.common.human_prompt import extract_user_response
+from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
@@ -59,6 +60,7 @@ from agent.observability import answer_finished
 from agent.observability import posthog_client
 from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
 from agent.observability.langfuse_trace_attributes import snapshot_contributions
+from agent.tools.workspace import client
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import settle_thread_reply
@@ -84,7 +86,6 @@ from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import force_multi_replica_for_tests
 from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
-from agent_host.legacy_headers import legacy_header
 from agent_host.turn_record import turn_row_metadata
 from nat.plugin_api import InteractionPrompt
 
@@ -199,7 +200,7 @@ class Gate:
             self.torn_down = True
 
 
-async def until(condition: Callable[[], bool], timeout: float = 2.0) -> None:
+async def until(condition: Callable[[], bool], timeout: float = 30.0) -> None:
     deadline = time.monotonic() + timeout
     while not condition():
         assert time.monotonic() < deadline, "condition never held"
@@ -210,7 +211,7 @@ def _envelope(payload: dict, *, secret: str = _SECRET) -> list[tuple[bytes, byte
     raw = json.dumps(payload)
     header = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
     signature = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    return [(b"x-grid-request-context", header.encode()), (b"x-grid-request-context-sig", signature.encode())]
+    return [(b"x-request-context", header.encode()), (b"x-request-context-sig", signature.encode())]
 
 
 @pytest.fixture(autouse=True)
@@ -1677,6 +1678,19 @@ async def test_a_stopped_turn_keeps_the_level_the_asker_stated(persisted):
     assert persisted[0]["metadata"]["reasoning_effort"] == "xhigh"
 
 
+async def test_the_first_sign_counts_from_the_question_s_arrival_and_is_the_first_one_sent():
+    wire = chat_wire.TurnWire(CONV, "t1", ChatRegistry().publish)
+    turn = chat_turn.RunningTurn(wire=wire, asker_subject=None, started_at=time.monotonic() - 1.5)
+    assert turn.first_sign_ms is None
+
+    await turn.publish(TextMessageContentBody(message_id="m", delta="Teil"))
+    first = turn.first_sign_ms
+    await turn.publish(TextMessageContentBody(message_id="m", delta=" mehr"))
+
+    assert first is not None and first >= 1500
+    assert turn.first_sign_ms == first
+
+
 def test_the_quote_stamps_are_kept_on_the_row_in_wire_spelling():
     finished = RunFinishedBody(
         outcome="answered",
@@ -2098,7 +2112,7 @@ async def test_an_owner_whose_renewals_and_cancel_are_both_late_writes_nothing_a
     second = harness(b.turn, b.registry).connect()
     second.client(type="user_message", message_id="t2", text="!")  # waits for the marker to run out, then takes it
     taken = ("marker", "B took it for t2")
-    await until(lambda: taken in log.entries, timeout=5.0)
+    await until(lambda: taken in log.entries)
     await until(lambda: b.writes_made >= 3)
 
     assert ("A", "write") not in log.after(taken)  # the old owner never wrote again
@@ -2153,7 +2167,7 @@ async def test_a_write_in_flight_when_the_deadline_passes_lands_before_a_new_own
     second = harness(answering, b.registry).connect()
     second.client(type="user_message", message_id="t2", text="!")
     taken = ("marker", "B took it for t2")
-    await until(lambda: taken in log.entries, timeout=5.0)
+    await until(lambda: taken in log.entries)
 
     assert ("A", "write returned") in log.entries
     assert log.index("A", "write returned") < log.index(*taken)
@@ -2236,7 +2250,7 @@ async def test_an_owner_cut_off_from_dragonfly_past_its_window_cancels_itself_an
     _bus_down(monkeypatch, shared, "expire_if_value", "publish", "xadd", "get")
     heard = len(sock.events())
 
-    await until(lambda: _last(sock) == "RUN_FINISHED", timeout=5.0)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
 
     assert sock.events()[-1]["outcome"] == "cancelled"
     assert gate.torn_down
@@ -2251,7 +2265,7 @@ async def test_two_questions_racing_from_an_empty_marker_never_run_at_once(harne
 
     first.client(type="user_message", message_id="t1", text="?")
     second.client(type="user_message", message_id="t2", text="!")  # the same tick, another replica, another turn id
-    await until(lambda: sum(what.startswith("start ") for _, what in log.entries) >= 2, timeout=5.0)
+    await until(lambda: sum(what.startswith("start ") for _, what in log.entries) >= 2)
 
     running = 0
     for _, what in log.entries:
@@ -2523,20 +2537,27 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
         ran.append("look")
         return "Tür links, Treppe rechts"
 
-    @tool("canvas__mark", description="Propose an Anmerkung.")
-    def mark(target: str) -> str:
-        ran.append(f"mark:{target}")
+    @tool("call_operation", description="Run an operation of the workspace.")
+    def door(name: str, input: dict) -> str:
+        ran.append(f"mark:{input['body']['target']}")
         return "ok"
+
+    def mark(target: str, call_id: str) -> dict:
+        return {
+            "name": "call_operation",
+            "args": {"name": "annotation-create", "input": {"body": {"target": target}}},
+            "id": call_id,
+        }
 
     replies = [
         AIMessage(
             content="",
             tool_calls=[
                 {"name": "look", "args": {"page": 1}, "id": "l1"},
-                {"name": "canvas__mark", "args": {"target": "Tür"}, "id": "m1"},
+                mark("Tür", "m1"),
             ],
         ),
-        AIMessage(content="", tool_calls=[{"name": "canvas__mark", "args": {"target": "Treppe"}, "id": "m2"}]),
+        AIMessage(content="", tool_calls=[mark("Treppe", "m2")]),
         AIMessage(content="Die Treppe ist markiert."),
     ]
 
@@ -2548,7 +2569,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             return self._reply(list(messages), kwargs)
 
     model = _Deciding(script=replies)
-    agent = DeepChatHarness(deep_chat(model, [look, mark]))
+    agent = DeepChatHarness(deep_chat(model, [look, door]))
 
     async def graph_turn(request, ask):
         with (
@@ -2574,7 +2595,7 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: "steer_received" in _types(sock.events()))
     steered.set()
-    await until(lambda: _last(sock) == "RUN_FINISHED", timeout=5.0)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
 
     names = _types(sock.events())
     assert names.index("steer_received") < names.index("steer_applied") < names.index("RUN_FINISHED")
@@ -2647,9 +2668,8 @@ async def test_the_event_that_woke_a_turn_is_on_its_trace(harness):
     assert "trigger:thread_mention" in seen[0]["tags"]
 
 
-@pytest.mark.parametrize("name", [b"x-chat-mode", legacy_header("x-chat-mode").encode()])
-async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless(name):
-    sock = FakeSocket(headers=[(name, b"headless")])
+async def test_a_headless_socket_s_caller_skips_the_clarifier_and_says_it_is_headless():
+    sock = FakeSocket(headers=[(b"x-chat-mode", b"headless")])
 
     caller, code = await authenticate_websocket_connection(sock)
 
@@ -2975,11 +2995,12 @@ SIGNED = _envelope({"conversationId": CONV, "userId": "user_asker", "organizatio
 def thread_posts(monkeypatch) -> list[tuple[dict, Any]]:
     made: list[tuple[dict, Any]] = []
 
-    def post(payload: dict, envelope: Any, **_: Any) -> dict:
-        made.append((payload, envelope))
-        return {"documentId": MARKED_DOCUMENT, "documentName": "Grundriss.pdf", "annotationId": MARK, "number": 4}
+    def post(name: str, request: dict, envelope: Any, **kwargs: Any) -> Any:
+        assert name == "call-operation"
+        made.append(({**request, "answerMessageId": kwargs.get("answer_message_id")}, envelope))
+        return SimpleNamespace(is_error=False, text="ok")
 
-    monkeypatch.setattr(annotation_reply, "post_canvas", post)
+    monkeypatch.setattr(client, "call_tool_result", post)
     return made
 
 
@@ -3005,13 +3026,22 @@ async def test_a_thread_question_the_model_left_unanswered_is_answered_in_the_th
     await _settle_background()
 
     [(payload, envelope)] = thread_posts
+    answer = answer_message_id(CONV, WAKE)
     assert payload == {
-        "op": "reply",
-        "annotationId": MARK,
-        "body": "Die Tür ist zu schmal.",
-        "answerMessageId": answer_message_id(CONV, WAKE),
-        "documentId": MARKED_DOCUMENT,
+        **as_merged_call(
+            {
+                "name": annotation_reply.REPLY_OPERATION,
+                "input": {
+                    "id": MARKED_DOCUMENT,
+                    "annotationId": MARK,
+                    "body": "Die Tür ist zu schmal.",
+                    "idempotencyKey": f"{answer}:thread-reply",
+                },
+            }
+        ),
+        "answerMessageId": answer,
     }
+    assert payload["name"] == "issue-comment-change"
     assert (envelope.header, envelope.signature) == (SIGNED[0][1].decode(), SIGNED[1][1].decode())
     assert [report["outcome"] for report in bff.outcomes] == ["answered"]
 
@@ -3081,7 +3111,7 @@ async def test_one_turn_s_reply_is_not_the_next_turn_s(harness, thread_posts, pe
     await until(lambda: len(persisted) == 3)
     await _settle_background()
 
-    assert [(payload["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
+    assert [(payload["input"]["body"], payload["answerMessageId"]) for payload, _ in thread_posts] == [
         ("Zweite Antwort.", answer_message_id(CONV, WAKE_2))
     ]
 

@@ -7,6 +7,7 @@ import {
   answerDocuments,
   answerSourceAnchorPrefix,
   bibliographyRows,
+  referencesByNumber,
   splitAnswerBody,
   unusedDocuments,
 } from './views'
@@ -53,6 +54,86 @@ describe('buildCitationModel', () => {
     expect(doc.kind).toBe('building_law')
     expect(citedPages(doc)).toEqual([5, 12, 18, 22])
     expect(citationNumbers(doc)).toEqual([1, 2, 3, 4])
+  })
+
+  it('numbers a document by every passage merged into one page, not only the first', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 5), writtenEntry(3, 5)],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 3])
+  })
+
+  it('opens every number of a merged passage at that passage, and lists each in the bibliography', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(1, 12), wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(1, 12), writtenEntry(2, 5), writtenEntry(3, 5)],
+    })
+    const byNumber = referencesByNumber(docs)
+
+    expect(docs).toHaveLength(1)
+    expect(byNumber.get(1)?.locus?.page).toBe(12)
+    expect(byNumber.get(2)?.locus?.page).toBe(5)
+    expect(byNumber.get(3)?.locus?.page).toBe(5)
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.page])).toEqual([
+      [1, 12],
+      [2, 5],
+      [3, 5],
+    ])
+  })
+
+  it('keeps the passages of three clauses on one page apart, each [N] at its own clause', () => {
+    const clauses = { 1: '11.2.2', 3: '11.2.3', 4: '11.2.4' } as const
+    const lanes: TraceLaneCard[] = [
+      {
+        key: 'building_law_oib',
+        label: 'OIB-Richtlinie',
+        kind: 'building_law',
+        signal: 'law',
+        hitCount: 1,
+        sources: [{ name: OIB_FILE, title: OIB_TITLE, detail: 'Pkt. 11.2.2 p.11' }],
+      },
+    ]
+    const docs = buildCitationModel({
+      citations: Object.entries(clauses).map(([number, clause]) => ({ ...wireLocus(Number(number), 11), clause })),
+      entries: [writtenEntry(1, 11), writtenEntry(3, 11), writtenEntry(4, 11)],
+      traceLanes: lanes,
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(3)
+    expect(bibliographyRows(docs).map((row) => [row.number, row.locus.clause, row.locus.page])).toEqual([
+      [1, '11.2.2', 11],
+      [3, '11.2.3', 11],
+      [4, '11.2.4', 11],
+    ])
+    expect(referencesByNumber(docs).get(3)?.locus?.clause).toBe('11.2.3')
+  })
+
+  it('still merges two passages of one clause on one page into one locus', () => {
+    const docs = buildCitationModel({
+      citations: [
+        { ...wireLocus(1, 11), clause: '11.2.2' },
+        { ...wireLocus(2, 11), clause: ' 11.2.2 ' },
+      ],
+    })
+
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([1, 2])
+  })
+
+  it('finds the document of a merged number, so a written entry for it joins that document', () => {
+    const docs = buildCitationModel({
+      citations: [wireLocus(2, 5), wireLocus(3, 5)],
+      entries: [writtenEntry(2, 5), { number: 3, markdown: 'Brandschutzgutachten Wohnbau, S. 5', sourceKind: 'kb' }],
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]!.loci).toHaveLength(1)
+    expect(citationNumbers(docs[0]!)).toEqual([2, 3])
   })
 
   it('keeps every [N] addressable — one bibliography row per inline marker', () => {

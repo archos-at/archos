@@ -1,15 +1,18 @@
 'use client'
 
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
+import type { RevisionFacts } from '@/lib/documents/revision-facts'
+import type { RevisionLinks } from '@/lib/documents/revision-links'
 import { fileItemFromStatus } from './document-question'
 import { openFilePeek } from './open-file-peek'
 
-interface DocumentStatusRow {
+export interface DocumentStatusRow {
   id: string
   filename: string
   displayName: string | null
   fileSize: number | null
   contentType: string | null
+  contentHash: string | null
   status: string | null
   createdAt: string
   errorMessage: string | null
@@ -18,7 +21,12 @@ interface DocumentStatusRow {
   chunkCount: number | null
   contentTypes: string[] | null
   tags: string[] | null
+  topics: string[] | null
+  versionCount: number | null
   authoredBy: DocumentAuthor | null
+  currentRevisionId: string | null
+  revisionFacts: RevisionFacts | null
+  revision: RevisionLinks | null
 }
 
 export interface FiledDocumentTarget {
@@ -26,6 +34,20 @@ export interface FiledDocumentTarget {
   projectId: string
   projectName?: string | null
   canCollaborate?: boolean
+}
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? { ...value } : null
+
+function revisionLinksOf(value: unknown): RevisionLinks | null {
+  const links = record(value)
+  if (!links || !Array.isArray(links.supersedes)) return null
+  const newer = record(links.supersededBy)
+  const supersededBy =
+    newer && typeof newer.id === 'string' && typeof newer.filename === 'string'
+      ? { id: newer.id, filename: newer.filename }
+      : null
+  return { ...(value as RevisionLinks), supersededBy }
 }
 
 function statusRow(body: unknown): DocumentStatusRow | null {
@@ -46,6 +68,7 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     displayName: text('displayName'),
     fileSize: count('fileSize'),
     contentType: text('contentType'),
+    contentHash: text('contentHash'),
     status: text('status'),
     createdAt: text('createdAt') ?? new Date().toISOString(),
     errorMessage: text('errorMessage'),
@@ -54,32 +77,42 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     chunkCount: count('chunkCount'),
     contentTypes: list('contentTypes'),
     tags: list('tags'),
+    topics: list('topics'),
+    versionCount: count('versionCount'),
     authoredBy: text('authoredBy') === 'agent' ? 'agent' : null,
+    currentRevisionId: text('currentRevisionId'),
+    revisionFacts: record(row.revisionFacts) as RevisionFacts | null,
+    revision: revisionLinksOf(row.revision),
   }
 }
 
 export interface DocumentPeekTarget {
   documentId: string
-  source: 'project' | 'office' | 'session'
+  source: 'project' | 'office' | 'personal' | 'session'
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
   stillWanted?: () => boolean
+  /** False when the caller shows the document another way once it is read: the peek stays closed. */
+  beforeOpen?: (row: DocumentStatusRow) => boolean
+}
+
+export async function readDocumentStatus(documentId: string): Promise<DocumentStatusRow | null> {
+  try {
+    const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/status`)
+    if (!response.ok) return null
+    return statusRow(await response.json())
+  } catch (error) {
+    console.debug('[documents] could not read the document to open', error)
+    return null
+  }
 }
 
 export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
-  let body: unknown = null
-  try {
-    const response = await fetch(`/api/documents/${encodeURIComponent(target.documentId)}/status`)
-    if (!response.ok) return false
-    body = await response.json()
-  } catch (error) {
-    console.debug('[documents] could not read the document to open', error)
-    return false
-  }
-  const row = statusRow(body)
+  const row = await readDocumentStatus(target.documentId)
   if (!row) return false
   if (target.stillWanted && !target.stillWanted()) return true
+  if (target.beforeOpen && !target.beforeOpen(row)) return true
 
   const file = fileItemFromStatus(row)
   openFilePeek({

@@ -7,14 +7,14 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DetectedRoom } from '@/lib/drawing-tape/wire'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import type { StripMode } from '../../../hooks/use-sheet-tape'
+import { closesShape, type StripMode } from '../../../hooks/use-sheet-tape'
 import { DetectedRoomsPanel } from './detected-rooms-panel'
 import { MeasureModeStrip } from './measure-mode-strip'
 
 const step = (tape: DocumentReview['tape']): 'start' | 'next' | 'close' => {
   const placed = tape.phase === 'placing' ? tape.points.length : 0
   if (placed === 0) return 'start'
-  return tape.mode === 'area' && placed >= 3 ? 'close' : 'next'
+  return closesShape(tape.mode, placed) ? 'close' : 'next'
 }
 
 export function MeasureStack({
@@ -45,7 +45,7 @@ export function MeasureStack({
     if (on) load(shownPage)
   }, [on, load, shownPage])
   useEffect(() => {
-    if (on && counting) setMode('distance')
+    if (on && counting) setMode('drawn')
   }, [on, counting, setMode])
   const wanted = on && Boolean(rooms?.wanted)
   const detect = rooms?.detect
@@ -61,7 +61,8 @@ export function MeasureStack({
         where === 'start' ? t('review.measure.hintTouch.zoom') : null,
       ]
     : [t(`review.measure.hint.${mode}.${where}`), t('review.measure.hint.escape')]
-  const unscaled = tape.unscaled(shownPage)
+  const unscaled = tape.unscaled(shownPage) && mode === 'room'
+  const sheetOnly = tape.unscaled(shownPage) && mode === 'drawn'
   const note = unscaled
     ? t('review.measure.noScale')
     : tape.phase === 'measuring'
@@ -72,7 +73,7 @@ export function MeasureStack({
           ? t(`review.measure.refused.${tape.refusal?.code ?? 'other'}`)
           : tape.phase === 'measured'
             ? null
-            : guide.filter(Boolean).join(' · ')
+            : [sheetOnly ? t('review.measure.sheetOnly') : null, ...guide].filter(Boolean).join(' · ')
   return (
     <>
       <MeasureModeStrip
@@ -85,6 +86,7 @@ export function MeasureStack({
         onDetectRooms={rooms?.available ? rooms.request : undefined}
         detecting={Boolean(rooms?.listed) && rooms?.phase === 'detecting'}
         scale={scale}
+        touch={touch}
       />
       {rooms?.listed && !settingScale && <DetectedRoomsPanel rooms={rooms} onShow={onShow} onSetScale={onSetScale} onClose={rooms.hide} />}
       {note && !settingScale && (
@@ -104,7 +106,7 @@ export function MeasureStack({
           }
         >
           {note}
-          {unscaled && onSetScale && (
+          {(unscaled || sheetOnly) && onSetScale && (
             <Button
               size="sm"
               variant="secondary"

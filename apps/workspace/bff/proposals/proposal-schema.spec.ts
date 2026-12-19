@@ -22,15 +22,13 @@ describe('proposed changes JSON Schema', () => {
     expect(Object.keys(proposalsJsonSchema().$defs as object).sort()).toEqual(Object.keys(PROPOSAL_WIRE_SCHEMAS).sort())
   })
 
-  it('closes the request: the project is the envelope’s, so the body cannot name one', () => {
-    const request = (proposalsJsonSchema().$defs as Record<string, Node & { oneOf?: Node[] }>).InternalProposalRequest
+  it('closes the request: the project and the answer are the acting turn’s, so the body cannot name them', () => {
+    const request = (proposalsJsonSchema().$defs as Record<string, Node & { oneOf?: Node[] }>).CreateProposalRequest
     expect(request.oneOf).toHaveLength(3)
     for (const option of request.oneOf ?? []) {
       expect(option.additionalProperties).toBe(false)
       expect(Object.keys(option.properties ?? {}).sort()).toEqual([
-        'answerMessageId',
         'kind',
-        'op',
         'originCardIndex',
         'payload',
       ])

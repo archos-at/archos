@@ -7,6 +7,7 @@ from pydantic import Field
 
 from agent.common.tool_declaration import Source
 from agent.common.tool_declaration import declared_tools
+from agent.common.tool_declaration import qualified_tool_name
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionGroup
 from nat.plugin_api import FunctionInfo
@@ -25,6 +26,7 @@ class DataSourceMeta:
     description: str
     default_enabled: bool = True
     requires_auth: bool = False
+    always_on: bool = False
 
 
 _registry: dict[str, DataSourceMeta] = {}
@@ -39,6 +41,10 @@ class DataSourceEntry(BaseModel):
     description: str = Field(default="", description="Human-readable description")
     default_enabled: bool = Field(default=True, description="Whether enabled by default")
     requires_auth: bool = Field(default=False, description="Whether the source requires user authentication")
+    always_on: bool = Field(
+        default=False,
+        description="On in every conversation: a source selection that leaves it out never switches it off",
+    )
     tools: list[FunctionRef] = Field(
         default_factory=list,
         description="NAT functions or function groups that belong to this data source",
@@ -65,6 +71,7 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
             description=entry.get("description", ""),
             default_enabled=entry.get("default_enabled", True),
             requires_auth=entry.get("requires_auth", False),
+            always_on=entry.get("always_on", False),
         )
         for ref_name in entry.get("tools", []):
             if ref_name in group_names:
@@ -76,11 +83,29 @@ def _populate(sources: list[dict], group_names: set[str] | None = None) -> None:
     set_group_source_map(group_map)
 
 
-def with_declared_tools(entries: list[dict]) -> list[dict]:
+def _declared_by_source() -> dict[str, list[str]]:
     declared: dict[str, list[str]] = {}
     for declaration in declared_tools():
         if declaration.built_by_nat and isinstance(declaration.evidence, Source):
-            declared.setdefault(declaration.evidence.source, []).append(declaration.name)
+            _add(declared, declaration.evidence.source, declaration.name)
+        _add_members(declared, declaration)
+    return declared
+
+
+def _add(declared: dict[str, list[str]], source: str, name: str) -> None:
+    named = declared.setdefault(source, [])
+    if name not in named:
+        named.append(name)
+
+
+def _add_members(declared: dict[str, list[str]], declaration: Any) -> None:
+    for member in declaration.members if declaration.built_by_nat else ():
+        if member.evidence is not None:
+            _add(declared, member.evidence.source, member.name)
+
+
+def with_declared_tools(entries: list[dict]) -> list[dict]:
+    declared = _declared_by_source()
     unknown = sorted(set(declared) - {entry["id"] for entry in entries})
     if unknown:
         raise ValueError(f"Tools are declared as evidence of sources the config does not define: {unknown}")
@@ -104,6 +129,7 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
             "description": entry.description,
             "default_enabled": entry.default_enabled,
             "requires_auth": entry.requires_auth,
+            "always_on": entry.always_on,
             "tools": [str(ref) for ref in entry.tools],
         }
         for entry in config.sources
@@ -125,7 +151,7 @@ async def data_source_registry_fn(config: DataSourceRegistryConfig, builder: Any
 
 def get_all_tool_refs() -> list[str]:
     refs: set[str] = set()
-    refs.update(_tool_source_map.keys())
+    refs.update(qualified_tool_name(name) for name in _tool_source_map)
     refs.update(_group_source_map.keys())
     return sorted(refs)
 
@@ -142,6 +168,7 @@ def get_source_id_for_tool(tool_name: str) -> str | None:
     source_id = _tool_source_map.get(tool_name)
     if source_id is not None:
         return source_id
+    tool_name = qualified_tool_name(tool_name)
 
     for ref_name, source_id in _sorted_prefix_refs:
         if any(tool_name.startswith(ref_name + sep) for sep in _GROUP_SEPARATORS):

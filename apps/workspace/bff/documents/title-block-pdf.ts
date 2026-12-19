@@ -46,13 +46,13 @@ export async function readUploadedTitleBlock(
   { page = 1, box, timeoutMs = TITLE_BLOCK_READ_MS }: { page?: number; box: TitleBlockBox | null; timeoutMs?: number }
 ): Promise<TitleBlockReading> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const expired = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs)
-  })
   try {
     if ((await file.slice(0, PDF_MAGIC.length).text()) !== PDF_MAGIC) return NOTHING
     const bytes = new Uint8Array(await file.arrayBuffer())
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const expired = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs)
+    })
     const task = pdfjs.getDocument({ data: bytes, verbosity: 0, disableFontFace: true, useSystemFonts: false, enableXfa: false })
     try {
       const runs = await Promise.race([task.promise.then((document) => pageRuns(document, page)), expired])

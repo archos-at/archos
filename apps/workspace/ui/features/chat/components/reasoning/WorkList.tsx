@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type FC } from 'react'
+import { useId, useMemo, useState, type FC } from 'react'
 import {
   BookOpen,
   Boxes,
@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { PagePlaceDialog, type PagePlace } from '@/features/knowledge/page-clip'
+import { PagePlaceDialog, placeShelf, useOpenPlace, type PagePlace } from '@/features/knowledge/page-clip'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { cn } from '@/lib/utils'
@@ -27,8 +27,10 @@ import type { ActionVerb, StoredAction } from '@/lib/conversations/message-prove
 import { lookStepGroups } from '../../lib/look-steps'
 import { measuredValue, measureStepPlace } from '../../lib/measure-steps'
 import {
+  allRows,
   isLinked,
   lookGroupRow,
+  roundGist,
   type LinkSelection,
   type WorkRound,
   type WorkRow,
@@ -69,7 +71,7 @@ export function placeOfAction(action: StoredAction): PagePlace | null {
       id: base ? null : (action.documentId ?? null),
       name: action.target,
       ...(title ? { title } : {}),
-      shelf: base ? 'base' : 'stored',
+      shelf: placeShelf(action.shelf),
     },
     page: firstPage(action.pages) ?? 1,
     frame: 'page',
@@ -147,7 +149,6 @@ export const WorkRowView: FC<{
 }> = ({ row, compact = false, linking, eager }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
-  const [open, setOpen] = useState(false)
   const { action } = row
   const measured = useMemo(() => measureStepPlace(action), [action])
   const Icon = VERB_ICONS[action.verb]
@@ -164,6 +165,7 @@ export const WorkRowView: FC<{
   const linkable =
     Boolean(linking) && row.callIds.some((id) => (linking?.carded ? linking.carded.has(id) : true))
   const place = linkable ? null : (measured?.place ?? placeOfAction(action))
+  const opening = useOpenPlace(place, { drawsOwn: Boolean(measured) })
   const pressed = linkable && linking ? isLinked(linking.selection, row.callIds) : false
   const times = row.fold ? t('thinking.work.times', { count: row.fold.count }) : ''
 
@@ -250,16 +252,16 @@ export const WorkRowView: FC<{
             type="button"
             data-testid="work-row-open"
             aria-label={t('thinking.work.open', { target: sentence })}
-            onClick={() => setOpen(true)}
+            onClick={opening.open}
             className={interactive}
           >
             {body}
           </button>
-          {open && (
+          {opening.dialogOpen && (
             <PagePlaceDialog
               place={place}
-              open={open}
-              onOpenChange={setOpen}
+              open={opening.dialogOpen}
+              onOpenChange={opening.setDialogOpen}
               zoomToRegion={Boolean(measured)}
               overlay={
                 measured ? (
@@ -307,20 +309,31 @@ export const RoundCalls: FC<{
   linking?: RowLinking
   eager?: boolean
   ruled?: boolean
-}> = ({ round, compact, linking, eager, ruled = true }) => {
+  foldable?: boolean
+  opened?: boolean
+  onOpenedChange?: (opened: boolean) => void
+}> = ({ round, compact, linking, eager, ruled = true, foldable = false, opened: heldOpen, onOpenedChange }) => {
   const t = useTranslations(chatCopy)
   const [showMore, setShowMore] = useState(false)
+  const [ownOpened, setOwnOpened] = useState(false)
+  const opened = heldOpen ?? ownOpened
+  const setOpened = onOpenedChange ?? setOwnOpened
+  const listId = useId()
   const strays = useMemo(() => lookStepGroups(round.strayLooks), [round.strayLooks])
+  const gist = useMemo(() => roundGist(round), [round])
+  const linked = allRows(round).some((row) => isLinked(linking?.selection ?? null, row.callIds))
+  const open = !foldable || opened || linked
   const rows = showMore ? [...round.rows, ...round.more] : round.rows
   const allFound = round.more.every((row) => !row.running && row.action.status === 'ok')
-  return (
+  const list = (
     <ul
+      id={listId}
       data-testid="work-round"
       data-round={round.round}
       aria-label={t('thinking.work.label')}
       className={cn(
         'relative z-20 flex flex-col',
-        ruled ? 'border-base mt-2 border-t pt-1' : 'mt-1'
+        foldable ? undefined : ruled ? 'border-base mt-2 border-t pt-1' : 'mt-1'
       )}
     >
       {rows.map((row) => (
@@ -364,5 +377,57 @@ export const RoundCalls: FC<{
         />
       ))}
     </ul>
+  )
+  if (!foldable) return list
+  return (
+    <div
+      className={cn(
+        'relative z-20 flex flex-col',
+        ruled ? 'border-base mt-2 border-t pt-1' : 'mt-1'
+      )}
+    >
+      <button
+        data-attr="work-round-gist"
+        type="button"
+        data-testid="work-round-gist"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={() => {
+          if (open && linked) linking?.onSelect(null)
+          setOpened(!open)
+        }}
+        className={cn(
+          'text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-hover duration-snap rounded-control -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2.5 px-2 text-left text-[13px] leading-[19px] transition-[color,background-color,scale] ease-out outline-none active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11',
+          FOCUS_RING
+        )}
+      >
+        <span aria-hidden className="flex shrink-0 items-center gap-1">
+          {gist.verbs.slice(0, 3).map((verb) => {
+            const Icon = VERB_ICONS[verb]
+            return <Icon key={verb} strokeWidth={1.8} className="size-3.5" />
+          })}
+        </span>
+        <span className="min-w-0">
+          {t('thinking.work.gist', { count: gist.calls })}
+          {gist.misses > 0 && (
+            <>
+              {'\u00A0· '}
+              <span className="text-foreground">
+                {t('thinking.work.gistMisses', { count: gist.misses })}
+              </span>
+            </>
+          )}
+        </span>
+        <ChevronDown
+          aria-hidden
+          strokeWidth={1.8}
+          className={cn(
+            'duration-quick size-4 shrink-0 transition-transform ease-out motion-reduce:transition-none',
+            open && 'rotate-180'
+          )}
+        />
+      </button>
+      {open && list}
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, type JSX, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { SectionPlaceScope, useSectionPlace } from '@/components/shell/section-place'
 import { SectionToolRowScope } from '@/components/shell/section-tool-row'
 import { ShelfHead } from '@/components/shell/shelf-head'
@@ -15,6 +16,7 @@ import { FolderBinDialog } from './folder-bin-dialog'
 import { binHrefOf } from '../lib/bin-href'
 import { useBinParam } from '../hooks/use-bin-param'
 import { OfficeShelfFolderNorms } from './office-shelf-folder-norms'
+import { askAboutFile } from '../lib/ask-about-file'
 
 const OFFICE_SHELF_HREF = '/app/office-shelf'
 const OFFICE_SHELF_BIN = { kind: 'office_shelf' } as const
@@ -46,6 +48,7 @@ export function OfficeShelfWorkspace({
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
   const phone = usePhoneLayout()
   const bin = useBinParam()
+  const router = useRouter()
 
   const shelf: FileShelf = {
     source: 'office',
@@ -63,7 +66,7 @@ export function OfficeShelfWorkspace({
       }),
     probeNames: probe.officeShelf,
     probeRevisions: probe.officeShelfRevisions,
-    preview: { kind: 'dialog' },
+    askAbout: (file) => askAboutFile({ projectId: null, shelf: 'office_shelf', file, navigate: (href) => router.push(href) }),
     messages: {
       dropToUpload: t('workspace.dropToUpload'),
       ingestionComplete: (name) => t('toast.ingestionComplete', { name }),

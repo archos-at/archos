@@ -216,6 +216,8 @@ describe.skipIf(!url)('review rounds against live Postgres', () => {
       notCompared: [],
       differences: 0,
       leftOut: 0,
+      olderPage: null,
+      declared: null,
     }
     const rows = await Promise.all([1, 2, 3].map((page) => comparisons.saveComparison(pair, page, 2, failed)))
     const points = { older: [[0.1, 0.1], [0.9, 0.8]], newer: [[0.12, 0.1], [0.92, 0.8]] } as import('@/lib/db/schema/revision-comparisons').PickedPoints

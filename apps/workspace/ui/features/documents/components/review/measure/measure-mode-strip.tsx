@@ -14,8 +14,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { STRIP_MODES, type SheetTape, type StripMode } from '../../../hooks/use-sheet-tape'
+import { MeasureHelp } from './measure-help'
 
-export const MODE_KEYS: Record<StripMode, string> = { distance: 'D', path: 'W', area: 'F', room: 'A' }
+export const MODE_KEYS: Record<StripMode, string> = { drawn: 'D', room: 'A' }
 
 export const DETECT_ROOMS_KEY = 'R'
 
@@ -26,6 +27,7 @@ export function MeasureModeStrip({
   onExit,
   onDetectRooms,
   detecting = false,
+  touch = false,
 }: {
   unscaled?: boolean
   tape: SheetTape
@@ -33,6 +35,7 @@ export function MeasureModeStrip({
   onExit: () => void
   onDetectRooms?: () => void
   detecting?: boolean
+  touch?: boolean
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const undoable = tape.points.length > 0 && tape.phase !== 'measuring'
@@ -57,7 +60,7 @@ export function MeasureModeStrip({
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={mode}
-                disabled={unscaled}
+                disabled={unscaled && mode === 'room'}
                 aria-keyshortcuts={MODE_KEYS[mode]}
                 data-testid={`measure-mode-${mode}`}
                 className="h-7 px-2 text-xs pointer-coarse:h-11 max-sm:px-1.5"
@@ -89,7 +92,7 @@ export function MeasureModeStrip({
           {t('review.measure.undoPoint')} <Kbd className="ml-1">⌫</Kbd>
         </TooltipContent>
       </Tooltip>
-      {(tape.mode === 'path' || tape.mode === 'area') && (
+      {tape.mode === 'drawn' && (
         <ToolbarTextButton
           disabled={!tape.canFinish}
           aria-keyshortcuts="Enter"
@@ -130,6 +133,7 @@ export function MeasureModeStrip({
         {scale}
       </span>
       <ToolbarDivider />
+      <MeasureHelp touch={touch} onSheet={unscaled || tape.unscaled(tape.page ?? 0)} />
       <Tooltip>
         <TooltipTrigger asChild>
           <ToolbarIconButton aria-label={t('review.measure.exit')} data-testid="measure-exit" onClick={onExit}>

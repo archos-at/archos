@@ -2,7 +2,8 @@
 
 A stateless HTTP service that runs one agent-written JavaScript (or TypeScript) ES module in a fresh
 V8 isolate with no network, and returns the module's result and the files it wrote. It is the runtime
-behind the agent's `execute` tool ([`docs/design/agent-code-execution.md`](../../docs/design/agent-code-execution.md)).
+behind the agent's `execute` tool ([`docs/design/agent-code-execution.md`](../../docs/design/agent-code-execution.md)) and the
+MCP door's `script-run`, the same for an outside agent (`apps/workspace/bff/agent-api/script-run.ts`).
 
 It runs self-hosted [workerd](https://github.com/cloudflare/workerd) with Cloudflare's
 `@cloudflare/computer` package (MIT) and its `CodemodeBackend`: the backend builds a module graph from
@@ -43,6 +44,11 @@ and answers `200` with
   hashed (SHA-256) before the run and compared after it.
 - `deleted` lists the files sent in that are gone after the run (removed or renamed), sorted. The
   agent removes them from the conversation's working files.
+- An Office file a run wrote (`.pptx`, `.docx`, `.xlsx` and their template forms) comes back without ZIP directory
+  entries (`src/zip.js`): cloud services fail to open a file that has them. `test/zip-entries.test.mjs`.
+- A `.ttf` or `.otf` file sent under `/workspace/design/fonts/` is a face Typst can set text in
+  ([Typst](#typst)). The runner treats `/workspace/design/` like any other input; the agent keeps it
+  read-only and drops what a run changes there.
 - `language` defaults to `js`. `ts` strips types with `sucrase` (`transforms: ["typescript"]`) inside
   the worker before the run; plain JavaScript sent as `ts` passes through unchanged, which is what the
   agent sends. The measured cost is about 2 ms per run.
@@ -65,7 +71,9 @@ script may call (at most 32, each `[a-z][a-z0-9_]*`). While it runs, the runner 
 connection. The last message is `{"type": "result", "status", "body"}`, with the status and body a
 POST would have got, and the runner closes. A caller that closes early stops the run.
 
-The script imports `agent-tools` (`src/tools/client.js`): `await tools.<name>(args)` resolves to
+A run started with tools has `tools` in scope: `withTools` (`src/runner.js`) adds the import of
+`agent-tools` (`src/tools/client.js`) to a script that uses `tools` and neither imports nor declares it.
+`await tools.<name>(args)` resolves to
 the caller's `value` and throws its `error`. The host module `codemode:tools` (`src/tools/host.js`)
 runs in the run's Durable Object, refuses a name the run was not started with and a 51st call, and
 sends the call through the `TOOL_RELAY` binding to a Unix socket the front opens per slot
@@ -200,7 +208,7 @@ of its own contract: two concurrent runs at the input and output limits measured
 ```bash
 task runner:install   # bun install --frozen-lockfile in apps/code-runner
 task runner:test      # build, then node --test against a real workerd (and the browser image, Docker)
-task runner:e2e       # build, then the agent's execute and file_draft tools against this server
+task runner:e2e       # build, then the agent's execute and present_draft tools against this server
 task runner:serve     # build, then node bin/server.mjs on :8080
 ```
 
@@ -208,21 +216,24 @@ task runner:serve     # build, then node bin/server.mjs on :8080
 (`packages/agent/tests/tools/execute/test_execute_with_the_runner.py`, marker `code_runner`): it
 starts `node bin/server.mjs` on a free port (`PORT=0`, the port read from its first log line), runs
 three office modules from its `fixtures/` (Word memo, Excel area schedule with `SUM`, vega chart) through
-`agent.tools.execute.run.execute` into an in-memory draft store, checks the bytes with `zipfile` and
+`agent.tools.execute.run.execute` into an in-memory draft store, sets a PDF in a face the design system
+mounts under `/workspace/design/fonts/`, checks the bytes with `zipfile` and
 openpyxl, rewrites the workbook in a second run (draft version 1 to 2), files all three through
-`file_draft` with only `bff_http.post_json` stubbed, and checks a thrown error and an endless loop.
+`present_draft` with only `bff_http.get_json` stubbed, and checks a thrown error and an endless loop.
 It needs the root venv as well as this toolchain, so CI runs it in its own `runner-e2e` job. About
 20 s, 11 of them the endless loop: with `timeout_seconds=1` the watchdog fires at 1 s plus its 10 s
 grace. `pyproject.toml`'s `addopts` deselects the marker everywhere else; the test skips itself
 when node or the build is missing, which the task's build step rules out.
 
-The skills' scripts are not in this repository: every skill is a folder in the database
-(ADR-0206), so `test/skill-scripts.test.mjs` skips unless `SKILLS_DIR` names a folder of skill
-folders. A library change (`libraries.json`, `house-style`, the bundle) runs it against the skills
-live on dev: export each (`platform-skill-export` on the platform door, or Export in Platform →
+Every skill is a folder in the database (ADR-0206), seeded by a migration. `test/skill-scripts.test.mjs`
+runs the folders `SKILLS_DIR` names, and skips without it. `task runner:test` sets it to the folders
+the migrations seed, which `node build/seeded-skills.mjs <dir>` writes (the last seed of each name,
+renames followed). On a library change (`libraries.json`, the bundle) run it against the skills live
+on dev too: export each (`platform-skill-export` on the platform door, or Export in Platform →
 Skills), unzip them side by side, and run
 `SKILLS_DIR=<that folder> node --test test/skill-scripts.test.mjs` after `node build/build.mjs`.
-Each folder is mounted at `/workspace/skills/<name>/`; what a `scripts/sample-*` script writes is
+Each folder is mounted at `/workspace/skills/<name>/` beside the brand default design system at
+`/workspace/design/`; what a `scripts/sample-*` script writes is
 handed to the others under `/workspace/in/`; every other script runs, in as many passes as its
 inputs need, and each file it writes must open as its type. Without Docker the scripts that drive
 the browser are skipped and named. A script this breaks breaks for every office.
@@ -286,7 +297,8 @@ WebSocket, through the `BROWSER_RENDERER` service binding to the external servic
 configured only for a run whose source names the library, a run may open 2 browsers, and every socket
 is closed in the run's `finally`. The backend refuses a scoped specifier, so the manifest entry is named
 `cloudflare-puppeteer` with `import: "@cloudflare/puppeteer"`, and the runner rewrites the import
-specifier before the run.
+specifier before the run, in the source and in every script file sent in, so a skill's script such as
+`docx`'s `charts.js` reaches the browser when the run imports it.
 
 When the renderer answers `503` and the run then fails, the runner answers `503 busy` for the whole
 run, like a full slot. What the browser may do is the renderer's business:
@@ -337,6 +349,12 @@ markup as `sys.inputs`. A compile error throws with Typst's diagnostics (`main.t
   0.4.1 and 0.3.4 (the drawing layer each of them pins) and `oxifmt`, each with its sha256. The build
   downloads a package from `packages.typst.org` once, checks the hash, and caches it in
   `node_modules/.cache/typst-packages`; at run time an import of any other package fails and names it.
+- **A run's own faces come from `/workspace/design/fonts/`.** When a run first compiles, `src/typst.js`
+  reads every `.ttf` and `.otf` file there (the fonts of the design system the agent sends with every
+  run, [file-design-system.md](../../docs/design/file-design-system.md#how-a-run-gets-it)) through the
+  isolate's `node:fs` and adds it beside the bundled faces with `add_raw_font`; other files there are
+  passed over, and a run without the folder gets the bundled faces only. The compiler lives in the run's
+  isolate, so one run's faces never reach the next (`test/typst.test.mjs`).
 - **Licences.** Everything is permissive except `cetz`, LGPL-3.0-or-later, shipped unmodified as Typst
   source; the build admits it only because its entry carries `license_note`.
 - **Cost.** 28 MiB of WebAssembly and 2.7 MiB of fonts and packages per workerd process (mapped, idle
@@ -369,7 +387,6 @@ refuses a scoped specifier, so a scoped package gets a `name` without `/` and it
 run. `entry` names a local module to bundle instead of the package itself.
 
 A first-party module has no npm package: `"local": true` and its `entry` under `src/`, and the build
-skips the pin and licence checks. `house-style` (`src/house-style/`) is one: the house look of the
-agent's files, built on the brand's print colours, which `packages/brand/sync.mjs` copies into
-`src/house-style/brand/document-colors.json`. Change a colour in `packages/brand/tokens.json`, never
-in that copy.
+skips the pin and licence checks. `agent-tools` is one. No module carries a look: a run reads the
+office's design system at `/workspace/design/` (ADR-0219), and an import of the retired
+`house-style` fails like any library outside the table.

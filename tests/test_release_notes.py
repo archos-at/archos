@@ -777,6 +777,16 @@ def test_editing_an_old_note_does_not_satisfy_the_gate(pr_repo):
     assert _pr(pr_repo, files) == 1
 
 
+def test_a_note_that_replaces_an_old_one_satisfies_the_gate(pr_repo):
+    (pr_repo / "releasenotes/notes/old-0000.yaml").unlink()
+    files = {
+        "packages/agent/src/agent/tool.py": "X = 2\n",
+        "releasenotes/notes/new-3333.yaml": "features:\n  - Old.\n",
+    }
+
+    assert _pr(pr_repo, files) == 0
+
+
 def test_a_pr_without_product_files_needs_no_note(pr_repo):
     (pr_repo / "docs").mkdir()
 

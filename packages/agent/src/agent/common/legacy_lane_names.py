@@ -1,4 +1,4 @@
-# drop after release 2026-W51
+# drop after release 2027-W02
 from agent.common.source_kinds import AGENT_AUTHORED_LANE
 
 LEGACY_AGENT_AUTHORED_LANE = "office_piloti"

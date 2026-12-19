@@ -1,7 +1,8 @@
-use super::leaf::{Leaf, Line, chars, joined, matches};
-use super::{Draft, Heading, PATH_SEPARATOR, Pages, Place, table};
+use super::leaf::{Flow, Leaf, Line, Style, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
+use super::table::{self, Home, Stretch};
+use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
 use lazy_regex::{Lazy, Regex, lazy_regex};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const MIN_CLAUSES: usize = 5;
 const MIN_COVERAGE: f64 = 0.60;
@@ -13,6 +14,10 @@ const MAX_FIRST_ID: u32 = 1;
 const MAX_CANDIDATES: usize = 2000;
 const TITLE_KEY_CHARS: usize = 12;
 const SUBJECT_REACH: usize = 4;
+const MAX_RANGE_MEMBERS: u32 = 60;
+const MARGIN_LINES: usize = 3;
+const MIN_FURNITURE_PAGES: usize = 4;
+const BULLETS: [char; 6] = ['•', '·', '▪', '■', '-', '–'];
 static GUIDELINE_NAME: Lazy<Regex> =
     lazy_regex!(r"(?i)^(?:aenderungen_|erlaeuterungen_|(?:(?:erlaeuterungen|aenderungen)-zu-)?oib-(?:rl|richtlinie)_|oib-rl-[0-9])");
 static PUBLISHER: Lazy<Regex> = lazy_regex!(r"^Österreichisches Institut für Bautechnik\b");
@@ -28,6 +33,13 @@ static SUBJECT_STOP: Lazy<Regex> = lazy_regex!(r"^(?:-|O\s?ia\b|Erläuternde\b|B
 static DOT_LEADER: Lazy<Regex> = lazy_regex!(r"\.{4,}");
 static CONTENTS_ENTRY: Lazy<Regex> = lazy_regex!(r"\.{4,}\s*[0-9]+\s*$");
 static CLAUSE: Lazy<Regex> = lazy_regex!(r"^([0-9]+(?:\.[0-9]+){0,3})\s+(\S.*)$");
+static EXPLAINED: Lazy<Regex> = lazy_regex!(
+    r"^Zu\s+(?:den\s+)?Punkt(?:en)?\s+(?P<id>[0-9]+(?:\.[0-9]+){0,3})(?P<more>(?:\s*(?:,|bis|und|sowie|-|–)\s*[0-9]+(?:\.[0-9]+){0,3})*)\s*(?::\s*(?P<title>.*))?$"
+);
+static NAMED_ID: Lazy<Regex> = lazy_regex!(r"(?P<link>,|bis|und|sowie|-|–)?\s*(?P<id>[0-9]+(?:\.[0-9]+){0,3})");
+static DIGITS: Lazy<Regex> = lazy_regex!(r"[0-9]+");
+static PAGE_NUMBER: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page|s\.)?\s*[0-9]+(?:\s*(?:von|of|/)\s*[0-9]+)?$");
+static PAGE_OF_PAGES: Lazy<Regex> = lazy_regex!(r"^(?i:seite|page)\s+[0-9]+\s*(?:von|of|/)\s*[0-9]+$");
 static END_OF_BODY: Lazy<Regex> = lazy_regex!(r"^Impressum\s*$");
 
 #[derive(Debug, Clone)]
@@ -35,28 +47,43 @@ struct Opening<'a> {
     at: usize,
     number: Vec<u32>,
     id: &'a str,
+    ids: Vec<String>,
     title: &'a str,
 }
 
 #[derive(Debug)]
 struct Segment<'a> {
     id: &'a str,
-    title: &'a str,
-    depth: usize,
+    ids: Vec<String>,
+    title: String,
+    number: Vec<u32>,
     lines: Vec<Line<'a>>,
+}
+
+impl Segment<'_> {
+    fn label(&self) -> String {
+        format!("{} {}", self.id, self.title).trim_end().to_owned()
+    }
 }
 
 pub(super) fn is_guideline(file_name: &str) -> bool {
     matches(&GUIDELINE_NAME, file_name)
 }
 
-pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
+pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Cut> {
     let (contents, body): (Vec<&Leaf<'_>>, Vec<&Leaf<'_>>) = leaves.iter().partition(|leaf| is_contents(leaf));
-    let furniture = |line: &&Line<'_>| matches(&PUBLISHER, line.text) || matches(&FOOTER, line.text);
-    let lines: Vec<Line<'_>> = body.iter().flat_map(|leaf| &leaf.lines).filter(|line| !furniture(line)).copied().collect();
+    let furniture = |line: &&Line<'_>| [&PUBLISHER, &FOOTER, &PAGE_OF_PAGES].into_iter().any(|pattern| matches(pattern, line.text));
+    let repeated = repeated_margins(&body);
+    let mut lines: Vec<Line<'_>> = body
+        .iter()
+        .flat_map(|leaf| leaf.lines.iter().enumerate().filter(|(at, line)| !repeated.contains(&(leaf.number, *at)) && !furniture(line)).map(|(_, line)| line))
+        .copied()
+        .collect();
+    mark_broken_words(&mut lines);
     let listed = listed(&contents);
     let (preamble, mut segments, mut postamble) = segments(&lines, &listed);
     cut_back_matter(&mut segments, &mut postamble, &back_matter(&contents));
+    let strays = cut_strays(&mut segments);
     let all: usize = lines.iter().map(|line| chars(line.text)).sum();
     let after: usize = postamble.iter().map(|line| chars(line.text)).sum();
     let claused: usize = segments.iter().flat_map(|segment| &segment.lines).map(|line| chars(line.text)).sum();
@@ -68,33 +95,116 @@ pub(super) fn cut(leaves: &[&Leaf<'_>], file_name: &str) -> Option<Vec<Draft>> {
     }
     let title = document_title(leaves, file_name);
     let mut drafts = Vec::new();
-    for group in preamble.iter().chain(&postamble).collect::<Vec<_>>().chunk_by(|a, b| a.page == b.page) {
-        let page = group.first().map_or(0, |line| line.page);
-        drafts.push(Draft { text: joined(group.iter().map(|line| line.text)), place: Place::OutsideClauses { page } });
+    let mut stretches = Vec::new();
+    for run in std::iter::once(&preamble).chain(&strays).chain([&postamble]) {
+        stretches.extend(run.first().map(|line| Stretch { from: (line.page, line.block), lead: String::new(), home: None }));
+        for group in run.chunk_by(|a, b| a.page == b.page) {
+            let page = group.first().map_or(0, |line| line.page);
+            drafts.push(Draft::flowed(Flow::of(group), Place::OutsideClauses { page }));
+        }
     }
     for (nth, segment) in segments.iter().enumerate() {
         let ancestors = ancestors(&segments, nth);
         let lead = [title.as_str(), ancestors.join(PATH_SEPARATOR).as_str()].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
-        let own = format!("{} {}", segment.id, segment.title);
+        let own = segment.label();
         let path = ancestors.iter().map(String::as_str).chain([own.as_str()]).collect::<Vec<_>>().join(PATH_SEPARATOR);
         let pages = Pages { first: segment.lines.first().map_or(0, |line| line.page), last: segment.lines.last().map_or(0, |line| line.page) };
-        let heading = Heading { id: segment.id.to_owned(), title: segment.title.to_owned(), path, depth: u32::try_from(segment.depth).unwrap_or(u32::MAX) };
-        drafts.push(Draft { text: format!("{lead}\n\n{}", joined(segment.lines.iter().map(|line| line.text))), place: Place::Clause { pages, heading } });
+        let depth = u32::try_from(segment.number.len()).unwrap_or(u32::MAX);
+        let heading = Heading { id: segment.id.to_owned(), ids: segment.ids.clone(), title: segment.title.clone(), path, depth };
+        stretches.extend(segment.lines.first().map(|line| Stretch {
+            from: (line.page, line.block),
+            lead: [title.as_str(), heading.path.as_str()].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n"),
+            home: Some(Home { heading: heading.clone(), section: None }),
+        }));
+        let flow = Flow::of(&segment.lines);
+        drafts.push(Draft::flowing(&lead, &flow, 0..flow.text.len(), Place::Clause { pages, heading }));
     }
     drafts.extend(table::captioned(leaves, Some(&title)));
-    Some(drafts)
+    Some(Cut { drafts, stretches })
+}
+
+fn margin_key(text: &str) -> String {
+    let key = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if matches(&PAGE_NUMBER, &key) { DIGITS.replace_all(&key, "#").into_owned() } else { key }
+}
+
+pub(super) fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
+    let mut pages_of: HashMap<String, usize> = HashMap::new();
+    let margins = |leaf: &Leaf<'_>| -> Vec<(usize, String)> {
+        let last = leaf.lines.len().saturating_sub(1);
+        (0..leaf.lines.len())
+            .filter(|at| *at < MARGIN_LINES || last - *at < MARGIN_LINES)
+            .map(|at| (at, margin_key(leaf.lines.get(at).map_or("", |line| line.text))))
+            .collect()
+    };
+    for leaf in body {
+        let keys: HashSet<String> = margins(leaf).into_iter().map(|(_, key)| key).collect();
+        for key in keys {
+            *pages_of.entry(key).or_default() += 1;
+        }
+    }
+    if body.len() < MIN_FURNITURE_PAGES {
+        return HashSet::new();
+    }
+    let usual = |key: &String| !key.is_empty() && pages_of.get(key).is_some_and(|pages| pages * 2 > body.len());
+    body.iter().flat_map(|leaf| margins(leaf).into_iter().filter(|(_, key)| usual(key)).map(|(at, _)| (leaf.number, at))).collect()
 }
 
 fn is_contents(leaf: &Leaf<'_>) -> bool {
     leaf.lines.iter().filter(|line| matches(&CONTENTS_ENTRY, line.text)).count() >= MIN_CONTENTS_ENTRIES
 }
 
+fn number_of(id: &str) -> Option<Vec<u32>> {
+    let plain = |part: &str| part.len() <= MAX_ID_PART_DIGITS && (part.len() == 1 || !part.starts_with('0'));
+    id.split('.').map(|part| if plain(part) { part.parse().ok() } else { None }).collect()
+}
+
 fn numbered(text: &str) -> Option<(Vec<u32>, &str, &str)> {
     let found = CLAUSE.captures(text)?;
     let (id, title) = (found.get(1)?.as_str(), found.get(2)?.as_str());
-    let plain = |part: &str| part.len() <= MAX_ID_PART_DIGITS && (part.len() == 1 || !part.starts_with('0'));
-    let number = id.split('.').map(|part| if plain(part) { part.parse().ok() } else { None }).collect::<Option<Vec<u32>>>()?;
-    Some((number, id, title))
+    Some((number_of(id)?, id, title))
+}
+
+fn explained(text: &str) -> Option<(Vec<u32>, &str, &str)> {
+    let found = EXPLAINED.captures(text)?;
+    let id = found.name("id")?.as_str();
+    Some((number_of(id)?, id, found.name("title").map_or("", |title| title.as_str().trim())))
+}
+
+fn named_ids(text: &str) -> Vec<String> {
+    let Some(found) = EXPLAINED.captures(text) else { return Vec::new() };
+    let whole = format!("{}{}", found.name("id").map_or("", |id| id.as_str()), found.name("more").map_or("", |more| more.as_str()));
+    let mut ids: Vec<String> = Vec::new();
+    for named in NAMED_ID.captures_iter(&whole) {
+        let Some(id) = named.name("id").map(|id| id.as_str()) else { continue };
+        let range = named.name("link").is_some_and(|link| matches!(link.as_str(), "bis" | "-" | "–"));
+        if range && let Some(from) = ids.last().cloned() {
+            ids.extend(members_between(&from, id));
+        }
+        if !ids.iter().any(|known| known == id) {
+            ids.push(id.to_owned());
+        }
+    }
+    ids
+}
+
+fn members_between(from: &str, to: &str) -> Vec<String> {
+    let (Some(first), Some(last)) = (number_of(from), number_of(to)) else { return Vec::new() };
+    let depth = first.len();
+    let (Some((start, parent)), Some((end, same))) = (first.split_last(), last.split_last()) else { return Vec::new() };
+    if last.len() != depth || parent != same || end <= start || end - start > MAX_RANGE_MEMBERS {
+        return Vec::new();
+    }
+    let prefix: String = parent.iter().map(|part| format!("{part}.")).collect();
+    (start + 1..*end).map(|member| format!("{prefix}{member}")).collect()
+}
+
+fn opens_a_clause(text: &str) -> Option<(Vec<u32>, bool)> {
+    if let Some((number, _, _)) = explained(text) {
+        return Some((number, true));
+    }
+    let (number, _, title) = numbered(text).filter(|_| !matches(&DOT_LEADER, text))?;
+    title.starts_with(char::is_uppercase).then_some((number, false))
 }
 
 fn title_key(title: &str) -> String {
@@ -102,8 +212,18 @@ fn title_key(title: &str) -> String {
     lead.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase().chars().take(TITLE_KEY_CHARS).collect()
 }
 
-fn contents_entries<'a>(leaf: &'a Leaf<'a>) -> impl Iterator<Item = &'a str> {
-    leaf.lines.iter().map(|line| line.text).filter(|text| matches(&CONTENTS_ENTRY, text))
+fn contents_entries<'a>(leaf: &'a Leaf<'a>) -> Vec<&'a str> {
+    let mut entries = Vec::new();
+    let mut wrapped = None;
+    for text in leaf.lines.iter().map(|line| line.text) {
+        let opens = numbered(text).is_some_and(|(_, _, title)| title.starts_with(char::is_uppercase));
+        if matches(&CONTENTS_ENTRY, text) {
+            entries.push(wrapped.take().filter(|_| !opens).unwrap_or(text));
+        } else if opens {
+            wrapped = Some(text);
+        }
+    }
+    entries
 }
 
 fn listed<'a>(contents: &[&'a Leaf<'a>]) -> HashMap<&'a str, String> {
@@ -156,7 +276,7 @@ fn openings<'a>(body: &[Line<'a>], listed: &HashMap<&str, String>) -> Vec<Openin
         .iter()
         .enumerate()
         .filter(|(_, line)| !matches(&DOT_LEADER, line.text))
-        .filter_map(|(at, line)| numbered(line.text).map(|(number, id, title)| Opening { at, number, id, title }))
+        .filter_map(|(at, line)| numbered(line.text).map(|(number, id, title)| Opening { at, number, id, ids: vec![id.to_owned()], title }))
         .filter(|opening| opening.title.starts_with(char::is_uppercase))
         .filter(|opening| !contradicts(opening.id, opening.title))
         .collect();
@@ -185,15 +305,39 @@ fn openings<'a>(body: &[Line<'a>], listed: &HashMap<&str, String>) -> Vec<Openin
     chain
 }
 
+fn explanations<'a>(body: &[Line<'a>]) -> Vec<Opening<'a>> {
+    body.iter()
+        .enumerate()
+        .filter_map(|(at, line)| explained(line.text).map(|(number, id, title)| Opening { at, number, id, ids: named_ids(line.text), title }))
+        .collect()
+}
+
+fn heading_lines<'b, 'a>(body: &'b [Line<'a>], opening: &Opening<'_>, style: Style) -> &'b [Line<'a>] {
+    let (before, from) = body.split_at_checked(opening.at).unwrap_or_default();
+    let (run, rest) = from.split_at_checked(wrapped_span(from, |text| opens_a_clause(text).is_some())).unwrap_or_default();
+    let (Some(first), next) = (run.first(), rest.first()) else { return run };
+    let opens_a_child = |(number, _): (Vec<u32>, bool)| number.len() > opening.number.len() && number.starts_with(&opening.number);
+    let leads = next.is_some_and(|next| match opens_a_clause(next.text) {
+        Some(found) => opens_a_child(found),
+        None => next.page == first.page && !next.same_block(first) && before.last().is_none_or(|line| !line.same_block(first)),
+    });
+    let lists = run.windows(2).any(|pair| matches!(pair, [line, next] if line.text.ends_with([':', ';']) || next.text.starts_with(BULLETS)));
+    if first.stands_out_from(style) || (leads && !lists) { run } else { run.get(..1).unwrap_or_default() }
+}
+
 fn segments<'a>(lines: &[Line<'a>], listed: &HashMap<&str, String>) -> (Vec<Line<'a>>, Vec<Segment<'a>>, Vec<Line<'a>>) {
     let body_end = lines.iter().position(|line| matches(&END_OF_BODY, line.text)).unwrap_or(lines.len());
     let (body, after) = lines.split_at(body_end);
-    let mut openings = openings(body, listed).into_iter().peekable();
+    let explaining = explanations(body);
+    let found = if explaining.len() >= MIN_CLAUSES { explaining } else { openings(body, listed) };
+    let style = body_style(body);
+    let mut openings = found.into_iter().peekable();
     let mut preamble = Vec::new();
     let mut segments: Vec<Segment<'a>> = Vec::new();
     for (at, line) in body.iter().enumerate() {
         if let Some(opening) = openings.next_if(|opening| opening.at == at) {
-            segments.push(Segment { id: opening.id, title: opening.title.trim(), depth: opening.number.len(), lines: Vec::new() });
+            let title = wrapped_title(opening.title, heading_lines(body, &opening, style));
+            segments.push(Segment { id: opening.id, ids: opening.ids, title, number: opening.number, lines: Vec::new() });
         }
         match segments.last_mut() {
             Some(segment) => segment.lines.push(*line),
@@ -216,13 +360,33 @@ fn cut_back_matter<'a>(segments: &mut [Segment<'a>], postamble: &mut Vec<Line<'a
     }
 }
 
+fn cut_strays<'a>(segments: &mut [Segment<'a>]) -> Vec<Vec<Line<'a>>> {
+    let nexts: Vec<Option<Vec<u32>>> = segments.iter().skip(1).map(|next| Some(next.number.clone())).chain([None]).collect();
+    let mut strays = Vec::new();
+    for (segment, next) in segments.iter_mut().zip(nexts) {
+        let own = segment.number.as_slice();
+        let foreign = |line: &Line<'_>| {
+            opens_a_clause(line.text).is_some_and(|(number, explicit)| {
+                let skipped = number.as_slice() > own && next.as_ref().is_none_or(|next| number < *next);
+                !number.starts_with(own) && (explicit || skipped)
+            })
+        };
+        let found = segment.lines.iter().skip(1).position(foreign);
+        if let Some(at) = found {
+            strays.push(segment.lines.split_off(at + 1));
+        }
+    }
+    strays
+}
+
 fn ancestors(segments: &[Segment<'_>], nth: usize) -> Vec<String> {
+    let Some(own) = segments.get(nth) else { return Vec::new() };
     let mut path = Vec::new();
-    let mut depth = segments.get(nth).map_or(0, |segment| segment.depth);
+    let mut depth = own.number.len();
     for candidate in segments.iter().take(nth).rev() {
-        if candidate.depth < depth {
-            path.push(format!("{} {}", candidate.id, candidate.title));
-            depth = candidate.depth;
+        if candidate.number.len() < depth && own.number.starts_with(&candidate.number) {
+            path.push(candidate.label());
+            depth = candidate.number.len();
             if depth == 1 {
                 break;
             }

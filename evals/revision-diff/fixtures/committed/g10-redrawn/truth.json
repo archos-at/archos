@@ -1,0 +1,31 @@
+{
+ "name": "g10-redrawn",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The plan redrawn: every line of the building 12 mm right and 9 mm down, its texts left where they were",
+ "changes": [],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.5214,
+    0.3805,
+    0.0476,
+    0.0303
+   ],
+   "text": "Schlafen: Fenster vergrößern?",
+   "verdict": "look"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": [],
+ "redrawn": [
+  1
+ ]
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from agent_testing.door_catalog import callable_names
 
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
@@ -65,7 +66,12 @@ class TestDocumentsLoading:
 class TestRetrieval:
     def test_it_names_the_corpus_by_ID_and_quotes_the_question(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
         )
         payload = _live(steps)[0]
@@ -78,26 +84,6 @@ class TestRetrieval:
             round_index=0,
         )
         assert _live(steps)[0].values["corpus"] == "ris"
-
-    def test_a_lookup_in_other_projects_says_where_it_went(self, steps) -> None:
-        retrieval_status.emit_retrieval(
-            [{"name": "project_lookup", "args": {"action": "search", "query": "Traufe Holzbau"}}],
-            round_index=0,
-        )
-        assert _live(steps)[0].values == {"corpus": "otherProjects", "query": "Traufe Holzbau"}
-
-    @pytest.mark.parametrize(
-        "args",
-        [
-            {"action": "brief", "project_id": "b0000000-0000-4000-8000-000000000002"},
-            {"action": "find", "scope": "closed"},
-        ],
-    )
-    def test_a_lookup_without_a_query_never_quotes_its_action_or_id(self, steps, args) -> None:
-        retrieval_status.emit_retrieval([{"name": "project_lookup", "args": args}], round_index=0)
-        payload = _live(steps)[0]
-        assert payload.key == "status.retrieval.plain"
-        assert payload.values == {"corpus": "otherProjects"}
 
     @pytest.mark.parametrize(
         "call",
@@ -115,9 +101,12 @@ class TestRetrieval:
     def test_a_parallel_batch_is_ONE_line(self, steps) -> None:
         retrieval_status.emit_retrieval(
             [
-                {"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                },
                 {"name": "ris_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
-                {"name": "web_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+                {"name": "web_search", "args": {"query": "Fluchtweglänge GK4"}},
             ],
             round_index=0,
         )
@@ -215,6 +204,19 @@ class TestRetrieval:
         retrieval_status.emit_retrieval(None, round_index=2)
         assert steps == []
 
+    @pytest.mark.parametrize(
+        "call",
+        [
+            {"name": "read_file", "args": {"file_path": "/large_tool_results/call_xI9w", "limit": 125}},
+            {"name": "grep", "args": {"pattern": "Treppe", "path": "/large_tool_results/"}},
+            {"name": "ls", "args": {"path": "/large_tool_results/"}},
+            {"name": "read_file", "args": {"file_path": "/conversation_history/thread.md"}},
+        ],
+    )
+    def test_reading_back_a_set_aside_result_or_the_history_says_nothing(self, steps, call) -> None:
+        retrieval_status.emit_retrieval([call], round_index=0)
+        assert steps == []
+
     def test_the_skills_root_is_the_skills_packages(self) -> None:
         from agent.skills import SKILLS_ROOT
 
@@ -224,44 +226,44 @@ class TestRetrieval:
         assert not tool_calls.is_skill_read({"name": "ls", "args": {"path": SKILLS_ROOT}})
 
     def test_a_workspace_call_says_it_works_in_the_workspace_and_its_bookkeeping_says_nothing(self, steps) -> None:
-        call = {"name": "workspace__call", "args": {"name": "project-members-list", "input": {}}}
+        call = {"name": "call_operation", "args": {"name": "project-members-list", "input": {}}}
         retrieval_status.emit_retrieval([call], round_index=0)
-        retrieval_status.emit_retrieval([{"name": "workspace__search", "args": {"query": "Mitglieder"}}], round_index=1)
+        retrieval_status.emit_retrieval([{"name": "search_operations", "args": {"query": "Mitglieder"}}], round_index=1)
         retrieval_status.emit_retrieval([{"name": "call", "args": {}}], round_index=2)
         live = _live(steps)
         assert [payload.key for payload in live] == ["status.action.workspaceCall"]
         assert live[0].values == {}
 
-    def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
-        calls = [
-            ("marks", {}),
-            ("mark", {}),
-            ("mark", {"open": True}),
-            ("update", {"annotation": "4", "status": "resolved"}),
-            ("delete", {"annotation": "4"}),
-            ("reply", {}),
-            ("room", {}),
-            ("point", {}),
-            ("highlight", {}),
-        ]
-        for index, (tool, args) in enumerate(calls):
-            retrieval_status.emit_retrieval([{"name": f"canvas__{tool}", "args": args}], round_index=index)
-        keys = [payload.key for payload in _live(steps)]
-        assert keys == [
-            "status.action.annotationsRead",
-            "status.action.annotationsPropose",
-            "status.action.annotationsSet",
+    def test_a_workspace_call_to_a_known_operation_says_what_it_does(self, steps) -> None:
+        for index, operation in enumerate(("memory-note-create", "task-delegate", "annotation-update")):
+            call = {"name": "call_operation", "args": {"name": operation, "input": {}}}
+            retrieval_status.emit_retrieval([call], round_index=index)
+        assert [payload.key for payload in _live(steps)] == [
+            "status.action.remember",
+            "status.action.taskCreated",
             "status.action.annotationsUpdate",
-            "status.action.annotationsDelete",
-            "status.action.annotationsReply",
         ]
+
+    def test_every_operation_with_its_own_line_is_one_the_agent_can_call(self) -> None:
+        assert set(status_keys.OPERATION_STATUS_KEYS) - callable_names() == set()
+
+    def test_each_annotation_tool_says_which_it_is(self, steps) -> None:
+        for index, tool in enumerate(("annotation_list", "presence")):
+            retrieval_status.emit_retrieval([{"name": tool, "args": {}}], round_index=index)
+        assert [payload.key for payload in _live(steps)] == ["status.action.annotationsRead"]
         assert all(payload.values == {} for payload in _live(steps))
 
-    def test_remember_does_not_steal_the_next_search_slot(self, steps) -> None:
-        assert retrieval_status.emit_retrieval([{"name": "remember", "args": {"text": "x"}}], round_index=0) is False
+    def test_a_memory_write_does_not_steal_the_next_search_slot(self, steps) -> None:
+        written = [
+            {
+                "name": "call_operation",
+                "args": {"name": "memory-note-create", "input": {"body": {"scope": "project", "content": "x"}}},
+            }
+        ]
+        assert retrieval_status.emit_retrieval(written, round_index=0) is False
         assert (
             retrieval_status.emit_retrieval(
-                [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+                [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
                 round_index=0,
             )
             is True
@@ -274,7 +276,12 @@ class TestRetrieval:
 
     def test_a_conclusion_travels_as_reason_not_as_a_value(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
             conclusion="Fluchtweglänge hängt an Nutzung, GK und dem Treppenraum.",
         )
@@ -284,7 +291,7 @@ class TestRetrieval:
         assert "text" not in payload.model_dump()
 
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "x"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "x"}}}],
             round_index=1,
             conclusion="   ",
         )
@@ -298,7 +305,7 @@ class TestRetrieval:
 class TestCheckpointIsCountable:
     def test_a_search_round_records_that_its_checkpoint_has_a_body(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweg"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "Fluchtweg"}}}],
             round_index=0,
             conclusion="Die Grundregel steht.",
         )
@@ -308,9 +315,11 @@ class TestCheckpointIsCountable:
         assert _started(steps, "status:checkpoint") == ["status:checkpoint:0"]
 
     def test_a_round_the_model_wrote_no_thought_for_records_the_absence(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "knowledge_search_tool", "args": {"query": "q"}}], round_index=1)
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=1
+        )
+        retrieval_status.emit_retrieval(
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
             round_index=2,
             conclusion="   ",
         )
@@ -318,7 +327,12 @@ class TestCheckpointIsCountable:
 
     def test_it_counts_nothing_the_reader_wrote(self, steps) -> None:
         retrieval_status.emit_retrieval(
-            [{"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}}],
+            [
+                {
+                    "name": "call_operation",
+                    "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}},
+                }
+            ],
             round_index=0,
             conclusion="Fluchtweglänge hängt an Nutzung und Geschoss.",
         )
@@ -391,7 +405,7 @@ class TestCheckpointIsCountable:
     def test_successive_rounds_each_leave_their_own_record(self, steps) -> None:
         for index in (0, 1, 2):
             retrieval_status.emit_retrieval(
-                [{"name": "knowledge_search_tool", "args": {"query": "q"}}],
+                [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}],
                 round_index=index,
                 conclusion="etwas" if index == 1 else None,
             )
@@ -446,7 +460,9 @@ class TestTheSubjectDocument:
 
 class TestChannels:
     def test_every_status_here_is_addressed_to_the_reader(self, steps) -> None:
-        retrieval_status.emit_retrieval([{"name": "knowledge_search_tool", "args": {"query": "q"}}], round_index=0)
+        retrieval_status.emit_retrieval(
+            [{"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "q"}}}], round_index=0
+        )
         retrieval_status.emit_citation_check(source_count=3)
         retrieval_status.emit_escalation(None)
 
@@ -493,12 +509,12 @@ def _every_live_payload(steps) -> list:
     ]
     retrieval_status.emit_retrieval(
         [
-            {"name": "knowledge_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
+            {"name": "call_operation", "args": {"name": "knowledge-search", "input": {"query": "Fluchtweglänge GK4"}}},
             {"name": "ris_search_tool", "args": {"query": "Fluchtweglänge GK4"}},
         ],
         round_index=0,
     )
-    retrieval_status.emit_retrieval([{"name": "web_search_tool", "args": {}}], round_index=1)
+    retrieval_status.emit_retrieval([{"name": "web_search", "args": {}}], round_index=1)
     retrieval_status.emit_retrieval(
         [{"name": "read_passage", "args": {"document": "OIB-Richtlinie 2", "clause": "3.5.2"}}],
         round_index=4,
@@ -514,13 +530,8 @@ def _every_live_payload(steps) -> list:
     retrieval_status.emit_retrieval([{"name": "emit_card", "args": {"kind": "x"}}], round_index=3)
     _every_declared_action(start=4)
     _every_file_run()
-    retrieval_status.emit_retrieval([{"name": "canvas__mark", "args": {"open": True}}], round_index=12)
     deep = {"brief": "OIB 2 in Wien", "plan": ["Wiener Abweichungen"]}
     retrieval_status.emit_retrieval([{"name": "deep_research", "args": deep}], round_index=20)
-    offloaded = {"file_path": "/large_tool_results/call_1", "offset": 0}
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": offloaded}], round_index=21)
-    earlier = {"file_path": "/conversation_history/thread.md", "offset": 0}
-    retrieval_status.emit_retrieval([{"name": "read_file", "args": earlier}], round_index=22)
     retrieval_status.emit_retrieval_requery(query_count=2)
     retrieval_status.emit_citation_check(source_count=3)
     retrieval_status.emit_answer_repair(quotes=1)
@@ -541,6 +552,10 @@ def _every_declared_action(*, start: int) -> None:
     ]
     for index, name in enumerate(calls):
         retrieval_status.emit_retrieval([{"name": name, "args": in_the_drafts}], round_index=start + index)
+    start += len(calls)
+    for index, operation in enumerate(status_keys.OPERATION_STATUS_KEYS):
+        door_call = {"name": "call_operation", "args": {"name": operation, "input": {}}}
+        retrieval_status.emit_retrieval([door_call], round_index=start + index)
 
 
 def _every_file_run() -> None:
@@ -770,7 +785,7 @@ class TestFetchSignature:
         ) == tool_calls.fetch_signature({"name": "knowledge_search", "args": {"query": "q"}})
 
     def test_every_other_tool_is_never_guarded(self) -> None:
-        for name in ("emit_card", "remember", "ris_search_tool", "web_search_tool", "ifc_measure", "read_file"):
+        for name in ("emit_card", "remember", "ris_search_tool", "web_search", "ifc_measure", "read_file"):
             assert tool_calls.fetch_signature({"name": name, "args": {"query": "q"}}) is None
 
 

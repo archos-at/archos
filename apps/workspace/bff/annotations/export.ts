@@ -22,7 +22,7 @@ import { getLocale, getTranslations } from '@/i18n/server'
 import type { Translator } from '@/i18n/translate'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listAnnotations } from './service'
-import { isLive, isOverdue, type AnnotationView } from './types'
+import { isAnmerkung, isLive, isOverdue, type AnnotationView } from './types'
 import { protocolFileNameOf, type AnnotationExportOptions } from './export-request'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { isAgentKind } from '@/lib/agent-kind'
@@ -79,6 +79,7 @@ export function selectMarks(
 ): ProtocolSelection {
   const wanted = annotations.filter(
     (annotation) =>
+      isAnmerkung(annotation) &&
       (options.revision === 'all' || annotation.onCurrentRevision || isLive(annotation)) &&
       (options.scope === 'all' || isLive(annotation))
   )
@@ -191,7 +192,7 @@ function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters):
 }
 
 export function entryBlocks(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
-  const entry = t('review.export.document.entry', {
+  const entry = t(annotation.passage ? 'review.export.document.entryOnPassage' : 'review.export.document.entry', {
     number: annotation.number,
     page: annotation.page,
     kind: t(`annotations.kinds.${annotation.kind}`),
@@ -202,6 +203,7 @@ export function entryBlocks(annotation: AnnotationView, t: Translator, f: Format
     : entry
   return [
     { kind: 'heading', level: 3, text: heading },
+    ...(annotation.passage ? [paragraph(t('review.export.document.passage', { text: annotation.passage.exact }), 'meta')] : []),
     ...attributionLines(annotation, t, f).map((line) => paragraph(line, 'meta')),
     paragraph(annotation.body),
     ...factLines(annotation, t, f),

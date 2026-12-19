@@ -1,7 +1,7 @@
 'use client'
 
-// The tape on a PDF drawing: points snap in the browser from the page's snap targets, a live length is provisional,
-// and only the engine's measurement (asked when the shape is finished) becomes the reading the draft card keeps.
+// The tape on a PDF drawing: points snap in the browser from the page's snap targets, a live value is provisional,
+// and only the engine's measurement (asked when the shape is finished) becomes the reading shown at the line.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MeasureShape, PagePoint } from '@/lib/annotations/measure-shapes'
 import { measureOnSheet, TapeRequestError } from '@/lib/drawing-tape/client'
@@ -12,32 +12,41 @@ import type {
   TapeMeasurement,
   TapeNoNumber,
 } from '@/lib/drawing-tape/wire'
-import { fetchSnapTargets, type SnapTargets } from '@/lib/drawing-tape/snap-wire'
+import { fetchSnapTargets, type SnapScale, type SnapTargets } from '@/lib/drawing-tape/snap-wire'
 import {
   buildSnapIndex,
   provisionalArea,
   provisionalLength,
+  scaleOf as scaleUnder,
   snapPoint,
   type SnapIndex,
   type SnapKind,
 } from '../lib/sheet-snap'
 
-export const TAPE_MODES = ['distance', 'path', 'area', 'room', 'count'] as const
+export const TAPE_MODES = ['drawn', 'room', 'count'] as const
 export type TapeMode = (typeof TAPE_MODES)[number]
-export const STRIP_MODES = ['distance', 'path', 'area', 'room'] as const
+export const STRIP_MODES = ['drawn', 'room'] as const
 export type StripMode = (typeof STRIP_MODES)[number]
-type MeasuringMode = Exclude<TapeMode, 'count'>
-export const TAPE_SHAPE: Record<MeasuringMode, MeasureShape> = {
-  distance: 'line',
-  path: 'path',
-  area: 'polygon',
-  room: 'polygon',
-}
-const FEWEST: Record<TapeMode, number> = { distance: 2, path: 2, area: 3, room: 1, count: 2 }
-const AT_ONCE: Record<TapeMode, number | null> = { distance: 2, path: null, area: null, room: 1, count: 2 }
-export const isClosedMode = (mode: TapeMode): boolean => mode === 'area' || mode === 'room'
+type Operation = MeasureRequest['operation']
+const FEWEST: Record<TapeMode, number> = { drawn: 2, room: 1, count: 2 }
+const AT_ONCE: Record<TapeMode, number | null> = { drawn: null, room: 1, count: 2 }
+const OPERATION_OF_SHAPE: Record<MeasureShape, Operation> = { line: 'distance', path: 'path', polygon: 'area' }
+export const closesShape = (mode: TapeMode, placed: number): boolean =>
+  mode === 'room' || (mode === 'drawn' && placed >= 3)
+const operationOf = (mode: TapeMode, placed: number, closed = false): Operation =>
+  mode === 'drawn' ? (closed ? 'area' : placed > 2 ? 'path' : 'distance') : mode
+const sheetScale = (targets: SnapTargets): SnapScale[] => [
+  {
+    region: null,
+    state: 'verified',
+    source: 'none',
+    metresPerShare: [targets.widthMm / 1000, targets.heightMm / 1000],
+    ratio: 1,
+  },
+]
 const placesFree = (mode: TapeMode): boolean => mode === 'room' || mode === 'count'
-const DRAWN_MODES = ['distance', 'path', 'area'] as const
+const inDoubt = (reading: TapeMeasurement): boolean =>
+  reading.provenance !== 'printed_figure' && reading.scaleState !== 'verified'
 const SNAP_RADIUS_PX = 12
 const CLOSE_RADIUS_PX = 10
 
@@ -46,18 +55,15 @@ export interface TapeHover {
   page: number
   at: PagePoint
   kind: SnapKind
+  closing?: boolean
 }
 export interface PageSize {
   width: number
   height: number
 }
-export interface TapePlace {
+export interface TapeShape {
   page: number
   shape: MeasureShape
-  x: number
-  y: number
-  w: null
-  h: null
   points: PagePoint[]
 }
 export type TapeMeasure = (documentId: string, body: MeasureRequest) => Promise<MeasureResponse>
@@ -79,30 +85,37 @@ export interface SheetTape {
   refusal: TapeNoNumber | null
   count: TapeCount | null
   provisional: { value: number; unit: 'm' | 'm2' } | null
+  onSheet: boolean
+  legs: number[] | null
+  doubtful: boolean
+  closed: boolean
   canFinish: boolean
+  canClose: boolean
   scaleOf: (page: number) => SnapTargets['scales'] | null
   targetsOf: (page: number) => SnapTargets | null
   unscaled: (page: number) => boolean
   refresh: () => void
-  again: (place: Pick<TapePlace, 'page' | 'shape' | 'points'>) => void
+  again: (kept: TapeShape) => void
   countAt: (page: number, points: PagePoint[], what?: string) => void
   kindsOf: (page: number) => PageKinds | null
   readKinds: (page: number) => void
   load: (page: number) => void
   pointer: (page: number, raw: PagePoint | null, size: PageSize, free?: boolean) => void
   add: (page: number, raw: PagePoint, size: PageSize, free?: boolean) => void
+  stretch: (page: number, from: PagePoint, to: PagePoint, size: PageSize, free: boolean, done: boolean) => void
   undo: () => void
   finish: () => void
+  close: () => void
   clear: () => void
 }
 
-const EMPTY = { page: null as number | null, points: [] as PagePoint[], kinds: [] as SnapKind[] }
+const EMPTY = { page: null as number | null, points: [] as PagePoint[], kinds: [] as SnapKind[], closed: false }
 const NO_ANSWER = { reading: null, refusal: null, count: null } as const
 
 export const IDLE_TAPE: SheetTape = {
   available: false,
   active: false,
-  mode: 'distance',
+  mode: 'drawn',
   setMode: () => undefined,
   page: null,
   points: [],
@@ -113,7 +126,12 @@ export const IDLE_TAPE: SheetTape = {
   refusal: null,
   count: null,
   provisional: null,
+  onSheet: false,
+  legs: null,
+  doubtful: false,
+  closed: false,
   canFinish: false,
+  canClose: false,
   scaleOf: () => null,
   targetsOf: () => null,
   unscaled: () => false,
@@ -125,8 +143,10 @@ export const IDLE_TAPE: SheetTape = {
   load: () => undefined,
   pointer: () => undefined,
   add: () => undefined,
+  stretch: () => undefined,
   undo: () => undefined,
   finish: () => undefined,
+  close: () => undefined,
   clear: () => undefined,
 }
 
@@ -137,20 +157,16 @@ export function useSheetTape({
   documentId,
   available,
   active,
-  draftOpen,
-  placeDraft,
   measure = measureOnSheet,
   targets = fetchSnapTargets,
 }: {
   documentId: string
   available: boolean
   active: boolean
-  draftOpen: boolean
-  placeDraft: (place: TapePlace | null) => void
   measure?: TapeMeasure
   targets?: TapeTargets
 }): SheetTape {
-  const [mode, setModeState] = useState<TapeMode>('distance')
+  const [mode, setModeState] = useState<TapeMode>('drawn')
   const [shape, setShape] = useState(EMPTY)
   const [hover, setHover] = useState<TapeHover | null>(null)
   const [phase, setPhase] = useState<TapePhase>('placing')
@@ -243,11 +259,6 @@ export function useSheetTape({
   )
 
   const settled = phase !== 'placing'
-  const hadDraft = useRef(false)
-  useEffect(() => {
-    if (hadDraft.current && !draftOpen && settled) clear()
-    hadDraft.current = draftOpen
-  }, [draftOpen, settled, clear])
   const pointer = useCallback(
     (page: number, raw: PagePoint | null, size: PageSize, free = false) => {
       if (!active || !raw || settled) {
@@ -256,36 +267,38 @@ export function useSheetTape({
         return
       }
       const found = snap(page, raw, size, free || placesFree(mode))
+      const [first] = shape.page === page ? shape.points : []
+      if (first && closesShape(mode, shape.points.length) && near(found.at, first, size, CLOSE_RADIUS_PX)) {
+        setHover({ page, at: first, kind: 'vertex', closing: true })
+        return
+      }
       setHover({ page, at: found.at, kind: found.kind })
     },
-    [active, settled, snap, load, mode]
+    [active, settled, snap, load, mode, shape]
   )
 
+  const sheetOnly = useCallback((page: number) => loaded.get(page)?.targets.scales.length === 0, [loaded])
+
   const run = useCallback(
-    async (page: number, points: PagePoint[], current: TapeMode, what?: string) => {
+    async (page: number, points: PagePoint[], operation: Operation, what?: string) => {
       const mine = ++ticket.current
-      setPhase('measuring')
       setHover(null)
+      if (operation !== 'count' && operation !== 'room' && sheetOnly(page)) {
+        setAnswer(NO_ANSWER)
+        setPhase('measured')
+        return
+      }
+      setPhase('measuring')
       try {
-        const result = await measure(documentId, { page, operation: current, points, ...(what ? { what } : {}) })
+        const result = await measure(documentId, { page, operation, points, ...(what ? { what } : {}) })
         if (ticket.current !== mine) return
-        if ('measurement' in result && current !== 'count') {
-          const outline = current === 'room' ? result.measurement.points : points
+        if ('measurement' in result && operation !== 'count') {
           setAnswer({ ...NO_ANSWER, reading: result.measurement })
           setPhase('measured')
-          if (current === 'room') {
-            setShape({ page, points: outline, kinds: outline.map((): SnapKind => 'free') })
+          if (operation === 'room') {
+            const outline = result.measurement.points
+            setShape({ page, points: outline, kinds: outline.map((): SnapKind => 'free'), closed: true })
           }
-          const [first] = outline
-          placeDraft({
-            page,
-            shape: TAPE_SHAPE[current],
-            x: first[0],
-            y: first[1],
-            w: null,
-            h: null,
-            points: outline,
-          })
         } else if ('count' in result) {
           const key = kindsKeys.current(page)
           if (key && result.count.kinds.length > 0) holdKinds(key, { state: 'read', kinds: result.count.kinds })
@@ -301,68 +314,92 @@ export function useSheetTape({
         setPhase(error instanceof TapeRequestError && error.status === 422 ? 'refused' : 'failed')
       }
     },
-    [documentId, measure, placeDraft, holdKinds]
+    [documentId, measure, holdKinds, sheetOnly]
   )
 
   const add = useCallback(
     (page: number, raw: PagePoint, size: PageSize, free = false) => {
-      const noScale = loaded.get(page)?.targets.scales.length === 0
-      if (!active || phase === 'measuring' || (noScale && mode !== 'count')) return
-      const fresh = settled || shape.page !== page
-      if (fresh && settled) placeDraft(null)
-      const before = fresh ? EMPTY : shape
+      if (!active || phase === 'measuring' || (mode === 'room' && sheetOnly(page))) return
+      const before = settled || shape.page !== page ? EMPTY : shape
       const found = snap(page, raw, size, free || placesFree(mode))
       const [first] = before.points
       if (
-        mode === 'area' &&
+        closesShape(mode, before.points.length) &&
         first &&
-        before.points.length >= FEWEST.area &&
         near(found.at, first, size, CLOSE_RADIUS_PX)
       ) {
-        void run(page, before.points, mode)
+        setShape({ ...before, closed: true })
+        void run(page, before.points, operationOf(mode, before.points.length, true))
         return
       }
       const last = before.points[before.points.length - 1]
       if (last && near(found.at, last, size, 3)) return
       const points = [...before.points, found.at]
-      setShape({ page, points, kinds: [...before.kinds, found.kind] })
+      setShape({ page, points, kinds: [...before.kinds, found.kind], closed: false })
+      setHover({ page, at: found.at, kind: found.kind })
       setPhase('placing')
       setAnswer(NO_ANSWER)
-      if (AT_ONCE[mode] === points.length) void run(page, points, mode)
+      if (AT_ONCE[mode] === points.length) void run(page, points, operationOf(mode, points.length))
     },
-    [active, phase, settled, shape, snap, mode, run, placeDraft, loaded]
+    [active, phase, settled, shape, snap, mode, run, sheetOnly]
+  )
+
+  const stretch = useCallback(
+    (page: number, from: PagePoint, to: PagePoint, size: PageSize, free: boolean, done: boolean) => {
+      if (!active || mode !== 'drawn' || phase === 'measuring') return
+      const a = snap(page, from, size, free).at
+      const b = snap(page, to, size, free).at
+      const corners: PagePoint[] = [a, [b[0], a[1]], b, [a[0], b[1]]]
+      const flat = Math.abs(b[0] - a[0]) * size.width < 3 || Math.abs(b[1] - a[1]) * size.height < 3
+      setHover(null)
+      setAnswer(NO_ANSWER)
+      if (done && flat) {
+        setShape(EMPTY)
+        setPhase('placing')
+        return
+      }
+      setShape({ page, points: corners, kinds: corners.map((): SnapKind => 'free'), closed: true })
+      setPhase('placing')
+      if (done) void run(page, corners, 'area')
+    },
+    [active, mode, phase, snap, run]
   )
 
   const canFinish =
     active &&
     phase === 'placing' &&
+    !shape.closed &&
     AT_ONCE[mode] === null &&
     shape.page !== null &&
     shape.points.length >= FEWEST[mode]
   const finish = useCallback(() => {
-    if (canFinish && shape.page !== null) void run(shape.page, shape.points, mode)
+    if (canFinish && shape.page !== null) void run(shape.page, shape.points, operationOf(mode, shape.points.length))
   }, [canFinish, shape, mode, run])
+  const canClose = canFinish && mode === 'drawn' && closesShape(mode, shape.points.length)
+  const close = useCallback(() => {
+    if (!canClose || shape.page === null) return
+    setShape({ ...shape, closed: true })
+    void run(shape.page, shape.points, 'area')
+  }, [canClose, shape, run])
 
   const undo = useCallback(() => {
     if (settled) {
-      placeDraft(null)
       clear()
       return
     }
     setShape((current) =>
       current.points.length <= 1
         ? EMPTY
-        : { ...current, points: current.points.slice(0, -1), kinds: current.kinds.slice(0, -1) }
+        : { ...current, points: current.points.slice(0, -1), kinds: current.kinds.slice(0, -1), closed: false }
     )
-  }, [settled, placeDraft, clear])
+  }, [settled, clear])
 
   const setMode = useCallback(
     (next: TapeMode) => {
-      if (settled) placeDraft(null)
       clear()
       setModeState(next)
     },
-    [settled, placeDraft, clear]
+    [clear]
   )
 
   const scaleOf = useCallback((page: number) => loaded.get(page)?.targets.scales ?? null, [loaded])
@@ -370,7 +407,7 @@ export function useSheetTape({
   const countAt = useCallback(
     (page: number, points: PagePoint[], what?: string) => {
       setModeState('count')
-      setShape({ page, points, kinds: points.map((): SnapKind => 'free') })
+      setShape({ page, points, kinds: points.map((): SnapKind => 'free'), closed: false })
       void run(page, points, 'count', what)
     },
     [run]
@@ -395,31 +432,40 @@ export function useSheetTape({
     },
     [kindsKey, holdKinds, measure, documentId]
   )
-  const unscaled = useCallback(
-    (page: number) => loaded.get(page)?.targets.scales.length === 0,
-    [loaded]
-  )
+  const unscaled = sheetOnly
   const again = useCallback(
-    ({ page, shape: kept, points }: Pick<TapePlace, 'page' | 'shape' | 'points'>) => {
-      const next = DRAWN_MODES.find((candidate) => TAPE_SHAPE[candidate] === kept) ?? 'distance'
-      setModeState(next)
-      setShape({ page, points, kinds: points.map((): SnapKind => 'free') })
-      void run(page, points, next)
+    ({ page, shape: kept, points }: TapeShape) => {
+      setModeState('drawn')
+      setShape({ page, points, kinds: points.map((): SnapKind => 'free'), closed: kept === 'polygon' })
+      void run(page, points, OPERATION_OF_SHAPE[kept])
     },
     [run]
   )
-  const provisional = useMemo(() => {
-    if (shape.page === null || settled || placesFree(mode)) return null
-    const scales = loaded.get(shape.page)?.targets.scales
-    if (!scales) return null
-    const trail = hover && hover.page === shape.page ? [...shape.points, hover.at] : shape.points
-    if (mode === 'area') {
-      const value = trail.length >= 3 ? provisionalArea(trail, scales) : null
-      return value === null ? null : { value, unit: 'm2' as const }
+  const live = useMemo(() => {
+    if (shape.page === null || placesFree(mode)) return null
+    const targets = loaded.get(shape.page)?.targets
+    if (!targets) return null
+    const onSheet = targets.scales.length === 0
+    const drawing = phase === 'placing' || phase === 'measuring' || (onSheet && phase === 'measured')
+    if (!drawing) return null
+    const scales = onSheet ? sheetScale(targets) : targets.scales
+    const placed = shape.points
+    const resting = phase === 'placing' && hover?.page === shape.page ? hover : null
+    const closed = shape.closed || Boolean(resting?.closing)
+    const guided = resting && !closed ? [...placed, resting.at] : placed
+    const value = closed ? provisionalArea(placed, scales) : guided.length >= 2 ? provisionalLength(guided, scales) : null
+    if (value === null) return null
+    const ends = shape.closed ? [...placed, placed[0]] : placed
+    const legs = ends.slice(1).map((end, i) => provisionalLength([ends[i], end], scales))
+    return {
+      provisional: { value, unit: closed ? ('m2' as const) : ('m' as const) },
+      legs: legs.length >= 2 && legs.every((leg) => leg !== null) ? (legs as number[]) : null,
+      onSheet,
+      doubtful: !onSheet && scaleUnder(closed ? placed : guided, scales, closed)?.state !== 'verified',
     }
-    const value = trail.length >= 2 ? provisionalLength(trail, scales) : null
-    return value === null ? null : { value, unit: 'm' as const }
-  }, [shape, settled, loaded, hover, mode])
+  }, [shape, phase, loaded, hover, mode])
+  const doubtful = answer.reading ? inDoubt(answer.reading) : (live?.doubtful ?? false)
+  const closed = mode === 'room' || shape.closed
 
   return useMemo(
     () => ({
@@ -435,8 +481,13 @@ export function useSheetTape({
       reading: answer.reading,
       refusal: answer.refusal,
       count: answer.count,
-      provisional,
+      provisional: live?.provisional ?? null,
+      onSheet: live?.onSheet ?? (shape.page !== null && sheetOnly(shape.page)),
+      legs: live?.legs ?? null,
+      doubtful,
+      closed,
       canFinish,
+      canClose,
       scaleOf,
       targetsOf,
       unscaled,
@@ -448,8 +499,10 @@ export function useSheetTape({
       load,
       pointer,
       add,
+      stretch,
       undo,
       finish,
+      close,
       clear,
     }),
     [
@@ -461,8 +514,11 @@ export function useSheetTape({
       hover,
       phase,
       answer,
-      provisional,
+      live,
+      doubtful,
+      closed,
       canFinish,
+      canClose,
       scaleOf,
       targetsOf,
       unscaled,
@@ -474,9 +530,12 @@ export function useSheetTape({
       load,
       pointer,
       add,
+      stretch,
       undo,
       finish,
+      close,
       clear,
+      sheetOnly,
     ]
   )
 }

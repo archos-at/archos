@@ -1,4 +1,4 @@
-import { mergePageRegions, type PageRegion } from '@/features/knowledge/lib/page-region'
+import { mergePageRegions, type PageRegion } from '@/shared/page-region'
 import type { CitationProject, CitationSource } from '../../types'
 import type { CitationLineWire } from '@/shared/citation-line'
 import { recordedName } from '@/shared/citation-style'
@@ -24,11 +24,18 @@ export interface CitationLocus {
   clause?: string
   score?: number
   number?: number
+  /** Every number cited here, once passages with different numbers merged into this locus. */
+  numbers?: number[]
   isCited: boolean
   snippet?: string
+  reading?: boolean
   citationKey?: string
   regions?: PageRegion[]
+  /** The stored-file version this passage was read from; each citation carries its own. */
+  version?: LocusVersion
 }
+
+export type LocusVersion = { id: string; number: number } | { contentHash: string }
 
 export type LocusObservation = Omit<CitationLocus, 'key' | 'isCited'> & { isCited?: boolean }
 
@@ -185,11 +192,41 @@ export const identityMatches = (a: string, b: string): boolean => {
   return fa.collection === null || fb.collection === null
 }
 
-export const locusKey = (page: number | undefined, citationKey?: string): string => {
+const placeKey = (page: number | undefined, citationKey?: string): string => {
   if (typeof page === 'number' && Number.isFinite(page)) return `p:${page}`
   const key = citationKey?.trim().toLowerCase()
   return key ? `k:${key}` : 'whole'
 }
+
+const clauseKey = (clause: string | undefined): string =>
+  clause?.trim().replace(/\s+/g, ' ').toLowerCase() ?? ''
+
+export const locusKey = (
+  page: number | undefined,
+  citationKey?: string,
+  versionId?: string,
+  clause?: string
+): string => {
+  const place = versionId ? `${placeKey(page, citationKey)}@${versionId}` : placeKey(page, citationKey)
+  const clauseText = clauseKey(clause)
+  return clauseText ? `${place}~${clauseText}` : place
+}
+
+const lineWithoutVersion = (line: CitationLineWire | undefined): CitationLineWire | undefined => {
+  if (!line?.version) return line
+  const rest: CitationLineWire = { ...line }
+  delete rest.version
+  return Object.keys(rest).length ? rest : undefined
+}
+
+export const locusVersionOf = (line: CitationLineWire | undefined): LocusVersion | undefined => {
+  const version = line?.version
+  if (version?.id !== undefined && version.number !== undefined) return { id: version.id, number: version.number }
+  return version?.content_hash !== undefined ? { contentHash: version.content_hash } : undefined
+}
+
+export const locusVersionKey = (version: LocusVersion | undefined): string | undefined =>
+  version === undefined ? undefined : 'id' in version ? version.id : `hash:${version.contentHash}`
 
 export const stripOriginToken = (text: string): string =>
   text.replace(/^\s*\[(KB|Web|RIS)\]\s*/i, '').trim()
@@ -243,14 +280,16 @@ export const citedLoci = (doc: CitedDocument): CitationLocus[] =>
 
 export const isCited = (doc: CitedDocument): boolean => doc.loci.some((locus) => locus.isCited)
 
+export const locusNumbers = ({ number, numbers }: CitationLocus): readonly number[] =>
+  numbers ?? (number === undefined ? [] : [number])
+
+const withNumber = ({ number, numbers }: CitationLocus, incoming: number | undefined): number[] | undefined =>
+  incoming === undefined || number === undefined || number === incoming || numbers?.includes(incoming)
+    ? numbers
+    : [...(numbers ?? [number]), incoming]
+
 export const citationNumbers = (doc: CitedDocument): number[] =>
-  Array.from(
-    new Set(
-      doc.loci
-        .map((locus) => locus.number)
-        .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
-    )
-  ).sort((a, b) => a - b)
+  Array.from(new Set(doc.loci.flatMap(locusNumbers).filter((n) => Number.isFinite(n)))).sort((a, b) => a - b)
 
 const pagesOf = (loci: readonly CitationLocus[]): number[] =>
   Array.from(
@@ -378,7 +417,7 @@ export class CitationAccumulator {
     doc.tool = doc.tool ?? (observation.tool?.trim() || undefined)
     doc.bindingNote = doc.bindingNote ?? (observation.bindingNote?.trim() || undefined)
     doc.bindingStatus = doc.bindingStatus ?? (observation.bindingStatus?.trim() || undefined)
-    doc.line = doc.line ?? observation.line
+    doc.line = doc.line ?? lineWithoutVersion(observation.line)
     doc.project = doc.project ?? observation.project
     doc.snippet = doc.snippet ?? (observation.snippet?.trim() || undefined)
     doc.laneLabel = doc.laneLabel ?? (observation.laneLabel?.trim() || undefined)
@@ -417,11 +456,18 @@ export class CitationAccumulator {
       typeof locus.page === 'number' && Number.isFinite(locus.page) ? locus.page : undefined
     const score =
       typeof locus.score === 'number' && Number.isFinite(locus.score) ? locus.score : undefined
-    const key = locusKey(page, locus.citationKey)
-    const existing = doc.loci.find((candidate) => candidate.key === key)
+    const clause = locus.clause?.trim() || undefined
+    const at = (wanted: string | undefined): string =>
+      locusKey(page, locus.citationKey, locusVersionKey(locus.version), wanted)
+    const key = at(clause)
+    const existing =
+      doc.loci.find((candidate) => candidate.key === key) ??
+      (clause ? undefined : doc.loci.find((candidate) => candidate.key === at(candidate.clause)))
     if (existing) {
       existing.isCited = existing.isCited || !!locus.isCited
+      existing.numbers = withNumber(existing, locus.number)
       existing.number = existing.number ?? locus.number
+      if (!existing.snippet && locus.snippet?.trim() && locus.reading) existing.reading = true
       existing.snippet = existing.snippet || locus.snippet?.trim() || undefined
       existing.citationKey = existing.citationKey || locus.citationKey?.trim() || undefined
       existing.clause = existing.clause || locus.clause?.trim() || undefined
@@ -442,8 +488,10 @@ export class CitationAccumulator {
       number: locus.number,
       isCited: !!locus.isCited,
       snippet: locus.snippet?.trim() || undefined,
+      ...(locus.snippet?.trim() && locus.reading ? { reading: true } : {}),
       citationKey: locus.citationKey?.trim() || undefined,
       regions: locus.regions?.length ? locus.regions : undefined,
+      ...(locus.version ? { version: locus.version } : {}),
     })
   }
 
@@ -493,7 +541,7 @@ export class CitationAccumulator {
   findByNumber(number: number | undefined): CitedDocument | undefined {
     if (typeof number !== 'number') return undefined
     for (const doc of this.docs.values()) {
-      if (doc.loci.some((locus) => locus.number === number)) return doc
+      if (doc.loci.some((locus) => locusNumbers(locus).includes(number))) return doc
     }
     return undefined
   }
@@ -507,7 +555,7 @@ export class CitationAccumulator {
   }
 
   adoptWrittenLocus(doc: CitedDocument, locus: { number: number; page?: number }): void {
-    const numbered = doc.loci.find((candidate) => candidate.number === locus.number)
+    const numbered = doc.loci.find((candidate) => locusNumbers(candidate).includes(locus.number))
     if (numbered?.page !== undefined) return
     this.mergeLocus(doc, { page: locus.page, number: locus.number, isCited: true })
   }
@@ -542,7 +590,12 @@ const FILENAME_LIKE_RE = /^\S*\.\w{2,5}$/
 const looksLikeFilename = (value: string): boolean => FILENAME_LIKE_RE.test(value.trim())
 
 export const locusOf = (citation: CitationSource): CitationLocus => ({
-  key: locusKey(citation.page, citation.citationKey),
+  key: locusKey(
+    citation.page,
+    citation.citationKey,
+    locusVersionKey(locusVersionOf(citation.line)),
+    citation.clause
+  ),
   page: typeof citation.page === 'number' ? citation.page : undefined,
   clause: citation.clause?.trim() || undefined,
   score: typeof citation.score === 'number' ? citation.score : undefined,
@@ -550,4 +603,5 @@ export const locusOf = (citation: CitationSource): CitationLocus => ({
   isCited: !!citation.isCited,
   citationKey: citation.citationKey?.trim() || undefined,
   regions: citation.regions,
+  ...(locusVersionOf(citation.line) ? { version: locusVersionOf(citation.line) } : {}),
 })

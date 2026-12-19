@@ -1,0 +1,19 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    When an AI client you connected, such as Claude or Cursor, looks up a
+    provision of the law, it now gets each passage also as a record: the law,
+    the section, the version date and the link to the official source, so it
+    can cite the provision exactly.
+  - >
+    It also reads the law sources your office is entitled to, as ARCHOS does,
+    and its description says how to ask and how to retry once after a miss.
+operators:
+  - >
+    ARCHOS's own law lookup now runs through the same MCP operation as every
+    connected client (law-lookup), not through its own copy. Its name, its
+    step in the chat and its citations are unchanged. Its retrieval span now
+    lands in the backend call's trace, not the turn's, until door calls are
+    traced into the turn.

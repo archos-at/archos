@@ -140,13 +140,18 @@ answers as you, with your rights, and may file a document while it answers
   you type, paid from your and your organization's AI budget. Without the
   switch the agent is told „Asking ARCHOS from another agent is not enabled for
   this organization“.
-- **How the agent asks.** Over MCP it calls `agent-ask-create` with the
+- **How the agent asks.** Over MCP it calls `agent-ask` with the
   question and, if it is about one project, the project's id. Without the
   project ARCHOS answers for the office as a whole and does not read any
   project's files, so name it whenever the question is about one. ARCHOS answers within
   about 40 seconds; a longer answer comes back as „working“ and the agent reads
   it a little later with `agent-ask-get`. To follow up, the agent passes the
   conversation of the first question.
+- **About one plan, or one place on it.** The agent can name the document the
+  question is about, and a place on one of its pages as an outline, the way you
+  frame a place in ARCHOS. ARCHOS then looks at that place first and answers
+  about it, in the document's project. A document you may not read is not
+  found, and one from another project than the conversation is refused.
 - **You can read along.** Every question your agent asks lands in a private
   conversation of yours in ARCHOS, with ARCHOS's answer, like one you typed.
   Nobody else sees it unless you share it. A new conversation without a

@@ -1,5 +1,5 @@
 {
- "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__mark`, `look`).",
+ "comment": "Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `call_operation`, `look`).",
  "capabilities": {
   "look": {
    "summary": "Look at a page or a box on it, then answer from what was seen",
@@ -23,7 +23,7 @@
   },
   "point": {
    "summary": "Move ARCHOS’s pointer to a place on a page for everyone in the document",
-   "tool": "canvas__point",
+   "tool": "presence",
    "annotationOp": "point",
    "operations": [],
    "canvas": {
@@ -41,7 +41,7 @@
   },
   "highlight": {
    "summary": "Show everyone a labelled box on a page for what the answer refers to",
-   "tool": "canvas__highlight",
+   "tool": "presence",
    "annotationOp": "highlight",
    "operations": [],
    "canvas": {
@@ -59,9 +59,11 @@
   },
   "propose": {
    "summary": "Propose marks a person takes over or dismisses",
-   "tool": "canvas__mark",
-   "annotationOp": "propose",
-   "operations": [],
+   "tool": "call_operation",
+   "annotationOp": null,
+   "operations": [
+    "annotation-create"
+   ],
    "canvas": {
     "kind": "rendering",
     "component": "features/documents/components/review/mark-row.tsx",
@@ -77,8 +79,8 @@
   },
   "createMark": {
    "summary": "Set a mark open, in the person’s name, when they asked for exactly that mark",
-   "tool": "canvas__mark",
-   "annotationOp": "create",
+   "tool": "call_operation",
+   "annotationOp": null,
    "operations": [
     "annotation-create"
    ],
@@ -97,8 +99,8 @@
   },
   "updateMark": {
    "summary": "Change a mark: status, assignee, due date, kind, text",
-   "tool": "canvas__update",
-   "annotationOp": "update",
+   "tool": "call_operation",
+   "annotationOp": null,
    "operations": [
     "annotation-update"
    ],
@@ -117,8 +119,8 @@
   },
   "deleteMark": {
    "summary": "Delete a mark a person set",
-   "tool": "canvas__delete",
-   "annotationOp": "delete",
+   "tool": "call_operation",
+   "annotationOp": null,
    "operations": [
     "annotation-delete"
    ],
@@ -137,8 +139,8 @@
   },
   "replyToMark": {
    "summary": "Reply in a mark’s thread",
-   "tool": "canvas__reply",
-   "annotationOp": "reply",
+   "tool": "call_operation",
+   "annotationOp": null,
    "operations": [
     "annotation-reply-create"
    ],
@@ -215,8 +217,8 @@
   },
   "readMarks": {
    "summary": "Read the marks of a document or a project",
-   "tool": "canvas__marks",
-   "annotationOp": "list",
+   "tool": "annotation_list",
+   "annotationOp": null,
    "operations": [
     "annotation-list",
     "annotation-get",
@@ -273,7 +275,7 @@
   },
   "room": {
    "summary": "See who has the document open, on which page, and what they select",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": "room",
    "operations": [],
    "canvas": {
@@ -367,36 +369,8 @@
     "step": "action"
    }
   },
-  "planCheck": {
-   "summary": "Check plans against each other: a check plan a person starts, its findings set on the sheets",
-   "tool": null,
-   "annotationOp": null,
-   "operations": [
-    "plan-check-create",
-    "plan-check-get",
-    "plan-check-list",
-    "plan-check-update",
-    "plan-check-start",
-    "plan-check-point-record",
-    "plan-check-finding-add",
-    "plan-check-finish",
-    "plan-check-cancel"
-   ],
-   "canvas": {
-    "kind": "rendering",
-    "component": "features/documents/components/review/plan-check-action.tsx",
-    "card": null,
-    "step": null
-   },
-   "chat": {
-    "kind": "rendering",
-    "component": "features/plan-checks/components/plan-check-card.tsx",
-    "card": "plan_check",
-    "step": null
-   }
-  },
   "setFindingAside": {
-   "summary": "Set a finding aside with its reason, so a later check does not raise it again; and undo it",
+   "summary": "Set a finding aside with its reason, so a later mark does not raise it again; and undo it",
    "tool": null,
    "annotationOp": null,
    "operations": [
@@ -404,8 +378,9 @@
     "annotation-set-aside-undo"
    ],
    "canvas": {
-    "kind": "rendering",
-    "component": "features/plan-checks/components/set-aside.tsx",
+    "kind": "gap",
+    "slice": "document-workspace slice 2",
+    "reason": "Its one control was on the plan check page, which went with plan checks (ADR-0218); in the review a person can dismiss a proposed finding, not give the reason that keeps it from coming back.",
     "card": null,
     "step": null
    },
@@ -468,7 +443,7 @@
   },
   "readSelectedRegion": {
    "summary": "ARCHOS reads what the person selected or points at when the question says \"here\"",
-   "tool": "canvas__room",
+   "tool": "presence",
    "annotationOp": null,
    "operations": [],
    "canvas": {
@@ -529,7 +504,7 @@
    ],
    "canvas": {
     "kind": "rendering",
-    "component": "features/documents/components/file-preview-pane.tsx",
+    "component": "features/documents/components/document-view/document-view.tsx",
     "card": null,
     "step": null
    },
@@ -602,26 +577,6 @@
     "component": "features/cards/components/CalibrationProposalPreview.tsx",
     "card": "operation_proposal",
     "step": null
-   }
-  },
-  "roomScheduleCheck": {
-   "summary": "Compare the room stamps of a plan with a room schedule, show each room on the sheet and mark the deviations",
-   "tool": null,
-   "annotationOp": null,
-   "operations": [
-    "project-room-schedule-compare"
-   ],
-   "canvas": {
-    "kind": "rendering",
-    "component": "features/documents/components/review/room-schedule/room-schedule-panel.tsx",
-    "card": null,
-    "step": null
-   },
-   "chat": {
-    "kind": "rendering",
-    "component": null,
-    "card": null,
-    "step": "action"
    }
   }
  }

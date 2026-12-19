@@ -72,7 +72,7 @@ export const projectBaseConfirmBodySchema = z
     packs: z
       .array(z.object({ packId: z.string(), seq: z.number().int().nonnegative() }).strict())
       .max(16)
-      .describe('The packs and sequences of the base the person saw, from project-base-get; a newer release refuses the confirmation (409).'),
+      .describe('The packs and sequences of the base the person saw, from project-get `view: base`; a newer release refuses the confirmation (409).'),
   })
   .strict()
 

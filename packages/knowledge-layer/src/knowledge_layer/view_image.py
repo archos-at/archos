@@ -3,6 +3,8 @@ import base64
 import io
 import logging
 import os
+from collections.abc import Awaitable
+from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import replace
 from functools import partial
@@ -10,27 +12,34 @@ from functools import partial
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.files_contract import PageWords
-from agent.common.image_view_budget import MAX_IMAGE_VIEWS_PER_TURN
-from agent.common.image_view_budget import MAX_OVERVIEW_VIEWS_PER_TURN
-from agent.common.image_view_budget import get_image_view_budget
+from agent.common.image_view_budget import ViewKind
 from agent.common.image_view_budget import note_region_viewed
 from agent.common.image_view_budget import remaining_views_text
+from agent.common.image_view_budget import spent_text
 from agent.common.image_view_budget import try_consume_image_view
+from agent.common.image_view_budget import view_kind
 from agent.common.source_kinds import office_shelf_organization_id
+from agent.common.source_records import SourceVersion
+from agent.common.stored_file import VERSION_REFUSALS
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import StoredFile
 from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.stored_file import version_refusal_message
+from agent.common.version_ref import VersionSelector
 from agent.knowledge.restricted_use import note_collections_read
 
+from .contact_sheet import ContactSheet
+from .contact_sheet import render_pdf_contact_sheet
 from .sheet.crop_text import CropText
 from .sheet.crop_text import printed_text
 from .view_regions import Region
 from .view_regions import parse_region
 from .view_rendering import _crop_image_region
 from .view_rendering import _normalize_image_to_jpeg
+from .view_rendering import render_pdf_page
 
 logger = logging.getLogger(__name__)
 
@@ -77,8 +86,13 @@ async def locate(
     organization_id: str | None = None,
     *,
     document_id: str | None = None,
+    version: VersionSelector | None = None,
+    strict: bool = False,
 ) -> StoredFile | None:
+    """`strict` raises a refusal instead of answering None, so a reader never mistakes "refused" for "not stored"."""
     if not bff_http.internal_token():
+        if strict:
+            raise StoredFileUnavailable("no_store")
         return None
     organization_id = organization_id or office_shelf_organization_id(collection)
     try:
@@ -89,11 +103,14 @@ async def locate(
             _envelope_headers(),
             document_id=document_id,
             organization_id=organization_id,
+            version=version,
         )
     except StoredFileUnavailable as unavailable:
         if unavailable.reason == "ambiguous":
             raise AmbiguousDocumentName(file_name) from None
         logger.warning("look: no stored file for %s/%s (%s)", collection, file_name, unavailable.reason)
+        if strict or unavailable.reason in VERSION_REFUSALS:
+            raise
         return None
 
 
@@ -162,6 +179,8 @@ class View:
     region: Region | None = None
     version_id: str | None = None
     printed: CropText | None = None
+    what: str = ""
+    version: SourceVersion | None = None
 
     def with_text(self, text: str) -> View:
         return replace(self, text=text)
@@ -179,8 +198,8 @@ def _region_text(what: str, region: Region, width: int, height: int, widened: bo
     grown = " The box was smaller than about 8 mm and was widened about its centre." if widened else ""
     return (
         f"Region [x={x:.3f}, y={y:.3f}, w={w:.3f}, h={h:.3f}] (shares of the page, origin top left) of {what} "
-        f"({width}x{height}px). Only what lies inside this box is shown: answer about it, and say when "
-        f"something you need lies outside it.{grown}"
+        f"({width}x{height}px). Only what lies inside this box is shown; to see past it, look at a larger "
+        f"box.{grown}"
     )
 
 
@@ -232,7 +251,7 @@ async def _raster_view(
     if region is None:
         return View(describe.format(size=f"{width}x{height}px"), jpeg_bytes, width, height)
     note_region_viewed()
-    return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region)
+    return View(_region_text(what, region, width, height, widened), jpeg_bytes, width, height, region, what=what)
 
 
 def _page_text(file_name: str, page_number: int, origin: str, width: int, height: int) -> str:
@@ -278,15 +297,32 @@ async def _page_words(
         return None
 
 
+async def _located(
+    collection: str, file_name: str, document_id: str | None, version: VersionSelector | None, tool: str
+) -> StoredFile | str | None:
+    try:
+        return await locate(collection, file_name, document_id=document_id, version=version)
+    except StoredFileUnavailable as refused:
+        return f"[{tool}] {version_refusal_message(file_name, version, refused.reason)}"
+
+
 async def _uploaded_image(
-    file_name: str, collection: str, region: Region | None, limits: ViewLimits, tool: str, document_id: str | None
+    file_name: str,
+    collection: str,
+    region: Region | None,
+    limits: ViewLimits,
+    tool: str,
+    document_id: str | None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if not collection:
         return (
             f"[{tool}] '{file_name}' is an uploaded image, and it was found in none of this "
             "turn's collections. Name it exactly as the inventory or a hit lists it."
         )
-    stored = await locate(collection, file_name, document_id=document_id)
+    stored = await _located(collection, file_name, document_id, version, tool)
+    if isinstance(stored, str):
+        return stored
     if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
@@ -302,7 +338,9 @@ async def _uploaded_image(
         "describes — inspect it for plans, drawings, scale and relationships."
     )
     result = await _raster_view(image_bytes, region, limits, describe, f"the image '{file_name}'", tool)
-    return replace(result, version_id=stored.version_id) if isinstance(result, View) else result
+    if not isinstance(result, View):
+        return result
+    return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
 
 
 async def _page(
@@ -313,10 +351,11 @@ async def _page(
     file_name: str,
     origin: str,
     tool: str,
+    text_region: Region | None = None,
 ) -> View | str:
     pictured, read = await asyncio.gather(
         _page_picture(stored, page_number, limits, region),
-        _page_words(stored, page_number, limits, region),
+        _page_words(stored, page_number, limits, text_region or region),
         return_exceptions=True,
     )
     if isinstance(pictured, BaseException):
@@ -334,8 +373,9 @@ async def _page(
         return View(_page_text(file_name, page_number, origin, width, height), jpeg, width, height, printed=printed)
     note_region_viewed()
     widened = words is not None and words.widened
-    text = _region_text(f"page {page_number} of '{file_name}'{origin}", region, width, height, widened)
-    return View(text, jpeg, width, height, region, printed=printed)
+    what = f"page {page_number} of '{file_name}'{origin}"
+    text = _region_text(what, region, width, height, widened)
+    return View(text, jpeg, width, height, region, printed=printed, what=what)
 
 
 async def _stored_page(
@@ -346,6 +386,8 @@ async def _stored_page(
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if not collection:
         return (
@@ -353,34 +395,24 @@ async def _stored_page(
             "base-corpus document nor in one of this turn's collections. Name it exactly as "
             "the inventory or a hit lists it."
         )
-    stored = await locate(collection, file_name, document_id=document_id)
+    stored = await _located(collection, file_name, document_id, version, tool)
+    if isinstance(stored, str):
+        return stored
     if stored is None:
         return (
             f"[{tool}] Could not locate the stored file for '{file_name}' "
             "(not in the document index, or the document service is unreachable)."
         )
-    result = await _page(stored, page_number, region, limits, file_name, f" from collection '{collection}'", tool)
+    origin = f" from collection '{collection}'"
+    result = await _page(stored, page_number, region, limits, file_name, origin, tool, text_region)
     if isinstance(result, View):
         note_collections_read([collection])
-        return replace(result, version_id=stored.version_id)
+        return replace(result, version_id=stored.version_id, version=SourceVersion.of(stored.served))
     return result
 
 
-def _spent(tool: str) -> str:
-    budget = get_image_view_budget()
-    if budget is not None and budget.remaining > 0:
-        return (
-            f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages per turn. "
-            f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
-        )
-    return (
-        f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn. "
-        "Answer from the text and the images already seen."
-    )
-
-
 async def _gate(
-    collection: str, file_name: str, region: object, tool: str, *, overview: bool
+    collection: str, file_name: str, region: object, tool: str, *, kind: ViewKind, counted: bool = True
 ) -> tuple[Region | None, str | None]:
     if not _is_enabled():
         return None, f"[{tool}] Image viewing is disabled ({_VIEW_IMAGES_ENABLED_ENV} is off)."
@@ -390,8 +422,8 @@ async def _gate(
         return None, f"[{tool}] Invalid region {region!r}: {exc}."
     if collection and not _may_read(collection):
         return None, _out_of_scope(file_name)
-    if not try_consume_image_view("overview" if overview else "region"):
-        return None, _spent(tool)
+    if counted and not try_consume_image_view(kind):
+        return None, spent_text(tool, kind)
     try:
         from knowledge_layer.vision_credentials import vlm_configured
 
@@ -414,19 +446,109 @@ async def render_view(
     limits: ViewLimits | None = None,
     tool: str = "look",
     document_id: str | None = None,
+    text_region: Region | None = None,
+    counted: bool = True,
+    version: VersionSelector | None = None,
 ) -> View | str:
     limits = limits or ViewLimits()
     collection = (collection or "").strip()
-    parsed, refusal = await _gate(collection, file_name, region, tool, overview=region is None)
+    kind = view_kind(region)
+    parsed, refusal = await _gate(collection, file_name, region, tool, kind=kind, counted=counted)
     if refusal is not None:
         return refusal
     if page_number < 1:
         return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
     try:
-        viewed = await _view(file_name, page_number, collection, parsed, limits, tool, document_id)
+        viewed = await _view(
+            file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+        )
     except AmbiguousDocumentName:
         return f"[{tool}] {ambiguous_name_message(file_name)}"
     return _with_remaining(viewed)
+
+
+async def render_loaded_view(
+    what: str,
+    page_number: int = 1,
+    region: object = None,
+    *,
+    load: Callable[[], Awaitable[bytes | str]],
+    picture: bool,
+    limits: ViewLimits | None = None,
+    tool: str = "look",
+    contact_sheet: bool = False,
+) -> View | str:
+    limits = limits or ViewLimits()
+    if page_number < 1:
+        return f"[{tool}] Invalid page number {page_number}: pages are 1-based."
+    if picture and page_number != 1:
+        return f"[{tool}] {_capital(what)} is one image; it has no page {page_number}."
+    if picture and contact_sheet:
+        return f"[{tool}] {_capital(what)} is one image, not pages to tile: look at it without `contact_sheet`."
+    if contact_sheet and region is not None:
+        return f"[{tool}] A contact sheet shows whole pages: drop `region`, or look at one page with it."
+    kind = view_kind(region, contact_sheet=contact_sheet)
+    parsed, refusal = await _gate("", what, region, tool, kind=kind)
+    if refusal is not None:
+        return refusal
+    loaded = await load()
+    if isinstance(loaded, str):
+        return loaded
+    if contact_sheet:
+        viewed = await _sheet_view(loaded, page_number, limits, what, tool)
+    elif picture:
+        describe = _capital(what).replace("{", "{{").replace("}", "}}") + " ({size})."
+        viewed = await _raster_view(loaded, parsed, limits, describe, what, tool)
+    else:
+        viewed = await _pdf_view(loaded, page_number, parsed, limits, what, tool)
+    return _with_remaining(viewed)
+
+
+def _capital(what: str) -> str:
+    return what[:1].upper() + what[1:]
+
+
+async def _pdf_view(
+    pdf: bytes, page_number: int, region: Region | None, limits: ViewLimits, what: str, tool: str
+) -> View | str:
+    try:
+        drawn = await _off_loop(limits.timeout, render_pdf_page, pdf, page_number, region, limits.max_dim)
+    except Exception as e:  # noqa: BLE001 - fail-open contract
+        logger.warning("look: page %d of %s could not be drawn: %s", page_number, what, e)
+        return f"[{tool}] Could not draw page {page_number} of {what}: {type(e).__name__}."
+    if isinstance(drawn, int):
+        return f"[{tool}] {_capital(what)} has no page {page_number}; it has {drawn}."
+    jpeg, width, height, pages = drawn
+    if region is None:
+        return View(f"Page {page_number} of {pages} of {what} ({width}x{height}px).", jpeg, width, height)
+    note_region_viewed()
+    shown = f"page {page_number} of {pages} of {what}"
+    return View(_region_text(shown, region, width, height, False), jpeg, width, height, region, what=shown)
+
+
+async def _sheet_view(pdf: bytes, first: int, limits: ViewLimits, what: str, tool: str) -> View | str:
+    try:
+        drawn = await _off_loop(limits.timeout, render_pdf_contact_sheet, pdf, first, limits.max_dim)
+    except Exception as e:  # noqa: BLE001 - fail-open contract
+        logger.warning("look: no contact sheet of %s from page %d: %s", what, first, e)
+        return f"[{tool}] Could not draw a contact sheet of {what}: {type(e).__name__}."
+    if isinstance(drawn, int):
+        return f"[{tool}] {_capital(what)} has no page {first}; it has {drawn}."
+    return View(_sheet_text(drawn, what), drawn.jpeg, drawn.width, drawn.height)
+
+
+def _sheet_text(sheet: ContactSheet, what: str) -> str:
+    rest = (
+        f" Pages {sheet.last + 1} to {sheet.pages} are not on it: take the next sheet with `page={sheet.last + 1}`."
+        if sheet.last < sheet.pages
+        else ""
+    )
+    return (
+        f"Contact sheet of pages {sheet.first} to {sheet.last} of {sheet.pages} of {what} "
+        f"({sheet.width}x{sheet.height}px): {sheet.columns} to a row, each about {sheet.tile_width}px wide, "
+        f"its number above it, on grey so every page's edge shows. Small print may not be legible at this size: "
+        f"look at one page, or a `region` of it, where something seems off.{rest}"
+    )
 
 
 async def view_image(
@@ -459,10 +581,14 @@ async def _view(
     limits: ViewLimits,
     tool: str,
     document_id: str | None,
+    text_region: Region | None = None,
+    version: VersionSelector | None = None,
 ) -> View | str:
     if _is_standalone_image(file_name):
-        return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id)
-    corpus_file = None if document_id else await asyncio.to_thread(_corpus_file, file_name)
+        return await _uploaded_image(file_name, collection, parsed, limits, tool, document_id, version)
+    corpus_file = None if document_id or version else await asyncio.to_thread(_corpus_file, file_name)
     if corpus_file is not None:
-        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool)
-    return await _stored_page(file_name, page_number, collection, parsed, limits, tool, document_id)
+        return await _page(corpus_file, page_number, parsed, limits, file_name, "", tool, text_region)
+    return await _stored_page(
+        file_name, page_number, collection, parsed, limits, tool, document_id, text_region, version
+    )

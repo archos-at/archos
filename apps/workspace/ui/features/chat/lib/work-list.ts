@@ -2,6 +2,7 @@ import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/messa
 import { lookStepPlace, type LookStepGroup, type LookStepPlace } from './look-steps'
 import type { RetrievalRound } from './retrieval-rounds'
 import type { WorkFold } from './work-sentence'
+import { operationWording } from './workspace-operations'
 
 export const MAX_ROWS = 5
 export const KEPT_ROWS = 3
@@ -55,6 +56,9 @@ const severity = (row: WorkRow): number => {
   return row.action.status === 'empty' || row.action.incomplete || isInterrupted(row) ? 1 : 3
 }
 
+const cameBackEmpty = (row: WorkRow): boolean =>
+  row.action.status === 'error' || row.action.status === 'empty' || isInterrupted(row)
+
 const sum = (values: Array<number | undefined>): number | undefined =>
   values.some((value) => value !== undefined)
     ? values.reduce<number>((a, b) => a + (b ?? 0), 0)
@@ -71,7 +75,7 @@ const foldKey = (row: WorkRow): string | null =>
   Boolean(row.action.measure) ||
   opensFolder(row.action)
     ? null
-    : `${row.action.verb}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}`
+    : `${row.action.verb}:${row.action.mode ?? ''}:${row.action.mount && row.action.query ? 'pattern' : ''}:${operationWording(row.action)?.phrase ?? ''}`
 
 export function foldRows(rows: readonly WorkRow[]): WorkRow[] {
   const groups = new Map<string, WorkRow[]>()
@@ -205,7 +209,7 @@ export function lookGroupRow(group: LookStepGroup): WorkRow {
       status: 'ok',
       target: document.name,
       ...(document.id ? { documentId: document.id } : {}),
-      ...(document.shelf === 'base' ? { shelf: 'base' } : {}),
+      ...(document.shelf === 'stored' ? {} : { shelf: document.shelf }),
       ...(group.looks.length === 1
         ? { pages: String(first.place.page) }
         : { counts: { hits: group.looks.length } }),
@@ -217,6 +221,23 @@ export function lookGroupRow(group: LookStepGroup): WorkRow {
 }
 
 export const allRows = (round: WorkRound): WorkRow[] => [...round.rows, ...round.more]
+
+export interface RoundGist {
+  calls: number
+  misses: number
+  verbs: WorkRow['action']['verb'][]
+}
+
+export function roundGist(round: WorkRound): RoundGist {
+  const rows = allRows(round)
+  const verbs: RoundGist['verbs'] = []
+  for (const row of rows) if (!verbs.includes(row.action.verb)) verbs.push(row.action.verb)
+  return {
+    calls: rows.reduce((total, row) => total + (row.fold?.count ?? 1), 0),
+    misses: rows.filter(cameBackEmpty).length,
+    verbs,
+  }
+}
 
 export const placedLookIds = (rounds: readonly WorkRound[]): Set<string> =>
   new Set(
@@ -297,4 +318,22 @@ export function workKind(round: WorkRound): WorkKind {
     first === 'measure'
     ? first
     : 'read'
+}
+
+export function operationStep(round: WorkRound): string | null {
+  const steps = new Set(allRows(round).map((row) => operationWording(row.action)?.step ?? null))
+  const [step] = steps
+  return steps.size === 1 && step ? step : null
+}
+
+const callSubject = (action: StoredAction): string =>
+  `${action.verb}:${action.documentId ?? action.target ?? action.shelf ?? action.mount ?? action.query ?? ''}`
+
+/** Failed calls the turn made good: a call of the same kind on the same thing came back. */
+export function recoveredFailures(steps: readonly StoredThinkingStep[]): ReadonlySet<string> {
+  const calls = steps.filter((step) => step.scope !== 'deep' && step.action)
+  const done = new Set(calls.filter((step) => step.action?.status === 'ok').map((step) => callSubject(step.action!)))
+  return new Set(
+    calls.filter((step) => step.action?.status === 'error' && done.has(callSubject(step.action))).map((step) => step.id)
+  )
 }

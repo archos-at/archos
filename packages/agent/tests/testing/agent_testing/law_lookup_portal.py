@@ -17,6 +17,7 @@ from agent_testing.law_lookup_parity import _capturing_hits
 from agent_testing.law_lookup_parity import _probe_config
 from agent_testing.law_lookup_parity import _reset_shared_cache
 from agent_testing.law_lookup_parity import _turn_carrying
+from agent_testing.passages import passages
 
 API = "api.statutes.xa.example"
 DOCS = "law.statutes.xa.example"
@@ -334,6 +335,4 @@ async def session(
 
 
 def body_of(output: str, index: int = 1) -> str:
-    from agent.citations.grounding_text import _extract_kl_chunk_bodies
-
-    return _extract_kl_chunk_bodies(output)[index - 1]
+    return passages(output)[index - 1].body or ""

@@ -1,10 +1,16 @@
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.change_marks import stored_marks
+from agent.common.change_marks import trimmed
+from agent.common.clause_labels import shown_clause
+from agent.common.door_calls import PASSAGE_READ
+from agent.common.door_calls import door_call
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import one_line
 from knowledge_layer.chunk_positions import body
 from knowledge_layer.chunk_positions import repeated_head
 from knowledge_layer.chunk_positions import split_prefix
@@ -21,9 +27,15 @@ _MAX_PASSAGE_CHUNKS = 12
 
 _MAX_READ_CHARS = 24_000
 
+_PASSAGE_FRAME_CHARS = 220
+
+_SHARED_HEADER_CHARS = 800
+
 _MAX_RANGE_PAGES = 30
 
 _PAGE_SPAN_WINDOW = 8
+
+_PAGE_SPAN_REACH = 120
 
 
 def _range_filters(
@@ -91,11 +103,19 @@ def _without_overlap(chunks: Sequence[Any]) -> list[Any]:
             start = split_prefix(chunk)[0]
             cut = repeated_head(body(previous), chunk.content[start:])
             if cut:
-                content = chunk.content[:start] + chunk.content[start + cut :].lstrip()
-                trimmed = chunk.model_copy(update={"content": content})
+                trimmed = _trimmed(chunk, start, cut)
         result.append(trimmed)
         previous = chunk
     return result
+
+
+def _trimmed(chunk: Any, start: int, cut: int) -> Any:
+    rest = chunk.content[start + cut :]
+    removed = cut + len(rest) - len(rest.lstrip())
+    update: dict[str, Any] = {"content": chunk.content[:start] + rest.lstrip()}
+    if (marks := stored_marks(chunk.metadata)) is not None:
+        update["metadata"] = {**chunk.metadata, "change_marks": trimmed(marks, start, removed)}
+    return chunk.model_copy(update=update)
 
 
 def _is_text(chunk: Any) -> bool:
@@ -121,12 +141,13 @@ def _is_range_text(value: Any) -> bool:
 
 def _within_budget(chunks: Sequence[Any], cap: int) -> tuple[list[Any], bool]:
     kept: list[Any] = []
-    size = 0
+    size = _SHARED_HEADER_CHARS
     for chunk in chunks:
-        if kept and size + len(chunk.content) > cap:
+        printed = len(chunk.content) + _PASSAGE_FRAME_CHARS
+        if kept and size + printed > cap:
             return kept, True
         kept.append(chunk)
-        size += len(chunk.content)
+        size += printed
     return kept, False
 
 
@@ -145,9 +166,8 @@ def _range_trailer(document: str, kept: Sequence[Any], first: int, last: int | N
     if cursor is not None:
         asked = "" if last is None else f" of the requested {_page_range_text(first, last)}"
         return (
-            f"Read pages {_page_range_text(first, max(first, upto))}{asked}; the rest follows. Continue: "
-            f"read_passage(document={json.dumps(document, ensure_ascii=False)}, cursor={json.dumps(cursor)}), "
-            "or ask for several ranges in one round."
+            f"Read pages {_page_range_text(first, max(first, upto))}{asked}; the rest follows.\n"
+            f"More: {door_call(PASSAGE_READ, document=document, cursor=cursor)}"
         )
     wanted = range(first, (last if last is not None else upto) + 1)
     covered = {page for start, end in spans for page in range(start, end + 1)}
@@ -162,22 +182,23 @@ def _passage_filters(target: PassageTarget, clause: str | None, page: int | None
     clauses: list[dict[str, Any]] = [target.selector]
     if clause:
         spellings = _clause_spellings(clause)
-        clauses.append({"clause_id": {"$eq": clause} if len(spellings) == 1 else {"$in": spellings}})
+        named = {"$eq": clause} if len(spellings) == 1 else {"$in": spellings}
+        clauses.append({"$or": [{"clause_id": named}, {"clause_ids": named}]})
     if page is not None:
-        clauses.append({"page_label": {"$in": _page_window(page)}})
+        clauses.extend(_page_clauses(page))
     if len(clauses) == 1:
         return clauses[0]
     return {"$and": clauses}
 
 
 def _locus_label(document: str, clause: str | None, page: int | None, pages: tuple[int, int] | None = None) -> str:
-    parts = [document]
+    parts = [named(document)]
     if clause:
-        parts.append(f"Pkt. {clause}")
+        parts.append(f"clause {one_line(shown_clause(clause))}")
     if page is not None:
-        parts.append(f"S. {page}")
+        parts.append(f"p.{page}")
     if pages is not None:
-        parts.append(f"S. {_page_range_text(*pages)}")
+        parts.append(f"{'p.' if pages[0] == pages[1] else 'pp.'}{_page_range_text(*pages)}")
     return ", ".join(parts)
 
 
@@ -194,5 +215,8 @@ def _clause_spellings(clause: str) -> list[str]:
     return sorted({clause, normalise_locator(clause)})
 
 
-def _page_window(page: int) -> list[str]:
-    return [str(number) for number in range(max(1, page - _PAGE_SPAN_WINDOW), page + 1)]
+def _page_clauses(page: int) -> list[dict[str, Any]]:
+    """A chunk reads on `page` when its span label..page_end holds it, however long the span is."""
+    started = {"page_label": {"$in": [str(number) for number in range(1, page + 1)]}}
+    ends_after = {"page_end": {"$in": [str(number) for number in range(page, page + _PAGE_SPAN_REACH + 1)]}}
+    return [started, {"$or": [{"page_label": {"$eq": str(page)}}, ends_after]}]

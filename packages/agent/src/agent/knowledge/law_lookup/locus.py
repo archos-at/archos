@@ -88,7 +88,7 @@ def compile_grammar(locus: Locus) -> Grammar:
         promulgation=_promulgation(locus),
         section_line=re.compile(
             r"^\s*(?:" + "|".join(rf"(?P<u{i}>{unit_pattern(u)})\s*" for i, u in enumerate(units)) + ")"
-            rf"(?P<number>{_NUMBER})\s*(?:\.|$)",
+            rf"(?P<number>{_NUMBER})\s*(?:\*+\))?\s*(?:\.|$)",
             re.IGNORECASE,
         ),
         subsection_inline=re.compile(

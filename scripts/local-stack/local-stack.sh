@@ -9,8 +9,10 @@
 #   local-stack.sh zdr on|off       switch the office's zero data retention (through the API)
 #   local-stack.sh model <id>       pick one model for every agent group of the office (through the API)
 #   local-stack.sh psql [args]      psql on the app database, as the superuser
+#   local-stack.sh ui-env <cmd>     run a command in the UI's directory with the UI's settings
 #   local-stack.sh copy-ui <dir>    a copy of the UI to run a second stack from (see LOCAL_STACK_UI_DIR)
 #   local-stack.sh smoke            the browser check: anna adds a memory note, bert sees none
+#   local-stack.sh smoke-ask        the chat path: anna asks in a project as the office MCP does, and it must answer
 #   local-stack.sh explore <path>   Bombadil explores from <path> as anna and checks bombadil/spec.ts (explore.sh)
 #   local-stack.sh previews         only `next dev`, for the /dev/* previews and screenshots (no database, no backend)
 #
@@ -179,18 +181,52 @@ workos_up() {
   start workos "$STACK_SCRIPTS" "${WORKOS_ENV[@]}" node fake-workos.mjs serve
 }
 
+llm_up() {
+  case "$LOCAL_STACK_LLM" in
+    provider) return 0 ;;
+    fake) ;;
+    *) die "LOCAL_STACK_LLM is '$LOCAL_STACK_LLM'; it takes provider or fake" ;;
+  esac
+  claim_port llm "$LOCAL_STACK_LLM_PORT"
+  start llm "$STACK_SCRIPTS" env LOCAL_STACK_LLM_PORT="$LOCAL_STACK_LLM_PORT" node fake-llm.mjs
+  wait_http llm "http://127.0.0.1:$LOCAL_STACK_LLM_PORT/health" 30
+}
+
+# The provider the backend's model clients call: OpenRouter, or fake-llm.mjs.
+backend_llm_env() {
+  if [ "$LOCAL_STACK_LLM" = fake ]; then
+    echo "OPENROUTER_BASE_URL=http://127.0.0.1:$LOCAL_STACK_LLM_PORT/api/v1" "OPENROUTER_API_KEY=local-stack-fake-llm"
+  else
+    echo "OPENROUTER_API_KEY=$LOCAL_STACK_BACKEND_LLM_KEY"
+  fi
+}
+
+# REQUIRE_AUTH and, when on, the validator's keys: fake-workos.mjs signs the sessions.
+backend_auth_env() {
+  case "$LOCAL_STACK_BACKEND_AUTH" in
+    false) echo "REQUIRE_AUTH=false" ;;
+    true) echo "REQUIRE_AUTH=true" "WORKOS_CLIENT_ID=$LOCAL_STACK_CLIENT_ID" \
+      "WORKOS_JWKS_URL=$WORKOS_URL/sso/jwks/$LOCAL_STACK_CLIENT_ID" ;;
+    *) die "LOCAL_STACK_BACKEND_AUTH is '$LOCAL_STACK_BACKEND_AUTH'; it takes true or false" ;;
+  esac
+}
+
 backend_up() {
-  local role=$1 port=$2
+  local role=$1 port=$2 llm_env auth_env more_env
+  read -r -a more_env <<<"$LOCAL_STACK_BACKEND_ENV"
+  read -r -a llm_env <<<"$(backend_llm_env)"
+  read -r -a auth_env <<<"$(backend_auth_env)"
   claim_port "$role" "$port"
   mkdir -p "$LOCAL_STACK_DIR/backend"
   local data="$LOCAL_STACK_DIR/backend"
   # The SQLite stores default to the working directory, the repository root.
   start "$role" "$REPO_ROOT" env PROCESS_ROLE="$role" APP_ENV=development LOG_LEVEL=INFO PYTHONWARNINGS=ignore \
-    DEV_ENV=cli PYTHONPATH="$REPO_ROOT/packages/agent/src" REQUIRE_AUTH=false \
+    DEV_ENV=cli PYTHONPATH="$REPO_ROOT/packages/agent/src" "${auth_env[@]}" \
     FRONTEND_INTERNAL_URL="http://127.0.0.1:$LOCAL_STACK_UI_PORT" INTERNAL_API_TOKEN="$LOCAL_STACK_INTERNAL_TOKEN" \
-    REDIS_URL="$REDIS_URL_LOCAL" OPENROUTER_API_KEY="$LOCAL_STACK_BACKEND_LLM_KEY" \
+    REDIS_URL="$REDIS_URL_LOCAL" "${llm_env[@]}" \
+    JOB_PAYLOAD_KEK="$LOCAL_STACK_JOB_PAYLOAD_KEK" \
     CHECKPOINT_DB="$data/checkpoints.db" NAT_JOB_STORE_DB_URL="sqlite+aiosqlite:///$data/jobs.db" \
-    SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" \
+    SUMMARY_DB="sqlite+aiosqlite:///$data/summaries.db" "${more_env[@]}" \
     "$REPO_ROOT/.venv/bin/nat" serve --config_file "$LOCAL_STACK_BACKEND_CONFIG" --host 127.0.0.1 --port "$port"
 }
 
@@ -215,6 +251,8 @@ UI_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1 REQUIRE_AUTH=true
   WORKOS_API_HOSTNAME=127.0.0.1 WORKOS_API_HTTPS=false WORKOS_API_PORT="$LOCAL_STACK_WORKOS_PORT"
   LOCAL_STACK_WORKOS_ORIGIN="$WORKOS_URL" NODE_OPTIONS="${NODE_OPTIONS:-} --require $STACK_SCRIPTS/workos-redirect.cjs"
   OPENROUTER_API_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}")
+read -r -a _more_ui_env <<<"$LOCAL_STACK_UI_ENV"
+UI_ENV+=("${_more_ui_env[@]}")
 
 ui_up() {
   claim_port next "$LOCAL_STACK_NEXT_PORT"
@@ -277,12 +315,7 @@ ui_preflight() {
   fi
 }
 
-# Placeholder AuthKit settings: the middleware throws on every request without
-# them, previews included. Nothing calls WorkOS to draw a preview.
-PREVIEW_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1
-  WORKOS_CLIENT_ID=client_previews WORKOS_API_KEY=sk_test_previews
-  WORKOS_COOKIE_PASSWORD="$LOCAL_STACK_COOKIE_PASSWORD"
-  NEXT_PUBLIC_WORKOS_REDIRECT_URI="http://localhost:$LOCAL_STACK_PREVIEW_PORT/api/auth/callback")
+PREVIEW_ENV=(env APP_ENV=development NEXT_TELEMETRY_DISABLED=1)
 
 cmd_previews() {
   ui_preflight
@@ -320,6 +353,7 @@ cmd_up() {
   pg_running || ! port_taken "$LOCAL_STACK_PG_PORT" || die "port $LOCAL_STACK_PG_PORT (postgres) is taken by another process"
   claim_port redis "$LOCAL_STACK_REDIS_PORT"
   claim_port workos "$LOCAL_STACK_WORKOS_PORT"
+  [ "$LOCAL_STACK_LLM" != fake ] || claim_port llm "$LOCAL_STACK_LLM_PORT"
   claim_port api "$LOCAL_STACK_API_PORT"
   claim_port chat "$LOCAL_STACK_CHAT_PORT"
   claim_port next "$LOCAL_STACK_NEXT_PORT"
@@ -331,21 +365,28 @@ cmd_up() {
   redis_up
   workos_up
   wait_http workos "$WORKOS_URL/sso/jwks/$LOCAL_STACK_CLIENT_ID" 30
-  backend_up api "$LOCAL_STACK_API_PORT"
-  backend_up chat "$LOCAL_STACK_CHAT_PORT"
+  llm_up
   # The UI writes the platform model defaults on its first boot, and only when
-  # it can read the backend's config then: the backend comes first.
+  # it can read the backend's config then: the backend comes first. Started
+  # together on a fresh directory, both roles create the checkpoint tables in the
+  # one SQLite file and one dies with `database is locked` (2026-12-14).
+  backend_up api "$LOCAL_STACK_API_PORT"
   wait_http api "http://127.0.0.1:$LOCAL_STACK_API_PORT/health" 240
+  backend_up chat "$LOCAL_STACK_CHAT_PORT"
   wait_http chat "http://127.0.0.1:$LOCAL_STACK_CHAT_PORT/health" 240
   ui_up
   wait_http gateway "http://127.0.0.1:$LOCAL_STACK_UI_PORT/api/health" 300
   say "up in $((SECONDS - started)) s. Open $UI_URL with a session cookie: $0 session anna"
-  [ -n "${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}" ] || say "no OPENROUTER_API_KEY: pages work, chat turns will not"
+  if [ "$LOCAL_STACK_LLM" = fake ]; then
+    say "the backend calls fake-llm.mjs: every chat turn answers one fixed text"
+  elif [ -z "${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-}}" ]; then
+    say "no OPENROUTER_API_KEY: pages work, chat turns will not (LOCAL_STACK_LLM=fake answers them offline)"
+  fi
 }
 
 cmd_down() {
   local name
-  for name in previews gateway next chat api workos redis; do stop "$name"; done
+  for name in previews gateway next chat api llm workos redis; do stop "$name"; done
   rm -f "$RUN_DIR/ui-mode"
   if [ -x "$PGBIN/pg_ctl" ] && pg_running; then
     as_pg "'$PGBIN/pg_ctl' -D '$PG_DATA' -m fast -w stop" >/dev/null
@@ -358,10 +399,10 @@ cmd_status() {
   printf '%-9s %-6s %-8s %s\n' component port state pid
   if pg_running; then state=up; else state=down; fi
   printf '%-9s %-6s %-8s %s\n' postgres "$LOCAL_STACK_PG_PORT" "$state" "$(head -1 "$PG_DATA/postmaster.pid" 2>/dev/null || true)"
-  for name in redis workos api chat next gateway previews; do
+  for name in redis workos llm api chat next gateway previews; do
     case $name in
       previews) port=$LOCAL_STACK_PREVIEW_PORT ;;
-      redis) port=$LOCAL_STACK_REDIS_PORT ;; workos) port=$LOCAL_STACK_WORKOS_PORT ;;
+      redis) port=$LOCAL_STACK_REDIS_PORT ;; workos) port=$LOCAL_STACK_WORKOS_PORT ;; llm) port=$LOCAL_STACK_LLM_PORT ;;
       api) port=$LOCAL_STACK_API_PORT ;; chat) port=$LOCAL_STACK_CHAT_PORT ;;
       next) port=$LOCAL_STACK_NEXT_PORT ;; gateway) port=$LOCAL_STACK_UI_PORT ;;
     esac
@@ -418,6 +459,11 @@ cmd_smoke() {
     LOCAL_STACK_COOKIE_BERT="$(cmd_session bert)" node "$STACK_SCRIPTS/smoke-memory.cjs"
 }
 
+cmd_smoke_ask() {
+  env LOCAL_STACK_UI_ORIGIN="$UI_URL" LOCAL_STACK_COOKIE_ANNA="$(cmd_session anna)" \
+    node "$STACK_SCRIPTS/smoke-ask.mjs" "$@"
+}
+
 cmd_explore() {
   [ "$(cat "$RUN_DIR/ui-mode" 2>/dev/null)" = production ] ||
     die "explore needs the production UI: under next dev a page reloads in a loop once Bombadil loads it before it compiled. Fix: task local:down, then LOCAL_STACK_UI_MODE=production task local:up"
@@ -435,9 +481,11 @@ case "$command" in
   zdr) cmd_zdr "$@" ;;
   model) cmd_model "$@" ;;
   psql) exec "$PGBIN/psql" -h "$PG_DIR" -p "$LOCAL_STACK_PG_PORT" -U postgres -d app "$@" ;;
+  ui-env) cd "$LOCAL_STACK_UI_DIR" && exec "${UI_ENV[@]}" "$@" ;;
   copy-ui) cmd_copy_ui "$@" ;;
   smoke) cmd_smoke ;;
+  smoke-ask) cmd_smoke_ask "$@" ;;
   explore) cmd_explore "$@" ;;
   previews) cmd_previews ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

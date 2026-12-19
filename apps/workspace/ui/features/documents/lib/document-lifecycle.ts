@@ -3,18 +3,21 @@ import {
   transitionsForOp,
   type DocumentLifecyclePermission,
   type DocumentVersionOp,
-  type DocumentVersionState,
+  type DocumentVersionStanding,
   type DocumentVersionTransition,
   type DocumentVersionView,
 } from '@/lib/documents/lifecycle-types'
+import { standingPosition } from '@/lib/documents/version-standing'
 import type { DocumentAuthor } from '@/lib/db/schema/documents'
 
 export const DOCUMENT_REVIEW_OPS = [
   'submit',
+  'withdraw',
   'approve',
   'request_changes',
   'reject',
-  'publish',
+  'discard',
+  'file',
 ] as const satisfies readonly DocumentVersionOp[]
 
 export type DocumentReviewOp = (typeof DOCUMENT_REVIEW_OPS)[number]
@@ -43,9 +46,11 @@ export function availableReviewOps(
   viewer: DocumentLifecycleViewer,
 ): DocumentReviewOp[] {
   const rows: readonly DocumentVersionTransition[] = DOCUMENT_VERSION_TRANSITIONS
+  const position = standingPosition(version.state)
   const ops = rows.filter((row) => {
     if (!(DOCUMENT_REVIEW_OPS as readonly string[]).includes(row.op)) return false
-    if (row.from !== version.state) return false
+    if (row.from !== position.from) return false
+    if (row.round !== 'any' && row.round !== position.round) return false
     if (!holdsAny(viewer, row.permission)) return false
     if (row.alsoRequires && !viewer.permissions.includes(row.alsoRequires)) return false
     if (row.requires.notSubmitter && version.submittedBy && version.submittedBy === viewer.userId) {
@@ -103,10 +108,10 @@ export function availableLifecycleGestures(
   )
 }
 
-export type DocumentBadgeState = DocumentVersionState | 'archived'
+export type DocumentBadgeState = DocumentVersionStanding | 'archived'
 
 export interface DocumentVersionBadgeSubject {
-  versionState?: DocumentVersionState | null
+  versionState?: DocumentVersionStanding | null
   versionCount?: number | null
   lifecycle?: 'active' | 'archived'
   authoredBy?: DocumentAuthor | null
@@ -126,7 +131,7 @@ export function documentBadgeState(
   return subject.versionState ?? null
 }
 
-export const LIFECYCLE_STAGES = ['draft', 'in_review', 'approved', 'published'] as const
+export const LIFECYCLE_STAGES = ['draft', 'in_review', 'published'] as const
 
 export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number]
 
@@ -140,16 +145,16 @@ export interface LifecycleProgress {
 }
 
 const STAGE_PROGRESS: Record<
-  DocumentVersionState,
+  DocumentVersionStanding,
   { reached: number; halted: boolean; tone: LifecycleTone }
 > = {
   draft: { reached: 1, halted: false, tone: 'moving' },
   in_review: { reached: 2, halted: false, tone: 'moving' },
   changes_requested: { reached: 1, halted: true, tone: 'stopped' },
-  approved: { reached: 3, halted: false, tone: 'settled' },
-  published: { reached: 4, halted: false, tone: 'settled' },
+  published: { reached: 3, halted: false, tone: 'settled' },
   rejected: { reached: 2, halted: true, tone: 'stopped' },
-  superseded: { reached: 4, halted: false, tone: 'settled' },
+  discarded: { reached: 1, halted: true, tone: 'stopped' },
+  superseded: { reached: 3, halted: false, tone: 'settled' },
 }
 
 export function lifecycleProgress(
@@ -177,8 +182,8 @@ export function lifecycleMeaning(
       return `inReview${suffix}`
     case 'changes_requested':
       return `changesRequested${suffix}`
-    case 'approved':
-      return `approved${suffix}`
+    case 'discarded':
+      return `discarded${suffix}`
     case 'rejected':
       return `rejected${suffix}`
     case 'published':

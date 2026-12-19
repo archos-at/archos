@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
 import { documents } from '@/lib/db/schema/documents'
-import { FILING_CHOICE_METADATA_KEY } from '../filing-choice-key'
+import { FILING_CHOICE_METADATA_KEY, REVISION_CHOSEN_AT_KEY, REVISION_LINK_FAILED_KEY } from '../filing-choice-key'
 import { personFactKey, personFactKeys } from '../person-facts'
 
 const metadata = sql`coalesce(${documents.metadata}, '{}'::jsonb)`
@@ -47,6 +47,17 @@ export async function releaseSupersededBy(organizationId: string, newerId: strin
   return released.map(({ id }) => id)
 }
 
+const choicePath = (key: string): string => `{${FILING_CHOICE_METADATA_KEY},${key}}`
+
 export async function forgetChosenRevision(organizationId: string, documentId: string): Promise<void> {
-  await setMetadata(organizationId, documentId, sql`${metadata} #- ${`{${FILING_CHOICE_METADATA_KEY},revisionOfId}`}::text[]`)
+  await setMetadata(
+    organizationId,
+    documentId,
+    sql`${metadata} #- ${choicePath('revisionOfId')}::text[] #- ${choicePath(REVISION_CHOSEN_AT_KEY)}::text[] #- ${choicePath(REVISION_LINK_FAILED_KEY)}::text[]`,
+  )
+}
+
+export async function markChosenRevisionUnlinked(organizationId: string, documentId: string): Promise<void> {
+  const at = JSON.stringify(new Date().toISOString())
+  await setMetadata(organizationId, documentId, sql`jsonb_set(${metadata}, ${choicePath(REVISION_LINK_FAILED_KEY)}::text[], ${at}::jsonb, true)`)
 }

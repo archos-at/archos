@@ -49,18 +49,16 @@ doc_class stamped at ingest would place it in the norm hierarchy under the
 
 ## What retrieval says
 
-`packages/knowledge-layer/src/knowledge_layer/register.py` adds one line to a marked hit's
-grounding block, and nothing to an unmarked one:
+`packages/knowledge-layer/src/knowledge_layer/register.py` states it on a marked hit's
+record, and the grounding block prints one line under that document:
 
 ```
-Herkunft: Piloti-Dokument · freigegeben von Maria Huber am 01.09.2026
+Written by the agent: "Piloti-Dokument · freigegeben von Maria Huber am 01.09.2026", what the office decided, never a source for a normative value
 ```
 
-One line, not a sentence: the block is text a model copies. The leading
-`Piloti-Dokument` token is the contract — `citations/grounding_text.py` reads exactly
-that token back into `SourceEntry.authored_by`, the way a shelf qualifier is
-read out of a citation key — and the machine-readable fields travel structured,
-as `provenance` on the Trace-Lanes source entry. The `knowledge_search` tool
+One line, not a sentence: the block is text a model copies. The machine-readable fields travel structured, as
+`provenance` on the record and on the Trace-Lanes source entry; `citations/grounding_text.py`
+still reads the `Piloti-Dokument` token out of texts stored before 2026-12-17. The `knowledge_search` tool
 description carries the rule the model needs: cite such a hit for what the
 office decided, never for what the OIB requires.
 

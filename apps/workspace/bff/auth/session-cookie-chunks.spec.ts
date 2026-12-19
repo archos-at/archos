@@ -31,7 +31,7 @@ const jose = await import(authkitJose)
 void mock.module(authkitJose, () => ({
   ...jose,
   createRemoteJWKSet: () => () => Promise.resolve(undefined),
-  jwtVerify: async () => ({ payload: {}, protectedHeader: { alg: 'RS256' } }),
+  jwtVerify: async () => ({ payload: { sid: 'session_1', auth_time: 1_765_000_000 }, protectedHeader: { alg: 'RS256' } }),
 }))
 
 const PASSWORD = 'a-test-cookie-password-of-32-chars-or-more'

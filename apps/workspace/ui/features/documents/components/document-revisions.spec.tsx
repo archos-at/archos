@@ -33,7 +33,7 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
   })
 
-  it('gives a Fassung that went through review its state and the four stages, named, the current one in ink', async () => {
+  it('gives a Fassung that went through review its state and the three stages, named, the current one in ink', async () => {
     renderSection({
       viewer: reviewer,
       client: clientOf([reviewed(1, 'published', { approvedBy: 'user_markus', publishedBy: 'user_markus' })]),
@@ -44,11 +44,10 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     expect([...track.querySelectorAll('[data-stage-label]')].map((label) => label.textContent)).toEqual([
       'Entwurf',
       'In Prüfung',
-      'Freigegeben',
       'Veröffentlicht',
     ])
     expect(track.querySelector('[data-current]')).toHaveTextContent('Veröffentlicht')
-    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 4 von 4: Veröffentlicht')
+    expect(screen.getByTestId('document-lifecycle-position')).toHaveTextContent('Schritt 3 von 3: Veröffentlicht')
   })
 
   it('describes the newest Fassung and names the older one the agent still answers from, so header and rows agree', async () => {
@@ -205,7 +204,7 @@ describe('DocumentRevisions — the next step names a person', () => {
 })
 
 describe('DocumentRevisions — shut at rest, open when it is the reader’s turn', () => {
-  it('names what is still open on the pages in the approve confirm, with the way into the review', async () => {
+  it('names what is still open on the pages in the approve confirm, with the way onto the page', async () => {
     const user = userEvent.setup()
     const onOpen = vi.fn()
     renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]), openMarks: { status: 'counted', open: 4, proposed: 0, onOpen } })
@@ -214,7 +213,7 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
     expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
       '4 offene Anmerkungen – trotzdem freigeben?'
     )
-    await user.click(screen.getByRole('button', { name: 'In der Prüfansicht öffnen' }))
+    await user.click(screen.getByRole('button', { name: 'Auf der Seite zeigen' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
@@ -227,10 +226,12 @@ describe('DocumentRevisions — shut at rest, open when it is the reader’s tur
 })
 
 describe('DocumentRevisions — controls only where the surface resolved permissions', () => {
-  it('draws no section at all for a plain upload on a surface without permissions', () => {
-    const { container } = renderSection({})
+  it('names the Fassung of a plain upload on a surface without permissions, with no review controls', async () => {
+    renderSection({ client: clientOf([makeVersion(1, 'published')]) })
 
-    expect(container).toBeEmptyDOMElement()
+    expect(await screen.findByTestId('revision-header-label')).toHaveTextContent('Fassung 1')
+    expect(screen.queryByTestId('document-review-controls')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Freigeben' })).toBeNull()
   })
 
   it('shows the timeline and the suggestion, and no review controls, without a viewer', async () => {
@@ -254,14 +255,14 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
     expect(screen.queryByTestId('document-lifecycle-archive')).toBeNull()
   })
 
-  it('does not read the versions of a single-upload document without a viewer', () => {
-    const listVersions = vi.fn()
+  it('reads the versions of a single upload without a viewer too, so Details always say its Fassung', async () => {
+    const listVersions = vi.fn(() => clientOf([makeVersion(1, 'published')]).listVersions('doc_1'))
     renderSection({
       file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }),
       client: fakeClient({ listVersions }),
     })
 
-    expect(listVersions).not.toHaveBeenCalled()
+    await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(1))
   })
 
   it('offers no decision to a reader who only holds project:view', async () => {
