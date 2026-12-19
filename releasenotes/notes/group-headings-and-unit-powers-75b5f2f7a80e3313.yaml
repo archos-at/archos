@@ -1,0 +1,18 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    In the tables of the OIB guidelines, a group heading such as "Wände und
+    Türen" in Tabelle 5 now stands once instead of being repeated into every
+    value column.
+  - >
+    Areas and volumes now read "1.200 m²" and "15 m³" where the PDF raises the
+    2 or 3, instead of "m2" and "m3".
+operators:
+  - >
+    Passages are cut anew (CUT_VERSION 10): after the deploy the file service's
+    sweep cuts again every document whose page reads it kept. Twenty documents
+    of the base corpus read differently (OIB guidelines 1, 2, 2.1 and 6, the
+    explanatory notes to 2, 2.1, 2.2 and 6, and their change lists); no word
+    is lost besides "m2" becoming "m²", and the change lists keep every mark.

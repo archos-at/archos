@@ -377,3 +377,102 @@ async def test_values_items_and_changed_parts_the_marks_show_are_not_listed_as_m
     assert "- 7.8.4" not in missed
     assert "- 11.1" not in missed
     assert "- 7.9.3" not in missed
+
+
+WALLS_2019 = (
+    "| | Bauteil | GK 4 | GK 5 |\n|---|---|---|---|\n"
+    "| 1 | Brandverhalten | bei ≤ 3 oberirdischen Geschoßen: Tab. 1b GK 3 | A2 |\n"
+    "| 2 | Feuerwiderstand | R 60 | R 90 |\n"
+    "(1) Gilt nicht für Dächer."
+)
+WALLS_2023 = (
+    "| | Bauteil | GK 4 | GK 5 |\n|---|---|---|---|\n"
+    "| 1 | Brandverhalten | Gebäude der GK 1 bis GK 3: Tab. 1b GK 3 | A2 |\n"
+    "| 2 | Feuerwiderstand | R 60 | R 90 |\n"
+    "| 3 | Treppenhäuser | gemäß Tab. 3 GK 5 | gemäß Tab. 3 GK 5 |"
+)
+STORE_2019 = (
+    "3.9.7 In einem Heizraum mit einer Nennwärmeleistung von mehr als 50 kW ist eine gemeinsame Aufstellung von "
+    "Behältern für feste Brennstoffe zulässig, falls nicht mehr als 15 m³ gelagert werden."
+)
+STORE_2023 = (
+    "3.9.7 In einem Heizraum ist eine gemeinsame Aufstellung von Behältern für feste Brennstoffe zulässig, falls "
+    "nicht mehr als 15 m³ gelagert werden."
+)
+FUEL = (
+    "3.9.6 Ein Brennstofflagerraum ist erforderlich, wenn\n"
+    "a) mehr als 15 m³ feste Brennstoffe ohne automatische Beschickung gelagert werden, oder\n"
+    "b) mehr als 30 m³ Pellets gelagert werden."
+)
+HEADER = "| Gegenstand | GK 5 mit Schleuse | GK 5 mit Gang |\n|---|---|---|"
+STAIRS_ONE = f"{HEADER}\n| 1 Wände | REI 90 | REI 90 |"
+STAIRS_TWO = f"{HEADER}\n| 9 Rauchabzug | oben | oben |"
+
+
+def _tabled() -> list[Chunk]:
+    return [
+        *_held(),
+        *_edited("Tabelle 5", WALLS_2019, WALLS_2023, ("Gebäude der", "editorial"), ("Treppenhäuser", "editorial")),
+        *_edited("3.9.7", STORE_2019, STORE_2023, ("In einem Heizraum ist eine", "editorial")),
+        _chunk(RULE, "3.9.6", FUEL),
+        _chunk(CHANGES, "3.9.6", FUEL, _runs(FUEL, ("mehr als 15 m³ feste Brennstoffe", "editorial"))),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_ONE, _runs(STAIRS_ONE, ("GK 5 mit Gang", "content"), ("REI", "content"))),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_TWO, _runs(STAIRS_TWO, ("GK 5 mit Gang", "content")), part=1),
+    ]
+
+
+async def test_a_table_cell_that_changed_under_an_editorial_mark_is_named_by_its_row(monkeypatch):
+    _install(monkeypatch, _tabled())
+    text = await _read(document=CHANGES_TITLE, changes=True)
+    missed = text.split("differences the content marks do not show", 1)[1]
+
+    cell = (
+        'table row "1 Brandverhalten", "GK 4": "bei ≤ 3 oberirdischen Geschoßen: Tab. 1b GK 3" → '
+        '"Gebäude der GK 1 bis GK 3: Tab. 1b GK 3"'
+    )
+    assert f'table: adds row "3 Treppenhäuser"; {cell}\n' in f"{missed}\n"
+
+
+async def test_a_table_the_list_calls_editorial_is_not_said_to_have_only_editorial_changes(monkeypatch):
+    _install(monkeypatch, _tabled())
+    text = await _read(document=RULE_TITLE, clause="Tabelle 5")
+
+    assert "editorial changes only" not in text
+    assert "the change list marks only editorial changes, yet the wording differs as our comparison shows" in text
+
+
+async def test_a_dropped_condition_is_named_though_its_sentence_stays(monkeypatch):
+    _install(monkeypatch, _tabled())
+    text = await _read(document=CHANGES_TITLE, changes=True)
+    missed = text.split("differences the content marks do not show", 1)[1]
+
+    assert '- 3.9.7: drops "mit einer Nennwärmeleistung von mehr als 50 kW" after "… 3.9.7 In einem Heizraum"' in missed
+
+
+async def test_a_marked_first_item_keeps_the_lead_that_ends_in_a_word(monkeypatch):
+    _install(monkeypatch, _tabled())
+    text = await _read(document=CHANGES_TITLE, changes=True, clause="3.9.6")
+    lines = [line.removeprefix("> ") for line in text.splitlines()]
+
+    lead = lines.index("3.9.6 Ein Brennstofflagerraum ist erforderlich, wenn")
+    assert lines[lead + 1].startswith("a) [~mehr als 15 m³ feste Brennstoffe~]")
+
+
+async def test_a_table_part_marked_only_in_its_repeated_header_is_left_out(monkeypatch):
+    _install(monkeypatch, _tabled())
+    text = await _read(document=CHANGES_TITLE, changes=True, clause="Tabelle 2b")
+
+    assert text.count("| Gegenstand |") == 1
+
+
+async def test_a_column_head_marked_in_every_part_is_still_shown_once(monkeypatch):
+    held = [
+        *_held(),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_ONE, _runs(STAIRS_ONE, ("GK 5 mit Gang", "content"))),
+        _chunk(CHANGES, "Tabelle 2b", STAIRS_TWO, _runs(STAIRS_TWO, ("GK 5 mit Gang", "content")), part=1),
+    ]
+    _install(monkeypatch, held)
+    text = await _read(document=CHANGES_TITLE, changes=True, clause="Tabelle 2b")
+
+    assert "GK 5 mit Gang" in text
+    assert "No change is marked" not in text

@@ -25,6 +25,7 @@ _MAX_CHANGE_CHUNKS = 600
 
 _GAP = "[…]"
 _ITEM = re.compile(r"^(?:(?P<letter>[a-z]\))|(?P<dash>[-−–•]))\s")
+_FIRST_ITEM = re.compile(r"^a\)\s")
 _MAX_SENTENCE_LINES = 4
 _HEADING = re.compile(r"^\d+(?:\.\d+)*\.?\s+\S")
 _HEADING_WORDS = 8
@@ -52,9 +53,20 @@ async def changed(targets: list[PassageTarget], clause: str | None, query: str) 
     ordered = _without_overlap(_range_order(read))
     slight = [(chunk, kind) for chunk in ordered if (kind := _slight(chunk))]
     lines = [only for chunk in ordered if not _slight(chunk) and (only := _marked_lines(chunk)) is not None]
+    lines = _without_bare_headers(lines)
     unread = [chunk for chunk in scope if unread_for_marks(chunk)] if marked else []
     whole = _without_overlap(_range_order(scope))
     return Changed(chunks=lines, against=against, unread=unread, failures=fetched.failures, slight=slight, scope=whole)
+
+
+def _without_bare_headers(chunks: Sequence[Any]) -> list[Any]:
+    kept: list[Any] = []
+    for chunk in chunks:
+        lines = [line for line in (chunk.content or "").split("\n") if line.strip()]
+        shown = [(other.content or "").split("\n") for other in kept if _clause_of(other) == _clause_of(chunk)]
+        bare = len(lines) == 1 and lines[0].startswith("|") and any(lines[0] in other for other in shown)
+        kept += [] if bare else [chunk]
+    return kept
 
 
 def _within(chunk: Any, clause: str | None) -> bool:
@@ -164,7 +176,7 @@ def _leads(lines: Sequence[str], at: int) -> list[int]:
         if wanted_letter and opened is not None and opened["letter"]:
             found.append(above)
             wanted_letter = False
-        elif opened is None and line.endswith(":"):
+        elif opened is None and (line.endswith(":") or _FIRST_ITEM.match(lines[above + 1])):
             return [*found, above]
     return found
 

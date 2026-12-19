@@ -13,6 +13,7 @@ from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
 from agent.common.door_calls import door_call
 
+from .change_summary import EDITORIAL_ONLY
 from .change_summary import MAX_QUOTED_RUNS
 from .change_summary import is_new
 from .change_summary import what_changed
@@ -113,7 +114,10 @@ class _Marked:
     compared_against: str = ""
 
     def worded(self) -> str:
-        said = f"changed against {self.against}: {self.said}." if self.said else ""
+        marked = self.said
+        if self.compared and marked.startswith(EDITORIAL_ONLY):
+            marked = "the change list marks only editorial changes, yet the wording differs as our comparison shows"
+        said = f"changed against {self.against}: {marked}." if marked else ""
         if self.new:
             said = f"is new since {self.against}: the change list marks the whole Punkt as new content."
         listed = "; ".join(self.compared)

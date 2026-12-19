@@ -15,18 +15,22 @@ MIN_DEBRIS_LINES = 4
 MIN_DEBRIS_MARKS = 3
 MAX_CAPTION_TITLE_LINES = 6
 MIN_TITLE_LETTERS = 8
+MIN_WRAPPED_CHARS = 40
 
 _CAPTION_RE = re.compile(r"^(?:Abbildung|Abb\.|Bild|Figure|Fig\.)\s*\d+[a-z]?\s*(?:[:–—-].*)?$", re.IGNORECASE)
 _BARE_CAPTION_RE = re.compile(r"^\D+\d+[a-z]?\s*[:–—-]?$", re.IGNORECASE)
 _CAPTION_SOURCE_RE = re.compile(r"^(?:gemäß|gem\.|zu)\s+(?:Punkt|den Punkten|Tabelle|§)", re.IGNORECASE)
 _STRUCTURE_RE = re.compile(
-    r"^(?:[•·▪*–—-]\s+[^\W\d_]{3}|[a-z]{1,2}\)\s|\(\w{1,3}\)\s|\d+(?:\.\d+)+\.?\s+[^\W\d_]{3}|§|Art\.\s*\d"
-    r"|Zu\s+(?:Punkt|den Punkten)\b|Tabelle\s+\d)"
+    r"^(?:[•·▪*–—-]\s+[^\W\d_]{3}|[a-z]{1,2}\)(?:\s|$)|\(\w{1,3}\)(?:\s|$)|\d+(?:\.\d+)+\.?\s+[^\W\d_]{3}"
+    r"|§|Art\.\s*\d|Zu\s+(?:Punkt|den Punkten)\b|Tabelle\s+\d)"
 )
 _CONTINUED_RE = re.compile(
     r"(?:\b(?:und|oder|bzw\.|sowie|mit|ohne|für|bei|von|vom|zu|zur|zum|der|die|das|des|den|dem|in|im|an|am|auf|aus"
     r"|and|or|of|for|with|in|at)|[,–—-])$",
     re.IGNORECASE,
+)
+_CONTINUING_RE = re.compile(
+    r"^(?:und|oder|bzw\.|sowie|mit|ohne|für|bei|von|vom|zu|zur|zum|in|im|an|am|auf|aus|je|and|or|of|for|with)\s"
 )
 _SENTENCE_END_RE = re.compile(r"(?<!\bmax)(?<!\bmin)(?<!\bca)[.;:!?]$", re.IGNORECASE)
 _DEBRIS_RE = re.compile(r"[~_^{}\\]|-{3,}|[:;'\"<>]{2,}|[<>]\S*['\"]|\w['\"]\w")
@@ -62,7 +66,8 @@ def _continues(lines: Sequence[str], end: int) -> bool:
     line = lines[end] if end < len(lines) else ""
     if not line or len(line) > MAX_LABEL_CHARS or _CAPTION_RE.match(line) or _STRUCTURE_RE.match(line):
         return False
-    return bool(_CONTINUED_RE.search(lines[end - 1]))
+    wrapped = len(lines[end - 1]) >= MIN_WRAPPED_CHARS and _CONTINUING_RE.match(line)
+    return bool(_CONTINUED_RE.search(lines[end - 1]) or wrapped)
 
 
 def _caption_end(lines: Sequence[str], caption: int) -> int:
@@ -101,20 +106,23 @@ def _labels(lines: Sequence[str], run: range) -> Iterator[int]:
     stated = False
     for at in run:
         line = lines[at]
-        statement = not _debris(line) and (_words(line) >= MIN_STATEMENT_WORDS or line.endswith(","))
+        wrapped = line.endswith(",") and _words(line) > 1
+        statement = not _debris(line) and (_words(line) >= MIN_STATEMENT_WORDS or wrapped)
         stated = statement or (stated and line[:1].islower() and not _debris(line))
         if not stated:
             yield at
 
 
 def _lettering(lines: Sequence[str], run: range, after_caption: bool) -> list[int]:
+    captioned = run.stop < len(lines) and bool(_CAPTION_RE.match(lines[run.stop]))
+    if captioned and after_caption:
+        return [at for at in run if _words(lines[at]) < MIN_STATEMENT_WORDS]
     labels = list(_labels(lines, run))
     if not labels:
         return []
     debris = sum(_debris(lines[at]) > 0 for at in labels)
     plain = sorted(_words(lines[at]) for at in labels)[len(labels) // 2] <= MAX_LABEL_WORDS
-    captioned = run.stop < len(lines) and bool(_CAPTION_RE.match(lines[run.stop]))
     if captioned:
-        enough = after_caption and len(labels) == len(run) or len(labels) >= MIN_CAPTIONED_LABELS
-        return labels if plain and enough else []
+        wordless = all(_words(lines[at]) == 0 for at in labels)
+        return labels if plain and (wordless or len(labels) >= MIN_CAPTIONED_LABELS) else []
     return labels if plain and len(labels) >= MIN_UNCAPTIONED_LABELS and debris >= MIN_DEBRIS_LINES else []

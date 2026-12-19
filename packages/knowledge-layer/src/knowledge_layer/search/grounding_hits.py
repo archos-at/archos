@@ -1,6 +1,7 @@
 import json
 import logging
 import math
+import re
 from typing import Any
 
 from agent.common.estate_paths import estate_path
@@ -15,10 +16,14 @@ from knowledge_layer.search.hit_metadata import resolve_folder_paths
 from knowledge_layer.search.page_furniture import Furniture
 from knowledge_layer.search.page_furniture import page_furniture
 from knowledge_layer.search.page_furniture import quoted_text
+from knowledge_layer.search.passage_pieces import passage_of
 from knowledge_layer.search.table_parts import JOINED_PARTS
+from knowledge_layer.search.table_rows import ROWS_SHOWN
 from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
 
 logger = logging.getLogger(__name__)
+
+OPENING_WORDS = 8
 
 _CHUNK_TRUNCATE_CHARS = 2500
 PASSAGE_MAX_CHARS = _CHUNK_TRUNCATE_CHARS
@@ -150,7 +155,8 @@ def grounding_hit(
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
     marked, marking = _with_marks(chunk, metadata)
-    content, truncated = _body(quoted_text(marked, furniture or {}), until, whole or bool(metadata.get(JOINED_PARTS)))
+    whole = whole or bool(metadata.get(JOINED_PARTS) or metadata.get(ROWS_SHOWN))
+    content, truncated = _body(quoted_text(marked, furniture or {}), until, whole, bool(metadata.get(ROWS_SHOWN)))
     folder_path = hit_folder_path(chunk, resolved_folders)
     shared = ((chunk.file_name or "").strip().lower(), shelf) in shared_names
     edition_id = _metadata_text(metadata.get(EDITION_KEY))
@@ -169,7 +175,7 @@ def grounding_hit(
         provenance=_hit_provenance(chunk),
         stored_image_index=_stored_image_index(metadata),
         status_note=edition_note(edition_id, chunk.file_name, base=shelf == Shelf.BASE),
-        body=cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if truncated else content,
+        body=content,
         body_truncated=truncated,
         regions=_hit_regions(chunk),
         page_end=_page_end(chunk, page),
@@ -180,7 +186,7 @@ def grounding_hit(
         edition_id=edition_id,
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
         version=SourceVersion.indexed(metadata, shelf),
-        repeated_head=title_chars(chunk),
+        repeated_head=_head_left_out(chunk),
         **marking,
     )
 
@@ -216,21 +222,29 @@ def _page_end(chunk, page: int | None) -> int | None:
     return int(end) if page is not None and end.isdigit() and int(end) > page else None
 
 
+def _head_left_out(chunk) -> int:
+    start = title_chars(chunk)
+    title, _, path = (chunk.content or "")[:start].partition("\n")
+    if (chunk.metadata or {}).get("chunking") != "clause" or not path.strip():
+        return start
+    return len(title) + 1
+
+
 def _opening_of(chunk, following) -> str | None:
-    clause = (chunk.metadata or {}).get("clause_id")
-    if following is None or not clause or (following.metadata or {}).get("clause_id") != clause:
+    if following is None or passage_of(chunk) is None or passage_of(following) != passage_of(chunk):
         return None
-    if document_key(following) != document_key(chunk) or (following.page_number or 0) < (chunk.page_number or 0):
+    if (following.page_number or 0) < (chunk.page_number or 0):
         return None
-    text = str(following.content or "")[title_chars(following) :]
-    return next((line.strip() for line in text.splitlines() if line.strip()), None)
+    return " ".join(str(following.content or "")[title_chars(following) :].split()[:OPENING_WORDS])
 
 
-def _body(content: str, until: str | None, whole: bool) -> tuple[str, bool]:
-    at = content.find(until) if until else -1
-    if at > 0:
-        return content[:at].rstrip(), False
-    return content, not whole and len(content) > _CHUNK_TRUNCATE_CHARS
+def _body(content: str, opening: str | None, whole: bool, more: bool) -> tuple[str, bool]:
+    if opening is not None:
+        found = list(re.finditer(r"\s+".join(map(re.escape, opening.split())), content)) if opening else []
+        at = found[-1].start() if found else 0
+        return (content[:at].rstrip() if at > 0 else content), False
+    cut = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
+    return (cut_at_word(content, _CHUNK_TRUNCATE_CHARS) if cut else content), cut or more
 
 
 def grounding_hits(chunks, *, whole: bool = False) -> tuple:
