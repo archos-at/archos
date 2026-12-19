@@ -1,6 +1,7 @@
 import json
 import logging
 import math
+from typing import Any
 
 from agent.common.estate_paths import estate_path
 from knowledge_layer.chunk_positions import title_chars
@@ -136,9 +137,6 @@ def grounding_hit(
     whole: bool = False,
     furniture: Furniture | None = None,
 ):
-    from agent.common.change_marks import marked_text
-    from agent.common.change_marks import stored_against
-    from agent.common.change_marks import stored_marks
     from agent.common.edition_notes import edition_note
     from agent.common.grounding_block import GroundingHit
     from agent.common.licensed_text import EDITION_KEY
@@ -149,8 +147,7 @@ def grounding_hit(
     metadata = chunk.metadata or {}
     shelf = _chunk_shelf(chunk)
     page = chunk.page_number if chunk.page_number and chunk.page_number > 0 else None
-    marks = stored_marks(metadata)
-    marked = chunk if marks is None else chunk.model_copy(update={"content": marked_text(chunk.content or "", marks)})
+    marked, marking = _with_marks(chunk, metadata)
     content = quoted_text(marked, furniture or {})
     truncated = not whole and len(content) > _CHUNK_TRUNCATE_CHARS
     folder_path = hit_folder_path(chunk, resolved_folders)
@@ -183,8 +180,21 @@ def grounding_hit(
         document_id=_metadata_text(metadata.get(DOCUMENT_ID_FIELD)),
         version=SourceVersion.indexed(metadata, shelf),
         repeated_head=title_chars(chunk),
-        marked_against=None if marks is None else stored_against(metadata),
+        **marking,
     )
+
+
+def _with_marks(chunk, metadata: dict) -> tuple[Any, dict[str, Any]]:
+    from agent.common.change_marks import CHANGES_ONLY
+    from agent.common.change_marks import marked_text
+    from agent.common.change_marks import stored_against
+    from agent.common.change_marks import stored_marks
+
+    marks = stored_marks(metadata)
+    if marks is None:
+        return chunk, {}
+    marked = chunk.model_copy(update={"content": marked_text(chunk.content or "", marks)})
+    return marked, {"marked_against": stored_against(metadata), "changes_only": bool(metadata.get(CHANGES_ONLY))}
 
 
 def _hit_revision(file_name: str | None, shelf):

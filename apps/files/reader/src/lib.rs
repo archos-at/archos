@@ -29,7 +29,7 @@ pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
 pub use pdf::{Linework, Stroke};
 pub use render::Raster;
-pub use tint::{Colour, Tint, extend as extend_tints};
+pub use tint::{Colour, Tint, Tinted, extend as extend_tints, within as tints_within};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum OpenError {
@@ -90,6 +90,8 @@ pub struct Line {
 pub struct Table {
     pub bounds: Rect,
     pub rows: Vec<Vec<Option<String>>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tints: Vec<Vec<Vec<Tint>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -147,24 +149,30 @@ impl Page {
 
 impl Table {
     pub fn markdown(&self) -> String {
-        let mut out = String::new();
+        self.painted().text
+    }
+
+    pub fn cell(&self, row: usize, column: usize) -> Tinted {
+        let text = self.rows.get(row).and_then(|cells| cells.get(column)).cloned().flatten().unwrap_or_default();
+        let tints = self.tints.get(row).and_then(|cells| cells.get(column)).cloned().unwrap_or_default();
+        Tinted { text, tints }
+    }
+
+    pub fn painted(&self) -> Tinted {
+        let mut out = Tinted::default();
         for (index, row) in self.rows.iter().enumerate() {
-            out.push('|');
-            for cell in row {
-                out.push(' ');
-                if let Some(text) = cell {
-                    out.push_str(&text.replace('\n', " ").replace('|', "\\|"));
-                }
+            out.push_str("|");
+            for column in 0..row.len() {
+                out.push_str(" ");
+                out.push(&self.cell(index, column).replaced('\n', " ").replaced('|', "\\|"));
                 out.push_str(" |");
             }
-            out.push('\n');
+            out.push_str("\n");
             if index == 0 {
-                out.push('|');
-                out.push_str(&" --- |".repeat(row.len()));
-                out.push('\n');
+                out.push_str(&format!("|{}\n", " --- |".repeat(row.len())));
             }
         }
-        out.pop();
+        out.truncate(out.text.len().saturating_sub(1));
         out
     }
 }

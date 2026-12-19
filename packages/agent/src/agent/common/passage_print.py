@@ -8,6 +8,7 @@ from dataclasses import field
 from typing import TYPE_CHECKING
 
 from agent.common.change_documents import change_list_note
+from agent.common.change_marks import UNREAD_NOTE
 from agent.common.change_marks import marks_note
 from agent.common.clause_labels import shown_clause
 from agent.common.door_calls import PASSAGE_READ
@@ -76,9 +77,10 @@ class _Document:
 
 
 def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
+    hits, unread = _one_header(hits)
     with_text = excerpts_of(len(hits))
     yield from _head(hits, with_text)
-    quotes = dict(enumerate(_quotes(hits[:with_text]), 1))
+    quotes = dict(enumerate(_quotes(hits[:with_text], unread), 1))
     stated: dict[str, int] = {}
     for document in _documents(hits, with_text):
         yield ""
@@ -91,9 +93,24 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
             yield f"[{number}] {', '.join(_place(hit))}"
             yield quotes[number]
         if document.places:
-            listed = ", ".join(f"[{number}] {' '.join(_place(hit, listed=True))}" for number, hit in document.places)
+            listed = ", ".join(f"[{number}] {_listed(hit, number in unread)}" for number, hit in document.places)
             yield f"{ALSO if document.texts else AT}{listed}"
     yield from _call_for_text(hits, with_text)
+
+
+def _one_header(hits: Sequence[GroundingHit]) -> tuple[list[GroundingHit], frozenset[int]]:
+    against = {hit.document_id: hit.marked_against for hit in hits if hit.document_id and hit.marked_against}
+    unread = frozenset(at for at, hit in enumerate(hits, 1) if not hit.marked_against and hit.document_id in against)
+    shared = [_marked_as(hit, against.get(hit.document_id)) if at in unread else hit for at, hit in enumerate(hits, 1)]
+    return shared, unread
+
+
+def _marked_as(hit: GroundingHit, against: str | None) -> GroundingHit:
+    return hit.model_copy(update={"marked_against": against})
+
+
+def _listed(hit: GroundingHit, unread: bool) -> str:
+    return " ".join([*_place(hit, listed=True), *(["(not read for marks)"] if unread else [])])
 
 
 def _line(document: _Document, first: int, stated: dict[str, int]) -> str:
@@ -156,8 +173,8 @@ def _documents(hits: Sequence[GroundingHit], with_text: int) -> list[_Document]:
     return list(documents.values())
 
 
-def _quotes(hits: Sequence[GroundingHit]) -> list[str]:
-    texts = [_text(hit) for hit in hits]
+def _quotes(hits: Sequence[GroundingHit], unread: frozenset[int]) -> list[str]:
+    texts = [_text(hit, number in unread) for number, hit in enumerate(hits, 1)]
     quoted = QuotedOnce()
     once = [
         text if _licensed(hit) else quoted.text(text, number, _origin(hit))
@@ -175,15 +192,17 @@ def _origin(hit: GroundingHit) -> object:
     return hit.document_id or (hit.collection, hit.display_title)
 
 
-def _text(hit: GroundingHit) -> tuple[str, str]:
+def _text(hit: GroundingHit, unread: bool = False) -> tuple[str, str]:
     if _licensed(hit):
         body = hit.body + TRUNCATION_MARKER if hit.body_truncated else hit.body
         anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id)
         shown = licensed_body(body, hit.licence, anchor=anchor)
-        return (quote(shown) if REFERENCE_RE.search(shown) else shown), "".join(f"\n{note}" for note in _goes_on(hit))
+        notes = [*([UNREAD_NOTE] if unread else []), *_goes_on(hit)]
+        return (quote(shown) if REFERENCE_RE.search(shown) else shown), "".join(f"\n{note}" for note in notes)
     body = hit.body[hit.repeated_head :].strip("\n") or hit.body.strip("\n")
-    body, lettered = without_lettering(body) if hit.content_type in _PLAIN_CONTENT_TYPES else (body, False)
-    notes = [*([LETTERING_NOTE] if lettered else []), *_goes_on(hit)]
+    lettering = hit.content_type in _PLAIN_CONTENT_TYPES and not hit.changes_only
+    body, lettered = without_lettering(body) if lettering else (body, False)
+    notes = [*([LETTERING_NOTE] if lettered else []), *([UNREAD_NOTE] if unread else []), *_goes_on(hit)]
     return (quote(body) if body.strip() else NO_TEXT_NOTE), "".join(f"\n{note}" for note in notes)
 
 
@@ -288,7 +307,8 @@ def _long_notes(hit: GroundingHit) -> Iterator[str]:
     if edition and not _inline(edition):
         yield edition
     if hit.marked_against is not None:
-        changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if hit.document_id else None
+        listed = hit.document_id and not hit.changes_only
+        changes = door_call(PASSAGE_READ, document=hit.document_id, changes=True) if listed else None
         yield marks_note(hit.marked_against) + (f" Only the marked changes: {changes}" if changes else "")
     if licence := licence_line(hit.licence):
         yield f"Licence: {licence}"

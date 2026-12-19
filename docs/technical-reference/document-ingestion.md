@@ -416,11 +416,20 @@ that is not black or grey as runs on its line (`reader::Tint`), and the cutter
 reads a document that states that legend as a change list (`passages/src/marks.rs`):
 the most used blue of its lines is a content change, the most used green an
 editorial one, so a cover in another blue marks nothing, and a run that is only a
-web address is a link, not a change. Each passage cut from its text carries
+web address is a link, not a change. Both colours must be written somewhere in the
+document, or none of it is read for marks. A table keeps its colours cell by cell
+(`reader::Table::tints`, carried through every row, part and caption by
+`reader::Tinted`), and a page cut whole because the list has no Punkte, as in
+the Begriffsbestimmungen and the Zitierte Normen, keeps them line by line; the
+running header and footer repeated on every page and the page that states the
+legend mark nothing; the legend page's colours are taken off before the cut, so a
+clause or table that runs on from it keeps the marks of its next page. Each passage cut from its text carries
 `change_marks` (`start`, `end` in characters of `text`, `kind` `content` or
 `editorial`, an empty list where nothing is marked) and `changes_against` (the
 edition the legend names); a passage of another document carries neither field,
-and so does a table of a change list, whose cells keep no colour. Nothing is
+and so does a passage of a page read from its picture, whose colours cannot be
+read: a page with no glyphs, or one transcribed over garbled glyphs, which the
+transcript's page records as holding none. Nothing is
 struck through in these PDFs, so deleted text is not in the passages. The cut
 text is the same with or without the colours, so `CUT_VERSION` stays: a change
 list read before carries no marks until it is read again (the operator's

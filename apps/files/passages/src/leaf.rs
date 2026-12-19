@@ -1,7 +1,6 @@
-use super::marks;
 use super::table::{self, Fragment};
 use lazy_regex::{Lazy, Regex, lazy_regex};
-use reader::{Block, Page, Table, Tint};
+use reader::{Block, Page, Table, Tint, Tinted};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
@@ -82,6 +81,24 @@ impl Leaf<'_> {
     pub(super) fn is_written(&self) -> bool {
         !self.lines.is_empty() || !self.captioned.is_empty()
     }
+
+    pub(super) fn tinted_text(&self, margins: &HashSet<(u32, usize)>) -> Tinted {
+        let mut text = Tinted::default();
+        for (at, line) in self.lines.iter().enumerate() {
+            let opens_a_block = at > 0 && self.lines.get(at - 1).is_some_and(|before| !before.same_block(line));
+            text.push_str(if at == 0 {
+                ""
+            } else if opens_a_block {
+                "\n\n"
+            } else {
+                "\n"
+            });
+            let painted = !margins.contains(&(self.number, at));
+            let tints = if painted { reader::tints_within(line.tints, &(line.trimmed..line.trimmed + line.text.len()), 0) } else { Vec::new() };
+            text.push(&Tinted { text: line.text.to_owned(), tints });
+        }
+        text
+    }
 }
 
 pub(super) fn matches(pattern: &Regex, text: &str) -> bool {
@@ -144,7 +161,7 @@ fn tenths(size: f32) -> Option<u32> {
 }
 
 fn fragment(found: &Table, page: u32, lines: &[&reader::Line], continued: Option<&Fragment>) -> Option<Fragment> {
-    let rows = table::filled_rows(&found.rows, "/");
+    let rows = table::filled_rows(found, "/");
     if rows.len() < 2 || rows.first().is_none_or(|row| row.len() < 2) {
         return None;
     }
@@ -204,7 +221,7 @@ impl Flow {
         let body = self.text.get(span.clone()).unwrap_or_default();
         let (text, shift) = if lead.is_empty() { (body.to_owned(), 0) } else { (format!("{lead}\n\n{body}").trim_end().to_owned(), lead.len() + 2) };
         let inside = self.starts.iter().filter(|(start, _)| span.contains(start)).map(|(start, page)| (start - span.start + shift, *page));
-        let tints = marks::within(&self.tints, &span, shift);
+        let tints = reader::tints_within(&self.tints, &span, shift);
         Under { text, starts: std::iter::once((0, opening)).chain(inside).collect(), tints }
     }
 

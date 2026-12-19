@@ -77,6 +77,7 @@ class GroundingHit(BaseModel):
     version: SourceVersion | None = None
     repeated_head: int = 0
     marked_against: str | None = None
+    changes_only: bool = False
 
     @property
     def authored_by(self) -> str | None:

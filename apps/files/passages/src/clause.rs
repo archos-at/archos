@@ -128,7 +128,7 @@ fn margin_key(text: &str) -> String {
     if matches(&PAGE_NUMBER, &key) { DIGITS.replace_all(&key, "#").into_owned() } else { key }
 }
 
-fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
+pub(super) fn repeated_margins(body: &[&Leaf<'_>]) -> HashSet<(u32, usize)> {
     let mut pages_of: HashMap<String, usize> = HashMap::new();
     let margins = |leaf: &Leaf<'_>| -> Vec<(usize, String)> {
         let last = leaf.lines.len().saturating_sub(1);

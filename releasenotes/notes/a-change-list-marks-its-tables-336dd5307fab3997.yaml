@@ -1,0 +1,16 @@
+---
+# area: building-law
+# date: 2026-12-19
+improvements:
+  - >
+    An OIB change list now also marks the changes inside its tables and in the
+    lists without Punkte, such as the definitions and the cited standards, and
+    the list of changes quotes each changed line whole.
+fixes:
+  - >
+    A short changed phrase in body text is no longer dropped from a quote as if
+    it were lettering in a figure.
+operators:
+  - >
+    The change lists need one more re-read on each environment for their
+    tables and whole-page lists to carry marks.

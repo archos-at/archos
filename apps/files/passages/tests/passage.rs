@@ -27,7 +27,7 @@ fn text(top: f32, lines: &[(&str, bool)]) -> Block {
 
 fn table(top: f32, rows: &[&[&str]]) -> Block {
     let rows = rows.iter().map(|row| row.iter().map(|cell| Some((*cell).to_owned())).collect()).collect();
-    Block::Table(Table { bounds: Rect { x0: 50.0, y0: top, x1: 500.0, y1: top + 100.0 }, rows })
+    Block::Table(Table { bounds: Rect { x0: 50.0, y0: top, x1: 500.0, y1: top + 100.0 }, rows, tints: Vec::new() })
 }
 
 fn place(passage: &Passage) -> Result<serde_json::Value, serde_json::Error> {

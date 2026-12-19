@@ -1,6 +1,6 @@
 use crate::outside::provider::{Endpoint, Provider, Step};
 use crate::read::understanding::model::{Ask, Asked, Part};
-use reader::{Block, Line, Page, Rect, Table, TextBlock};
+use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 
 pub(crate) const VERSION: u32 = 0;
 pub(crate) const READ_LONG_SIDE: u32 = 2048;
@@ -45,7 +45,7 @@ pub(crate) fn as_page(own: &Page, transcript: &str) -> Page {
             Some(Kind::Row) => {
                 let rows: Vec<Vec<Option<String>>> = run.iter().filter(|row| !rules(row)).map(|row| cells(row)).collect();
                 let tall = height(BODY) * rows.len() as f32;
-                blocks.push(Block::Table(Table { bounds: Rect { x0: 0.0, y0: top, x1: own.width, y1: top + tall }, rows }));
+                blocks.push(Block::Table(Table { bounds: Rect { x0: 0.0, y0: top, x1: own.width, y1: top + tall }, rows, tints: Vec::new() }));
                 top += tall;
             }
             Some(Kind::Text) => {
@@ -62,7 +62,7 @@ pub(crate) fn as_page(own: &Page, transcript: &str) -> Page {
             Some(Kind::Blank) | None => top += height(BODY),
         }
     }
-    Page { number: own.number, width: own.width, height: own.height.max(top), blocks, ink: own.ink }
+    Page { number: own.number, width: own.width, height: own.height.max(top), blocks, ink: Ink { glyphs: 0, ..own.ink } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +102,8 @@ fn heading(line: &str) -> (Option<usize>, &str) {
 mod understand_transcribe {
     use super::*;
     use crate::read::understanding::{RAISE_THE_VERSION, pinned};
+    use passages::{Label, Source, cut_named};
+    use reader::{Colour, Tint};
 
     #[test]
     fn the_prompt_is_pinned_with_the_version_a_read_again_compares() {
@@ -111,5 +113,39 @@ mod understand_transcribe {
             (0, "0a77a6dffae633c040f2da1d8b3f916443c42a4f3743d138da09b8359f45f53c".to_owned()),
             "{RAISE_THE_VERSION}"
         );
+    }
+
+    #[test]
+    fn a_change_list_page_transcribed_over_garbled_glyphs_is_not_read_for_marks() {
+        let stated = ["blau = inhaltliche Änderung gegenüber Ausgabe April 2019", "grün = editorielle Änderung"];
+        let colours = [Colour([0, 0, 255]), Colour([0, 153, 0])];
+        let lines = stated
+            .iter()
+            .zip(colours)
+            .enumerate()
+            .map(|(at, (text, colour))| {
+                let y0 = 60.0 + at as f32 * 14.0;
+                Line {
+                    text: (*text).to_owned(),
+                    bounds: Rect { x0: 50.0, y0, x1: 500.0, y1: y0 + 10.0 },
+                    size: 10.0,
+                    bold: false,
+                    tints: vec![Tint { start: 0, end: text.len(), colour }],
+                }
+            })
+            .collect();
+        let bounds = Rect { x0: 50.0, y0: 60.0, x1: 500.0, y1: 84.0 };
+        let legend = Page {
+            number: 1,
+            width: 595.0,
+            height: 842.0,
+            blocks: vec![Block::Text(TextBlock { bounds, turn: 0, lines })],
+            ink: Ink { glyphs: 120, ..Ink::default() },
+        };
+        let garbled = Page { number: 2, width: 595.0, height: 842.0, blocks: Vec::new(), ink: Ink { glyphs: 400, unmapped_glyphs: 200, ..Ink::default() } };
+        let read = as_page(&garbled, "Die Anforderungen gelten für alle Gebäude.\n\nSie gelten weiter.");
+        let passages = cut_named(&[legend, read], Source::Law, Label { file_name: "aenderungen_oib-rl_9_ausgabe_mai_2023.pdf", doc_class: None });
+        let transcribed: Vec<_> = passages.iter().filter(|passage| passage.page == 2).collect();
+        assert!(!transcribed.is_empty() && transcribed.iter().all(|passage| passage.changes.is_none()), "{passages:?}");
     }
 }
