@@ -197,7 +197,8 @@ def _text(hit: GroundingHit, unread: bool = False) -> tuple[str, str]:
         body = hit.body + TRUNCATION_MARKER if hit.body_truncated else hit.body
         anchor = anchor_of(hit.collection, hit.file_name, hit.page, len(body), hit.document_id)
         shown = licensed_body(body, hit.licence, anchor=anchor)
-        return (quote(shown) if REFERENCE_RE.search(shown) else shown), "".join(f"\n{note}" for note in _goes_on(hit))
+        notes = [*([UNREAD_NOTE] if unread else []), *_goes_on(hit)]
+        return (quote(shown) if REFERENCE_RE.search(shown) else shown), "".join(f"\n{note}" for note in notes)
     body = hit.body[hit.repeated_head :].strip("\n") or hit.body.strip("\n")
     lettering = hit.content_type in _PLAIN_CONTENT_TYPES and not hit.changes_only
     body, lettered = without_lettering(body) if lettering else (body, False)

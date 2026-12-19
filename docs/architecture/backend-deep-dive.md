@@ -1048,11 +1048,12 @@ with the call for its changes alone. `passage-read` with `changes: true` is that
 (`read_passage/changes.py`): every passage of the document, or of `clause` and its sub-Punkte, in
 reading order without the overlap, each cut down to the whole lines its marks touch, with `[…]`
 between lines that do not follow each other, and with its clause and page. A passage whose
-only marks are its own number or punctuation is folded into one line (`7.1.8 p.15
-(renumbered)`), a mark that covers no text is dropped, and a passage left with none is not
+only marks are its own heading number or punctuation is folded into one line (`7.1.8 p.15
+(renumbered)`); a sign such as `≤` is not punctuation, and a table value equal to the
+clause number is not a heading. A mark that covers no text is dropped, and a passage left with none is not
 listed. The answer prints no call to itself, and a short marked line is never taken for figure
 lettering (`figure_lettering.without_lettering` reads a line without its markers). A passage
-whose colours could not be read is named as not read for marks, with why. A quote matches its
+whose colours could not be read, licensed or not, is named as not read for marks, with why. A quote matches its
 passage with or without the markers (`quote_matching.normalize_for_quote_match` drops them). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one

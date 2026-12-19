@@ -7,6 +7,7 @@ from agent.common.change_marks import trimmed
 from agent.common.change_marks import without_markers
 from agent.common.figure_lettering import without_lettering
 from agent.common.grounding_block import GroundingHit
+from agent.common.licensed_text import LicenceTerms
 from agent.common.passage_print import printed_passages
 from agent.common.source_kinds import Shelf
 
@@ -98,3 +99,11 @@ def test_change_markers_in_short_lines_are_not_figure_lettering():
     runs = ["[~Versammlungsstätten~]", "[+bei Bereichen+]", "[~In Versammlungsräumen darf die~]", "[~In~]", "[~darf~]"]
     body = "\n[…]\n".join([*runs, "[~nicht unterschreiten~]", "[~Stühle~]", "[~müssen~]"])
     assert without_lettering(body) == (body, False)
+
+
+def test_a_licensed_passage_not_read_for_marks_says_so_like_any_other():
+    marked = _hit(marked_against="Ausgabe April 2019")
+    terms = LicenceTerms(licence_class="licensed", quote_max_chars=400, ai_processing=True)
+    table = _hit(body="| GK 5 | REI 90 |", page=28, clause="Tabelle 2b", citation_key="t, p.28", licence=terms)
+    printed = "\n".join(printed_passages([marked, table]))
+    assert "(not read for marks: the colours of this passage could not be read" in printed

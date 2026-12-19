@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
@@ -54,18 +56,35 @@ def _within(chunk: Any, clause: str | None) -> bool:
     return any(name == clause or name.startswith(f"{clause}.") for name in names)
 
 
-def _runs(chunk: Any) -> list[str]:
-    text = chunk.content or ""
-    return [run for mark in stored_marks(chunk.metadata) or () if (run := text[mark.start : mark.end].strip())]
-
-
 def _slight(chunk: Any) -> str | None:
-    runs = _runs(chunk)
+    text = chunk.content or ""
+    marks = [mark for mark in stored_marks(chunk.metadata) or () if text[mark.start : mark.end].strip()]
     own = str(_clause_of(chunk) or "").strip()
-    numbers = [run for run in runs if own and run.rstrip(".") == own]
-    if not runs or any(run not in numbers and any(char.isalnum() for char in run) for run in runs):
+    kinds = {_slight_kind(text, mark, own) for mark in marks}
+    if not kinds or None in kinds:
         return None
-    return _RENUMBERED if numbers else _PUNCTUATION
+    return _RENUMBERED if _RENUMBERED in kinds else _PUNCTUATION
+
+
+def _slight_kind(text: str, mark: Any, own: str) -> str | None:
+    run = text[mark.start : mark.end].strip()
+    if all(char.isspace() or unicodedata.category(char).startswith("P") for char in run):
+        return _PUNCTUATION
+    return (
+        _RENUMBERED
+        if own and run.rstrip(".") == own and _heading_at(text, own) == _line_start(text, mark.start)
+        else None
+    )
+
+
+def _line_start(text: str, at: int) -> int:
+    start = text.rfind("\n", 0, at) + 1
+    return start if not text[start:at].strip() else -1
+
+
+def _heading_at(text: str, own: str) -> int:
+    found = re.search(rf"^[ \t]*{re.escape(own)}\.?(?:\s|$)", text, re.MULTILINE)
+    return found.start() if found else -2
 
 
 def _line_spans(text: str) -> list[tuple[int, int]]:

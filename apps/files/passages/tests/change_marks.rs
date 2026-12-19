@@ -264,3 +264,84 @@ fn the_new_gk_5_column_of_a_table_and_its_new_footnotes_come_out_marked() {
         "{passages:#?}"
     );
 }
+
+fn marks_by_page(pages: &[Page]) -> Vec<(u32, Kind, String)> {
+    let passages = cut_named(pages, Source::Law, Label { file_name: NAME, doc_class: None });
+    let run = |passage: &Passage, start: usize, end: usize| passage.text.chars().skip(start).take(end - start).collect::<String>();
+    passages
+        .iter()
+        .flat_map(|passage| {
+            passage.changes.iter().flat_map(move |changes| changes.marks.iter().map(move |mark| (passage.page, mark.kind, run(passage, mark.start, mark.end))))
+        })
+        .collect()
+}
+
+#[test]
+fn a_clause_that_runs_on_from_the_legend_page_keeps_the_marks_of_its_next_page() {
+    let legend = page(
+        1,
+        vec![
+            line(0, "blau = inhaltliche Änderung gegenüber Ausgabe April 2019", &[("blau = inhaltliche Änderung gegenüber Ausgabe April 2019", BLUE)]),
+            line(1, "grün = editorielle Änderung", &[("grün = editorielle Änderung", GREEN)]),
+            line(2, "0 Vorbemerkungen", &[]),
+            line(3, "Die Anforderungen gelten für alle Gebäude,", &[("alle Gebäude,", GREEN)]),
+        ],
+    );
+    let next = page(
+        2,
+        vec![
+            line(0, "sofern sie neu errichtet werden.", &[("sofern sie neu errichtet werden.", GREEN)]),
+            line(1, "1 Begriffe", &[]),
+            line(2, "Es gelten die Begriffsbestimmungen.", &[("Begriffsbestimmungen", BLUE)]),
+            line(3, "2 Brandabschnitte", &[]),
+            line(4, "Brandabschnitte sind zu bilden.", &[]),
+            line(5, "3 Fluchtwege", &[]),
+            line(6, "Fluchtwege sind freizuhalten.", &[]),
+            line(7, "4 Löschwasser", &[]),
+            line(8, "Löschwasser ist bereitzustellen.", &[]),
+        ],
+    );
+    let marks = marks_by_page(&[legend, next]);
+    assert_eq!(marks, [(1, Kind::Editorial, "sofern sie neu errichtet werden.".to_owned()), (2, Kind::Content, "Begriffsbestimmungen".to_owned())]);
+}
+
+#[test]
+fn a_table_that_runs_on_from_the_legend_page_keeps_the_marks_of_its_next_page() {
+    let head: &[&str] = &["Gebäudeklasse", "Anforderung"];
+    let legend = tabled_page(
+        1,
+        vec![
+            text_at(
+                0,
+                vec![
+                    line(0, "blau = inhaltliche Änderung gegenüber Ausgabe April 2019", &[("blau = inhaltliche Änderung gegenüber Ausgabe April 2019", BLUE)]),
+                    line(1, "grün = editorielle Änderung", &[("grün = editorielle Änderung", GREEN)]),
+                    line(2, "0 Vorbemerkungen", &[]),
+                    line(3, "Tabelle 1: Feuerwiderstand", &[]),
+                ],
+            ),
+            grid(5, &[head, &["GK 1", "REI 30"]], &[(1, 1)]),
+        ],
+    );
+    let next = tabled_page(
+        2,
+        vec![
+            grid(0, &[head, &["GK 5", "REI 90 und A2"]], &[(1, 1)]),
+            text_at(
+                4,
+                vec![
+                    line(0, "1 Begriffe", &[]),
+                    line(1, "Es gelten die Begriffsbestimmungen.", &[("Begriffsbestimmungen", GREEN)]),
+                    line(2, "2 Brandabschnitte", &[]),
+                    line(3, "Brandabschnitte sind zu bilden.", &[]),
+                    line(4, "3 Fluchtwege", &[]),
+                    line(5, "Fluchtwege sind freizuhalten.", &[]),
+                    line(6, "4 Löschwasser", &[]),
+                    line(7, "Löschwasser ist bereitzustellen.", &[]),
+                ],
+            ),
+        ],
+    );
+    let marks = marks_by_page(&[legend, next]);
+    assert_eq!(marks, [(2, Kind::Editorial, "Begriffsbestimmungen".to_owned()), (1, Kind::Content, "REI 90 und A2".to_owned())]);
+}

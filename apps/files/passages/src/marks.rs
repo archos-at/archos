@@ -36,7 +36,7 @@ pub(super) struct Legend {
     content: Colour,
     editorial: Colour,
     against: Option<String>,
-    pub(super) stated_on: u32,
+    stated_on: u32,
     unpainted: BTreeSet<u32>,
 }
 
@@ -54,6 +54,17 @@ impl Legend {
         };
         let unpainted = pages.iter().filter(|page| page.ink.glyphs == 0).map(|page| page.number).collect();
         Some(Self { content: most(&BLUE)?, editorial: most(&GREEN)?, against, stated_on, unpainted })
+    }
+
+    pub(super) fn unpainted_on_its_page(&self, pages: &[Page]) -> Vec<Page> {
+        let mut quiet = pages.to_vec();
+        for block in quiet.iter_mut().filter(|page| page.number == self.stated_on).flat_map(|page| page.blocks.iter_mut()) {
+            match block {
+                reader::Block::Text(text) => text.lines.iter_mut().for_each(|line| line.tints.clear()),
+                reader::Block::Table(table) => table.tints.clear(),
+            }
+        }
+        quiet
     }
 
     pub(super) fn reads(&self, pages: Pages) -> bool {

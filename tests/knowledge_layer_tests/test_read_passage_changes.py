@@ -190,3 +190,26 @@ async def test_a_passage_whose_marks_print_no_text_is_not_listed(chunks):
     text = await _read(document=CHANGES, changes=True)
     assert "7.8.5, p.20" in text and "[+verbinden+]" in text
     assert "7.8.4" not in text and "[+ +]" not in text
+
+
+async def test_a_changed_limit_sign_is_a_content_change_not_punctuation(chunks):
+    row = "| 4 Verkaufsstätten | ≤ 3.000 m² | > 3.000 m² |"
+    chunks[:] = [_chunk("t6", "Tabelle 6", 34, row, _marks(row, ("≤", "content")), chunking="table")]
+    text = await _read(document=CHANGES, changes=True)
+    assert "> | 4 Verkaufsstätten | [+≤+] 3.000 m² | > 3.000 m² |" in text
+    assert "punctuation" not in text
+
+
+async def test_a_table_value_equal_to_its_clause_number_is_not_a_renumbering(chunks):
+    row = "| Durchgangsbreite | 3.1 m |"
+    chunks[:] = [_chunk("t31", "3.1", 5, row, _marks(row, ("3.1", "content")), chunking="table")]
+    text = await _read(document=CHANGES, changes=True)
+    assert "> | Durchgangsbreite | [+3.1+] m |" in text
+    assert "renumbered" not in text
+
+
+async def test_a_clause_whose_heading_number_alone_is_marked_is_a_renumbering(chunks):
+    clause = "7.1.8 Garagen sind zu lüften, siehe 7.1.8 der Ausgabe davor."
+    chunks[:] = [_chunk("p718", "7.1.8", 15, clause, _marks(clause, ("7.1.8", "editorial")))]
+    text = await _read(document=CHANGES, changes=True)
+    assert text == "Changed in number or punctuation only, not quoted: 7.1.8 p.15 (renumbered)."
