@@ -304,6 +304,7 @@ workspace:
   - 'contracts/inbound-mail-signature.json'
   - 'contracts/thread-index.json'
   - 'docs/technical-reference/answer-feedback-export.md'
+  - 'tests/fixtures/base-knowledge/territory_mentions.json'
   - 'tests/fixtures/base-knowledge/turn_law_austria.json'
   - 'tests/fixtures/golden/scoring_parity.json'
   # End of the files this tier's tests read.
