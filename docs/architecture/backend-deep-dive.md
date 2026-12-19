@@ -1716,7 +1716,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    `project` is ever called this project's site.
    A `knowledge-search` query that asks about one Land as its place, and
    names no other, is searched with the context resolved for that Land
-   (`knowledgeContextForQuestion`, the operation's `placeNamedIn`), for a chat
+   (`context/question-place.ts`, the operation's `placeNamedIn`), for a chat
    turn and an outside client alike. It asks when the Land starts the query
    (`Steiermark: …`), follows a placing word (`in Kärnten`, `für die
    Steiermark`) or a town and a comma (`in St. Pölten, Niederösterreich`);

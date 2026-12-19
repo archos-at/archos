@@ -27,7 +27,8 @@ const knowledgeContextForQuestion = vi.hoisted(() => vi.fn())
 const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
-vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn, knowledgeContextForQuestion }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn }))
+vi.mock('@/lib/base-knowledge/context/question-place', () => ({ knowledgeContextForQuestion }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,

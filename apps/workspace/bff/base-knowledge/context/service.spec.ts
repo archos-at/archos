@@ -52,7 +52,8 @@ vi.mock('./last-answer', async (original) => ({ ...(await original<typeof import
 import { graphFromProposals } from '../chain/from-proposals'
 import { editionBindingsOf } from './resolve'
 import { proposedRecordSchema } from '../platform/wire'
-import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForQuestion, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
+import { knowledgeContextForQuestion } from './question-place'
+import { contextCacheKey, contextDigest, contextForPage, knowledgeContextForStatedSite, knowledgeContextForTurn, referenceDateOf, shapeOf } from './service'
 import { knowledgeContextSchema } from './wire'
 
 const AUSTRIA = {
