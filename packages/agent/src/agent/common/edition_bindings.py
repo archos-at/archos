@@ -9,6 +9,7 @@ from agent.common.wire_values import text_of
 
 MAX_EDITIONS = 200
 MAX_BINDING_TERRITORIES = 32
+MAX_DEVIATIONS = 8
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class EditionBinding:
     since: str | None = None
     source_url: str | None = None
     designation: str | None = None
+    deviations: tuple[str, ...] = ()
 
     @property
     def law(self) -> str:
@@ -34,6 +36,7 @@ class EditionBindings:
     corpus_files: tuple[str, ...] = ()
     designation: str | None = None
     title: str = ""
+    interprets: str | None = None
 
     @property
     def binding_in(self) -> tuple[str, ...]:
@@ -58,6 +61,7 @@ def _edition_bindings(value: object) -> tuple[EditionBinding, ...]:
             since=day_of(item.get("since")),
             source_url=public_url_of(item.get("sourceUrl")),
             designation=text_of(item.get("designation")),
+            deviations=strings_of(item.get("deviations"))[:MAX_DEVIATIONS],
         )
         for item in items[:MAX_BINDING_TERRITORIES]
         if isinstance(item, dict) and all(text_of(item.get(name)) for name in ("territory", "workId", "title"))
@@ -74,6 +78,7 @@ def parse_editions(value: object) -> tuple[EditionBindings, ...]:
             corpus_files=strings_of(item.get("corpusFiles")),
             designation=text_of(item.get("designation")),
             title=text_of(item.get("title")) or "",
+            interprets=text_of(item.get("interprets")),
         )
         for item in items[:MAX_EDITIONS]
         if isinstance(item, dict) and text_of(item.get("editionId")) and text_of(item.get("label"))

@@ -387,7 +387,7 @@ consolidations: re-check each on RIS before quoting it.
 | Kärnten | RL 1–6: 2023 | 2024-12-31 | K-BTV 2024 (LGBl. 105/2024) |
 | Salzburg | RL 1–5: 2023; RL 6: März 2015 | 2026-09-01 | Sbg. BTV, LGBl. 83/2026 |
 | Tirol | RL 1–5: 2023, RL 6: 2025 without Pkt 2.2 and 2.3.1 | 2026-07-16 | TBV 2026 § 43 (LGBl. 59/2026) |
-| Vorarlberg | RL 1–6: 2019 | 2022-01-01 | BTV as amended by LGBl. 67/2021 |
+| Vorarlberg | RL 1–6: 2019 | 2022-01-01 | BTV § 11 Abs. 1 as amended by LGBl. 67/2021; Abs. 2–8 deviate from RL 2, Abs. 9–10 from RL 2.2 |
 | Burgenland | RL 1–5: 2019, RL 6: 2025 | 2021-04-10; RL 6 2026-11-05 | Bgld. BauVO 2008 as amended by LGBl. 22/2021; RL 6 by LGBl. 75/2026 |
 
 NÖ BTV 2014 idF LGBl. 73/2026, issued 2026-12-17, names no day of its own and is
