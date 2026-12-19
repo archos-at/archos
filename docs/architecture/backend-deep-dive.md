@@ -1354,7 +1354,14 @@ passages, and the special parts out of scope), all
    "2.5 Meter", or a date such as "Stichtag 1.1.24") comes first, only in the
    edition the question names, else in the guideline it names, else in the
    guideline that leads, and never in a part out of scope
-   (`clause_numbers.named_clauses`).
+   (`clause_numbers.named_clauses`). A binding clause that cites another
+   Punkt of its own document ("wie unter Punkt 3.9.2 gefordert", "der Punkte
+   3.9.2 bis 3.9.4"; not "Punkt 6.3 der Tabelle 5" and not a Punkt of another
+   guideline or standard) brings it along: the same fetch brings the text of
+   up to eight cited clauses of the pool (`clause_numbers.cited_clauses`,
+   `_Site.cited_by`), the rerank cut keeps them, and a clause cited by one of
+   the first six hits stands right after it, ahead of a sibling the reranker
+   scored higher (`_cited_after`, `kept_together`).
 
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
    text a chunk that is only a breadcrumb or a heading (a clause whose last

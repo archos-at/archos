@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from dataclasses import field
 
+from .clause_numbers import cited_clauses
 from .clause_numbers import named_clauses
 
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
@@ -14,6 +15,8 @@ RULES_OF_NOTES = 8
 SIBLINGS_FOR_OPENING = 2
 SUB_CLAUSE = re.compile(r"\d+(?:\.\d+)+")
 CLAUSES_WITH_PARTS = 24
+CITED_FROM_FIRST = 6
+CITED_RULES = 8
 
 
 def _context_uses() -> tuple:
@@ -136,6 +139,13 @@ class _Site:
         parent, _, number = clause.rpartition(".")
         return (edition, f"{parent}.1") if number != "1" else None
 
+    def cited_by(self, chunk) -> list[tuple[str, str]]:
+        place = self.whole_place(chunk)
+        if place is None or self.out_of_place(place[0]):
+            return []
+        edition, own = place
+        return [(edition, clause) for clause in cited_clauses(getattr(chunk, "content", None)) if clause != own]
+
     def whole_place(self, chunk) -> tuple[str, str] | None:
         edition, clause = _place(chunk)
         use = self.by_edition.get(edition)
@@ -199,6 +209,7 @@ def each_part_kept(ranked: list, reach: int, query: str) -> list:
     head = ranked[:reach]
     held = {_place(chunk)[0] for chunk in head}
     wanted = {place for chunk in head for place in (site.whole_place(chunk), site.rule_of(chunk)) if place}
+    wanted |= {place for chunk in head for place in site.cited_by(chunk)}
     texts = [chunk for chunk in ranked[reach:] if _place(chunk) in wanted and not is_table(chunk)]
     rules = {site.rule_of(chunk) for chunk in head} - {None} - {_place(chunk) for chunk in [*head, *texts]}
     tables = {id(chunk) for chunk in _stand_ins(ranked[reach:], rules)}
@@ -227,8 +238,10 @@ def kept_together(capped: list, ordered: list, query: str) -> list:
     present = {_place(chunk) for chunk in capped}
     for rank, chunk in enumerate(capped):
         rule = site.rule_of(chunk)
-        rule, whole = rule if rule and not site.out_of_place(rule[0]) else None, site.whole_place(chunk)
-        joined = _joined([o for o in left if id(o) not in groups], rule, whole, present)
+        rule = rule if rule and not site.out_of_place(rule[0]) else None
+        cited = site.cited_by(chunk) if rank < CITED_FROM_FIRST else []
+        places = {rule, site.whole_place(chunk), *(place for place in cited if place not in present)} - {None}
+        joined = _joined([o for o in left if id(o) not in groups], rule, places, present)
         present |= {_place(each) for each in joined}
         groups |= {id(each): rank for each in (chunk, *joined)} if joined else {}
         together += [*(o for o in joined if _place(o) == rule), chunk, *(o for o in joined if _place(o) != rule)]
@@ -245,8 +258,8 @@ def _pairs_in_cap(capped: list, site: _Site, groups: dict[int, int]) -> dict[int
     return paired
 
 
-def _joined(left: list, rule, whole, present: set) -> list:
-    texts = [chunk for chunk in left if _place(chunk) in (rule, whole) and not is_table(chunk)]
+def _joined(left: list, rule, places: set, present: set) -> list:
+    texts = [chunk for chunk in left if _place(chunk) in places and not is_table(chunk)]
     if rule is None or rule in present or any(_place(chunk) == rule for chunk in texts):
         return texts
     return [*_stand_ins(left, {rule}), *texts]
@@ -283,8 +296,9 @@ def rules_missing(chunks: list, query: str) -> dict[str, list[str]]:
         if rule and SUB_CLAUSE.fullmatch(rule[1]) and not site.out_of_place(rule[0])
     ]
     rules = [rule for rule in dict.fromkeys([*_openings([*held, *notes], site), *notes]) if rule not in held]
+    cited = [place for place in dict.fromkeys(p for chunk in chunks for p in site.cited_by(chunk)) if place not in held]
     missing: dict[str, list[str]] = {}
-    for edition, clause in rules[:RULES_OF_NOTES]:
+    for edition, clause in dict.fromkeys([*rules[:RULES_OF_NOTES], *cited[:CITED_RULES]]):
         missing.setdefault(edition, []).append(clause)
     return missing
 
@@ -320,7 +334,20 @@ def _place(chunk) -> tuple[str | None, str | None]:
 
 def _leads_first(chunks: list, site: _Site) -> list:
     rules_first = _lifted(chunks, site.rule_of, ahead=True)
-    return _parts_together(_lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False), site)
+    openings = _lifted(rules_first, lambda chunk: site.opening_of(_place(chunk)), ahead=False)
+    return _parts_together(_cited_after(openings, site), site)
+
+
+def _cited_after(chunks: list, site: _Site) -> list:
+    placed: dict[int, object] = {}
+    for rank, chunk in enumerate(chunks):
+        cited = site.cited_by(chunk) if rank < CITED_FROM_FIRST and id(chunk) not in placed else []
+        followers = [
+            next((other for other in chunks if _place(other) == place and id(other) not in placed), None)
+            for place in cited
+        ]
+        placed |= {id(each): each for each in (chunk, *followers) if each is not None and id(each) not in placed}
+    return list(placed.values())
 
 
 def _parts_together(chunks: list, site: _Site) -> list:
