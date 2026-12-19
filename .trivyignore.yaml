@@ -38,8 +38,9 @@ vulnerabilities:
       fixed in 3.19) and rabbitmq 4.2.9-management (2.39-0ubuntu8.9, fixed in
       8.13). None of them passes OUTPUT_CHARSET either. Their rebuilds that
       carry the fix (clickhouse 26.8.59.11 of 2026-12-08, rabbitmq of
-      2026-12-04) are under two weeks old on 2026-12-09, and pgbouncer's
-      newest build is our pin. Move those pins too before deleting this entry.
+      2026-12-04) are under two weeks old on 2026-12-09. pgbouncer moved to
+      1.26.2-202612161030-trixie on 2026-12-19, which an empty-file scan finds
+      clean. Move the other two pins too before deleting this entry.
 
       It also matches both Langfuse 4.96.0 images (glibc 2.34-290.el9_9, fixed
       in el9_9.2; UBI 9), read from a local trivy 0.61.1 scan with this file
@@ -222,49 +223,51 @@ vulnerabilities:
   - id: CVE-2026-124709
     expired_at: 2026-12-23
     statement: |
-      OpenSSL 3.5.9-r1 (libcrypto3, libssl3) in clamav/clamav:1.5.5 (alpine
-      3.24.4): denial of service via a memory leak in QUIC, fixed in 3.5.9-r2.
-      Docker Hub's newest 1.5.5 rebuild (2026-11-30) still carries 3.5.9-r1 and
-      there is no 1.5.6; the Debian variant trades it for another HIGH. Not
-      reachable: clamd speaks no QUIC, and only the in-cluster scanner client
-      reaches it. Boxed seven days on the owner's decision (2026-12-01): move
-      the pin to the first rebuild with 3.5.9-r2 and delete this entry.
-
-      Extended two weeks on 2026-12-09, when the expiry of 2026-12-08 left the
-      weekly Security run red: Docker Hub's 1.5.5 tag still names the
-      2026-11-30 build. This id and CVE-2026-107494 also match pgbouncer 1.26.1
-      (libssl3t64 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1), whose newest
-      build (1.26.1-202611251233-trixie) is our pin; PgBouncer's TLS speaks no
-      QUIC either. Neither image has an upstream issue for it: the fixed
-      Alpine and Debian packages arrive with the next rebuild of each
-      (Cisco-Talos/clamav-docker, cloudnative-pg/pgbouncer-containers). Move
-      both pins to those rebuilds and delete these three entries.
-
-      Both ids also match both Langfuse 4.96.0 images (openssl-libs
-      1:3.5.9-1.el9_9, fixed in 3.5.10-1.el9_9; UBI 9), read from a local
-      trivy 0.61.1 scan of the new digests with this file EMPTY on
-      2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and
+      openssl-libs 1:3.5.9-1.el9_9 in both Langfuse 4.96.0 images (UBI 9):
+      denial of service via a memory leak in QUIC, fixed in 3.5.10-1.el9_9,
+      read from a local trivy 0.61.1 scan of the digests with this file EMPTY
+      on 2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and
       only the pods its NetworkPolicy names reach Langfuse (shared Langfuse
       context above). Move the Langfuse pins to a release on the fixed
-      openssl-libs, at least two weeks old, before deleting these entries.
+      openssl-libs, at least two weeks old, and delete this entry and
+      CVE-2026-107494.
+
+      It also matched clamav 1.5.5 and pgbouncer 1.26.1 until 2026-12-19, when
+      their pins moved to the clamav 1.5.5 rebuild of 2026-12-14 and pgbouncer
+      1.26.2-202612161030-trixie; an empty-file scan of both finds neither id.
 
   - id: CVE-2026-107494
     expired_at: 2026-12-23
     statement: |
-      OpenSSL 3.5.9-r1 (libcrypto3) in clamav/clamav:1.5.5: denial of service
-      via unbounded QUIC frames, fixed in 3.5.10-r0. The 2026-11-30 rebuild
-      carries the same package. Not reachable: clamd speaks no QUIC. Boxed
-      seven days on the owner's decision (2026-12-02), extended with
-      CVE-2026-124709 on 2026-12-09 (also in pgbouncer); exit as that one.
+      openssl-libs in both Langfuse 4.96.0 images: denial of service via
+      unbounded QUIC frames, fixed in 3.5.10. Same reach and exit as
+      CVE-2026-124709.
 
-  - id: CVE-2026-140044
-    expired_at: 2026-12-23
+  - id: CVE-2026-124747
+    expired_at: 2026-12-26
     statement: |
-      busybox and ssl_client 1.37.0-r31 in clamav/clamav:1.5.5, fixed in r32;
-      the 2026-11-30 rebuild carries the same package. clamd runs no busybox
-      applet on untrusted input; only the in-cluster scanner client reaches it.
-      Boxed seven days on the owner's decision (2026-12-02), extended with
-      CVE-2026-124709 on 2026-12-09; exit as that one.
+      busybox, busybox-binsh and ssl_client 1.38.0-r9 in the clamav/clamav:1.5.5
+      rebuild of 2026-12-14 (fixed in 1.38.0-r12): a heap overflow in wget's
+      FTP resume. Docker Hub's 1.5.5 tag names that build, read with a local
+      trivy 0.61.1 scan with this file EMPTY on 2026-12-19. Not reachable:
+      clamd runs no wget, freshclam downloads with libcurl, and only the
+      in-cluster scanner client reaches the pod. Boxed seven days
+      (2026-12-19), because it turned the promotion of develop 4cf9f15f1
+      (#2861) red: move the pin to the first rebuild on r12 and delete this
+      entry.
+
+  - id: CVE-2026-150246
+    expired_at: 2026-12-26
+    statement: |
+      shadow-utils (login, passwd) 1:4.13+dfsg1-4ubuntu3.2 in
+      rabbitmq:4.2.9-management, fixed in 3.4: a local privilege escalation
+      through a symlink race with AccountsService. The container runs no
+      AccountsService, no login session and no setuid shadow tool; the broker
+      runs as the rabbitmq user. Docker Hub's newest 4.2.9-management build
+      (2026-12-04) still carries 3.2, read from a local trivy 0.61.1 scan with
+      this file EMPTY on 2026-12-19. Boxed seven days (2026-12-19), because it
+      turned the promotion of develop 4cf9f15f1 (#2861) red: move the pin to
+      the first 4.2.x rebuild on 3.4 and delete this entry.
 
   # ── ClickHouse (ADR-0044) ─────────────────────────────────────────────────
   #
