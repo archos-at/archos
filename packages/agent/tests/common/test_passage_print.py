@@ -244,6 +244,17 @@ class TestTheRestIsListedByPlace:
             '\nalso [2] p.4 drawing, [3] p.5 table "Abbildung 26: gemeinsame Fluchtwege bei Wohnungen"'
         )
 
+    def test_a_clause_that_leads_into_its_table_brings_the_table_with_text(self):
+        lead = _hit(3, clause="7.1.4", body="7.1.4 Für Brandabschnitte von Ställen gilt")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        read = passages(_text(lead, table, _hit(5), excerpts=1))
+        assert [(p.label, p.body is not None) for p in read] == [("1", True), ("2", True), ("3", False)]
+
+    def test_a_clause_that_ends_its_sentence_brings_nothing(self):
+        done = _hit(3, clause="7.1.4", body="7.1.4 Es gilt Tabelle 2.")
+        table = _hit(3, clause="7.1.4", content_type="table", body="| Fläche | 2.400 m² |")
+        assert [p.body is not None for p in passages(_text(done, table, excerpts=1))] == [True, False]
+
     def test_a_caller_that_asks_nothing_gets_every_text_and_no_call(self):
         text = _text(*self.HITS)
         assert all(p.body for p in passages(text)) and "call-operation" not in text

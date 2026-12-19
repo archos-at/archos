@@ -20,6 +20,7 @@ _FOOTNOTE = re.compile(r"\((\d+)\)\s")
 _RULE = re.compile(r"[\s|:-]+")
 MAX_QUOTED_RUNS = 3
 MAX_PIECE_CHARS = 100
+EDITORIAL_ONLY = "editorial changes only"
 _CONTEXT_WORDS = 3
 _NEW_SHARE = 0.95
 
@@ -85,7 +86,7 @@ def _worded(summary: _Summary, quoted: int) -> str:
     footnotes = [f"new footnote{'s' if len(notes) > 1 else ''} {_listed(notes)}"] if notes else []
     shown = [*summary.pieces, *footnotes, *runs[:quoted], *([f"{more} more"] if more > 0 else [])]
     if not shown:
-        return "editorial changes only" if summary.editorial else ""
+        return EDITORIAL_ONLY if summary.editorial else ""
     return ", ".join(shown) + ("; editorial changes besides" if summary.editorial else "")
 
 

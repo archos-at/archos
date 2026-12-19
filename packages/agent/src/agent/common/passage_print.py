@@ -62,6 +62,8 @@ _SHELF_WORDS = {Shelf.PROJECT: "project file", Shelf.OFFICE_SHELF: "office libra
 
 _PLAIN_CONTENT_TYPES = frozenset({"text", "pdf"})
 _FIGURE_CONTENT_TYPES = frozenset({"drawing", "image", "chart"})
+_TABLE_CONTENT_TYPES = frozenset({"table"})
+_SENTENCE_ENDS = (".", "!", "?", ";", "|")
 _SLUG_RE = re.compile(r"[a-z0-9]+(?:[_-][a-z0-9]+)*")
 _PLACE_RE = re.compile(
     r"(?:§§? ?|Art\.? ?|Punkt |Tabelle |Anhang )?\d{1,4}(?:\.\d{1,3})*[a-z]?"
@@ -81,7 +83,7 @@ class _Document:
 
 def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
     hits, unread = _one_header(hits)
-    with_text = excerpts_of(len(hits))
+    with_text = _with_lead(hits, excerpts_of(len(hits)))
     yield from _head(hits, with_text)
     quotes = dict(enumerate(_quotes(hits[:with_text], unread), 1))
     stated: dict[str, int] = {}
@@ -99,6 +101,21 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
             listed = ", ".join(f"[{number}] {_listed(hit, number in unread)}" for number, hit in document.places)
             yield f"{ALSO if document.texts else AT}{listed}"
     yield from _call_for_text(hits, with_text)
+
+
+def _with_lead(hits: Sequence[GroundingHit], with_text: int) -> int:
+    if 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text]):
+        return with_text + 1
+    return with_text
+
+
+def _leads_into(lead: GroundingHit, hit: GroundingHit) -> bool:
+    same_clause = bool(lead.document_id and lead.clause) and (hit.document_id, hit.clause) == (
+        lead.document_id,
+        lead.clause,
+    )
+    open_end = not lead.body.rstrip().endswith(_SENTENCE_ENDS) and not lead.body_truncated
+    return same_clause and open_end and lead.content_type not in _TABLE_CONTENT_TYPES
 
 
 def _one_header(hits: Sequence[GroundingHit]) -> tuple[list[GroundingHit], frozenset[int]]:
