@@ -5,6 +5,7 @@ import type { BuildingScope } from '../rulesets/applicability'
 import type { GraphEdition, KnowledgeGraph, ResolvedChain } from '../chain/graph'
 import { nameOf, provisionAddressOf, renderChainText, keyOfUse, roleSinceOf, type UseNotes } from '../chain/text'
 import { PLATFORM_FRESHNESS_DAYS } from '../platform/freshness'
+import { interpretedEditions } from './interpretations'
 import type { ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind } from '../wire/vocab'
 import {
   GATE_STATES,
@@ -12,6 +13,7 @@ import {
   MAX_CONTEXT_USES,
   MAX_BINDING_TERRITORIES,
   MAX_CONTEXT_EDITIONS,
+  MAX_DEVIATIONS,
   MAX_ISSUER_CHARS,
   MAX_SITE_PLACES,
   type ContextEdition,
@@ -56,6 +58,7 @@ export interface BoundEdition {
   title: string
   label: string
   corpusFiles: readonly string[]
+  interprets?: string | null
 }
 
 export interface BindingLaw {
@@ -66,12 +69,19 @@ export interface BindingLaw {
   sourceUrl: string | null
 }
 
+export interface Deviation {
+  provision: string | null
+  validFrom: string | null
+  validTo: string | null
+}
+
 export interface EditionBinding {
   editionId: string
   law: BindingLaw
   territoryIds: readonly string[]
   validFrom: string | null
   validTo: string | null
+  deviations?: readonly Deviation[]
 }
 
 export interface EditionBindings {
@@ -84,8 +94,9 @@ export const NO_EDITION_BINDINGS: EditionBindings = { editions: [], bindings: []
 
 export function editionsOn(held: EditionBindings, date: string): ContextEdition[] {
   const bindings = new Map<string, ContextEditionBinding[]>()
-  for (const { editionId, law, territoryIds, validFrom, validTo } of held.bindings) {
+  for (const { editionId, law, territoryIds, validFrom, validTo, deviations = [] } of held.bindings) {
     if (!inInterval(date, validFrom, validTo)) continue
+    const deviating = deviationsOn(deviations, date)
     const stated = territoryIds.map((id) => ({
       territory: nameOf(held.territoryNames.get(id) ?? id),
       workId: law.workId,
@@ -94,6 +105,7 @@ export function editionsOn(held: EditionBindings, date: string): ContextEdition[
       address: nameOf(law.provision) ? provisionAddressOf(law, law.provision) : null,
       since: validFrom,
       sourceUrl: law.sourceUrl,
+      ...(deviating.length > 0 ? { deviations: deviating } : {}),
     }))
     bindings.set(editionId, [...(bindings.get(editionId) ?? []), ...stated])
   }
@@ -109,7 +121,13 @@ export function editionsOn(held: EditionBindings, date: string): ContextEdition[
         .sort((a, b) => (a.territory < b.territory ? -1 : a.territory > b.territory ? 1 : 0))
         .slice(0, MAX_BINDING_TERRITORIES),
       corpusFiles: [...edition.corpusFiles].slice(0, 16),
+      ...(edition.interprets ? { interprets: edition.interprets } : {}),
     }))
+}
+
+function deviationsOn(deviations: readonly Deviation[], date: string): string[] {
+  const named = deviations.filter((deviation) => inInterval(date, deviation.validFrom, deviation.validTo)).map((deviation) => nameOf(deviation.provision))
+  return [...new Set(named.filter((provision) => provision.length > 0))].slice(0, MAX_DEVIATIONS)
 }
 
 export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly string[]): EditionBindings {
@@ -121,18 +139,42 @@ export function editionBindingsOf(graph: KnowledgeGraph, countries: readonly str
     const territoryIds = (work?.territoryIds ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
     if (!work || territoryIds.length === 0) return []
     const law = { workId: work.id, designation: work.designation, title: work.title, provision: relation.provision, sourceUrl: relation.sourceUrl }
-    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo }]
+    const deviations = deviationsOf(graph, relation)
+    return [{ editionId: relation.toId, law, territoryIds, validFrom: relation.validFrom, validTo: relation.validTo, ...(deviations.length > 0 ? { deviations } : {}) }]
   })
   const boundWorks = new Set(bindings.map((binding) => graph.editions.get(binding.editionId)?.workId))
+  const interprets = commentariesOf(graph, boundWorks)
   const editions = [...graph.editions.values()].flatMap((edition) => {
     const work = graph.works.get(edition.workId)
-    if (!work || !boundWorks.has(work.id)) return []
-    return [{ id: edition.id, workId: work.id, designation: work.designation, title: work.title, label: edition.label, corpusFiles: edition.corpusFiles }]
+    if (!work || !(boundWorks.has(work.id) || interprets.has(edition.id))) return []
+    const shown = { id: edition.id, workId: work.id, designation: work.designation, title: work.title, label: edition.label, corpusFiles: edition.corpusFiles }
+    return [{ ...shown, interprets: interprets.get(edition.id) ?? null }]
   })
   const territoryNames = new Map(
     bindings.flatMap((binding) => binding.territoryIds).map((id) => [id, graph.territories.get(id)?.name ?? id] as const),
   )
   return { editions, bindings, territoryNames }
+}
+
+function deviationsOf(graph: KnowledgeGraph, binding: KnowledgeGraph['relations'][number]): Deviation[] {
+  return graph.relations
+    .filter((relation) => relation.relationType === 'deviates_from' && relation.fromId === binding.fromId && relation.toId === binding.toId)
+    .map((relation) => ({ provision: relation.provision, validFrom: relation.validFrom, validTo: relation.validTo }))
+}
+
+function commentariesOf(graph: KnowledgeGraph, boundWorks: ReadonlySet<string | undefined>): Map<string, string> {
+  const workOf = (id: string) => (graph.works.has(id) ? id : graph.editions.get(id)?.workId)
+  const day = (edition: GraphEdition) => edition.inForceFrom ?? edition.issuedOn
+  const commentaries = graph.relations.flatMap((relation) => {
+    const commentaryWork = relation.relationType === 'interprets' ? workOf(relation.fromId) : undefined
+    const interpretsWorkId = workOf(relation.toId)
+    if (!commentaryWork || graph.works.get(commentaryWork)?.kind !== 'commentary' || !interpretsWorkId || !boundWorks.has(interpretsWorkId)) return []
+    return [...graph.editions.values()]
+      .filter((edition) => edition.workId === commentaryWork)
+      .map((edition) => ({ id: edition.id, workId: commentaryWork, day: day(edition), interpretsWorkId }))
+  })
+  const interpreted = [...graph.editions.values()].map((edition) => ({ id: edition.id, workId: edition.workId, day: day(edition) }))
+  return interpretedEditions(commentaries, interpreted)
 }
 
 export { countryOf }

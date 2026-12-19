@@ -3773,10 +3773,14 @@
         "type": "edition",
         "key": "oib-rl-2-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. a), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3796,10 +3800,14 @@
         "type": "edition",
         "key": "oib-rl-2-1-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. b), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3819,10 +3827,14 @@
         "type": "edition",
         "key": "oib-rl-2-2-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. c), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3842,10 +3854,14 @@
         "type": "edition",
         "key": "oib-rl-2-3-2019"
       },
-      "provision": "Vbg. BTV idF LGBl. 67/2021",
+      "provision": "§ 11 Abs. 1 Vbg. BTV idF LGBl. 67/2021",
       "validFrom": "2022-01-01",
       "validTo": null,
       "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (1) „Den in den §§ 5 bis 10 festgelegten Anforderungen wird entsprochen, wenn nachstehende Richtlinien des Österreichischen Instituts für Bautechnik eingehalten werden“, lit. d), read 2026-12-19"
+        },
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
@@ -3941,6 +3957,92 @@
         {
           "url": "https://www.oib.or.at/kernaufgaben/oib-richtlinien/#inkrafttreten",
           "note": "OIB, Inkrafttreten der OIB-Richtlinien (Stand Oktober 2026; RL 6 2025: Stand Juli 2026), read 2026-11-10"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-8-oib-rl-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "vbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_11__abs_2",
+          "to": "pkt_2.2.1"
+        },
+        {
+          "from": "par_11__abs_3",
+          "to": "pkt_3.1.1"
+        },
+        {
+          "from": "par_11__abs_4",
+          "to": "pkt_3.4.7"
+        },
+        {
+          "from": "par_11__abs_5",
+          "to": "pkt_3.5.3"
+        },
+        {
+          "from": "par_11__abs_6",
+          "to": "pkt_3.5.8"
+        },
+        {
+          "from": "par_11__abs_7",
+          "to": "pkt_3.12.1"
+        },
+        {
+          "from": "par_11__abs_8",
+          "to": "pkt_7.7.6"
+        }
+      ],
+      "provision": "§ 11 Abs. 2 bis 8 Vbg. BTV idF LGBl. 67/2021",
+      "validFrom": "2022-01-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (2) „Abweichend von Punkt 2.2.1 in Verbindung mit Tabelle 1b, Zeile 1.2, Zeile 2.2 und Zeile 4.3 der OIB-Richtlinie 2“; (3) „Abweichend von Punkt 3.1.1“; (4) „Abweichend von Punkt 3.4.7“; (5) „Abweichend von Punkt 3.5.3 lit. a und b“; (6) „Abweichend von Punkt 3.5.8 lit. b“; (7) „Abweichend von Punkt 3.12.1 dritter Satz“; (8) „Abweichend von Punkt 7.7.6 und 6.3 der Tabelle 5 der OIB-Richtlinie 2“, read 2026-12-19"
+        }
+      ]
+    },
+    {
+      "type": "relation",
+      "key": "at-8-oib-rl-2-2-2019-deviations",
+      "relationType": "deviates_from",
+      "mode": null,
+      "from": {
+        "type": "work",
+        "key": "vbg-btv"
+      },
+      "to": {
+        "type": "edition",
+        "key": "oib-rl-2-2-2019"
+      },
+      "anchors": [
+        {
+          "from": "par_11__abs_9",
+          "to": "pkt_5.4.3"
+        },
+        {
+          "from": "par_11__abs_10",
+          "to": "pkt_5.5.1"
+        }
+      ],
+      "provision": "§ 11 Abs. 9 und 10 Vbg. BTV idF LGBl. 67/2021",
+      "validFrom": "2022-01-01",
+      "validTo": null,
+      "citations": [
+        {
+          "url": "https://ogd.ris.bka.gv.at/Dokumente/Landesnormen/LVB40041875/LVB40041875.xml",
+          "note": "RIS LVB40041875, § 11 BTV idF LGBl. 67/2021, in force since 2022-01-01: (9) „Abweichend von Punkt 5.4.3 der OIB-Richtlinie 2.2 ist eine Schleuse erst ab 800 m² erforderlich“; (10) „Abweichend von Punkt 5.5.1 lit. b der OIB-Richtlinie 2.2 darf die Nutzfläche 800 m² betragen“, read 2026-12-19"
         }
       ]
     },

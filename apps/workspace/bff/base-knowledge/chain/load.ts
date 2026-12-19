@@ -1,7 +1,7 @@
 import { appliesWhenTableSchema } from '../wire/applies-when'
 import { sourceRefsOf } from './source-refs'
 import 'server-only'
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { sqlTextArray } from '@/lib/db/sql-list'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -11,7 +11,8 @@ import { recordReadable } from '../store/visibility'
 import { countryOf, walkSeeds } from './territory-chain'
 import { MAX_ROUTE_DEPTH } from './resolve'
 import type { GraphEdition, GraphOwner, GraphRelation, GraphTerritory, GraphWork, KnowledgeGraph } from './graph'
-import type { EditionBinding, EditionBindings } from '../context/resolve'
+import type { BoundEdition, EditionBinding, EditionBindings } from '../context/resolve'
+import { interpretedEditions } from '../context/interpretations'
 
 export const MAX_ROWS = 20_000
 
@@ -308,6 +309,7 @@ interface BindingRow extends Record<string, unknown> {
   valid_from: string | null
   valid_to: string | null
   territory_ids: string[] | null
+  deviations: { provision: string | null; validFrom: string | null; validTo: string | null }[] | null
 }
 
 interface BoundEditionRow extends Record<string, unknown> {
@@ -317,6 +319,11 @@ interface BoundEditionRow extends Record<string, unknown> {
   title: string
   label: string
   corpus_files: string[] | null
+  day: string | null
+}
+
+interface CommentaryEditionRow extends BoundEditionRow {
+  interprets_work_id: string
 }
 
 interface TerritoryNameRow extends Record<string, unknown> {
@@ -327,7 +334,11 @@ interface TerritoryNameRow extends Record<string, unknown> {
 async function bindingRows(organizationId: string): Promise<BindingRow[]> {
   return getDb().execute<BindingRow>(sql`
     SELECT x.to_id AS edition_id, x.provision, ${firstCitationUrl} AS source_url, x.valid_from, x.valid_to,
-      w.work_id, w.designation, w.title, w.territory_ids
+      w.work_id, w.designation, w.title, w.territory_ids,
+      (SELECT json_agg(json_build_object('provision', d.provision, 'validFrom', d.valid_from, 'validTo', d.valid_to) ORDER BY dr.id)
+         FROM knowledge_records dr JOIN knowledge_relation_revisions d ON d.revision_id = dr.head_revision_id
+         WHERE dr.type = 'relation' AND ${recordReadable('dr', organizationId)}
+           AND d.relation_type = 'deviates_from' AND d.from_id = x.from_id AND d.to_id = x.to_id) AS deviations
     FROM knowledge_records r JOIN knowledge_relation_revisions x ON x.revision_id = r.head_revision_id
     JOIN knowledge_revisions kr ON kr.revision_id = r.head_revision_id
     LEFT JOIN LATERAL (
@@ -344,9 +355,37 @@ async function bindingRows(organizationId: string): Promise<BindingRow[]> {
     LIMIT ${MAX_ROWS}`)
 }
 
+const editionCorpusFiles = sql`(SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
+  FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
+  WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL)`
+
+async function commentaryEditions(organizationId: string, bound: readonly string[]): Promise<CommentaryEditionRow[]> {
+  const workOfEnd = (id: SQL, type: SQL) => sql`CASE WHEN ${type} = 'work' THEN ${id} ELSE (
+    SELECT ee.work_id FROM knowledge_records er JOIN knowledge_edition_revisions ee ON ee.revision_id = er.head_revision_id WHERE er.id = ${id}) END`
+  return getDb().execute<CommentaryEditionRow>(sql`
+    WITH links AS (
+      SELECT DISTINCT ${workOfEnd(sql`x.from_id`, sql`x.from_type`)} AS commentary_work_id, ${workOfEnd(sql`x.to_id`, sql`x.to_type`)} AS interprets_work_id
+      FROM knowledge_records lr JOIN knowledge_relation_revisions x ON x.revision_id = lr.head_revision_id
+      WHERE lr.type = 'relation' AND ${recordReadable('lr', organizationId)} AND x.relation_type = 'interprets'
+    )
+    SELECT r.id, e.label, e.work_id, w.identifiers ->> 'designation' AS designation, w.title,
+      COALESCE(e.in_force_from, e.issued_on) AS day, ${editionCorpusFiles} AS corpus_files, l.interprets_work_id
+    FROM knowledge_records r JOIN knowledge_edition_revisions e ON e.revision_id = r.head_revision_id
+    JOIN links l ON l.commentary_work_id = e.work_id
+    JOIN knowledge_records wr ON wr.id = e.work_id
+    JOIN knowledge_work_revisions w ON w.revision_id = wr.head_revision_id AND w.kind = 'commentary'
+    WHERE r.type = 'edition' AND ${recordReadable('r', organizationId)}
+      AND l.interprets_work_id IN (
+        SELECT be.work_id FROM knowledge_records br JOIN knowledge_edition_revisions be ON be.revision_id = br.head_revision_id
+        WHERE br.id = ANY(${sqlTextArray(bound)}))
+    ORDER BY r.id
+    LIMIT ${MAX_ROWS}`)
+}
+
 async function siblingEditions(organizationId: string, bound: readonly string[]): Promise<BoundEditionRow[]> {
   return getDb().execute<BoundEditionRow>(sql`
     SELECT r.id, e.label, e.work_id, w.identifiers ->> 'designation' AS designation, w.title,
+      COALESCE(e.in_force_from, e.issued_on) AS day,
       (SELECT array_agg(m.corpus_file ORDER BY m.corpus_file)
          FROM knowledge_records mr JOIN knowledge_manifestation_revisions m ON m.revision_id = mr.head_revision_id
          WHERE mr.organization_id IS NULL AND m.edition_id = r.id AND m.corpus_file IS NOT NULL) AS corpus_files
@@ -370,30 +409,40 @@ async function territoryNames(organizationId: string, ids: readonly string[]): P
     LIMIT ${MAX_ROWS}`)
 }
 
+const boundEditionOf = (row: BoundEditionRow, interprets: string | null = null): BoundEdition => ({
+  id: row.id,
+  workId: row.work_id,
+  designation: row.designation,
+  title: row.title,
+  label: row.label,
+  corpusFiles: row.corpus_files ?? [],
+  interprets,
+})
+
+function bindingOf(row: BindingRow, wanted: ReadonlySet<string>): EditionBinding[] {
+  const territoryIds = (row.territory_ids ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
+  if (!row.work_id || !row.title || territoryIds.length === 0) return []
+  const law = { workId: row.work_id, designation: row.designation, title: row.title, provision: row.provision, sourceUrl: row.source_url }
+  const deviations = (row.deviations ?? []).map((deviation) => ({ provision: deviation.provision, validFrom: dateText(deviation.validFrom), validTo: dateText(deviation.validTo) }))
+  return [{ editionId: row.edition_id, law, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to), deviations }]
+}
+
 export async function loadEditionBindings(organizationId: string, countries: readonly string[]): Promise<EditionBindings> {
   const wanted = new Set(countries)
   return withTenant({ organizationId }, async () => {
-    const bindings: EditionBinding[] = (await bindingRows(organizationId)).flatMap((row) => {
-      const territoryIds = (row.territory_ids ?? []).filter((id) => wanted.has(countryOf(id) ?? ''))
-      if (!row.work_id || !row.title || territoryIds.length === 0) return []
-      const law = { workId: row.work_id, designation: row.designation, title: row.title, provision: row.provision, sourceUrl: row.source_url }
-      return [{ editionId: row.edition_id, law, territoryIds, validFrom: dateText(row.valid_from), validTo: dateText(row.valid_to) }]
-    })
+    const bindings = (await bindingRows(organizationId)).flatMap((row) => bindingOf(row, wanted))
     if (bindings.length === 0) return { editions: [], bindings: [], territoryNames: new Map() }
     const bound = [...new Set(bindings.map((binding) => binding.editionId))]
-    const [editions, names] = await Promise.all([
+    const [editions, commentaries, names] = await Promise.all([
       siblingEditions(organizationId, bound),
+      commentaryEditions(organizationId, bound),
       territoryNames(organizationId, [...new Set(bindings.flatMap((binding) => binding.territoryIds))]),
     ])
+    const dated = (row: BoundEditionRow) => ({ id: row.id, workId: row.work_id, day: dateText(row.day) })
+    const interprets = interpretedEditions(commentaries.map((row) => ({ ...dated(row), interpretsWorkId: row.interprets_work_id })), editions.map(dated))
+    const interpreting = commentaries.filter((row) => interprets.has(row.id) && !editions.some((edition) => edition.id === row.id))
     return {
-      editions: editions.map((row) => ({
-        id: row.id,
-        workId: row.work_id,
-        designation: row.designation,
-        title: row.title,
-        label: row.label,
-        corpusFiles: row.corpus_files ?? [],
-      })),
+      editions: [...editions.map((row) => boundEditionOf(row, interprets.get(row.id))), ...interpreting.map((row) => boundEditionOf(row, interprets.get(row.id)))],
       bindings,
       territoryNames: new Map(names.map((row) => [row.id, row.name])),
     }
