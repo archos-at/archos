@@ -1887,11 +1887,10 @@ knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search)
 `project-get` `view: base` from the project's site: one source (`makes_binding` relations), three doors, one answer.
 With no Land in the question it lists every Land, one line each with its edition, the law, the day since and
 any provision that deviates from it; a place the turn only assumes (the office's default place, the project's site) does
-not narrow that list, it is named beside it. Each Land the question asks about gets its edition, in the order asked:
-one asked as the place ("in Kärnten", "für die Steiermark", "Steiermark: …", "in St. Pölten, Niederösterreich", with
-Länder joined by "und" sharing it), else one whose law it names by adjective ("Kärntner BTV", "Wiener Bauordnung");
-a comparison ("anders als in Wien"), a name inside another word or name ("Wiener Neustadt", "Südtirol", "Kärntner
-Straße") or before a company form ("Burgenland Bau GmbH") leaves the site's Land. The names and aliases are the
+not narrow that list, it is named beside it. Each Land the question names gets its edition, in the order asked, by its
+whole name, its short form ("Ktn.") or its adjective before a law ("Kärntner BTV", "Wiener Bauordnung"); one in a
+comparison ("anders als in Wien", with the Länder joined to it by "und"), a name inside another word or name ("Wiener
+Neustadt", "Südtirol", "Kärntner Straße") or before a company form ("Burgenland Bau GmbH") leaves the site's Land. The names and aliases are the
 source's `lookup.territory`, the other words `configs/places/place-words.json`, read the same way as the search
 (`law_lookup/territory_mentions.py`, the cases in `tests/fixtures/base-knowledge/territory_mentions.json`). One the
 binding data holds no

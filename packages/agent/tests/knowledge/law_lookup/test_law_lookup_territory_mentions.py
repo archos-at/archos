@@ -30,14 +30,15 @@ def test_a_land_is_named_as_a_word_and_by_its_adjective_before_a_law_and_placed_
         ("Salzburger Bautechnikgesetz, Brandabschnitte", ("Salzburg",)),
         ("Oberösterreichische Bauordnung, Fluchtwege", ("Oberösterreich",)),
         ("Vorarlberger Landesregierung, Erlass zum Brandschutz", ("Vorarlberg",)),
-        ("Steiermark: gilt dort auch die Wiener Bauordnung?", ("Steiermark",)),
+        ("Steiermark: gilt dort auch die Wiener Bauordnung?", ("Steiermark", "Wien")),
         ("Gilt das in Tirol und Vorarlberg?", ("Tirol", "Vorarlberg")),
         ("Fluchtweglänge, anders als in Wien?", ()),
         ("Burgenland Bau GmbH liefert die Brandschutztüren", ()),
-        ("Wien und Ktn.", ()),
+        ("Wien und Ktn.", ("Wien", "Kärnten")),
+        ("Gilt das in Wien, anders als in Kärnten und Tirol?", ("Wien",)),
     ],
 )
-def test_law_lookup_reads_the_lands_asked_as_the_place_else_the_land_whose_law_it_names(question, lands):
+def test_law_lookup_reads_every_land_named_but_one_compared_with_or_a_firm(question, lands):
     assert territories_in(question, _LAW) == lands
 
 

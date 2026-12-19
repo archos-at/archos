@@ -39,6 +39,7 @@ class Mention:
     end: int
     adjective: bool
     placed: bool = False
+    compared: bool = False
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,13 @@ def _asked_here(text: _Text, index: int, place: PlaceWords) -> bool:
     )
 
 
+def _compared_here(text: _Text, index: int, place: PlaceWords) -> bool:
+    comparing = _phrases(place.comparing_words)
+    placing = _ends_before(text.words, index, _phrases(place.placing_words))
+    after = index - len(placing) if placing is not None else index
+    return _ends_before(text.words, after, comparing) is not None
+
+
 def _after_town(text: _Text, index: int, taken: set[int], place: PlaceWords) -> bool:
     if index == 0 or text.folded[text.spans[index - 1][1] : text.spans[index][0]].strip() != ",":
         return False
@@ -175,9 +183,11 @@ def mentions(text: str, territory: Territory | None, place: PlaceWords | None = 
     found = _found(read, territory, words)
     names = [mention for mention in found if not mention.adjective]
     taken = {index for mention in names for index in range(mention.index, mention.end)}
-    groups = [group for group in _groups(read, names, words) if _group_placed(read, group, taken, words)]
-    placed = {mention.index for group in groups for mention in group}
-    return tuple(Mention(m.choice, m.index, m.end, m.adjective, m.index in placed) for m in found)
+    groups = _groups(read, names, words)
+    placed = {m.index for group in groups if _group_placed(read, group, taken, words) for m in group}
+    compared = {m.index for group in groups if any(_compared_here(read, n.index, words) for n in group) for m in group}
+    compared |= {m.index for m in found if m.adjective and _compared_here(read, m.index, words)}
+    return tuple(Mention(m.choice, m.index, m.end, m.adjective, m.index in placed, m.index in compared) for m in found)
 
 
 def territories_named(text: str, territory: Territory | None) -> tuple[str, ...]:
@@ -189,6 +199,4 @@ def territories_placed(text: str, territory: Territory | None) -> tuple[str, ...
 
 
 def territories_asked(text: str, territory: Territory | None) -> tuple[str, ...]:
-    found = mentions(text, territory)
-    placed = tuple(dict.fromkeys(mention.choice for mention in found if mention.placed))
-    return placed or tuple(dict.fromkeys(mention.choice for mention in found if mention.adjective))
+    return tuple(dict.fromkeys(mention.choice for mention in mentions(text, territory) if not mention.compared))
