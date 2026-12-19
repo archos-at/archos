@@ -7,6 +7,7 @@ pub(crate) struct Placed {
     pub(crate) line: Tinted,
     top: f32,
     bottom: f32,
+    stacked: bool,
 }
 
 impl Placed {
@@ -17,10 +18,14 @@ impl Placed {
 
 pub(crate) type Cell = Option<Vec<Placed>>;
 
-pub(crate) fn written(lines: Vec<Line>) -> Vec<Placed> {
+pub(crate) fn written(lines: Vec<Line>, width: f32) -> Vec<Placed> {
     let hanging = hanging_number(&lines);
-    let mut placed: Vec<Placed> =
-        lines.into_iter().map(|line| Placed { top: line.bounds.y0, bottom: line.bounds.y1, line: Tinted { text: line.text, tints: line.tints } }).collect();
+    let stacked = crate::stack::stacked_from(&lines, width);
+    let mut placed: Vec<Placed> = lines
+        .into_iter()
+        .zip(stacked)
+        .map(|(line, stacked)| Placed { top: line.bounds.y0, bottom: line.bounds.y1, stacked, line: Tinted { text: line.text, tints: line.tints } })
+        .collect();
     let Some((at, number, rest)) = hanging else { return placed };
     if rest.text.is_empty() {
         placed.remove(at);
@@ -65,8 +70,14 @@ pub(crate) fn rows(row: Vec<Cell>) -> Vec<Vec<Option<Tinted>>> {
 }
 
 fn joined<'a>(lines: impl IntoIterator<Item = &'a Placed>) -> Tinted {
-    let lines: Vec<&Tinted> = lines.into_iter().map(|placed| &placed.line).collect();
-    Tinted::joined(lines, "\n")
+    let mut joined = Tinted::default();
+    for (at, placed) in lines.into_iter().enumerate() {
+        if at > 0 {
+            joined.push_str(if placed.stacked { " / " } else { "\n" });
+        }
+        joined.push(&placed.line);
+    }
+    joined
 }
 
 fn banded(row: &[Cell]) -> Option<Vec<Vec<Option<Tinted>>>> {
@@ -144,7 +155,7 @@ mod tests {
     }
 
     fn placed(text: &str, row: f32) -> Placed {
-        Placed { line: Tinted::plain(text), top: row * 12.0, bottom: row * 12.0 + 10.0 }
+        Placed { line: Tinted::plain(text), top: row * 12.0, bottom: row * 12.0 + 10.0, stacked: false }
     }
 
     fn cell(lines: &[&str]) -> Cell {
@@ -166,14 +177,14 @@ mod tests {
     #[test]
     fn a_number_hanging_beside_a_wrapped_label_opens_the_label() {
         let alone = vec![line("Decken über dem obersten", 80.0), line("4.1", 50.0), line("Geschoß", 80.0)];
-        assert_eq!(texts(written(alone)), ["4.1 Decken über dem obersten", "Geschoß"]);
+        assert_eq!(texts(written(alone, 1000.0)), ["4.1 Decken über dem obersten", "Geschoß"]);
         let on_a_line = vec![line("zwischen Wohnungen bzw.", 80.0), line("2.4 Betriebseinheiten", 50.0), line("in Reihenhäusern", 80.0)];
-        assert_eq!(texts(written(on_a_line)), ["2.4 zwischen Wohnungen bzw.", "Betriebseinheiten", "in Reihenhäusern"]);
+        assert_eq!(texts(written(on_a_line, 1000.0)), ["2.4 zwischen Wohnungen bzw.", "Betriebseinheiten", "in Reihenhäusern"]);
     }
 
     #[test]
     fn a_number_that_does_not_hang_stays_where_it_is() {
-        assert_eq!(texts(written(vec![line("höchstens", 50.0), line("1200 m²", 50.0)])), ["höchstens", "1200 m²"]);
+        assert_eq!(texts(written(vec![line("höchstens", 50.0), line("1200 m²", 50.0)], 1000.0)), ["höchstens", "1200 m²"]);
     }
 
     #[test]
@@ -242,7 +253,7 @@ mod tests {
         let blue = crate::Colour([0, 0, 255]);
         let mut wrapped = line("2.4 Betriebseinheiten", 50.0);
         wrapped.tints = vec![crate::Tint { start: 4, end: 21, colour: blue }];
-        let cell = written(vec![line("zwischen Wohnungen bzw.", 80.0), wrapped]);
+        let cell = written(vec![line("zwischen Wohnungen bzw.", 80.0), wrapped], 1000.0);
         let joined = joined(&cell);
         let run = joined.tints.iter().map(|tint| &joined.text[tint.start..tint.end]).collect::<Vec<_>>();
         assert_eq!(run, ["Betriebseinheiten"]);
