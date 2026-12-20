@@ -25,12 +25,15 @@ const resolveTurnContext = vi.hoisted(() => vi.fn())
 const knowledgeContextForTurn = vi.hoisted(() => vi.fn())
 const knowledgeContextForJurisdiction = vi.hoisted(() => vi.fn())
 const resolveJurisdiction = vi.hoisted(() => vi.fn())
+const RELEASED = [{ territoryId: 'AT-6', name: 'Steiermark', aliases: [] }]
+const releasedJurisdictions = vi.hoisted(() => vi.fn())
 const KNOWLEDGE_CONTEXT = { gate: { state: 'coverage' }, sources: [{ key: 'at-ris', revisionId: 'rev_1' }] }
 const STYRIA_CONTEXT = { gate: { state: 'core', leaves: [{ territoryId: 'AT-6', basis: 'jurisdiction', places: ['Steiermark'] }] } }
 
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess }))
 vi.mock('@/lib/base-knowledge/context/service', () => ({ knowledgeContextForTurn, knowledgeContextForJurisdiction }))
 vi.mock('@/lib/base-knowledge/context/jurisdiction', () => ({ resolveJurisdiction }))
+vi.mock('@/lib/base-knowledge/context/released-jurisdictions', () => ({ releasedJurisdictions }))
 vi.mock('@/lib/turns/turn-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/turns/turn-context')>()),
   resolveTurnContext,
@@ -80,6 +83,7 @@ beforeEach(() => {
   })
   knowledgeContextForTurn.mockResolvedValue(KNOWLEDGE_CONTEXT)
   knowledgeContextForJurisdiction.mockResolvedValue(STYRIA_CONTEXT)
+  releasedJurisdictions.mockResolvedValue(RELEASED)
   resolveJurisdiction.mockReturnValue({ ok: true, jurisdiction: { territoryId: 'AT-6', name: 'Steiermark' } })
   backendAnswers(200, { tool: 'knowledge_search', result: 'passage' })
 })
@@ -639,7 +643,8 @@ describe('explicit jurisdiction on document and law operations', () => {
       backendAnswers(200, { tool: 'x', result: 'x' })
       const args = { query: 'x', document: 'OIB 2', instrument: 'BO Wien', jurisdiction: 'Steiermark' }
       await callBackendOperation(name, args, session, { projectId: PROJECT, kind: 'external' })
-      expect(resolveJurisdiction).toHaveBeenCalledWith(KNOWLEDGE_CONTEXT, 'Steiermark')
+      expect(releasedJurisdictions).toHaveBeenCalledWith('org_1')
+      expect(resolveJurisdiction).toHaveBeenCalledWith(RELEASED, KNOWLEDGE_CONTEXT, 'Steiermark')
       expect(knowledgeContextForJurisdiction).toHaveBeenCalledWith('org_1', PROJECT, 'AT-6')
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
       expect(JSON.parse(init.body as string).knowledge_context).toEqual(STYRIA_CONTEXT)
@@ -651,7 +656,7 @@ describe('explicit jurisdiction on document and law operations', () => {
       ok: false,
       reason: 'unknown',
       candidates: [{ territoryId: 'AT-6', name: 'Steiermark' }],
-      message: "jurisdiction 'Atlantis' is not a Land in the binding data. Valid: Steiermark.",
+      message: "jurisdiction 'Atlantis' is not a released territory. Valid: Steiermark.",
     })
     const result = await callBackendOperation(
       'knowledge-search',
@@ -672,6 +677,7 @@ describe('explicit jurisdiction on document and law operations', () => {
       kind: 'external',
     })
     expect(resolveJurisdiction).not.toHaveBeenCalled()
+    expect(releasedJurisdictions).not.toHaveBeenCalled()
     expect(knowledgeContextForJurisdiction).not.toHaveBeenCalled()
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(JSON.parse(init.body as string).knowledge_context).toEqual(KNOWLEDGE_CONTEXT)

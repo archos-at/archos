@@ -112,14 +112,14 @@ describe.skipIf(!url)('an explicit jurisdiction resolves against the released te
   })
 
   it.each([
-    ['knowledge-search', { query: 'OIB-RL 2 Fluchtweg' }, 'Wien', 'AT-9'],
-    ['knowledge-search', { query: 'OIB-RL 2 Fluchtweg' }, 'AT', 'AT'],
-    ['knowledge-search', { query: 'OIB-RL 2 Fluchtweg' }, 'Österreich', 'AT'],
-    ['knowledge-search', { query: 'OIB-RL 2 Fluchtweg' }, 'AT-5', 'AT-5'],
-    ['law-lookup', { instrument: 'Bauordnung für Wien' }, 'Wien', 'AT-9'],
-    ['law-lookup', { instrument: 'Salzburger Baupolizeigesetz' }, 'Salzburg', 'AT-5'],
-    ['law-lookup', { instrument: 'Bauproduktegesetz' }, 'AT', 'AT'],
-  ] as const)('%s with jurisdiction %s answers, bound to %s', async (name, args, jurisdiction, territoryId) => {
+    ['knowledge-search', 'Wien', 'AT-9', { query: 'OIB-RL 2 Fluchtweg' }],
+    ['knowledge-search', 'AT', 'AT', { query: 'OIB-RL 2 Fluchtweg' }],
+    ['knowledge-search', 'Österreich', 'AT', { query: 'OIB-RL 2 Fluchtweg' }],
+    ['knowledge-search', 'AT-5', 'AT-5', { query: 'OIB-RL 2 Fluchtweg' }],
+    ['law-lookup', 'Wien', 'AT-9', { instrument: 'Bauordnung für Wien' }],
+    ['law-lookup', 'Salzburg', 'AT-5', { instrument: 'Salzburger Baupolizeigesetz' }],
+    ['law-lookup', 'AT', 'AT', { instrument: 'Bauproduktegesetz' }],
+  ] as const)('%s with jurisdiction %s answers, bound to %s', async (name, jurisdiction, territoryId, args) => {
     sent.length = 0
     const result = await callBackendOperation(name, { ...args, jurisdiction }, session, { kind: 'external' })
 

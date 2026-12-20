@@ -17,6 +17,7 @@ import { type OperationResult, readResponseBody } from './dispatch'
 import { DEFAULT_EXCERPTS, MAX_EXCERPTS, excerptsOf, withOperationNames, FILES_BROWSE_NAMES, type ToolNames } from './door-text'
 import { FEATURE_FLAGS, type KnownFeatureFlag } from '@/lib/authz/feature-flags'
 import { resolveJurisdiction } from '@/lib/base-knowledge/context/jurisdiction'
+import { releasedJurisdictions } from '@/lib/base-knowledge/context/released-jurisdictions'
 import { knowledgeContextForJurisdiction, knowledgeContextForTurn } from '@/lib/base-knowledge/context/service'
 import type { ContextEdition, KnowledgeContext } from '@/lib/base-knowledge/context/wire'
 import { compacted } from './backend-schema'
@@ -556,7 +557,7 @@ export async function callBackendOperation(
       const turnContext = await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
       const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''
       if (!token) return { envelope, knowledgeContext: turnContext }
-      const resolved = resolveJurisdiction(turnContext, token)
+      const resolved = resolveJurisdiction(await releasedJurisdictions(session.organizationId), turnContext, token)
       if (!resolved.ok) throw new JurisdictionRefusal(resolved.message)
       return { envelope, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, resolved.jurisdiction.territoryId) }
     })
