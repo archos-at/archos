@@ -896,8 +896,9 @@
         "run-add-document": "task-run-document-add",
         "run-write-now": "task-run-write-now",
         "run-review": "task-run-review",
-        "pin": "task-pin",
-        "unpin": "task-unpin"
+        "template-save": "task-template-save",
+        "template-update": "task-template-update",
+        "template-delete": "task-template-delete"
       }
     },
     "task-get": {
@@ -909,15 +910,6 @@
         "runs": "project-task-run-list",
         "run": "task-run-get",
         "templates": "task-template-list"
-      }
-    },
-    "task-template-change": {
-      "discriminator": "act",
-      "defaultValue": null,
-      "routes": {
-        "save": "task-template-save",
-        "update": "task-template-update",
-        "delete": "task-template-delete"
       }
     }
   },
@@ -2922,12 +2914,6 @@
         "cursor"
       ]
     },
-    "task-pin": {
-      "params": [
-        "id",
-        "taskId"
-      ]
-    },
     "task-run-cancel": {
       "params": [
         "id",
@@ -2997,12 +2983,6 @@
         "templateId"
       ],
       "body": true
-    },
-    "task-unpin": {
-      "params": [
-        "id",
-        "taskId"
-      ]
     },
     "task-update": {
       "params": [

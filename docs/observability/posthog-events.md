@@ -102,7 +102,7 @@ scheduled run, and cannot be trusted to survive a redirect or to be unblocked.
 | `resource_shared` | the sharer | `resource_type`, `audience_kind` (`person`), `role`, `organization_id` | `app/api/sharing/[resourceType]/[resourceId]/grants/route.ts`, `POST` of a grant. An owner escalation is not a share |
 | `task_assigned` | the assigner | `resource_type`, `organization_id` | `app/api/assignments/[resourceType]/[resourceId]/route.ts`, `POST` |
 | `mention_released` | the releaser | `resource_type`, `organization_id` | `lib/mentions/service.ts`, `releaseRequest`, only when a request was actually closed |
-| `task_pinned` | the pinner | `job_id`, `organization_id` | `lib/jobs/service.ts`, `setJobPinned`, only when an unpinned task is pinned |
+| `task_pinned` | the pinner | `job_id`, `organization_id` | `lib/jobs/service.ts`, `updateJob` with `pinned: true`, only when an unpinned task is pinned |
 | `task_template_saved` | the saver | `job_id`, `template_id`, `organization_id` | `lib/task-templates/service.ts`, `saveTaskAsTemplate` |
 | `task_template_edited` | the editor | `template_id`, `prompt_changed`, `organization_id` | `lib/task-templates/service.ts`, `editTaskTemplate` |
 | `task_template_deleted` | the deleter | `template_id`, `organization_id` | `lib/task-templates/service.ts`, `deleteTaskTemplate` |

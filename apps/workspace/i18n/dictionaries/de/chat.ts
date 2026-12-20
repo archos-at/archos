@@ -1287,8 +1287,6 @@ export const chat: typeof en.chat = {
         taskRunAddDocument: { doing: 'Gibt einem Lauf ein Dokument dazu', done: 'Dokument zum Lauf gegeben', name: 'Dokument zum Lauf geben' },
         taskRunReview: { doing: 'Nimmt einen Lauf ab', done: 'Lauf abgenommen', name: 'Lauf abnehmen' },
         taskRunWriteNow: { doing: 'Lässt den Lauf jetzt berichten', done: 'Bericht angestoßen', name: 'Jetzt berichten lassen' },
-        taskPin: { doing: 'Heftet eine Aufgabe an', done: 'Aufgabe angeheftet', name: 'Aufgabe anheften' },
-        taskUnpin: { doing: 'Löst eine angeheftete Aufgabe', done: 'Aufgabe gelöst', name: 'Aufgabe lösen' },
         taskTemplatesRead: { doing: 'Liest die Aufgabenvorlagen', done: 'Aufgabenvorlagen gelesen', name: 'Aufgabenvorlagen lesen' },
         taskTemplateSave: { doing: 'Speichert eine Aufgabe als Vorlage', done: 'Vorlage gespeichert', name: 'Aufgabe als Vorlage speichern' },
         taskTemplateUpdate: { doing: 'Ändert eine Aufgabenvorlage', done: 'Vorlage geändert', name: 'Aufgabenvorlage ändern' },

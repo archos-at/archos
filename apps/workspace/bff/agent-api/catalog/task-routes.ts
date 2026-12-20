@@ -16,13 +16,9 @@ export const TASK_ROUTES = {
     'run-add-document': 'task-run-document-add',
     'run-write-now': 'task-run-write-now',
     'run-review': 'task-run-review',
-    pin: 'task-pin',
-    unpin: 'task-unpin',
-  },
-  'task-template-change': {
-    save: 'task-template-save',
-    update: 'task-template-update',
-    delete: 'task-template-delete',
+    'template-save': 'task-template-save',
+    'template-update': 'task-template-update',
+    'template-delete': 'task-template-delete',
   },
   'skill-get': {
     list: 'skill-list',

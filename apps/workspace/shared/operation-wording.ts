@@ -393,8 +393,6 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'task-run-start': { step: 'task', phrase: 'taskRun', card: 'operation_proposal' },
   'task-run-write-now': { step: 'task', phrase: 'taskRunWriteNow', card: 'operation_proposal' },
   'task-update': { step: 'task', phrase: 'taskUpdate', card: 'operation_proposal' },
-  'task-pin': { step: 'task', phrase: 'taskPin', card: 'operation_proposal' },
-  'task-unpin': { step: 'task', phrase: 'taskUnpin', card: 'operation_proposal' },
   'task-template-list': { step: 'task', phrase: 'taskTemplatesRead', card: null },
   'task-template-save': { step: 'task', phrase: 'taskTemplateSave', card: 'operation_proposal' },
   'task-template-update': { step: 'task', phrase: 'taskTemplateUpdate', card: 'operation_proposal' },

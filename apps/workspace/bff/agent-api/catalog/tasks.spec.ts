@@ -48,9 +48,9 @@ describe('the task-delegate operation', () => {
 })
 
 describe('what task-change tells an agent before it acts', () => {
-  it('marks only deleting a task and stopping a run destructive, so a rename, a due date or a pause needs no yes', () => {
-    expect(destructiveWhen(taskChange, Object.keys(taskChange.variants))).toBe('act: delete, run-cancel')
-    expect(taskChange.description).toContain('Only `delete` and `run-cancel` destroy anything')
+  it('marks only deleting a task or a template and stopping a run destructive, so a rename, a due date, a pause or a pin needs no yes', () => {
+    expect(destructiveWhen(taskChange, Object.keys(taskChange.variants))).toBe('act: delete, run-cancel, template-delete')
+    expect(taskChange.description).toContain('Only `delete`, `template-delete` and `run-cancel` destroy anything')
   })
 
   it('names every kind a person can delegate, and points other work at act: create', () => {

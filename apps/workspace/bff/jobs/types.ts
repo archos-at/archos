@@ -106,6 +106,7 @@ export const patchJobSchema = z
     dueAt: dueAtSchema,
     grounding: taskGroundingSchema.nullish(),
     followTemplate: z.literal(true).optional(),
+    pinned: z.boolean().optional(),
   })
   .superRefine(refineSchedule)
 

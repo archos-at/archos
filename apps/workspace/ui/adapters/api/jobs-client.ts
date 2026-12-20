@@ -173,9 +173,10 @@ export const listProjectRuns = async (
 }
 
 export const setJobPinned = async (projectId: string, jobId: string, pinned: boolean): Promise<Job> => {
-  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/pin`, {
-    method: pinned ? 'PUT' : 'DELETE',
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
+    method: 'PATCH',
     headers: jsonHeaders,
+    body: JSON.stringify({ pinned }),
   })
   if (!response.ok) await throwJobApiError(response, 'Failed to pin task')
   return (await response.json()) as Job

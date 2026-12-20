@@ -199,6 +199,7 @@ export async function updateJob(
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
   const dueAt = patch.dueAt !== undefined ? patch.dueAt : existing.dueAt
   await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
 
   const scheduleTimezone = patch.scheduleTimezone ?? existing.scheduleTimezone
   const enabled = patch.enabled ?? existing.enabled
@@ -244,28 +245,13 @@ export async function updateJob(
     scheduleTimezone,
     dueAt: effectiveDueAt,
     nextRunAt,
+    ...(patch.pinned === undefined ? {} : { pinnedAt: patch.pinned ? (existing.pinnedAt ?? new Date()) : null }),
     updatedAt: new Date(),
   })
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
   captureTemplateLink(session, existing, definition)
-  return taskViewFor(session, definition)
-}
-
-export async function setJobPinned(
-  session: AuthorizedSession,
-  projectId: string,
-  jobId: string,
-  pinned: boolean,
-): Promise<TaskView> {
-  assertJobsFeatureOn(session)
-  await requireProjectAccess(session, projectId, 'project:skills:manage')
-  const existing = await repository.findDefinition(jobId, session.organizationId)
-  if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
-  const pinnedAt = pinned ? (existing.pinnedAt ?? new Date()) : null
-  const definition = await repository.updateDefinition(jobId, session.organizationId, { pinnedAt })
-  if (!definition) throw new NotFoundError('Task not found.')
-  if (pinned && !existing.pinnedAt) {
+  if (patch.pinned && !existing.pinnedAt) {
     captureServer({
       event: 'task_pinned',
       distinctId: session.userId,

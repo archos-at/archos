@@ -12,7 +12,6 @@ const route = <const N extends TaskRouteName>(name: N) => routeNamed(ROUTES, nam
 
 const TASK_GET = MERGED_ROUTES['task-get']
 const TASK_CHANGE = MERGED_ROUTES['task-change']
-const TASK_TEMPLATE_CHANGE = MERGED_ROUTES['task-template-change']
 const SKILL_GET = MERGED_ROUTES['skill-get']
 const SKILL_CHANGE = MERGED_ROUTES['skill-change']
 
@@ -44,23 +43,24 @@ export const taskChange = mergeOperations({
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
   description:
     'Tasks of one project (`id`, a project id; `taskId` and `runId` from task-get), by `act`. ' +
-    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete` ' +
-    'and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
+    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
+    '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',
   valueText: {
     delegate:
       '`delegate` hands work over as a task that runs on its own with the asker’s rights (a check against building ' +
       'law, a completeness check of a permit submission, a document to draft or a returned draft to revise), once by ' +
       '`due` or on a `cadence`; the work is created, not done.',
-    update: '`update` renames, reschedules or re-words a task (`enabled: false` pauses it).',
+    update: '`update` renames, reschedules or re-words a task (`enabled: false` pauses it, `pinned: true` pins it to the top of the list).',
     delete: '`delete` deletes a task for good, its runs stay.',
     run: '`run` runs a task now.',
     'run-cancel': '`run-cancel` stops a running run.',
     'run-add-document': '`run-add-document` gives a running run one more document to read.',
     'run-write-now': '`run-write-now` makes a research run write its report now.',
     'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
-    pin: '`pin` pins a task to the top of the project’s list.',
-    unpin: '`unpin` takes a pinned task off the top of the list.',
+    'template-save': '`template-save` saves a task as an office template: its prompt, skill, how many files it needs and cadence, none of its files.',
+    'template-update': '`template-update` changes an office template’s name, description, category or prompt (`templateId` from `view: templates`).',
+    'template-delete': '`template-delete` deletes an office template; the tasks made from it keep their prompt.',
   },
   discriminator: 'act',
   variants: {
@@ -73,26 +73,9 @@ export const taskChange = mergeOperations({
     'run-add-document': route(TASK_CHANGE['run-add-document']),
     'run-write-now': route(TASK_CHANGE['run-write-now']),
     'run-review': route(TASK_CHANGE['run-review']),
-    pin: route(TASK_CHANGE.pin),
-    unpin: route(TASK_CHANGE.unpin),
-  },
-})
-
-export const taskTemplateChange = mergeOperations({
-  name: 'task-template-change',
-  domain: 'tasks',
-  summary: 'Save a task as an office template, change or delete one',
-  description:
-    'Office task templates, the ones every project of the office can start a task from (read them with task-get ' +
-    '`view: templates`), by `act`: `save` makes one from a task of a project (`id`, `taskId`), keeping its prompt, ' +
-    'skill, how many files it needs and cadence but none of its files; `update` changes its `name`, `description`, `category` or ' +
-    '`prompt`; `delete` deletes it, the tasks made from it keep their prompt. `update` and `delete` take `templateId` ' +
-    'and need its author or org:skills:manage. Only `delete` destroys anything: ask the person first.',
-  discriminator: 'act',
-  variants: {
-    save: route(TASK_TEMPLATE_CHANGE.save),
-    update: route(TASK_TEMPLATE_CHANGE.update),
-    delete: route(TASK_TEMPLATE_CHANGE.delete),
+    'template-save': route(TASK_CHANGE['template-save']),
+    'template-update': route(TASK_CHANGE['template-update']),
+    'template-delete': route(TASK_CHANGE['template-delete']),
   },
 })
 
@@ -145,4 +128,4 @@ export const skillChange = mergeOperations({
   },
 })
 
-export const taskMergedOperations = [taskGet, taskChange, taskTemplateChange, skillGet, skillChange] as const
+export const taskMergedOperations = [taskGet, taskChange, skillGet, skillChange] as const

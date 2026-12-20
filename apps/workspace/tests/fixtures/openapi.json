@@ -30495,7 +30495,7 @@
       "patch": {
         "operationId": "task-update",
         "summary": "Change a task",
-        "description": "Patch a task’s name, prompt, skill, data sources, schedule, due time or `enabled` (false pauses it).",
+        "description": "Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` (true pins it to the top of the task list; needs project:skills:manage).",
         "tags": [
           "tasks"
         ],
@@ -30670,6 +30670,9 @@
                   },
                   "followTemplate": {
                     "const": true
+                  },
+                  "pinned": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -30703,134 +30706,6 @@
         },
         "x-mcp-annotations": {
           "title": "Change a task",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      }
-    },
-    "/api/projects/{id}/tasks/{taskId}/pin": {
-      "put": {
-        "operationId": "task-pin",
-        "summary": "Pin a task to the top of the project’s list",
-        "description": "Pin a task to the top of the project’s task list, for a task run again and again. Answers the task.",
-        "tags": [
-          "tasks"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          },
-          {
-            "name": "taskId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The task id, from task-get `view: list`."
-            },
-            "description": "The task id, from task-get `view: list`."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Pin a task to the top of the project’s list",
-          "readOnlyHint": false,
-          "destructiveHint": false,
-          "idempotentHint": true,
-          "openWorldHint": false
-        }
-      },
-      "delete": {
-        "operationId": "task-unpin",
-        "summary": "Unpin a task",
-        "description": "Take a pinned task off the top of the project’s list; the task stays as it is. Answers the task.",
-        "tags": [
-          "tasks"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The project id (a UUID), from project-list."
-            },
-            "description": "The project id (a UUID), from project-list."
-          },
-          {
-            "name": "taskId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "The task id, from task-get `view: list`."
-            },
-            "description": "The task id, from task-get `view: list`."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error403"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error404"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error429"
-          }
-        },
-        "x-mcp-annotations": {
-          "title": "Unpin a task",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -31559,7 +31434,7 @@
       "post": {
         "operationId": "task-template-save",
         "summary": "Save a task as a template for the whole office",
-        "description": "Save a task’s prompt, skill, how many files it needs and cadence as an office template every project can start from; its project files stay behind. Optional `name`, `description`, `category`. Answers the template.",
+        "description": "Save a task’s prompt, skill, how many files it needs and cadence as an office template; its files stay behind. Optional `name`, `description`, `category`. Answers the template.",
         "tags": [
           "tasks"
         ],

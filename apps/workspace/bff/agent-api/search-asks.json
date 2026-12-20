@@ -3022,22 +3022,6 @@
         "in allen Unterlagen nach dem Brandschutzkonzept suchen"
       ]
     },
-    "task-change#pin": {
-      "en": [
-        "pin a task to the top of the list"
-      ],
-      "de": [
-        "Aufgabe anheften"
-      ]
-    },
-    "task-change#unpin": {
-      "en": [
-        "unpin a task"
-      ],
-      "de": [
-        "angeheftete Aufgabe lösen"
-      ]
-    },
     "task-get#templates": {
       "en": [
         "task templates"
@@ -3046,7 +3030,7 @@
         "Aufgabenvorlagen lesen"
       ]
     },
-    "task-template-change#save": {
+    "task-change#template-save": {
       "en": [
         "save a task as a template"
       ],
@@ -3054,7 +3038,7 @@
         "Aufgabe als Vorlage speichern"
       ]
     },
-    "task-template-change#update": {
+    "task-change#template-update": {
       "en": [
         "change a task template"
       ],
@@ -3062,7 +3046,7 @@
         "Aufgabenvorlage ändern"
       ]
     },
-    "task-template-change#delete": {
+    "task-change#template-delete": {
       "en": [
         "delete a task template"
       ],

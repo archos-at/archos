@@ -93,7 +93,8 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Change a task',
     description:
-      'Patch a task’s name, prompt, skill, data sources, schedule, due time or `enabled` (false pauses it).',
+      'Patch a task’s name, prompt, skill, data sources, schedule, due time, `enabled` (false pauses it) or `pinned` ' +
+      '(true pins it to the top of the task list; needs project:skills:manage).',
     method: 'PATCH',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
@@ -229,8 +230,8 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Save a task as a template for the whole office',
     description:
-      'Save a task’s prompt, skill, how many files it needs and cadence as an office template every project can start from; ' +
-      'its project files stay behind. Optional `name`, `description`, `category`. Answers the template.',
+      'Save a task’s prompt, skill, how many files it needs and cadence as an office template; its files stay ' +
+      'behind. Optional `name`, `description`, `category`. Answers the template.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/[taskId]/template',
     params: taskParams,
@@ -262,28 +263,5 @@ export const tasksOperations = [
     params: templateParams,
     destructive: true,
     load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
-  },
-  {
-    name: 'task-pin',
-    domain: 'tasks',
-    summary: 'Pin a task to the top of the project’s list',
-    description: 'Pin a task to the top of the project’s task list, for a task run again and again. Answers the task.',
-    method: 'PUT',
-    path: '/api/projects/[id]/tasks/[taskId]/pin',
-    params: taskParams,
-    idempotent: true,
-    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/pin/route'),
-  },
-  {
-    name: 'task-unpin',
-    domain: 'tasks',
-    summary: 'Unpin a task',
-    description: 'Take a pinned task off the top of the project’s list; the task stays as it is. Answers the task.',
-    method: 'DELETE',
-    path: '/api/projects/[id]/tasks/[taskId]/pin',
-    params: taskParams,
-    destructive: false,
-    idempotent: true,
-    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/pin/route'),
   },
 ] as const satisfies readonly AgentOperation[]

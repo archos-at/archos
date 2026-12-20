@@ -80,6 +80,8 @@
     "auftrag": ["task", "job"],
     "auftraeg": ["task", "job"],
     "zeitplan": ["job"],
+    "vorlage": ["template"],
+    "aufgabenvorlage": ["task", "template"],
     "zeitplaen": ["job"],
     "lauf": ["run"],
     "fortschritt": ["progress"],
