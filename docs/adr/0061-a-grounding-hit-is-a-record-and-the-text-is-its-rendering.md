@@ -22,6 +22,18 @@ line, `knowledge_layer.register._format_results` and
 plus five block-scoping helpers, on every live turn, inside the same process
 that had just built the values.
 
+*(Amended 2026-12-17: the grammar described above is the one this decision found. The
+renderer now prints each document once, as `## title` with its facts, and each passage as
+`### [N] Punkt · page · citation` over its fenced text. The score, the collection and the
+collections searched left the text: they are on the record. Only a collection with limited
+readers is still named, so a passage that arrives as text can be withheld. An outside agent
+read the old header, eleven lines per passage, as noise, and it was repeated for every
+passage of one document. Later the same day the heading and the tag pair went too: a passage
+is `[N] place` with `> ` in front of every line of its text, all passages of a document stand
+together, and the text alone gives no source back, so the record is the one carrier of a
+citation. The current shape:
+[`backend-deep-dive.md`](../architecture/backend-deep-dive.md).)*
+
 The cost was not theoretical. The parser used to zip whole-document `findall`
 lists by position, and because the producer omits `Collection:` and
 `Dokumentart:` for a hit that has none, one unclassified hit shifted every later

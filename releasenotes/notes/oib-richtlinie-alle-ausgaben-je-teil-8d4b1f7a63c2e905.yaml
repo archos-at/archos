@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Asking for a whole OIB-Richtlinie, for example „OIB 2“, now shows every
+    edition of each part, newest first. Before, only one edition per part was
+    listed, so the edition that applies in your Bundesland could be missing.

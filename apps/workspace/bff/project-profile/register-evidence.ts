@@ -28,5 +28,5 @@ export function addsRegisterEvidence(before: SiteEntries, after: SiteEntries): b
 }
 
 export const REGISTER_EVIDENCE_REFUSAL =
-  'Register evidence is written only by project-site-set, after the address register confirmed the address: ' +
+  'Register evidence is written only by project-update `set: site`, after the address register confirmed the address: ' +
   'it cannot be added, moved to another entry, or kept under a changed value.'

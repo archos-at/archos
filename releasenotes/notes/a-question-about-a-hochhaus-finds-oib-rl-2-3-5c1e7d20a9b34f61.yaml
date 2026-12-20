@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-18
+fixes:
+  - >
+    A building-law search that asks about a Hochhaus now finds OIB-RL 2.3, the
+    fire-safety guideline for buildings with an escape level above 22 m, among
+    the first answers again.

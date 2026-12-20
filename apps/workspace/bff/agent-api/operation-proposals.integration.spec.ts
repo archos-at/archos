@@ -219,8 +219,7 @@ describe.skipIf(!url)('the in-product agent’s proposed operations against Post
       return found
     }
     const outside = (who: AuthorizedSession) => ({
-      principal: { actor: 'external_agent' as const, clientId: 'client_claude', scopes: [], session: who },
-      mode: 'tools' as const,
+      principal: { actor: 'external_agent' as const, credential: 'person' as const, clientId: 'client_claude', scopes: [], session: who },
       appHost: 'declared' as const,
     })
     const own = `${conversation}_card`

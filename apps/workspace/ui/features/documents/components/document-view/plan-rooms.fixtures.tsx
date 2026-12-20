@@ -249,12 +249,7 @@ function RoomsOnPlan({
   })
   const { see } = rooms
   useEffect(() => see(1), [see])
-  const scaleTool = measureOffered
-    ? {
-        inHand: tool === 'measure' ? 'measure' : null,
-        arm: () => setTool((held) => (held === 'measure' ? 'select' : 'measure')),
-      }
-    : null
+  const scaleTool = measureOffered ? { hold: () => setTool('measure') } : null
   const checkScale = scaleCheck(calibration, scaleTool)
   return (
     <div data-testid="document-view" className="relative">

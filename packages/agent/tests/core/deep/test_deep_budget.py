@@ -37,7 +37,7 @@ _TOOLS = [knowledge_search, read_passage]
 _ANSWER = AIMessage(content="Die Antwort [1].")
 
 
-def _spend(tracker: CostTracker, tokens: int) -> None:
+def _spend(tracker: CostTracker, tokens: int, *, cached: int = 0) -> None:
     tracker.record(
         UsageEvent(
             model="m",
@@ -46,7 +46,7 @@ def _spend(tracker: CostTracker, tokens: int) -> None:
             prompt_tokens=tokens,
             completion_tokens=10,
             total_tokens=tokens + 10,
-            cached_tokens=0,
+            cached_tokens=cached,
             reasoning_tokens=0,
             cost_usd=0.0,
             cost_source="usage_field",
@@ -93,6 +93,16 @@ class TestTheTokenBudgetIsTheStop:
         (record,) = [s for s in emitted.steps if s.id == "status:budget:input"]
         assert (record.detail["limit"], record.detail["spent"], record.detail["rounds"]) == (1000, 1200, 3)
         assert record.channel == turn_status.CHANNEL_TECHNICAL
+
+    async def test_input_read_from_the_cache_does_not_count_against_the_turn(self, tracker):
+        _spend(tracker, 1500, cached=1200)
+        model = ScriptedChatModel(script=[_ANSWER])
+
+        run = await DeepRounds(model, _TOOLS, max_input_tokens=1000).turn()
+
+        (request,) = model.calls
+        assert request.get("tool_choice") != NO_TOOL_CALLS, "300 uncached tokens are under the 1000 bound"
+        assert not run.values.get("research_truncated")
 
     async def test_synthesis_keeps_the_tools_bound_and_forbids_calling_them(self, tracker):
         _spend(tracker, 1500)
@@ -179,3 +189,8 @@ class TestAParallelRoundCostsOne:
         assert len(RAN) == 6
         assert run.values["rounds"] == 2
         assert [call_kwargs.get("parallel_tool_calls") for call_kwargs in model.calls] == [True, True, True]
+
+
+def test_the_forced_answer_is_asked_for_in_the_answer_form_of_the_static_prompt():
+    assert "[S" in SYNTHESIS_ANCHOR and "inline" in SYNTHESIS_ANCHOR and "no sources list" in SYNTHESIS_ANCHOR
+    assert "References" not in SYNTHESIS_ANCHOR and "[1]" not in SYNTHESIS_ANCHOR

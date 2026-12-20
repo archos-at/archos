@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { extractText, getDocumentProxy } from "unpdf";
 import manifest from "../libraries.json" with { type: "json" };
@@ -14,9 +15,10 @@ after(async () => {
 
 const timings = {};
 
-async function typst(markup) {
+async function typst(markup, files = []) {
   const started = Date.now();
   const { http, body } = await runner.runWhenFree({
+    files,
     source: `import { compile } from "typst";
       import { writeFile } from "node:fs/promises";
       export default async (markup) => {
@@ -123,6 +125,29 @@ test("a chart from Vega-Lite and an image the script hands in", async () => {
   assert.equal(http, 200);
   const { pages } = await pdfText(body);
   assert.equal(pages, 1);
+});
+
+const THIN = readFileSync(new URL("../node_modules/@expo-google-fonts/hanken-grotesk/100Thin/HankenGrotesk_100Thin.ttf", import.meta.url));
+const THIN_MARKUP = '#set text(font: "Hanken Grotesk", weight: 100)\nDünn gesetzt';
+
+function fontsIn(result) {
+  const pdf = Buffer.from(returned(result, "/workspace/out.pdf")).toString("latin1");
+  return [...pdf.matchAll(/\/FontName\s*\/[A-Z]{6}\+(\S+)/g)].map((match) => match[1]);
+}
+
+test("a face sent under /workspace/design/fonts/ sets the text; other files there are passed over", async () => {
+  const result = await typst(THIN_MARKUP, [
+    { path: "/workspace/design/fonts/HankenGrotesk-Thin.ttf", base64: THIN.toString("base64") },
+    { path: "/workspace/design/fonts/OFL.txt", base64: Buffer.from("licence").toString("base64") },
+  ]);
+  assert.match((await pdfText(result)).text, /Dünn gesetzt/);
+  assert.deepEqual(fontsIn(result), ["HankenGrotesk-Thin"]);
+});
+
+test("without the design folder the face is not there, and a run keeps none of the run before it", async () => {
+  const result = await typst(THIN_MARKUP);
+  assert.match((await pdfText(result)).text, /Dünn gesetzt/);
+  assert.deepEqual(fontsIn(result), ["HankenGrotesk-Regular"]);
 });
 
 test("a markup error comes back with its line, and nothing is written", async () => {

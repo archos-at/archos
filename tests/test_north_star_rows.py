@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
 from pathlib import Path
+from typing import get_args
 
 import pytest
+
+from agent.common.door_operations import HANDLES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
@@ -33,17 +35,18 @@ SCHEMA = {tool["name"]: tool for tool in json.loads(files_eval.TOOL_SCHEMA.read_
 def _canvas_members() -> set[str]:
     source = (REPO_ROOT / "packages/agent/src/agent/tools/canvas/register.py").read_text(encoding="utf-8")
     block = source.split("DESCRIPTIONS = {", 1)[1].split("\n}\n", 1)[0]
-    return {f"canvas__{name}" for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
+    return {name for name in re.findall(r'^    "([a-z_]+)": \(', block, re.MULTILINE)}
 
 
 def _file_change_operations() -> set[str]:
-    source = (REPO_ROOT / "packages/agent/src/agent/tools/files/register.py").read_text(encoding="utf-8")
-    return set(ast.literal_eval(re.search(r"^_OPERATIONS = (\(.*?\))", source, re.MULTILINE).group(1)))
+    from agent.cards.file_operation_card import FileOperationKind
+
+    return set(get_args(FileOperationKind))
 
 
 ESTATE_TOOLS = {"ls", "glob", "grep", "read_file"}
 ALIASED = {"read_passage"}
-TOOLS = {*files_eval.configured_tools(), *_canvas_members(), "look", *ESTATE_TOOLS, *ALIASED} - {"canvas"}
+TOOLS = {*files_eval.configured_tools(), *_canvas_members(), *SCHEMA, *ESTATE_TOOLS, *ALIASED, *HANDLES} - {"canvas"}
 
 
 def _tool_items(row: dict) -> list:
@@ -96,8 +99,8 @@ class TestTheRows:
                 values = wanted if isinstance(wanted, list) else [wanted]
                 if (name, argument) == ("knowledge_search", "match"):
                     assert set(values) <= {"meaning", "exact", "regex"}
-                if (name, argument) == ("list_files", "view"):
-                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["view"]["anyOf"][0]["enum"])
+                if (name, argument) == (files_eval.FILES_BROWSE_TOOL, "how"):
+                    assert set(values) <= set(SCHEMA[name]["inputSchema"]["properties"]["how"]["enum"])
                 if (name, argument) == ("propose_file_change", "operation"):
                     assert set(values) <= _file_change_operations()
 
@@ -267,7 +270,12 @@ class TestTheExemplarPassesItsRow:
 
     def test_current_revision_from_the_folder_card_alone(self):
         row = BY_ID["ns-current-fassung"]
-        tree = [call("list_files", view="tree", folder="Einreichung")]
+        tree = [
+            {
+                "name": "call_operation",
+                "arguments": {"name": "files-browse", "input": {"how": "tree", "path": "Einreichung"}},
+            }
+        ]
         answer = "Sechs: drei direkt in der Einreichung … Bei den Grundrissen gilt Index B vom 03.02.2026."
         assert all(_run(row, answer, tree, 2).values())
         over_read = _run(row, answer, [*tree, call("read_passage", document="EP-01_Grundrisse_Index-B.pdf")], 3)

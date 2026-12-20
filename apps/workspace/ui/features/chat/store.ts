@@ -8,9 +8,10 @@ export type ChatStoreWithHydration = ChatStore & {
 import { createMessagesSlice } from './stores/messages-store'
 import { createSessionsSlice } from './stores/sessions-store'
 import { createInteractionSlice } from './stores/interaction-store'
-import { chatIndexKey, createResilientStorage } from './stores/chat-storage'
+import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
 export { linkedSession, serverSideKey } from './stores/server-sides'
+import { sideKeyOf } from './lib/project-scope'
 import {
   logStoreHydration,
   logExternalStorageEvent,
@@ -41,7 +42,7 @@ export const useChatStore = create<ChatStoreWithHydration>()(
       {
         name: CHAT_STORE_NAME,
         storage: chatStorage(),
-        partialize: (state) => ({
+        partialize: (state): PersistedChatState => ({
           currentUserId: state.currentUserId,
           conversations: state.conversations,
           currentConversation: state.currentConversation,
@@ -61,6 +62,14 @@ export const useChatStore = create<ChatStoreWithHydration>()(
     { name: 'ChatStore' }
   )
 )
+
+useChatStore.subscribe((state, previous) => {
+  const open = state.currentConversation
+  if (!open || open.id === previous.currentConversation?.id) return
+  const side = sideKeyOf(open.projectId)
+  if (state.lastChatBySide[side] === open.id) return
+  useChatStore.setState({ lastChatBySide: { ...state.lastChatBySide, [side]: open.id } })
+})
 
 export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =>
   state.currentConversation?.messages.some(

@@ -12,6 +12,7 @@ import { runScheduledLessonSweep } from '@/lib/platform-lessons/service'
 import { sweepCollectionPlacement } from '@/lib/projects/placement-sweep'
 import { reconcileStaleRuns } from '@/lib/runs/reconcile'
 import { sweepUploadBatches } from '@/lib/upload-batches/sweep'
+import { sweepExpiredUploadLinks } from '@/lib/documents/upload-link-sweep'
 import { createSql } from '../../workers/app-database.js'
 import {
   createTraceClient,
@@ -87,6 +88,11 @@ export async function sweepUploads(): Promise<void> {
   if (counts.sealed > 0 || counts.completed > 0 || counts.failed > 0 || counts.audited > 0) {
     report(`upload sweep: ${JSON.stringify(counts)}`)
   }
+}
+
+export async function sweepUploadLinks(): Promise<void> {
+  const counts = await sweepExpiredUploadLinks(new Date())
+  if (counts.deleted > 0 || counts.failed > 0) report(`upload link sweep: ${JSON.stringify(counts)}`)
 }
 
 export async function sweepSourceMonitors(): Promise<void> {

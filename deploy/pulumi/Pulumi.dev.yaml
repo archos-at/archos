@@ -4,7 +4,7 @@ config:
   grid-oib:namespace: grid
   grid-oib:imageRegistry: ghcr.io/archos-at
   grid-oib:imageTag: latest
-  grid-oib:storageClass: single-replica
+  grid-oib:storageClass: premium # IPAX retired single-replica in 2026-12
   grid-oib:baseDomain: dev.archos.tech
   grid-oib:formerBaseDomain: dev.piloti.at
   grid-oib:letsEncryptEmail: matthias@bigls.net
@@ -28,7 +28,9 @@ config:
   grid-oib:qdrantReplicas: "1"
   grid-oib:qdrantCpu: "1"
   grid-oib:qdrantMemory: 4Gi
-  grid-oib:qdrantStorageSize: 20Gi
+  grid-oib:qdrantStorageSize: 5Gi # 0.3 GB in use on 2026-12-15
+  grid-oib:clickhouseStorageSize: 20Gi # 9.4 GB in use on 2026-12-15
+  grid-oib:backgroundWorkPgInstances: "1" # staging needs no Hatchet replica; drops a 20Gi volume
   # Every CPU request x0.25: idle staging requested its 4x4-vCPU app nodes full, so no surge pod fit (2026-11-18).
   grid-oib:cpuRequestScale: "0.25"
   grid-oib:backendRequestsCpu: "500m"

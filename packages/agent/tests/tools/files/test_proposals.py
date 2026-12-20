@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import urllib.error
 import urllib.request
@@ -12,6 +11,7 @@ from typing import get_args
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.door import DoorTransport
 from jsonschema import Draft202012Validator
 from jsonschema import FormatChecker
 
@@ -32,8 +32,8 @@ from agent.turn.response import answer_message_id
 
 ROOT = Path(__file__).resolve().parents[5]
 PROPOSALS_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "proposals.schema.json"
-REQUEST_DEF = "InternalProposalRequest"
-RESPONSE_DEF = "InternalProposalResponse"
+REQUEST_DEF = "CreateProposalRequest"
+RESPONSE_DEF = "CreateProposalResponse"
 
 HEADER, SIGNATURE = "eyJzaWduZWQiOiJ0dXJuIn0", "c0ffee"
 TOKEN = "internal-token"
@@ -50,24 +50,7 @@ INVENTORY = [
 ]
 
 
-class FakeTransport:
-    def __init__(self, *answers: Any) -> None:
-        self.answers = list(answers)
-        self.requests: list[urllib.request.Request] = []
-
-    def bodies(self) -> list[dict[str, Any]]:
-        return [json.loads(request.data) for request in self.requests]
-
-    def __call__(self, request: urllib.request.Request, timeout: float) -> Any:
-        self.requests.append(request)
-        answer = self.answers.pop(0)
-        if isinstance(answer, BaseException):
-            raise answer
-        if isinstance(answer, int):
-            raise urllib.error.HTTPError(request.full_url, answer, "refused", {}, io.BytesIO(b'{"error":"nope"}'))
-        response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps(answer).encode("utf-8")
-        return response
+FakeTransport = DoorTransport
 
 
 @pytest.fixture
@@ -281,11 +264,12 @@ class TestTheRequest:
         await _propose("move", document="Brandschutzkonzept.pdf", target_folder="Einreichung")
 
         (request,) = fake.requests
-        assert request.full_url == "http://bff.test/api/internal/proposals"
+        assert request.full_url == "http://bff.test/api/mcp"
         assert request.get_method() == "POST"
+        assert request.get_header("X-answer-message-id") == answer_message_id(CONVERSATION, USER_MESSAGE)
+        assert [(call["name"], call["input"]["act"]) for call in fake.calls()] == [("proposal-change", "create")]
         assert fake.bodies() == [
             {
-                "op": "create",
                 "kind": "file_operation",
                 "payload": {
                     "operation": "move",
@@ -298,7 +282,6 @@ class TestTheRequest:
                         }
                     ],
                 },
-                "answerMessageId": answer_message_id(CONVERSATION, USER_MESSAGE),
                 "originCardIndex": 0,
             }
         ]
@@ -340,7 +323,7 @@ class TestTheRequest:
         await _propose("create_folder", new_name="Fotos")
 
         (body,) = fake.bodies()
-        assert "answerMessageId" not in body
+        assert fake.requests[0].get_header("X-answer-message-id") is None
         assert "originCardIndex" not in body  # an index means nothing without the answer it counts in
         assert uuid.UUID(answer_message_id(CONVERSATION, USER_MESSAGE))  # the id it would send is a UUID
 

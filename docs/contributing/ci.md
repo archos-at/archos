@@ -124,7 +124,7 @@ light run always runs in full.
 | Image vulns (`trivy`) | a pin added or moved | trivy on those pins |
 | Image build (`image`) | `ci:full` PRs that change an image's inputs (the merge queue and a push build in `image-push`) | builds it, read-only token, no push. For the UI this IS the production build check: `workspace:build` is not run separately |
 | Image build + push (`image-push`) | merge queue runs and pushes, image not in GHCR | builds and pushes `inputs-<hash>` and the layer cache. The queue run builds it, so the push that lands the PR finds the tag and only `publish` tags it |
-| Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer), and `latest` on `develop` |
+| Tag images (`publish`) | pushes, after every check passed | `sha-<commit>` on every image `ci/image_inputs.py` lists (backend, frontend, web, cms, code-runner, browser-renderer, files, gotenberg), and `latest` on `develop` |
 | `CI OK` (`ci-ok`) | always | fails unless every needed job passed or was skipped; on a green `ci:full` PR, records the tested tree for reuse |
 
 One more workflow runs on a push to `develop` and is not CI:

@@ -21,6 +21,7 @@ import { forgetFile, storeFile } from '@/lib/storage/admission'
 import { recordDocumentAccess } from '@/lib/download-log/service'
 import { getAccessibleDocument } from './access'
 import { contentDisposition } from './content-disposition'
+import { servesVersionInline } from './inline-version-types'
 import { answered } from './file-answers'
 import { fileOf } from './file-of'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
@@ -35,7 +36,13 @@ import {
 } from './generated'
 import type { DocumentVersionState } from './lifecycle-types'
 import { findDocumentInOrg, markDocumentNotIndexed } from './repository'
-import { hasPassedScreening, SCREENED_ONLY, versionBytesPassedScreening } from '@/lib/documents/document-reader'
+import {
+  hasPassedScreening,
+  SCREENED_ONLY,
+  screenedHashAtWrite,
+  versionBytesPassedScreening,
+  type BytesSupplier,
+} from '@/lib/documents/document-reader'
 import { maySeeHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import {
   findDocumentVersion,
@@ -121,6 +128,8 @@ export interface WriteVersionContentInput {
   document: Document
   version: DocumentVersion
   rendered: RenderedVersionBytes
+  supplier: BytesSupplier
+  writer: string
   stamp: Record<string, unknown>
 }
 
@@ -146,8 +155,10 @@ export async function writeVersionContent(input: WriteVersionContentInput): Prom
         contentType: rendered.contentType,
         fileSize: stored.fileSize,
         contentHash: stored.contentHash,
+        screenedHash: screenedHashAtWrite(document, input.supplier, stored.contentHash),
       },
       mirrorsItem: versionMirrorsItem(document, version),
+      itemUploadedBy: input.supplier === 'person' ? input.writer : null,
     })
   } catch (error) {
     await forgetFile(organizationId, stored.fileId)
@@ -220,14 +231,6 @@ export async function readVersionContent(
 
 const TIMELINE_BYTES_STATES: ReadonlySet<DocumentVersionState> = new Set(['published', 'superseded'])
 
-const INLINE_VERSION_CONTENT_TYPES: ReadonlySet<string> = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-])
-
 export async function streamVersionFile(
   session: AuthorizedSession,
   documentId: string,
@@ -243,11 +246,12 @@ export async function streamVersionFile(
   await recordDocumentAccess(session, document, 'version', { versionId })
 
   const contentType = version.contentType ?? document.contentType ?? ''
-  const inline = !download && INLINE_VERSION_CONTENT_TYPES.has(contentType)
+  const servedInline = servesVersionInline(contentType)
+  const inline = !download && servedInline
   return new Response(stored.body, {
     status: 200,
     headers: {
-      'Content-Type': INLINE_VERSION_CONTENT_TYPES.has(contentType) ? contentType : 'application/octet-stream',
+      'Content-Type': servedInline ? contentType : 'application/octet-stream',
       'Content-Disposition': contentDisposition(inline ? 'inline' : 'attachment', document.filename),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=300',

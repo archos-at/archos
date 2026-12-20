@@ -14,6 +14,8 @@ export type SubdivisionTerritories = Readonly<Record<string, string>>
 
 export type PlacementStep = 'fact' | 'assumption' | 'address' | 'onboarding_default' | 'office_default'
 
+const OFFICE_STEPS: ReadonlySet<PlacementStep> = new Set(['onboarding_default', 'office_default'])
+
 export interface SitePlacement {
   step: PlacementStep
   territoryId: string
@@ -73,5 +75,11 @@ export function siteLeaves(
 ): SiteLeaf[] {
   const placed = sitePlacement(profile, subdivisions, officeAssumed)
   if (!placed) return []
-  return [{ territoryId: placed.territoryId, certainty: placed.step === 'fact' ? 'verified' : 'unverified' }]
+  return [
+    {
+      territoryId: placed.territoryId,
+      certainty: placed.step === 'fact' ? 'verified' : 'unverified',
+      basis: OFFICE_STEPS.has(placed.step) ? 'office' : 'project',
+    },
+  ]
 }

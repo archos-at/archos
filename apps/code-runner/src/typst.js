@@ -1,11 +1,14 @@
 import { initSync, TypstCompilerBuilder } from "@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler.mjs";
 import compilerModule from "./typst-compiler.wasm";
 import bundle from "./typst-files.bin";
+import { readdir, readFile } from "node:fs/promises";
 import { FONTS, PACKAGES } from "#typst-index";
 
 const PDF_FORMAT = 1;
 const UNIX_DIAGNOSTICS = 2;
 const ROOT = "/doc";
+const DESIGN_FONTS = "/workspace/design/fonts";
+const FONT_FILE = /\.(ttf|otf)$/i;
 const encoder = new TextEncoder();
 let compiler;
 
@@ -57,6 +60,18 @@ function resolvePackage(spec) {
   return dir;
 }
 
+async function designFonts() {
+  const names = await readdir(DESIGN_FONTS).catch((error) => {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  });
+  const fonts = [];
+  for (const name of names.filter((entry) => FONT_FILE.test(entry)).sort()) {
+    fonts.push(new Uint8Array(await readFile(`${DESIGN_FONTS}/${name}`)));
+  }
+  return fonts;
+}
+
 async function build() {
   initSync({ module: compilerModule });
   const builder = new TypstCompilerBuilder();
@@ -69,6 +84,7 @@ async function build() {
   );
   await builder.set_package_registry(files, resolvePackage);
   for (const at of FONTS) await builder.add_raw_font(slice(at));
+  for (const font of await designFonts()) await builder.add_raw_font(font);
   return builder.build();
 }
 

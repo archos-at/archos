@@ -10,9 +10,7 @@ from .conftest import DRAFT
 from .conftest import _bind_context
 from .conftest import _draft_cards
 from .conftest import _edit
-from .conftest import _file
 from .conftest import _stored
-from .conftest import _version
 from .conftest import _write
 
 
@@ -98,17 +96,3 @@ class TestPresentingADraft:
         answer = await filing_tools.run_present_draft(DRAFT)
         assert "no conversation" in answer
         assert _draft_cards(registry) == []
-
-
-class TestFilingShowsTheDraft:
-    async def test_filing_puts_the_card_up_without_presenting(self, _one_store, monkeypatch, calls, registry) -> None:
-        await _write(_one_store)
-        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
-        assert _draft_cards(registry)[-1]["document_id"] == "doc-1"
-
-    async def test_an_edit_of_a_filed_draft_updates_its_card(self, _one_store, monkeypatch, calls, registry) -> None:
-        await _write(_one_store)
-        await _file(monkeypatch, [{"documentId": "doc-1", "version": _version("ver-1", "draft", "h1")}], calls)
-        await _edit(_one_store, "42 m", "40 m")
-        card = _draft_cards(registry)[-1]
-        assert (card["version"], card["document_id"]) == (2, "doc-1")

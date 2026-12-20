@@ -25,7 +25,7 @@ export const reviewGuestOperations = [
   {
     name: 'review-guest-invite',
     domain: 'review',
-    summary: 'Invite someone outside the office into a drawing’s review by link',
+    summary: 'Invite a guest from outside the office into a drawing’s review by link',
     description:
       'A link for one guest to this sheet only; `email` finds a known guest again, `label` is their trade, `role` ' +
       '`responds` owes a response. They join the open round. `url` is the whole link, shown this once; it ends after ' +
@@ -44,7 +44,7 @@ export const reviewGuestOperations = [
     domain: 'review',
     summary: 'End a guest’s link to a drawing’s review',
     description:
-      'Revokes one link (id from review-guest-link-list); the guest’s session ends at their next request, their items stay. ' +
+      'Revokes one link (id from people-list `of: review-guests`); the guest’s session ends at their next request, their items stay. ' +
       'One already revoked answers 404.',
     method: 'DELETE',
     path: '/api/documents/[id]/review/guests/[linkId]',

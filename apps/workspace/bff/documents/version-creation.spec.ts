@@ -9,6 +9,9 @@ vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof i
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), insertDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn(),
   findPublishedVersion: vi.fn(),
   insertDocumentVersion: vi.fn(),
@@ -17,6 +20,7 @@ vi.mock('./version-repository', () => ({
 vi.mock('./version-effects', () => ({ runEffects: vi.fn() }))
 vi.mock('./version-transition-rules', () => ({ requireTransitionPermission: vi.fn() }))
 vi.mock('./shelf-live', () => ({ publishShelfChanged: vi.fn() }))
+vi.mock('./conversation-write', () => ({ requireMayWriteFromConversation: vi.fn() }))
 vi.mock('@/lib/storage/service', () => ({ getStorageQuotaBytes: vi.fn(), STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left' }))
 
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -24,6 +28,8 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import { makeDocument } from '@/test-utils/db-fixtures'
 import { getAccessibleDocument } from './access'
 import { findDocumentInOrg } from './repository'
+import { ConversationConfinedError } from '@/lib/api/errors'
+import { requireMayWriteFromConversation } from './conversation-write'
 import { DocumentDeletedError } from './unique-conflicts'
 import { createDocumentVersion, forkDraftVersion, recordUploadedVersionOrForget } from './version-creation'
 import { runEffects } from './version-effects'
@@ -138,5 +144,17 @@ describe('forkDraftVersion', () => {
     await forkDraftVersion(session, 'doc_1')
 
     expect(insertDocumentVersion).toHaveBeenCalledWith(expect.objectContaining({ state: 'draft', fileId: ITEM_FILE, contentHash: 'sha256:item' }))
+  })
+
+  it('holds an agent’s fork to its chat’s filing confinement before it opens anything, so a confined chat leaves no empty draft', async () => {
+    const origin = { conversationId: 'conv_1', locale: 'de' as const }
+    vi.mocked(requireMayWriteFromConversation).mockRejectedValue(new ConversationConfinedError('filing', 'confined'))
+
+    await expect(forkDraftVersion(session, 'doc_1', undefined, { actingHuman: false, conversationId: 'conv_1', origin })).rejects.toBeInstanceOf(
+      ConversationConfinedError,
+    )
+
+    expect(requireMayWriteFromConversation).toHaveBeenCalledWith(session, document, origin)
+    expect(insertDocumentVersion).not.toHaveBeenCalled()
   })
 })

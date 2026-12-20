@@ -1,10 +1,20 @@
 from __future__ import annotations
 
+import re
+
 from pydantic import ValidationError
+
+from agent.common.log_redaction import scrub_presigned_urls
 
 _PYDANTIC_DOCS_HOST = "errors.pydantic.dev"
 
 _MAX_INPUT_CHARS = 60
+
+_MAX_DETAIL_CHARS = 400
+
+_SECRET_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*|\bsk-[A-Za-z0-9_-]{16,}")
+
+SECRET_REDACTED = "<secret-redacted>"
 
 
 FAILURE_IS_NOT_A_FACT = (
@@ -33,8 +43,14 @@ def render_tool_error(exc: Exception) -> str:
 def render_error_detail(exc: BaseException) -> str:
     validation = _validation_error(exc)
     if validation is None:
-        return f"{type(exc).__name__}: {_without_pydantic_links(str(exc))}"
+        message = _shown_message(str(exc))
+        return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
     return "; ".join(_clauses(validation)) or "the arguments did not match the tool's schema"
+
+
+def _shown_message(text: str) -> str:
+    shown = _SECRET_RE.sub(SECRET_REDACTED, scrub_presigned_urls(_without_pydantic_links(text)))
+    return shown if len(shown) <= _MAX_DETAIL_CHARS else f"{shown[:_MAX_DETAIL_CHARS].rstrip()} …"
 
 
 def is_argument_rejection(exc: BaseException) -> bool:

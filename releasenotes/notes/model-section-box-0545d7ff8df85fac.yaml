@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - >
+    Right-click a component in a model and choose Box um Auswahl to cut away everything outside a box around it and zoom to it; Escape or the × on Box um … takes the box off again.

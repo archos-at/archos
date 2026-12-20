@@ -271,7 +271,8 @@ and `plan.pdf` are the same name, and so are the two ways a Mac and Windows
 write `ä`. The same name in another folder is another document, with its own
 Fassungen, tags, answers and citations: `Bestand/Grundriss EG.pdf` and
 `Entwurf/Grundriss EG.pdf` are two documents, and ARCHOS keeps them apart.
-The top level of the Ablage counts as a folder of its own.
+The top level of the Ablage counts as a folder of its own. A document ARCHOS
+filed holds the name it shows, like a file you uploaded.
 
 When a file comes into a folder that already holds its name, by an upload or a
 move, ARCHOS asks, per file:
@@ -779,6 +780,16 @@ conversation ⋯ carries the same, „In neuem Tab öffnen“ above all. When th
 is narrow the name gives way first and ends in „…“; the controls stay inside,
 Details becomes its icon, the people in the document fold to one face and +n,
 and a closed project keeps its icon.
+A file of a project, of the Bürobibliothek, of the Grundlagen and of Meine Ablage
+opens in this same view, and **ARCHOS fragen** is in its head on each of them.
+Outside a project it starts a new chat under „Persönlich“ about that file, the
+file beside it: that chat reads the Bürobibliothek and your own Meine Ablage,
+and is listed among your personal chats. A file the content check held back
+offers no **ARCHOS fragen**, nor does a project file for someone who may not
+chat in that project.
+A document stays open while you move between the pages of the project (or of
+Persönlich) it was opened in, and closes when you go to another project's
+pages; the next project's chat never opens it on its own, nor asks about it.
 Under it is the document itself. A line above the document
 speaks only when ARCHOS cannot quote it yet: while it is read, when reading
 failed and when the content check held it back, the last two with „Details“ to
@@ -797,14 +808,32 @@ document, never over the conversation, and Details close for it; Details
 opened over it hide it, with what you were writing, until they close or you
 press its pin again). Opened from
 the keyboard, the thread takes the focus; closed, the focus goes back to the
-pin. The bar under the document carries two
-words. **Anmerkung** takes a pin in hand: press where it goes and write. The
+pin. A narrow column at the right edge of the
+document carries the tools you may use there: **Messen** on a drawing,
+**Anmerkung** where you may set marks, and on a tablet **Fragen**. Each is a
+square glyph; rest the mouse on it for its name. The bar under it keeps the
+pages and the zoom. While a tool is in hand, its next step in a few words follows the mouse, with
+Esc beside it („Ersten Punkt anklicken“); on a tablet it stands once above the
+bar. A right-click offers what fits where you clicked and what you hold: on
+the page annotate, measure or ask there; on a pin its thread, holder, date and
+delete; with Messen in hand finish, close the area, take a point back or stop;
+around the pages „Einpassen“; on selected text „Kopieren“, „Anmerkung“ and
+„Fragen“. Each ends with „Datei ›“, the file's own entries from ⋯, except
+while a measurement is running, when the menu holds only its steps. **Anmerkung** takes a pin in hand: press where it goes and write, or
+drag a frame around a detail; the „?“ beside it shows both (while a tool is in
+hand, the key `?` opens its help rather than the list of shortcuts). The
 draft is one field: the first @ names who has it next, the line under it says
 so („Sie → Anna Berger · einarbeiten“; with no @, you keep it: „Sie · einarbeiten“), and **Setzen** sets
-it. Where your office measures, **Messen** stands beside it on a computer and a
-tablet, for everyone who may open the document, since it keeps nothing; on a
-DXF drawing it stays and says „Messen geht auf PDF-Plänen“, and a photo or an
-office file carries Anmerkung alone. On a drawing, and on a file named as one
+it. Where your office measures, **Messen** stands above it on a computer and a
+tablet, for everyone who may open the document, since it keeps nothing: on a
+PDF, on a photo or another picture (JPG, PNG, WebP), on a Word, Excel or
+PowerPoint file and on a DXF drawing, each measured on the pages the preview
+shows. Where the page does not confirm its own scale, as on a picture, a scan,
+an office file or a DXF, set the scale once at a length you know under „Maßstab
+prüfen“ (on a DXF, the scale bar in its frame), then Messen gives lengths and
+areas. On Meine Ablage you set
+Anmerkungen, measure and frame a place to ask as anywhere else, and
+ARCHOS answers an Anmerkung addressed to it there too. On a drawing, and on a file named as one
 (Grundriss, Schnitt, Lageplan) whose pages have not been read, rooms are measured from
 the „Räume“ section of **Details**: „Raum messen“ takes Messen in its room mode, and a click inside a
 room gives its outline, area and perimeter. Escape puts back one thing at a
@@ -816,11 +845,16 @@ pressing one shows it on its page.
 A link to an Anmerkung, from Offene Punkte, the Postfach or a colleague, opens
 the document at that Anmerkung.
 
-**Messen works the moment a drawing opens.** Two clicks make a length; Enter or
-a double click ends it (on a tablet, „Fertig“ at the value). The pointer only
-draws a guide from the last point and never counts as one; until the second
-click the live length follows the pointer along it. Three or more points
-make an area, and so does a click back on the first point. The line and its
+**Messen works the moment a drawing opens.** Each click adds a point to one
+line, and the live length follows the pointer along the leg to it; from two
+legs on, each leg shows its own length. Enter or a double click ends the line
+(on a tablet, „Fertig“ at the value). A click back on the first point closes it
+into an area (on a tablet, „Fläche schließen“), and while the pointer rests
+there the value already shows the area. With a mouse, pressing and dragging
+draws a rectangle and measures its area. The „?“ beside Messen (or the key `?`)
+shows all of it at a glance. On a page without a scale Messen still
+measures, on the sheet in millimetres („126 mm auf dem Blatt“); set the scale
+under „Maßstab prüfen“ to get metres. The line and its
 value stand until the next measurement starts, the value beside the line: „Als Anmerkung“ beside it
 writes the value into an ordinary Anmerkung at that place, and ✕ drops it.
 Nothing else keeps a measurement. A „≈“ before the value, and the one line
@@ -871,11 +905,15 @@ opened it.
 
 **Ask about a place by framing it.** Drag a rectangle across the paper with
 the mouse: „Fragen · Anmerkung“ appears at its edge, and Enter means Fragen.
+A drag that starts on a word of a PDF selects the text instead, on a plan as
+on any other PDF; hold Alt (⌥) to frame from a word.
 **Anmerkung** drafts an Anmerkung at the frame. **Fragen** asks in a chat: beside
 a conversation, in that conversation, where a chip above the field says
 „Ausschnitt · Seite 1“ and the next question you type carries the place; on the
 page, in your own conversation about this document, which opens beside the view
-and is listed in the chat history under the document's name. **ARCHOS fragen**
+and is listed in the chat history under the document's name; outside a project,
+in a new chat under „Persönlich“, as **ARCHOS fragen** starts one there. This
+works on a photo or a picture as on a PDF. **ARCHOS fragen**
 in the head opens that conversation without a frame, so the question is about
 the whole document. A question carries its frame once: the next one is about
 the document again, and × on the chip asks without it. Once sent, the frame
@@ -888,9 +926,27 @@ text in it, Escape stays with the field. On a touch screen a finger drag moves t
 **Fragen**: tap it (or **Anmerkung**), then draw the frame with a finger. With a
 frame already standing, **Fragen** asks about that frame at once.
 
-**The bar under the plan** carries only those words. The page turning joins them
-on a document of more than one page, and once you zoom, the zoom („125 %“)
-stands beside them: press it to fit the page again. **Im Dokument suchen** is in
+**A passage of a text.** In a Markdown, CSV or plain text file, select the
+words you mean: **Anmerkung · Fragen** appears above them, as over a frame on a
+plan. **Anmerkung** sets an Anmerkung on exactly those words. They stay
+shaded, with the Anmerkung's numbered pin at their end, and a click on the
+words or the pin opens its thread below them. It is an Anmerkung like any
+other: it has a number, a Zuständige, a Frist, a thread, a row in the
+Postfach and a line in the Protokoll, where „Textstelle“ and the quoted words
+stand in place of the page. When a new Fassung moves the words, the Anmerkung
+finds them again. When the words are gone, the Anmerkung is named under the
+text as „Textstelle nicht mehr gefunden“ and still opens. **Fragen** asks the
+way a frame does: beside a conversation, the chip above the field says
+„Textstelle · „…““ and the next question carries the passage. On the page, it
+opens your own conversation about the file. ARCHOS answers about exactly that
+passage, and when it proposes an Anmerkung on a text, it quotes the words too.
+
+**The bar under the plan** carries those words and, with a mouse or trackpad,
+**−** and **+** to zoom out and in (on a touch screen you pinch instead). The
+page turning joins them on a document of more than one page, and once you zoom,
+the zoom („Einpassen 125 %“) stands between − and +: press it to fit the page
+again. A pinch on a trackpad zooms as far as your fingers move, and Ctrl or ⌘
+with the mouse wheel zooms at the pointer. **Im Dokument suchen** is in
 ⋯ (and on Ctrl+F or ⌘F while the plan has the focus). From 280 px up the bar fits
 the view; on the narrowest view the words drop their icons.
 
@@ -1110,6 +1166,9 @@ What to expect:
 
 - The scale comes from the unit the file names. A file that names none is drawn
   to fit the sheet, and the title block says „Nicht maßstäblich“.
+- **Messen** works on the sheet as on any plan. The tape does not take the
+  scale from the title block on its word: set it once under „Maßstab prüfen“
+  on the scale bar in the frame, and lengths and areas follow.
 - The text in the drawing (parcel numbers, street names, labels) is searchable
   in the viewer and is what the file is indexed by, so a question about a parcel
   number finds the file.

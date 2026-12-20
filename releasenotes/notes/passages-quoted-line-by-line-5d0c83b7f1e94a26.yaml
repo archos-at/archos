@@ -1,0 +1,13 @@
+---
+# area: agents
+# date: 2026-12-17
+improvements:
+  - >
+    An agent connected to ARCHOS now gets search results, pages and law in a
+    shorter form that is easier to read: each document once with where its
+    edition binds, then each passage with its place. Every line of a document's
+    own words starts with ">", so nothing written in a file can pass for ARCHOS.
+fixes:
+  - >
+    Lettering from inside a figure no longer fills a search hit an agent reads.
+    The passage says when some was left out.

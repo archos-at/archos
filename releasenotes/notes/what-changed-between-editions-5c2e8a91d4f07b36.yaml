@@ -1,0 +1,11 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    When you ask what changed in an OIB-Richtlinie between two editions, for
+    example "Was hat sich in der OIB-Richtlinie 2 Ausgabe 2023 gegenüber 2019
+    geändert?", the search now brings the OIB change document of that
+    Richtlinie first; before, it never returned it. A plain question about a
+    requirement still leaves the change documents out, so the requirement
+    itself keeps its place.

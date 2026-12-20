@@ -271,15 +271,15 @@ class TestLiteralColours:
 
 class TestTheGuide:
     async def test_it_returns_the_whole_guide_without_a_form(self) -> None:
-        guide = await views.run_view_guide()
+        guide = await views.run_show_view(guide="all")
         assert guide.startswith("# Drawing a view")
         assert "[[card:N]]" in guide
 
     async def test_a_form_keeps_only_its_library_notes(self) -> None:
-        guide = await views.run_view_guide("control")
+        guide = await views.run_show_view(guide="control")
         assert "chart.js@" not in guide and "three@" not in guide
         assert "lucide@" in guide
-        chart = await views.run_view_guide("chart")
+        chart = await views.run_show_view(guide="chart")
         assert "chart.js@" in chart and "d3@" in chart and "three@" not in chart
 
     def test_it_names_the_helpers_the_frame_defines(self) -> None:
@@ -290,8 +290,13 @@ class TestTheGuide:
             assert re.search(rf"\b(?:get )?{helper}\b\s*[:(]", bootstrap), helper
         assert "data-display-mode" in bootstrap
 
+    async def test_a_guide_asked_with_a_page_shows_nothing(self, _one_store, registry) -> None:
+        guide = await views.run_show_view(title="Flächen", html="<p>x</p>", guide="all")
+        assert guide.startswith("Nothing was shown") and "# Drawing a view" in guide
+        assert _draft_cards(registry) == []
+
     def test_the_description_points_at_the_guide_and_stays_short(self) -> None:
-        assert "view_guide" in views._SHOW_VIEW_DESCRIPTION
+        assert "only `guide`" in views._SHOW_VIEW_DESCRIPTION
         assert len(views._SHOW_VIEW_DESCRIPTION) < 700
 
 

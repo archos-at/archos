@@ -15,11 +15,11 @@ const documentParams = z.object({
 })
 
 const roomParams = documentParams.extend({
-  roomId: z.string().describe('From document-rooms-list.'),
+  roomId: z.string().describe('From document-read `how: rooms`.'),
 })
 
 const correctionParams = roomParams.extend({
-  correctionId: z.string().describe('The room’s `correction.id` in document-rooms-list.'),
+  correctionId: z.string().describe('The room’s `correction.id` in document-read `how: rooms`.'),
 })
 
 export const documentRoomOperations = [
@@ -30,7 +30,7 @@ export const documentRoomOperations = [
     summary: 'List the rooms read on the pages of a PDF drawing',
     description:
       'Rooms read on the current version, by page: `label`, `name`, outline `points` (page shares), `measurement` with ' +
-      'its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (document-rooms-read).',
+      'its interval, stamp and `method`; a correction overrides the read. Unread pages are absent (drawing-change `act: rooms-read`).',
     method: 'GET',
     path: '/api/documents/[id]/rooms',
     params: documentParams,
@@ -59,7 +59,7 @@ export const documentRoomOperations = [
     summary: 'Read every room of a page of a PDF drawing',
     description:
       'Reads one page’s rooms once and keeps them, corrections carried; again only after a scale change, or for a failed ' +
-      'page at its `retryAt`. Returns the page as document-rooms-list does; `scan` or `too_dense` comes with a `reason`. ' +
+      'page at its `retryAt`. Returns the page as document-read `how: rooms` does; `scan` or `too_dense` comes with a `reason`. ' +
       'Refuses `not-a-drawing` for a PDF whose reading found no drawing.',
     method: 'POST',
     path: '/api/documents/[id]/rooms/read',
@@ -76,7 +76,7 @@ export const documentRoomOperations = [
     summary: 'Correct a room’s outline on a PDF drawing',
     description:
       'Redraws a room’s outline and measures it again; 409 if it changed since `expectedRevision`. Returns the room; ' +
-      'undo with document-room-correction-revert.',
+      'undo with `act: room-revert`.',
     method: 'PATCH',
     path: '/api/documents/[id]/rooms/[roomId]',
     params: roomParams,

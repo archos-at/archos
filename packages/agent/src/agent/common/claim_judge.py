@@ -35,6 +35,9 @@ _CUT = " [cut for length]"
 MAX_OUTPUT_TOKENS = 1536
 MAX_FINDINGS = 8
 MAX_OPEN_POINTS = 4
+MAX_STATEMENT_CHARS = 300
+MAX_FINDING_REASON_CHARS = 1000
+MAX_OPEN_POINT_CHARS = 300
 _MARKER_RE = re.compile(r"\[\s*(\d+)\s*\]")
 _NONE = {"", "none", "-", "n/a"}
 
@@ -137,8 +140,10 @@ SYSTEM_PROMPT = (
     "You check two things and nothing else.\n"
     "1. A statement that carries a [N] marker. Read the passage labelled [N]. If the passage states something "
     "else than the statement, the problem is contradicted. If the passage says nothing about the statement, the "
-    "problem is unbacked. A paraphrase, a summary or a conclusion the passage plainly supports is neither. "
-    "citation is that marker.\n"
+    "problem is unbacked. A paraphrase, a summary or a conclusion the passage plainly supports is neither, "
+    "except that leaving out a condition, exception, footnote, limit or scope that qualifies what the passage "
+    "states makes the statement contradicted: it states the rule more broadly or strictly than it holds. The "
+    "reason then names the omitted condition. citation is that marker.\n"
     "2. A statement of what a regulation requires, allows or forbids, or of whether something complies, that "
     "carries no [N] marker. It needs a passage of that regulation; a record, a measurement or a reading never "
     "backs it. The <building_law> entry is the platform's record of which edition of a regulation binds at the "
@@ -284,11 +289,18 @@ def parse_reply(text: str, answer: str = "") -> Check | None:
         return None
     answer_markers = _markers(answer)
     findings = tuple(
-        Finding(f.statement.strip()[:300], f.problem, f.reason.strip()[:300], _source(f)[:200])
+        Finding(
+            f.statement.strip()[:MAX_STATEMENT_CHARS],
+            f.problem,
+            f.reason.strip()[:MAX_FINDING_REASON_CHARS],
+            _source(f)[:200],
+        )
         for f in reply.findings
         if _settled(f, answer_markers)
     )[:MAX_FINDINGS]
-    open_points = tuple(point.strip()[:300] for point in reply.open_points if point.strip())[:MAX_OPEN_POINTS]
+    open_points = tuple(point.strip()[:MAX_OPEN_POINT_CHARS] for point in reply.open_points if point.strip())[
+        :MAX_OPEN_POINTS
+    ]
     return Check(level_of(findings), findings, open_points)
 
 

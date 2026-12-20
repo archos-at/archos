@@ -9,9 +9,8 @@ vi.mock('@/lib/conversations/repository', () => ({ findMessageInConversation: vi
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/citations/style', () => ({ citationStylesFor: vi.fn(async () => null) }))
 vi.mock('@/lib/documents/can-write', () => ({ canWriteDocument: vi.fn(async () => true) }))
-vi.mock('@/lib/documents/version-repository', () => ({ findDocumentVersion: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findDocumentVersion: vi.fn() }))
 vi.mock('./service', () => ({ createAnnotation: vi.fn(async () => ({ annotation: { id: 'a1', number: 4 } })) }))
-vi.mock('./annotation-access', () => ({ annotatable: (doc: { scope: string }) => doc.scope === 'project' }))
 vi.mock('./answer-annotation-repository', () => ({
   AnswerAlreadySetError: class AnswerAlreadySetError extends Error {},
   findAnswerAnnotation: vi.fn(async () => null),

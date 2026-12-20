@@ -1,0 +1,11 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A table of an OIB change list that spans several pages now shows its
+    changes in the right cells when it is opened whole, and a marked change
+    never runs over into the next cell or row.
+  - >
+    The list of changes no longer names the drawings of a change list as
+    pages whose colours were not read.

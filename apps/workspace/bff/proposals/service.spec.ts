@@ -55,6 +55,10 @@ vi.mock('@/lib/conversations/temporary-repository', () => ({
   updateConversationTemporaryInOrg: vi.fn(),
 }))
 vi.mock('@/i18n/server', () => ({ getLocale: vi.fn(async () => 'de') }))
+vi.mock('@/lib/agent-api/acting-session', async (original) => ({
+  ...(await original<typeof import('@/lib/agent-api/acting-session')>()),
+  actingDecision: vi.fn(() => undefined),
+}))
 vi.mock('@/lib/limits/enforce', async (original) => ({
   ...(await original<typeof import('@/lib/limits/enforce')>()),
   enforceLimit: vi.fn(async () => undefined),
@@ -77,7 +81,9 @@ import { listProjectFolders } from '@/lib/projects/folder-service'
 import { onProposalCreated } from '@/lib/proposals/attention'
 import { claimProposedChange, dismissProposedChange, findProposedChange, insertProposedChange, releaseProposedChange, settleProposedChange } from '@/lib/proposals/repository'
 import type { ProposedChangeRow } from '@/lib/db/schema/proposed-changes'
-import { createProposal } from '@/lib/proposals/service'
+import { actingDecision } from '@/lib/agent-api/acting-session'
+import { PersonDecisionRequiredError } from '@/lib/agent-api/person-decision'
+import { applyProposal, createProposal, dismissProposal } from '@/lib/proposals/service'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import { ID, CONVERSATION, MOVE, NOTE, PROFILE, PROJECT, assertChecks, folder, listed, memoryRow, person, profileRow, row, undecided } from '@/lib/proposals/proposal.fixtures'
@@ -268,5 +274,15 @@ describe('createProposal — every kind, once per card', () => {
     await expect(
       create({ conversationId: CONVERSATION, answerMessageId: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', originCardIndex: 0 })
     ).rejects.toMatchObject({ details: { reason: 'proposal-card-taken' } })
+  })
+})
+
+describe('deciding a proposal', () => {
+  it('is the person’s own act: an agent acting for them is refused before anything is read', async () => {
+    vi.mocked(actingDecision).mockReturnValue({})
+    await expect(applyProposal(SESSION as never, ID, new Request('http://localhost'))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await expect(dismissProposal(SESSION as never, ID)).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    expect(findProposedChange).not.toHaveBeenCalled()
+    vi.mocked(actingDecision).mockReturnValue(undefined)
   })
 })

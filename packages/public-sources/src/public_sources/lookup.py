@@ -51,6 +51,7 @@ class Territory(_Strict):
     table: str
     names: dict[str, str] = Field(default_factory=dict)
     choices: tuple[str, ...] = ()
+    aliases: dict[str, str] = Field(default_factory=dict)
     fact_keys: tuple[str, ...] = ()
     fact_values: dict[str, str] = Field(default_factory=dict)
 

@@ -23,103 +23,81 @@ knowing what is *there*.
 | capability | API | where |
 |---|---|---|
 | streamed parse | `GeometryProcessor.processAdaptive` | `features/bim/hooks/use-ifc-model-load.ts` |
-| orbit / pan / zoom-to-cursor / pinch, with inertia | `Camera.orbit/pan/zoom/update` | canvas input |
+| orbit about the grabbed point / pan / zoom into the surface under the cursor / pinch, without inertia | `Camera.orbit/pan/zoom/setOrbitCenter`, `raycastScene` | canvas input |
 | named views + parallel projection | `setPresetView`, `setProjectionMode` | `viewer-camera.ts` |
 | adaptive home framing | `fitBoundsAdaptive` | `fitModel` |
 | frame selection | `frameBounds` | selection effect |
 | GPU pick + CPU raycast hover | `pick`, `raycastScene` | canvas input |
 | highlight colours | `Scene.setColorOverrides` | `model-index.ts` |
 | x-ray context | `ghostExceptIds` | `frameOptions` |
-| horizontal section | `sectionPlane` (explicit normal + distance) | `viewer-camera.ts` |
+| horizontal section, and a building section in an elevation | `sectionPlane` (explicit normal + distance), `cutMeshesStreaming` on x or z | `viewer-camera.ts`, `section-axis.ts` |
 | storey isolation, hide, isolate | `isolatedIds`, `hiddenIds` | `model-index.ts` |
 | measuring, with vertex/edge/face snap | `raycastScene({snapOptions})`, `Camera.projectToScreen` | `viewer-measure.ts`, `measure-overlay.ts` |
+| area measuring: a chain closed on its first point | `Camera.projectToScreen` for the close and the snap reach | `stepChain`, `enclosedSquareMetres` in `viewer-measure.ts`, `measure-overlay.ts` |
 | lighting + edge/contact/separation passes | `environment`, `visualEnhancement` | `viewer-scene.ts` |
 | quantized vertices, LOD1, contribution culling | `enableQuantizedBatches`, `Scene.setLodBuildsEnabled`, `contributionCull`, `lod` | `viewer-performance.ts` |
 | view capture | `captureScreenshot` + `restoreEvictedForCapture` | `viewer-performance.ts` |
+| section cap: the cut drawn as a filled plan | `uploadSection2DOverlay`, `capStyle` | `use-ifc-viewer-cut.ts`, `plan-cut.ts` |
+| box around the selection | `RenderOptions.clipBox` | `section-box.ts`, `use-ifc-viewer-frame.ts` |
+| grid axes on the Grundriss and in 3D | `GeometryProcessor.parseGridAxes`, `setLineOverlay('grid')`, `raycastScene` | `plan-axes.ts`, `plan-axes.tsx`, `use-ifc-viewer-axes.ts` |
+| axis spacings on the Grundriss | the parsed grid axes, `pixelsPerMetre` of the camera frame | `axisSpacings` in `plan-axes.ts`, `plan-axes.tsx` |
+| storey levels and axes on the elevations | `Camera.projectToScreen`, `getModelBounds` | `elevation-marks.ts`, `elevation-marks.tsx` |
+| walking at eye height | `raycastScene` normal, `setPosition/setTarget`, `animateTo` | `walk.ts`, `use-ifc-viewer-walk.ts`, `walk-map.tsx` |
+| view cube | `Camera.getPosition/getTarget/getUp` each frame, faces call `setPresetView` | `camera-frame.ts`, `view-cube.ts`, `view-cube.tsx` |
+| door swings on the Grundriss | `generateFloorPlan` of the door meshes with opening symbols, `Camera.projectToScreen` each frame | `plan-drawing.ts`, `use-plan-door-swings.ts`, `plan-doors.tsx`, `plan-label-spot.ts` |
+| room stamps on the Grundriss | `Scene.getEntityBoundingBox`, `Camera.projectToScreen`, the Raumbuch query | `room-stamps.ts`, `plan-rooms.tsx`, `use-room-stamps.ts` |
+| Grundriss scale bar | `Camera.projectToScreen` of a metre at the target | `camera-frame.ts`, `plan-scale.ts`, `plan-scale-bar.tsx` |
+| Grundriss as PDF to scale and as DXF | `generateFloorPlan` with opening symbols and stair arrows, door operations and window partitionings read from the file at load, `exportToDXF` with the room names as a text layer, encoded with `encodeDxfCp1252`; the PDF drawn with `pdf-lib`, its cut faces hatched by `HatchGenerator` and its lines weighted by `TYPE_LINE_WEIGHTS` | `plan-export.ts`, `plan-pdf.ts`, `plan-label-spot.ts`, `plan-openings.ts`, `use-plan-export.ts`, `use-plan-download.ts` |
+| Schnitt as PDF to scale and as DXF | `Drawing2DGenerator` on the elevation's cut plane, projecting the whole depth behind it, of the shown and isolated elements; the PDF stood up and an x section mirrored as drawing-2d's own sheets do; the DXF in model elevations | `plan-drawing.ts`, `plan-pdf.ts`, `plan-export.ts`, `use-plan-export.ts` |
 
 ## What is there and unused
 
 Ordered by what a reviewer of an Austrian submission would miss first.
 
-### 1. The section cap — the biggest visual gap
+### 1. Walking the building
 
-A cut currently shows open rooms, not a poché section. The renderer WILL
-draw a hatched, outlined cap (`sectionPlane.showCap` / `showOutlines`,
-`capStyle` with hatch pattern, spacing, angle) — but only over polygons
-the host uploads through `uploadSection2DOverlay(polygons, lines, axis,
-position, …)`. `render-section-draw.js` gates the cap on
-`cap.hasGeometry()`, so the two flags we already pass are inert.
+Wired up as **Begehen**: a click on a floor stands the eye 1.60 m above it,
+a drag looks around, W A S D walk and the cut and storey filter lift while
+standing (`lib/walk.ts`, `hooks/use-ifc-viewer-walk.ts`). The pose is set
+directly rather than through `moveFirstPerson`, whose speed scales with the
+distance to the target and with the frame rate. Walls stop the walk and
+stairs carry it (`lib/walk-space.ts`): the renderer has no public
+world-space ray, so it casts against the scene's CPU meshes itself, by box
+first. Geometry the renderer has released from the CPU or instanced does not
+stop it. The corner map is the storey drawn with `generateFloorPlan` a metre
+above the feet once the camera settles (`lib/walk-map.ts`,
+`components/walk-map.tsx`); a click on it stands on `WalkSpace.floorBelow` there.
 
-The polygons come from a `SectionCutter` that lives in ifc-lite's own
-app and is **not published** in any of the four packages. So this is
-ours to compute: intersect each batch's triangles with the plane, chain
-the resulting segments into closed loops, project them onto the plane
-basis (`planeBasis`, which IS exported, and is the same basis the cap
-shader expects). Cost is proportional to the triangle count, so it wants
-to run off the interaction path — recompute on cut-change and on
-cut-release, not per frame.
+### 2. Grid axes and level lines
 
-Worth doing: it is the difference between "a model with a wall deleted"
-and "a Schnitt".
+Grid axes are wired up on the Grundriss: the load reads them with
+`parseGridAxes` while it still holds the bytes, and only when the file names
+an `IFCGRID(` (`lib/plan-axes.ts`), moves them into the render frame, and
+`components/plan-axes.tsx` draws them as SVG with tag bubbles that wait at
+the edge of the free space. The elevations add storey level lines and the
+axes seen end on (`lib/elevation-marks.ts`, `components/elevation-marks.tsx`),
+shown whenever a parallel camera looks level. In 3D the axes go to
+`setLineOverlay('grid', …)`, which draws them depth-tested and does not grow
+the model bounds (`hooks/use-ifc-viewer-axes.ts`); their tags stay SVG and
+fade when a raycast at rest finds the model in front of them.
 
-### 2. A section box
+### 3. Multi-select
 
-`RenderOptions.clipBox` is an axis-aligned six-plane clip, real geometry
-clipping in the shader, independent of `sectionPlane` and live at the
-same time. Nothing uses it.
+Wired up: Shift-, ⌘- or Ctrl-click adds to a set that
+`RenderOptions.selectedIds` highlights, ⌘- or Ctrl-drag adds what
+`pickRect` touches and lies wholly inside the box, and the stage pill
+isolates or hides the set in one action.
 
-The high-value shape is not six sliders: it is **cut to this storey** —
-a box spanning the selected level's elevation to the next level's, and
-the model's full extent horizontally. That answers what a reviewer
-filtering to a floor actually wants, and it is immune to the two failure
-modes the current name-matched element filter has (elements assigned to
-no storey vanish; a curtain wall spanning three floors appears whole).
+### 4. Snapshots in BCF
 
-Caveat to design around: storey elevations come from the server-side
-extraction in IFC coordinates, and the renderer's world is Y-up and
-**RTC-shifted** for models far from the origin
-(`CoordinateHandler.needsShift`). The band must be validated against
-`getModelBounds()` and the feature must decline rather than blank the
-building when they do not intersect.
+Wired up: a mark made in the viewer captures the view with
+`captureScreenshot` in the browser (`lib/snapshot.ts`), fits it to the wire
+limits and stores it beside its viewpoint (`bff/annotations/viewpoint-service.ts`);
+the BCF export writes it as the viewpoint's snapshot and the import keeps the
+one a file brings. A topic that never had a viewer view still exports without
+an image: the server has no kernel to render one.
 
-### 3. Walking the building
-
-`Camera.enableFirstPersonMode` / `moveFirstPerson` exist. For a product
-whose subject is escape routes, clear widths and head heights, walking a
-corridor at eye height is not a demo feature — it is the review.
-
-### 4. Grid axes and level lines
-
-`GeometryProcessor.parseGridAxes(buffer)` returns the IFC grid, and
-`Renderer.uploadGridLines3D(vertices)` draws it without expanding the
-model bounds (unlike `uploadAnnotationLines3D`, which does — that is why
-the measurement overlay is DOM and not GPU). Architects orient by grid
-references; we show none.
-
-Needs the source bytes after the parse, which the canvas currently drops
-— see §7.
-
-### 5. Multi-select
-
-`pickRect(x0, y0, x1, y1)` returns the set of ids in a rubber band, and
-`RenderOptions.selectedIds` highlights a set rather than one. Today
-selection is strictly single, so "hide these fourteen" is fourteen
-actions.
-
-### 6. Snapshots in BCF
-
-`lib/bim/bcf.ts` deliberately writes no viewpoint image, and the reason
-given is sound: the export runs on the server, which has no kernel, no
-camera and no way to render. A fabricated thumbnail would be worse than
-none.
-
-But the browser now has `captureScreenshot`, and the stage can already
-put an arbitrary set of elements on screen from a finding. A viewpoint
-image per topic is reachable by capturing in the client at export time.
-It is a real architectural change (export becomes client-assisted), not
-a flag.
-
-### 7. Exports the kernel already implements
+### 5. Exports the kernel already implements
 
 `GeometryProcessor` exposes `exportGlb`, `exportObj`, `exportCsv`,
 `exportJson`, `exportJsonld`, `exportStep`, `exportIfcx`, `exportMerged`
@@ -127,20 +105,22 @@ and `exportKmz`, all taking the source buffer and honouring hidden /
 isolated id sets. "Give me the visible selection as GLB" and "give me
 the element table as CSV" are single calls.
 
-All of them, and §4, need the `.ifc` bytes to still be around. The
+All of them need the `.ifc` bytes to still be around. The
 canvas frees the buffer after `processAdaptive` on purpose — these are
 100–200 MB files. Retaining it must be a deliberate, bounded decision
 (re-fetch on demand through the presigned URL is the cheaper default).
 
-### 8. Diagnostics
+### 6. Diagnostics
 
-`getFrameStats()`, `getDiagnostics()` and
-`onPersistentRenderDegradation` report frame timings, resident GPU
-bytes, dropped frames and a renderer that is quietly failing. We surface
-none of it, which means a user reporting "it is slow" gives us nothing
-to work with.
+Wired up: after 120 frames drawn while someone drags the model, the viewer
+sends `ifc_viewer_frame_pace` once, with the median and 95th-percentile time
+between frames, the share over 50 ms, the last frame's draw calls and the
+GPU memory the scene holds (`lib/frame-pace.ts`). A viewport that
+`onPersistentRenderDegradation` calls stuck reports as the exception source
+`ifc-viewer-degraded`, beside `ifc-viewer-device-lost`. GPU frame timing
+(`setGpuFrameTiming`) stays off: it costs a query set per frame.
 
-### 9. Federation and point clouds
+### 7. Federation and point clouds
 
 `FederationRegistry`, multi-model ranges, `setPointClouds` and
 `computeDeviations` (scan-versus-model deviation) are a whole product

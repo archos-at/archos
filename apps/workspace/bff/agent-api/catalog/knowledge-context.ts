@@ -7,7 +7,7 @@ import {
 } from '@/lib/base-knowledge/context/operations-wire'
 import type { AgentOperation } from '../operation'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 
 export const knowledgeContextOperations = [
   {
@@ -62,7 +62,7 @@ export const knowledgeContextOperations = [
     links: 'project',
     summary: 'Confirm a project’s base knowledge as it reads now',
     description:
-      'Stores the base project-base-get shows, resolved again on the server, on the person’s own yes. Send the packs you ' +
+      'Stores the base project-get `view: base` shows, resolved again on the server, on the person’s own yes. Send the packs you ' +
       'read; a newer release since refuses it (409) so the person confirms what is current. Needs project:edit.',
     method: 'POST',
     path: '/api/projects/[id]/base/confirmations',

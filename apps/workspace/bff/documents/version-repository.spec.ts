@@ -148,7 +148,7 @@ describe('promoteVersionToPublished — the loser of a publish race', () => {
     currentDb = fake.db
 
     await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
+      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).resolves.toBeNull()
     expect(fake.statements).toEqual(['UPDATE', 'UPDATE'])
   })
@@ -158,7 +158,7 @@ describe('promoteVersionToPublished — the loser of a publish race', () => {
     currentDb = fake.db
 
     await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
+      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).resolves.toEqual({ version: { id: 'ver_new' }, superseded: [{ id: 'ver_old' }] })
     expect(fake.statements).toEqual(['UPDATE', 'UPDATE', 'UPDATE'])
   })
@@ -170,7 +170,7 @@ describe('promoteVersionToPublished — the loser of a publish race', () => {
       },
     }
     await expect(
-      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', 'approved', {}),
+      promoteVersionToPublished('ver_new', 'doc_1', 'org_1', { state: 'draft', round: 'none' }, {}),
     ).rejects.toThrow('connection reset')
   })
 })

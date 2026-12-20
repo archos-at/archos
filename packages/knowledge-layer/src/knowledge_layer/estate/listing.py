@@ -121,7 +121,8 @@ def _subfolders(files: Sequence[EstateFile], folder: str) -> list[tuple[str, int
 
 
 def render_root(files: Sequence[EstateFile], *, drafts: bool) -> Listing:
-    lines = ["/  the office's documents, by where they are filed (read-only), and this conversation's drafts"]
+    drafted = ", and this conversation's drafts" if drafts else ""
+    lines = [f"/  the office's documents, by where they are filed (read-only){drafted}"]
     shown = 0
     for mount in ESTATE_MOUNTS:
         count = sum(1 for file in files if file.mount == mount)

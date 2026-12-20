@@ -29,16 +29,36 @@ import {
   requestHost,
 } from './mcp-config'
 import { SENSITIVITIES, type Sensitivity } from './operation'
+import { earnedGrant } from './sensitive-grant'
 import type { AgentDoor } from './exposure'
+import { type ProposalBudget, runProposalsLeftOf } from './proposal-budget'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { AGENT_KIND, type AgentKind } from '@/lib/agent-kind'
 import { decisionFromRequest } from '@/lib/conversation-context'
-import type { ConversationDecision } from '@/lib/conversation-context/wire'
+import {
+  type ConversationDecision,
+  TURN_DECISION_HEADER,
+  TURN_DECISION_SIGNATURE_HEADER,
+} from '@/lib/conversation-context/wire'
+import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 export type AgentActor = 'external_agent' | AgentKind
 
+export type AgentCredential = 'person' | 'turn' | 'job'
+
+export interface SignedHeader {
+  header: string
+  signature: string
+}
+
+export interface SignedTurn {
+  envelope: SignedHeader
+  decision: SignedHeader | null
+}
+
 export interface AgentPrincipal {
   actor: AgentActor
+  credential: AgentCredential
   session: AuthorizedSession
   clientId: string | null
   scopes: string[]
@@ -46,8 +66,10 @@ export interface AgentPrincipal {
   projectId?: string | null
   answerMessageId?: string | null
   decision?: ConversationDecision | null
-  sensitiveOptIns?: readonly Sensitivity[]
+  signedTurn?: SignedTurn | null
+  sensitiveGrant?: readonly Sensitivity[]
   door?: AgentDoor
+  runProposals?: ProposalBudget
 }
 
 export const SENSITIVE_OPT_IN_FLAGS: Readonly<Record<Sensitivity, KnownFeatureFlag>> = {
@@ -65,6 +87,11 @@ async function sensitiveOptInsOf(organizationId: string): Promise<Sensitivity[]>
 
 export const ANSWER_MESSAGE_HEADER = 'x-answer-message-id'
 
+function runProposalsOf(request: Request): { runProposals?: ProposalBudget } {
+  const left = runProposalsLeftOf(request)
+  return left === undefined ? {} : { runProposals: { left } }
+}
+
 export interface AuthChallenge {
   kind: 'challenge'
   response: Response
@@ -76,6 +103,7 @@ export function isChallenge(value: AgentPrincipal | AuthChallenge): value is Aut
 
 export interface PrincipalDeps {
   jwks?: JWTVerifyGetKey
+  sensitiveScopeEnforced?: boolean
 }
 
 const challenge = (response: Response): AuthChallenge => ({ kind: 'challenge', response })
@@ -172,7 +200,7 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
     )
   }
 
-  if (door === 'platform') return platformPrincipal(auth, userId)
+  if (door === 'platform') return platformPrincipal(auth, userId, deps)
 
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.agentMcp, organizationId))) {
     return refuse(403, 'Agent access (MCP) is not enabled for this organization.')
@@ -183,10 +211,11 @@ async function externalPrincipal(request: Request, deps: PrincipalDeps): Promise
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(organizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(organizationId), auth.scopes, deps.sensitiveScopeEnforced),
   }
 }
 
@@ -194,7 +223,7 @@ function freshSession(userId: string, organizationId: string): Promise<Authorize
   return resolveMemberSession({ userId, email: null, organizationId })
 }
 
-async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentPrincipal | AuthChallenge> {
+async function platformPrincipal(auth: AuthInfo, userId: string, deps: PrincipalDeps): Promise<AgentPrincipal | AuthChallenge> {
   const platformOrganizationId = await getPlatformOrganizationId()
   if (!platformOrganizationId) return refuse(503, 'The platform organization could not be resolved. Try again shortly.')
   if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.platformAgentMcp, platformOrganizationId))) {
@@ -206,10 +235,11 @@ async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentP
 
   return {
     actor: 'external_agent',
+    credential: 'person',
     session,
     clientId: auth.clientId || null,
     scopes: auth.scopes,
-    sensitiveOptIns: await sensitiveOptInsOf(platformOrganizationId),
+    sensitiveGrant: earnedGrant(await sensitiveOptInsOf(platformOrganizationId), auth.scopes, deps.sensitiveScopeEnforced),
     door: 'platform',
   }
 }
@@ -217,6 +247,18 @@ async function platformPrincipal(auth: AuthInfo, userId: string): Promise<AgentP
 function answerMessageIdOf(request: Request): string | null {
   const value = request.headers.get(ANSWER_MESSAGE_HEADER)?.trim()
   return value && isUuid(value) ? value : null
+}
+
+function signedPair(request: Request, header: string, signature: string): SignedHeader | null {
+  const value = request.headers.get(header)
+  const signed = request.headers.get(signature)
+  return value && signed ? { header: value, signature: signed } : null
+}
+
+function signedTurnOf(request: Request, decision: ConversationDecision | null): SignedTurn | null {
+  const envelope = signedPair(request, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT, REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG)
+  if (!envelope) return null
+  return { envelope, decision: decision ? signedPair(request, TURN_DECISION_HEADER, TURN_DECISION_SIGNATURE_HEADER) : null }
 }
 
 async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthChallenge> {
@@ -228,13 +270,16 @@ async function agentPrincipal(request: Request): Promise<AgentPrincipal | AuthCh
     const session = await requirePinnedSession(context)
     return {
       actor: AGENT_KIND,
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
       conversationId: context.conversationId,
       projectId: context.projectId,
       answerMessageId: answerMessageIdOf(request),
+      ...runProposalsOf(request),
       decision,
+      signedTurn: signedTurnOf(request, decision),
     }
   } catch (error) {
     if (error instanceof ApiError) {

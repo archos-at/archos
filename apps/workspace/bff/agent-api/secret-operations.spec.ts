@@ -14,7 +14,8 @@ vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapability
 vi.mock('./policy', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./policy')>()
   const { findOperation } = await import('./catalog')
-  return { ...actual, findVisibleOperation: (_principal: unknown, name: string) => findOperation(name) }
+  const open = (_principal: unknown, name: string) => findOperation(name)
+  return { ...actual, findVisibleOperation: open, findCallableOperation: open }
 })
 
 import { UnprocessableError } from '@/lib/api/errors'
@@ -38,9 +39,9 @@ const CREDENTIAL_ID = '6a0c1f0e-6a52-4d7e-9a43-1b2f3c4d5e6f'
 
 const principal: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'client_claude',
   scopes: ['documents:sensitive'],
-  sensitiveOptIns: ['secret'],
   session: {
     userId: 'user_1',
     email: 'a@example.test',
@@ -53,7 +54,7 @@ const principal: AgentPrincipal = {
     featureFlags: [FEATURE_FLAGS.byokLlm],
   },
 }
-const ctx = { principal, mode: 'search' as const }
+const ctx = { principal }
 
 function storedRow(): OrgLlmCredential {
   return {

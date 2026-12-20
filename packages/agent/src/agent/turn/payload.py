@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 from typing import NamedTuple
+from uuid import UUID
 
 from agent.common import parse_data_sources
 from agent.common.client_tools import set_turn_client_tools
@@ -8,6 +9,10 @@ from agent.common.focus_file import get_focused_file_name
 from agent.common.focus_file import get_focused_shelf
 from agent.common.focus_file import set_turn_intent
 from agent.common.reasoning_settings import set_turn_reasoning_effort
+from agent.common.turn_decision import FocusBox
+from agent.common.turn_decision import TurnFocus
+from agent.common.wire_v2 import FocusElement
+from agent.common.wire_v2 import FocusPassage
 from agent.common.wire_v2 import FocusRegion
 from agent.common.wire_v2 import TurnTrigger
 from agent.common.wire_v2 import UserMessage
@@ -30,15 +35,32 @@ _OPEN_VERSION_STATES = frozenset({"draft", "in_review", "changes_requested"})
 TurnSurface = Literal["chat", "document_question", "annotation_thread"]
 
 
+def _guid(value: str | None) -> str | None:
+    try:
+        return str(UUID(value)) if value else None
+    except ValueError:
+        return None
+
+
+def turn_focus(subject: SubjectVersion, region: FocusRegion | None) -> TurnFocus | None:
+    document_id = _guid(subject.document_id)
+    if document_id is None:
+        return None
+    box = None
+    if region is not None and 0 < region.w <= 1 and 0 < region.h <= 1:
+        box = FocusBox(page=region.page, x=region.x, y=region.y, w=region.w, h=region.h)
+    return TurnFocus(document_id=document_id, version_id=_guid(subject.version_id), region=box)
+
+
 def thread_reply_requested(message: UserMessage) -> bool:
     region = message.focus_region
     return bool(message.reply_in_thread) and region is not None and bool(region.annotation_id)
 
 
-def turn_surface(focus_region: FocusRegion | None, *, reply_in_thread: bool) -> TurnSurface:
+def turn_surface(pointed: FocusRegion | FocusElement | FocusPassage | None, *, reply_in_thread: bool) -> TurnSurface:
     if reply_in_thread:
         return "annotation_thread"
-    return "document_question" if focus_region is not None else "chat"
+    return "document_question" if pointed is not None else "chat"
 
 
 class TurnInputs(NamedTuple):
@@ -56,8 +78,17 @@ class TurnInputs(NamedTuple):
     beside_document_id: str | None = None
 
     @property
+    def decision_focus(self) -> TurnFocus | None:
+        return turn_focus(self.subject, self.focus_region)
+
+    focus_element: FocusElement | None = None
+    focus_passage: FocusPassage | None = None
+
+    @property
     def surface(self) -> TurnSurface:
-        return turn_surface(self.focus_region, reply_in_thread=self.reply_in_thread)
+        return turn_surface(
+            self.focus_region or self.focus_element or self.focus_passage, reply_in_thread=self.reply_in_thread
+        )
 
 
 def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
@@ -90,4 +121,6 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
         (request.answer_excerpt or "").strip() or None,
         (request.beside_file_name or "").strip() or None,
         (request.beside_document_id or "").strip() or None,
+        request.focus_element if request.focus_region is None else None,
+        request.focus_passage if request.focus_region is None and request.focus_element is None else None,
     )

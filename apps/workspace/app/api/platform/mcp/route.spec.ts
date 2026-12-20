@@ -15,10 +15,19 @@ vi.mock('jose', async (original) => ({
     return keys.current(...args)
   },
 }))
+vi.mock('@/lib/agent-api/catalog/merged-routes', async (importOriginal) => {
+  const fake = await import('@/lib/agent-api/catalog')
+  return {
+    ...(await importOriginal<object>()),
+    variantOfRoute: fake.variantOfRoute,
+    variantKeyOfRoute: fake.variantKeyOfRoute,
+    routeNamesOf: fake.routeNamesOf,
+    isVariantRoute: fake.isVariantRoute,
+  }
+})
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  const all = [...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS]
-  return { AGENT_OPERATIONS: all, findOperation: (name: string) => all.find((op) => op.name === name) }
+  const { FAKE_OPERATIONS, PLATFORM_FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, ...PLATFORM_FAKE_OPERATIONS])
 })
 vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
@@ -106,6 +115,13 @@ async function toolsOf(post: typeof POST, url: string, headers: Record<string, s
   const response = await post(rpc(url, 'tools/list', {}, headers))
   expect(response.status).toBe(200)
   return (await messageOf<{ result: { tools: Tool[] } }>(response)).result.tools
+}
+
+async function searched(post: typeof POST, url: string, headers: Record<string, string>): Promise<string[]> {
+  const response = await post(rpc(url, 'tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } }, headers))
+  expect(response.status).toBe(200)
+  const { result } = await messageOf<{ result: { content: { text: string }[] } }>(response)
+  return [...(result.content[0]?.text ?? '').matchAll(/^([a-z-]+) \| /gm)].map(([, name]) => name as string).filter((name) => name !== 'name')
 }
 
 beforeEach(() => {
@@ -233,14 +249,16 @@ describe('what it offers', () => {
     expect(enforceLimit).toHaveBeenCalledWith(MCP_REQUEST_LIMIT, memberSubject(operator))
   })
 
-  it('lists exactly the platform domain in tools mode: no office operation, no agent read tool', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    expect(tools.map((tool) => tool.name)).toEqual(['platform-overview-get', 'platform-model-defaults-update', 'report-missing-operation'])
+  it('finds exactly the platform domain: no office operation, no agent read tool', async () => {
+    expect((await searched(POST, PLATFORM, await bearer())).sort()).toEqual(['platform-model-defaults-update', 'platform-overview-get'])
   })
 
   it('marks a fleet-wide write destructive, so the client asks the person', async () => {
-    const tools = await toolsOf(POST, `${PLATFORM}?mode=tools`, await bearer())
-    expect(tools.find((tool) => tool.name === 'platform-model-defaults-update')?.annotations).toMatchObject({ destructiveHint: true })
+    const response = await POST(
+      rpc(PLATFORM, 'tools/call', { name: 'describe-operation', arguments: { name: 'platform-model-defaults-update' } }, await bearer()),
+    )
+    const body = await messageOf<{ result: { content: { text: string }[] } }>(response)
+    expect(body.result.content[0]?.text).toContain('It destroys')
   })
 
   it('offers only the platform domain to search', async () => {
@@ -268,15 +286,14 @@ describe('what it offers', () => {
     )
     const body = await messageOf<{ result: { isError?: boolean; content: { text: string }[] } }>(response)
     expect(body.result.isError).toBe(true)
-    expect(body.result.content[0]?.text).toMatch(/Unknown operation "project-list"/)
+    expect(body.result.content[0]?.text).toMatch(/no operation is called "project-list"/)
   })
 })
 
 describe('the office door, for the same operator', () => {
   it('does not list the platform domain', async () => {
-    const tools = await toolsOf(officePOST, `${OFFICE}?mode=tools`, await bearer({ aud: OFFICE }))
-    const names = tools.map((tool) => tool.name)
-    expect(names).toContain('project-list')
+    const names = await searched(officePOST, OFFICE, await bearer({ aud: OFFICE }))
+    expect(names).toContain('workspace-search')
     expect(names.filter((name) => name.startsWith('platform-'))).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', PLATFORM_ORG)
   })

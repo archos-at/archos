@@ -8,6 +8,10 @@ export const LONG_RUN_MS = 10_000
 
 const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>> = {
   'execute': 'any',
+  'docx': ['word'],
+  'xlsx': ['excel', 'csv'],
+  'pptx': ['powerpoint'],
+  'pdf': ['pdf', 'image'],
   'office-word': ['word'],
   'office-excel': ['excel', 'csv'],
   'office-powerpoint': ['powerpoint'],
@@ -287,6 +291,12 @@ export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): F
       ...(result ? { result } : {}),
     }
   })
+}
+
+export const fileWorkHeading = (works: readonly FileWork[]): 'both' | 'files' | 'calculations' => {
+  const files = works.some((work) => work.file)
+  const calculations = works.some((work) => !work.file)
+  return files && calculations ? 'both' : files ? 'files' : 'calculations'
 }
 
 export const hasFileWork = (steps: readonly StoredThinkingStep[]): boolean => steps.some(isFileRun)

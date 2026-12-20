@@ -7,27 +7,28 @@ export function useBimModelSource(
   modelId: string | null,
   enabled: boolean
 ): AsyncState<string> & { reload: () => void } {
-  const [state, setState] = useState<AsyncState<string>>(IDLE)
+  const [state, setState] = useState<{ for: string | null; async: AsyncState<string> }>({ for: null, async: IDLE })
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
     if (!modelId || !enabled) {
-      setState(IDLE)
+      setState({ for: modelId, async: IDLE })
       return
     }
     let cancelled = false
-    setState({ data: null, isLoading: true, error: null })
+    setState({ for: modelId, async: { data: null, isLoading: true, error: null } })
     getJson<{ url: string }>(`/api/bim/models/${modelId}/source`)
       .then((body) => {
-        if (!cancelled) setState({ data: body.url, isLoading: false, error: null })
+        if (!cancelled) setState({ for: modelId, async: { data: body.url, isLoading: false, error: null } })
       })
       .catch(() => {
-        if (!cancelled) setState({ data: null, isLoading: false, error: 'load-failed' })
+        if (!cancelled) setState({ for: modelId, async: { data: null, isLoading: false, error: 'load-failed' } })
       })
     return () => {
       cancelled = true
     }
   }, [modelId, enabled, tick])
 
-  return { ...state, reload: useCallback(() => setTick((value) => value + 1), []) }
+  const current = state.for === modelId ? state.async : IDLE
+  return { ...current, reload: useCallback(() => setTick((value) => value + 1), []) }
 }

@@ -33,6 +33,16 @@ const ROUTES: Record<string, RouteDisposition> = {
   'platform/answer-feedback/export/route.ts': { exempt: 'platform feedback export for the platform owner; no tenant document.' },
   'platform/citation-health/export/route.ts': { exempt: 'platform citation statistics export; no tenant document.' },
   'platform/skills/[skillId]/export/route.ts': { exempt: 'a platform skill folder as a zip for the platform owner; no tenant document.' },
+  'design-systems/[id]/route.ts': {
+    exempt: 'a file of a design system (compiled styles, an embeddable face); the office’s look, never a stored document.',
+  },
+  'design-systems/import/route.ts': {
+    exempt:
+      'answers a proposed look; each stored document it reads goes through storedDocument, which asks getAccessibleDocument and records it as a download before the proposal leaves.',
+  },
+  'internal/design-system/route.ts': {
+    exempt: 'a run’s design-system folder for the code runner, and a 304 to a cached revision; no stored document.',
+  },
   'conversations/[id]/messages/[messageId]/export/route.ts': {
     exempt: 'renders one chat answer as a document; it is not a stored file, and the answer is the conversation’s own content.',
   },

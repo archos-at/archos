@@ -1,10 +1,10 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import * as vega from "vega";
 import * as vegaLite from "vega-lite";
 import { expressionInterpreter } from "vega-interpreter";
-import { vegaLiteConfig } from "house-style";
 
 export default async function () {
+  const vegaLiteConfig = JSON.parse(await readFile("/workspace/design/build/vega.json", "utf8"));
   const values = [
     { stage: "Kostenschätzung", eur: 412000 },
     { stage: "Kostenberechnung", eur: 451000 },

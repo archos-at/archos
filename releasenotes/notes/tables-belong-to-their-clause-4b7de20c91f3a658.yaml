@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    ARCHOS now finds and cites a table under the clause or section it stands
+    in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1.
+    Words broken at a line end inside a table cell read as one word again.

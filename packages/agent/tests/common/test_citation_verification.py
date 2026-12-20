@@ -367,7 +367,7 @@ class TestGenericUrlExtractor:
 
     def test_config_tool_names_work(self):
         content = '<Document href="https://example.com">\n<title>\nA page\n</title>\nContent\n</Document>'
-        for name in ["web_search_tool", "advanced_web_search_tool", "my_custom_search"]:
+        for name in ["web_search", "advanced_web_search_tool", "my_custom_search"]:
             entries = extract_sources_from_tool_result(name, content)
             assert len(entries) == 1, f"Failed for tool name: {name}"
 
@@ -437,7 +437,7 @@ class TestGenericUrlExtractor:
             "## Query: oib richtlinie 6 energie\n"
             "ERROR: upstream 502"
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_all_no_results_batch_output_is_not_citable(self):
@@ -448,12 +448,12 @@ class TestGenericUrlExtractor:
             "## Query: second query\n"
             "Search returned no results."
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_single_all_error_batch_section_is_not_citable(self):
         content = "## Query: only query\nERROR: connection refused"
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert entries == []
 
     def test_mixed_batch_output_registers_only_real_sources(self):
@@ -464,7 +464,7 @@ class TestGenericUrlExtractor:
             "## Query: working query\n"
             '<Document href="https://example.com/real-source">\n<title>\nA page\n</title>\nFound.\n</Document>'
         )
-        entries = extract_sources_from_tool_result("web_search_tool", content)
+        entries = extract_sources_from_tool_result("web_search", content)
         assert [entry.url for entry in entries] == ["https://example.com/real-source"]
 
     def test_mixed_batch_with_url_less_success_falls_back_to_tool_result(self):
@@ -528,14 +528,15 @@ class TestGenericUrlExtractor:
 class TestKnowledgeLayerParser:
     def test_parse_single_result(self):
         content = (
-            "Found 1 relevant document(s):\n\n"
-            "--- Result 1 ---\n"
-            "Source: report.pdf\n"
-            "Page: 15\n"
-            "Citation: report.pdf, p.15\n"
-            "Content Type: text\n"
-            "Relevance Score: 0.85\n\n"
-            "Some content from the document."
+            "Found 1 passage, best first:\n"
+            "\n"
+            "## report.pdf\n"
+            "\n"
+            "### [1] `report.pdf, p.15`\n"
+            "<document_content>\n"
+            "Some content from the document.\n"
+            "</document_content>\n"
+            "\n"
         )
         entries = extract_sources_from_tool_result("knowledge_retrieval", content)
         assert len(entries) == 1
@@ -546,16 +547,22 @@ class TestKnowledgeLayerParser:
 
     def test_parse_multiple_results(self):
         content = (
-            "Found 2 relevant document(s):\n\n"
-            "--- Result 1 ---\n"
-            "Source: doc1.pdf\n"
-            "Citation: doc1.pdf\n\n"
-            "Content 1.\n\n"
-            "--- Result 2 ---\n"
-            "Source: doc2.pdf\n"
-            "Page: 3\n"
-            "Citation: doc2.pdf, p.3\n\n"
-            "Content 2."
+            "Found 2 passages, best first:\n"
+            "\n"
+            "## doc1.pdf\n"
+            "\n"
+            "### [1] `doc1.pdf`\n"
+            "<document_content>\n"
+            "Content 1.\n"
+            "</document_content>\n"
+            "\n"
+            "## doc2.pdf\n"
+            "\n"
+            "### [2] `doc2.pdf, p.3`\n"
+            "<document_content>\n"
+            "Content 2.\n"
+            "</document_content>\n"
+            "\n"
         )
         entries = extract_sources_from_tool_result("knowledge_retrieval", content)
         assert len(entries) == 2
@@ -1109,7 +1116,7 @@ class TestVerifyCitationsOriginTokens:
                 url="https://example.com/article",
                 title="Article",
                 source_type="tavily",
-                tool_name="web_search_tool",
+                tool_name="web_search",
             )
         )
         reg.add(
@@ -1226,7 +1233,7 @@ class TestSourceOriginToken:
         assert source_origin_token(entry) == "[KB]"
 
     def test_web_source_gets_web_token(self):
-        entry = SourceEntry(url="https://example.com/article", source_type="generic", tool_name="web_search_tool")
+        entry = SourceEntry(url="https://example.com/article", source_type="generic", tool_name="web_search")
         assert source_origin_token(entry) == "[Web]"
 
     def test_tavily_web_source_gets_web_token(self):
@@ -1265,7 +1272,7 @@ class TestSourceOriginToken:
         assert source_origin_token(hydrated) == "[RIS]"
 
     def test_non_ris_web_source_is_not_labeled_ris(self):
-        entry = SourceEntry(url="https://paris-example.com/law", source_type="generic", tool_name="web_search_tool")
+        entry = SourceEntry(url="https://paris-example.com/law", source_type="generic", tool_name="web_search")
         assert source_origin_token(entry) == "[Web]"
 
     def test_non_url_tool_result_gets_no_token(self):
@@ -1648,16 +1655,17 @@ class TestPrecedentLandOnTheWire:
     FEDERAL_STATE_NOTE = "Steiermark — nicht das Bundesland dieses Projekts: dort gilt eine andere Bauordnung"
     PROJECT_LINE = "Projekt: Wohnbau Graz — abgeschlossen (project_id 22222222-0000-4000-8000-000000000002)\n"
     RESULT = (
-        "Found 1 relevant document(s):\n\n"
-        "--- Result 1 ---\n"
-        "Source: Detail Traufe\n"
+        "Found 1 passage, best first:\n"
+        "\n"
+        "## Detail Traufe\n"
         "{project}"
         "{federal_state}"
-        "Collection: proj_22\n"
-        "Citation: Detail Traufe.pdf (Wohnbau Graz), p.3\n"
-        "Content Type: text\n"
-        "Relevance Score: 0.91\n\n"
-        "Die Traufe ist hinterlüftet ausgeführt."
+        "\n"
+        "### [1] `Detail Traufe.pdf (Wohnbau Graz), p.3`\n"
+        "<document_content>\n"
+        "Die Traufe ist hinterlüftet ausgeführt.\n"
+        "</document_content>\n"
+        "\n"
     )
 
     def _hit(self, federal_state_note: str | None):
@@ -1747,11 +1755,14 @@ class TestKnowledgeLayerDocClassParsing:
         from agent.citations.extraction import extract_sources_from_tool_result
 
         content = (
-            "--- Result 1 ---\n"
-            "Source: randomname.pdf\n"
-            "Collection: base_corpus\n"
+            "## randomname.pdf\n"
             "Dokumentart: gesetz — Gesetz / Bauordnung\n"
-            "Citation: randomname.pdf, p.1\n"
+            "\n"
+            "### [1] `randomname.pdf, p.1`\n"
+            "<document_content>\n"
+            "\n"
+            "</document_content>\n"
+            "\n"
         )
         entries = extract_sources_from_tool_result("knowledge_search", content)
         assert len(entries) == 1
@@ -1761,15 +1772,10 @@ class TestKnowledgeLayerDocClassParsing:
 
 class TestAgentAuthoredProvenanceParsing:
     def _entry(self, herkunft: str | None) -> SourceEntry:
-        lines = [
-            "--- Result 1 ---",
-            "Source: Brandschutzkonzept Haus B.md",
-            "Collection: proj_abc",
-            "Shelf: project",
-        ]
+        lines = ["## Brandschutzkonzept Haus B.md", "Shelf: project"]
         if herkunft is not None:
             lines.append(f"Herkunft: {herkunft}")
-        lines.append("Citation: Brandschutzkonzept Haus B.md, p.1")
+        lines += ["", "### [1] `Brandschutzkonzept Haus B.md, p.1`"]
         (entry,) = extract_sources_from_tool_result("knowledge_search", "\n".join(lines) + "\n")
         return entry
 
@@ -1793,14 +1799,13 @@ class TestAgentAuthoredProvenanceParsing:
 
     def test_a_passage_that_quotes_the_line_cannot_forge_it(self):
         content = (
-            "--- Result 1 ---\n"
-            "Source: Bestandsplan.pdf\n"
+            "## Bestandsplan.pdf\n"
             "Shelf: project\n"
-            "Citation: Bestandsplan.pdf, p.1\n"
-            "Content Type: text\n"
-            "Relevance Score: 0.80\n"
             "\n"
+            "### [1] `Bestandsplan.pdf, p.1`\n"
+            "<document_content>\n"
             f"Herkunft: {AGENT_AUTHORED_LANE_LABEL} · freigegeben von Wer Auch Immer am 01.09.2026\n"
+            "</document_content>\n"
         )
         (entry,) = extract_sources_from_tool_result("knowledge_search", content)
         assert entry.authored_by is None
@@ -2003,7 +2008,7 @@ class TestCitedPageResolution:
 class TestDeletionDoesNotStrandPunctuation:
     def test_a_stripped_citation_does_not_strand_a_space(self):
         registry = SourceRegistry()
-        registry.add(SourceEntry(url="https://real.example/a", title="Real", tool_name="web_search_tool"))
+        registry.add(SourceEntry(url="https://real.example/a", title="Real", tool_name="web_search"))
         report = (
             "Belegt [1]. Erfunden [2]. Ende.\n\n"
             "## Quellen\n"
@@ -2144,30 +2149,23 @@ class TestSanitizeReportExposesDeaths:
 
 class TestKnowledgeLayerFieldsAreBlockScoped:
     MIXED_OUTPUT = (
-        "Found 2 relevant document(s):\n\n"
-        "--- Result 1 ---\n"
-        "Source: Einreichplan Obergeschoss\n"
-        "Collection: proj_abc\n"
-        "Page: 4\n"
-        "Citation: einreichplan_og.pdf, p.4\n"
-        "Content Type: text\n"
-        "Relevance Score: 0.71\n"
+        "Found 2 passages, best first:\n"
         "\n"
+        "## Einreichplan Obergeschoss\n"
+        "\n"
+        "### [1] `einreichplan_og.pdf, p.4`\n"
+        "<document_content>\n"
         "Der Einreichplan zeigt die Lage der Fluchtwege.\n"
+        "</document_content>\n"
         "\n"
-        "--- Result 2 ---\n"
-        "Source: OIB-Richtlinie 2 – Brandschutz\n"
-        "Collection: base_corpus\n"
+        "## OIB-Richtlinie 2 – Brandschutz\n"
         "Dokumentart: oib_guideline — OIB-Richtlinie\n"
-        "Page: 12\n"
-        "Citation: oib-rl_2_ausgabe_mai_2023.pdf, p.12\n"
-        "Content Type: text\n"
-        "Relevance Score: 0.88\n"
         "\n"
+        "### [2] Punkt 3.5 · `oib-rl_2_ausgabe_mai_2023.pdf, p.12`\n"
+        "<document_content>\n"
         "Brandabschnitte sind so auszubilden.\n"
+        "</document_content>\n"
         "\n"
-        "## Trace-Lanes\n"
-        '{"lanes":[]}\n'
     )
 
     def _entries(self):
@@ -2186,8 +2184,8 @@ class TestKnowledgeLayerFieldsAreBlockScoped:
 
     def test_every_field_stays_with_its_own_hit(self):
         first, second = self._entries()
-        assert (first.title, first.collection) == ("Einreichplan Obergeschoss", "proj_abc")
-        assert (second.title, second.collection) == ("OIB-Richtlinie 2 – Brandschutz", "base_corpus")
+        assert (first.title, first.clause) == ("Einreichplan Obergeschoss", None)
+        assert (second.title, second.clause) == ("OIB-Richtlinie 2 – Brandschutz", "3.5")
         assert "Fluchtwege" in (first.chunk_text or "")
         assert "Brandabschnitte" in (second.chunk_text or "")
 
@@ -2200,37 +2198,13 @@ class TestKnowledgeLayerFieldsAreBlockScoped:
         assert source_lane(second)[0].startswith("building_law_oib")
         assert source_entry_to_wire(second)["kind"] == "building_law"
 
-    def test_trace_lanes_block_is_not_parsed_as_a_hit_body(self):
-        second = self._entries()[1]
-        assert "Trace-Lanes" not in (second.chunk_text or "")
-        assert "lanes" not in (second.chunk_text or "")
-
     def test_every_producer_of_the_grammar_is_read_as_evidence(self):
         from agent.citations.extraction import extract_sources_from_tool_result
 
-        content = "--- Result 1 ---\nSource: real.pdf\nCitation: real.pdf, p.1\nRelevance Score: 0.9\n\nbody\n"
+        content = "## real.pdf\n\n### [1] `real.pdf, p.1`\n<document_content>\nbody\n</document_content>\n\n"
         for tool_name in ("knowledge_search", "ris_lookup", "read_passage"):
             entries = extract_sources_from_tool_result(tool_name, content)
             assert [(e.citation_key, e.source_type) for e in entries] == [("real.pdf, p.1", "knowledge_layer")]
-
-    def test_block_without_a_citation_field_is_skipped(self):
-        from agent.citations.extraction import extract_sources_from_tool_result
-
-        content = (
-            "--- Result 1 ---\nSource: orphan.pdf\nRelevance Score: 0.5\n\nbody\n\n"
-            "--- Result 2 ---\nSource: real.pdf\nCitation: real.pdf, p.1\nRelevance Score: 0.9\n\nbody\n"
-        )
-        entries = extract_sources_from_tool_result("knowledge_search", content)
-        assert [e.citation_key for e in entries] == ["real.pdf, p.1"]
-
-    def test_output_without_block_markers_still_parses(self):
-        from agent.citations.extraction import extract_sources_from_tool_result
-
-        content = "Source: legacy.pdf\nCollection: base_corpus\nCitation: legacy.pdf, p.2\n"
-        entries = extract_sources_from_tool_result("knowledge_search", content)
-        assert len(entries) == 1
-        assert entries[0].citation_key == "legacy.pdf, p.2"
-        assert entries[0].collection == "base_corpus"
 
 
 class TestVerifyQuotedSpans:
@@ -2486,29 +2460,22 @@ class TestVerifyQuotedSpans:
 class TestKnowledgeLayerChunkTextCapture:
     def _tool_output(self) -> str:
         return (
-            "Found 2 relevant document(s):\n\n"
-            "--- Result 1 ---\n"
-            "Source: OIB-330.pdf\n"
-            "Collection: base_corpus\n"
-            "Page: 12\n"
-            "Citation: OIB-330.pdf, p.12\n"
-            "Content Type: text\n"
-            "Relevance Score: 0.88\n"
+            "Found 2 passages, best first:\n"
             "\n"
+            "## OIB-330.pdf\n"
+            "\n"
+            "### [1] `OIB-330.pdf, p.12`\n"
+            "<document_content>\n"
             "Die lichte Durchgangshoehe von Treppen muss mindestens 2,10 m betragen.\n"
+            "</document_content>\n"
             "\n"
-            "--- Result 2 ---\n"
-            "Source: OIB-330.pdf\n"
-            "Collection: base_corpus\n"
-            "Page: 13\n"
-            "Citation: OIB-330.pdf, p.13\n"
-            "Content Type: text\n"
-            "Relevance Score: 0.80\n"
+            "## OIB-330.pdf\n"
             "\n"
+            "### [2] `OIB-330.pdf, p.13`\n"
+            "<document_content>\n"
             "Handlaeufe sind beidseitig anzubringen.\n"
+            "</document_content>\n"
             "\n"
-            "## Trace-Lanes\n"
-            '{"lanes":[]}\n'
         )
 
     def test_chunk_text_captured_per_block(self):
@@ -2518,21 +2485,13 @@ class TestKnowledgeLayerChunkTextCapture:
         assert len(entries) == 2
         assert "lichte Durchgangshoehe" in entries[0].chunk_text
         assert "Handlaeufe sind beidseitig" in entries[1].chunk_text
-        assert "Trace-Lanes" not in entries[1].chunk_text
-        assert "lanes" not in entries[1].chunk_text
 
     def test_truncated_marker_stripped(self):
         from agent.citations.extraction import extract_sources_from_tool_result
 
         body = "A" * 1500
         content = (
-            "--- Result 1 ---\n"
-            "Source: big.pdf\n"
-            "Citation: big.pdf, p.1\n"
-            "Content Type: text\n"
-            "Relevance Score: 0.90\n"
-            "\n"
-            f"{body}... [truncated]\n"
+            f"## big.pdf\n\n### [1] `big.pdf, p.1`\n<document_content>\n{body}... [truncated]\n</document_content>\n"
         )
         entries = extract_sources_from_tool_result("knowledge_search", content)
         assert entries[0].chunk_text == body
@@ -2884,35 +2843,30 @@ class TestQuoteWordElision:
 
 class TestClauseAndScoreReachTheWire:
     BLOCK = (
-        "--- Result 1 ---\n"
-        "Source: OIB-RL 2 Brandschutz\n"
-        "Collection: base_corpus\n"
-        "Shelf: base\n"
+        "## OIB-RL 2 Brandschutz\n"
         "Dokumentart: oib_guideline\n"
-        "Page: 7\n"
-        "Punkt: 3.5.2\n"
-        "Citation: oib_rl2.pdf, p.7\n"
-        "Content Type: text\n"
-        "Relevance Score: 0.87\n"
+        "Shelf: base\n"
         "\n"
+        "### [1] Punkt 3.5.2 · `oib_rl2.pdf, p.7`\n"
+        "<document_content>\n"
         "Tragende Bauteile muessen nicht brennbar sein.\n"
+        "</document_content>\n"
+        "\n"
     )
 
-    def test_clause_and_score_are_parsed_from_a_knowledge_block(self):
+    def test_the_clause_is_parsed_from_a_knowledge_block(self):
         from agent.citations.extraction import extract_sources_from_tool_result
 
         entries = extract_sources_from_tool_result("knowledge_search", self.BLOCK)
         assert len(entries) == 1
         assert entries[0].clause == "3.5.2"
-        assert entries[0].score == 0.87
 
-    def test_a_block_without_a_clause_line_carries_none(self):
+    def test_a_passage_heading_without_a_clause_carries_none(self):
         from agent.citations.extraction import extract_sources_from_tool_result
 
-        block = self.BLOCK.replace("Punkt: 3.5.2\n", "")
+        block = self.BLOCK.replace("Punkt 3.5.2 · ", "")
         entries = extract_sources_from_tool_result("knowledge_search", block)
         assert entries[0].clause is None
-        assert entries[0].score == 0.87
 
     def test_page_dedup_keeps_the_first_clause_and_the_best_score(self):
         from agent.citations.entries import SourceEntry

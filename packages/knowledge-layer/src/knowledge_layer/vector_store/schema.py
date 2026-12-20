@@ -143,6 +143,7 @@ KEYWORD_FIELDS: tuple[str, ...] = (
     CHUNK_ID_FIELD,
     "file_name",
     "clause_id",
+    "clause_ids",
     "page_label",
     "chunking",
     "content_type",

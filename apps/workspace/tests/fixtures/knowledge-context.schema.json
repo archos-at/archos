@@ -56,6 +56,22 @@
                       "unverified"
                     ]
                   },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "project",
+                      "office",
+                      "stated",
+                      "jurisdiction"
+                    ]
+                  },
+                  "places": {
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "entitled": {
                     "type": "boolean"
                   },
@@ -86,6 +102,8 @@
                   "territoryId",
                   "country",
                   "certainty",
+                  "basis",
+                  "places",
                   "entitled",
                   "coverage",
                   "municipalLaw"
@@ -500,6 +518,19 @@
                     "type": "null"
                   }
                 ]
+              },
+              "relatedEditionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scopeTerms": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -524,7 +555,9 @@
               "sourceUrl",
               "language",
               "textStatus",
-              "applicability"
+              "applicability",
+              "relatedEditionId",
+              "scopeTerms"
             ],
             "additionalProperties": false
           }
@@ -629,6 +662,259 @@
           "items": {
             "type": "string",
             "maxLength": 80
+          }
+        },
+        "editions": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "editionId": {
+                "type": "string"
+              },
+              "designation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "bindings": {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "territory": {
+                      "type": "string"
+                    },
+                    "workId": {
+                      "type": "string"
+                    },
+                    "designation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sourceUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "deviations": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 400
+                      }
+                    },
+                    "transition": {
+                      "description": "What the relation that started this edition here says of a procedure pending on pendingOn.",
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "string",
+                          "enum": [
+                            "keep_earlier",
+                            "take_new",
+                            "no_rule"
+                          ]
+                        },
+                        "pendingOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "provision": {
+                          "type": "string",
+                          "maxLength": 400
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "pendingOn",
+                        "provision"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "territory",
+                    "workId",
+                    "designation",
+                    "title",
+                    "address",
+                    "since",
+                    "sourceUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "corpusFiles": {
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "interprets": {
+                "type": "string"
+              },
+              "periods": {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "territory": {
+                      "type": "string"
+                    },
+                    "workId": {
+                      "type": "string"
+                    },
+                    "designation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sourceUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "until": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "deviations": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 400
+                      }
+                    },
+                    "transition": {
+                      "description": "What the relation that started this edition here says of a procedure pending on pendingOn.",
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "string",
+                          "enum": [
+                            "keep_earlier",
+                            "take_new",
+                            "no_rule"
+                          ]
+                        },
+                        "pendingOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "provision": {
+                          "type": "string",
+                          "maxLength": 400
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "pendingOn",
+                        "provision"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "territory",
+                    "workId",
+                    "designation",
+                    "title",
+                    "address",
+                    "since",
+                    "sourceUrl"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "editionId",
+              "designation",
+              "title",
+              "label",
+              "bindings",
+              "corpusFiles"
+            ],
+            "additionalProperties": false
           }
         }
       },

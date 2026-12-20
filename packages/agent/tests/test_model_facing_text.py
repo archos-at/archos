@@ -71,7 +71,7 @@ def test_every_mechanism_is_enumerated(entries: dict) -> None:
     prefixes = {key.rsplit(":", 1)[0] if key.startswith("tool:") else key.split(":")[0] for key in entries}
     assert {
         "tool:chat",
-        "tool:chat.files.estate+drafts+skills",
+        "tool:chat.files.own",
         "tool:intake",
         "tool:web_search_without_key",
         "backend_tool",
@@ -80,7 +80,7 @@ def test_every_mechanism_is_enumerated(entries: dict) -> None:
         "card",
         "card_catalog",
     } <= prefixes
-    assert len([key for key in entries if key.startswith("tool:chat:")]) >= 20
+    assert len([key for key in entries if key.startswith("tool:chat:")]) >= 12
     assert len([key for key in entries if key.startswith("card:")]) >= 20
 
 
@@ -112,3 +112,8 @@ def test_every_structured_output_schema_is_in_the_snapshot(entries: dict) -> Non
     assert missing == [], (
         f"A structured-output schema the snapshot does not hold; add it to model_facing_text: {missing}"
     )
+
+
+def test_only_the_chat_promises_passage_ids(entries: dict) -> None:
+    promised = sorted(key for key, entry in entries.items() if key.startswith("tool:intake:") and "[S…]" in str(entry))
+    assert not promised, f"only the chat's grounding middleware heads passages with [S…] ids: {promised}"

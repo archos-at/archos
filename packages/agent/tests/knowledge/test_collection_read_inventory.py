@@ -18,6 +18,30 @@ UNDECLARED: dict[str, tuple[str, str]] = {
     "ris_catalog_lookup": ("external", "the RIS catalog"),
     "ris_fetch_document": ("external", "the Austrian legal information system"),
     "ris_lookup": ("external", "the Austrian legal information system"),
+    "law_lookup": (
+        "external",
+        "a public law source, read through its source record; the chat reads it through law-lookup",
+    ),
+    "drawing_measure": (
+        "reports",
+        "packages/agent/tests/tools/drawings/test_drawing_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+    ),
+    "dxf_measure": (
+        "reports",
+        "packages/agent/tests/tools/drawings/test_dxf_measure.py::test_a_read_reports_its_collection_so_a_restricted_folder_is_admitted",
+    ),
+    "ifc_measure": (
+        "no_collection_content",
+        "same model data as bim_model_query; the chat measures through ifc-measure",
+    ),
+    "knowledge_retrieval": (
+        "reports",
+        "tests/knowledge_layer_tests/test_restricted_reads.py::test_exact_search_reports_every_collection_its_match_table_names",
+    ),
+    "look": (
+        "reports",
+        "packages/agent/tests/tools/look/test_register.py::test_a_look_reports_the_collection_it_read",
+    ),
     "research_agent": ("agent", "the agent; admits every tool round in its tools node"),
     "chat_deepresearcher_agent": ("agent", "the chat workflow around the agent"),
     "project_intake_agent": (

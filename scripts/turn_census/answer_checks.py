@@ -106,7 +106,9 @@ def _judge() -> Judge | None:
 
 
 def looked_up(run: Run) -> bool:
-    return bool(run.lookups) or any(str(name).endswith("project_lookup") for name in run.tool_calls)
+    return bool(run.lookups) or any(
+        "cross_project_" in str(name) or str(name).endswith("project_lookup") for name in run.tool_calls
+    )
 
 
 Judge = Callable[[str, str, str], bool | None]

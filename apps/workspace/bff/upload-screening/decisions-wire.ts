@@ -15,7 +15,7 @@ export const quarantineDecisionsSchema = z
       .max(QUARANTINE_DECISION_LIMIT)
       .transform((ids) => [...new Set(ids)])
       .describe(
-        `The held documents, at most ${QUARANTINE_DECISION_LIMIT}, as quarantine-list names them.`
+        `The held documents, at most ${QUARANTINE_DECISION_LIMIT}, as document-list \`view: quarantine\` names them.`
       ),
   })
   .strict()

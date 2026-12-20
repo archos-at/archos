@@ -34,7 +34,7 @@ Born as `active`. Final: none.
 
 ## document-version
 
-One version of a document on its way through review to publication (ADR-0104).
+One version of a document: a draft until a person files or approves it, then current, then replaced; a draft nobody signs off is discarded. Review is a round beside the version, not a state (ADR-0222).
 
 Stored in `document_versions.state`. Declared in [`bff/documents/version-lifecycle.ts`](../../apps/workspace/bff/documents/version-lifecycle.ts).
 
@@ -42,34 +42,27 @@ Stored in `document_versions.state`. Declared in [`bff/documents/version-lifecyc
 stateDiagram-v2
   [*] --> draft
   [*] --> published
-  [*] --> approved
-  draft --> published: file
-  draft --> draft: update
-  draft --> in_review: submit
-  in_review --> published: approve
-  in_review --> changes_requested: request_changes
-  in_review --> rejected: reject
-  changes_requested --> draft: update
-  changes_requested --> in_review: submit
-  approved --> published: publish
+  draft --> published: file, approve
+  draft --> draft: update, submit, withdraw, request_changes, replace_file
+  draft --> discarded: reject, discard
   published --> superseded: supersede
   superseded --> [*]
-  rejected --> [*]
+  discarded --> [*]
 ```
 
-Born as `draft`, `published`, `approved`. Final: `superseded`, `rejected`.
+Born as `draft`, `published`. Final: `superseded`, `discarded`.
 
 | From | Move | To |
 |---|---|---|
 | `draft` | `file` | `published` |
 | `draft` | `update` | `draft` |
-| `draft` | `submit` | `in_review` |
-| `in_review` | `approve` | `published` |
-| `in_review` | `request_changes` | `changes_requested` |
-| `in_review` | `reject` | `rejected` |
-| `changes_requested` | `update` | `draft` |
-| `changes_requested` | `submit` | `in_review` |
-| `approved` | `publish` | `published` |
+| `draft` | `submit` | `draft` |
+| `draft` | `withdraw` | `draft` |
+| `draft` | `approve` | `published` |
+| `draft` | `request_changes` | `draft` |
+| `draft` | `reject` | `discarded` |
+| `draft` | `discard` | `discarded` |
+| `draft` | `replace_file` | `draft` |
 | `published` | `supersede` | `superseded` |
 
 ## document-reading

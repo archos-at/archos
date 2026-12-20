@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    The Grundriss and the elevations now fill the free space with a narrow margin, as a drawing fills a sheet, instead of a third of it staying empty. Opening the model and switching into an elevation frame it the same way as Einpassen, where before the switch to parallel undid the fit.

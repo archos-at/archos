@@ -109,10 +109,10 @@ def _digest(path: Path) -> str:
 
 
 def generate() -> list[str]:
-    failed = [step.label for step in script_steps() if not run(step)]
+    failed: list[str] = []
     for _ in range(FIXTURE_ROUNDS):
         before = tree_state()
-        failed += [step.label for step in fixture_steps() if not run(step)]
+        failed = [step.label for step in script_steps() + fixture_steps() if not run(step)]
         if tree_state() == before:
             break
     return failed + [step.label for step in lock_steps() if not run(step)]

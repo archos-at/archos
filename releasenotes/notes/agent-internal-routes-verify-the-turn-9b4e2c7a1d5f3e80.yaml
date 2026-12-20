@@ -1,0 +1,8 @@
+# area: general
+# date: 2026-12-15
+security:
+  - >
+    When the agent saves a project note, queries a building model or reads a
+    document version, the request now has to carry the signed record of the
+    conversation it belongs to, and it acts only for that office, project and
+    person. Before, the office was taken from the request itself.

@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { documentFileUrl } from '@/lib/documents/urls'
+import { useDocumentsGeneration } from '@/lib/documents/document-changes'
+import { documentFileUrl, documentVersionFileUrl } from '@/lib/documents/urls'
 import { openAtLocus, type CitationLocus, type CitationRef } from '../../lib/citations'
 import { showCitedInView } from '../../cited-in-view'
+import { loadCitedVersionStanding } from '../../hooks/use-cited-version'
+import { citedVersionOf } from '../../lib/citations/cited-version'
 import {
   RENDITION_PENDING_NOTICE_MS,
   asDownloadTarget,
@@ -34,6 +37,7 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [citation?.locus?.key])
 
+  const generation = useDocumentsGeneration()
   const isImage = isImageTarget(target)
   const rendition = isRenditionTarget(target)
   const { download } = useCitationDownload(asDownloadTarget(target))
@@ -46,6 +50,17 @@ export const useDocumentPreview = (target: DocumentTarget, citation?: CitationRe
       return 'opened'
     }
     setIsResolving(true)
+    const cited = citation && !rendition ? citedVersionOf(citation, shown ?? citation.locus) : null
+    const pinned =
+      cited && cited.documentId === target.document.id
+        ? (await loadCitedVersionStanding(cited, generation, target.document.contentType)).openVersionId
+        : null
+    if (pinned) {
+      setSrc(documentVersionFileUrl(target.document.id, pinned))
+      setIsOpen(true)
+      setIsResolving(false)
+      return 'opened'
+    }
     if (target.document.shelf !== 'session') {
       const regions = shown?.regions
       const inView = await showCitedInView({

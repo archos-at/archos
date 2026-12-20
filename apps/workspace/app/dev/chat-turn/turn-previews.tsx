@@ -17,14 +17,13 @@ export function LiveTurn() {
   return (
     <div className="bg-background flex flex-col gap-5 rounded-2xl border p-5">
       <div className="text-muted-foreground font-mono text-xs">
-        ↓ LIVE — thinking, Herleitung expanded, answer absent
+        ↓ LIVE — thinking, Herleitung one live line, answer absent
       </div>
       <UserMessage content={question} timestamp={new Date('2024-01-15T14:30:00')} />
       <div className="w-[680px] max-w-full">
         <ChatThinking
           {...commonThinking}
           isThinking
-          autoOpen
           answerConfidence="high"
           citations={citations}
         />
@@ -44,7 +43,6 @@ export function CompletedTurn() {
         <ChatThinking
           {...commonThinking}
           isThinking={false}
-          autoOpen={false}
           answerConfidence="high"
           citations={citations}
         />
@@ -103,7 +101,6 @@ export const AnswerTurn: FC<{
         {...commonThinking}
         userQuestion={question}
         isThinking={false}
-        autoOpen={false}
         answerConfidence="high"
         citations={citations}
       />

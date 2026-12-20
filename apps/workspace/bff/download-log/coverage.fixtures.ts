@@ -20,6 +20,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
+  'lib/document-design/import/material.ts::storedDocument': { logged: ['download'] },
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
@@ -55,7 +56,11 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
-      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them.',
+      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
+  },
+  'lib/documents/upload-links.ts::linkedUploadFile': {
+    exempt:
+      'reads back the bytes a person’s own agent PUT through their upload link, only from that person’s upload home, to file them through the shelf’s upload, which screens and stores them again; nobody receives them.',
   },
   'lib/inbound-mail/staging.ts::readStagedObject': {
     exempt:
@@ -64,6 +69,14 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/inbound-mail/staging.ts::readStagedObjectIfHeld': {
     exempt:
       'reads a held mail’s attachment or its `read.json` for the filing job, which files the attachment as a document through the shelf’s upload; a file that is gone reads as nothing. Nobody receives the bytes.',
+  },
+  'lib/agent-api/script-run-link.ts::linkRunFile': {
+    exempt:
+      'a file a code-mode script just made, staged under the caller’s own upload home and signed back to that caller for an hour. It is no office document and was never filed, so no one’s access to a document is handed over; once filed through document-upload it is a document like any other and its reads are logged.',
+  },
+  'lib/documents/run-file-rendition.ts::renderRunFile': {
+    exempt:
+      'the same staged file linkRunFile signs, shown back to the caller who made it (its upload home and live link are checked first) so their agent can look at it. It is no office document and was never filed, so no one’s access to a document is handed over.',
   },
   'lib/annotation-photos/service.ts::photoBytesResponse': {
     exempt:

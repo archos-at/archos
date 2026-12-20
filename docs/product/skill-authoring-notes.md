@@ -20,7 +20,7 @@ The real path, end to end:
 |---|---|---|
 | Writing | `apps/workspace/bff/skills/folder.ts` | Every skill is a folder in the database (ADR-0206). A platform skill's folder is validated on every write, import and seed: the standard's frontmatter, the layout, the limits, and the country check. An invalid folder is refused with its problems, never stored. |
 | Validation | `skills/models.py` | `name` ≤64 chars and must equal the directory name; `description` ≤1024 chars, non-empty, **no angle brackets** (it lands in a system prompt); `grid-cards` is checked against the live card catalog and a typo raises at parse time. |
-| Resolution | `skills/resolver.py` | Per run: what the BFF's resolve route answers (the published `always` skills, the offers the office took up, the office's, person's and project's rows; an `always` name wins), then filtered by `agents`. Fails **open** to the last-known `always` skills. |
+| Resolution | `skills/resolver.py` | Per run: what the door's `skill-get` `view: search` answers (the published `always` skills, the offers the office took up, the office's, person's and project's rows; an `always` name wins). Fails **open** to the last-known `always` skills. |
 | Level 1 | Deep Agents' `SkillsMiddleware`, our `skills/runtime.py::SKILLS_PROMPT` | Renders `## Skills` + per skill `` - **name**: description `` and the line `` -> Read `/skills/<source>/<name>/SKILL.md` for full instructions ``. ARCHOS puts it in the turn context (`state.skills_block`); deep research's subagents get it in their system prompt (ADR-0135). |
 | Level 2 | `skills/backend.py::SkillsBackend.read` | The model calls `read_file` on the `SKILL.md`. **The model must call it.** Nothing else loads a body, except the one the turn-start decision pins. |
 | Forcing | — | There is none. A pinned body (ADR-0064) is still an offer the model may read past; a `/name` in the composer is a mention in the message text, which the model reads like any other part of the question. |
@@ -43,14 +43,12 @@ Four consequences that matter more than any generic advice:
    the tail of your description then reads as loose system-prompt text outside
    any bullet. Use `>` with no blank lines. (Pinned:
    `test_the_description_survives_the_level_one_catalog_intact`.)
-4. **Know who is in the room.** Research/synthesis builtins carry
-   `grid-agents: deep_researcher`. OIB and BIM skills name both agents, so the
-   chat catalog is a short list of one-line bait, not a keyword net. The failure
+4. **Know who is in the room.** The chat catalog is a short list of one-line bait, not a keyword net. The failure
    mode to design against is undertriggering (never loaded) and, second,
    overtriggering on questions where loading it wastes a turn. Verify with:
 
    ```python
-   SkillRuntime(SkillResolver(agent="researcher").resolve()).prompt_block()
+   SkillRuntime(SkillResolver().resolve(org)).prompt_block()
    ```
 
    Read the block the model will actually read. It takes ten seconds and it is
@@ -69,7 +67,7 @@ House shape:
   `Bauansuchen`, `Aufenthaltsraum`). Not a synonym list.
 - German. The picker is read by a person in Wien.
 - Tool names only when the decision point *is* the tool call
-  (`ifc_measure` / `ifc_query` in `ifc-spatial-reasoning`).
+  (`ifc_measure` / `bim_model_query` in `ifc-spatial-reasoning`).
 - Do not restate the body. The description is routing; the body is the method.
 
 A long trigger vocabulary is the failure mode of the first `ifc-spatial-reasoning`
@@ -109,7 +107,7 @@ are new get skimmed at the same rate as the parts it has already seen.
 What earns space instead:
 
 - **Routing between sibling tools.** Nothing in either tool description tells you
-  that thirty room areas are one `ifc_query` `schedule` call and thirty seconds
+  that thirty room areas are one `bim_model_query` `schedule` call and thirty seconds
   of geometry if you loop `floorArea`. That is judgment, and it lives nowhere
   else.
 - **Order of operations,** with the reason (each call yields the id the next one
@@ -147,7 +145,7 @@ Two categories to look for specifically:
 
 | Failure | What it looks like | Guard |
 |---|---|---|
-| **Teaching a call that does not exist** | The skill taught `` view: "section" `` and a chain ending in `overhang` before `overhang` existed. The model spends a turn on an error it cannot fix, then invents the number. | `packages/agent/tests/skills/test_ifc_spatial_skill.py` pins every backticked identifier and every `param: "value"` against the tools' real enums — now for **both** `ifc_measure` and `ifc_query`, including which tool each operation belongs to. |
+| **Teaching a call that does not exist** | The skill taught `` view: "section" `` and a chain ending in `overhang` before `overhang` existed. The model spends a turn on an error it cannot fix, then invents the number. | `packages/agent/tests/skills/test_ifc_spatial_skill.py` pins every backticked identifier and every `param: "value"` against the tools' real enums — now for **both** `ifc_measure` and `bim_model_query`, including which tool each operation belongs to. |
 | **Vague description** | Capability summary, no user vocabulary. Never fires. | Read the rendered L1 block; check the words a real user would type are in it. |
 | **Duplicating the tool description** | Half the body is already in context. Dilutes the new material. | Diff the skill against `_TOOL_DESCRIPTION` before shipping. |
 | **Missing gotchas** | The model reports a correct number under the wrong name. | Grep the operators for `caveat=` and the battery for its assertions. |
@@ -165,9 +163,7 @@ Before shipping a skill in this repo:
 - [ ] Description: one sentence, ≤1024 chars, no angle brackets, what the skill
       does in the user's words. Tool names only when the decision point is the
       tool call. No encoded thresholds. The body is the method.
-- [ ] `grid-agents` set only if the skill genuinely cannot run elsewhere — it is
-      the single availability gate and it deletes the skill from every other
-      agent.
+- [ ] No `grid-agents`: nothing reads it, every agent is offered every skill.
 - [ ] `grid-catalog: curated` **only** for capabilities that belong on the
       Skills tab; absent means always-on machinery. A chat-usable FILE offer
       starts ON; a dashboard offer or a deep-research-only file starts OFF.

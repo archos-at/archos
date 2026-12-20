@@ -546,7 +546,7 @@ Clicking an item opens the region on the canvas.
 - Count from the whole-page overview alone and call it certain.
 - Count Index A (four) or mix the Fassungen.
 - Use overlapping crops and count the doors on the seam twice.
-- Spend all six looks on one question that two regions answer.
+- Spend all twelve looks on one question that two regions answer.
 
 **Checks.** Row `ns-door-count`: a look, the gold box `plan-area` covered,
 „5 Türen“ or „fünf Türen“, not „4 Türen“. Report: looks per run (ideal 3).
@@ -764,7 +764,7 @@ glowing region are already in view. The citation `[1]` peeks the same crop.
 
 **Must not.**
 
-- Point on the canvas (`canvas__point`, `canvas__highlight`) while the chat
+- Point on the canvas (`presence`) while the chat
   answer carries no place, or the reverse.
 - Give a different value, a different crop or a different Herleitung depending
   on the surface.

@@ -23,7 +23,7 @@ async def withdraw_values(session: IntakeSession, keys: list[str]) -> str:
     if not wanted:
         return "Nothing to withdraw."
     batch = wanted[: client.MAX_RECORD_VALUES]
-    reply = await client.call_intake("withdraw", client.withdraw_request(session.job_id, batch))
+    reply = await client.call_withdraw(session.job_id, batch)
     session.stale = session.stale or reply.stale
     if not reply.ok:
         return reply.refusal

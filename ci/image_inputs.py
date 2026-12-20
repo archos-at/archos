@@ -72,6 +72,12 @@ IMAGES = (
         repo="browser-renderer",
     ),
     Image("files", context="apps/files", dockerfile="apps/files/Dockerfile", repo="files"),
+    Image(
+        "gotenberg",
+        context="packages/document-design/default/fonts",
+        dockerfile="deploy/gotenberg/Dockerfile",
+        repo="gotenberg",
+    ),
 )
 
 _INSTRUCTION = re.compile(r"^\s*(COPY|ADD)\s+(.*)$", re.IGNORECASE)

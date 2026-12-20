@@ -164,6 +164,11 @@ export function AttachmentRow({
                         ? t('attachments.revisionChoice.whyRevisionIndex', { ...index })
                         : t(`attachments.revisionChoice.${REVISION_WHY[choice]}`, { name: revision.name, file: name, current: revision.nextVersion - 1 })}
                     </span>
+                    {choice === 'revision' && revision.openDraftVersion ? (
+                      <span className="text-muted-foreground text-xs leading-snug" data-testid="revision-choice-draft-goes-stale">
+                        {t('attachments.revisionChoice.draftGoesStale', { draft: revision.openDraftVersion })}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               ))}

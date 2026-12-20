@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
+import { sideOfThisPage } from '@/components/shell/org-sections'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
@@ -88,6 +90,7 @@ export interface FilePreviewContext {
   showModels?: boolean
   lifecyclePermissions?: readonly DocumentLifecyclePermission[]
   viewerUserId?: string | null
+  detailsLead?: ReactNode
   onRenamed?: (fileId: string, displayName: string | null) => void
   onDeleted?: (fileId: string) => void
   onReingested?: (fileId: string, status: string) => void
@@ -113,6 +116,7 @@ interface FilePreviewState {
   viewerTarget: ViewerTarget | null
   setViewerTarget: (target: ViewerTarget | null) => void
   file: FileItem | null
+  side: string | null | undefined
   mode: FilePreviewMode
   hidden: boolean
   handoff: boolean
@@ -121,8 +125,9 @@ interface FilePreviewState {
   ownPeekWidth: number
   context: FilePreviewContext
   open: (file: FileItem, mode: FilePreviewMode, context?: FilePreviewContext) => void
-  /** Shows a file in the Ablage; closing it there keeps what the chat asks about. */
+  /** Shows a file as a page in the place that lists it, with that place's whole context; closing it there keeps what the chat asks about. */
   reveal: (file: FileItem, context: FilePreviewContext) => void
+  showOn: (side: string | null | undefined) => void
   peek: () => void
   expand: () => void
   hide: () => void
@@ -139,6 +144,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   viewerTarget: null,
   setViewerTarget: (viewerTarget) => set({ viewerTarget }),
   file: null,
+  side: undefined,
   mode: 'modal',
   hidden: false,
   handoff: false,
@@ -150,6 +156,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
   open: (file, mode, context) =>
     set({
       file,
+      side: sideOfThisPage(),
       mode,
       hidden: false,
       keepsSubject: false,
@@ -163,12 +170,18 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
     const same = held?.id === file.id
     set({
       file: same ? held : file,
+      side: sideOfThisPage(),
       mode: 'modal',
       hidden: false,
       keepsSubject: true,
       viewerTarget: same ? viewerTarget : null,
-      context: { ...get().context, ...context },
+      context,
     })
+  },
+
+  showOn: (side) => {
+    const { file, side: openedOn } = get()
+    if (file && openedOn !== undefined && openedOn !== side) get().close()
   },
 
   beginHandoff: () => {

@@ -37,7 +37,7 @@ describe('mentioning a colleague on a mark', () => {
     createdBy: 'user_me',
     createdByName: 'Miriam Hofer',
     createdAt: '2026-10-01T09:00:00.000Z',
-    addressesPiloti: false,
+    addressesAgent: false,
     mentions,
   })
 

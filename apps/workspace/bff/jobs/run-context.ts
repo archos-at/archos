@@ -48,11 +48,12 @@ export async function resolveRunContext(
     resolveOrgInstructions(organizationId),
     resolvePerson(organizationId, userId),
   ])
-  const shelves = decided?.may.shelves.map((entry) => entry.collection) ?? []
+  const shelves = decided?.may.shelves ?? []
+  const collectionScope: RequestContextInput['collectionScope'] = shelves.length > 0 ? shelves : null
   return {
     kind: decision.kind,
     conversationId: decided?.conversationId ?? null,
-    collectionScope: shelves.length > 0 ? shelves : null,
+    collectionScope,
     budget,
     modelOverrides,
     projectContext,

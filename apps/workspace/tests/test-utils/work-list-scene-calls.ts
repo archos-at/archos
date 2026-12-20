@@ -26,6 +26,18 @@ export const failedCallScene = (): TimedStep[] =>
     ]),
   ].sort((a, b) => a.at - b.at)
 
+export const retriedCallScene = (): TimedStep[] =>
+  [
+    ...failedCallScene(),
+    ...call('call:f3', 3200, 800, {
+      round: 1,
+      verb: 'law',
+      query: 'Wiener Garagengesetz 2008',
+      status: 'ok',
+      counts: { hits: 2 },
+    }),
+  ].sort((a, b) => a.at - b.at)
+
 export const singleReadScene = (): TimedStep[] => [
   retrievalOf(0, 1),
   ...call('call:s1', 100, 700, {

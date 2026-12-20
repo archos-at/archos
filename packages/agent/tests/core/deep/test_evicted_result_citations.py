@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from agent_testing.deep_chat import turn_context
 from agent_testing.deep_turn import KB_PASSAGE
 from agent_testing.deep_turn import KB_SOURCE
 from agent_testing.deep_turn import run_deep_turn
@@ -10,13 +11,16 @@ from deepagents.middleware.filesystem import FilesystemMiddleware
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
+from langgraph.store.memory import InMemoryStore
 
 from agent.common.data_source_registry import populate_from_config
 from agent.common.data_source_registry import reset_registry
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
+from agent.core.deep.backend import chat_backend
 from agent.core.deep.middleware import grounding
+from agent.tools.documents.tools import chat_filesystem
 
 PADDING = "\n".join(f"Weitere Zeile {n} ohne Belang für die Treppe." for n in range(200))
 
@@ -89,3 +93,26 @@ async def test_without_the_full_result_the_number_has_nothing_to_resolve_against
 
     assert not turn.answer_result["verified_sources"]
     assert "[1]" not in turn.answer_result["content"]
+
+
+SEARCH_CALL = "call_xI9wRB0L9EiFZScJCShIpxR6"
+
+
+@pytest.mark.asyncio
+async def test_the_path_an_eviction_names_reads_back_in_parts_from_the_chats_own_files():
+    middleware = chat_filesystem(chat_backend(InMemoryStore()), evict_tokens=200)
+    named = f"/large_tool_results/{SEARCH_CALL}"
+    script = [
+        tool_call("knowledge_search", {"query": "Treppe"}, SEARCH_CALL),
+        tool_call("read_file", {"file_path": named, "limit": 125}, "read-1"),
+        AIMessage("Nichts gefunden."),
+    ]
+
+    turn = await run_deep_turn(
+        script, [knowledge_search], question="Treppenhoehe?", outer=[middleware], context=turn_context("conv-1")
+    )
+
+    evicted, read = [message for message in turn.messages if isinstance(message, ToolMessage)]
+    assert f"at this path: {named}" in evicted.content
+    assert read.status != "error", read.content
+    assert 'document "OIB-Richtlinie 4"' in read.content

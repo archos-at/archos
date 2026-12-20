@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    When {productName} looks closely at part of a drawing, it now sees that part
+    with its surroundings, so a label or room the box cuts is read whole.
+    Before, an answer could end with a note that the crop had cut off what you asked about.

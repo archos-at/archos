@@ -42,7 +42,7 @@ export function arrivalPlace(mark: AnnotationRecord, pages: readonly ComparedPag
 }
 
 export function carriedOnArrival(mark: AnnotationRecord, arrival: Arrival): boolean {
-  if (mark.status !== 'open' || mark.kind === 'change' || isMeasureShape(mark.shape) || mark.anchor === 'view') return false
+  if (mark.status !== 'open' || mark.kind === 'change' || isMeasureShape(mark.shape) || mark.anchor !== 'page') return false
   if (mark.delegatedBy || mark.carryDeclinedTo === arrival.newerVersionId) return false
   return arrival.newer.id !== arrival.older.id || (mark.versionId ?? null) !== arrival.newerVersionId
 }

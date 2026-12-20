@@ -13,6 +13,7 @@ from agent.knowledge.base import reading_order
 
 from .reading_office import office_read
 from .schema import CHUNK_ID_FIELD
+from .schema import DOCUMENT_ID_FIELD
 from .schema import READING_ORDER_FIELD
 from .schema import TEXT_FIELD
 from .search import Hit
@@ -55,6 +56,26 @@ def fetch_from(scope: str, filters: dict[str, Any] | None, start: DocumentPositi
     start = tuple(start)
     after = [hit for hit in in_document_order([_hit(record) for record in records]) if _document_key(hit) > start]
     return after[:limit]
+
+
+_PAGE_TEXT_FIELDS = (TEXT_FIELD, "chunking", "clause_id", "content_type")
+
+
+def document_page_texts(scope: str, document_id: str, limit: int) -> list[str]:
+    office = office_read(scope)
+    store = get_store()
+    if limit <= 0 or not store.exists(scope):
+        return []
+    records = store.scroll(scope, {DOCUMENT_ID_FIELD: document_id}, *office, limit=limit, fields=_PAGE_TEXT_FIELDS)
+    return [str(payload.get(TEXT_FIELD) or "") for record in records if _page_cut(payload := record.payload or {})]
+
+
+def _page_cut(payload: dict[str, Any]) -> bool:
+    return (
+        payload.get("chunking") in (None, "page")
+        and not payload.get("clause_id")
+        and payload.get("content_type") in (None, "text")
+    )
 
 
 def in_document_order(hits: Sequence[Hit]) -> list[Hit]:

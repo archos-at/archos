@@ -1,0 +1,78 @@
+[
+  {
+    "name": "oib-fire-check",
+    "description": "Prüft das Projekt gegen den OIB-Brandschutz.",
+    "origin": "platform",
+    "scope": "platform",
+    "delivery": "offer",
+    "metadata": {
+      "grid-catalog": "curated"
+    },
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 42,
+        "sha256": "sha-ps-offer",
+        "isText": true
+      }
+    ],
+    "lines": []
+  },
+  {
+    "name": "data-table-analysis",
+    "description": "Analysiert Tabellen deterministisch.",
+    "origin": "platform",
+    "scope": "platform",
+    "delivery": "always",
+    "metadata": {},
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 42,
+        "sha256": "sha-ps-always",
+        "isText": true
+      }
+    ],
+    "lines": []
+  },
+  {
+    "name": "buero-detailpruefung",
+    "description": "Prüft ein Detail gegen die Büroregeln.",
+    "origin": "org",
+    "scope": "organization",
+    "delivery": null,
+    "metadata": {
+      "grid-agents": "deep_researcher"
+    },
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 64,
+        "sha256": "sha-skill-1",
+        "isText": true
+      }
+    ],
+    "lines": []
+  },
+  {
+    "name": "piloti-voice",
+    "description": "Schreibt jede Antwort in der Hausstimme.",
+    "origin": "platform",
+    "scope": "platform",
+    "delivery": "offer",
+    "metadata": {
+      "grid-title": "Piloti-Stimme",
+      "grid-hidden": "true",
+      "grid-cards": "legal_basis,calculation"
+    },
+    "files": [
+      {
+        "path": "SKILL.md",
+        "size": 42,
+        "sha256": "sha-ps-voice",
+        "isText": true
+      }
+    ],
+    "lines": []
+  }
+]

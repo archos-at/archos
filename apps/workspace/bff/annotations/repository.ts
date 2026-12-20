@@ -43,6 +43,7 @@ import { latestViewpoints } from './viewpoint-repository'
 import { numbersAfter } from './anmerkung-numbers'
 import { listNotes, listReplies } from './thread-reads'
 import { requireStillCurrent } from './version-guard'
+import { keptByCarry } from './carry-kept'
 
 export interface CarryLink {
   annotationId: string
@@ -247,7 +248,8 @@ export async function findDocumentAnnotation(
   return record ?? null
 }
 
-export interface NewAnnotationValues extends Partial<Pick<DocumentAnnotationRow, 'answerMessageId'>> {
+export interface NewAnnotationValues
+  extends Partial<Pick<DocumentAnnotationRow, 'answerMessageId' | 'passageExact' | 'passagePrefix' | 'passageSuffix'>> {
   page: number
   shape: AnnotationShape
   x: number
@@ -410,26 +412,11 @@ export async function carryAnnotationToDocument(input: {
             versionId: target.versionId,
             number: taken?.carriedTaken ? numberOf(source) : source.number,
             ...(input.place ?? { page: source.page, x: source.x, y: source.y, w: source.w, h: source.h }),
-            shape: source.shape,
-            anchor: source.anchor,
-            kind: source.kind,
-            body: source.body,
+            ...keptByCarry(source),
             mentions: input.values.mentions ?? [],
-            basis: source.basis,
-            finding: source.finding,
-            findingGroupId: source.findingGroupId,
-            findingSubject: source.findingSubject,
-            authorKind: source.authorKind,
             status: 'open',
             assigneeUserId: input.values.assigneeUserId,
-            dueOn: source.dueOn,
-            createdBy: source.createdBy,
-            acceptedBy: source.acceptedBy,
-            acceptedAt: source.acceptedAt,
             carriedFromId: source.id,
-            sourceAuthor: source.sourceAuthor,
-            sourceDate: source.sourceDate,
-            sourceWords: source.sourceWords,
             ...topic,
           })
           .returning()

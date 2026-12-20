@@ -134,7 +134,7 @@ describe('FileWorkList', () => {
         ]}
       />
     )
-    expect(screen.getByRole('heading', { name: 'Berechnungen' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Berechnungen' })).toBeInTheDocument()
     expect(screen.getByTestId('file-work-row')).toHaveTextContent(/^Berechnung\s·\sErgebnis: summe 92,87$/)
 
     await userEvent.click(screen.getByTestId('file-work-toggle'))

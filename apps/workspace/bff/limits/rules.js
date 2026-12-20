@@ -407,6 +407,14 @@ const MCP_REQUEST_LIMIT = {
   burst: { limit: 30, windowMs: 5 * 1000 },
 }
 
+/** @type {LimitRule} */
+const AGENT_MCP_REQUEST_LIMIT = {
+  name: 'agent-mcp-request',
+  limit: 1500,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
 /**
  * Mail reaching one project's address (ADR-0137, DECISION D18), per address.
  *
@@ -532,6 +540,7 @@ module.exports = {
   INBOUND_MAIL_SIGNING_KEY_LIMIT,
   INBOUND_MAIL_UNKNOWN_ADDRESS_LIMIT,
   MCP_REQUEST_LIMIT,
+  AGENT_MCP_REQUEST_LIMIT,
   DICTATION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,

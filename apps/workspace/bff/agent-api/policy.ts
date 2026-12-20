@@ -1,16 +1,41 @@
 import { BACKEND_OPERATIONS, type BackendOperation, findBackendOperation } from './backend-operations'
-import { AGENT_OPERATIONS, findOperation } from './catalog'
-import { type AgentDoor, audienceOf, isExposedTo, isOnDoor } from './exposure'
-import { AGENT_DOMAINS, type AgentDomain, type AgentOperation, type Sensitivity, annotationsOf } from './operation'
+import {
+  AGENT_OPERATIONS,
+  DOOR_OPERATIONS,
+  findDoorOperation,
+  findMergedOperation,
+  findOperation,
+  isVariantRoute,
+  renamedTo,
+  variantOfRoute,
+} from './catalog'
+import { isRecord } from './json-record'
+import { type AgentDoor, agentWritesOf, isOnDoor, isRouteOfferedOnDoor } from './exposure'
+import {
+  AGENT_DOMAINS,
+  CODE_MODE_LINE,
+  type AgentDomain,
+  type AgentOperation,
+  type DoorOperation,
+  type MergedOperation,
+  type Sensitivity,
+  type VariantRoutes,
+  annotationsOf,
+  isCodeTier,
+  isMerged,
+  routesOf,
+  shelfArgumentOf,
+  variantRoutesOf,
+} from './operation'
 import type { AgentPrincipal } from './principal'
 import { type KnownFeatureFlag, isFeatureEnabled } from '@/lib/authz/feature-flags'
+import type { OperationInput } from './dispatch'
+import { type CallRefusal, type RoutedCall, routeCall } from './variants'
 
-export const SENSITIVE_SCOPE = 'documents:sensitive'
+export { SENSITIVE_SCOPE, SENSITIVE_SCOPE_ENFORCED_BY_WORKOS } from './sensitive-grant'
 
-export const SENSITIVE_SCOPE_ENFORCED_BY_WORKOS = false
-
-export type { AgentDoor, Audience } from './exposure'
-export { doorOfPrincipal, isOnDoor, nativeToolOf } from './exposure'
+export type { AgentDoor, Credential } from './exposure'
+export { doorOfPrincipal, isOnDoor, licensedTextFor } from './exposure'
 
 export type CallDecision = 'run' | 'propose'
 
@@ -20,12 +45,13 @@ interface Gated {
   readonly feature?: KnownFeatureFlag
 }
 
-export function canSee(principal: AgentPrincipal, op: Gated): boolean {
+export function canSee(principal: AgentPrincipal, op: Gated | MergedOperation): boolean {
+  if ('variants' in op) return variantRoutesOf(op).some((route) => canSee(principal, route))
   return offeredWithoutFeature(principal, op) && holdsFeature(principal, op)
 }
 
 function offeredWithoutFeature(principal: AgentPrincipal, op: Gated): boolean {
-  if (!isExposedTo(audienceOf(principal), op.name)) return false
+  if (!isRouteOfferedOnDoor(principal, op.name)) return false
   return !op.sensitivity || maySeeSensitive(principal, op.sensitivity)
 }
 
@@ -39,13 +65,8 @@ export function withheldFeature(principal: AgentPrincipal, name: string): KnownF
   return op.feature
 }
 
-export function maySeeSensitive(
-  principal: AgentPrincipal,
-  sensitivity: Sensitivity,
-  scopeEnforced: boolean = SENSITIVE_SCOPE_ENFORCED_BY_WORKOS,
-): boolean {
-  if (principal.actor !== 'external_agent') return false
-  return (principal.sensitiveOptIns ?? []).includes(sensitivity) && scopeEnforced && principal.scopes.includes(SENSITIVE_SCOPE)
+export function maySeeSensitive(principal: AgentPrincipal, sensitivity: Sensitivity): boolean {
+  return (principal.sensitiveGrant ?? []).includes(sensitivity)
 }
 
 export function visibleDomains(door: AgentDoor = 'office'): readonly AgentDomain[] {
@@ -56,13 +77,85 @@ export function visibleDomains(door: AgentDoor = 'office'): readonly AgentDomain
   return AGENT_DOMAINS.filter((domain) => onDoor.has(domain))
 }
 
-export function visibleOperations(principal: AgentPrincipal): readonly AgentOperation[] {
-  return AGENT_OPERATIONS.filter((op) => canSee(principal, op))
+export function visibleOperations(principal: AgentPrincipal): readonly DoorOperation[] {
+  return DOOR_OPERATIONS.filter((op) => canSee(principal, op))
 }
 
-export function findVisibleOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {
+export function findVisibleOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
+  const op = findDoorOperation(name)
+  return op && canSee(principal, op) ? op : undefined
+}
+
+export function isRetiredName(name: string): boolean {
+  const current = renamedTo(name) ?? name
+  return isVariantRoute(current) && !findMergedOperation(current)
+}
+
+export function findCallableOperation(principal: AgentPrincipal, name: string): DoorOperation | undefined {
+  return isRetiredName(name) ? undefined : findVisibleOperation(principal, name)
+}
+
+export function retiredNameRefusal(principal: AgentPrincipal, name: string): string | undefined {
+  const of = isRetiredName(name) ? variantOfRoute(renamedTo(name) ?? name) : undefined
+  const op = of && findMergedOperation(of.operation)
+  if (!of || !op || !visibleVariants(principal, op).includes(of.variant)) return undefined
+  const argument = shelfArgumentOf(of.shelf)
+  const shelf = argument ? ` and \`shelf: ${argument}\`` : ''
+  const code = isCodeTier(op.variants[of.variant] as VariantRoutes) ? ` ${CODE_MODE_LINE}` : ''
+  return `"${name}" is now \`${op.name}\` with \`${op.discriminator}: ${of.variant}\`${shelf}. Call that.${code}`
+}
+
+export function findVisibleRouteOperation(principal: AgentPrincipal, name: string): AgentOperation | undefined {
   const op = findOperation(name)
   return op && canSee(principal, op) ? op : undefined
+}
+
+export function visibleVariants(principal: AgentPrincipal, op: MergedOperation): string[] {
+  return Object.entries(op.variants)
+    .filter(([, routes]) => routesOf(routes).some((route) => canSee(principal, route)))
+    .map(([value]) => value)
+}
+
+export function withheldValueFeature(principal: AgentPrincipal, op: MergedOperation, value: unknown): KnownFeatureFlag | undefined {
+  if (typeof value !== 'string' || !Object.hasOwn(op.variants, value)) return undefined
+  const routes = routesOf(op.variants[value] as VariantRoutes)
+  if (routes.some((route) => canSee(principal, route))) return undefined
+  return routes.map((route) => withheldFeature(principal, route.name)).find((feature) => feature !== undefined)
+}
+
+export function featureValueRefusal(principal: AgentPrincipal, op: MergedOperation, value: string, feature: KnownFeatureFlag): string {
+  const runs = visibleVariants(principal, op)
+  return (
+    `${op.name} with ${op.discriminator} ${value} needs the ${feature} feature, which is not switched on for this ` +
+    `organization. A platform operator switches it on per organization (feature flag \`${feature}\`); tell the ` +
+    `person it is off for their office. Here ${op.name} runs ${op.discriminator}: ${runs.join(', ')}.`
+  )
+}
+
+export interface RouteRefusal extends CallRefusal {
+  readonly code: 'VALIDATION_ERROR' | 'UNKNOWN_OPERATION'
+  readonly feature?: KnownFeatureFlag
+}
+
+export function visibleRoute(
+  principal: AgentPrincipal,
+  op: DoorOperation,
+  input: OperationInput,
+): RoutedCall | RouteRefusal {
+  const shown = isMerged(op) ? new Set(visibleVariants(principal, op)) : undefined
+  if (isMerged(op)) {
+    const value = (input as Readonly<Record<string, unknown>>)[op.discriminator]
+    const feature = withheldValueFeature(principal, op, value)
+    if (feature) return { refusal: featureValueRefusal(principal, op, value as string, feature), about: 'value', code: 'UNKNOWN_OPERATION', feature }
+  }
+  const routed = routeCall(op, input, shown && ((value) => shown.has(value)))
+  if ('refusal' in routed) return { ...routed, code: routed.unknownValue ? 'UNKNOWN_OPERATION' : 'VALIDATION_ERROR' }
+  if (!isMerged(op) || canSee(principal, routed.op)) return routed
+  return {
+    refusal: `${op.name} has no ${op.discriminator} "${routed.variant}" here. search-operations finds the right name`,
+    about: 'value',
+    code: 'UNKNOWN_OPERATION',
+  }
 }
 
 export function visibleBackendOperations(principal: AgentPrincipal): readonly BackendOperation[] {
@@ -72,6 +165,34 @@ export function visibleBackendOperations(principal: AgentPrincipal): readonly Ba
 // Remove after the December 2026 release (2026-12-31), with `RENAMED_OPERATIONS` in `catalog/index.ts`.
 export const RENAMED_BACKEND_OPERATIONS: Readonly<Record<string, string>> = {
   'knowledge-image-view': 'document-look',
+  'files-list': 'files-browse',
+}
+
+function filesListInput(given: Record<string, unknown>): Record<string, unknown> {
+  const { folder, revisions_of: revisionsOf, view, ...rest } = given
+  const named = typeof folder === 'string' && folder.trim() !== '' ? folder.trim().replace(/\/+$/, '') : undefined
+  if (typeof revisionsOf === 'string' && revisionsOf.trim() !== '') {
+    return { ...rest, how: 'revisions', path: named ? `${named}/${revisionsOf.trim()}` : revisionsOf.trim() }
+  }
+  const at = named ? { path: named } : {}
+  return view === 'tree' ? { ...rest, how: 'tree', ...at } : { offset: 0, ...rest, how: 'list', ...at }
+}
+
+const RENAMED_BACKEND_INPUTS: Readonly<Record<string, (given: Record<string, unknown>) => Record<string, unknown>>> = {
+  'files-list': filesListInput,
+}
+
+const INPUT_PARTS = ['params', 'query', 'body'] as const
+
+function laidFlat(given: Record<string, unknown>): Record<string, unknown> {
+  const parts = INPUT_PARTS.filter((part) => isRecord(given[part]))
+  const beside = Object.entries(given).filter(([key]) => !parts.some((part) => part === key))
+  return Object.assign({}, ...parts.map((part) => given[part]), Object.fromEntries(beside))
+}
+
+export function backendInputOf(name: string, given: Record<string, unknown>): Record<string, unknown> {
+  const input = laidFlat(given)
+  return Object.hasOwn(RENAMED_BACKEND_INPUTS, name) ? RENAMED_BACKEND_INPUTS[name](input) : input
 }
 
 export function findVisibleBackendOperation(principal: AgentPrincipal, name: string): BackendOperation | undefined {
@@ -80,6 +201,7 @@ export function findVisibleBackendOperation(principal: AgentPrincipal, name: str
 }
 
 export function callDecision(principal: AgentPrincipal, op: AgentOperation): CallDecision {
-  if (principal.actor === 'external_agent') return 'run'
-  return annotationsOf(op).readOnlyHint ? 'run' : 'propose'
+  if (principal.credential === 'person') return 'run'
+  if (annotationsOf(op).readOnlyHint) return 'run'
+  return agentWritesOf(op.name) === 'direct' ? 'run' : 'propose'
 }

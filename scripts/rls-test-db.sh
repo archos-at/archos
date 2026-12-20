@@ -5207,3 +5207,163 @@ apply_in ppc_0322 0322_private_project_chat_owner_only.sql
 apply_in ppc_0322 0322_private_project_chat_owner_only.sql   # up twice: idempotent
 check_in ppc_0322 "$PPC0322" "true:true:true" "0322 applies again after its down, twice"
 echo "==> 0322 private project chat policy and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0326: the format skills pdf, docx, xlsx, pptx and document-design
+# replace the office-* skills in place, and every reference to an old name
+# moves with it; the down gives the 0278 folders back under their old names.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0326 format skills and their down migration on sf_0326"
+migrate_before sf_0326 0326_format_skills
+sql_in sf_0326 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000326', 'org_0326', 'Skills 0326', 'user_1', 'proj_0326');
+INSERT INTO curated_skill_activations (organization_id, skill_name, enabled, updated_by) VALUES
+  ('org_0326', 'office-word', false, 'user_1'),
+  ('org_0326', 'office-pdf', true, 'user_1'),
+  ('org_0326', 'pdf', false, 'user_1');
+INSERT INTO skills (organization_id, name, description, body, origin, cloned_from, created_by) VALUES
+  ('org_0326', 'office-excel', 'd', 'ours', 'platform-clone', 'office-excel', 'user_1'),
+  ('org_0326', 'excel-letters', 'd', 'ours', 'platform-clone', 'office-excel', 'user_1'),
+  ('org_0326', 'office-design', 'd', 'ours', 'org', NULL, 'user_1');
+INSERT INTO task_definitions (organization_id, project_id, kind, title, plan, requester_user_id, trigger) VALUES
+  ('org_0326', 'aaaaaaaa-0000-4000-8000-000000000326', 'agent', 'report', '{"prompt":"Write it with /office-word and /office-pdf-charts","skill":{"name":"office-word","body":"old","origin":"platform"},"dataSources":null}', 'user_1', 'manual'),
+  ('org_0326', 'aaaaaaaa-0000-4000-8000-000000000326', 'agent', 'own', '{"prompt":"x","skill":{"name":"office-design","body":"ours","origin":"org"},"dataSources":null}', 'user_1', 'manual');
+SQL
+apply_in sf_0326 0326_format_skills.sql
+apply_in sf_0326 0326_format_skills.sql   # up twice: idempotent
+check_in sf_0326 "SELECT string_agg(name, ',' ORDER BY name) FROM platform_skills WHERE published AND delivery = 'always'" \
+  "document-design,docx,excalidraw-sketch,execute,ifc-spatial-reasoning,pdf,pptx,reading-drawings,xlsx" "0326 renames the office skills to the format skills and the brief"
+check_in sf_0326 "SELECT count(*) FROM platform_skill_files f JOIN platform_skills s ON s.id = f.skill_id WHERE s.name IN ('execute', 'pdf', 'docx', 'xlsx', 'pptx', 'document-design')" "41" "0326 writes every file of the six folders, once"
+check_in sf_0326 "SELECT count(*) FROM platform_skills JOIN (SELECT skill_id, encode(sha256(convert_to(string_agg(path || ':' || sha256, E'\n' ORDER BY convert_to(path, 'UTF8')), 'UTF8')), 'hex') AS revision FROM platform_skill_files GROUP BY skill_id) AS folder ON folder.skill_id = platform_skills.id AND folder.revision = platform_skills.revision" \
+  "9" "0326: each revision is sha256 over the sorted path:sha256 lines of its files"
+check_in sf_0326 "SELECT count(*) FROM platform_skill_files WHERE convert_from(content, 'UTF8') LIKE '%house-style%' AND is_text" "0" "0326: no seeded file names house-style"
+check_in sf_0326 "SELECT count(DISTINCT skill_id) FROM platform_skill_audit WHERE skill_name = 'pdf' OR skill_name = 'office-pdf'" "1" "0326 keeps the audit history of the renamed row"
+check_in sf_0326 "SELECT string_agg(skill_name || ':' || enabled, ',' ORDER BY skill_name) FROM curated_skill_activations" "docx:false,pdf:false" "0326 moves an office's decision and keeps the one it made about the new name"
+check_in sf_0326 "SELECT string_agg(name || ':' || coalesce(cloned_from, '-'), ',' ORDER BY name) FROM skills" \
+  "excel-letters:xlsx,office-design:-,xlsx:xlsx" "0326 renames a clone that kept the old name, points every clone at the new one and leaves an office's own skill"
+check_in sf_0326 "SELECT string_agg(title || ':' || (plan #>> '{skill,name}') || ':' || (plan ->> 'prompt'), ',' ORDER BY title) FROM task_definitions" \
+  "own:office-design:x,report:docx:Write it with /docx and /office-pdf-charts" "0326 moves an attached platform skill and a /token in the prompt, and leaves an office's own skill and a longer token"
+check_in sf_0326 "SELECT (SELECT plan #>> '{skill,body}' FROM task_definitions WHERE title = 'report') = (SELECT body FROM platform_skills WHERE name = 'docx')" "t" "0326: the moved definition carries docx's body"
+sql_in sf_0326 <<<"UPDATE platform_skills SET revision = 'stale' WHERE name = 'pptx';"
+refused_in sf_0326 "$(awk '/^DO \$\$$/ {block = ""} {block = block $0 "\n"} END {printf "%s", block}' migrations/0326_format_skills.sql)" "not seeded as published always folders with their revision: pptx" "0326 raises when a seeded skill is not as expected"
+apply_in sf_0326 0326_format_skills.down.sql
+check_in sf_0326 "SELECT string_agg(name || ':' || revision, ',' ORDER BY name) FROM platform_skills WHERE name IN ('execute', 'office-pdf')" \
+  "execute:d7a3e48db8c10aee3867afb645dbe00633f7b6f977b8370d7c0b297a354ad996,office-pdf:afcd9c9c2bbf792650f6e58e87b496b1c50675d3befe40d6391fc3b1d64f95a4" "0326 down gives the 0278 folders back"
+check_in sf_0326 "SELECT string_agg(skill_name, ',' ORDER BY skill_name) FROM curated_skill_activations" "office-pdf,office-word" "0326 down moves the decisions back"
+apply_in sf_0326 0326_format_skills.sql
+check_in sf_0326 "SELECT count(*) FROM platform_skills WHERE name LIKE 'office-%'" "0" "0326 applies again after its down"
+echo "==> 0326 format skills and their down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0328: a mark on a text file quotes the words it is about and, like a
+# mark on a view, is a point on page 1. The down removes marks on passages.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0328 passage anchor, its CHECKs and its down migration on tp_0328"
+migrate_until tp_0328 0328_annotation_passages
+sql_in tp_0328 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000328', 'org_0328', 'Texts 0328', 'user_1', 'proj_0328');
+INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id)
+VALUES ('d1d1d1d1-0000-4000-8000-000000000328', 'org_0328', 'user_1', 'baubeschreibung.md', 'k/0328/a', 'proj_0328', 'completed', 'project', 'aaaaaaaa-0000-4000-8000-000000000328');
+INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, anchor, passage_exact, passage_prefix, passage_suffix)
+VALUES ('org_0328', 'd1d1d1d1-0000-4000-8000-000000000328', 1, 1, 'point', 0.5, 0.5, 'question', 'Stimmt die Höhe?', 'person', 'open', 'user_1', 'passage', 'Raumhöhe 2,50 m', 'die ', ' im');
+INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by)
+VALUES ('org_0328', 'd1d1d1d1-0000-4000-8000-000000000328', 2, 1, 'point', 0.5, 0.5, 'hint', 'On a page', 'person', 'open', 'user_1');
+SQL
+M328="INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, w, h, kind, body, author_kind, status, created_by, finding, anchor, passage_exact, passage_prefix, passage_suffix) VALUES ('org_0328', 'd1d1d1d1-0000-4000-8000-000000000328', 3"
+refused_in tp_0328 "$M328, 2, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', 'Raumhöhe', NULL, NULL)" "document_annotations_passage_is_a_pin" "a mark on a passage was accepted on page 2"
+refused_in tp_0328 "$M328, 1, 'region', 0.1, 0.1, 0.2, 0.2, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', 'Raumhöhe', NULL, NULL)" "document_annotations_passage_is_a_pin" "a region was accepted on a passage"
+refused_in tp_0328 "INSERT INTO document_annotations (organization_id, document_id, number, page, shape, x, y, kind, body, author_kind, status, created_by, finding, finding_group_id, anchor, passage_exact) VALUES ('org_0328', 'd1d1d1d1-0000-4000-8000-000000000328', 3, 1, 'point', 0.5, 0.5, 'defect', 'x', 'person', 'open', 'user_1', 'deviation', 'f1f1f1f1-0000-4000-8000-000000000328', 'passage', 'Raumhöhe')" "document_annotations_passage_is_a_pin" "a finding was accepted on a passage"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', NULL, NULL, NULL)" "document_annotations_passage_quoted" "a mark on a passage was accepted without its words"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'page', 'Raumhöhe', NULL, NULL)" "document_annotations_passage_quoted" "a mark on a page was accepted with words"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'page', NULL, 'die ', NULL)" "document_annotations_passage_quoted" "the words before a passage were accepted without the passage"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', '', NULL, NULL)" "document_annotations_passage_length" "an empty passage was accepted"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', repeat('a', 2001), NULL, NULL)" "document_annotations_passage_length" "a passage past 2000 characters was accepted"
+refused_in tp_0328 "$M328, 1, 'point', 0.5, 0.5, NULL, NULL, 'hint', 'x', 'person', 'open', 'user_1', NULL, 'passage', 'Raumhöhe', repeat('a', 65), NULL)" "document_annotations_passage_length" "65 characters before a passage were accepted"
+apply_in tp_0328 0328_annotation_passages.down.sql
+check_in tp_0328 "SELECT string_agg(body, ',') FROM document_annotations" "On a page" "0328 down keeps marks on pages and removes marks on passages"
+check_in tp_0328 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'document_annotations' AND column_name LIKE 'passage_%'" "0" "0328 down drops the passage columns"
+apply_in tp_0328 0328_annotation_passages.sql
+apply_in tp_0328 0328_annotation_passages.sql   # up twice: idempotent
+check_in tp_0328 "SELECT string_agg(anchor, ',') FROM document_annotations" "page" "0328 applies again after its down, every old mark on a page"
+echo "==> 0328 passage anchor, its CHECKs and its down migration verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0341: the agent's bytes on its own document are stamped as written;
+# a person's upload on it keeps waiting for its verdict, also where a restored
+# version or a person's fork carries the upload's bytes under origin 'draft'.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0341 stamp of the agent's bytes, run twice and its down migration on sc_0341"
+migrate_before sc_0341 0341_agent_bytes_cleared_as_written
+P341="aaaaaaaa-0000-4000-8000-000000000341"
+DOC341="INSERT INTO documents (id, organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, authored_by, authored_by_producer, authored_by_ref, authored_by_ref_kind, content_hash, screened_hash) VALUES"
+VER341="INSERT INTO document_versions (id, organization_id, document_id, project_id, version_number, state, origin, storage_key, content_hash, screened_hash, created_by, created_by_actor, approved_by, approved_at) VALUES"
+sql_in sc_0341 <<SQL
+INSERT INTO projects (id, organization_id, name, created_by, collection_name) VALUES ('$P341', 'org_0341', 'Stempel 0341', 'user_1', 'proj_0341');
+$DOC341
+  -- the agent's filing, its one version the agent's
+  ('d1000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'filed.md', 'k/0341/1', 'proj_0341', 'completed', 'project', '$P341', 'agent', 'agent_document', 'r-1', 'answer_artifact', 'sha256:filed', NULL),
+  -- a person's upload made the agent's document current
+  ('d2000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'uploaded.md', 'k/0341/2', 'proj_0341', 'pending', 'project', '$P341', 'agent', 'agent_document', 'r-2', 'answer_artifact', 'sha256:upload-2', NULL),
+  -- a restored version made a person's unscreened upload current again
+  ('d3000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'restored.md', 'k/0341/3', 'proj_0341', 'pending', 'project', '$P341', 'agent', 'agent_document', 'r-3', 'answer_artifact', 'sha256:upload-3', NULL),
+  -- a person forked a draft from an unscreened upload; the agent's filing is current
+  ('d4000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'forked.md', 'k/0341/4', 'proj_0341', 'completed', 'project', '$P341', 'agent', 'agent_document', 'r-4', 'answer_artifact', 'sha256:filed-4', NULL),
+  -- a person forked a draft from an upload a verdict passed
+  ('d5000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'passed.md', 'k/0341/5', 'proj_0341', 'completed', 'project', '$P341', 'agent', 'agent_document', 'r-5', 'answer_artifact', 'sha256:upload-5', 'sha256:upload-5'),
+  -- a person's own document
+  ('d6000000-0000-4000-8000-000000000341', 'org_0341', 'user_1', 'persons.md', 'k/0341/6', 'proj_0341', 'pending', 'project', '$P341', 'user', NULL, NULL, NULL, 'sha256:persons', NULL);
+$VER341
+  ('e1000000-0000-4000-8000-000000000341', 'org_0341', 'd1000000-0000-4000-8000-000000000341', '$P341', 1, 'published', 'filing', 'k/0341/1', 'sha256:filed', NULL, 'user_1', 'agent', NULL, NULL),
+  ('e2100000-0000-4000-8000-000000000341', 'org_0341', 'd2000000-0000-4000-8000-000000000341', '$P341', 1, 'superseded', 'filing', 'k/0341/21', 'sha256:filed-2', NULL, 'user_1', 'agent', NULL, NULL),
+  ('e2200000-0000-4000-8000-000000000341', 'org_0341', 'd2000000-0000-4000-8000-000000000341', '$P341', 2, 'published', 'upload', 'k/0341/22', 'sha256:upload-2', NULL, 'user_2', 'human', NULL, NULL),
+  ('e3100000-0000-4000-8000-000000000341', 'org_0341', 'd3000000-0000-4000-8000-000000000341', '$P341', 1, 'superseded', 'filing', 'k/0341/31', 'sha256:filed-3', NULL, 'user_1', 'agent', NULL, NULL),
+  ('e3200000-0000-4000-8000-000000000341', 'org_0341', 'd3000000-0000-4000-8000-000000000341', '$P341', 2, 'superseded', 'upload', 'k/0341/32', 'sha256:upload-3', NULL, 'user_2', 'human', NULL, NULL),
+  ('e3300000-0000-4000-8000-000000000341', 'org_0341', 'd3000000-0000-4000-8000-000000000341', '$P341', 3, 'published', 'draft', 'k/0341/32', 'sha256:upload-3', NULL, 'user_2', 'human', 'user_3', now()),
+  ('e4100000-0000-4000-8000-000000000341', 'org_0341', 'd4000000-0000-4000-8000-000000000341', '$P341', 1, 'superseded', 'upload', 'k/0341/41', 'sha256:upload-4', NULL, 'user_2', 'human', NULL, NULL),
+  ('e4200000-0000-4000-8000-000000000341', 'org_0341', 'd4000000-0000-4000-8000-000000000341', '$P341', 2, 'published', 'filing', 'k/0341/42', 'sha256:filed-4', NULL, 'user_1', 'agent', NULL, NULL),
+  ('e4300000-0000-4000-8000-000000000341', 'org_0341', 'd4000000-0000-4000-8000-000000000341', '$P341', 3, 'draft', 'draft', 'k/0341/41', 'sha256:upload-4', NULL, 'user_2', 'human', NULL, NULL),
+  ('e5100000-0000-4000-8000-000000000341', 'org_0341', 'd5000000-0000-4000-8000-000000000341', '$P341', 1, 'published', 'upload', 'k/0341/51', 'sha256:upload-5', 'sha256:upload-5', 'user_2', 'human', NULL, NULL),
+  ('e5200000-0000-4000-8000-000000000341', 'org_0341', 'd5000000-0000-4000-8000-000000000341', '$P341', 2, 'draft', 'draft', 'k/0341/51', 'sha256:upload-5', NULL, 'user_2', 'human', NULL, NULL),
+  ('e6100000-0000-4000-8000-000000000341', 'org_0341', 'd6000000-0000-4000-8000-000000000341', '$P341', 1, 'published', 'filing', 'k/0341/61', 'sha256:persons', NULL, 'user_1', 'human', NULL, NULL);
+UPDATE documents d SET published_version_id = v.id
+  FROM document_versions v
+ WHERE v.document_id = d.id AND v.state = 'published' AND d.organization_id = 'org_0341';
+SQL
+apply_in sc_0341 0341_agent_bytes_cleared_as_written.sql
+apply_in sc_0341 0341_agent_bytes_cleared_as_written.sql   # up twice: idempotent
+check_in sc_0341 "SELECT string_agg(filename || ':' || (screened_hash IS NOT DISTINCT FROM content_hash), ',' ORDER BY filename) FROM documents WHERE organization_id = 'org_0341'" \
+  "filed.md:true,forked.md:true,passed.md:true,persons.md:false,restored.md:false,uploaded.md:false" \
+  "0341 stamps the agent's current bytes, not a person's upload made current by an upload or a restore, nor a person's document"
+check_in sc_0341 "SELECT string_agg(left(id::text, 3) || ':' || (screened_hash IS NOT DISTINCT FROM content_hash), ',' ORDER BY id) FROM document_versions WHERE organization_id = 'org_0341'" \
+  "e10:true,e21:true,e22:false,e31:true,e32:false,e33:false,e41:false,e42:true,e43:false,e51:true,e52:true,e61:false" \
+  "0341 stamps the agent's versions and a fork of a passed upload, not an unscreened upload nor a restore or a fork carrying its bytes"
+apply_in sc_0341 0341_agent_bytes_cleared_as_written.down.sql
+check_in sc_0341 "SELECT count(*) FROM documents WHERE organization_id = 'org_0341' AND screened_hash IS NOT DISTINCT FROM content_hash" "3" "0341 down leaves the stamps"
+echo "==> 0341 stamp of the agent's bytes verified"
+
+# ---------------------------------------------------------------------------
+# Migration 0344: a proposal records the own shelf it was filed for, and only
+# its proposer's, outside every project, as an operation of a chat.
+# ---------------------------------------------------------------------------
+echo "==> verifying the 0344 own-shelf record of a proposal, run twice and its down migration on sc_0344"
+migrate_before sc_0344 0344_proposal_own_shelf
+apply_in sc_0344 0344_proposal_own_shelf.sql
+apply_in sc_0344 0344_proposal_own_shelf.sql   # up twice: idempotent
+sql_in sc_0344 <<'SQL'
+INSERT INTO projects (id, organization_id, name, created_by, collection_name)
+VALUES ('aaaaaaaa-0000-4000-8000-000000000344', 'org_0344', 'Ablage 0344', 'user_1', 'proj_0344');
+INSERT INTO conversations (id, organization_id, created_by) VALUES ('conv_0344', 'org_0344', 'user_1');
+INSERT INTO proposed_changes (organization_id, project_id, scope, kind, payload, proposed_by_kind, on_behalf_of, origin_conversation_id, own_shelf_of)
+VALUES ('org_0344', NULL, 'organization', 'operation', '{}', 'agent', 'user_1', 'conv_0344', 'user_1');
+SQL
+check_in sc_0344 "SELECT own_shelf_of FROM proposed_changes WHERE organization_id = 'org_0344'" "user_1" "0344 keeps the proposer's own shelf"
+P344="INSERT INTO proposed_changes (organization_id, project_id, scope, kind, payload, proposed_by_kind, on_behalf_of, origin_conversation_id, own_shelf_of) VALUES ('org_0344'"
+refused_in sc_0344 "$P344, NULL, 'organization', 'operation', '{}', 'agent', 'user_1', 'conv_0344', 'user_2')" "proposed_changes_own_shelf_of_proposer" "a record of another person's shelf was accepted"
+refused_in sc_0344 "$P344, 'aaaaaaaa-0000-4000-8000-000000000344', 'project', 'operation', '{}', 'agent', 'user_1', 'conv_0344', 'user_1')" "proposed_changes_own_shelf_of_proposer" "a record in a project was accepted"
+refused_in sc_0344 "$P344, NULL, 'organization', 'operation', '{}', 'agent', 'user_1', NULL, 'user_1')" "proposed_changes_own_shelf_of_proposer" "a record outside a chat was accepted"
+apply_in sc_0344 0344_proposal_own_shelf.down.sql
+check_in sc_0344 "SELECT count(*) FROM information_schema.columns WHERE table_name = 'proposed_changes' AND column_name = 'own_shelf_of'" "0" "0344 down drops the record"
+check_in sc_0344 "SELECT count(*) FROM proposed_changes WHERE organization_id = 'org_0344'" "1" "0344 down keeps the proposal"
+echo "==> 0344 own-shelf record of a proposal verified"

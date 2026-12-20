@@ -15,6 +15,8 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
+from agent.common.door_operations import WRITES
+from agent.common.merged_routes import route_of
 from agent.common.message_utils import STEER_KEY
 from agent.common.tool_calls import tool_basename
 from agent.common.tool_declaration import declared_tools
@@ -39,9 +41,28 @@ HELD_FOR_STEER = (
 )
 
 
+DOOR_CALL = "call_operation"
+
+_HELD_OPERATIONS: set[str] = set()
+
+
+def hold_for_steer(*operations: str) -> None:
+    _HELD_OPERATIONS.update(operations)
+
+
+def _door_operation(call: Any) -> str:
+    args = call.get("args") if isinstance(call, dict) else getattr(call, "args", None)
+    return route_of(str(args.get("name") or ""), args.get("input")) if isinstance(args, dict) else ""
+
+
 def is_write_call(call: Any) -> bool:
     name = call.get("name") if isinstance(call, dict) else getattr(call, "name", None)
-    return bool(name) and tool_basename(str(name)) in write_tool_basenames()
+    if not name:
+        return False
+    base = tool_basename(str(name))
+    if base in write_tool_basenames():
+        return True
+    return base == DOOR_CALL and _door_operation(call) in {*_HELD_OPERATIONS, *WRITES}
 
 
 @dataclass(frozen=True)

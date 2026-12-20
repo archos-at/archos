@@ -1,6 +1,7 @@
 import { CLIENT_CAPABILITIES_META_KEY, CLIENT_INFO_META_KEY, PROTOCOL_VERSION_META_KEY } from '@modelcontextprotocol/server'
 import { expect } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { CODE_RUN_META_KEY } from '../discovery-call'
 import type { AgentPrincipal } from '../principal'
 
 export const ELICITS = { elicitation: { form: {} } }
@@ -42,6 +43,7 @@ export function platformSession(organizationId: string, userId: string, permissi
 
 export const platformOperator = (who: AuthorizedSession): AgentPrincipal => ({
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'client_claude',
   scopes: [],
   session: who,
@@ -71,11 +73,12 @@ export function doorScript(handler: () => Handler) {
               [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
               [CLIENT_INFO_META_KEY]: { name: 'onboarding-script', version: '1.0.0' },
               [CLIENT_CAPABILITIES_META_KEY]: capabilities,
+              [CODE_RUN_META_KEY]: true,
             },
           },
         }),
       }),
-      { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode: 'search' } } },
+      { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
     )
     return JSON.parse(await response.text()) as Rpc
   }

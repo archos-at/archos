@@ -11,3 +11,10 @@ export const HOME_COUNTRY_TIME_ZONES: Readonly<Record<HomeCountry, string>> = {
   CH: 'Europe/Zurich',
   LI: 'Europe/Vaduz',
 }
+
+export const HOME_COUNTRY_LOCALES: Readonly<Record<HomeCountry, string>> = {
+  AT: 'de-AT',
+  DE: 'de-DE',
+  CH: 'de-CH',
+  LI: 'de-LI',
+}

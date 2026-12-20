@@ -47,7 +47,7 @@ export type DocumentListFilter = z.infer<typeof documentListFilterSchema>
 
 const STATE_DESCRIPTION =
   `Read-state families, comma-separated: ${DOCUMENT_READ_FAMILIES.join(', ')}. ` +
-  'Held files await a reviewer (quarantine-list); review requests are in inbox-list, filter `requests`.'
+  'Held files await a reviewer (document-list `view: quarantine`); review requests are in inbox-get `view: list`, filter `requests`.'
 
 export const documentListQuerySchema = documentListFilterSchema.extend({
   ...shelfSelectorFields,
@@ -55,7 +55,7 @@ export const documentListQuerySchema = documentListFilterSchema.extend({
   includeStandards: z
     .literal('true')
     .optional()
-    .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-list.'),
+    .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-get `view: list`.'),
 })
 
 export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true })

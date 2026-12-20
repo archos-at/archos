@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A file you have open beside the chat now shows its new version as soon as
+    you update it in the project. Before, after „Im Projekt aktualisieren“ the
+    open file kept showing the old pages until you closed it, although the
+    download already had the new version.

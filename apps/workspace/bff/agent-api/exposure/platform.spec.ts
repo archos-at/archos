@@ -13,7 +13,7 @@ vi.mock('../telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperation
 
 import { AGENT_OPERATIONS } from '../catalog'
 import { callOperation } from '../dispatch'
-import { type Audience, isExposedTo, isOnDoor } from '../exposure'
+import { isOfferedTo, isOnDoor } from '../exposure'
 import { EXPOSURE, type Exposure } from '../exposure.config'
 import { createAgentDoorHandler } from '../mcp-server'
 import { documentedOperations } from '../openapi'
@@ -70,14 +70,14 @@ const session = {
 }
 const operatorAgent: AgentPrincipal = {
   actor: 'external_agent',
+  credential: 'person',
   clientId: 'client_claude',
   scopes: [SENSITIVE_SCOPE],
-  sensitiveOptIns: ['access', 'secret', 'control'],
   session,
   door: 'platform',
 }
 const officeAgent: AgentPrincipal = { ...operatorAgent, door: undefined }
-const AUDIENCES: readonly Audience[] = ['external', 'agent', 'platform']
+const CREDENTIALS = ['person', 'turn'] as const
 
 describe('every console operation is classified', () => {
   it('as platform-public, a rated turn, tenant content or retired, and as nothing else', () => {
@@ -119,8 +119,8 @@ describe('a vote opens the turn it rates (ADR-0160, amendment of 2026-12-02)', (
     for (const name of RATED_TURN_READS) {
       expect(isOnDoor(name, 'platform'), name).toBe(true)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      expect(isExposedTo('agent', name), name).toBe(false)
-      expect(isExposedTo('external', name), name).toBe(false)
+      expect(isOfferedTo('turn', name), name).toBe(false)
+      expect(isOfferedTo('person', name), name).toBe(false)
       expect(findVisibleOperation(operatorAgent, name), name).toBeDefined()
       expect(findVisibleOperation(officeAgent, name), name).toBeUndefined()
     }
@@ -150,7 +150,7 @@ describe('no tenant-content operation is reachable by an agent', () => {
     for (const name of TENANT_CONTENT) {
       expect(isOnDoor(name, 'platform'), name).toBe(false)
       expect(isOnDoor(name, 'office'), name).toBe(false)
-      for (const audience of AUDIENCES) expect(isExposedTo(audience, name), `${name} to ${audience}`).toBe(false)
+      for (const credential of CREDENTIALS) expect(isOfferedTo(credential, name), `${name} to ${credential}`).toBe(false)
     }
   })
 
@@ -182,38 +182,39 @@ describe('the platform door, through the real MCP server', () => {
     vi.mocked(callOperation).mockReset().mockResolvedValue({ status: 200, ok: true, body: {} })
   })
 
-  async function rpc(mode: 'search' | 'tools', method: string, params: object = {}): Promise<string> {
+  async function rpc(method: string, params: object = {}): Promise<string> {
     const response = await handler.fetch(
       new Request('https://app.example.test/api/platform/mcp', {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       }),
-      { authInfo: { token: '', clientId: 'client_claude', scopes: [], extra: { principal: operatorAgent, mode } } },
+      { authInfo: { token: '', clientId: 'client_claude', scopes: [], extra: { principal: operatorAgent } } },
     )
     return response.text()
   }
   const mentionsTenantContent = (text: string) => TENANT_CONTENT.filter((name) => text.includes(name))
 
   it('lists the platform’s own operations and none of the tenant-content ones', async () => {
-    const listed = await rpc('tools', 'tools/list')
-    expect(listed).toContain('"platform-norm-registry-get"')
+    const listed = await rpc('tools/call', { name: 'search-operations', arguments: { query: '', limit: 50 } })
+    expect(listed).toContain('platform-')
     expect(mentionsTenantContent(listed)).toEqual([])
+    expect(await rpc('tools/call', { name: 'search-operations', arguments: { query: 'norm registry' } })).toContain('platform-norm-registry-get')
   })
 
   it('finds none of them by search, however the query is put', async () => {
     for (const query of ['feedback', 'conversation', 'profiler', 'lesson', 'answer ratings', 'citation health', 'usage', 'quality scope']) {
-      const found = await rpc('search', 'tools/call', { name: 'search-operations', arguments: { query } })
+      const found = await rpc('tools/call', { name: 'search-operations', arguments: { query } })
       expect(mentionsTenantContent(found), query).toEqual([])
     }
   })
 
   it('describes and calls none of them: each reads as unknown, and no route runs', async () => {
     for (const name of TENANT_CONTENT) {
-      const described = await rpc('search', 'tools/call', { name: 'describe-operation', arguments: { name } })
-      const called = await rpc('search', 'tools/call', { name: 'call-operation', arguments: { name, input: {} } })
-      const direct = await rpc('tools', 'tools/call', { name, arguments: {} })
-      for (const text of [described, called]) expect(text, name).toContain(`Unknown operation`)
+      const described = await rpc('tools/call', { name: 'describe-operation', arguments: { name } })
+      const called = await rpc('tools/call', { name: 'call-operation', arguments: { name, input: {} } })
+      const direct = await rpc('tools/call', { name, arguments: {} })
+      for (const text of [described, called]) expect(text, name).toContain(`no operation is called`)
       expect(direct, name).toContain(`Tool ${name} not found`)
       for (const text of [described, called, direct]) expect(mentionsTenantContent(text.replaceAll(name, '')), name).toEqual([])
     }
@@ -221,13 +222,13 @@ describe('the platform door, through the real MCP server', () => {
   })
 
   it('finds and runs the read of rated turns', async () => {
-    const found = await rpc('search', 'tools/call', { name: 'search-operations', arguments: { query: 'answer feedback' } })
+    const found = await rpc('tools/call', { name: 'search-operations', arguments: { query: 'answer feedback' } })
     expect(found).toContain('platform-answer-feedback-get')
-    const called = await rpc('search', 'tools/call', {
+    const called = await rpc('tools/call', {
       name: 'call-operation',
       arguments: { name: 'platform-answer-feedback-get', input: { query: { verdict: 'down' } } },
     })
-    expect(called).not.toContain('Unknown operation')
+    expect(called).not.toContain('no operation is called')
     expect(vi.mocked(callOperation).mock.calls.map(([op]) => op.name)).toEqual(['platform-answer-feedback-get'])
   })
 })

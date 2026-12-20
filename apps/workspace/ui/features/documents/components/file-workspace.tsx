@@ -46,7 +46,6 @@ import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
-import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
@@ -586,24 +585,6 @@ function ShelfListing({
           }}
         />
       )}
-
-      {shelf.preview.kind === 'dialog' && (
-        <FilePreviewDialog
-          file={channel.dialogFile}
-          canManage={canManage}
-          scope={shelf.documentScope}
-          onClose={channel.close}
-          showModels={shelf.showModels}
-          onReingested={handlers.onReingested}
-          onTagsUpdated={handlers.onTagsUpdated}
-          onOpenDocument={handlers.onOpenDocument}
-          onRevisionChanged={handlers.onRevisionChanged}
-          onMarksChanged={handlers.onMarksChanged}
-          onRenamed={handlers.onRenamed}
-          onDeleted={handlers.onDeleted}
-        />
-      )}
-
 
       {compareElement}
     </div>

@@ -59,6 +59,7 @@ export const dossier: typeof en.dossier = {
     parking_spaces: 'Stellplätze',
     use: 'Nutzung',
     construction_method: 'Bauweise',
+    escape_level: 'Fluchtniveau',
     escape_route_length: 'Fluchtweglänge',
     room_height: 'Raumhöhe',
     energy_class: 'Energieklasse',

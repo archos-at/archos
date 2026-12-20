@@ -123,6 +123,11 @@ export function looksLikeFileName(name: string | null | undefined): boolean {
 export const nameForPerson = (name: string | null | undefined): string | null =>
   looksLikeFileName(name) ? personDocumentName(name) : name?.trim() || null
 
+const HASH_TOKEN = /(?:^|[^0-9a-z])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{10,}(?![0-9a-z])/i
+
+export const isPersonName = (text: string | undefined | null): text is string =>
+  !!text?.trim() && !looksLikeFileName(text) && !HASH_TOKEN.test(text)
+
 export function documentDisplayName(name: string, title?: string | null): string {
   const wire = title?.trim()
   if (wire) return wire
@@ -139,6 +144,13 @@ export function documentShortName(name: string, title?: string | null): string {
   const trimmed = full.replace(/,\s*(Ausgabe\s+[^,]+|Rev\.\s*[\d.]+)(?=,|$)/g, '')
   const cleaned = trimmed.replace(/,\s*$/, '').trim()
   return bindAbbreviations(cleaned || full)
+}
+
+export function personShortName(name: string | null | undefined, title?: string | null): string | null {
+  const label = [nameForPerson(title), personDocumentName(name)].find(
+    (text): text is string => !!text && !HASH_TOKEN.test(text)
+  )
+  return label ? documentShortName(name ?? '', label) : null
 }
 
 export const bindAbbreviations = (text: string): string => text.replace(/\bOIB-RL\b/g, 'OIB\u2011RL')

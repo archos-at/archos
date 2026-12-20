@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    The Eigenschaften panel of an IFC component now heads with the same readable name as the pill and the menu, without Revit's internal number.

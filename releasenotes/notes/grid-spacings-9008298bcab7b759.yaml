@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The Grundriss writes the distance between neighbouring grid axes beside their tags, as a drawn plan dimensions its grid. A gap too narrow on screen shows its number once you zoom in.

@@ -31,7 +31,7 @@ def _page(page: object) -> int:
 def _label(label: str, limit: int, *, required: bool) -> str | None:
     text = " ".join(str(label or "").split())
     if required and not text:
-        raise Refused("Error: `highlight` needs `label`: a few words on what the frame shows.")
+        raise Refused("Error: a frame needs `label`: a few words on what it shows.")
     if len(text) > limit:
         raise Refused(f"Error: `label` has at most {limit} characters.")
     return text or None
@@ -47,7 +47,7 @@ def point_payload(page: object, x: object, y: object, label: str) -> dict[str, A
 def highlight_payload(page: object, x: object, y: object, w: object, h: object, label: str) -> dict[str, Any]:
     left, top, width, height = _share(x, "x"), _share(y, "y"), _share(w, "w"), _share(h, "h")
     if width <= 0 or height <= 0:
-        raise Refused("Error: `highlight` needs `w` and `h` greater than 0.")
+        raise Refused("Error: a frame needs `w` and `h` greater than 0.")
     if left + width > 1 + _EDGE_SLACK or top + height > 1 + _EDGE_SLACK:
         raise Refused("Error: The frame extends beyond the page (x+w and y+h at most 1).")
     return {
@@ -114,7 +114,7 @@ def render_room(body: dict[str, Any]) -> str:
         lines.append("Nobody has it open right now.")
     lines.append(
         f"Annotations: {marks.get('open', 0)} open, {marks.get('proposed', 0)} proposals from you that nobody "
-        "has taken over yet. Details with `marks`."
+        "has taken over yet. Details with `annotation_list`."
     )
     return "\n".join(lines)
 
