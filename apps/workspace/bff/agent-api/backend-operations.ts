@@ -153,7 +153,7 @@ const ENTRIES = [
       '`document` exactly as files-browse or a previous hit printed it (its id, a file name or a display title; a title with an edition ' +
       'also answers to the work’s name, its subject in quotes or not: without an edition the one binding in the project is read, and a name two works share is refused with each candidate). `edition` names the edition of a work by its label or year; `jurisdiction` names the state whose binding editions this read is for, by full name, alias or territory id (omitted, the project’s site or the office’s default; an unknown or ambiguous value is refused with the names it accepts). Call it when you know which ' +
       'document and want to know what it covers, or when a hit or a cross-reference points at a clause you have not read. ' +
-      '`against`, with `clause` or `page`, returns the same place from two documents verbatim with both citations; ' +
+      '`against`, with `clause` or `page`, returns the same clause or page from two documents verbatim with both citations; ' +
       'the model compares the wording. ' +
       'Returns the document once with its id and where its edition binds, then its passages in document order, each as `[n]` with ' +
       'clause and page and its text in lines that start with `> `; in a script-run `sources` holds the same ' +
