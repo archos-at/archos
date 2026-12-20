@@ -24,7 +24,7 @@ import {
 } from '@a2a-js/sdk/errors'
 import type { A2ARequestHandler } from '@a2a-js/sdk/server'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { isExposedTo } from '@/lib/agent-api/exposure'
+import { isRouteOfferedTo } from '@/lib/agent-api/exposure'
 import { callOperation, type OperationInput, type OperationResult } from '@/lib/agent-api/dispatch'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 import type { ActingOrigin } from '@/lib/agent-api/acting-session'
@@ -49,7 +49,7 @@ export type AskCaller = (
 export const callAskOperation: AskCaller = (name, input, session, origin = {}) => {
   const op = findOperation(name)
   if (!op) throw new Error(`the operation ${name} is not in the catalog`)
-  if (!isExposedTo('external', op.name)) throw new Error(`the operation ${name} is not offered to an outside agent`)
+  if (!isRouteOfferedTo('person', op.name)) throw new Error(`the operation ${name} is not offered to an outside agent`)
   return callOperation(op, input, session, 'agent', origin)
 }
 
@@ -113,7 +113,7 @@ export class AgentA2ARequestHandler implements A2ARequestHandler {
     const startedAt = Date.now()
     const record = (status: number) =>
       recordOperationCalled(
-        { principal: this.principal, mode: null, door: 'a2a' },
+        { principal: this.principal, door: 'a2a' },
         { operation: name, domain: 'conversations', decision: 'run', status, startedAt },
       )
     try {

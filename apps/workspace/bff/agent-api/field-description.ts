@@ -13,7 +13,7 @@ function wrapped(schema: Schema): Schema | null {
   return pipe.in._zod.def.type === 'transform' ? pipe.out : pipe.in
 }
 
-function* layers(schema: Schema): Generator<Schema> {
+export function* schemaLayers(schema: Schema): Generator<Schema> {
   let current: Schema | null = schema
   while (current) {
     yield current
@@ -26,21 +26,26 @@ function child(schema: Schema, step: PropertyKey): Schema | null {
   if (def.type === 'object') return (def as z.core.$ZodObjectDef).shape[String(step)] ?? null
   if (def.type === 'record') return (def as z.core.$ZodRecordDef).valueType
   if (def.type === 'array' && typeof step === 'number') return (def as z.core.$ZodArrayDef).element
+  if (def.type === 'union') return (def as z.core.$ZodUnionDef).options.map((option) => childOf(option, step)).find((found) => found !== null) ?? null
+  return null
+}
+
+function childOf(schema: Schema, step: PropertyKey): Schema | null {
+  for (const layer of schemaLayers(schema)) {
+    const found = child(layer, step)
+    if (found) return found
+  }
   return null
 }
 
 export function fieldDescription(schema: Schema, path: readonly PropertyKey[]): string | undefined {
   let current: Schema = schema
   for (const step of path) {
-    let next: Schema | null = null
-    for (const layer of layers(current)) {
-      next = child(layer, step)
-      if (next) break
-    }
+    const next = childOf(current, step)
     if (!next) return undefined
     current = next
   }
-  for (const layer of layers(current)) {
+  for (const layer of schemaLayers(current)) {
     const description = z.globalRegistry.get(layer)?.description
     if (description) return description
   }

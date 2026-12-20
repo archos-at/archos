@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
-import { documentFilesHref } from '@/features/documents/chat-card-parts'
+import { documentFilesHref, refreshShownDocument } from '@/features/documents/chat-card-parts'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -10,6 +10,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { useCardDecision } from './use-card-decision'
 import { DraftFileError, fileConversationDraft, type DraftDestination } from '../lib/document-draft-filing'
+import { fetchConversationDraft } from '../lib/document-draft-preview'
 
 export type DraftFileOutcome = 'filed' | 'conflict' | 'failed'
 
@@ -75,6 +76,10 @@ function isAlreadySubmitted(error: unknown): boolean {
 
 function projectChangeOf(error: unknown): ProjectChange | null {
   const details = errorDetails(error, 409)
+  if (details?.reason === 'stale_draft') {
+    const current = details.current as { versionNumber?: unknown } | undefined
+    return { versionNumber: typeof current?.versionNumber === 'number' ? current.versionNumber : null }
+  }
   if (details?.reason !== 'changed-in-project') return null
   return { versionNumber: typeof details.versionNumber === 'number' ? details.versionNumber : null }
 }
@@ -118,6 +123,7 @@ export function useDraftFiling({
   const [error, setError] = useState<string | null>(null)
   const [isFiling, setIsFiling] = useState(false)
   const [filedDoc, setFiledDoc] = useState<FiledDoc | null>(null)
+  const [liveFiledVersion, setLiveFiledVersion] = useState<number | null>(null)
   const [projectChange, setProjectChange] = useState<ProjectChange | null>(null)
   const destination = useRef<DraftDestination | undefined>(undefined)
   const [restoreFailed, setRestoreFailed] = useState(false)
@@ -128,7 +134,11 @@ export function useDraftFiling({
 
   const filed = Boolean(documentId && versionId && versionState)
   const shownDocumentId = filedDoc?.documentId ?? documentId ?? null
-  const filedAtVersion = filedDoc?.draftVersion ?? filedDraftVersion ?? null
+  const filedAtVersion = filedDoc?.draftVersion ?? liveFiledVersion ?? filedDraftVersion ?? null
+  const storedCardChanged =
+    filed && version !== undefined && filedDraftVersion !== null && filedDraftVersion !== undefined
+      ? version > filedDraftVersion
+      : false
   const shownFiled = filed || filedDoc !== null
   const personal = !projectId
   const href = !shownDocumentId
@@ -140,6 +150,20 @@ export function useDraftFiling({
   const filedKnown = shownFiled || filedDecision
   const changedSinceFiling =
     shownFiled && version !== undefined && filedAtVersion !== null && version > filedAtVersion
+
+  useEffect(() => {
+    if (!storedCardChanged || filedDoc !== null || !conversationId) return
+    let cancelled = false
+    void fetchConversationDraft(conversationId, path).then(
+      (draft) => {
+        if (!cancelled && draft.filedAtVersion != null) setLiveFiledVersion(draft.filedAtVersion)
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [storedCardChanged, filedDoc, conversationId, path])
 
   const failureMessage = (fileError: unknown): string => {
     if (isAlreadySubmitted(fileError)) return t('cards.documentDraft.fileSubmitted')
@@ -196,6 +220,7 @@ export function useDraftFiling({
       setFiledDoc(result)
       setConflict(null)
       decide('filed')
+      void refreshShownDocument(result.documentId)
       return 'filed'
     } catch (fileError) {
       const row = conflictRow(fileError)
@@ -222,7 +247,7 @@ export function useDraftFiling({
   }
 
   const update = (): Promise<DraftFileOutcome> => file(false, {})
-  const fileOverChanges = (): Promise<DraftFileOutcome> => file(false, { overChanges: true })
+  const fileOverChanges = (): Promise<DraftFileOutcome> => file(false, { overChanges: true, overNewer: 'accept' })
   const fileAsOwn = (): Promise<DraftFileOutcome> => file(false, { as: 'own' })
   const release = (): Promise<DraftFileOutcome> => file(lastForce.current, { ...destination.current, release: true })
   const keepConfidential = (): void => setReleaseSources(null)

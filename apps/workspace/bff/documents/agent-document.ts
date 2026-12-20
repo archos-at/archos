@@ -3,6 +3,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { NotFoundError } from '@/lib/api/errors'
 import { fileOf } from './file-of'
 import type { DocumentVersion } from '@/lib/db/schema/document-versions'
+import type { Document } from '@/lib/db/schema/documents'
 import { getOrganizationDisplayName } from '@/lib/organizations/service'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
 import { resolveDocumentBranding } from './branding'
@@ -12,7 +13,7 @@ import { AGENT_REFUSAL_LOCALE, type FilingRelease } from '@/lib/conversations/re
 import type { Locale } from '@/i18n/config'
 import { createDocumentVersion } from './version-creation'
 import { findDocumentInOrg } from './repository'
-import { internalRead } from '@/lib/documents/document-reader'
+import { internalRead, type BytesSupplier } from '@/lib/documents/document-reader'
 import { findOpenVersion, findPublishedVersion } from './version-repository'
 
 export { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown }
@@ -78,6 +79,10 @@ export interface GeneratedDraftContext {
   originConversationId?: string | null
 }
 
+function suppliedOnTheRow(document: Pick<Document, 'contentHash' | 'screenedHash'>): BytesSupplier {
+  return document.contentHash !== null && document.screenedHash === document.contentHash ? 'agent' : 'person'
+}
+
 export async function recordGeneratedDraft(
   input: GeneratedDraftContext,
   filed: FiledGeneratedDocument,
@@ -96,6 +101,7 @@ export async function recordGeneratedDraft(
   const version = await createDocumentVersion(input.session, {
     document,
     op: input.op,
+    supplier: filed.alreadyFiled ? suppliedOnTheRow(document) : 'agent',
     fileId: fileOf(document),
     contentType: document.contentType,
     fileSize: document.fileSize,

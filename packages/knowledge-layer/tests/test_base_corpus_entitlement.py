@@ -59,7 +59,7 @@ def _reads(*countries: str) -> models.Filter:
 
 def test_without_a_context_no_read_is_narrowed():
     assert _country(scope_filter(["base_corpus"])) is None
-    assert base_collection_filters(_config(), None) == NO_PAGE_CHUNKS
+    assert base_collection_filters(None, changes=True) == NO_PAGE_CHUNKS
 
 
 def test_a_turn_reads_only_the_countries_its_gate_names_and_no_unmarked_chunk():

@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-15
+fixes:
+  - >
+    When you ask the assistant to put a draft into the project, it is pointed at
+    the right step again, so the document lands in your folder instead of
+    staying in its working files.

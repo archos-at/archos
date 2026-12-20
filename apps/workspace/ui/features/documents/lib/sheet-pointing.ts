@@ -101,6 +101,7 @@ export interface SymbolCount {
   exampleInLegend: boolean
   notLookedAt: number
   leftOut: number
+  unread: readonly ShareBox[]
 }
 
 export function symbolCountOf(count: TapeCount): SymbolCount {
@@ -119,6 +120,7 @@ export function symbolCountOf(count: TapeCount): SymbolCount {
     exampleInLegend: count.exampleInLegend ?? false,
     notLookedAt: count.notLookedAt ?? 0,
     leftOut: count.leftOut ?? 0,
+    unread: count.unread ?? [],
   }
 }
 

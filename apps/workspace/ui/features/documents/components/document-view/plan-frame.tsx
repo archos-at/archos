@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type RefObject } from 'react'
 import { useAnswerOnPlan } from '@/features/chat/answer-on-plan'
-import { askFrameOn, dropAskFrame, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf, useAskFrame, type FramedRegion } from '@/features/chat/ask-frame'
 import { askedAreaShown, dropAskedArea, useAskedArea } from '@/features/chat/asked-area'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
@@ -17,12 +17,14 @@ import type { ViewLayout } from './view-layout'
 
 export const MIN_FRAME = 0.012
 
+const WORD = '[data-testid="pdf-text-layer"] span:not([role="img"])'
+
 const PRESSES = 'button, a, input, textarea, select, [role="button"], [role="dialog"], [data-zoom-tap="off"]'
 
 const NEUTRAL_FRAME: CSSProperties = { backgroundColor: 'color-mix(in oklch, var(--paper-ink) 6%, transparent)' }
 
 export type FrameOutcome = 'asked' | 'annotated' | 'abandoned'
-export type FrameStart = 'drag' | 'word'
+export type FrameStart = 'drag' | 'word' | 'menu'
 
 export interface PlanFrame {
   enabled: boolean
@@ -36,7 +38,7 @@ export interface PlanFrame {
   ask: (region: FramedRegion, started?: FrameStart) => void
   annotate: (region: FramedRegion) => void
   drawnWithWord: (outcome: Exclude<FrameOutcome, 'abandoned'>, region: FramedRegion) => void
-  stepBack: () => boolean
+  dropOffered: () => void
   dropHeld: () => boolean
   frameKey: (key: string) => boolean
 }
@@ -72,7 +74,7 @@ export function usePlanFrame({
   onAsk: (region: FramedRegion) => void
 }): PlanFrame {
   const [offered, setOffered] = useState<FramedRegion | null>(null)
-  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? state.frame.region : null))
+  const held = useAskFrame((state) => (state.frame?.documentId === documentId ? regionOf(state.frame) : null))
   const offeredAt = useRef(0)
   const canAnnotate = review.canAnnotate
 
@@ -151,11 +153,10 @@ export function usePlanFrame({
     },
     [record]
   )
-  const stepBack = useCallback((): boolean => {
-    if (!shown) return false
+  const dropOffered = useCallback(() => {
+    if (!shown) return
     record('abandoned', shown, 'drag')
     setOffered(null)
-    return true
   }, [record, shown])
   const dropHeld = useCallback((): boolean => {
     if (askFrameOn(documentId)) {
@@ -187,7 +188,7 @@ export function usePlanFrame({
     ask,
     annotate,
     drawnWithWord,
-    stepBack,
+    dropOffered,
     dropHeld,
     frameKey,
   }
@@ -209,7 +210,7 @@ const spanOf = ({ x0, y0, x1, y1 }: Drag) => ({
 
 function usePaperDrag(
   layer: RefObject<HTMLDivElement | null>,
-  { page, enabled, overText, onFramed }: { page: number; enabled: boolean; overText: boolean; onFramed: (region: FramedRegion) => void }
+  { page, enabled, onFramed }: { page: number; enabled: boolean; onFramed: (region: FramedRegion) => void }
 ): Drag | null {
   const [drag, setDrag] = useState<Drag | null>(null)
   const framed = useRef(onFramed)
@@ -227,7 +228,7 @@ function usePaperDrag(
       if (!(target instanceof Element)) return
       const pressable = target.closest(PRESSES)
       if (pressable && sheet.contains(pressable) && !pressable.hasAttribute('data-frame-through')) return
-      if (overText && target.closest('[data-testid="pdf-text-layer"] span')) return
+      if (!event.altKey && target.closest(WORD)) return
       const start = pointIn(surface, event)
       if (!start) return
       event.preventDefault()
@@ -261,7 +262,7 @@ function usePaperDrag(
       release?.()
       setDrag(null)
     }
-  }, [layer, enabled, overText, page])
+  }, [layer, enabled, page])
   return drag
 }
 
@@ -278,10 +279,10 @@ function KeptFrame({ region, label, testId }: { region: FramedRegion; label: str
   )
 }
 
-export function PlanFrameLayer({ page, frame, drawing }: { page: number; frame: PlanFrame; drawing: boolean }): JSX.Element {
+export function PlanFrameLayer({ page, frame }: { page: number; frame: PlanFrame }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layer = useRef<HTMLDivElement | null>(null)
-  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, overText: !drawing, onFramed: frame.offer })
+  const drag = usePaperDrag(layer, { page, enabled: frame.enabled, onFramed: frame.offer })
   const sheet = useSheetSize(layer)
   const held = frame.held?.page === page ? frame.held : null
   const asked = frame.asked?.page === page ? frame.asked : null

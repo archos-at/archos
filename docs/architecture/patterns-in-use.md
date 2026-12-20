@@ -132,7 +132,7 @@ called explicitly by each entry point rather than run at import time.
 Agents, tools and data sources are found through `nat.plugins` entry points in
 the root `pyproject.toml`, not by importing a registry module. This is what lets
 a tool with heavy optional dependencies stay independently loadable:
-`bim_measure` is a second entry point precisely so `ifc_query` keeps working
+`bim_measure` is a second entry point precisely so `bim_model_query` keeps working
 where ifcopenshell and shapely are not installed.
 
 A function that is registered but has no entry point does not exist at runtime.

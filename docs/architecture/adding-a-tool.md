@@ -11,6 +11,16 @@ twenty tools, and every one is paid for on every call: consolidate what a
 person thinks of as one act, and prefer extending an existing tool to adding a
 second one beside it.
 
+## A tool does not read intent
+
+The model owns intent, ambiguity and wording. A tool owns authoritative access and deterministic work the model cannot do itself. So a tool takes explicit, typed arguments and never parses a question:
+
+- **No natural-language understanding in a tool.** Never regex a query or instruction for a Land, date, section, year, intent or comparison, and never call a model to choose structured arguments, plan a search for a field, or choose an answer. Normal retrieval over the raw query — embeddings, lexical or hybrid search, reranking, requery, HyDE and query expansion — is allowed: it ranks or widens passages and returns no structured field. Put structured fields in the schema, as enums, lists or canonical ids where the domain allows, and let the model fill them.
+- **One validated value, or a refusal naming the candidates.** Resolve a name, alias or id against its source record; an unknown or ambiguous value returns every accepted candidate. Never fall back to guessing from surrounding prose.
+- **Defaults come from signed context, not prose.** The project's site, office default, turn's edition binding and session shelf arrive with the call. An explicit argument overrides them; absence has one documented default.
+- **Return evidence and deterministic results, never prose conclusions.** Cite verbatim passages, structured records, spans, values and marked flags the model can open. The model judges equivalence, relevance and wording; a tool that says "rewritten" or "drops" has made a judgment it cannot ground.
+- **The answer says what the tool provides that the model does not.** If a proposed field or behaviour is only a second guess at the person's intent, leave it out; the model already has the intent in context.
+
 ## Where it lives
 
 | It | Put it in | Entry point in |
@@ -86,7 +96,8 @@ YAML `_type`, and an async `@register_function` that yields a `FunctionInfo`.
 - **Evidence goes through the grounding block.** A tool whose results an answer
   may cite builds `GroundingHit` records and calls `render_grounding_block`
   (`packages/agent/src/agent/common/grounding_block.py`, ADR-0061). It never writes
-  `Source:` or `Citation:` lines itself.
+  document or passage lines itself, and any other text from outside goes through `quote()` or
+  `named()` (`packages/agent/src/agent/common/quoted_lines.py`).
 - A new kind of evidence is a `SourceKind`, added in
   `packages/agent/src/agent/common/source_kinds.py` only; the `vocabularies` hook
   generates the UI's copy (the rule in
@@ -139,6 +150,14 @@ functions:
 - List every tool name a result can arrive under. `get_source_id_for_tool` maps
   a result back to its source, and a result it cannot map is never captured as
   a citable source.
+- `always_on: true` keeps the source on in every conversation: a selection that
+  leaves it out switches only the other sources off. The project's documents
+  (`knowledge_layer`) are such a source, because the UI shows them as always on
+  and a list that missed them silently stopped a project chat from reading its
+  own files (#1748). `unavailable_source_ids` in
+  `packages/agent/src/agent/common/data_sources.py` is the one place that decides
+  what a conversation has, for the chat's refusal and a run's tool list alike
+  (`packages/agent/tests/common/test_project_knowledge_always_on.py`).
 - A conversation that switches the source off does not unbind the tool on
   the agent: the call is refused with one sentence the model can repeat, so the
   tool payload and its prompt-cache shard stay the same

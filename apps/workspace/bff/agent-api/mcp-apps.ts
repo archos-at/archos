@@ -13,7 +13,7 @@ import { executeOperation, fromOperationResult } from './discovery'
 import { RESOURCE_ICONS } from './icons'
 import type { OperationInput } from './dispatch'
 import { offersAppViews } from './app-host'
-import { audienceOf, isAppToolFor, isOnDoor } from './exposure'
+import { isAppToolFor, isOnDoor } from './exposure'
 import type { AgentOperation } from './operation'
 import type { McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -87,7 +87,7 @@ function inputOf(tool: AppTool, args: Record<string, unknown>): OperationInput {
 
 export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unknown): Promise<CallToolResult> {
   const op: AgentOperation | undefined = findOperation(tool.operation)
-  if (!op || !isOnDoor(op.name) || !offersAppViews(ctx) || !isAppToolFor(audienceOf(ctx.principal), tool.name)) return notOffered(tool)
+  if (!op || !isOnDoor(op.name) || !offersAppViews(ctx) || !isAppToolFor(ctx.principal.credential, tool.name)) return notOffered(tool)
   const parsed = tool.input.safeParse(args ?? {})
   if (!parsed.success) {
     const text = `${tool.name}: ${parsed.error.issues[0]?.message ?? 'invalid input'}`
@@ -97,7 +97,7 @@ export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unkno
   const decisionSource = ctx.appHost === 'declared' ? 'app' : 'app-unverified'
   const outcome = await executeOperation({ ...ctx, decisionSource }, op, input)
   if ('refusal' in outcome) return refused(outcome.refusal, outcome)
-  const result = fromOperationResult(op, outcome.result, input, undefined, true)
+  const result = fromOperationResult(op, outcome.result, input)
   if (outcome.result.ok) return result
   const body = outcome.result.body
   const code = isRecord(body) && typeof body.code === 'string' ? body.code : undefined
@@ -105,9 +105,9 @@ export async function runAppTool(ctx: McpCallContext, tool: AppTool, args: unkno
 }
 
 function registerAppTools(server: McpServer, ctx: McpCallContext): void {
-  const audience = audienceOf(ctx.principal)
+  const credential = ctx.principal.credential
   for (const tool of APP_TOOLS) {
-    if (!isAppToolFor(audience, tool.name)) continue
+    if (!isAppToolFor(credential, tool.name)) continue
     registerAppTool(
       server,
       tool.name,
@@ -130,12 +130,10 @@ export function registerAppViews(
 ): void {
   if (!offersAppViews(ctx)) return
   registerViewResources(server)
-  if (ctx.mode === 'search') {
-    for (const view of APP_VIEWS) {
-      for (const name of view.drawsResultOf) {
-        const op = findOperation(name)
-        if (op) registerOperationTool(op)
-      }
+  for (const view of APP_VIEWS) {
+    for (const name of view.drawsResultOf) {
+      const op = findOperation(name)
+      if (op) registerOperationTool(op)
     }
   }
   registerAppTools(server, ctx)

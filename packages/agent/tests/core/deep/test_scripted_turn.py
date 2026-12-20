@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage
 ANSWER = "Für Gebäudeklasse 4 beträgt die Fluchtweglänge höchstens 40 m."
 
 SCRIPT = [
-    AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {"query": "Fluchtweg GK 4"}, "id": "c1"}]),
+    AIMessage(content="", tool_calls=[{"name": "web_search", "args": {"query": "Fluchtweg GK 4"}, "id": "c1"}]),
     AIMessage(content=ANSWER),
 ]
 

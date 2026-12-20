@@ -25,6 +25,36 @@ const UNTRACED_PREFIXES = ['/_next/', '/ingest', '/healthz', '/api/healthz', '/a
 /** A static file: the last path segment has an extension (`/logo.svg`, `/robots.txt`). */
 const STATIC_FILE = /\/[^/]+\.[a-z0-9]{1,8}$/i
 
+const URL_ATTRIBUTES_WITH_QUERY = ['http.target', 'http.url', 'url.full', 'url.query']
+
+const UPLOAD_LINK_TOKEN_QUERY = /(^|[?&])(token)=[^&#]*/gi
+
+function redactSecretQuery(value) {
+  return typeof value === 'string' ? value.replace(UPLOAD_LINK_TOKEN_QUERY, '$1$2=REDACTED') : value
+}
+
+function redactingProcessor(inner) {
+  return {
+    onStart(span, context) {
+      for (const key of URL_ATTRIBUTES_WITH_QUERY) {
+        const value = span.attributes?.[key]
+        const redacted = redactSecretQuery(value)
+        if (redacted !== value) span.setAttribute(key, redacted)
+      }
+      inner.onStart(span, context)
+    },
+    onEnd(span) {
+      inner.onEnd(span)
+    },
+    forceFlush() {
+      return inner.forceFlush()
+    },
+    shutdown() {
+      return inner.shutdown()
+    },
+  }
+}
+
 let provider
 
 /** Whether a request to `target` (`/path?query`, as Next records it) gets a trace. Pure. */
@@ -69,7 +99,7 @@ function buildTracerProvider(sdk, api, { resource, exporter }) {
   return new sdk.TracerProvider({
     resource,
     sampler: requestSampler(sdk, api),
-    spanProcessors: [new sdk.BatchSpanProcessor({ exporter })],
+    spanProcessors: [redactingProcessor(new sdk.BatchSpanProcessor({ exporter }))],
   })
 }
 
@@ -99,4 +129,4 @@ async function shutdownOtelTraces() {
   if (provider) await provider.shutdown()
 }
 
-module.exports = { buildTracerProvider, initOtelTraces, requestSampler, shouldRecordRequest, shutdownOtelTraces }
+module.exports = { buildTracerProvider, initOtelTraces, redactSecretQuery, requestSampler, shouldRecordRequest, shutdownOtelTraces }

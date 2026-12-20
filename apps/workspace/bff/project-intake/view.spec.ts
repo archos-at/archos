@@ -27,6 +27,7 @@ const row = {
   documentsRead: [{ documentId: '0b7c8f5e-1d1e-4c39-9d2c-3f0f6c1a2b3c', contentHash: 'sha256:a' }],
   dismissed: [],
   readingFiles: [],
+  setupStep: null,
   counts: null,
   summary: 'Gelesen.',
   startedAt: new Date(NOW),
@@ -176,7 +177,7 @@ describe('buildIntakeView', () => {
   it('carries the law the service read, and derives no list of its own (ADR-0175)', () => {
     expect(buildIntakeView(input())).not.toHaveProperty('applicableLaw')
     expect(buildIntakeView(input())).not.toHaveProperty('applicableStandards')
-    const law = { gate: 'core' as const, uses: [{ workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, designation: 'X', editionLabel: null, applicability: null, sourceUrl: null }], factLabels: {} }
+    const law = { gate: 'core' as const, uses: [{ workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, title: 'X', designation: 'X', editionLabel: null, applicability: null, sourceUrl: null }], factLabels: {} }
     expect(buildIntakeView({ ...input(), applicableLaw: law }).applicableLaw).toEqual(law)
   })
 })

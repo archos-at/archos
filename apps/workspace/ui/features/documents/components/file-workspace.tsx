@@ -21,6 +21,7 @@ import { useFileWorkspaceDrop } from '../hooks/use-file-workspace-drop'
 import { useFileWorkspaceView } from '../hooks/use-file-workspace-view'
 import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
+import { useDocumentsStore } from '../store'
 import { useDocumentSelection } from '../hooks/use-document-selection'
 import { useRootSortEntry } from '../hooks/use-root-sort-entry'
 import { useLevelScroll } from '../hooks/use-level-scroll'
@@ -45,7 +46,6 @@ import { FileBrowserPane } from './file-browser-pane'
 import { InboundMailWaitingLine } from './inbound-mail-waiting-line'
 import { FileDropOverlay } from './file-drop-overlay'
 import { FileFilterMenu } from './file-filter-menu'
-import { FilePreviewDialog } from './file-preview-dialog'
 import { RootSortDialog } from './root-sort/root-sort-dialog'
 import { SelectionBar } from './selection-bar'
 import { sortedFolderDestinations } from '../lib/folder-path-label'
@@ -165,7 +165,8 @@ function ShelfListing({
     selectFile,
   } = useFileWorkspacePreview({ shelf, state })
   useCompletionToast(paneFiles, shelf)
-  useErrorToast(error)
+  const errorToasts = useDocumentsStore((s) => s.errorToasts)
+  useErrorToast(errorToasts ? error : null)
   const {
     activeUploads,
     filing,
@@ -584,24 +585,6 @@ function ShelfListing({
           }}
         />
       )}
-
-      {shelf.preview.kind === 'dialog' && (
-        <FilePreviewDialog
-          file={channel.dialogFile}
-          canManage={canManage}
-          scope={shelf.documentScope}
-          onClose={channel.close}
-          showModels={shelf.showModels}
-          onReingested={handlers.onReingested}
-          onTagsUpdated={handlers.onTagsUpdated}
-          onOpenDocument={handlers.onOpenDocument}
-          onRevisionChanged={handlers.onRevisionChanged}
-          onMarksChanged={handlers.onMarksChanged}
-          onRenamed={handlers.onRenamed}
-          onDeleted={handlers.onDeleted}
-        />
-      )}
-
 
       {compareElement}
     </div>

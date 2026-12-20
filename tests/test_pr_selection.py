@@ -19,6 +19,7 @@ TESTS = {
     ),
     "tests/test_config.py": "load('configs/config_oib_openrouter.yml')",
     "packages/knowledge-layer/tests/test_schema.py": "read('schemas.json')",
+    "tests/test_gate.py": "DISK_INPUTS = ('apps/workspace/bff/project-intake/**', 'configs/packs/at.json')",
 }
 READERS = {"bff/authz/authz-coverage.spec.ts": None}
 DECLARED = {
@@ -64,6 +65,8 @@ def test_without_a_recorded_database_everything_runs(mod):
         "taskfiles/backend.yml",
         ".github/workflows/ci.yml",
         ".github/actions/setup-python-env/action.yml",
+        ".github/actions/setup-workspace/action.yml",
+        ".github/actions/setup-bun/action.yml",
         "ci/pr_selection.py",
         "scripts/rls-test-db.sh",
     ],
@@ -90,6 +93,11 @@ def test_a_non_python_input_adds_every_test_that_names_it(mod):
     mode, extra, _ = mod.decide_python(["configs/config_oib_openrouter.yml"], TESTS, recorded=True)
 
     assert (mode, extra) == ("select", ["tests/test_config.py"])
+
+
+@pytest.mark.parametrize("path", ["apps/workspace/bff/project-intake/needs.ts", "configs/packs/at.json"])
+def test_a_non_python_input_a_test_declares_selects_that_test(mod, path):
+    assert mod.decide_python([path], TESTS, recorded=True)[:2] == ("select", ["tests/test_gate.py"])
 
 
 def test_a_file_named_only_by_its_basename_still_counts(mod):
@@ -263,13 +271,21 @@ def test_a_config_the_bff_reads_still_runs_the_disk_readers(mod):
 
 
 def test_a_backend_fixture_runs_the_ui_specs_that_read_it(mod):
-    changed = ["tests/fixtures/skills_resolve/resolve_payload.json"]
+    changed = ["tests/fixtures/skills_door/search_payload.json"]
 
     assert mod.decide_ui(changed, READERS)[:2] == ("select", list(READERS))
 
 
 def test_a_change_no_ui_spec_reads_runs_no_ui_spec(mod):
     assert mod.decide_ui(["packages/agent/src/agent/common/llm_factory.py"], READERS)[0] == "none"
+
+
+def test_every_spec_bun_runs_is_one_the_selection_sees(mod):
+    tracked = mod._names("ls-files", "--", f"{mod.UI}*.spec.*", f"{mod.UI}*.test.*")
+    specs = [path.removeprefix(mod.UI) for path in tracked if not path.startswith(f"{mod.UI}e2e/")]
+
+    assert specs
+    assert [path for path in specs if not mod._matches(path, mod.UI_SPECS)] == []
 
 
 def test_the_disk_readers_are_found_by_what_they_do(mod):

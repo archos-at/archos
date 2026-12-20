@@ -138,12 +138,66 @@ as rule 1 holds „Meine Ablage“.
 * A request naming a chat it may not read is refused, never read as a new
   chat or as one that drew on nothing.
 
+### Amendment, 2026-12-08: A private chat is read by its owner, in a project too
+
+Every new chat in a project starts `private`, and the application showed it to
+its creator and grantees only, while the database let any colleague of the
+office read it (KAN-87). Migration 0322 widens the 2026-11-24 amendment from
+„a chat without a project“ to „a chat without a project or a private one in a
+project“ (`project_id IS NULL OR visibility = 'private'`), in the policy on
+`conversations` and in `personal_conversation_hidden`, so every table that asks
+it follows.
+
+* A chat in a project with `visibility = 'project'`, a job's chat among them,
+  stays on the organization's policy: the project team reads it.
+* Sharing a private chat with the project, and taking it back, is a change of
+  `visibility`: only its owner may make it, and 0261 counts it in the audience
+  version. A colleague who may read a project chat cannot take it private, as
+  the new row would be hidden from them.
+* A project administrator reads a private chat only with a grant, as the
+  application already decided (`resolveResourceAccess`).
+* An action a person is authorized for that must reach every chat of a
+  project, not the ones that person reads, runs as its system reader in place
+  of the person (`withSystemReaderInsteadOfPerson`), after the authorization:
+  purging a folder from the bin now (`bin-purge`, which marks or replaces the
+  answers drawn on it), a member leaving a project and a project deleted
+  (`collaboration-cleanup`, which voids the requests and inbox items of its
+  chats). The agent's proposal from a chat runs as the asker.
+* A legal hold covers a private chat whoever asks: `legal_hold_blocks` reads
+  past the policies within the organization it is asked about.
+* What leaves the database past this policy is the platform's: the platform
+  role, a chat turn's trace in Langfuse (its question and answer, for 30 days)
+  and a voted answer in the platform's answer feedback.
+
+### Amendment, 2026-12-15: A file on the shelf is measured and answered where it lies
+
+The product owner's decision: a file on „Meine Ablage“ gets what a project's
+file gets, Messen and an answer from the agent in its Anmerkungen, for its
+owner alone. The rule stays the same; two places now meet it.
+
+* **A file's thread.** A document's annotation thread answers every reader of
+  the document. For a file on its owner's shelf that is the owner alone, and
+  its thread is started in Persönlich, so it draws on the shelf like a solo
+  personal chat (`!unplaced` decides it, in the decision and at admission; the
+  separate exclusion of every thread with a subject is gone). The thread of a
+  file elsewhere without a project stays unplaced and does not draw on it. A
+  file on the shelf moves only between its own folders; filing it into a
+  project (rule 4's explicit act) must answer for its thread when it comes.
+* **A call about the file.** The tape, its snap targets and rooms name one file
+  and name no chat. Its envelope carries the owner's shelf only when that file
+  lies on it (`ContextRequest.document`), and the file route serves the owner's
+  own shelf to an envelope without a chat, as its answer goes to the caller
+  alone and there is no chat to record a read on or to widen later. Every
+  other call without a chat, the agent's own operations among them, still
+  carries no personal shelf.
+
 ### Confirmation
 
 Specs hold each rule: the personal shelf refuses every reader but its owner
 (also at the database, by a row-level spec); a chat without a project refuses
 everyone but its creator, its grantees and its system readers
-(`personal-chat-rls.integration.spec.ts`); a turn's collections follow the
+(`personal-chat-rls.integration.spec.ts`), and so does a private chat in a
+project (`private-project-chat-rls.integration.spec.ts`); a turn's collections follow the
 conversation row whatever `projectId` the request carries; a project chat's
 scope never contains a personal collection; widening a chat that carries a
 personal record is refused until its owner confirms.

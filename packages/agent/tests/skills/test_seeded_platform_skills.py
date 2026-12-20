@@ -20,9 +20,6 @@ from agent.skills.models import _validate_metadata
 from agent.skills.models import preferred_cards
 from agent.skills.models import skill_hidden
 from agent.skills.models import split_metadata_list
-from agent.skills.resolver import KNOWN_AGENTS
-from agent.skills.resolver import RETIRED_AGENTS
-from agent.skills.resolver import canonical_agent
 
 SEED_IDS = [tag for tag, _ in SEEDS]
 EFFECTIVE_IDS = [tag for tag, _ in EFFECTIVE_SEEDS]
@@ -61,13 +58,6 @@ def test_seeded_answer_cards_survive_the_read_path(tag: str, row: dict[str, str]
     declared = split_metadata_list(metadata.get("grid-cards", ""))
     assert preferred_cards(metadata) == tuple(declared)
     assert set(declared) <= model_facing_card_types()
-
-
-@pytest.mark.parametrize(("tag", "row"), SEEDS, ids=SEED_IDS)
-def test_seeded_agents_are_agents_the_resolver_knows(tag: str, row: dict[str, str]):
-    metadata = json.loads(row["metadata"])
-    named = {canonical_agent(name) for name in split_metadata_list(metadata.get("grid-agents", ""))}
-    assert named <= KNOWN_AGENTS
 
 
 @pytest.mark.parametrize(("tag", "row"), SEEDS, ids=SEED_IDS)
@@ -113,14 +103,6 @@ def _prompt_section(name: str) -> str:
     match = re.search(rf"<{name}>.*?</{name}>", prompt, re.DOTALL)
     assert match is not None, f"The agent's prompt no longer has a <{name}> section"
     return match.group(0)
-
-
-def _agents_with_a_delivery_surface() -> set[str]:
-    return {
-        agent
-        for path in (REPO_ROOT / "packages" / "agent" / "src").rglob("*.py")
-        for agent in re.findall(r'SkillResolver\(agent="([a-z_]+)"\)', path.read_text(encoding="utf-8"))
-    }
 
 
 def _unwrapped(text: str) -> str:
@@ -208,15 +190,6 @@ def test_the_voice_carries_the_certainty_split_the_confidence_field_cannot():
     assert "[CONFIDENCE:…]" in body
     assert "ein Wert für den ganzen Zug" in body
     assert "nur in der Prosa" in body
-
-
-@pytest.mark.parametrize(("tag", "row"), SEEDS, ids=SEED_IDS)
-def test_seeded_agents_all_have_a_surface_that_delivers_the_skill(tag: str, row: dict[str, str]):
-    delivering = _agents_with_a_delivery_surface()
-    assert delivering == KNOWN_AGENTS - RETIRED_AGENTS, "an agent the resolver knows has nowhere to deliver a skill"
-    metadata = json.loads(row["metadata"])
-    named = {canonical_agent(name) for name in split_metadata_list(metadata.get("grid-agents", ""))}
-    assert named <= KNOWN_AGENTS
 
 
 def test_the_reachable_shapes_migration_added_the_two_redirect_targets():

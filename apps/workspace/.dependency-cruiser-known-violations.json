@@ -1251,43 +1251,9 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/chat/components/reasoning/SourceCard.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/chat/components/source-preview/citation-document-dialog.tsx",
     "to": "ui/features/knowledge/components/pdf-viewer-dialog.tsx",
     "unresolvedTo": "@/features/knowledge/components/pdf-viewer-dialog",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/citation-document-dialog.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1371,23 +1337,6 @@
   {
     "type": "dependency",
     "from": "ui/features/chat/components/source-preview/info-preview-chip.tsx",
-    "to": "ui/features/layout/components/SourceSignalChip.tsx",
-    "unresolvedTo": "@/features/layout/components/SourceSignalChip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/chat/components/source-preview/locus-rail.tsx",
     "to": "ui/features/layout/components/SourceSignalChip.tsx",
     "unresolvedTo": "@/features/layout/components/SourceSignalChip",
     "dependencyTypes": [
@@ -2450,23 +2399,6 @@
     "from": "ui/features/knowledge/components/knowledge-base-panel.tsx",
     "to": "ui/features/documents/lib/fetch-listing-pages.ts",
     "unresolvedTo": "@/features/documents/lib/fetch-listing-pages",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/knowledge/lib/resolve-corpus-file.ts",
-    "to": "ui/features/chat/lib/document-names.ts",
-    "unresolvedTo": "@/features/chat/lib/document-names",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

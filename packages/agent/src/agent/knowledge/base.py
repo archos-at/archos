@@ -50,9 +50,12 @@ DocumentPosition = tuple[int, int, int, int, int, int, str]
 def document_position(metadata: Mapping[str, Any] | None, chunk_id: Any) -> DocumentPosition:
     ordinal = (metadata or {}).get("chunk_ordinal")
     numbered = isinstance(ordinal, int) and not isinstance(ordinal, bool)
+    section, line, part = section_position(metadata)
     return (
         reading_order((metadata or {}).get("page_label")),
-        *section_position(metadata),
+        section,
+        line,
+        0 if numbered else part,
         0 if numbered else 1,
         ordinal if numbered else 0,
         str(chunk_id or ""),

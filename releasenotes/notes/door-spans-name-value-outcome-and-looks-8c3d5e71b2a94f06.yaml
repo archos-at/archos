@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-16
+operators:
+  - >
+    Every call on the agent door now names in Langfuse the operation and
+    variant it ran (such as document-get#list) and how it ended: answered, or
+    refused with its problem code. A page look records the image budget it ran
+    under, looks and whole pages used and left this turn or in these five
+    minutes, for every client.

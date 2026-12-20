@@ -165,9 +165,14 @@ admission in its read gate before #1901's door lets the turn's session through.
 A widening of such a chat is refused with `personal-shelf-content` until its
 creator confirms (`confirmPersonalShelf`).
 
-A conversation with a subject (a document's annotation thread, whose answers
-reach every reader of the document as replies) never draws on the shelf, even
-when it is private and has no project. Once a chat has read the shelf it is
+A document's annotation thread answers every reader of the document, as
+replies. It draws on the shelf only when its file lies on that shelf: then its
+owner is the file's only reader, and the thread was started in Persönlich. The
+thread of any other file without a project is unplaced and never draws on it
+(`unplaced`, in the decision and again at admission). A call that names no
+chat, the tape's, carries the owner's shelf only when it names a file on it
+(`ContextRequest.document`); its answer goes to the caller alone and records
+nothing, so the file route serves it without an admission. Once a chat has read the shelf it is
 confined like one that drew on a restricted folder: deep research and tasks
 stay off, because a run would carry the personal content out of the chat. A
 personal file enters a project only by an explicit act (ADR-0193, rule 4),
@@ -234,7 +239,7 @@ These rules apply to reads that shape an answer:
   `INTERNAL_API_TOKEN` is unset.
 - `project_context.from_context`, `from_headers` and
   `scoping._raw_collection_scope_from_header` stop falling back to plain
-  `x-grid-*` headers.
+  context headers.
 
 Before any of this lands, local development gets a dev token and tests get a
 signing helper. About 25 test files inject plain headers today.
@@ -263,8 +268,8 @@ cost. Since slice 3b a job's scope comes only from its signed envelope
 verified decision when the call carries one, the envelope's signed scope
 otherwise. A socket turn's envelope carries no scope, so a route that checks only
 the envelope would refuse every chat turn. That helper is `withTurnShelves`
-(`bff/conversation-context/index.ts`), used by the document-file, estate-tree
-and document-annotations routes since slice 3b.
+(`bff/conversation-context/index.ts`), used by the document-file and
+document-annotations routes since slice 3b.
 
 ## What it makes possible
 
@@ -336,7 +341,18 @@ What slice 1 fixes, so no builder has to guess:
   - **Fields:** `organizationId`, `userId` (the asker; a decision is refused for
     anyone else), `conversationId`, `answerMessageId`, `kind`, `audienceVersion`
     (number or null), `issuedAt`, `may` (without `projectMemory`, which stays in
-    the BFF).
+    the BFF), and optionally `focus`: the document, version and region the
+    person has open, or null when the asker may not read it (ADR-0221). Python
+    names the focus once, when it asks for the decision (`decision_focus` of the
+    turn's inputs, `_bind_turn_decision` in `core/conversation_register.py`);
+    when it names none, the BFF signs the conversation's subject document, if
+    the asker may read it. The door reads it as `actingTurn().focus`, and the
+    canvas tools fall back to it (`focused_document_id`). A decision without
+    `focus` is read as before.
+  - **A door call carries it on.** A backend operation the BFF runs on
+    `/v1/internal/tools/{name}` for an agent turn forwards the turn's decision
+    beside its envelope; the route verifies it against that envelope's asker,
+    organization and conversation and binds it for the call, or answers 403.
   - **Maximum age:** 30 minutes for a chat turn. A run's decision is renewed with
     its envelope.
   - **Where it goes:** Python sends it on every agent-api and internal call the
@@ -380,7 +396,7 @@ What slice 1 fixes, so no builder has to guess:
    plain-header fallbacks and `begin_restricted_use`. The gate is a fact, not a
    clock: no run that started before step 2 was deployed is still active, and no
    queued `/v1/jobs/async` job holds an old envelope. This goes in step with the
-   header rename that `legacy_headers.py` already schedules. The gate is
+   header rename, whose old names are already gone. The gate is
    checked by `scripts/conversation_context_gate.py`, following
    [the runbook](../deployment/conversation-context-gate-runbook.md).
 

@@ -51,6 +51,23 @@ describe('sanitizeConfidenceCheck', () => {
     expect(findingKind({ ...base, problem: 'contradicted', source: 'none' })).toBe('contradicted')
   })
 
+  test('keeps a long finding reason whole up to its bound', () => {
+    const reason = 'Fußnote 5 erlaubt R 60. '.repeat(35)
+    const check = sanitizeConfidenceCheck({
+      status: 'judged',
+      level: 'low',
+      findings: [{ statement: 'R 90 im 3. OG', problem: 'contradicted', reason, source: '[1]' }],
+    })
+    expect(check?.findings[0]?.reason).toBe(reason.trim())
+    expect(
+      sanitizeConfidenceCheck({
+        status: 'judged',
+        level: 'low',
+        findings: [{ statement: 's', problem: 'contradicted', reason: 'r'.repeat(1_200), source: 'none' }],
+      })?.findings[0]?.reason
+    ).toHaveLength(1_000)
+  })
+
   test('drops a finding of an unknown kind and reads a judged check without a level as unavailable', () => {
     expect(
       sanitizeConfidenceCheck({

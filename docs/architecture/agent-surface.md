@@ -11,6 +11,8 @@ WorkOS. The rule for contributors, in short, is
 
 Code: `apps/workspace/bff/agent-api/`. The route is `/api/mcp`.
 
+The product's own agent uses the same door: it reaches the workspace only through these operations. An internal route under `app/api/internal/` is runtime plumbing (`runtime`, `ingest`, `ops`, `ingress`), registered with its kind in `app/api/internal/internal-routes.json`; there is no capability kind. A runtime route that reads a person's documents for the turn (the engines' byte locators, the canvas presence, the subject loaded at turn start) is an entry with the reason it is not a door operation, and `internal-routes.spec.ts` checks it verifies the signed request context. `packages/agent/tests/architecture/test_one_door.py` fails on an internal path the agent calls that the registry does not list. The runtime's own reads go through the door too (`read_operation` in `agent/tools/workspace/register.py`): the proposals (`proposal-create`), the marks a canvas tool reads (`annotation-list`, `document-get`), the folder descriptions `ls` shows (`project-folder-list`, `office-shelf-folder-list`) and the code runner's version status (`document-version-list`). The door keeps the whole structured answer for the in-product agent past the text cap, since its own helpers read it. The turn's focus (document, version, region) rides the signed turn decision once, defaulting to the conversation's subject document; the door reads it as `actingTurn().focus`.
+
 ## How it works
 
 ```mermaid
@@ -42,8 +44,11 @@ flowchart LR
    membership, role and permissions are resolved on every call with
    `resolvePinnedRequesterSession` (ADR-0108). Then the request is charged one
    unit of `mcp-request` (`lib/limits/rules.js`: 600 per ten minutes, 30 per five
-   seconds, per member, shared by every client of that person); a spent budget
-   answers 429 with `Retry-After` before any tool runs. One POST carries one
+   seconds, per member, shared by every outside client of that person), or, for
+   the agent in-product, of its own `agent-mcp-request` (1,500 per ten minutes,
+   60 per five seconds, per member), so an outside client cannot spend a turn's
+   budget (ADR-0221); a spent budget answers 429 with `Retry-After` before any
+   tool runs. One POST carries one
    JSON-RPC message: a batch (a body that is an array, dropped from MCP in its
    2025-06-18 revision) is refused with 400 before the caller is resolved, so
    one charge cannot cover a hundred calls. When WorkOS cannot answer who is
@@ -53,8 +58,9 @@ flowchart LR
    this door is an unknown name (`isOnDoor`), and one it does not offer this
    caller is hidden from it (`canSee`). The organization needs the `agent-mcp` flag
    for an external agent. The agent in-product has no
-   such flag, but its writes never run directly, and its reads are held to the
-   conversation's audience (see below).
+   such flag, but its writes are proposals unless the exposure config says
+   `agentWrites: 'direct'`, and its reads are held to the conversation's
+   audience (see below).
 4. **Dispatch.** `dispatch.ts` builds a `Request` from the operation's method and
    path and calls the route's exported handler in-process, inside
    `runAsActingSession`. The handler's factory then resolves the session (now the
@@ -79,7 +85,13 @@ leak its person into the next one.
 The binding also says how the call reached the route. `actingReaderIsAgent()`
 is true for a call whose answer a model reads, and `actingProposalId()` names
 the agent's proposal whose acceptance the call applies (set by the proposal
-applier through `callOperation`'s `origin`). A route that records how a person
+applier through `callOperation`'s `origin`). With it the applier sets
+`ownShelfApplier` when the person accepts a card filed for their own shelf;
+`actingAppliesOwnShelfProposal` admits the call to that person's shelf only for
+the same user, a person's call and no door. `actingTurn()` names the turn an
+agent call belongs to: its conversation, the answer it writes and the turn's
+focus (the document, version and region the person has open, signed in the turn
+decision, ADR-0221). A route that records how a person
 decided reads them: an E-Mail-Eingang decision's `via` is `agent_proposal`,
 `agent` or `app` from these, never from the body an agent writes
 (`decisionActor`, `lib/inbound-mail/service.ts`), and a card may then carry no
@@ -103,7 +115,7 @@ is how old the answers about the person may be:
 | Client | A read | A write |
 |---|---|---|
 | External agent | Runs | The client asks its user, driven by the tool annotations. On a 2026-07-28 request from a client that declares form elicitation, the door asks the person itself before a destructive write, and before deciding a proposal (`proposal-apply`, `proposal-dismiss`: `personDecides`), whatever the proposal changes (below). An operation marked `requiresPersonConfirmation` runs only on that yes, and is refused with a link for every client that cannot give it (below) |
-| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). |
+| The agent in-product, in a conversation that is the person's alone | Runs if what it names lies in a project the person may chat in, after what it may carry is recorded on the conversation (below) | Becomes an `operation` proposal. The person accepts it (it runs as them) or dismisses it (ADR-0105). A write marked `agentWrites: 'direct'` runs, past the write gate (below) |
 | The agent in-product, in a shared conversation | Runs only a document's content or a project's facts (`AUDIENCE_READS`), of the conversation's own project or one every reader may open, never of a restricted folder, recorded first; every other read is refused with a sentence the model relays | As above, refused when it names a project outside the audience's reach |
 
 #### The person confirms in their own chat
@@ -126,8 +138,10 @@ proposal as you: an action, "Delete the document Grundriss EG.pdf"
 Lindengasse"."), never the proposal's id alone. A press on the MCP Apps card is
 not asked about: it is the person's (`mcp-apps.ts`). The client shows it in the person's own chat and calls again with
 the answer in `inputResponses`. A yes runs the call through `runOperation`, the
-path every call takes; a no, a cancel or an unchecked box returns "nothing was
-changed" (`structuredContent.decision: 'declined'`). Either answer is an audit
+path every call takes; a no, a cancel or an unchecked box is a refusal (`isError`,
+`Not allowed: the person did not confirm …, so nothing was changed`, with
+`structuredContent.decision: 'declined'` and the problem code `PERSON_DECLINED`),
+so no client reads it as done. Either answer is an audit
 event `agent.operation.decided`, actor the person, `decisionSource:
 elicitation`, and a tool-call trace with `decision_source: elicitation`.
 
@@ -142,6 +156,11 @@ proposal the person accepted. Any other agent call is refused 403
 run it on a model's word. The platform's approve, publish, rollback, entitlement
 and home-country operations use it, and record the decision source with the
 decision.
+
+What the server can check without the person is checked before they are asked:
+an operation's `checkBeforeAsking` refuses the call as an error and no question
+goes out. `project-delete` compares `confirmName` with the project's name there,
+with the same `projectToDelete` the route uses.
 
 The call travels between the two rounds in `requestState`, signed with the
 SDK's `createRequestStateCodec` under a key derived from
@@ -174,11 +193,10 @@ catalog entry, and for an outside agent it runs only on the person's yes:
 
 The refusal is a tool error the agent relays: "*operation* runs only on the
 person's own yes, and this client cannot ask them for it … Give the person this
-link", with `structuredContent` `{ decision: 'person_required', operation,
-changed: false, url }`. `url` is the deployment's pinned origin plus
+link". The link is the deployment's pinned origin plus
 `requiresPersonConfirmation.decideAt(input)`, the app page where the person
 decides it themselves (the mail's page for one mail); without a pinned origin
-it is null, as every door link is ([Links into the app](#links-into-the-app)).
+there is none, as for every door link ([Links into the app](#links-into-the-app)).
 The call is recorded as `decision: person_required`, status 403, in PostHog and
 on the Langfuse trace, apart from the `refused` of a call the caller may not
 make. A malformed call is not refused here: today's validator answers it, so
@@ -202,7 +220,7 @@ the door prompts' `project` argument already completes by name
 A read runs as the requester, and its answer lands in a transcript everyone the
 conversation is shared with reads. There is one rule for what the agent may hand
 out there, [ADR-0094](../adr/0094-the-agent-searches-other-projects-as-the-conversations-audience.md)'s,
-and the door follows it with the code `project_lookup` uses
+and the door follows it with the code the `cross-project-*` lookups use
 (`read-gate.ts` asks, `conversation-audience.ts` decides and records, once per
 read, with the audience read once per MCP request):
 
@@ -227,7 +245,7 @@ read, with the audience read once per MCP request):
   turn's answer, in one transaction. A conversation shared in the meantime
   records nothing, and the read is refused (`READ_REFUSALS.audienceChanged`).
   The record is judged when read, so a project closed now restricts nobody.
-  The answer's id comes from the agent in `x-grid-answer-message-id`
+  The answer's id comes from the agent in `x-answer-message-id`
   (`turn_answer_message_id`), as the other internal tools send `answerMessageId`.
 - **What a read may carry.** A route answers as the requester and does not say
   which folder its content came from, so a read of a whole project records
@@ -247,6 +265,31 @@ read, with the audience read once per MCP request):
   conversation, or lies outside every project. No backend read runs there, and
   no redirect or presigned link is handed on (`LINK_BEARING_OPERATIONS` are
   never listed).
+- **A backend read in a turn** (`knowledge-search`, `passage-read`,
+  `document-look` and the measures) is judged by the `projectId` it names, as
+  any read's target, and always rides the turn's own signed envelope: named
+  none, it reads the turn's project; named another, it is refused with
+  `other_project`. A turn never signs a new envelope.
+- **The person's own shelf** („Meine Ablage“, ADR-0193). A read that names
+  `scope: personal`, a document on that shelf, or a route under
+  `/api/personal-shelf/` (`servesOwnShelf`, `operation.ts`: its folders and its
+  bin, `folder-list` and `folder-change` with `shelf: personal`) runs only once
+  the shelf is admitted for the turn (`admitPersonalShelfRead`): in a
+  conversation without a project that is the person's alone, under the turn's
+  signed decision, recorded on the chat. Anywhere else it is refused with
+  `READ_REFUSALS.personalShelf`; a turn without a conversation is refused it
+  outright. A person's own token reaches their shelf through the `mcp` door and
+  no other door reaches anyone's (`mayReachPersonalShelf`); every route names
+  the caller's own shelf, never another person's (`requireShelfRead`,
+  `requireShelfWrite`). A write there is a card like any other: the turn files
+  it only once the shelf is admitted the same way, and the card records the
+  proposer's own shelf (`ownShelfOfProposal`, `proposed_changes.own_shelf_of`,
+  which a CHECK holds to the proposer, no project and a chat); anywhere else it
+  is refused with `READ_REFUSALS.personalShelf` and no card is filed. Accepted
+  by that person, the applier's call carries `ownShelfApplier`
+  (`applierOrigin`) and files on their own shelf. Accepted by anyone else, or
+  without the record, the call reaches no one's shelf, and a turn never writes
+  there itself.
 - **Unchanged.** A read whose answer can carry any project's content without
   naming one declares `spansProjects` in the catalog (`always`: similar
   passages, the project list, the inbox, the holds, quarantine and deletion
@@ -254,12 +297,20 @@ read, with the audience read once per MCP request):
   without a `projectId`) and is refused in a project's conversation: it is the
   requester's view of every project, not one the reach can be checked against.
   `read-gate.spec.ts` lists every other agent read that names no place, each
-  with the reason it carries no project's content. A read naming something the
+  with the reason it carries no project's content. The three `cross-project-*`
+  lookups span projects too, but judge their own reach and record their own
+  hand-out in the route (`selfJudged` in `operation.ts`), so the gate lets them
+  through in every conversation; `read-gate.spec.ts` pins that exactly these
+  three carry the mark. A read naming something the
   lookup does not find (a held upload a reviewer could open, a mistyped id, a
   `resourceType` it cannot place) is refused, except the conversation's own id
   before its row exists. A read of another conversation that drew on other
   projects is refused: its record is not copied.
-- **No conversation** (an external agent, a run with no chat): nothing to judge.
+- **No conversation.** A person's token (an outside agent, a script) reads with the
+  person's reach: nothing to judge. A turn without a conversation (a run, a headless
+  turn) reads only the project it was started in: no other project, no conversation
+  and no one's own shelf (`judgeTurnWithoutConversation`), and one with no project
+  reads nothing that names a place.
 
 Every refusal is an English sentence in `READ_REFUSALS`, which the model words
 for the reader (see [English only](#english-only)). Not covered: in a
@@ -270,28 +321,61 @@ A write is a proposal wherever it is made. In a shared conversation it is
 refused when it names a project outside the audience's reach
 (`proposalReachRefusal`): its card, and what the change returns, sit where every
 reader reads them. In a solo conversation the confused-deputy check (the
-requester may read every target) is the whole check.
+requester may read every target) is the whole check. A write the agent makes
+directly (`agentWrites: 'direct'`) passes the same two checks in `write-gate.ts`
+instead of the read gate, and a canvas write everyone who opens the document
+sees (`SHARED_WRITES`) is refused once the conversation recorded a restricted
+folder, another project or the owner's shelf. A direct write is the person's
+own call, so it needs the person's permission: since its memory notes moved
+onto the door (ADR-0221 step 4), an agent can no longer write a project note
+for a member who lacks `project:memory:write`, which the internal memory route
+it used before never asked. The agent writes every note through
+`memory-note-create` (`/api/memory/notes`), whose `scope` hands it to the
+project, organization or personal path with that path's own check
+(`bff/memory-notes/service.ts`). A memory route takes the fields only the agent may
+send (the restriction, the judge's verdict, the salience, the provenance) only
+when `actingReaderIsAgent()`, and the conversation from `actingTurn()`
+(`bff/projects/agent-memory.ts`).
 
 `read-gate.spec.ts` walks the real catalog and every backend operation with the
 real judge, and fails if any read outside `AUDIENCE_READS` reaches
 `callOperation`, or any read reaches `callBackendOperation`, in a shared
 conversation. `read-gate.integration.spec.ts` proves the reach, the record, the
-refusals, a share racing a read and the same record as `project_lookup` for one
+refusals, a share racing a read and the same record as `cross-project-search` for one
 document against Postgres.
 
 `annotationsOf` in `operation.ts` states every hint: `readOnlyHint`,
 `destructiveHint`, `idempotentHint`, `openWorldHint`. A hint left out would
 default to "destructive" in the MCP specification.
 
-## Modes
+## Search mode
 
-The server has two modes, as PostHog's does. MCP has no standard tool search, and
-a client that lists 300 tools pays for them in every conversation.
+The server presents the catalog one way: search mode. MCP has no standard tool
+search, and a client that lists 200 tools pays for them in every conversation.
+A client sees `search-operations`, `describe-operation`, `call-operation` and
+`report-missing-operation`; an outside agent also `proposal-get`, the tool the
+agent's proposal card is drawn from, and the card's two app-only buttons a host
+keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)).
+The agent searches, reads one schema, calls. A search that clearly matches one
+operation (its exact name, the only hit, or twice the next hit's score) carries
+that operation's description and input schema as `match`, so describing it costs
+no round (`clearMatch`, `discovery-search.ts`). The agent in-product binds only
+`search-operations` and `call-operation` as `search_operations` and
+`call_operation`, and reaches the other two by name through `call_operation`.
 
-| Mode | The client sees | Use it when |
-|---|---|---|
-| `search` (default) | `search-operations`, `describe-operation`, `call-operation`, `report-missing-operation`; to an outside agent also `proposal-get`, the tool the agent's proposal card is drawn from, and the card's two app-only buttons a host keeps from its model ([MCP Apps](#mcp-apps-cards-in-the-persons-own-assistant)) | Almost always. The agent searches, reads one schema, calls |
-| `tools` | One MCP tool per operation, each with its annotations | A client or model that copes with a long list |
+Tools mode (`?mode=tools`, one MCP tool per operation, about 400k characters a
+client loaded in every conversation) was retired in December 2026: the catalog's
+own search, schemas and code mode do its job ([ADR-0224](../adr/0224-retire-the-doors-tools-mode.md)).
+The door ignores `?mode=` and serves search mode whatever it says.
+
+So that an agent knows what to search for, the office door's server
+instructions end with a list generated from the catalog: one line per domain,
+naming the nouns of the operations every caller of the door sees (on the door
+for outside agents and the agent in-product alike, behind no feature flag, no
+sensitivity and no [code-mode tier](#the-code-mode-tier)), most-used noun first (`capabilityLines`, `door/capability-list.ts`,
+nouns from `AGENT_NOUNS` in `agent-nouns.ts`). A noun only some callers see is
+left out, so the list names nothing withheld from the reader.
+`mcp-server.spec.ts` holds the whole instructions under 2,000 characters.
 
 `report-missing-operation` is how an agent says "I wanted to do X and found
 nothing", or that an operation it did find confused it. An optional `category`
@@ -301,15 +385,9 @@ nothing", or that an operation it did find confused it. An optional `category`
 category and never the words; the tool's own description says so. The name stays,
 because the agent and clients call it by that name.
 
-Three habits borrowed from PostHog's MCP keep an agent from needing a second
-round. A validation refusal quotes the description of the field it names
-(`query.limit: Expected number, received string (Number of results to return per
-page)`), looked up once in `dispatch.ts` through `field-description.ts`. A
-path or query key the operation does not take is refused with the keys it does
-take (`project-list: query.limit is not an input; it takes view, nameContains`):
-zod strips an unknown key and the route never reads it, so before this an agent
-sending `limit` to an unpaged list was answered as though the limit held. A
-schema larger than 4,000 characters (`layered-schema.ts`; the catalog's median is
+A refusal carries what the next call needs ([One flat
+input](#one-flat-input-and-a-refusal-that-prints-the-call)), so a wrong guess costs
+one round. A schema larger than 4,000 characters (`layered-schema.ts`; the catalog's median is
 333, p95 1,040, and only `bim-model-query` and `project-profile-replace` pass
 4,000) comes back from `describe-operation` as an outline: small fields whole,
 each large one reduced to its type, description and field names with the
@@ -318,35 +396,72 @@ each large one reduced to its type, description and field names with the
 again if it is still large. The result carries `layered: true` and `field`.
 
 The meta-tools are written once, `metaToolsFor` in `discovery-meta-tools.ts`, per caller:
-the domain list is the office door's (never `platform`), and the agent's
-`call-operation` says a write comes back as a proposal. The agent's client reads its variant from
+the domain list is the office door's (never `platform`). The agent's
+`search-operations` offers what its other tools do not cover and drops "Start
+here", since knowledge, the law, measuring and BIM models are its own tools; its
+`call-operation` says which writes come back as a proposal and lists the ones
+that apply at once (`agentWrites: 'direct'`). The agent's client reads its variant from
 `packages/agent/src/agent/tools/workspace/meta_tools.json`, which `meta-tools.spec.ts`
-writes (`task generate`) and holds current; Python keeps no copy and renames
-only the tool names to its own (`workspace__call`).
+writes (`task generate`) and holds current; Python keeps no copy, hands the
+model each tool's `inputSchema` with its field descriptions, and renames only
+the tool names to its own (`call_operation`).
 
 `search-operations` matches plain words, never a pattern (a regular expression
 built from an agent's text would let one catastrophic pattern hold the event loop
 for every tenant). Words of one letter are dropped, a query is at most 200
 characters, and text with no usable word matches nothing.
 
+Every value search offers (`searchableValues`, keyed `operation#value`, an
+unmerged operation by its name) is asked for in English and in German, the
+German as an architect types it, in `bff/agent-api/search-asks.json`. A hit
+names the operation, never the value, so each ask wants its operation in the
+first three, for the outside agent and the agent in-product wherever each
+reaches the value (`search-ranking.spec.ts`). A value only the person runs (a
+`sensitivity` route the agent is not offered) is asked for under `persons`, and
+its search must list none of it and say that such a change matched
+(`SENSITIVE_MATCH_NOTE`). A new value fails that spec until it has both asks; a
+German ask that finds nothing needs its word in
+`operation-search-vocabulary.json` or in the value's summary.
+
+Three more rules shape the ranking. A `phrases` entry in the vocabulary stands for
+the words it lists and its own words count for nothing („was ist neu" is the
+latest activity, `project-get`, not „neu" = create). Equal scores are broken by
+how many of the query's words the operation's own name holds (`nameCoverage`), so
+„Grundriss messen" puts `drawing-measure` before `document-read`. A request to
+change what a drawing draws (a move, delete or draw verb, a wall, door, window or
+line, and a drawing or floor plan: `asksToEditADrawing`) lists no operation that
+moves or edits files: `search-operations` says that no operation edits a drawing
+and points at `document-look`, `drawing-measure` and `annotation-create`
+(`NO_DRAWING_EDIT_NOTE`). A plain search whose better match is a code-mode-only
+value says so in `next` and names `code: true` (`hiddenCodeMatchNote`);
+`describe-operation` says the same on every code-mode-only value (`CODE_MODE_LINE`).
+A backend validation error (FastAPI's list of issues) reaches the caller as one
+plain refusal naming each field and what to send (`validationRefusalText`,
+`door-problem.ts`), never the raw list.
+
+No operation makes a PowerPoint, Word, Excel or PDF file: the agent writes it in code mode,
+in the office's look. So `design-system-get` names those formats in its summary, and a
+search that asks to make such a file (`asksToMakeAFile`, `discovery-search.ts`: a format
+word such as PowerPoint, presentation or slides, or Word, Excel, PDF, report with a verb
+of making) puts the way into `next` (`makingAFileHint`): read `design-system-get`
+`view: resolved`, which answers the system's `design` slots and `readme` rules beside
+its id (fonts and compiled files stay with `view: one`), then write the file in a
+`script-run` script, which answers it; the agent
+in-product makes it with its `execute` tool instead, and an outside agent without
+`script-run` with its own tools.
+
 What a client pays up front, measured with `tools/list` in October 2026 (about
-four characters a token):
+four characters a token): 4 tools, 3.5k characters for the agent; the same for an
+external agent, plus `proposal-get` and the card's two app-only tools since
+ADR-0142 (5 shown to a model in an MCP Apps host).
 
-| Mode | The agent | External agent |
-|---|---|---|
-| `search` | 4 tools, 3.5k characters | 4 tools, 3.5k characters, plus `proposal-get` and the card's two app-only tools since ADR-0142 (5 shown to a model in an MCP Apps host) |
-| `tools` | 203 tools, 179k characters (238 and 202k before the amendment) | 216 tools, 214k characters (304 and 281k before the amendment) |
-
-`tools` mode lists only what says something: `ifMatch` only where the route reads
-it, no `additionalProperties: true` (JSON Schema's default), each annotation hint
-only where it differs from the specification's default or applies (a read states
-`readOnlyHint` and `openWorldHint`, a write `destructiveHint`, `openWorldHint` and
-an `idempotentHint` that is true), and the title once. `describe-operation` and
-the OpenAPI document state all four hints. `mcp-server.spec.ts` holds the average
-under 1,000 characters a tool. Claude clients defer MCP tools by default; the
-entry points carry `_meta["anthropic/alwaysLoad"]` so they stay loaded: the four
-meta-tools, and `project-list`, `knowledge-search` and `files-list` in `tools`
-mode.
+A listed tool states only what says something: each annotation hint only where it
+differs from the specification's default or applies (a read states `readOnlyHint`
+and `openWorldHint`, a write `destructiveHint`, `openWorldHint` and an
+`idempotentHint` that is true), and the title once (`listedAnnotations`).
+`describe-operation` and the OpenAPI document state all four hints. Claude
+clients defer MCP tools by default; the four meta-tools carry
+`_meta["anthropic/alwaysLoad"]` so they stay loaded.
 
 Every call answers one JSON body to a client that accepts JSON
 (`createAgentDoorHandler`, `mcp-server.ts`), with one exception on the
@@ -364,9 +479,100 @@ The edge lets a stream through: the app route's Envoy policies give 3600 s
 SSE headers (`Cache-Control: no-transform`, `X-Accel-Buffering: no`) keep
 Next.js from compressing it, as for `/api/stream`.
 
-The mode was called `discovery` until October 2026, and the server still
-accepts that name (in `?mode=`). MCP's own
+Search mode was called `discovery` until October 2026. MCP's own
 "discovery" is `server/discover`, so the old name said something it was not.
+
+### One flat input, and a refusal that prints the call
+
+Every field of an operation stands at the top of `input`, beside the value that
+picks a variant and `shelf`, `ifMatch` and `idempotencyKey`:
+`{ "act": "rename", "id": "…", "displayName": "Site notes" }`. Path, query
+and body are the route's affair. `flat-input.ts` places each field where the
+route reads it (`placeFields`), and `flat-schema.ts` shows the same form in
+`describe-operation` and in a search match. The older
+`{ params, query, body }` names the same call and still works, also mixed with
+flat fields; a body that is a list stays in `body`. An operation whose route has
+one field name in two places gives the second a name of its own in `flatNames`
+(`conversation-message-add`: `messageId` for `body.id`); `flat-fields.spec.ts`
+fails on a pair without one.
+
+The input is checked before anything runs (`faultsOf`, `input-faults.ts`), for a
+backend read as for a route (`backend-input.ts`). A field the operation does not
+take, a field in the wrong place and a field given twice with two values are
+refused, never dropped: a route's zod strips an unknown key, so the caller would
+be answered as though it held. A field the route takes and the door does not show
+is listed in the operation's `unshownFields`.
+
+A refusal says in one line what is wrong and then prints the corrected call:
+
+```
+Not run: document-update act rename has no field "name"; it goes in "displayName".
+Send: call-operation {"name":"document-update","input":{"act":"rename","id":"…","displayName":"Site notes"}}
+```
+
+- The printed call runs as it stands. `call-repair.ts` repairs a name, a place, a
+  value (`"5"` for 5, a near choice), a retired operation name, and prints the
+  result only when the same check accepts it. What it cannot decide it names and
+  prints no call: a missing id comes with the call that gives it
+  (`id-sources.ts`), an unknown field with no near name with the fields there are.
+- No refusal carries a schema; `describe-operation` does. A call longer than
+  6,000 characters, and any call of an operation whose route is `sensitivity:
+  'secret'`, is described and never printed, and a secret's value is never
+  repeated.
+- The first words say what happened (`first-words.ts`): `Not run:` (the input),
+  `Not found:`, `Not saved:` (a newer version), `Not allowed:`, `Failed on our
+  side:`. The last says whether anything changed. The full text is the problem's
+  `detail` too, because some clients show only `structuredContent`.
+- A save against an older version says what changed since, by whom and when, and
+  prints the call that saves anyway. `VERSION_GUARDS` (`version-conflict.ts`) names
+  for each such write the read that says so; its spec fails for a write with a
+  version and no row.
+
+`wrong-calls.spec.ts` sends the kinds of wrong guesses measured in real chats and
+runs every printed call through the same check. In the product's own agent,
+`agent/common/merged_routes.py` (`in_slots`) places flat fields for the presenters
+that read a call before it is sent; the model's own call goes to the door as it is.
+
+## Core workflows
+
+An outside agent should run the office's everyday work as well as the agent
+in-product does. Each core workflow has a written minimal operation set: the
+fewest operations, in order, that do it reliably. The sets live in
+`CORE_WORKFLOWS` (`core-workflows.ts`), each with its goal, how an architect
+asks for it in English and in German (`core-workflow-asks.json`, data beside
+the English the agent reads), and per step the operation, its variant value
+where it is not the default, what the step contributes and the words an agent
+would type into `search-operations` to find it. A read that only gives an id,
+such as `project-list`, appears once per set.
+
+`core-workflows.spec.ts` holds each set to what an outside agent can do: every
+step is offered on the office door and visible to an outside agent holding
+every feature flag, its value exists and is offered to outside agents, its
+words find its operation in the first three of `search-operations`, no set
+names an operation and value twice or takes more than six steps, and every set
+is asked for in both languages. The guide resource (`workspace://guide`)
+ends with the sets, one line each, built from `CORE_WORKFLOWS` by `guideText`
+(`door/index.ts`): only the sets whose every step and value the reader may run,
+so an office without `review-invites` and `review-meetings` is not sent into the
+review round.
+
+| Workflow | Operations, in order |
+|---|---|
+| Drawing set review | `project-list`, `document-list` `view: sheets`, `document-revision-get` `view: changes`, `document-look`, `annotation-create` |
+| Law question with sources | `project-list`, `law-lookup`, `passage-read` |
+| File, find and read documents | `project-list`, `folder-list`, `document-upload`, `workspace-search`, `passage-read` |
+| Review round with meeting and minutes | `workspace-search`, `review-change` `act: start`, `act: meeting-start`, `act: meeting-record`, `act: meeting-change`, `act: minutes-save` |
+| Delegate a task | `project-list`, `task-change` `act: delegate`, `task-get` `view: runs`, `task-get` `view: run`, `task-change` `act: run-review` |
+| Draft and file | `project-list`, `design-system-get` `view: resolved`, `document-upload` |
+| BIM model | `project-list`, `bim-model-get` `view: list`, `bim-model-query`, `ifc-measure` |
+
+`act: delegate` takes the four kinds of work that each have an engine of their
+own (`DELEGATABLE_TASK_KINDS`, ADR-0051), the same four the person delegates
+through the chat; any other work is `act: create` with a prompt and an optional
+skill, as the task form in the UI makes it.
+
+A change that removes, renames or withholds an operation or a value in a set
+updates the set in the same commit; the spec fails until it does.
 
 ## English only
 
@@ -386,8 +592,9 @@ words are in [`../glossary.md`](../glossary.md#agent-surface-and-standard-terms)
   native tool descriptions, written for a German office, and stay as they are
   until the core-agent wave. Their input schemas keep the fixture's text with
   `ENGLISH_GLOSSES` applied.
-- `english-only.spec.ts` reads what `initialize` and `tools/list` hand a client
-  in both modes, the OpenAPI document and every string literal under
+- `english-only.spec.ts` reads what `initialize` and `tools/list` hand a client,
+  what `describe-operation` shows of every operation and variant, the OpenAPI
+  document and every string literal under
   `lib/agent-api/` and `app/api/mcp/`, and fails on a German word (an umlaut,
   a stem or a prose word of `ci/german_stems.json`). Domain data passes only
   through its `DOMAIN_DATA` list, each entry with a reason. Its Python half is
@@ -407,7 +614,7 @@ the agent for what it cannot get elsewhere. The office door offers
   writes, and access administration behind the `access` guard;
 - **the agent's domain knowledge**: the legal corpus (`knowledge-search`,
   `passage-read`, `law-lookup`), BIM/IFC analysis of the office's models
-  (`ifc-*`, `bim-*`), `files-list`, and the domain features that make an office
+  (`ifc-*`, `bim-*`), `files-browse` (list, tree, find, grep and read the office's documents by path, and a document's revisions), and the domain features that make an office
   artifact (`project-summary-generate`, `project-consistency-check`,
   `project-experience-extract`);
 - **the agent itself**: `agent-ask-create`, `agent-ask-get`, `agent-ask-cancel`.
@@ -434,7 +641,7 @@ A withheld operation reads as an unknown name everywhere: `tools/list`,
 `call-operation`, the A2A door, the agent's proposals and the applier of an old
 one. The UI keeps every one of these settings; their routes are unchanged.
 
-- **One rule.** `isExposedTo(audience, name)` in `exposure.ts` reads the
+- **One rule.** `isOfferedTo(credential, name)` in `exposure.ts` reads the
   config; `canSee` (`policy.ts`) starts with it, so every listing, search,
   describe and call goes through it, `isOnDoor(name, door)` makes a name offered
   to nobody on a door an unknown one there (the applier refuses an old proposal
@@ -476,7 +683,7 @@ turns, project names, spend per named person, and the writes that change
 offices' own state: the kill switch and the vector reconcile) is `withheld`, category
 `tenant-content`, on no door for anyone. Every caller of the platform door is an
 outside agent, so this one rule is the whole split, read server-side by
-`isExposedTo`. Staff read tenant content in the console in the browser, where the
+`isOnDoor(name, 'platform')`. Staff read tenant content in the console in the browser, where the
 route's `platform:*` permission decides, as before. The gateway holds the same
 line per server: `tools` in `mcpServers` is `"all"` or an allowlist that
 agentgateway enforces (`mcpAuthorization`), and Langfuse's route offers its
@@ -516,7 +723,7 @@ no door at all (tenant content, above). None gained a `sensitivity`;
 `platform-audit-portal-link` keeps its `secret` and stays hidden while the
 step-up scope is not enforced. The OpenAPI document describes the console's
 platform-public operations to platform staff (`documentedOperations` asks
-`isExposedTo('platform', …)`), never the tenant-content ones.
+`isRouteOnPlatform`), never the tenant-content ones.
 
 Connecting: the server's URL is `https://<app-host>/api/platform/mcp`, and the
 client must sign in **in the platform organization**. The client steps are
@@ -534,7 +741,7 @@ makes it so, and where it lives:
 | A guide the agent reads first, a resource on the platform door only, for a caller who sees its operations | `door/platform/onboarding-guide.md`, `door/platform-guide.ts` |
 | Each record type's JSON Schema, the batch limit, the kit's checks | `platform-knowledge-schema-get` |
 | `idempotencyKey` on **every** door write, both doors: the first answer again (a 2xx, 400, 404 or 422; a refusal of the moment is not kept), 422 for the key with other input, 503 (nothing run) when the cache cannot be read; per replica without `REDIS_URL` | `door-idempotency.ts`, around the route call in `dispatch.ts` |
-| Every refusal as an RFC 9457 problem in `structuredContent.problem`, the door's own refusals included | `door-problem.ts` |
+| Every refusal as text with its reason, HTTP status and code; a program reads the RFC 9457 problem in `structuredContent.problem` | `door-problem.ts` |
 | Per-record results and `dryRun`; problems with an RFC 6901 `pointer`, a `code` and a `hint`; the same proposal again is `unchanged` | `platform-knowledge-records-propose`, `bff/base-knowledge/platform/validate.ts` |
 | The kit on a whole request, and submit only when green | `platform-knowledge-validate` |
 | Citations from captures of the request, KC-6 on every quote for every proposer and record type (three words or fifteen characters, found in the capture, naming what the record claims); a pasted source checked only by someone other than its author | `platform-knowledge-citation-capture`, `bff/base-knowledge/platform/onboarding.ts`, `validate.ts`, the 0208 and 0209 triggers |
@@ -558,86 +765,208 @@ is no operation, or an operation without an entry, does not compile (the object
 `satisfies Record<OperationName | BackendOperationName, Exposure>`), and
 `exposure.config.spec.ts` fails as well.
 
-**Reading an entry.**
+**Reading an entry.** A row states what the operation needs from the call, never
+which agent calls (ADR-0225). A row with no needs is offered to every client: a
+person's token (an outside agent, a script), a turn of our agent, the A2A door and
+the OpenAPI document.
 
-| Field | Audience | Values |
-|---|---|---|
-| `external` | an outside agent on an office door (`/api/mcp`, `/api/a2a`), and the OpenAPI document | `true` / `false` |
-| `agent` | the in-product agent on its workspace door | `true`; `false`; `'native:<tool>'`: the agent does it with that native tool, so the door hides the operation from it |
-| `platform` | platform staff on the platform door (ADR-0126) | `true` for the `platform` domain, absent elsewhere |
-| `app` | an MCP Apps view in an outside agent's host (ADR-0142) | `true` on an app-only tool (`catalog/app-views.ts`) only, with `external` and `piloti` false: a card's button, listed with `_meta.ui.visibility: ["app"]` |
-| `withheld` | nobody | `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
-| `reason` | the reviewer | why the entry is not simply offered to both office audiences |
+| Field | Values |
+|---|---|
+| `needs.turn` | absent for every client; `'never'`: no turn credential (an ask, the recursion lock; a decision on a proposal, since a card cannot decide a card); `'only'`: a turn credential alone (a turn's own proposal, `proposal-create`; the intake job's reads and writes, which it sends on a turn envelope with its job id until a job credential exists) |
+| `office` | `false`: on no office door for any client (held mail's text and bytes, the fraud report, an app-only tool) |
+| `agentWrites` | how a turn's write runs: `'propose'` (the default) or `'direct'`, with the `reason` |
+| `platform` | platform staff on the platform door (ADR-0126): `true` for the `platform` domain, absent elsewhere |
+| `app` | an MCP Apps view in an outside agent's host (ADR-0142): `true` on an app-only tool (`catalog/app-views.ts`), with `office: false`: a card's button, listed with `_meta.ui.visibility: ["app"]` |
+| `withheld` | nobody: `{ category, reason }`: `external-service`, `product-config`, `model-compute`, `ui-state`, `evidence`, `tenant-content` (a console operation that reads what offices wrote, ADR-0160) |
+| `reason` | the reviewer: why the row is not simply offered to every client |
 
-The constants at the top name the common rows: `OFFERED` (both office
-audiences), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`), `SENSITIVE` (outside agents behind the guards, never
-the agent), `DECISION` (a proposal's own decision, never the agent) and `ASK` (the
-recursion lock). A `native:<tool>` is the name the model binds: a function of
-`shallow_research_agent.tools` in `configs/config_oib_openrouter.yml`, or a
-group's function as `<group>__<function>` (`canvas__mark`).
+Two needs live on the operation, not the row, and are read against the call for
+every client alike. Its `sensitivity` is seen only under the grant the call
+earned (`sensitiveGrant`), which a turn never holds. "The person decides"
+(`personDecides`, `requiresPersonConfirmation`, a destructive write) asks the
+person: a card for a turn, form elicitation for a person's token, a refusal with a
+link where the client cannot ask. `exposure.config.spec.ts` keeps such a write a
+proposal for a turn, never `'direct'`.
+
+The constants in `exposure-presets.ts` name the common rows: `OFFERED` (every
+client), `PLATFORM_PUBLIC` and `tenantContent` (in `exposure/platform.ts`),
+`SENSITIVE` (the grant decides), `DECISION` and `ASK` (`turn: 'never'`), `TURN_ONLY`
+and `HELD_MAIL`. Every client writes
+a memory note, at any scope, with `memory-change` `act: create`; no row of memory is a
+turn's alone, and the single-scope routes are gone from the catalog.
 
 **What it decides, and what it does not.** Visibility only: what `tools/list`,
 `search-operations`, `describe-operation`, `call-operation`, the A2A door, the
-OpenAPI document and the platform door offer, all through `isExposedTo` in
+OpenAPI document and the platform door offer, all through `isOfferedTo` in
 `exposure.ts`. It does not decide whether a proposal the agent filed may apply: the
 applier keeps its own reasons (an ask, a decision on a proposal, a sensitive
-operation, an operation off the door), so moving an operation to
-`native:<tool>` never fails a card the person is about to accept. A
+operation, an operation off the door). A
 `sensitivity` stays on the operation: whether a caller may see a sensitive one
-is decided per call from the organization's opt-in flags and the token's
-step-up scope (`maySeeSensitive`), which no file can know; its entry states the
-ceiling.
+is decided per call from the grant the call earned when its credential was
+verified (`sensitiveGrant`, from the organization's opt-in flags and the token's
+step-up scope), which no file can know; its entry states the ceiling.
 
 **Changing an entry.**
 
 1. Edit the entry, with a `reason` unless it becomes `OFFERED`.
 2. `task generate` rewrites `tests/fixtures/exposure.json` (the docs' and Python's copy) and the
    workspace eval's catalog (what the agent sees).
-3. `.venv/bin/pytest packages/agent/tests/tools/test_exposure_config.py` checks that
-   every `native:<tool>` is a tool the agent has.
-4. A change to a `piloti` entry changes what the agent does: run the workspace set
+3. A change to what a turn is offered changes what the agent does: run the workspace set
    of the answer suite before and after
    ([testing-and-verification.md](../contributing/testing-and-verification.md#the-workspace-set));
    its `uses` rows check the job got done with the native tool.
 
-**What it holds today** (371 entries: 364 operations, 7 read tools; regenerate from `apps/workspace/tests/fixtures/exposure.json`):
+**What it holds today** (545 entries: 537 operations and variants, 8 read tools; counted from `apps/workspace/tests/fixtures/exposure.json` on 2026-12-16, which is the source when the two differ). The fixture keeps two derived columns: `external`, whether a person's token is offered the row, and `agent`, what a turn sees of it (a turn holds no sensitivity grant).
 
 | Column | Count |
 |---|---|
-| `external: true` | 261 |
-| `agent: true` | 217 |
-| `agent: 'native:…'` | 16 |
-| `agent: false` | 138 (75 withheld, 35 platform, 14 sensitive, 3 asks, 3 decisions, 3 Outlook archive bytes, 2 held mail text and bytes, 2 skill reads, 1 standing decision: `mail-thread-unfollow`) |
-| `platform: true` | 35 (of the 55 console operations; the other 20 are `tenant-content`) |
-| `withheld` | 75 (29 `product-config`, 20 `tenant-content`, 17 `ui-state`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
+| `external: true` | 384 |
+| `agent: true` | 364 |
+| `agent: false` | 181 |
+| `turn: 'never'` / `turn: 'only'` | 8 / 4 |
+| `agentWrites: 'direct'` | 16 |
+| `platform: true` | 78 |
+| `withheld` | 76 (32 `product-config`, 19 `ui-state`, 16 `tenant-content`, 4 `external-service`, 3 `model-compute`, 2 `evidence`) |
 | `app: true` | 2 (the proposal card's buttons, the fixture's `appTools`; not counted in the entries above) |
+
+A person's token and a turn see the same office rows except 24 (and 4 that only a turn sees), each for a property
+of the call: 16 sensitive rows (the grant) and 8 `turn: 'never'`. No operation is a named tool of our agent any
+more: the measuring reads, `document-look`, `knowledge-search`, `passage-read`, `files-browse`, `law-lookup`,
+`bim-model-query`, `cross-project-search`,
+`project-get` `view: brief`, `annotation-create` and `conversation-message-change` `act: draft-file` are found by
+`search_operations` and run by `call_operation` like for every client. Our agent's client keeps their status, step,
+corpus, source and whether they write by the operation inside the call (`common/door_operations.py`, one table), and
+refuses a call to a source the person switched off in `run_call`.
 
 | The agent uses | Instead of |
 |---|---|
-| `remember` | `project-memory-create`, `organization-memory-create` |
-| `knowledge_search` | `knowledge-search` |
-| `create_task` | `task-create` |
-| `canvas__mark`, `canvas__update`, `canvas__delete`, `canvas__reply` | `annotation-create`, `annotation-update`, `annotation-delete`, `annotation-reply-create` |
-| `ifc_query`, `ifc_measure` | `bim-model-query`, `ifc-measure` |
-| `dxf_measure` | `dxf-measure` |
-| `read_file`, `list_files`, `look`, `law_lookup` | `passage-read`, `files-list`, `document-look`, `law-lookup` |
-| `drawing_measure` | `drawing-measure`, `document-measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
+| `drawing_measure` (the door's `drawing-measure`) | `document-read` `how: measure` (both behind the `drawing-measure` entitlement, ADR-0190: [Operations behind a feature flag](#operations-behind-a-feature-flag)) |
 
 Both paths stay open for the file operations the agent also has `propose_file_change`
 for (move, rename, folders, assignments: the native tool refuses a chat in no
 project, where the door is the only path) and for the version operations beside
-`file_draft`. A `file_draft` submit goes straight to review rather than becoming a
-proposal: the reviewer's approval is the person's yes, and the tool submits only
-when the person asked for it in the turn (ADR-0122, amendment of 2026-10-21).
+`conversation_draft_file`. A `document-version-submit` by the agent is a proposal the
+person confirms: the agent never submitted for review before the door, so the door
+does not hand it that power unasked. Forking a draft (`document-version-fork`) and
+replacing its text (`document-version-content-replace`) run directly: a draft changes
+nothing current, the route lets the agent write only a draft it made in this
+conversation (`agent_own`, as for discard), and every write names the `ifMatch` it
+read, so the person decides once, on filing or review. A direct write the route
+refuses as another's work (`403`, `details.reason: not-agent-own`) becomes a
+proposal in `runOperation`, so the agent asked to fix a person's draft still
+puts a card in front of them. The rule fails closed: the in-product agent is
+known by its door, not by a turn, so its call without a conversation owns no
+draft.
 
 Some native tools have no operation, so the exposure config has no entry for them:
 `execute` runs the agent's own JavaScript in the code runner and keeps the files in
 the conversation's working directory
-([agent-code-execution.md](../design/agent-code-execution.md)). It is how the agent
-works, not a capability of the office's workspace, and a calling agent has its own
-code execution. The files reach the project only through `file_draft`
-(`create_file`, `update_file` on `/api/internal/document-versions`, an internal
-route the reachability spec does not count as person-facing).
+([agent-code-execution.md](../design/agent-code-execution.md)). The files reach the
+project only through `conversation-message-change` `act: draft-file` (the catalog operation
+`conversation-draft-file`), which the agent runs through `call_operation` like any other.
+
+An outside agent has the same code mode as `script-run` (`script-run.ts`), offered on
+the office door whenever `CODE_RUNNER_URL` is set. The module runs in
+the same runner, has `tools` in scope without an import, and calls each
+`tools.<operation>` its source names (`operationsCalledIn`; `operations` is only for a name
+built at run time) through `callOperationTool`, so each call is the call `call-operation` makes: the person's
+rights, the exposure config, the read gate. A call resolves to the result's
+`structuredContent`: the operation's JSON object, `{ result }` for a list or any other
+value, or `{ result }` with its records for a text answer. No page size
+cuts it (the call is marked `via: 'script'`, a property of the call,
+not of the client); the runner's own 16 MiB per answer is the bound. Inside a script an operation the
+confirmation gate would put to the person (`needsThePerson` in `confirmation.ts`: a
+destructive write, a decision only the person makes) is refused with the advice to call
+it on its own, because a script cannot stop for the person's yes. The run returns its
+value as the printer prints it, its output and calls, and each file it wrote as an item of `content`, not of
+`structuredContent`: many clients hand the model only `content`, and a file left in
+`structuredContent` reached an outside agent as a name and a size. A file comes back as an
+MCP `resource` item (base64 `blob`, media type from its extension, URI
+`workspace://script-run/<path>`) while the run's files stay within 4 MiB of base64 in all.
+A file past that is staged under the person's upload home, exactly where an upload link
+puts bytes (`script-run-link.ts`), and comes back as a `resource_link` the file service
+signs for an hour, with its `stagedFileId`: `document-upload` `as: file` with
+`fields.stagedFileId` files it without sending it again. A file that can be neither
+(the office's storage is full, the file service is down) is named with the reason and the
+way to get it: file it from the script with `document-upload`, then `document-get`
+`view: download`. A file a look can draw (PDF, Word, Excel, PowerPoint, PNG, JPEG) is
+staged the same way even when it comes back inline, so it has a `stagedFileId` too, and the
+answer says to look at it with `document-look` `run_file: <stagedFileId>`: an outside agent
+checks the deck it just made, whole page or contact sheet, as our agent checks a draft. The
+look reads it through `document-get` `view: run-file` (`run-file-rendition.ts`): only the
+person it was staged for, only while its link lives (`isLiveUploadLink`), a Word, Excel or
+PowerPoint file as its PDF from the same conversion a draft's rendition uses (`officePdf`,
+`draft-rendition.ts`). A run from a person's own client has no conversation, so
+a look at a draft path from one answers `NO_CONVERSATION`, which names `run_file`. Inside a chat
+the turn's signed envelope names the conversation, and `/v1/internal/tools/{name}` binds it for the
+call (`_turn_headers`), so the look finds the chat's drafts, with a project or without.
+The text names each file (path, size, media type, and where it is, or why it was
+not returned, and its `stagedFileId` where it has one) and never repeats its bytes. A run mounts the
+skills its source names by path, read-only under `/workspace/skills/<name>/`, as `execute`
+mounts them for the agent in-product: each named skill in the person's reach
+(`resolveSkills` with the person's reach, the always-on platform skills included)
+that carries files, and the skills its scripts import, within the runner's 50 MiB of input
+(`script-run-skills.ts`). So a script imports a format skill's own script
+(`/workspace/skills/pptx/scripts/…`) as the agent's code does. A skill with no files beside
+its `SKILL.md` (an office's own) is named in the answer as left out, with why. A run
+also mounts the office's design system, fonts included, read-only at `/workspace/design/`
+(`script-run-design.ts`), from `resolveDesignSystem`, the resolver behind
+`/api/internal/design-system` that `execute` mounts from, so a deck made through the door
+looks as one made in-product; one that does not fit or cannot be read is named as left out.
+The answer returns only what the script made or changed: never the mounted skills or
+design system. The runner also writes no directory entries into an Office file it returns
+(`apps/code-runner/src/zip.js`), which cloud services fail to open. A run
+that breaks off after a call is never retried, and its answer names the calls that ran,
+because a write among them may have happened; a script gives each write an
+`idempotencyKey` so a second run repeats none. A person has at most two runs at a time
+per pod, and cancelling the MCP request ends the run.
+
+### The code-mode tier
+
+A few values are rare bulk or maintenance work that has no place in a
+conversation. They carry `tier: 'code'` (`AgentOperation`, `operation.ts`) and
+run only from code mode. The tier sits on the route, so in a merged operation it
+marks the values whose route carries it. The operation decides it, never the
+caller: it is the same for every agent and every credential, and it is not an
+access rule, since the person's rights are unchanged. The first values:
+`document-reingest` `act: reindex-project` and `act: reingest-failed`, and
+`document-list` `view: deletions`. The merged summaries and descriptions do not
+name them.
+
+What each part of the door does with one:
+
+- `search-operations` leaves code-only values out of its ranking text and its
+  domain match, and an operation whose every visible value is code-only out of
+  its hits. Its input `code: true` ranks them, and so does a query that is
+  exactly the operation's name or one of its routes' old names. A hit then
+  carries `codeOnly: true` (the whole operation) or `codeOnlyWhen` (`"act:
+  reindex-project, reingest-failed"`).
+- `describe-operation` without a `variant` lists `codeOnly` (the values) and
+  `runsFrom` (how to run them), and each such value's line ends "(code mode
+  only)"; with one such `variant`, or for a code-only operation, it answers
+  `tier: 'code'` and `runsFrom`.
+- `call-operation` refuses a code-only value with `CODE_MODE_ONLY` (400) and
+  points at `script-run`, unless the call is a step of a code run. The refusal
+  for a retired route name (`retiredNameRefusal`) says the same.
+- `workspace://catalog` lists no code-only operation and ends with a line
+  pointing at `code: true`; the capability list of the server instructions
+  counts no code-tier route.
+
+A call is a step of a code run when `codeRun` is set on its `McpCallContext`.
+`script-run` sets it for every call its script makes. Any client's own code
+runner sets it by sending a `tools/call` with `params._meta["workspace/code-run"]:
+true` (`codeRunOf`, `discovery-call.ts`). The in-product agent's `execute`
+sends that marker on every door call its run makes: `tools_call_body` in
+`packages/agent/src/agent/tools/workspace/client.py` adds it while a run's
+proposal budget (`run_proposals_left`, set by `tools/execute/code_tools.py`) is
+bound, so `execute` reaches what `script-run` reaches.
+
+To add a value, put `tier: 'code'` on its route and add the value to
+`CODE_VALUES` in `code-tier.spec.ts`. A code-tier route is never destructive,
+sensitive or the person's decision. `script-run` refuses a destructive write
+and a decision only the person makes, so such a value would run nowhere. The
+spec checks that no code-tier route is destructive, sensitive or the person's
+decision, and every door path for a person and a turn credential.
 
 ## Surface parity: canvas and chat
 
@@ -674,14 +1003,21 @@ own and the page that runs it is the asker's. Regenerate it with
 
 | Layer | What | Where |
 |---|---|---|
-| 1. Atomic operations | One per route method. The layer the rule is checked on | `lib/agent-api/catalog/` |
+| 1. Atomic operations | Every person-facing route method is exactly one variant of one operation ([ADR-0223](../adr/0223-every-route-method-is-one-variant-of-one-agent-operation.md)). The layer the rule is checked on | `lib/agent-api/catalog/` |
 | 2. Task-shaped tools | Where an agent needs more than CRUD: retrieval, IFC, canvas | `packages/agent/src/agent/tools/`, served through the MCP in phase 2 |
-| 3. Workflows and skills | "Brief me on a project"; the office's own skills, found and read by the agent | MCP prompts, `lib/agent-api/door/`; `skill-search` and `skill-get` ([below](#the-offices-skills)) |
+| 3. Workflows and skills | "Brief me on a project"; the skills the agent follows, found and read by every agent | MCP prompts and MCP skills, `lib/agent-api/door/`; `skill-search` and `skill-get` ([below](#the-offices-skills)) |
 
 The Python-only reads (`knowledge_search`, `read_passage`, `list_files`,
 `look`, `ifc_measure`, `dxf_measure`, `law_lookup`) reach the
 server in phase 2 through an internal backend endpoint, so an external agent
-searches with the retrieval the agent uses.
+searches with the retrieval the agent uses. Our own agent reads the law the same
+way: it calls the door's `law-lookup` through `call_operation` (one-client step 4); the
+native `law_lookup` is now only the engine that endpoint runs. The measuring reads do
+the same: it calls `ifc-measure`, `dxf-measure` and `drawing-measure`, and the native
+tools are the engines behind the endpoint. The office's documents too: `passage-read`
+and `files-browse` (which replaced `list_files`' `files-list` and keeps its folder cards,
+revisions and filters as `how: "tree"`, `"revisions"` and a narrowed `"list"`, and serves the
+`ls`, `glob`, `grep` and `read_file` our agent used to hold over the estate, ADR-0226).
 
 A new workspace capability (a thing a person does) is a route and an operation.
 It is not a new Python tool.
@@ -695,12 +1031,11 @@ Markdown beside the module, embedded by `door/docs.spec.ts`
 
 | Resource | What |
 |---|---|
-| `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`) |
+| `workspace://guide` | How the workspace fits together, how ids flow, which operation reads what (`guide.md`), then the [core workflows](#core-workflows) built from `CORE_WORKFLOWS` |
 | `workspace://glossary` | The office's German words and the catalog words they find: `glossary.md` and the search vocabulary |
-| `workspace://catalog` | Every operation this caller may run, by domain, read or write; generated per caller |
+| `workspace://catalog` | Every operation this caller may run, by domain, read or write, except code-only ones, with a line on how to find those ([code-mode tier](#the-code-mode-tier)); generated per caller |
+| `skill://<name>/SKILL.md` and the files beside it | Every skill the person's agent may read, as MCP skills ([below](#the-offices-skills)); `skill://projects/<projectId>/<name>/…` in a project's reach |
 | `ui://workspace/proposal-card` | The agent's proposal card, an MCP Apps view (`text/html;profile=mcp-app`); drawn by the host from `proposal-get`'s result ([below](#mcp-apps-cards-in-the-persons-own-assistant)) |
-
-The retired addresses of these resources are still read, and never listed, until the release in `bff/agent-api/legacy-names.ts`.
 
 Prompts: `project-briefing`, `building-law-check`, `my-day` (each
 `prompts/<name>.md`, its arguments its `{{placeholders}}`), and
@@ -713,36 +1048,119 @@ operations its door leaves to its native tools.
 
 ### The office's skills
 
-A prompt is something a person picks in their client; an agent does not call
-one on its own. So the office's skills are also two reads an agent finds through
-`search-operations`, as PostHog's MCP serves its skills, and the guide tells it
-to load the office's procedure before it acts:
+Every agent reads the skills the in-product agent follows: the office's, the
+person's, a project's, the platform offers the office switched on and the
+always-on platform skills, the format skills (`pdf`, `docx`, `xlsx`, `pptx`,
+`document-design`) and `execute` among them, with the files beside each
+SKILL.md. Nothing about a skill is the in-product agent's alone.
+
+So a skill names the door's operations, never a tool only the in-product agent holds:
+`document-look` (which also tiles a contact sheet) for `look`, `script-run` for `execute`, `conversation-message-change`
+`act: draft-file` or `document-upload` `as: file` for `conversation_draft_file`,
+`bim-model-query` for `bim_model_query`. A tool only ARCHOS's own screen has
+(`present_draft`, `presence`) is named in a paragraph that
+says "in ARCHOS's own chat" and gives the way for every other client beside it.
+`apps/workspace/bff/skills/served-tool-names.integration.spec.ts` fails a served platform skill that
+names any other tool of the agent, or shows an input as `{ params, query, body }`. A change to a platform skill's text ships as a
+migration that replaces the text and writes the revision again, as `apps/workspace/migrations/0345_door_names_in_skills.sql` did.
+
+A client that loads MCP skills gets them natively. The door serves the
+`io.modelcontextprotocol/skills` extension ([SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview),
+the shape Claude's "skills over MCP" loads) with the SDK's own
+`SkillsExtension` (`@modelcontextprotocol/server/ext/skills`) over a
+`SkillSource` in `door/skills.ts`, declared in `server/discover`:
+
+| Method | Answers |
+|---|---|
+| `skills/list` | One entry per skill `skill-get` `view: search` finds with an empty query (at most `SKILL_SEARCH_MAX`): `uri` `skill://<name>/SKILL.md`, `frontmatter` exactly as the served SKILL.md carries it, and `resources`, the manifest of every file with `sha256:` digest and size |
+| `skills/get` | One entry by URI, through `skill-get`; `skill://projects/<projectId>/<name>/SKILL.md` reads with that project's reach, so its skill of that name wins. An unknown URI is `-32602` |
+| `resources/read` | SKILL.md or any file of the manifest, through `skill-get` with `file`; text as `text`, other bytes as `blob` |
+
+SKILL.md is rendered from the skill's name, description, metadata and body
+(`serialiseSkillMd`), for every holder alike; a platform skill's other files
+are the stored ones (`platform_skill_files`). Every read goes through
+`readOperationBody`, so the rights are `skill-get`'s: the door offers the
+extension only where it offers the guide (an outside agent's person
+credential), `skill-get` is visible and the skills feature is on. The
+in-product agent's turn is not offered it: it gets the same skills at turn
+start and reads them with its own `read_file`.
+
+A client without skills support, a script (`script-run`) and the in-product
+agent read the same set through `skill-get`:
 
 | Operation | Route | Answers |
 |---|---|---|
-| `skill-search` | `GET /api/skills/search?query=&limit=` | The enabled skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin and up to three matching body lines with their line numbers. An empty query lists them all |
-| `skill-get` | `GET /api/skills/by-name/[name]` | One enabled skill by name: description and full Markdown body |
+| `skill-search` (`view: search`) | `GET /api/skills/search?query=&limit=` | The skills ranked by the words of the task (name, then description, then body; `operationScorer`, so German words find English ones), each with its name, description, origin, scope, metadata, `files` manifest and up to three matching body lines with their line numbers. An empty query lists them all, up to 100. `delivery` is `always` or `offer` for a platform skill and `null` otherwise. With words, `best` is the top match in full: its `body` and its `preferredCards` |
+| `skill-get` (`view: one`) | `GET /api/skills/by-name/[name]?file=` | One skill by name: description, metadata, `files` and full Markdown body; with `file`, that one file (`text`, or `base64` for bytes) |
 
-Both read the set a person may pick (`resolveSelectableSkills`, every agent):
-the organization's enabled skills and the platform offers it switched on, never
-the pipeline's machinery. A skill is one SKILL.md body with no files of its
-own, so there is no file index and no third read for a referenced file. Any
-member may read; the routes are gated on the skills feature. The agent is not
-offered either (`agent: false`): it gets the same catalogue at turn start and
-reads a body with its own `read_file` (ADR-0135).
+Both read every skill the person may read (`readableSkills` in
+`bff/skills/service.ts`: `resolveAll`, which never filters by who asks), the always-on
+platform skills included. `resolveSelectableSkills`, which leaves those out,
+is the composer's "/" menu only (`view: invocable`): an always-on skill is
+already loaded, so a person has nothing to pick. `view: list` is the
+management list and leaves them out too, since they cannot be switched. Any
+member may read; the routes are gated on the skills feature.
 
-### Output schemas and icons
+### Records of an answer
 
-`search-operations`, `describe-operation` and `report-missing-operation` declare
-an `outputSchema` (`lib/agent-api/meta-output-schemas.ts`), so a client can
-validate and type what they answer. `call-operation` declares none: its result
-is whatever the operation answers. `success()` drops `structuredContent` when the
-text is cut at `MAX_RESULT_CHARS`, and the SDK turns a result without it into an
-error; `meta-output-schemas.spec.ts` holds that these three never get near the
-cap (every operation's description is run). The schemas are not part of
-`metaToolsFor`, so the agent's own client fixture is unchanged. `tools` mode
-declares none: a catalog operation has no declared response wire type to derive
-one from (routes answer through service return types, not a shared zod schema).
+The text of an answer is for the model to read. No program reads it: what a program needs
+to know is in the result's `_meta` under `workspace/records` (`RECORDS_META_KEY`,
+`discovery-results.ts`), alike for every client, or in the result's error status. The
+records are never cut at the text cap.
+
+| Record | On | What it states |
+|---|---|---|
+| `sources` | an answer with passages, a `document-look` | the passages in the order the text numbers them, or the pages looked at |
+| `evidence` | every answer that read something | what an answer may be checked against: a catalog read's JSON without the rows our agent wrote itself (`evidence-record.ts`), or the listing or measurement the read tool printed; at most 12,000 characters |
+| `proposal` | a write put to the person | `{ id, operation, summary }` of the card |
+| `read`, `reads`, `counts`, `measurements`, `data`, `collections`, `looks`, `spans`, `literal` | the backend read tools | what the read did |
+
+A client shows its model `structuredContent` in place of the text, so a person's client
+gets none ([what every answer looks like](#what-every-answer-looks-like)). A program that needs the route's JSON (our agent's intake, the reply to a
+mark, memory at the start of a turn) asks with `_meta["workspace/code-run"]`, through
+`ask_as_program` (`tools/workspace/client.py`). Our programs send the same flat input as
+every other client.
+
+Our agent is one such client. `note_door_answer` and `replay` (`tools/workspace/door_facts.py`,
+`tools/door_records.py`) put the records in the facts of the tool call
+(`common/tool_facts.py`), and the cards, the citations, the answer check and the work
+report read those. `test_tool_text_is_never_parsed.py` replaces the text of every answer
+with "x" and holds that they stay the same.
+
+### What every answer looks like
+
+One printer (`bff/agent-api/print/`) writes the text of every answer, so every client
+reads the same: a person's assistant, a script's author and our own agent.
+
+| Part | What it says | Where |
+|---|---|---|
+| Head | One to three lines: what this is, how many, in which order, and what holds for every row. A total is printed when the route states one | `shape.ts`, `columns.ts` |
+| Body | A table for a list, `label: value` lines for a thing. A value every row shares moves to the head; empty columns and fields are left out | `table.ts`, `shape.ts` |
+| Foot | The page each row opens, fields not shown, and at most three calls that follow, each valid as it stands | `index.ts`, `call.ts` |
+
+- **Pages.** A page holds 20,000 characters, or 50,000 when the caller sets a size
+  (`limit`, `excerpts`, `max_count`) and for an answer with sources. It ends between
+  rows. `answerPage` at the top of `input` reads the next one; the route's own `cursor`
+  is named once the last page is reached. A write is never run again to page its answer.
+- **Foreign text stays text.** A name is one line of at most 300 characters with `|`
+  escaped. Longer text has `> ` in front of every line. The door's own lines start
+  with a capital letter and stand outside both.
+- **Columns.** A general rule prints every operation under the route's own field names.
+  The longest lists have chosen columns in `columns.ts`. A read without them stands in
+  `print/without-chosen-columns.json`, which may only shrink.
+- **Receipts.** A write prints what was done, each field from its old to its new value
+  (`read-before.ts` reads it once before a change of one thing), and the call that takes it
+  back (`undo.ts`), or "This cannot be undone." A started run names the call that follows it.
+- **Data for programs.** `structuredContent` goes to a call that says a program reads it
+  (`_meta["workspace/code-run"]`), to a signed turn, whose presenters still build cards from
+  it, and to the proposal card of an MCP Apps host (`reader.ts`). Every other client gets the
+  text alone, so the meta-tools declare no `outputSchema`. `describe-operation`'s `answer`
+  says what a script receives.
+
+`answer-shape.spec.ts` holds this for every operation, with a hostile name and a hostile
+description.
+
+### Icons
 
 Icons (`lib/agent-api/icons.ts`) are small inline SVG `data:` URIs, a light and a
 dark variant each, in the brand's ink: one glyph per meaning on the four
@@ -751,18 +1169,17 @@ meta-tools, the resources and the prompts. The server's own icon (with title
 one) leads with the app's PNG tiles (`public/icons/icon-192.png`, `-512.png`) from
 that origin, then the SVG column: a client must render only PNG and JPEG, SVG is a
 SHOULD, and Claude's connector UI showed no icon for an SVG-only list. Without a
-pinned origin the server lists the SVG mark alone. They add about 4 KB to a `search` mode `tools/list`. `tools` mode lists
-none on its tools: per-operation or per-domain icons would repeat ~700 bytes on
-~300 tools against a 1,000 character budget a tool.
+pinned origin the server lists the SVG mark alone. They add about 4 KB to a `tools/list`.
 
 ### Cache hints and trace context
 
 The 2026-07-28 revision puts `ttlMs` and `cacheScope` on the list and read
 results (`door/cache-hints.ts`): `server/discover`, `tools/list`,
 `prompts/list` and `resources/templates/list` for ten minutes, the catalog
-resource too (they follow the person's permissions), `resources/list` for one
-minute (the projects change; `list_changed` says when), and the guide, the
-glossary and the onboarding guide for an hour (they change with a deploy). All
+and guide resources too (they follow the person's permissions and the office's
+feature flags), `resources/list` for one minute (the projects change;
+`list_changed` says when), and the glossary and the onboarding guide for an
+hour (they change with a deploy). All
 are `private`, never for a shared cache. A tool call has no cache field in the
 spec: a client still runs `project-list` each time it wants the list.
 
@@ -832,7 +1249,7 @@ sequenceDiagram
   participant V as Card (iframe, ui://workspace/proposal-card)
   participant D as /api/mcp
   participant R as Proposal routes
-  M->>H: call proposal-get {params:{id}}
+  M->>H: call proposal-get {id}
   H->>D: tools/call proposal-get
   D->>R: GET /api/proposals/[id] as the person
   D-->>H: text + structuredContent {proposal}
@@ -853,7 +1270,7 @@ sequenceDiagram
 | Who gets it | An outside agent on an office door whose client can draw it: on the 2026-07-28 era, one whose request capabilities name `io.modelcontextprotocol/ui` with `text/html;profile=mcp-app` (read off each request's `_meta` before the SDK serves it); on the 2025 era, which carries no capabilities, every outside client, as before. Not the agent (it draws its own cards and never decides a proposal), not the platform door | `declaresMcpApps`, `appHostOf`, `offersAppViews`, `isAppToolFor` |
 | A model's own decision | `proposal-apply` and `proposal-dismiss` carry `personDecides`: an outside agent's call is put to the person first through elicitation, like a destructive write, on a 2026-07-28 client that declares form elicitation; elsewhere it runs as before | `confirmation.ts` |
 | Telemetry | A press is `agent_operation_called` / `agent-tool-call` with `decision_source: app` from a client that declared MCP Apps, `app-unverified` from one that declared nothing (the 2025 era); either is the host's word, not a signed answer like `elicitation`. The decision is the proposal's (`piloti.proposal.decided`, the decider the person) | `telemetry.ts` |
-| The view's data | For a caller offered the views, `structuredContent` of `proposal-get` and the buttons' operations is never dropped for length; only the text is capped. Every other caller gets the usual cap | `VIEW_DATA_OPERATIONS` in `discovery-results.ts`, `offersAppViews` in `app-host.ts` |
+| The view's data | `structuredContent` of `proposal-get`, called as its own tool, and of the buttons. `call-operation` answers the same host with text alone | `registerOperationTool` in `mcp-server.ts`, `runAppTool` in `mcp-apps.ts` |
 
 **The view** draws the catalog card for the proposal's kind (`operation`,
 `file_operation`, `memory`) through `A2uiCard` with the chat's own receipts;
@@ -967,8 +1384,69 @@ the project, „ablegen“; never "accept" or "approve", which are Freigabe's),
 is Freigabe's), `rotate` (replace an address, the old one stops at once),
 `follow` / `unfollow` (a standing decision; never "subscribe", which suggests
 notifications only) and `detach` (move a filed message out of its Verlauf;
-never "delete": nothing is unfiled). Pick one of them before inventing another. One operation per route
-method; never two on the same.
+never "delete": nothing is unfiled). Pick one of them before inventing another. Every person-facing route
+method is exactly one variant of one operation, never two (ADR-0223).
+
+#### An operation with variants
+
+Where several route methods are one resource and one verb, they are one operation
+with a discriminator, `view` on a read and `act` on a write, and a variant per value
+(`mergeOperations`, `bff/agent-api/variants.ts`; the first are `folder-list` and
+`folder-change` in `catalog/folder-operations.ts`). A variant is the route
+operation as it was: it keeps its route, schemas, annotations, `sensitivity`,
+`feature` and confirmation flags, and its exposure row is keyed `op#value` in
+`exposure.config.ts`. A pair of project and office-shelf routes is one variant
+picked by `shelf` (a project id, or `office_shelf`); where the person's own shelf
+has the same route, it is the third (`personal`), and a variant without one
+refuses `shelf: personal` naming the shelves it has. Every operation that targets
+a shelf takes that one word, `shelf`, with the same three values (a project id
+from `project-list`, `office_shelf`, `personal`): the routes with a selector in
+their own input (`scope` and `projectId`, an upload's `fields`, a search's query)
+declare `shelfSelector` (`operation.ts`: where the selector sits and whether it is
+required), and `routeCall` (`variants.ts`) rewrites `shelf` into it
+(`applyShelfWord`, `shelf-word.ts`) before the route's own checks run, so the old
+form and `shelf` reach the same route with the same input. The old fields keep
+answering, but `describe-operation` and the descriptions name only `shelf`; a call
+that names two different shelves is refused. `knowledge-search` and `passage-read`
+(backend operations flagged `shelfWord`) take it too: a project id becomes
+`shelf: project` with that `projectId` before the call leaves the BFF
+(`shelfWordOfSearch`), and `shelf: base` reads the shared building-law corpus
+without a project, so a document a base hit names can
+be opened with `passage-read`; the reader restricts its scope to the named shelf
+(`restrict_scope_to_shelf`, `read_passage/tool.py`). Each backend operation states
+what it `reads` (`backend-project-id.ts`). `documents`: searching, reading, browsing and looking are not
+project operations, because a document lies on a shelf and a project is only one of them; `projectId` adds
+that project's shelf to the conversation's files, the office shelf and the corpus, and is never asked for.
+`project`: the three measuring operations work in one project and ask a person's own client for it; inside a
+conversation nothing asks, because the conversation already says which project it belongs to, or that it
+belongs to none. `law`: the law lookup takes no project. `passage-read` also takes the key in backticks in a hit's heading as `citation`
+(read as `document` and `page` by `ReadPassageInput`), and the door refuses a
+backend operation called without an input its schema requires, in plain words and
+before the backend is called (`missingArguments`, `backend-operations.ts`). One refusal text
+(`shelfRefusalText`) answers a missing or wrong shelf everywhere and names the
+three choices and `project-list`. `variants.spec.ts` fails on a route that has a
+`scope` enum with `office_shelf` and a `projectId` and no `shelfSelector`, so a new
+operation cannot drift. One call runs exactly one
+route; `describe-operation` with `variant` shows one branch, and a refusal points
+at it. Confirmation judges the variant the input
+picks, while the MCP annotation stays worst case: the value lines mark the
+destructive values, and a search hit and `describe-operation` without `variant`
+say `destructiveWhen` when only some are, so an agent asks before `task-change`
+`act: delete` and not before a rename (`call-operation` says to run the rest).
+Search finds it under the domain of any value it runs, and by the summaries and
+descriptions of the values the caller may see, code-only values aside
+([code-mode tier](#the-code-mode-tier)); its own summary and description
+name no value withheld from an audience (`variants.spec.ts`), nor a value
+behind a feature flag, whose sentence is in `valueText` ([Operations behind a
+feature flag](#operations-behind-a-feature-flag)). Telemetry
+records `operation` and `variant`. A route keeps its own name as its identity
+(OpenAPI, stored proposals, MCP Apps), and a door call by that name still runs it.
+Add a capability as a variant of an existing operation before you add an
+operation: `agent-catalog-ceiling.spec.ts` holds the office door under
+`AGENT_OPERATION_CEILING`, and every name starts with a noun from `AGENT_NOUNS`.
+The target list: [`agent-catalog-consolidation.md`](../design/agent-catalog-consolidation.md).
+
+`knowledge-search` with `shelf` omitted reads every shelf the call reaches: with a `projectId` the project, the office shelf and the shared corpus, without one the office shelf and the shared corpus (the signed scope the door builds, the same for every caller; `personal` only when named). `passage-read` and the other shelf reads still need a project or `shelf: base`. `backend-operations.spec.ts`.
 
 The entity is the glossary's word: a `task` is a task definition (standing or
 one-off) and a `task-run` one attempt at it; `job` names only a claim-queue item
@@ -991,7 +1469,19 @@ under what the caller sends (`withInputDefaults`, `operation.ts`). A rename that
 also renamed fields adds `rewrite`: `document-search` and
 `office-shelf-document-search` (one shelf, by meaning) are `workspace-search`
 over that shelf (ADR-0136), their `q`, `topK` and shelf rewritten to `text`,
-`limit` and the query's `projectId` or `scope`. PostHog's
+`limit` and the query's `projectId` or `scope`.
+
+A route name a merged operation absorbed (ADR-0223) is retired at the door:
+call-operation, describe-operation and script-run refuse it with
+`UNKNOWN_OPERATION` and name the call that replaces it, such as
+`"annotation-update" is now \`issue-change\` with \`act: update\``, so a stored
+skill or an outside agent's script learns the new call from the refusal
+(`retiredNameRefusal`, `policy.ts`; `retired-names.spec.ts`). The pointer names
+only a value the caller may see; a withheld one is an unknown name. Inside the
+BFF a route keeps its name: `findVisibleOperation` still finds it, and only the
+door's entry points ask `findCallableOperation`. Every caller of ours sends the
+merged name: the Python agent through `merged_call` (`common/merged_routes.py`),
+the chat's `call_operation` as the model sends it. PostHog's
 `agent_operation_called` carries the new names from then on: an insight over the
 history needs both.
 
@@ -1000,8 +1490,7 @@ history needs both.
 The description is the only guidance that reaches the model. It is at least 40
 characters, in English, and says when to call the operation, what comes back,
 where its ids come from and what to call next. Name the permission it needs when
-that decides whether the call works. `summary` is one line, for search and for
-`tools` mode.
+that decides whether the call works. `summary` is one line, for search.
 
 A description names only operations the door offers to the same audience
 (ADR-0131, rule 8). The agent and an outside agent see different sets, so a
@@ -1024,8 +1513,8 @@ One convention for the version a write was made against. A route that reads the
 `If-Match` header (the project profile's PUT) flags its operation `ifMatchHeader`,
 and only that operation's input takes a top-level `ifMatch`, sent as the header. A
 route that takes the version in its body (a document version's content, approve,
-reject and request-changes) declares `ifMatch` in its body schema, and the agent
-sends it there. A top-level `ifMatch` on any other operation is refused, never
+reject and request-changes) declares `ifMatch` in its body schema; the agent
+sends both at the top of `input`. An `ifMatch` on any other operation is refused, never
 dropped: a version check nobody makes is a lost update. A proposal keeps it, so
 accepting later still refuses to overwrite a newer version.
 
@@ -1033,16 +1522,18 @@ The dispatcher validates the agent's input against the operation's schemas and
 forwards the input **as the agent sent it**, never zod's parsed output: the route
 parses with its own schema and is the gate, and a transform (`organization-download-log-list`
 turns its days into `Date`s) would hand the route something it refuses. A
-proposal stores the same original input.
+proposal stores the same original input. A call that leaves out a body whose
+schema takes an empty one sends the route `{}`, which its JSON parser needs.
 
 ### Annotations
 
 | Field | Set it when | Default |
 |---|---|---|
 | `readOnly: true` | A POST that only searches or computes. Read the route's service first: a row, a file, a grant or a credential is a write. Add the operation to `read-only-writes.spec.ts` with one line saying why it writes nothing | `method === 'GET'` |
-| `destructive: true` | A person confirms it in a dialog: delete, revoke, allow, purge | `method === 'DELETE'` |
+| `destructive: true` | A person confirms it in a dialog: delete (to a bin or for good), revoke, allow, purge. Every variant that bins or deletes carries it, whatever its method (`variants.spec.ts`) | `method === 'DELETE'` |
 | `idempotent: true` | Calling twice leaves the same state (a PUT-like PATCH) | GET, PUT, DELETE |
 | `requiresPersonConfirmation: { decideAt }` | The call carries a decision the product promises only a person makes, so an outside agent's client that cannot ask the person is refused ([A decision only the person makes](#a-decision-only-the-person-makes)). `decideAt(input)` names the app page where the person decides it. Writes only; say it in the description too | absent |
+| `checkBeforeAsking(session, input)` | The call can be refused for something only the server knows, such as a wrong confirmation name. Call the check the route itself makes; an `ApiError` it throws is the answer | absent |
 
 A hard delete with no restore is still catalogued, `destructive: true`, and says
 in the description that it cannot be undone. The client asks the person.
@@ -1062,7 +1553,7 @@ The dispatcher speaks JSON to an agent and the route's own encoding to the route
 read, with `binaryResponse` listing its media types for OpenAPI. `dispatch.ts` reads the bytes; up
 to `MAX_INLINE_BYTES` (5 MiB) the result is an MCP `resource` content item (`blob` is the base64,
 `uri` is `workspace://operation/<name>/<file name or result>`) next to a one-line text summary. The
-base64 never enters `structuredContent` or the 40k text cap. Over the limit nothing is sent, and
+base64 never enters `structuredContent` or the printed text. Over the limit nothing is sent, and
 the text names the other ways in: `passage-read` for the text in pages, `document-download` for
 a time-limited link. A route that redirects (3xx with `Location`) is handed on as a
 `resource_link` and never followed server-side; the link is a credential and expires.
@@ -1086,18 +1577,24 @@ repeated queries cannot collect the norm a snippet at a time. A licence that can
 (`LICENSED_COPY_UNKNOWN`) or, for a snippet, withheld. The door has no session id, so the person and the
 day are its session. The person's own text pane and viewer read the copy whole.
 `bff/base-knowledge/door-routes.spec.ts` holds every one of these routes through `callOperation(..., 'agent')`. The backend read tools the door forwards (`knowledge-search`, `passage-read`, `document-look`) run without a turn capture, so a licensed passage reaches an outside agent listed only (document, page, clause, a note) and a licensed page goes to no model and sends no image; `apps/agent-host/tests/test_internal_tools_licensed.py` drives the door route with the real renderers to hold it. A held mail attachment kept past its erasure for a legal hold (`erasureDeferredAt`) is read by a person
-only: `inbound-mail-part-content-get` refuses it to an agent (`legal_hold`).
+only: `mail-get` `view: held-part` refuses it to an agent (`legal_hold`).
 
 A JSON or text answer is streamed with a cap too, `MAX_TEXT_BYTES` (5 MiB): past it nothing more
 is read and the agent is told to narrow the call. The backend operations' answers are read by the
 same reader (`readResponseBody`), and their refusals are normalised once, in
 `callBackendOperation`, to the routes' error envelope (`{ error, code, details }`), so the agent
-reads a refusal from either the same way. The tool result shows `MAX_RESULT_CHARS` (40k
-characters) of compact JSON: the one cap, which the agent's client does not cut again. A cut answer ends
-with a hint built from the operation's own input (`narrowingHint`): the query parameters it takes, or a
-plain statement that it has no filter and a narrower operation is needed. A list route returns lean rows
-by default (`project-list`: `view=summary`, `view=full` opts in) and never an embedding vector. Input that does
-not fit an operation comes back with the reason and, when it is short, the input schema itself.
+reads a refusal from either the same way. The tool result is the printed text, in pages
+([what every answer looks like](#what-every-answer-looks-like)), which the agent's client does not cut again. A list route returns lean rows
+by default (`project-list`: `view=summary`, `view=full` opts in; `bim-model-list`: each model's storeys and
+totals, `detail=full` for the whole extracted summary, paged by `limit` and `cursor`) and never an embedding vector.
+A ranked `knowledge-search` gives its first `DEFAULT_EXCERPTS` (6) hits their text and lists the rest by place
+(clause and page) under their document; the door's own argument `excerpts` (0 to 50) sets how many carry it. The
+door sends the number beside the tool's arguments (`askedExcerpts`, `backend-operations.ts`) and the backend prints
+([the form](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061)); the door only puts its operation names
+in place of the tools', never in a line that starts with `> `. Nothing is withheld: every hit keeps its number, place
+and record, and a hit listed by place is read with `passage-read`. Either service may deploy first: an older backend
+ignores the number, an older door prints every text. Input that does
+not fit an operation comes back with the reason and the corrected call ([above](#one-flat-input-and-a-refusal-that-prints-the-call)).
 
 **In.** An operation says `bodyEncoding`:
 
@@ -1110,15 +1607,44 @@ not fit an operation comes back with the reason and, when it is short, the input
 The schemas are `uploadBodySchemaWith({ ...fields })` and `rawBodySchema` in
 `lib/agent-api/upload-wire.ts`: one file per call, at most 32 MiB decoded (the mail import's part
 size). The route's own parsing stays the gate, so name the real form fields in `fields` and add a
-`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser. An
-Outlook archive is three operations: `mail-import-start`, `mail-import-part-upload` (once per
-part), `mail-import-complete`. They are offered to outside agents only: the agent has no archive to
+`agent-upload.spec.ts` beside the route that proves the dispatcher's form passes its parser.
+
+**A file on the caller's own disk** goes up by link instead, since no model writes out a plan of
+many megabytes as base64. `document-upload` `as: link` takes `{ name, size, mimeType? }`, runs the
+type, size and quota admission of an upload, and answers `put` (`PUT`, a URL, the `Content-Type`
+to send), a `curl` line doing the same, a `stagedFileId` and `then`: `document-upload` `as: file`
+with `fields.stagedFileId` and `name`, to which the caller adds `projectId` or `scope` and
+whatever else a shelf upload takes. The URL holds an HMAC token over the organization, the person,
+the staged file id, the exact size and the media type, valid fifteen minutes
+(`bff/documents/upload-links.ts`). It is signed with a key of its own, an HMAC of the internal
+secret under a fixed label (`uploadLinkSigningKey`), never the raw secret. Minting the link writes
+its row in `upload_link_stagings` (`bff/documents/upload-link-stagings.ts`). Its route
+(`PUT /api/documents/upload-links/[id]`, a `publicApiRoute` the sign-in middleware lets past) claims
+that row before it stores a byte, so a link stores once: a second PUT with the same still-valid
+token is `409`, also after its bytes were filed and forgotten, and a token without a row is `403`.
+It streams exactly that many bytes into the file service, under the person's own upload home.
+Filing them is the person's upload route, with the session: it claims the row's filing (a second
+filing of the same staged copy finds nothing), reads the bytes back only from that home and runs
+the same shelf write, folder access, screening and quota checks as any upload, then forgets the
+staged copy; a refused filing releases its claim so the call can be repeated. Every client gets
+the same answer and makes the same calls. Its exposure row states `needs: { turn: 'never' }`:
+a turn has no disk to PUT from, and the URL is a credential a shared conversation must not carry.
+The token stays out of logs: the edge's access log writes the path without its query
+(`EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY`, `deploy/pulumi/src/platform/gateway.ts`), the BFF's spans carry
+`token=REDACTED` (`observability/otel-traces.js`), and a failed request logs only its path.
+Base64 stays the way for a small file. A `script-run` file too large to return inline is staged
+in the same home with its own staging row ([the exposure config](#the-exposure-config) says how).
+Staged bytes never filed are forgotten by the `upload-link-sweep` Hatchet task an hour after the
+link expired, with the link's row, so an abandoned upload or run file stops counting against the
+office's quota.
+
+An Outlook archive is three values of `mail-thread-change`: `act: import-start`, `import-part` (once per
+part), `import-complete`. They are offered to outside agents only: the agent has no archive to
 send, and a part is far past what a proposal may carry (`MAX_PROPOSED_INPUT_CHARS`).
-They live in the `mail` domain (`catalog/mail.ts`) with project mail's operations, moved there
-from `folders` unrenamed.
+Their routes live in the `mail` domain (`catalog/mail.ts`) with project mail's routes.
 
 Bytes going out follow the same rule as bytes coming in: an operation answers a held
-attachment's bytes (`inbound-mail-part-content-get`) only after a clean scan, and never to
+attachment's bytes (`mail-get` `view: held-part`) only after a clean scan, and never to
 The agent. The originals of mail, held or filed, are bytes kept as proof and are on no door
 (`withheld`, category `evidence`, ADR-0122).
 
@@ -1144,7 +1670,7 @@ pins no origin gets no `url` at all, rather than a path an agent cannot open. It
 own field, not the route's: the UI navigates with its own relative paths and reads no `url` from
 these routes, so ADR-0131's "fix the route" does not apply. A per-operation declaration rather
 than guessing from the shape, because `{ id }` is a project in one answer and a document in the
-next. The backend operations (`files-list`, `knowledge-search`) carry no links yet.
+next. The backend operations (`files-browse`, `knowledge-search`) carry no links yet.
 
 ### The AI mark on a generated answer
 
@@ -1172,16 +1698,31 @@ An operation that sits behind an organization's feature flag says so in its own
 entry: `feature: FEATURE_FLAGS.x` on a catalog operation (`catalog/*.ts`) or a
 backend one (`backend-operations.ts`). `canSee` (`policy.ts`) checks it for every
 caller, the chat agent included, against the flags of the session the call runs
-as (`isFeatureEnabled`), so listing (`tools/list` in tools mode,
-`search-operations`) and calling go through the one check. A caller whose
+as (`isFeatureEnabled`), so listing (`search-operations`, the catalog resource) and calling go through the
+one check. A caller whose
 organization does not hold the flag is not offered the operation; naming it in
 `describe-operation` or `call-operation` gets the refusal the route gives
 (`feature_disabled`, 403, `featureDisabledProblem`), never the route itself
 (`withheldFeature`). The flag is no reason to shut a door: an operation behind
 one is `external: true` like any other. `feature-gate.spec.ts` holds this for the
-drawing operations, `document-measure`, the rooms operations (`document-rooms-list`,
-`document-rooms-read`, `document-rooms-export`, `document-room-update`, `document-room-correction-revert`,
-`document-rooms-keep`) and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+drawing operations, the `document-read` values `measure`, `rooms`, `rooms-export` and `calibrations` (without the
+flag `document-read` is offered with `text`, `visual` and `model` only), the rooms operations
+(`document-rooms-read`, `document-room-update`, `document-room-correction-revert`, `document-rooms-keep`)
+and `drawing-measure` (the `drawing-measure` entitlement, ADR-0190).
+
+A value of a merged operation behind a flag follows its route: the reader
+without the flag is not offered it, and its description does not name it. The
+operation's `description` is the text every reader shares; each value's own
+sentence is in `valueText`, and describe-operation and search show it only for
+the values the reader may run (`descriptionOf`, `operation.ts`).
+`variants.spec.ts` keeps a value behind a flag out of the shared text. Calling
+or describing such a value answers `feature_disabled` (403) naming the flag,
+that a platform operator switches it on, and the values that run here
+(`featureValueRefusal`, `policy.ts`), never `one of …` as for a value that does
+not exist. This holds while the reader may run at least one value of the operation;
+an operation every value of which is withheld stays `UNKNOWN_OPERATION`. `review-change` `act: start` needs `review-invites`, its meeting and
+minutes values `review-meetings`; with neither, it runs `change` and `respond`
+(`feature-gate.spec.ts`).
 
 A backend operation that needs the turn to state a file kind names it in
 `statedKinds`: `drawing-measure` sends `stated_kinds: ["pdf"]` with the call, and
@@ -1211,12 +1752,13 @@ reads `read-only-writes.spec.ts` lists with why they return no secret, and:
 - **An external agent sees one only when its organization switched the class
   on**: the entitlements `agent-mcp-access`, `agent-mcp-secrets` and
   `agent-mcp-controls`, off by
-  default, read per organization into `AgentPrincipal.sensitiveOptIns` when the
-  token is verified (`SENSITIVE_OPT_IN_FLAGS`, `principal.ts`), and checked by
-  `maySeeSensitive` (`policy.ts`). Rows in
+  default, read per organization when the token is verified
+  (`SENSITIVE_OPT_IN_FLAGS`, `principal.ts`) and kept as the call's earned
+  `sensitiveGrant` (`earnedGrant`, `sensitive-grant.ts`), which `maySeeSensitive`
+  (`policy.ts`) reads alone. A turn credential earns none (ADR-0225). Rows in
   [`workos-provisioning.md`](../deployment/workos-provisioning.md).
-- **And only with the step-up scope `piloti:sensitive`,
-  and only once `SENSITIVE_SCOPE_ENFORCED_BY_WORKOS` (`policy.ts`) is true.** It
+- **And only with the step-up scope `documents:sensitive`,
+  and only once `SENSITIVE_SCOPE_ENFORCED_BY_WORKOS` (`sensitive-grant.ts`) is true.** It
   is false: WorkOS does not define the scope yet, so a token carrying the string
   proves nothing. Flip it in the change that records here how the scope is
   defined and granted (on the person's step-up consent) in each WorkOS
@@ -1231,20 +1773,25 @@ reads `read-only-writes.spec.ts` lists with why they return no secret, and:
 
 The catalogued ones, and their class, are the `SENSITIVE` map of
 `agent-reachability.spec.ts`, which fails when an operation carries a sensitivity
-the map does not give it, or none where it does. Since the amendment most of them
-are withheld or on the platform door; the ones still on the office door are the
-`access` class, `document-quarantine-allow`, `quarantine-decide` and `hold-release`:
+the map does not give it, or none where it does. At the door they are the values
+of three operations, one class each, so an office's opt-in maps to one operation
+(`catalog/sensitive-operations.ts`); an old route name is refused like any other
+(below). Since the
+amendment most of them are withheld or on the platform door; the ones still on
+the office door are every `access-change` act and `control-change`'s
+`hold-release`, `quarantine-allow`, `quarantine-decide` and `thread-follow`, so
+`organization-secret-change` is off it:
 
-| Class | Operations |
-|---|---|
-| `access` | `project-folder-access-set`, `sharing-visibility-set`, `sharing-grant-add`, `sharing-grant-update`, `sharing-grant-revoke`, `organization-role-create`, `organization-role-update`, `organization-role-delete`, `project-member-add`, `project-member-remove` |
-| `secret` | `organization-llm-credential-list`, `organization-llm-credential-create`, `organization-llm-credential-revoke`, `organization-llm-credential-verify`, `organization-llm-provider-mode-set`, `organization-audit-portal-link-create`, `platform-audit-portal-link` |
-| `control` | `organization-zdr-set`, `organization-upload-screening-set`, `project-upload-screening-set`, `document-quarantine-allow`, `quarantine-decide`, `hold-release`, `organization-download-log-retention-set`, `organization-deleted-folder-content-set`, `organization-web-search-set` |
+| Class | Operation | Values (route) |
+|---|---|---|
+| `access` | `access-change` | `member-add` (`project-member-add`), `member-remove` (`project-member-remove`), `grant` (`sharing-grant-add`), `grant-change` (`sharing-grant-update`), `revoke` (`sharing-grant-revoke`), `visibility` (`sharing-visibility-set`), `folder-access` (`project-folder-access-set`), `role-create`, `role-update`, `role-delete` (`organization-role-*`), `guest-invite` (`review-guest-invite`), `guest-revoke` (`review-guest-link-revoke`) |
+| `control` | `control-change` | `hold-release`, `quarantine-allow` (`document-quarantine-allow`), `quarantine-decide`, `thread-follow` (`mail-thread-follow`), `zdr` (`organization-zdr-set`), `upload-screening` (`organization-upload-screening-set`), `project-upload-screening` (`project-upload-screening-set`), `confidential-release`, `deleted-folder-content`, `download-log-retention`, `web-search` (`organization-*-set`) |
+| `secret` | `organization-secret-change` | `list`, `create`, `verify`, `revoke` (`organization-llm-credential-*`), `provider-mode` (`organization-llm-provider-mode-set`), `audit-portal-link` (`organization-audit-portal-link-create`); on the platform door, `platform-audit-portal-link` |
 
-A new operation that widens access, touches a credential or turns a control down
-gets its line in `SENSITIVE` in the same change. Its description says that the
-organization switches it on and that the person confirms every call; a secret's
-says the key is write-only.
+A new act that widens access, touches a credential or turns a control down is a
+value of the operation of its class, with its line in `SENSITIVE` in the same
+change. Its description says that the organization switches it on and that the
+person confirms every call; a secret's says the key is write-only.
 
 Applying a proposal checks again: an operation that became sensitive or hidden,
 or left the door (`isOnDoor`), after the proposal was filed fails instead of
@@ -1274,6 +1821,8 @@ on `internalApiRoute`; on `apiRoute` the walker would demand an operation.
 `agent-reachability.spec.ts` walks every `app/api/**/route.ts` and fails when:
 
 - a route method has no operation, no exemption and no baseline entry;
+- a route operation is both offered on its own and a variant, a variant of two
+  operations, or a shelf pair whose two routes disagree on flags or input;
 - the baseline lists a route that is now covered, exempt, or gone (it only
   shrinks);
 - an operation is malformed: a duplicate or badly formed name, a short
@@ -1282,6 +1831,14 @@ on `internalApiRoute`; on `apiRoute` the walker would demand an operation.
 - an offered operation sits on a product-configuration path without a reason
   in its exposure entry, an `/api/platform` operation is not the `platform`
   domain (or the reverse), or an offered operation's text names a withheld one.
+- a person's route is neither a door value (its operation, or the `op#value`
+  that runs it, is offered to a person's token or a turn, served by a native
+  tool, or on the platform door) nor the person's alone with a reason
+  (`withheld`, or `office: false`); and a route that is the person's alone is
+  offered to no token and no turn, so it is the person's for every agent alike;
+- a path the UI reaches through the `/api/v1` proxy (`PROXY_ROUTES` in
+  `bff/proxy/v1-allowlist.ts`) has no entry with its reason in
+  `PROXIED_BACKEND_PATHS`.
 
 `exposure.config.spec.ts` holds the exposure config itself
 ([below](#the-exposure-config)).
@@ -1293,7 +1850,7 @@ a stated exemption, or `agent-reachability.spec.ts` fails.
 ## Telemetry
 
 Each MCP tool call is one Langfuse trace, `agent-tool-call`, holding one `TOOL`
-observation `mcp.<operation>` with the operation, domain, door, mode, decision,
+observation `mcp.<operation>` with the operation, domain, door, decision,
 status and duration as metadata (`lib/langfuse/tool-call-trace.ts`,
 [`../observability/langfuse.md`](../observability/langfuse.md)). Never the input
 or the answer.
@@ -1310,8 +1867,93 @@ And two PostHog events, sent through the collector (ADR-0119):
 The agent reaches the workspace through the same server, as one more client. In a
 turn it echoes the turn's signed request-context envelope; the BFF resolves the
 person it names and builds the pinned session. Python never signs an envelope. A
-read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)). A
-write never runs: it becomes an `operation` proposal, shown as a card,
+read runs when what it names lies in the conversation audience's reach ([above](#reads-in-a-conversation)).
+A read of an engine in the agent host (`callBackendOperation`) inside a turn
+always carries the turn's own envelope and decision, unchanged, so it keeps the
+conversation's shelves; one that names another project is refused (`other_project`,
+one-client step 3). Every client reads one text:
+with operation names in place of the tools' (`withDoorText`), whoever calls. An operation
+that answers with sources (`answersWithSources`: `law-lookup` and `passage-read`) also files
+`sources` as records: each passage's `citation`, `title`,
+`locus`, `page`, `versionDate` (only when the source states the version's day; a named § is read
+from its own dated version, and a § picked out of a whole consolidated law takes the day of its version in force
+today, `candidates.picked_versions`), `url`, ids (`documentId`, `workId`, `editionId`), the
+version read (`versionId` and `versionNumber`, or `contentHash`) and quotable
+`text`, built by `door_sources.py` from the engine's own grounding block; a text past one
+page is paged and `sources` stays whole. `describe-operation`'s `answer` names what a script gets per operation: `{ result, sources }` for these, `{ result }` for a text only.
+An edition lookup is explicit: `law-lookup` with `view: "editions"` and `instrument` naming the work reads the
+base knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no search); `knowledge-get`
+`view: edition-as-of` reads the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the
+law and provision in `boundBy`), and `project-get` `view: base` reads the project's site: one source
+(`makes_binding` relations), three doors, one answer.
+`law-lookup` and `knowledge-search` take an optional `jurisdiction`, a Land's canonical name, alias or territory id
+resolved against the source record's `territory` names and aliases (`context/jurisdiction.ts`, `address.resolve_territory`).
+Omitted, it is the project's site or the office's default place from the signed turn context; an unknown or ambiguous
+value is refused with every accepted name. No question or query text is read for a Land, date, section or intent; normal retrieval over the raw query (embeddings, lexical or hybrid search, reranking, requery, HyDE, query expansion) is allowed and returns no structured field.
+With no jurisdiction on `view: "editions"` every Land is listed, one line each with its edition, the law, the day
+since and any provision that deviates from it; a place the turn only assumes is named beside it. A Land the binding
+data holds no record for on that day says so, never that no edition binds.
+Every binding line says "with deviations (…)" when a `deviates_from` record holds one, and each deviating provision
+that is a § of consolidated law comes with the `law-lookup` call that reads its wording as of the day asked, or else
+the last day of the law version that line names (`EditionBindings.law_until`, from the run's other periods); one that
+stands in an annex is named as one `law-lookup` does not read. With `as_of` the answer is read for that day and
+lists the Land's editions by period, first and last day each, then one line per change of edition on procedures
+pending at it (`common/binding_periods.py`): the rule the `transition` of the `makes_binding` relation that started
+the new edition holds (`keep_earlier`, `take_new`, or `no_rule` when the amending act sets none), the provision that
+says so, and the `law-lookup` call that reads it as of the new edition's first day, when it is a § of consolidated
+law. A change whose relation holds no `transition` says the binding data holds none. A Land the binding data holds no
+record for on that day is named as unrecorded, never as one where no edition binds.
+A client that knows no work id gets it from `knowledge-get` `view: works` (`time/works.ts`): the works the office reads, by
+id, narrowed by `territoryId` or `q`. `view: edition-as-of` refuses a work it does not read with the closest ids
+(`time/closest-ids.ts`) and that call, ready to copy in the flat form (`callText`, `call-text.ts`), and its schema says it is
+asked one way only; a refusal names the flat field (`asOf`), never an empty path (`edition-as-of-door.spec.ts`).
+The `law-lookup` answer names the edition, the provision that makes it binding and the day since, as far as the records
+hold them, and files each such law as a source to cite (`format_edition_answer` in `law_lookup/render.py`). Its text is the
+base knowledge's record and says so (`statusNote`); it has a `url` only when the record's source page is on the law source's own host.
+A `law-lookup` text with passages says under its count whether each version printed is the one in force today
+(`asked.in_force_lines`), names every asked § it does not print with the reason (`asked.unfound_lines`), and says in
+one line when a later law of the name replaced the year asked for (`named_law.replaced_note`); the count counts laws,
+not the version documents a § is held in. `instrument` names the law (title, document number or URL); explicit
+`provisions` are citations in the source grammar (`§ 63`, `§ 63 Abs 1`, up to six), each cut out by number; omitted with
+a law that has sections, the table of contents comes back as an index, never a guess. A named law is searched by its
+name, then without the state in it, then by the title of the binding record that names it
+(`named_law.searched_titles`); a miss for a named law prints the `law-lookup` call with the binding record's title.
+A quote holds the norm's text only: a RIS version page is read from its `Text` block, never its record of dates and
+numbers around it (`text_blocks` in the `at-ris` source record), and a footnote such as „*) Fassung LGBl.Nr. 93/2016,
+67/2021" stays one line.
+`agent-ask` files `answer.sources` and `answer.confidence` (`agent-asks/answer-evidence.ts`): the level and the judge's
+reasons come from the stored confidence stage (`metadata.stages.confidence`), which lands seconds after the answer, so
+`answer.confidencePending` is true until then, for at most two minutes. A law passage's `url` is its public address; a page of
+a file links to that page in the conversation.
+Our agent's client turns
+those sources back into its citations (`knowledge/law_lookup/door.py`). An operation
+that answers with records (`answersWithRecords`) files
+what the read did, whoever calls: `reads` (the files or model
+read), `measurements` (each value with provenance, tolerance, method and elements),
+`read` (its outcome, the document, page and measured shape), `counts` (the places a
+count found) and `data` (the engine's whole answer as JSON). A signed turn also gets
+`collections` (the collections read: our agent's client admits a restricted folder's read
+by them, before the model sees the answer, and withholds it otherwise) and `spans` (how the search ran, for its trace). The backend
+endpoint records them while the engine runs (`agent/tools/door_records.py`); our
+agent's client replays them into the turn: the activity row, the sources step, the
+measurement sources, the count rings and the data `execute` reads. A look (`document-look`, `countsLooks`) is counted by the door for the call's
+turn: the BFF keeps the looks spent (`look-budget.ts`) under the turn's answer
+message on a turn credential, or under the person's client per 5 minutes on a token,
+sends them with the call, and keeps what the endpoint answers; the endpoint runs
+the look on that budget (12 looks, 4 whole pages, 3 contact sheets) and every
+answer says how many are left. Each look is in the records' `looks`, which our
+client turns back into the look card. An image the engine
+answers with stays an `image` block, and our agent's client hands it to the model
+(`ToolResult.images`, `client.py`). A licensed passage's text (ADR-0164) reaches only a call whose exposure row
+says `licensedText: 'signed-turn'` (today `knowledge-search`) and whose turn
+credential carries a signed turn decision that allows it
+(`may.features.licensedText`); the source record then carries it in
+`licensedText`, under the same quote cap, and every other call gets the withheld
+note. An operation
+that reads the law sources the office is entitled to (`readsKnowledgeContext`) is sent
+the knowledge context the BFF resolves for the call, so every client's lookup reads
+the released source record and edition ids. A
+write runs only when its entry says `agentWrites: 'direct'`; any other becomes an `operation` proposal, shown as a card,
 that the person accepts or dismisses (ADR-0105). The accepting person's session is
 the one the operation runs in. A turn in no project files the proposal on the
 organization, and the same call repeated for the same person while its proposal
@@ -1323,9 +1965,9 @@ see in front of an admin who can. An input longer than
 `MAX_PROPOSED_INPUT_CHARS` (20,000 characters of JSON) is refused (422). The
 card names each target for its reader, by name where they may read it, shows
 every input whole, and keeps „Apply“ waiting until each value shown in part has
-been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with the short text the model reads and
-`structuredContent` `{ decision: 'propose', proposalId, summary, operation }`;
-`workspace__call` shows the card from that shape
+been unfolded ([`proposed-changes.md`](proposed-changes.md#operation)). The server answers a proposed write with one line, "Waits for the person: …",
+which names the change and the proposal's id;
+`call_operation` shows the card from the `proposal` [record](#records-of-an-answer), which states the same
 ([`proposed-changes.md`](proposed-changes.md#operation)).
 
 What the agent knows before its first call, and how it reports
@@ -1340,13 +1982,13 @@ What the agent knows before its first call, and how it reports
   counted from its projects and stated as "usually" (ADR-0129, behind
   the `office-conventions` flag).
 - **The prompt's `<workspace>` facts** (`chat_static_deep.md`): queries in English,
-  in the catalog's words; search and describe in one round, call in the next;
-  a record is named, never cited; files and memory have their own native doors.
-- **Native tools first.** What the agent does with a tool of its own (memory,
-  searching documents, querying the model, tasks, canvas marks, the read tools)
-  is hidden from its door by the exposure config (`native:<tool>`), so the model
-  never weighs two tools for one job. Naming such an operation anyway answers
-  „do this with your own tool `<tool>`“ (`nativeToolRefusal`).
+  in the catalog's words; search (which carries the schema of a clear match),
+  then call; a record is named, never cited; files and memory have their own
+  native doors.
+- **One way to each job.** The agent holds no tool of its own for a job an
+  operation does: the reads, the office's documents included (`files-browse`,
+  ADR-0226), are door operations, so the model never weighs two tools for one
+  job.
 - **The work report** (`kind: work`): an operations turn ends with what it
   proposed (with the proposal ids), what is blocked and on whom, and what is
   next, drawn after the prose.
@@ -1362,7 +2004,7 @@ What the agent knows before its first call, and how it reports
   without naming it (`SENSITIVE_MATCH_NOTE`): „Mitglied hinzufügen" then lists
   the people list, which grants no access, with that note. The prompt still
   asks for English queries, which need no vocabulary entry.
-- **The text after a write.** `workspace__call` reads the server's „Proposed"
+- **The text after a write.** `call_operation` reads the server's „Proposed"
   line with the proposal's id and summary after it, so the work report and the
   next turn name the same proposal. A 429, from the door or from the route an
   operation runs, reads „rate limited; call again in the next round".
@@ -1391,7 +2033,13 @@ with 409 a document the conversation cannot read: another project's, an own
 document outside the personal side, another conversation's attachment. The turn
 gets the document as its focus and the place as `focus_region`, so it sees the
 place cropped in its first call as a question framed in the app does; a server
-that would drop the region is refused, never asked without it.
+that would drop the region is refused, never asked without it. On an IFC model
+the focus may name an `element` by its `globalId` instead, as „Fragen“ on a
+clicked element does in the app: the turn gets it as `focus_element` and reads it
+from the model first. On a text file (Markdown, CSV, plain text) it may name a
+`passage` by its words, as „Fragen“ on a selection does: the turn gets it as
+`focus_passage`. An element on a document that is no model, or a passage on one
+that is no text, is refused with 422, and a focus naming two places with 400.
 A completed answer carries `answer.sources` (`documentId`, `name`, `page`, and a
 `url` that opens the cited page in the agent for the asker) and `answer.confidence`,
 both as the answer's message stored them and absent where it stored none: an

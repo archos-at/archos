@@ -25,10 +25,12 @@ export interface RefilingContext {
   request?: Request
   locale?: Locale
   release?: FilingRelease
+  actingHuman?: false
 }
 
 export interface RefilingInput {
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
 }
 
@@ -125,10 +127,12 @@ async function revise(
     ifMatch: input.ifMatch,
     ownVersionId: input.ownVersionId,
     overChanges: input.overChanges,
+    overNewer: input.overNewer,
     changeNote: input.changeNote,
     agentFiledOnly: input.agentFiledOnly,
     options: {
       request: context.request,
+      actingHuman: context.actingHuman,
       origin: {
         conversationId: context.conversationId,
         locale: context.locale ?? AGENT_REFUSAL_LOCALE,
@@ -221,6 +225,13 @@ export async function fileAsRevision(
     throw new UnprocessableError('A Markdown draft cannot become a Fassung of a person’s document', {
       reason: 'not-fileable',
     })
+  }
+  if (context.actingHuman === false && !source.contentHash) {
+    throw new UnprocessableError(
+      `This draft does not record which version of ${source.name} it was made from, so it cannot become its Fassung. ` +
+        `Read ${source.name} again, make the draft anew from what you read, and file that draft as a revision.`,
+      { reason: 'source-version-unknown', next: 'reread-source', documentId: source.documentId },
+    )
   }
   const revised = await revise(
     context,

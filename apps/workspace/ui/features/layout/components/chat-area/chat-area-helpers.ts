@@ -3,7 +3,7 @@ import type { ThinkingEnding } from '@/features/chat/components/ChatThinking'
 import type { TurnView } from '@/lib/turns/turn-fold'
 import type { CSSProperties } from 'react'
 import type { Transition } from 'motion/react'
-import { motionInstant, motionQuickExit, motionSheetEnter, motionSnap } from '@/components/motion'
+import { motionInstant, motionSheetEnter, motionSnap } from '@/components/motion'
 
 const GIST_MAX_CHARS = 120
 
@@ -49,8 +49,6 @@ export const RECONNECTED_NOTE_MS = 2400
 export const NO_MESSAGES: ChatMessage[] = []
 
 export const ROW_GAP_PX = 16
-
-export const FOLD_HOLD_MS = (motionQuickExit.duration ?? 0.18) * 1000 + 34
 
 const COMPOSER_FALLBACK_PX = 176
 const LIST_END_GAP_PX = 24

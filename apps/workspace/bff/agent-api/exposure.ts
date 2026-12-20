@@ -1,44 +1,72 @@
-import { EXPOSURE, type Exposure } from './exposure.config'
+import { routeNamesOf, variantKeyOfRoute } from './catalog/merged-routes'
+import { type AgentWrites, EXPOSURE, type Exposure } from './exposure.config'
 import type { AgentPrincipal } from './principal'
-import { isAgentKind } from '@/lib/agent-kind'
 
 export type AgentDoor = 'office' | 'platform'
 
-export type Audience = 'external' | 'agent' | 'platform'
+export type Credential = AgentPrincipal['credential']
 
 export function doorOfPrincipal(principal: Pick<AgentPrincipal, 'door'>): AgentDoor {
   return principal.door ?? 'office'
 }
 
-export function audienceOf(principal: Pick<AgentPrincipal, 'actor' | 'door'>): Audience {
-  if (doorOfPrincipal(principal) === 'platform') return 'platform'
-  return isAgentKind(principal.actor) ? 'agent' : 'external'
+const ROWS = EXPOSURE as Readonly<Record<string, Exposure>>
+
+export function exposureOf(name: string): Exposure | undefined {
+  const key = Object.hasOwn(ROWS, name) ? name : variantKeyOfRoute(name)
+  return key === undefined ? undefined : ROWS[key]
 }
 
-function exposureOf(name: string): Exposure | undefined {
-  return Object.hasOwn(EXPOSURE, name) ? (EXPOSURE as Readonly<Record<string, Exposure>>)[name] : undefined
+function anyVariant(name: string, test: (route: string) => boolean): boolean {
+  return routeNamesOf(name)?.some(test) ?? test(name)
 }
 
-export function isExposedTo(audience: Audience, name: string): boolean {
+const onOffice = (entry: Exposure): boolean => !entry.withheld && entry.platform !== true && entry.office !== false
+
+export function rowOfferedTo(credential: Credential, entry: Exposure): boolean {
+  if (!onOffice(entry)) return false
+  const turn = entry.needs?.turn
+  if (credential === 'turn') return turn !== 'never'
+  return turn !== 'only'
+}
+
+export function isRouteOfferedTo(credential: Credential, name: string): boolean {
   const entry = exposureOf(name)
-  if (!entry || entry.withheld) return false
-  if (audience === 'external') return entry.external
-  if (audience === 'agent') return entry.agent === true
-  return entry.platform === true
+  return entry !== undefined && rowOfferedTo(credential, entry)
+}
+
+export function isOfferedTo(credential: Credential, name: string): boolean {
+  return anyVariant(name, (route) => isRouteOfferedTo(credential, route))
+}
+
+export function isRouteOnPlatform(name: string): boolean {
+  const entry = exposureOf(name)
+  return entry !== undefined && !entry.withheld && entry.platform === true
+}
+
+export function isRouteOfferedOnDoor(principal: Pick<AgentPrincipal, 'credential' | 'door'>, name: string): boolean {
+  return doorOfPrincipal(principal) === 'platform' ? isRouteOnPlatform(name) : isRouteOfferedTo(principal.credential, name)
+}
+
+function routeOnDoor(name: string, door: AgentDoor): boolean {
+  const entry = exposureOf(name)
+  if (!entry) return false
+  return door === 'platform' ? isRouteOnPlatform(name) : onOffice(entry)
 }
 
 export function isOnDoor(name: string, door: AgentDoor = 'office'): boolean {
-  const entry = exposureOf(name)
-  if (!entry || entry.withheld) return false
-  return door === 'platform' ? entry.platform === true : entry.external || entry.agent !== false
+  return anyVariant(name, (route) => routeOnDoor(route, door))
 }
 
-export function isAppToolFor(audience: Audience, name: string): boolean {
+export function isAppToolFor(credential: Credential, name: string): boolean {
   const entry = exposureOf(name)
-  return audience === 'external' && entry?.app === true && !entry.withheld
+  return credential === 'person' && entry?.app === true && !entry.withheld
 }
 
-export function nativeToolOf(name: string): string | undefined {
-  const native = exposureOf(name)?.agent
-  return typeof native === 'string' ? native.slice('native:'.length) : undefined
+export function agentWritesOf(name: string): AgentWrites {
+  return exposureOf(name)?.agentWrites ?? 'propose'
+}
+
+export function licensedTextFor(principal: Pick<AgentPrincipal, 'credential' | 'signedTurn'>, name: string): boolean {
+  return exposureOf(name)?.licensedText === 'signed-turn' && principal.credential === 'turn' && Boolean(principal.signedTurn?.decision)
 }

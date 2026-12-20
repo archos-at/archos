@@ -354,6 +354,30 @@ no measuring (`measuresOn`).
   Tab öffnen, Link kopieren, Umbenennen, Löschen), ⤢ beside the conversation,
   ×. There is no separate Download press and no enlarged viewer: the plan in
   the view zooms.
+- **The plan zooms under the hand and never blanks.** A trackpad pinch reaches
+  the page as a wheel with Ctrl set and no key held, and the zoom follows the
+  fingers (`exp(-deltaY / 100)`, the rule pdf.js uses); a held Ctrl or Cmd with
+  the mouse wheel keeps its own rate, `0.002` per pixel of `deltaY` (about
+  22 % for a 100 px notch, `ui/features/knowledge/lib/use-zoom-gestures.ts`). A page already drawn stays
+  on screen, stretched, until its redraw at the new size is finished, and only
+  then is swapped (`pdf-page-canvas.tsx`); only a page with nothing drawn yet
+  is drawn where the reader watches it arrive. With a mouse the pill over the
+  words carries − and + (`pdf-viewer-toolbar.tsx`, `mode === 'plan'`); touch
+  has none and pinches.
+- **Every shelf opens it the same way.** A file in a project's Dateien, the
+  Bürobibliothek, the Grundlagen (`/app/base-knowledge`, its facts first in
+  Details through `detailsLead`) and Meine Ablage opens as this page through
+  the preview store (`useFilePreviewStore.reveal`) and `FilePreviewHost`; each
+  of those places renders `FilePreviewBridge` in its route's layout, and a page
+  left behind closes when its place does. Only a chat's own attachments (the
+  input area, Dateien verwalten) open in `FilePreviewDialog`;
+  `documents/one-document-view.spec.ts` holds the list. „{productName} fragen“
+  in a project opens the document's own conversation (`askInDocumentConversation`);
+  on a shelf outside a project it starts a new chat under Persönlich with the
+  document as its subject and its shelf (`askAboutFile`,
+  `/app/personal/chat?new=1&doc=…&shelf=office_shelf|personal`), which reads
+  the Bürobibliothek and the asker's own Meine Ablage (ADR-0193). A held file
+  offers none, and neither does a project file without `project:chat`.
 - **Details are closed at first, at every width** (`view-details.tsx`). The
   head's word opens them: a 320 px column beside the plan when the view is
   wide, a sheet over its lower part when narrow. Escape and × close them and
@@ -423,20 +447,37 @@ already carried), with the MIME type in its tooltip; the date is on the Fassung.
   is decoded and kept lossless, at most 4096 × 4096 drawn. Nothing is converted
   or stored; `/api/documents/{id}/file` serves the picture as it is. GIF, BMP,
   SVG and TIFF keep the browser's `<img>`.
-- **Two words on the plan.** The viewer's pill carries „Messen“ and
-  „Anmerkung“ (`document-view/plan-tools.tsx`, its `toolbarLead`): „Anmerkung“
-  wherever the reader may set marks, „Messen“ beside it on a drawing
-  (`tape.available`) at every width but not on a phone, which has no measuring.
-  Each takes its tool in hand on the page and a second press lays it down; no
-  word opens another view. With „Messen“ in hand the points decide: two make a
+- **Two tools on the plan.** „Messen“ and „Anmerkung“ stand one above the
+  other in a rail at the stage's right edge, centred on what the sheets at its
+  foot leave open, each a square of its glyph named in its tooltip
+  (`document-view/plan-rail.tsx`, the tools in
+  `document-view/plan-tools.tsx`); the viewer's pill at the foot keeps the pages
+  and the zoom, and a meeting's bar takes its lead and the rail's place.
+  „Anmerkung“ shows wherever the reader may set marks, „Messen“ above it on a
+  drawing (`tape.available`) at every width but not on a phone, which has no
+  measuring. Each takes its tool in hand on the page and a second press lays it
+  down, and its „?“ stands beside it while it is in hand; no tool opens another
+  view. With „Messen“ in hand the points decide: two make a
   length, three or more an area (`closesShape` in `use-sheet-tape.ts`), and
   Enter, a double click, „Fertig“ at the value on touch or a click on the first
   point end it. The engine's value then stands at the line with „Als
   Anmerkung“ and ✕ (`MeasuredChip` in `measure-layer.tsx`); „Als Anmerkung“
-  opens an ordinary point draft holding the value (`ReviewDraft.body`). No
-  hint floats over the page: the only line is „Maßstab prüfen“
+  opens an ordinary point draft holding the value (`ReviewDraft.body`). While a
+  tool waits, its next step in a few words follows a mouse below and left of
+  the cursor, clear of the snap tag and the running length on its right, with
+  „Esc“ beside it („Ersten Punkt anklicken“, „Weiter anklicken · ↵ beendet“;
+  `HintChip` in `document-view/plan-hint.tsx`). It goes when the cursor leaves
+  the stage, rests on a control or a menu opens. On touch the same few words
+  stand once over the page bar (`TouchHint`), and a screen reader hears the
+  whole sentence (`ArmedStatus`). The one line on the page is „Maßstab prüfen“
   (`PlanMeasure`), while the scale is in doubt and a value shows, or the page
-  has none, and with it „≈“ before the value. The pins are live: a press opens the thread
+  has none, and with it „≈“ before the value.
+  A right-click is the menu of what is under it and of the tool in hand
+  (`entriesAt` in `lib/file-view-menu.ts`): on the paper, on a pin, on the
+  desk around the pages („Einpassen“) and on a selected passage of a text, each
+  ending with „Datei ›“, the file's own entries from its ⋯ one step down
+  ([`document-annotations.md`](../architecture/document-annotations.md)).
+  The pins are live: a press opens the thread
   beside the pin, or from the bottom on a narrow view, and Escape steps back
   one thing at a time. The header keeps its one shape; what a new Fassung
   changed is the Index chip on the plan and its one row in Details, in the
@@ -1321,7 +1362,7 @@ handler asks it first. What holds at each stage:
 | Nobody took it | The window guard gives a file drag „no drop" and stops the browser opening the file; it leaves every in-page drag alone, so text still drops into a field | `useWindowDragGuard` |
 | Drop | The files are read synchronously from the event (`readDrop`): folders through the entries API, loose items an entry cannot describe (an Outlook attachment), and a root file the entries API cannot open from the plain list. NAS and VCS metadata directories (`@eaDir`, `.git`, `#recycle`, …) are skipped; what could not be read, and a bound reached, are said | `lib/dropped-entries.ts` |
 | After the drop | The drop goes to the folder it was aimed at, read once into `base` so walking elsewhere while the plan dialog is open changes nothing. A drop while another is being planned, shown or uploaded, or before the folders are loaded, is queued and goes next; the reader is told | `useShelfUpload` |
-| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, an empty file, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“), the limits and the empty files („1 Datei ist leer (0 Byte): bitte erneut hochladen“), lists every path, and copies them. An empty file most likely comes from a folder upload on Windows whose path is too long to read, where the browser hands over 0 bytes; it used to be stored and fail later as `unreadable`. A ZIP's empty member is listed the same way, since its members join the plan as files. The server refuses an empty file too (`422 FILE_EMPTY`), for a drop of loose files and every other door. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
+| The plan says what will be skipped | Before anything is confirmed, the plan asks the uploader which files it will refuse (`refusalOf` on the shelf's upload, the same `uploadRefusal` predicate `validateFileUpload` applies: the accepted types with the image and IFC switches, an empty file, the file size limit, the IFC limit for a model). Those rows are „Wird übersprungen“, never „neu“: the dialog counts them apart („3 Dateien werden übersprungen“), names the types („Dateityp wird nicht angenommen: .dwg (2)“), the limits and the empty files („1 Datei ist leer (0 Byte): bitte erneut hochladen“), lists every path, and copies them. An empty file most likely comes from a folder upload on Windows whose path is too long to read, where the browser hands over 0 bytes; it used to be stored and fail later as `unreadable`. A ZIP's empty member is listed the same way, since its members join the plan as files. The server refuses an empty file too (`422 FILE_EMPTY`), for a drop of loose files and every other door. They are not probed, not sent, and a folder that would hold only them is not created by the ensure request, since the planned folders come from the admitted files alone. A drop of loose files that needs no decision still goes straight to the upload, which says what it skipped. When every file it was handed is empty, it says so once, in the „Upload-Problem“ banner above the list and not again as a toast (`setError(…, { toast: false })`, read by `file-workspace.tsx`); every other upload problem still shows in both. Which types are accepted is unchanged | `lib/folder-upload-plan.ts` (`refusalOf`, `admittedFiles`), `validation.ts` (`uploadRefusal`), `folder-upload-dialog/refused-section.tsx` |
 | A ZIP inside a dropped folder | Unpacks under that folder, beside the files it came with | `lib/expand-zip.ts` (`folderOf`) |
 | The report | The success toast counts what the server took (`uploadFiles` resolves with it), not what the plan selected | `useShelfUpload.applyFolderPlan` |
 | A move is answered | Optimistic, and the toast offers it back („Rückgängig", the same move the other way, with no undo of its own). A refusal is said by its reason, read from the answer's status and `details` and never its English (`lib/move-refusal.ts`): only readable (403), a namesake where a folder would land (`folder-name-taken`, which a rename and a create now say too, instead of a 500), an IFC model bound for a restricted folder, a folder deleted meanwhile. Live re-reads wait while a folder move is on the wire, as they do for documents | `useDocumentMoves`, `useFolderTree`, `lib/documents/folder-route-handlers.ts` |

@@ -1,10 +1,11 @@
 'use client'
 
 import { useImperativeHandle, useRef, type JSX, type KeyboardEvent, type Ref } from 'react'
+import { DOCUMENT_FRAME_ROOT } from '@/components/ui/document-frame'
 import { documentFileUrl } from '@/lib/documents/urls'
 import { SimilarPassagesDialog } from '@/features/similar-passages'
+import { useShownVersion } from '../../lib/shown-version'
 import { typing } from '../../lib/typing-target'
-import type { PlanMarks } from './use-plan-marks'
 import type { DocumentViewProps } from './document-view-props'
 import { useDocumentViewState, type DocumentViewState } from './use-document-view-state'
 import { useViewLayout } from './use-view-layout'
@@ -13,6 +14,7 @@ import { ChangePanel } from './change-panel'
 import { ViewHeader } from './view-header'
 import { ViewPlan } from './view-plan'
 import { useViewRound } from './view-round'
+import { useFileMenu } from './use-file-menu'
 import { ViewDownloadFailure, ViewStatus } from './view-status'
 
 export type { DocumentViewProps } from './document-view-props'
@@ -26,11 +28,17 @@ export interface DocumentViewHostProps extends DocumentViewProps {
   ref?: Ref<DocumentViewHandle>
 }
 
-export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.Element {
+export function DocumentView(props: DocumentViewHostProps): JSX.Element {
+  const version = useShownVersion(props.file)
+  return <VersionView key={version} {...props} />
+}
+
+function VersionView({ placeLabel, ref, ...props }: DocumentViewHostProps): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null)
   const layout = useViewLayout(root, props.placement)
   const state = useDocumentViewState(props, layout)
   const round = useViewRound(state)
+  const fileMenu = useFileMenu(state, round.menuEntries)
   const { plan, frame, stepBack } = state
   useImperativeHandle(ref, () => ({ stepBack }), [stepBack])
   return (
@@ -40,26 +48,26 @@ export function DocumentView({ placeLabel, ref, ...props }: DocumentViewHostProp
       onKeyDown={(event) =>
         planKey(
           event,
-          { stepBack, measureKey: state.isModel ? state.model.measureKey : plan.measureKey },
+          { stepBack, measureKey: state.surface.kind === 'model' ? state.model.measureKey : plan.measureKey },
           (key) => frame.frameKey(key) || round.walkKey(key)
         )
       }
       data-placement={layout.placement}
       data-width={layout.width}
       data-device={layout.device}
-      className="@container bg-card relative flex h-full min-h-0 min-w-0 flex-col"
+      className={DOCUMENT_FRAME_ROOT}
     >
       <ViewHeader
         state={state}
         placeLabel={placeLabel}
         onExpand={props.onExpand}
-        menuEntries={round.menuEntries}
+        fileMenu={fileMenu}
         meeting={round.meeting.header}
       />
       <ViewStatus state={state} />
       <ViewDownloadFailure state={state} />
       <div className="flex min-h-0 flex-1">
-        <ViewPlan state={state} meeting={round.meeting} />
+        <ViewPlan state={state} meeting={round.meeting} fileMenu={fileMenu.entries} />
         {layout.width === 'wide' && <ViewDetails state={state} detailsLead={props.detailsLead} />}
         {layout.width === 'wide' && <ViewChanges state={state} side />}
       </div>
@@ -94,7 +102,7 @@ const PRESSABLE = 'button, a, [role="button"], [role="menuitem"]'
 
 function planKey(
   event: KeyboardEvent<HTMLElement>,
-  plan: Pick<PlanMarks, 'stepBack' | 'measureKey'>,
+  plan: { stepBack: () => boolean; measureKey: (key: string) => boolean },
   walkKey: (key: string) => boolean
 ): void {
   if (event.defaultPrevented) return

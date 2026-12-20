@@ -8,7 +8,7 @@ prod    ──(promotion PR, reviewers)──▶ deploy.yml ──▶ pulumi up 
 ```
 
 CI builds each image only when GHCR has no image with the same inputs, and tags
-every image (backend, frontend, web, cms, code-runner, browser-renderer, files) `sha-<commit>` once every check on the commit has passed
+every image (backend, frontend, web, cms, code-runner, browser-renderer, files, gotenberg) `sha-<commit>` once every check on the commit has passed
 ([ci.md](../contributing/ci.md#images-and-deploys)). So every commit CI passed
 has every image, every deploy pins every service to the commit it deploys, and
 a commit CI failed cannot be deployed by accident.
@@ -179,7 +179,7 @@ sets it and checks `git diff origin/prod -- deploy/pulumi/Pulumi.prod.yaml`.
 
 - after a green CI run, every service (the CMS's `cmsImage`, the code runner's
   `grid-oib:codeRunnerImage`, the browser renderer's
-  `grid-oib:browserRendererImage` and the file service's `grid-oib:filesImage` included) is the commit's `sha-<40-hex>` tag,
+  `grid-oib:browserRendererImage`, the file service's `grid-oib:filesImage` and the converter's `grid-oib:gotenbergImage` included) is the commit's `sha-<40-hex>` tag,
   which the workflow verifies GHCR has before it pins anything;
 - an operator rollback (dispatch with `imageTag`) pins every service to that tag,
   verified the same way;

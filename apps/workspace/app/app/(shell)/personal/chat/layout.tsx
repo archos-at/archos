@@ -10,5 +10,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function PersonalChatLayout({ children }: { children: React.ReactNode }): JSX.Element {
-  return <FilePreviewBridge>{children}</FilePreviewBridge>
+  return <FilePreviewBridge side={null}>{children}</FilePreviewBridge>
 }

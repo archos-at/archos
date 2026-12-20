@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+features:
+  - >
+    An assistant you connect to the workspace, such as Claude, can now run a short script that works
+    through many projects or documents in one step, with your rights, and hand back a table or file.
+    Deleting and other decisions that are yours still come to you one at a time.

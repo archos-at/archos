@@ -159,7 +159,7 @@ export async function assertMoveKeepsOutOfStandards(
   const document = await findOfficeShelfDocument(documentId, session.organizationId, await officeShelfReader(session))
   if (!document || inTree(hidden, document.folderId)) return
   throw new UnprocessableError(
-    `A file comes under ${STANDARDS_FOLDER_NAME} only as a norm: take it with base-knowledge-propose or the norm dialog, which files it there.`,
+    `A file comes under ${STANDARDS_FOLDER_NAME} only as a norm: take it with base-knowledge-change \`act: propose\` or the norm dialog, which files it there.`,
   )
 }
 

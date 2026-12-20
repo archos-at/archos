@@ -5,7 +5,9 @@ import {
   parseRevisionLinkNames,
   referencedNames,
   resolveRevisionLinks,
+  withComparedChange,
   type RevisionLinkNames,
+  type RevisionLinks,
   type RevisionRef,
 } from './revision-links'
 
@@ -157,5 +159,37 @@ describe('resolveRevisionLinks', () => {
         ),
       ).toBeNull()
     })
+  })
+})
+
+describe('withComparedChange', () => {
+  const NO_CHANGE = 'Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.'
+  const older = { id: 'doc-a', filename: 'Grundriss EG_A.pdf' }
+  const links = (changeSummary: RevisionLinks['changeSummary']): RevisionLinks => ({ supersededBy: null, supersedes: [older], suggestion: null, changeSummary })
+
+  it('says what the comparison found against the revision before, in place of what the summaries guessed', () => {
+    const compared = { olderDocumentId: 'doc-b', differences: 2, lines: ['Küche: 3,00, war 4,00', 'Schlafen: 6,00, war 5,00'] }
+    expect(withComparedChange(links({ text: NO_CHANGE, basis: 'previous' }), 'doc-b', compared)?.changeSummary).toEqual({
+      text: '- Küche: 3,00, war 4,00\n- Schlafen: 6,00, war 5,00',
+      basis: 'previous',
+    })
+  })
+
+  it('names the older document the comparison laid it on, and keeps at most five lines', () => {
+    const lines = ['1', '2', '3', '4', '5', '6']
+    const summary = withComparedChange(links(null), 'doc-b', { olderDocumentId: 'doc-a', differences: 6, lines })?.changeSummary
+    expect(summary).toEqual({ text: '- 1\n- 2\n- 3\n- 4\n- 5', basis: older })
+  })
+
+  it('drops the summaries’ verdict when the comparison counted changes it cannot word, so the two never disagree', () => {
+    const compared = { olderDocumentId: 'doc-b', differences: 1, lines: [] }
+    expect(withComparedChange(links({ text: NO_CHANGE, basis: 'previous' }), 'doc-b', compared)?.changeSummary).toBeNull()
+  })
+
+  it('leaves the summaries be when the comparison found nothing or has not run', () => {
+    const kept = links({ text: NO_CHANGE, basis: 'previous' })
+    expect(withComparedChange(kept, 'doc-b', { olderDocumentId: 'doc-b', differences: 0, lines: [] })).toBe(kept)
+    expect(withComparedChange(kept, 'doc-b', null)).toBe(kept)
+    expect(withComparedChange(null, 'doc-b', null)).toBeNull()
   })
 })

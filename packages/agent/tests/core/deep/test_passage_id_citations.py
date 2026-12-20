@@ -82,10 +82,10 @@ async def test_the_model_reads_turn_wide_ids_and_the_answer_binds_each_passage_i
     turn = await _first_turn(SourceRegistry(), InMemorySaver())
 
     (result,) = [message for message in turn.messages if isinstance(message, ToolMessage)]
-    assert [line for line in result.content.splitlines() if line.startswith("--- ")] == [
-        "--- [S1] ---",
-        "--- [S2] ---",
-        "--- [S3] ---",
+    assert [line for line in result.content.splitlines() if line.startswith("[S")] == [
+        "[S1] 5.1, p.12",
+        "[S2] 5.2, p.12",
+        "[S3] 5.1, p.12",
     ]
     sources = turn.answer_result["verified_sources"]
     assert [(s["number"], s["citation_key"], s["clause"]) for s in sources] == [

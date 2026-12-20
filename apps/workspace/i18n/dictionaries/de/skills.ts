@@ -48,10 +48,6 @@ export const skills: typeof en.skills = {
       platform: 'Von {productName}',
       shadowedBy: 'Nicht in Verwendung: der Skill gleichen Namens ({holder}) gilt',
     },
-    scope: {
-      chatOnly: 'Nur Chat-Agent',
-      deepOnly: 'Nur Deep Research',
-    },
     actions: {
       edit: 'Bearbeiten',
       delete: 'Löschen',
@@ -226,18 +222,6 @@ export const skills: typeof en.skills = {
       split: 'Text und Vorschau',
       preview: 'Nur Vorschau',
       fullscreen: 'Vollbild',
-    },
-    agents: {
-      heading: 'Verfügbarkeit',
-      hint: 'Welche Agenten diesen Skill verwenden dürfen. Standard: beide.',
-      chat: {
-        label: 'Chat-Agent',
-        hint: 'Beantwortet Fragen im Chat. Hier rufen Sie den Skill mit „/“ auf.',
-      },
-      deep: {
-        label: 'Deep-Research-Agent',
-        hint: 'Führt die ausführliche Recherche im Hintergrund aus und schreibt den Bericht.',
-      },
     },
     raw: {
       heading: 'Erweitert: SKILL.md direkt bearbeiten',

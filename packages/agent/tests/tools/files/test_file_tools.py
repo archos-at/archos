@@ -2,6 +2,7 @@ import uuid
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import ValidationError
 
 import agent.project_context as pc
 from agent.cards.registry import CardRegistry
@@ -170,6 +171,46 @@ class TestProposalsNeverWrite:
         assert registry.snapshot() == []
         assert "already exists" in result
 
+    async def test_a_folder_proposed_in_this_turn_takes_a_move_that_makes_it_on_acceptance(self, monkeypatch, registry):
+        stored: list[dict] = []
+
+        async def store(kind, payload, *, card_index=None):
+            stored.append(payload)
+            return str(uuid.uuid4())
+
+        monkeypatch.setattr(proposals_client, "create_proposal", store)
+        await _propose("create_folder", new_name="Fotos", target_folder="Einreichung")
+        result = await _move(document="Grundriss OG.pdf", target_folder="fotos")
+
+        folder, move = registry.snapshot()
+        assert move["operations"][0]["target_folder"] == "Einreichung/Fotos"
+        assert stored[1]["new_folder"] == {"path": "Einreichung/Fotos"}
+        assert "new_folder" not in stored[0]
+        assert "also makes the proposed folder" in result
+
+    async def test_a_move_into_a_folder_that_holds_files_creates_nothing(self, monkeypatch, registry):
+        stored: list[dict] = []
+
+        async def store(kind, payload, *, card_index=None):
+            stored.append(payload)
+            return str(uuid.uuid4())
+
+        monkeypatch.setattr(proposals_client, "create_proposal", store)
+        await _move(document="Grundriss OG.pdf", target_folder="Einreichung")
+        assert "new_folder" not in stored[0]
+
+    async def test_a_folder_proposed_twice_in_one_turn_is_one_card(self, registry):
+        await _propose("create_folder", new_name="Fotos")
+        result = await _propose("create_folder", new_name="fotos")
+        assert len(registry.snapshot()) == 1
+        assert "already proposed" in result
+
+    async def test_an_office_shelf_document_does_not_move_into_a_proposed_project_folder(self, registry):
+        await _propose("create_folder", new_name="Fotos")
+        result = await _move(document="Musterbescheid.pdf", target_folder="Fotos")
+        assert len(registry.snapshot()) == 1
+        assert "Not found" in result
+
 
 class TestRefusals:
     async def test_a_chat_without_a_project_has_nothing_to_organise(self, monkeypatch, registry):
@@ -192,6 +233,9 @@ class TestRefusals:
 
 class TestOneToolFourOperations:
     async def test_an_unknown_operation_is_refused_and_names_the_four(self, registry):
-        result = await _propose("delete", document="Grundriss OG.pdf")
+        async with propose_file_change(ProposeFileChangeConfig(), MagicMock()) as info:
+            schema = info.input_schema.model_json_schema()
+            with pytest.raises(ValidationError, match="'move', 'rename', 'create_folder' or 'assign'"):
+                info.input_schema(operation="delete", document="Grundriss OG.pdf")
+        assert schema["properties"]["operation"]["enum"] == ["move", "rename", "create_folder", "assign"]
         assert registry.snapshot() == []
-        assert "move, rename, create_folder, assign" in result

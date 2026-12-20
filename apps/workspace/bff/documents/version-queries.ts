@@ -135,5 +135,5 @@ export async function getDocumentVersionView(
   await getAccessibleDocument(session, documentId, 'read')
   const version = await findDocumentVersion(versionId, documentId, session.organizationId)
   if (!version) throw new NotFoundError('Version not found')
-  return toDocumentVersionView(version)
+  return toDocumentVersionView(session.organizationId, version)
 }

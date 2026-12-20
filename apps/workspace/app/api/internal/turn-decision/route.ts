@@ -15,7 +15,7 @@ export const POST = internalApiRoute(
     const session = await timing.time('session', () => requirePinnedSession(context))
     const data = await timing.time('decide', () =>
       withTenant({ organizationId: context.organizationId, userId: context.userId }, () =>
-        decideTurn(session, context, input.answerMessageId ?? null),
+        decideTurn(session, context, input.answerMessageId ?? null, Date.now(), input.focus),
       ),
     )
     return NextResponse.json(data, { headers: { 'Server-Timing': timing.header() } })

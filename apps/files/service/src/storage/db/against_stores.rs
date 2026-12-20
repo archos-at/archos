@@ -462,6 +462,38 @@ async fn flow_db_only_a_document_cut_by_an_older_version_is_leased_to_be_cut_aga
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_read_before_screening_existed_is_counted_and_cut_again_as_unchecked() -> Fallible<()> {
+    let world = World::open().await?;
+    let unscreened = world.read("Basiskorpus.pdf").await?;
+    world.cut_before(unscreened).await?;
+    sqlx::query("UPDATE files.document SET screened = NULL, screened_with = NULL WHERE id = $1").bind(unscreened.0).execute(&world.pool).await?;
+    let counted = world.db.counted().await?;
+    assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_skipped, counted.outdated_cut_unswept), (1, 0, 0), "{counted:?}");
+
+    let leased = world.outdated(100).await?;
+    assert_eq!(ids(&leased), vec![unscreened], "a document never screened is cut again");
+    let first = leased.first().ok_or("one document is leased")?;
+    assert!(world.db.recut(first, Recut::Cut { pages: 2, passages: 5 }).await?);
+    let counted = world.db.counted().await?;
+    assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_skipped, counted.outdated_cut_unswept), (0, 0, 0), "{counted:?}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn flow_db_a_document_on_an_older_cut_the_sweep_cannot_take_is_counted_as_unswept() -> Fallible<()> {
+    let world = World::open().await?;
+    let (mismatched, unlearned) = (world.read("Anderer-Stand.pdf").await?, world.read("Ohne-Lernen.pdf").await?);
+    world.cut_before(mismatched).await?;
+    world.cut_before(unlearned).await?;
+    sqlx::query("UPDATE files.document SET shown_round = round + 1 WHERE id = $1").bind(mismatched.0).execute(&world.pool).await?;
+    sqlx::query("UPDATE files.document SET learned = NULL WHERE id = $1").bind(unlearned.0).execute(&world.pool).await?;
+    let counted = world.db.counted().await?;
+    assert_eq!((counted.outdated_cut_pending, counted.outdated_cut_unswept), (1, 1), "{counted:?}");
+    assert_eq!(ids(&world.outdated(100).await?), vec![unlearned], "only the one that shows its own round is leased");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn flow_db_no_document_is_cut_again_while_a_fresh_read_waits_or_runs() -> Fallible<()> {
     let world = World::open().await?;
     let outdated = world.read("Alt.pdf").await?;

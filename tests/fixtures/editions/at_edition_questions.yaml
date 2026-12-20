@@ -55,10 +55,10 @@ questions:
   family: OIB-RL 1
   suite: core
   question: Wir reichen am 10. November 2026 im Burgenland ein. Welche Fassung der OIB-RL 1 müssen wir einhalten, und seit wann gilt sie dort?
-  relation: at-1-oib-rl-1-2019
+  relation: at-1-oib-rl-1-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
 - id: r1-bgld-rl2
@@ -69,10 +69,10 @@ questions:
   family: OIB-RL 2
   suite: core
   question: Gilt im Burgenland bei Einreichung am 10. November 2026 die OIB-RL 2 in der Ausgabe 2019, 2023 oder 2025? Bitte mit LGBl und Link.
-  relation: at-1-oib-rl-2-2019
+  relation: at-1-oib-rl-2-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
 - id: r1-bgld-rl3
@@ -83,10 +83,10 @@ questions:
   family: OIB-RL 3
   suite: core
   question: Welche Ausgabe der OIB-Richtlinie 3 ist im Burgenland für eine Einreichung am 10. November 2026 verbindlich, und durch welche Verordnung?
-  relation: at-1-oib-rl-3-2019
+  relation: at-1-oib-rl-3-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
 - id: r1-bgld-rl4
@@ -97,10 +97,10 @@ questions:
   family: OIB-RL 4
   suite: core
   question: Wir reichen am 10. November 2026 im Burgenland ein. Welche Fassung der OIB-RL 4 müssen wir einhalten, und seit wann gilt sie dort?
-  relation: at-1-oib-rl-4-2019
+  relation: at-1-oib-rl-4-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
 - id: r1-bgld-rl5
@@ -111,10 +111,10 @@ questions:
   family: OIB-RL 5
   suite: core
   question: Gilt im Burgenland bei Einreichung am 10. November 2026 die OIB-RL 5 in der Ausgabe 2019, 2023 oder 2025? Bitte mit LGBl und Link.
-  relation: at-1-oib-rl-5-2019
+  relation: at-1-oib-rl-5-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
 - id: r1-bgld-rl6
@@ -1537,10 +1537,10 @@ questions:
   family: OIB-RL 2
   suite: core
   question: Im Burgenland gilt die OIB-RL 2 Ausgabe Mai 2023. Wie lang darf ein Fluchtweg sein?
-  relation: at-1-oib-rl-2-2019
+  relation: at-1-oib-rl-2-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
     premise: '2023'
@@ -1552,10 +1552,10 @@ questions:
   family: OIB-RL 5
   suite: core
   question: Welche Schallschutzwerte verlangt die OIB-RL 5 2023 für ein Reihenhaus in Eisenstadt?
-  relation: at-1-oib-rl-5-2019
+  relation: at-1-oib-rl-5-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
     premise: '2023'
@@ -1789,10 +1789,10 @@ questions:
   family: OIB-RL 1
   suite: core
   question: In Eisenstadt gilt nach der NÖ BTV 2014 die OIB-RL 1 Ausgabe Mai 2023. Welche Nachweise brauchen wir?
-  relation: at-1-oib-rl-1-2019
+  relation: at-1-oib-rl-1-2019-lgbl-75-2026
   expect:
     edition: '2019'
-    lgbl: 22/2021
+    lgbl: 75/2026
     in_force: '2021-04-10'
     ris_link: true
     premise: NÖ BTV 2014

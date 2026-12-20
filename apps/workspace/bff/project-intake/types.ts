@@ -47,6 +47,9 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 export const INTAKE_MODES = ['active', 'closing'] as const
 export type IntakeMode = (typeof INTAKE_MODES)[number]
 
+export const SETUP_STEPS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
+export type SetupStep = (typeof SETUP_STEPS)[number]
+
 export const INTAKE_NEED_TYPES = [
   'single_select',
   'multi_select',
@@ -134,6 +137,38 @@ export const needOptionSchema = z.object({
 })
 export type NeedOption = z.infer<typeof needOptionSchema>
 
+export const SOURCE_DOCUMENT_KINDS = [
+  'titleBlock',
+  'siteLayout',
+  'submissionSiteLayout',
+  'floorLayout',
+  'section',
+  'elevation',
+  'buildingDescription',
+  'permit',
+  'landRegister',
+  'zoning',
+  'developmentPlan',
+  'energyCertificate',
+  'fireSafety',
+  'structural',
+  'hazardZonePlan',
+  'contaminatedSites',
+  'noise',
+  'heritageList',
+] as const
+export type SourceDocumentKind = (typeof SOURCE_DOCUMENT_KINDS)[number]
+
+export const UNREADABLE_REASONS = ['failed', 'partial'] as const
+export type UnreadableReason = (typeof UNREADABLE_REASONS)[number]
+export const MAX_UNREADABLE_SOURCES = 3
+
+export const unreadableSourceSchema = z.object({
+  fileName: z.string().min(1).max(500),
+  reason: z.enum(UNREADABLE_REASONS),
+})
+export type UnreadableSource = z.infer<typeof unreadableSourceSchema>
+
 export const needSchema = z.object({
   key,
   baseKey: key,
@@ -144,6 +179,9 @@ export const needSchema = z.object({
   unit: z.string().max(20).optional(),
   why: z.string().max(1000).optional(),
   foundIn: z.array(z.string().min(1).max(100)).max(20),
+  sourceDocuments: z.array(z.enum(SOURCE_DOCUMENT_KINDS)).max(20).optional(),
+  unreadable: z.array(unreadableSourceSchema).max(MAX_UNREADABLE_SOURCES).optional(),
+  display: z.string().max(1000).optional(),
   decisive: z.boolean(),
   state: z.enum(NEED_STATES),
 })
@@ -163,6 +201,20 @@ export const suggestionSchema = z.object({
 })
 export type Suggestion = z.infer<typeof suggestionSchema>
 
+export const crossedLimitSchema = z.object({
+  key,
+  existing: z.number(),
+  planned: z.number(),
+  limit: z.number(),
+})
+export type CrossedLimit = z.infer<typeof crossedLimitSchema>
+
+export const classShiftSchema = z.object({
+  existing: z.object({ value: z.number().int().min(1).max(5).nullable(), highRise: z.boolean() }),
+  crossed: z.array(crossedLimitSchema).max(20),
+})
+export type ClassShift = z.infer<typeof classShiftSchema>
+
 export const derivationViewSchema = z.object({
   buildingId: z.string().min(1).max(32),
   rule: z.enum(DERIVATION_RULES),
@@ -171,6 +223,7 @@ export const derivationViewSchema = z.object({
   highRise: z.boolean(),
   inputs: z.array(derivationInputSchema).max(20),
   missing: z.array(key).max(20),
+  shift: classShiftSchema.optional().describe('Set only when the project raises the existing building’s class.'),
 })
 export type DerivationView = z.infer<typeof derivationViewSchema>
 
@@ -220,6 +273,26 @@ export const locationRegisterViewSchema = z.object({
 })
 export type LocationRegisterView = z.infer<typeof locationRegisterViewSchema>
 
+export const PROCEDURE_DATE_STATES = ['open', 'suggested', 'confirmed', 'unknown'] as const
+
+export const procedureDateViewSchema = z
+  .object({
+    key,
+    value: z.string().max(20).nullable(),
+    state: z.enum(PROCEDURE_DATE_STATES),
+  })
+  .strict()
+export type ProcedureDateView = z.infer<typeof procedureDateViewSchema>
+
+export const procedureViewSchema = z
+  .object({
+    filedOn: procedureDateViewSchema,
+    decidedOn: procedureDateViewSchema,
+    worksStartedOn: procedureDateViewSchema,
+  })
+  .strict()
+export type ProcedureView = z.infer<typeof procedureViewSchema>
+
 export const intakeViewSchema = z.object({
   projectId: z.guid(),
   status: z.enum(INTAKE_STATUSES),
@@ -246,8 +319,10 @@ export const intakeViewSchema = z.object({
   canDecide: z.boolean(),
   canComplete: z.boolean(),
   applicableLaw: projectLawSchema.optional(),
+  procedure: procedureViewSchema.optional(),
   locationRegister: locationRegisterViewSchema.optional(),
   setupPublished: z.boolean().optional(),
+  setupStep: z.enum(SETUP_STEPS).optional(),
   readingProgress: z.object({
     documentsOpened: count,
     documentsTotal: count,
@@ -271,11 +346,16 @@ export const startIntakeRequestSchema = z
   .strict()
 export type StartIntakeRequest = z.infer<typeof startIntakeRequestSchema>
 
+export const setupStepRequestSchema = z.object({ step: z.enum(SETUP_STEPS) }).strict()
+export const setupStepResponseSchema = z.object({ step: z.enum(SETUP_STEPS) })
+export type SetupStepResponse = z.infer<typeof setupStepResponseSchema>
+
 export const intakeDecisionSchema = z.discriminatedUnion('action', [
   z.object({ key, action: z.literal('confirm'), alternativeIndex: alternativeIndex.optional() }).strict(),
   z.object({ key, action: z.literal('dismiss'), alternativeIndex: alternativeIndex.optional() }).strict(),
   z.object({ key, action: z.literal('answer'), value: ProjectPrimitiveValueSchema }).strict(),
   z.object({ key, action: z.literal('unknown') }).strict(),
+  z.object({ key, action: z.literal('clear') }).strict(),
 ])
 export type IntakeDecision = z.infer<typeof intakeDecisionSchema>
 
@@ -328,22 +408,26 @@ export const recordValueSchema = z
   .strict()
 export type RecordValue = z.infer<typeof recordValueSchema>
 
+export const intakeReadingNeedsQuerySchema = z.object({ jobId }).strict()
+export type IntakeReadingNeedsQuery = z.infer<typeof intakeReadingNeedsQuerySchema>
+
+export const intakeReadingRecordRequestSchema = z
+  .object({
+    jobId,
+    values: z.array(recordValueSchema).min(1).max(MAX_RECORD_VALUES),
+  })
+  .strict()
+export type IntakeReadingRecordRequest = z.infer<typeof intakeReadingRecordRequestSchema>
+
+export const intakeReadingWithdrawRequestSchema = z
+  .object({
+    jobId,
+    keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
+  })
+  .strict()
+export type IntakeReadingWithdrawRequest = z.infer<typeof intakeReadingWithdrawRequestSchema>
+
 export const internalIntakeRequestSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('needs'), jobId }).strict(),
-  z
-    .object({
-      op: z.literal('record'),
-      jobId,
-      values: z.array(recordValueSchema).min(1).max(MAX_RECORD_VALUES),
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('withdraw'),
-      jobId,
-      keys: z.array(key).min(1).max(MAX_RECORD_VALUES),
-    })
-    .strict(),
   z
     .object({
       op: z.literal('progress'),
@@ -414,9 +498,6 @@ export const internalIntakeFinishResponseSchema = z.object({
 export type InternalIntakeFinishResponse = z.infer<typeof internalIntakeFinishResponseSchema>
 
 export const INTERNAL_INTAKE_RESPONSE_SCHEMAS = {
-  needs: internalIntakeNeedsResponseSchema,
-  record: internalIntakeRecordResponseSchema,
-  withdraw: internalIntakeWithdrawResponseSchema,
   progress: internalIntakeProgressResponseSchema,
   finish: internalIntakeFinishResponseSchema,
 } as const satisfies Record<InternalIntakeOp, z.ZodType>

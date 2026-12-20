@@ -1,30 +1,31 @@
 'use client'
 
-import { useMemo } from 'react'
+import { type Ref, useMemo } from 'react'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { mediaTypeOf } from '@/lib/documents/preview-types'
+import { PASSAGE_SOURCE_ATTRIBUTE } from '../lib/selected-passage'
 import { parseDelimited } from '@/lib/text/delimited'
 import { cn } from '@/lib/utils'
-
-export const TEXT_PAGE_TYPES = ['text/plain', 'text/markdown', 'text/x-markdown', 'text/csv']
-
-export function isTextPageType(contentType: string | null | undefined): boolean {
-  return TEXT_PAGE_TYPES.includes(contentType ?? '')
-}
 
 export function FileTextPage({
   text,
   truncated,
   contentType,
   truncatedLabel,
+  passageSource,
+  sourceRef,
   className,
 }: {
   text: string
   truncated: boolean
   contentType: string | null | undefined
   truncatedLabel: string
+  passageSource?: string
+  sourceRef?: Ref<HTMLDivElement>
   className?: string
 }) {
-  const kind = contentType === 'text/csv' ? 'csv' : contentType === 'text/plain' ? 'plain' : 'markdown'
+  const type = mediaTypeOf(contentType)
+  const kind = type === 'text/csv' ? 'csv' : type === 'text/plain' ? 'plain' : 'markdown'
 
   return (
     <div
@@ -33,7 +34,7 @@ export function FileTextPage({
         className
       )}
     >
-      <div className="overflow-x-auto p-4 @2xl:p-6">
+      <div ref={sourceRef} className="overflow-x-auto p-4 @2xl:p-6" {...(passageSource ? { [PASSAGE_SOURCE_ATTRIBUTE]: passageSource } : {})}>
         {kind === 'csv' ? (
           <DelimitedTable text={text} />
         ) : kind === 'plain' ? (

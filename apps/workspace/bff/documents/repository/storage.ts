@@ -1,33 +1,50 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withOptionalTenant } from '@/lib/db/tenant-context'
-import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
-import { NAMESPACED_AGENT_PRODUCERS } from '../agent-namespace'
 import { outsideTheBin } from '../shelf'
-import { documentVisibleTo, internalRead, SCREENED_ONLY } from '../visibility'
+import type { DocumentScreeningOutcome } from '@/lib/db/schema/documents'
+import { documentVisibleTo, internalRead, screenedFor, underLiveNameIndex } from '../visibility'
 
 export interface StoredDocumentFile {
   id: string
+  organizationId: string
   fileId: string | null
   contentType: string | null
   versionId: string | null
+  status: string
+  authoredBy: string
+  screeningOutcome: DocumentScreeningOutcome | null
+  contentHash: string | null
+  screenedHash: string | null
 }
 
 const storedFileColumns = {
   id: documents.id,
+  organizationId: documents.organizationId,
   fileId: documents.fileId,
   contentType: documents.contentType,
   versionId: documents.publishedVersionId,
+  status: documents.status,
+  authoredBy: documents.authoredBy,
+  screeningOutcome: documents.screeningOutcome,
+  contentHash: documents.contentHash,
+  screenedHash: documents.screenedHash,
 }
 
-function readableUserFileIn(collectionName: string, organizationId: string | undefined): SQL[] {
+export interface StoredFileReader {
+  readonly userId?: string
+}
+
+function readableFileIn(collectionName: string, organizationId: string | undefined, reader: StoredFileReader): SQL[] {
   return [
     eq(documents.collectionName, collectionName),
-    eq(documents.authoredBy, 'user'),
     ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-  ]
+    eq(documents.lifecycle, 'active'),
+    outsideTheBin(),
+    documentVisibleTo(screenedFor(reader.userId)),
+  ].filter((condition): condition is SQL => condition !== undefined)
 }
 
 const NAME_AMBIGUITY_PROBE = 2
@@ -36,6 +53,7 @@ export async function findStoredFilesByCollectionAndFilename(
   collectionName: string,
   filename: string,
   organizationId?: string,
+  reader: StoredFileReader = {},
 ): Promise<StoredDocumentFile[]> {
   const db = getDb()
   return withOptionalTenant(
@@ -49,10 +67,7 @@ export async function findStoredFilesByCollectionAndFilename(
         .where(
           and(
             eq(documents.filename, filename),
-            ...readableUserFileIn(collectionName, organizationId),
-            eq(documents.lifecycle, 'active'),
-            outsideTheBin(),
-            documentVisibleTo(SCREENED_ONLY),
+            ...readableFileIn(collectionName, organizationId, reader),
           ),
         )
         .orderBy(desc(documents.createdAt))
@@ -64,6 +79,7 @@ export async function findReadableStoredFileById(
   documentId: string,
   collectionName: string,
   organizationId?: string,
+  reader: StoredFileReader = {},
 ): Promise<StoredDocumentFile | null> {
   const db = getDb()
   const [row] = await withOptionalTenant(
@@ -74,40 +90,7 @@ export async function findReadableStoredFileById(
       db
         .select(storedFileColumns)
         .from(documents)
-        .where(
-          and(eq(documents.id, documentId), ...readableUserFileIn(collectionName, organizationId), documentVisibleTo(SCREENED_ONLY)),
-        )
-        .limit(1),
-  )
-  return row ?? null
-}
-
-export async function findPublishedVersionFile(
-  documentId: string,
-  versionId: string,
-  organizationId?: string,
-): Promise<StoredDocumentFile | null> {
-  const db = getDb()
-  const [row] = await withOptionalTenant(
-    organizationId,
-    'internal document-file lookup of an earlier version: the document was already found readable ' +
-      'by id and collection, the version must belong to it',
-    () =>
-      db
-        .select({
-          id: documentVersions.documentId,
-          fileId: documentVersions.fileId,
-          contentType: documentVersions.contentType,
-          versionId: documentVersions.id,
-        })
-        .from(documentVersions)
-        .where(
-          and(
-            eq(documentVersions.id, versionId),
-            eq(documentVersions.documentId, documentId),
-            isNotNull(documentVersions.publishedAt),
-          ),
-        )
+        .where(and(eq(documents.id, documentId), ...readableFileIn(collectionName, organizationId, reader)))
         .limit(1),
   )
   return row ?? null
@@ -165,7 +148,7 @@ export async function listDocumentIdsInCollection(
           and(
             eq(documents.collectionName, collectionName),
             ...(organizationId ? [eq(documents.organizationId, organizationId)] : []),
-            or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS])),
+            underLiveNameIndex(),
             documentVisibleTo(internalRead('identity')),
           ),
         )

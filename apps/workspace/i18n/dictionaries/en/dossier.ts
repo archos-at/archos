@@ -57,6 +57,7 @@ export const dossier = {
     parking_spaces: 'Parking spaces',
     use: 'Use',
     construction_method: 'Construction method',
+    escape_level: 'Escape level',
     escape_route_length: 'Escape route length',
     room_height: 'Room height',
     energy_class: 'Energy class',

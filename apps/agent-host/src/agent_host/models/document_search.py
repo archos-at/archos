@@ -162,6 +162,6 @@ class GroupedDocumentSearchRequest(BaseModel):
         description=(
             "Who asks, when this route should trace the search itself: `workspace_search` (the BFF's search, "
             "ADR-0136) is a `retrieve.workspace_search` observation. Absent for the cross-project lookup, which "
-            "Piloti's `project_lookup` tool already traces."
+            "the agent's cross-project presenter already traces."
         ),
     )

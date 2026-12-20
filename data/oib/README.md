@@ -47,8 +47,9 @@ onto one before parsing; each of these eleven is a manifestation's `corpusFile`
 in `configs/knowledge-packs/at.json`. Tying a passage to its edition by its
 file's name is the bridge until retrieval reads the edition from the chunk's
 `edition_id`. The
-Änderungen diff documents are kept out of retrieval by name
-(`knowledge_search.exclude_file_names` in `configs/config_oib_openrouter.yml`),
-so a new published name there needs a new line in that list;
+Änderungen documents are change documents (`oib_amendment`, from their name in
+`guess_doc_class`): a rule question leaves them out and a question about what
+changed between editions brings them first (`knowledge_layer/search/edition_changes.py`).
+A new published spelling of one needs `guess_doc_class` to class it as one;
 `TestPublishedOibFilenames` in `packages/agent/tests/common/test_norm_registry.py`
-fails until it has one.
+checks every name it lists.

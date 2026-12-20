@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import type { ReactElement } from 'react'
+import { fireEvent, render as renderUi, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { strToU8, zipSync } from 'fflate'
@@ -7,8 +8,20 @@ import { server } from '@/mocks/server'
 import { OfficeShelfWorkspace } from './office-shelf-workspace'
 import { useOfficeShelfDocuments } from '../hooks/use-office-shelf-documents'
 import { shelfGet, shelfPost } from '@/test-utils/shelf-handlers'
+import { FilePreviewHost } from './file-preview-host'
+import { resetPreviewStore } from './project-file-workspace.fixtures'
+
+const render = (ui: ReactElement) =>
+  renderUi(
+    <>
+      {ui}
+      <FilePreviewHost />
+    </>,
+  )
+
 afterEach(() => {
   vi.restoreAllMocks()
+  resetPreviewStore()
 })
 
 const toastSuccess = vi.fn()

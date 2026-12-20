@@ -38,8 +38,14 @@ vulnerabilities:
       fixed in 3.19) and rabbitmq 4.2.9-management (2.39-0ubuntu8.9, fixed in
       8.13). None of them passes OUTPUT_CHARSET either. Their rebuilds that
       carry the fix (clickhouse 26.8.59.11 of 2026-12-08, rabbitmq of
-      2026-12-04) are under two weeks old on 2026-12-09, and pgbouncer's
-      newest build is our pin. Move those pins too before deleting this entry.
+      2026-12-04) are under two weeks old on 2026-12-09. pgbouncer moved to
+      1.26.2-202612161030-trixie on 2026-12-19, which an empty-file scan finds
+      clean. Move the other two pins too before deleting this entry.
+
+      It also matches both Langfuse 4.96.0 images (glibc 2.34-290.el9_9, fixed
+      in el9_9.2; UBI 9), read from a local trivy 0.61.1 scan with this file
+      EMPTY on 2026-12-16. `deploy/pulumi/src/platform/langfuse.ts` sets no
+      OUTPUT_CHARSET either.
   - id: CVE-2026-84782
     expired_at: 2026-12-23
     statement: |
@@ -96,33 +102,11 @@ vulnerabilities:
 
   # ── Langfuse web/worker images (ADR-0044) ─────────────────────────────────
   #
-  # An npm dependency bundled INSIDE ghcr.io/langfuse/langfuse and
-  # langfuse-worker, not a package this repo references. Langfuse 4.54.0
-  # cleared the rest of this block (fast-uri, js-yaml, nanoid, sharp, undici,
-  # next, nodemailer, and the Go standard library in `usr/bin/migrate`); the
-  # entry below is the one it did not, and no release through 4.68.0 has.
-  #
-  # 4.56.0 also moved both images from node:24-alpine to UBI 9 micro. Every
-  # Alpine package finding is gone with that base, and any UBI 9 (RHEL)
-  # finding is new to this file: scan the 4.56.0 digests with the Langfuse
-  # entries removed before boxing anything against the new base.
-  #
-  # The pin moved 4.56.0 -> 4.63.0 on 2026-10-18 (see the config.ts comment),
-  # which took the three unboxed pcre2 HIGH findings with it, and 4.63.0 ->
-  # 4.68.0 on 2026-10-22 for five more that landed in the DB unboxed:
-  # @modelcontextprotocol/sdk 1.31.0 (CVE-2026-111767/111768), follow-redirects
-  # 1.16.0 (CVE-2026-111755/111756), both images, and go1.26.9 in the web
-  # image's `usr/bin/migrate` (CVE-2026-111943). 4.64.0-4.67.0 carry all five.
-  # Re-verified on 2026-10-22 by a local trivy 0.61.1 scan of the 4.63.0 and
-  # 4.68.0 digests with this file EMPTY: 4.68.0 reports only CVE-2026-40345
-  # below (sdk 1.32.0, follow-redirects 1.16.1, migrate go1.26.10), and
-  # neither digest carries CVE-2026-104850 (sdk 1.29.0; 4.63.0 already shipped
-  # 1.31.0), so that box is gone.
-  # 4.71.0 -> 4.74.0 on 2026-11-03 cleared follow-redirects 1.16.1
-  # (CVE-2026-116689, HIGH, never boxed: it kept develop's CI, and so the
-  # staging deploy, red) and dd-trace 5.109.0 (CVE-2026-116693, boxed to
-  # 2026-11-11), both images. Verified by a local trivy 0.61.1 scan of the
-  # 4.74.0 digests with this file EMPTY: only CVE-2026-40345 below remains.
+  # Packages bundled INSIDE ghcr.io/langfuse/langfuse and langfuse-worker,
+  # none of them referenced by this repo. Both images run on UBI 9 micro, so
+  # their OS findings are RHEL packages. Every box was read from a local trivy
+  # 0.61.1 scan of the pinned digests with this file EMPTY; bump the pin before
+  # boxing, as 4.92.0 did for eight Node.js entries and 4.96.0 for five Go 1.26.11 ones.
   #
   # Shared context: the Langfuse UI is reachable only through the Envoy
   # Gateway behind an OIDC flow gated on `platform:organizations:view` or
@@ -189,6 +173,10 @@ vulnerabilities:
       prisma/orm#30052 (open). Re-check on expiry and do not extend again
       without a newer Langfuse image read.
 
+      Langfuse 4.96.0, pinned on 2026-12-16, still carries both copies under
+      `prisma` and `app/node_modules/.pnpm`, read from a local trivy 0.61.1
+      scan of its web digest (`sha256:11c3cbb0…`) with this file EMPTY.
+
   - id: CVE-2026-121707
     expired_at: 2027-01-06
     statement: |
@@ -228,105 +216,58 @@ vulnerabilities:
       takes 3.22.1 (7.10.1, `latest`, pins 3.20.0); upstream issue
       prisma/orm#31125 (open). The exit is unchanged.
 
-  - id: CVE-2026-116592
-    expired_at: 2026-12-18
-    statement: |
-      undici (bundled in Node.js): cache poisoning via an intermediate redirect. Both Langfuse images (4.91.0, `sha256:89e3523e…` web,
-      `sha256:3927458c…` worker) run the UBI9 nodejs:24 module at 1:24.22.1,
-      fixed in 24.22.3. Langfuse pinned 24.22.1 on purpose (langfuse#21216):
-      Red Hat's stream names 24.22.3 RPMs that were never published to its CDN,
-      so no Langfuse release can clear this or the seven Node.js entries below
-      yet. Found by the prod promotion of develop 372b2c9a (#2159).
+      Langfuse 4.96.0, pinned on 2026-12-16, still carries effect 3.21.0 under
+      `usr/local/lib/node_modules/prisma` only, read from the same empty-file
+      scan as CVE-2026-40345.
 
-      Not reachable by a customer: the Langfuse UI sits behind the Envoy
-      Gateway's OIDC flow for platform staff, and its in-cluster API admits
-      only the pods its NetworkPolicy names (shared Langfuse context above).
-
-      Boxed seven days on the owner's decision (2026-12-01): bump both Langfuse
-      pins to a release built on Node.js >= 24.22.3 and delete these eight
-      entries; do not extend them.
-
-      Extended ten days on 2026-12-09, when the expiry of 2026-12-08 left the
-      weekly Security run red. A fixed release exists but is too young to pin:
-      Langfuse dropped its 24.22.1 pin (langfuse#21218), and 4.92.0
-      (2026-12-02) is the first release whose worker scans clean of all eight
-      (4.92.0 to 4.95.0 read by a local scan on 2026-12-09). Our pins take a
-      release once it is two weeks old, and 4.92.0 is on 2026-12-16. Move both
-      Langfuse pins to 4.92.0 or later between 2026-12-16 and this expiry,
-      scan them with these entries removed, and delete all eight.
-  - id: CVE-2026-123863
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via improper HTTP/2 handling, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123864
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: information disclosure via the HTTPS parser, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123865
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via the HTTP/2 session, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123866
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: information disclosure via a use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123872
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: client certificate authentication bypass, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-123874
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via an HTTP/2 use-after-free, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
-  - id: CVE-2026-126051
-    expired_at: 2026-12-18
-    statement: |
-      Node.js: denial of service via a premature socket close, in the Node.js 24.22.1 runtime of both Langfuse images. Same
-      reasoning and exit as CVE-2026-116592.
   - id: CVE-2026-124709
     expired_at: 2026-12-23
     statement: |
-      OpenSSL 3.5.9-r1 (libcrypto3, libssl3) in clamav/clamav:1.5.5 (alpine
-      3.24.4): denial of service via a memory leak in QUIC, fixed in 3.5.9-r2.
-      Docker Hub's newest 1.5.5 rebuild (2026-11-30) still carries 3.5.9-r1 and
-      there is no 1.5.6; the Debian variant trades it for another HIGH. Not
-      reachable: clamd speaks no QUIC, and only the in-cluster scanner client
-      reaches it. Boxed seven days on the owner's decision (2026-12-01): move
-      the pin to the first rebuild with 3.5.9-r2 and delete this entry.
+      openssl-libs 1:3.5.9-1.el9_9 in both Langfuse 4.96.0 images (UBI 9):
+      denial of service via a memory leak in QUIC, fixed in 3.5.10-1.el9_9,
+      read from a local trivy 0.61.1 scan of the digests with this file EMPTY
+      on 2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and
+      only the pods its NetworkPolicy names reach Langfuse (shared Langfuse
+      context above). Move the Langfuse pins to a release on the fixed
+      openssl-libs, at least two weeks old, and delete this entry and
+      CVE-2026-107494.
 
-      Extended two weeks on 2026-12-09, when the expiry of 2026-12-08 left the
-      weekly Security run red: Docker Hub's 1.5.5 tag still names the
-      2026-11-30 build. This id and CVE-2026-107494 also match pgbouncer 1.26.1
-      (libssl3t64 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1), whose newest
-      build (1.26.1-202611251233-trixie) is our pin; PgBouncer's TLS speaks no
-      QUIC either. Neither image has an upstream issue for it: the fixed
-      Alpine and Debian packages arrive with the next rebuild of each
-      (Cisco-Talos/clamav-docker, cloudnative-pg/pgbouncer-containers). Move
-      both pins to those rebuilds and delete these three entries.
+      It also matched clamav 1.5.5 and pgbouncer 1.26.1 until 2026-12-19, when
+      their pins moved to the clamav 1.5.5 rebuild of 2026-12-14 and pgbouncer
+      1.26.2-202612161030-trixie; an empty-file scan of both finds neither id.
 
   - id: CVE-2026-107494
     expired_at: 2026-12-23
     statement: |
-      OpenSSL 3.5.9-r1 (libcrypto3) in clamav/clamav:1.5.5: denial of service
-      via unbounded QUIC frames, fixed in 3.5.10-r0. The 2026-11-30 rebuild
-      carries the same package. Not reachable: clamd speaks no QUIC. Boxed
-      seven days on the owner's decision (2026-12-02), extended with
-      CVE-2026-124709 on 2026-12-09 (also in pgbouncer); exit as that one.
+      openssl-libs in both Langfuse 4.96.0 images: denial of service via
+      unbounded QUIC frames, fixed in 3.5.10. Same reach and exit as
+      CVE-2026-124709.
 
-  - id: CVE-2026-140044
-    expired_at: 2026-12-23
+  - id: CVE-2026-124747
+    expired_at: 2026-12-26
     statement: |
-      busybox and ssl_client 1.37.0-r31 in clamav/clamav:1.5.5, fixed in r32;
-      the 2026-11-30 rebuild carries the same package. clamd runs no busybox
-      applet on untrusted input; only the in-cluster scanner client reaches it.
-      Boxed seven days on the owner's decision (2026-12-02), extended with
-      CVE-2026-124709 on 2026-12-09; exit as that one.
+      busybox, busybox-binsh and ssl_client 1.38.0-r9 in the clamav/clamav:1.5.5
+      rebuild of 2026-12-14 (fixed in 1.38.0-r12): a heap overflow in wget's
+      FTP resume. Docker Hub's 1.5.5 tag names that build, read with a local
+      trivy 0.61.1 scan with this file EMPTY on 2026-12-19. Not reachable:
+      clamd runs no wget, freshclam downloads with libcurl, and only the
+      in-cluster scanner client reaches the pod. Boxed seven days
+      (2026-12-19), because it turned the promotion of develop 4cf9f15f1
+      (#2861) red: move the pin to the first rebuild on r12 and delete this
+      entry.
+
+  - id: CVE-2026-150246
+    expired_at: 2026-12-26
+    statement: |
+      shadow-utils (login, passwd) 1:4.13+dfsg1-4ubuntu3.2 in
+      rabbitmq:4.2.9-management, fixed in 3.4: a local privilege escalation
+      through a symlink race with AccountsService. The container runs no
+      AccountsService, no login session and no setuid shadow tool; the broker
+      runs as the rabbitmq user. Docker Hub's newest 4.2.9-management build
+      (2026-12-04) still carries 3.2, read from a local trivy 0.61.1 scan with
+      this file EMPTY on 2026-12-19. Boxed seven days (2026-12-19), because it
+      turned the promotion of develop 4cf9f15f1 (#2861) red: move the pin to
+      the first 4.2.x rebuild on 3.4 and delete this entry.
 
   # ── ClickHouse (ADR-0044) ─────────────────────────────────────────────────
   #

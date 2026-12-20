@@ -100,7 +100,7 @@ export function installSeaweedFS(
         },
       },
     },
-    { provider, dependsOn: [topology.service, topology.masterService] },
+    { provider, dependsOn: [topology.service, topology.masterService, ...topology.ready] },
   );
 
   return {

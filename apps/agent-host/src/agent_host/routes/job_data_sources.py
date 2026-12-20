@@ -6,10 +6,12 @@ from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 
+from agent.common.agent_tools import load_agent_tools
 from agent.common.data_source_registry import get_all_sources
 from agent.common.data_source_registry import get_all_tool_refs
 from agent.common.data_source_registry import get_source_id_for_tool
-from nat.plugin_api import LLMFrameworkEnum
+from agent.common.door_operations import door_source_ids
+from agent.common.door_operations import is_workspace_call
 
 if TYPE_CHECKING:
     from nat.builder.workflow_builder import WorkflowBuilder
@@ -25,11 +27,7 @@ def _source_ids_by_lowercase() -> tuple[list[str], dict[str, str]]:
 async def _get_agent_available_source_ids(builder: WorkflowBuilder, agent_config_name: str) -> list[str]:
     fn_config = builder.get_function_config(agent_config_name)
     tool_refs = fn_config.tools if fn_config.tools is not None else get_all_tool_refs()
-    tools = await builder.get_tools(tool_names=tool_refs, wrapper_type=LLMFrameworkEnum.LANGCHAIN)
-
-    excluded = set(fn_config.exclude_tools or [])
-    if excluded:
-        tools = [tool for tool in tools if getattr(tool, "name", "") not in excluded]
+    tools = await load_agent_tools(builder, tool_refs, fn_config.exclude_tools)
 
     source_ids: set[str] = set()
     for tool in tools:
@@ -39,6 +37,8 @@ async def _get_agent_available_source_ids(builder: WorkflowBuilder, agent_config
         sid = get_source_id_for_tool(name)
         if sid is not None:
             source_ids.add(sid)
+        if is_workspace_call(name):
+            source_ids |= door_source_ids()
     return sorted(source_ids)
 
 

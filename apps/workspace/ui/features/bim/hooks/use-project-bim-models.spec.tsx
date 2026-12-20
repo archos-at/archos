@@ -59,8 +59,8 @@ describe('useProjectBimModels', () => {
     await waitFor(() => expect(b.result.current.isLoading).toBe(false))
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      '/api/projects/proj-1/bim/models',
-      '/api/projects/proj-2/bim/models',
+      '/api/projects/proj-1/bim/models?detail=full',
+      '/api/projects/proj-2/bim/models?detail=full',
     ])
   })
 

@@ -70,8 +70,8 @@ RELATIONS: dict[str, str] = {
     "containerOf": "which storey or room this element sits in",
     "adjacentSpaces": "which rooms border this room  [geometry]",
     "elementsOfStorey": "every element of this storey, including those in rooms",
-    "above": "what is directly ABOVE this element or room  [geometry, rays; furniture excluded]",
-    "below": "what is directly BELOW it  [geometry, rays]",
+    "above": "what is directly above this element or room  [geometry, rays; furniture excluded]",
+    "below": "what is directly below it  [geometry, rays]",
 }
 
 
@@ -81,38 +81,38 @@ GEOMETRIC_RELATIONS = frozenset({"bounds", "enclosedBy", "opensTo", "adjacentSpa
 MEASURES: dict[str, str] = {
     "extent": "width, depth, height and centroid of one element",
     "floorArea": (
-        "a room's floor area FROM THE GEOMETRY, even when the export publishes none; a published one is "
+        "a room's floor area from the geometry, even when the export publishes none; a published one is "
         "compared and a contradiction reported"
     ),
-    "sillAndHead": "Brüstungs- und Sturzhöhe of a window/door above ITS OWN storey",
+    "sillAndHead": "Brüstungs- und Sturzhöhe of a window/door above its own storey",
     "elevation": "underside and top, absolute and above the element's own storey",
     "clearHeight": (
-        "lichte Raumhöhe — floor to the LOWEST thing hanging into the room (suspended ceiling, "
-        "downstand, duct). NOT the height of the space solid ('extent'), which a Raumhöhennachweis must "
+        "lichte Raumhöhe — floor to the lowest thing hanging into the room (suspended ceiling, "
+        "downstand, duct). Not the height of the space solid ('extent'), which a Raumhöhennachweis must "
         "not use"
     ),
     "azimuth": "which way a facade faces. Undecidable without TrueNorth in the file",
     "lightEntryArea": (
-        "a ROOM's light-entry area and what percent of its floor area that is — the number an OIB 3 "
-        "daylight check comes down to. Sums only the EXTERNAL openings (an internal door lights "
+        "a room's light-entry area and what percent of its floor area that is — the number an OIB 3 "
+        "daylight check comes down to. Sums only the external openings (an internal door lights "
         "nothing) and measures the structural clear opening, not the glazed area. Applies no "
         "threshold: the percentage is in the Bestimmung, not in the model"
     ),
     "egressPath": (
-        "a ROOM's shortest WALKABLE route to the outside through doors (adjacency is not walkability), "
+        "a room's shortest walkable route to the outside through doors (adjacency is not walkability), "
         "with the rooms, the doors and a length. The length runs through room and door centres, so it "
-        "is a LOWER BOUND and not a Fluchtweglänge"
+        "is a lower bound and not a Fluchtweglänge"
     ),
     "reachableFrom": (
         "every room reachable from this one through doors, with door counts. Answers 'which rooms are "
         "behind this door', and finds rooms with no way out at all — itself a finding"
     ),
     "clearWidth": (
-        "the LICHTE Breite and Höhe of an opening, measured on the aperture itself. THIS is what a "
+        "the clear width and height of an opening, measured on the aperture itself. This is what a "
         "door-width or escape-route-width check needs"
     ),
     "orientedExtent": (
-        "length/width/height along the ELEMENT's own axes plus its bearing from north. Use for anything "
+        "length/width/height along the element's own axes plus its bearing from north. Use for anything "
         "skewed to the model grid, where 'extent' is axis-aligned and systematically too large"
     ),
     "roomDepth": (
@@ -120,18 +120,18 @@ MEASURES: dict[str, str] = {
         "to the clear height. Names which facade it chose and, for a corner room, the runner-up"
     ),
     "stairGeometry": (
-        "riser height, tread depth, riser count and the NUTZBREITE of a stair flight, plus the SPREAD "
+        "riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread "
         "of the risers. Declared values are checked against the geometry and a contradiction reported"
     ),
-    "rampSlope": "a ramp's slope as a percentage AND as a ratio, with run, rise and clear width",
-    "headroom": ("clear height over a stair flight or ramp, measured PERPENDICULAR to the pitch, not vertically"),
+    "rampSlope": "a ramp's slope as a percentage and as a ratio, with run, rise and clear width",
+    "headroom": ("clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically"),
     "stepsOf": "the flights and landings a stair is made of, so one flight can be asked about",
     "turningCircle": (
-        "the largest circle that fits on a ROOM's free floor, for a Wendekreis check. Counts fixed built-ins only; "
+        "the largest circle that fits on a room's free floor, for a Wendekreis check. Counts fixed built-ins only; "
         "furniture is reported beside it. Applies no threshold"
     ),
     "thresholdHeight": (
-        "the step at a door. Where the export models no floor build-up this is a STRUCTURAL number, "
+        "the step at a door. Where the export models no floor build-up this is a structural number, "
         "which says nothing about the finished threshold, and the answer says so"
     ),
     "balustrade": (
@@ -144,16 +144,16 @@ MEASURES: dict[str, str] = {
 
 DISTANCE_MODES = {
     "min": (
-        "gap between the two axis-aligned BOUNDING BOXES. 0 means the boxes overlap — it does NOT "
+        "gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not "
         "prove the solids touch, and on a skewed element the true gap is larger"
     ),
-    "centroid": "centre to centre in 3D (Achsabstand). NOT a clear dimension",
+    "centroid": "centre to centre in 3D (Achsabstand). Not a clear dimension",
     "horizontal": (
-        "centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. NOT a "
-        "lichte Breite: for a clear width use measure/clearWidth on the opening"
+        "centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. Not a "
+        "clear width: for that use measure/clearWidth on the opening"
     ),
     "vertical": (
-        "difference in centre HEIGHT — what a section scales off. NOT a lichte Höhe: for that use "
+        "difference in centre height — what a section scales off. Not a clear height: for that use "
         "measure/clearHeight on the room"
     ),
 }
@@ -162,11 +162,11 @@ DISTANCE_MODES = {
 FIRE_ASPECTS = {
     "escape_level": (
         "height of the topmost occupied floor above the lowest adjoining ground — the number the "
-        "Gebäudeklasse hangs on. Returns a HEIGHT and never a class"
+        "Gebäudeklasse hangs on. Returns a height and never a class"
     ),
     "compartmentArea": "floor area of a fire compartment across several rooms, each room listed",
     "separatingElements": (
-        "what lies BETWEEN two rooms — wall, slab, and the doors in them — each with its DECLARED "
+        "what lies between two rooms — wall, slab, and the doors in them — each with its declared "
         "FireRating, and explicitly with its absence"
     ),
     "siteBoundary": (
@@ -174,8 +174,8 @@ FIRE_ASPECTS = {
         "parcel boundary is rarely exported — and it is not guessed here"
     ),
     "doorGraph": (
-        "the WHOLE building's walkable graph: rooms as nodes, OUTSIDE as its own node, doors as edges, "
-        "plus the doors that became NEITHER (unbestimmt, ausgeschlossen). A room with no edge has no "
+        "the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, "
+        "plus the doors that became neither (unbestimmt, ausgeschlossen). A room with no edge has no "
         "way out; an unresolved door is a hole in every route. Takes no global_id"
     ),
 }
@@ -184,7 +184,7 @@ FIRE_ASPECTS = {
 ENVELOPE_ASPECTS = {
     "thermalEnvelope": (
         "which elements form the boundary between heated inside and outside, grouped by kind, each "
-        "with its area, its DECLARED U-value and which rung decided it (declared IsExternal or inferred "
+        "with its area, its declared U-value and which rung decided it (declared IsExternal or inferred "
         "from room contact), plus interior (decided, left out) and unbestimmt (neither counted nor "
         "discarded)"
     ),
@@ -193,7 +193,7 @@ ENVELOPE_ASPECTS = {
         "ratio per facade. Needs a declared TrueNorth; without one the bearing is refused, not guessed"
     ),
     "compactness": (
-        "A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the NET "
+        "A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the net "
         "volume (the sum of the IfcSpace solids)"
     ),
 }

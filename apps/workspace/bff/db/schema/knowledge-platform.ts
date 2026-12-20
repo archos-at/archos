@@ -12,6 +12,7 @@ import type {
   ReleaseChannel,
   BindingMode,
   RelationEndType,
+  RelationTransition,
   RelationType,
   ReviewDecision,
   ReviewDecisionSource,
@@ -63,6 +64,7 @@ export const knowledgeRelationRevisions = pgTable('knowledge_relation_revisions'
   provision: text('provision'),
   validFrom: date('valid_from'),
   validTo: date('valid_to'),
+  transition: jsonb('transition').$type<RelationTransition>(),
 })
 
 export const knowledgeAuthorityRevisions = pgTable('knowledge_authority_revisions', {

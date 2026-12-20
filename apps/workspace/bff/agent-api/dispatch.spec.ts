@@ -157,7 +157,7 @@ describe('If-Match', () => {
       },
       { method: 'POST' },
     )
-    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/takes no top-level ifMatch/)
+    await expect(callOperation(op, { body: {}, ifMatch: '"7"' }, session)).rejects.toThrow(/has no field "ifMatch"/)
     expect(called).toBe(false)
   })
 
@@ -277,5 +277,20 @@ describe('a raw upload', () => {
     const result = await callOperation(op, { body: { contentBase64: base64Of('part-two') } }, session)
     expect(result.body).toEqual({ partNumber: 2 })
     expect(seen).toEqual({ type: 'application/octet-stream', length: '8', text: 'part-two' })
+  })
+})
+
+describe('an operation whose body may be empty', () => {
+  it('sends the route an empty JSON object when the call leaves the body out', async () => {
+    const seen: unknown[] = []
+    const op = operation(
+      async (request) => {
+        seen.push(await request.json())
+        return Response.json({ archived: true })
+      },
+      { method: 'POST', body: z.object({}).strict() },
+    )
+    expect(await callOperation(op, {}, session)).toMatchObject({ ok: true, body: { archived: true } })
+    expect(seen).toEqual([{}])
   })
 })

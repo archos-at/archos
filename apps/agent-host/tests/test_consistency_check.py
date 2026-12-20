@@ -242,7 +242,7 @@ async def test_consistency_check_uses_byok_credential_when_org_header_present(ap
         with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=byok):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post(
-                    "/v1/consistency-check", json=_body(), headers={"x-grid-organization-id": "org-1"}
+                    "/v1/consistency-check", json=_body(), headers={"x-organization-id": "org-1"}
                 )
 
     assert response.status_code == 200
@@ -266,7 +266,7 @@ async def test_consistency_check_env_fallback_when_byok_absent(app, monkeypatch)
         with patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None):
             with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
                 response = await client.post(
-                    "/v1/consistency-check", json=_body(), headers={"x-grid-organization-id": "org-1"}
+                    "/v1/consistency-check", json=_body(), headers={"x-organization-id": "org-1"}
                 )
 
     assert response.status_code == 200

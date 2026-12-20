@@ -30,11 +30,18 @@ vi.mock('@/lib/office-shelf/folder-service', () => ({
   ensureOfficeShelfFolderPaths: vi.fn(),
 }))
 
+vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: vi.fn(() => false) }))
+
+vi.mock('@/lib/upload-screening/service', () => ({
+  maskChatText: vi.fn(async (_organizationId: string, text: string) => ({ text: text.replace(/\S+@\S+/g, '[E-Mail]') })),
+}))
+
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
   isOfficeStandardsEnabled: vi.fn(() => false),
 }))
 
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { ForbiddenError } from '@/lib/api/errors'
 import { isOfficeStandardsEnabled } from '@/lib/authz/feature-flags'
 import {
@@ -93,6 +100,28 @@ describe('GET /api/office-shelf/folders while the office keeps its standards in 
     const body = await (await GET(new NextRequest('https://grid.test/api/office-shelf/folders'), noParams)).json()
 
     expect(body.folders).toHaveLength(3)
+  })
+})
+
+describe('GET /api/office-shelf/folders for the agent', () => {
+  const described = { ...folder, description: 'Fragen an bauamt@example.at' }
+
+  it('screens what the office wrote a folder is for before the agent reads it', async () => {
+    vi.mocked(actingReaderIsAgent).mockReturnValue(true)
+    vi.mocked(listOfficeShelfFolders).mockResolvedValue([described])
+
+    const body = await (await GET(new NextRequest('https://grid.test/api/office-shelf/folders'), noParams)).json()
+
+    expect(body.folders[0].description).toBe('Fragen an [E-Mail]')
+  })
+
+  it('hands a person the description as written', async () => {
+    vi.mocked(actingReaderIsAgent).mockReturnValue(false)
+    vi.mocked(listOfficeShelfFolders).mockResolvedValue([described])
+
+    const body = await (await GET(new NextRequest('https://grid.test/api/office-shelf/folders'), noParams)).json()
+
+    expect(body.folders[0].description).toBe('Fragen an bauamt@example.at')
   })
 })
 

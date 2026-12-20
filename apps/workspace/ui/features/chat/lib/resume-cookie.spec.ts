@@ -4,8 +4,7 @@
 import { describe, expect, test } from 'vitest'
 import { arrivalResumes, chatResumeCookie } from '@/lib/conversations/chat-resume-cookie'
 import { resumeCookieNames, resumeCookieWrites, resumeDeadlines } from './resume-cookie'
-import { RESUME_WINDOW_MS, openOnSide, resumableSessionId, resumesUntil, type ArrivalState } from './resume-session'
-import { conversationsOnSide } from './project-scope'
+import { RESUME_WINDOW_MS, chatToReopen, resumesUntil, type ArrivalState } from './resume-session'
 
 const NOW = new Date('2026-11-25T09:00:00Z').getTime()
 const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000)
@@ -23,11 +22,11 @@ const state = (over: Partial<ArrivalState> = {}): ArrivalState => ({
   currentUserId: 'anna',
   currentConversation: null,
   conversations: [],
+  lastChatBySide: {},
   ...over,
 })
 
-const arrivalOpens = (s: ArrivalState, side: string | null): boolean =>
-  (openOnSide(s, side) ?? resumableSessionId(conversationsOnSide(s.conversations, s.currentUserId, side), NOW)) !== null
+const arrivalOpens = (s: ArrivalState, side: string | null): boolean => chatToReopen(s, side, NOW) !== null
 
 describe('the server learns whether a side resumes a chat', () => {
   test('a side with a chat touched within the window resumes it until the window closes', () => {
@@ -40,6 +39,13 @@ describe('the server learns whether a side resumes a chat', () => {
     const s = state({ conversations: [old], currentConversation: old })
     expect(resumesUntil(s, 'p1', NOW)).toBe(Number.POSITIVE_INFINITY)
     expect(resumesUntil(s, null, NOW)).toBeNull()
+  })
+
+  test('the chat last open on a side resumes however old it is, while it is still there and still yours (#1544)', () => {
+    const left = conversation('left', { projectId: 'p1', updatedAt: hoursAgo(40) })
+    expect(resumesUntil(state({ conversations: [left], lastChatBySide: { p1: 'left' } }), 'p1', NOW)).toBe(Number.POSITIVE_INFINITY)
+    expect(resumesUntil(state({ conversations: [], lastChatBySide: { p1: 'left' } }), 'p1', NOW)).toBeNull()
+    expect(resumesUntil(state({ conversations: [{ ...left, userId: 'bert' }], lastChatBySide: { p1: 'left' } }), 'p1', NOW)).toBeNull()
   })
 
   test('a side whose newest chat is empty, stale or someone else’s resumes nothing', () => {
@@ -59,10 +65,12 @@ describe('the server learns whether a side resumes a chat', () => {
         conversation('empty', { projectId: 'p4', messages: [] }),
         conversation('job', { projectId: 'p5', jobId: 'j1' }),
         conversation('personal', { updatedAt: hoursAgo(11.9) }),
+        conversation('remembered', { projectId: 'p6', updatedAt: hoursAgo(50) }),
       ],
+      lastChatBySide: { p6: 'remembered' },
     })
     const deadlines = resumeDeadlines(s, NOW)
-    for (const side of [null, 'p1', 'p2', 'p3', 'p4', 'p5', 'p6']) {
+    for (const side of [null, 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']) {
       expect([side, deadlines.has(chatResumeCookie(side)!)]).toEqual([side, arrivalOpens(s, side)])
     }
   })

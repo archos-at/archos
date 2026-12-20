@@ -33,10 +33,10 @@ function transport(headers: Record<string, string>) {
   }
 }
 
-const client = createRunLedgerClient(transport({ 'x-grid-internal-token': SECRET }))
+const client = createRunLedgerClient(transport({ 'x-internal-token': SECRET }))
 const anonymous = createRunLedgerClient(transport({}))
 
-function call(body: unknown, headers: Record<string, string> = { 'x-grid-internal-token': SECRET }) {
+function call(body: unknown, headers: Record<string, string> = { 'x-internal-token': SECRET }) {
   return POST(
     new Request(`https://example.test/api/internal/runs/${RUN}/ledger`, {
       method: 'POST',

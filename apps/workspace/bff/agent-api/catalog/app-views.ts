@@ -44,7 +44,7 @@ export const APP_TOOLS = [
     operation: 'proposal-apply',
     title: 'Apply a proposal from its card',
     description:
-      'Pressed by the person on the proposal card. Applies the proposal as the person through the proposal-apply route (409 if it was decided already).',
+      'Pressed by the person on the proposal card. Applies the proposal as the person, as proposal-change `act: apply` does (409 if it was decided already).',
     input: z
       .object({
         id: proposalIdArgument,
@@ -59,7 +59,7 @@ export const APP_TOOLS = [
     operation: 'proposal-dismiss',
     title: 'Discard a proposal from its card',
     description:
-      'Pressed by the person on the proposal card. Discards the proposal through the proposal-dismiss route; nothing in the workspace changes.',
+      'Pressed by the person on the proposal card. Discards the proposal, as proposal-change `act: dismiss` does; nothing in the workspace changes.',
     input: z.object({ id: proposalIdArgument }).strict(),
     sendsBody: false,
   },

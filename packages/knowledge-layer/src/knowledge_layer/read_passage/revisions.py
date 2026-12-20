@@ -3,6 +3,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import one_line
+
 from .models import PassageTarget
 
 
@@ -37,8 +40,8 @@ def _older_revision_notice(targets: Sequence[PassageTarget]) -> str:
 
 def older_revision_line(name: str, current: str) -> str:
     return (
-        f"Older Fassung: {name} is replaced by {current} (confirmed); {current} is current. "
-        "Say in the answer that you are reading the older Fassung.\n\n"
+        f"Older version: {named(name, None)} is replaced by {named(current, None)} (confirmed), which is current. "
+        "Say in the answer that you are reading the older version.\n\n"
     )
 
 
@@ -51,7 +54,7 @@ def _mail_origin_notice(targets: Sequence[PassageTarget]) -> str:
         for target in targets
         if may_name(target.collection) and (label := mail_origin_label(target.mail_origin))
     }
-    return "".join(f"{name} {label}.\n\n" for name, label in sorted(lines))
+    return "".join(f"{named(name, None)} {one_line(label)}.\n\n" for name, label in sorted(lines))
 
 
 def _target_notices(targets: Sequence[PassageTarget]) -> str:

@@ -86,8 +86,6 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
-  'lib/documents/repository/storage.ts#findPublishedVersionFile|documentVersions':
-    'The file of an earlier published version of the document `findReadableStoredFileById` just read for document-file, for a task run repeated on that version. A file id to the reader, keyed by that document.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
@@ -130,10 +128,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "Which of a sheet's revisions is current, for the status of a sheet `getAccessibleDocument` read first. Ids, numbers and states, no fact.",
   'lib/documents/sheet-revisions-repository.ts#listRevisionItems|documentAnnotations':
     "The items of a sheet the revisions list or one revision read through `getAccessibleDocument` first: ids, numbers and their open or closed times.",
-  'lib/documents/sheet-revisions-repository.ts#countRevisionChanges|documentAnnotations':
-    'How many changes a comparison wrote on each revision of a sheet the revisions list or one revision read through `getAccessibleDocument` first. Counts per version id, no fact.',
   'lib/documents/version-repository/lookup.ts#listDocumentVersions|documentVersions':
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
+  'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':
+    "The agent's byte lookup, after `findReadableStoredFileById` / `onlyDocumentNamed` read the document behind `documentVisibleTo`.",
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
     'A version of a document the transition, the view or the content read loaded through its reader first.',
   'lib/documents/version-repository/review-queue.ts#listReviewQueue|documentVersions':
@@ -190,8 +188,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
     "A subquery correlated to the outer row's `document_annotations.id`; the outer query joins `documents` under the search reach (`reachWhere`).",
-  'lib/estate-tree/repository.ts#listTreeDocuments|documentVersions':
-    "The estate tree's Fassung count, a subquery correlated to the outer row's `documents.id`; the outer query, and its join to the published version, read `documents` under the search reach (`reachWhere`) or `documentVisibleTo` itself.",
   'lib/annotations/repository.ts#insertAnnotationReply|documentAnnotationReplies':
     "The thread's count under the insert's lock, for an Anmerkung of a document the service read for writing.",
   'lib/drawing-reviews/comparisons-repository.ts#writtenFindings|documentAnnotations':
@@ -285,6 +281,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/repository/lookup-by-ref.ts#findLiveDocumentByFilename': {
     makes: ['internal:identity'],
     why: 'The name probe of an upload, a move and a rename into one folder; a held row of another person answers as taken (`assertMayReplaceHeld`).',
+  },
+  'lib/documents/shelf-upload.ts#destinationFor': {
+    makes: ['internal:identity'],
+    why: 'The document an upload names by id as the one it replaces, which its caller has already opened to write or found as the holder of a name; a held row of another person answers as taken (`assertMayReplaceHeld`).',
   },
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],

@@ -1063,21 +1063,23 @@ without the memory and take a suggestion only through `modelSuggestion`.
 
 ## Exposure
 
-All operations live in `apps/workspace/bff/agent-api/catalog/mail.ts`, domain
-`mail` ([`agent-surface.md`](agent-surface.md)).
+The routes live in `apps/workspace/bff/agent-api/catalog/mail.ts`, domain `mail`; the door offers
+them as the values of three operations in `catalog/mail-operations.ts`: `mail-get` (reads),
+`inbound-mail-change` (held mail and the address) and `mail-thread-change` (filed threads and
+imports) ([`agent-surface.md`](agent-surface.md)). A route's own name still answers at the door.
 
 | Operation | Outside agents | The agent |
 |---|---|---|
-| `inbound-mail-address-get`, `-create`, `-delete`, `-rotate` | yes | yes |
-| `inbound-mail-list`, `-get` (metadata only) | yes | yes |
-| `inbound-mail-text-get` (masked), `inbound-mail-part-content-get` (a waiting part only: a filed part's staged copy, kept under a legal hold, is refused `gone`, its document is what is read) | yes | no |
-| `inbound-mail-file` (also the member's filing of mail that claims them: `acknowledgeSender`), `inbound-mail-dismiss` | yes, `requiresPersonConfirmation` | as a card; clean, unflagged parts only (a card carries no `acknowledgeSender`, so it never files a claimed mail) |
-| `inbound-mail-restore` | yes | yes |
-| `inbound-mail-report` | no | no: warning colleagues that a mail is fraud is a judgement only the person who read it makes, never one a mail's text could steer an agent into |
-| `inbound-mail-original-get`, `mail-thread-entry-original-get` | withheld (`evidence`) | withheld |
-| `mail-thread-list`, `-get`, `mail-thread-entry-detach` | yes | yes (detach as a card) |
+| `mail-get` `view: address`; `inbound-mail-change` `act: address-create`, `address-delete`, `address-rotate` | yes | yes |
+| `mail-get` `view: held`, `held-one` (metadata only) | yes | yes |
+| `mail-get` `view: held-text` (masked), `held-part` (a waiting part only: a filed part's staged copy, kept under a legal hold, is refused `gone`, its document is what is read) | yes | no |
+| `inbound-mail-change` `act: file` (also the member's filing of mail that claims them: `acknowledgeSender`), `dismiss` | yes, `requiresPersonConfirmation` | as a card; clean, unflagged parts only (a card carries no `acknowledgeSender`, so it never files a claimed mail) |
+| `inbound-mail-change` `act: restore` | yes | yes |
+| `inbound-mail-change` `act: report` | no | no: warning colleagues that a mail is fraud is a judgement only the person who read it makes, never one a mail's text could steer an agent into |
+| `mail-get` `view: held-original`, `thread-original` | withheld (`evidence`) | withheld |
+| `mail-get` `view: threads`, `thread`; `mail-thread-change` `act: detach` | yes | yes (detach as a card) |
 | `mail-thread-follow` | `control`-sensitive: only under the office's opt-in and the step-up scope | no |
-| `mail-thread-unfollow` | yes | no |
+| `mail-thread-change` `act: unfollow` | yes | no |
 
 ## Security checks, and what each one failing would give
 

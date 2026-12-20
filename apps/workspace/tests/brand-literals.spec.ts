@@ -18,6 +18,7 @@ const BRAND_TOKENS = 'shared/brand/tokens.vars.css'
 const inTree = (path: string): boolean =>
   (path.startsWith('app/') || path.startsWith('ui/') || path.startsWith('shared/')) &&
   !path.startsWith('shared/brand/') &&
+  !path.startsWith('shared/document-design/') &&
   !path.split('/').includes('dev')
 
 const tsFiles = (): string[] => productionSources().filter(inTree)
@@ -1156,9 +1157,9 @@ describe('rows, weights and the phone', () => {
         return stringAttribute(element, 'className') === 'text-balance text-section text-foreground' && parent !== undefined && childShapes(parent).includes('title')
       }),
     ).toBe(true)
-    const address = moduleOf('InboundMailAddressBlock')
-    expect(classRunsOf(address).filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
-    expect(classRunsOf(address).some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
+    const addressRuns = [moduleOf('InboundMailAddressBlock'), moduleOf('AddressValue', 'ui/features/inbound-mail/')].flatMap(classRunsOf)
+    expect(addressRuns.filter((tokens) => hasRun(tokens, ['font-mono', 'text-[13px]', 'leading-5', 'font-normal'])).length).toBe(2)
+    expect(addressRuns.some((tokens) => hasRun(tokens, ['font-mono', 'text-sm']))).toBe(false)
   })
 
   it('a field is white with the 3:1 field border, never a desk well', () => {
@@ -1201,7 +1202,8 @@ describe('rows, weights and the phone', () => {
   })
 
   it('the view’s name is a step of its crumb, and its page lies at elevation 2 on the desk at any width', () => {
-    expect(hasClassAttribute(parseSource(moduleOf('ViewHeader')), 'text-foreground min-w-0 truncate text-sm font-medium')).toBe(true)
+    expect(summaryOf(moduleOf('DocumentHeader')).literals).toContain('text-foreground min-w-0 truncate text-sm font-medium')
+    expect(mentions(moduleOf('ViewHeader'), 'DOCUMENT_HEADER_NAME')).toBe(true)
     for (const name of ['ViewPlan', 'FileTextPage']) {
       expect(summaryOf(moduleOf(name)).literals.some((literal) => literal.split(' ').includes('shadow-lg')), name).toBe(false)
     }

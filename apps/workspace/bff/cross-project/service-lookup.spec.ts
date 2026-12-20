@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('./audience-reach', () => ({
   audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
+  personReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: true, version: null, ownProjectId: null })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -28,6 +29,7 @@ vi.mock('@/lib/conversations/cross-project-use', () => ({
 import { NotFoundError } from '@/lib/api/errors'
 import { listLookupProjects, readProjectBrief } from './service'
 import { crossProjectListRequestSchema } from './types'
+import { audienceReach, personReach } from './audience-reach'
 import { caller, project } from './service.fixtures'
 
 beforeEach(() => {
@@ -145,5 +147,40 @@ describe('the OIB edition a listed project carries', () => {
 
     expect(found.projects[0].oibEdition).toBeNull()
     expect(brief.project.oibEdition).toBeNull()
+  })
+})
+
+describe('the hand-out a lookup names for the agent', () => {
+  it('names the other projects a listing handed out, and restricts when one of them is running', async () => {
+    state.reachable = [project(1, { status: 'closed' }), project(2), project(3, { status: 'closed' })]
+    const [closed, running, current] = state.reachable
+
+    const found = await listLookupProjects(caller(current.id), crossProjectListRequestSchema.parse({}))
+    const closedOnly = await listLookupProjects(caller(current.id), crossProjectListRequestSchema.parse({ status: 'closed' }))
+
+    expect(found.handOut).toEqual({ collections: [closed.collectionName, running.collectionName], restricting: true })
+    expect(closedOnly.handOut).toEqual({ collections: [closed.collectionName], restricting: false })
+  })
+
+  it('names the brief’s project unless it is the conversation’s own, which hands nothing out', async () => {
+    const [running, own] = state.reachable
+
+    expect((await readProjectBrief(caller(), { projectId: running.id })).handOut).toEqual({
+      collections: [running.collectionName],
+      restricting: true,
+    })
+    expect((await readProjectBrief(caller(own.id), { projectId: own.id })).handOut).toEqual({ collections: [], restricting: false })
+  })
+
+  it('reaches as the person and records nothing when no conversation asks', async () => {
+    const person = { ...caller(), conversationId: null }
+
+    const found = await listLookupProjects(person, crossProjectListRequestSchema.parse({}))
+    await readProjectBrief(person, { projectId: state.reachable[0].id })
+
+    expect(found.total).toBe(3)
+    expect(personReach).toHaveBeenCalledTimes(2)
+    expect(audienceReach).not.toHaveBeenCalled()
+    expect(state.recorded).toEqual([])
   })
 })

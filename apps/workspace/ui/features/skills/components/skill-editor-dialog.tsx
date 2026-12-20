@@ -28,12 +28,6 @@ import {
   parsePreferredCardTypes,
   searchCardCatalog,
 } from '../lib/card-catalog'
-import {
-  formatAgentScope,
-  parseAgentScope,
-  SKILL_AGENTS,
-  type AgentScope,
-} from '../lib/agent-scope'
 import { renderSkillDocument, type ParsedSkillDocument } from '../lib/skill-document'
 import { MarkdownEditor, type MarkdownEditorLabels } from './MarkdownEditor'
 import { SkillRawDocumentSection } from './SkillRawDocumentSection'
@@ -44,7 +38,6 @@ import { useSkillReview, type SkillReviewField } from '../hooks/use-skill-review
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { readMetadata, writtenMetadataKey } from '@/lib/skills/legacy-names'
 import {
-  METADATA_AGENTS,
   METADATA_CARDS,
   METADATA_HIDDEN,
   readHidden,
@@ -93,9 +86,6 @@ export function SkillEditorDialog({
     parsePreferredCardTypes(source ? readMetadata(source.metadata, METADATA_CARDS) : undefined),
   )
   const [cardQuery, setCardQuery] = useState('')
-  const [agents, setAgents] = useState<AgentScope>(() =>
-    parseAgentScope(source ? readMetadata(source.metadata, METADATA_AGENTS) : undefined),
-  )
   const [hidden, setHidden] = useState(() => readHidden(source?.metadata))
   const [extraMetadata, setExtraMetadata] = useState<Record<string, string>>(() =>
     source ? withoutReservedKeys(source.metadata) : {},
@@ -103,14 +93,12 @@ export function SkillEditorDialog({
 
   const buildMetadata = useCallback((): Record<string, string> => {
     const metadata: Record<string, string> = {}
-    const scope = formatAgentScope(agents)
-    if (scope) metadata[writtenMetadataKey(METADATA_AGENTS)] = scope
     if (preferredCards.length > 0) {
       metadata[writtenMetadataKey(METADATA_CARDS)] = formatPreferredCardTypes(preferredCards)
     }
     if (hidden) metadata[writtenMetadataKey(METADATA_HIDDEN)] = 'true'
     return { ...metadata, ...extraMetadata }
-  }, [agents, extraMetadata, hidden, preferredCards])
+  }, [extraMetadata, hidden, preferredCards])
   const [enabled, setEnabled] = useState(isEdit ? skill.enabled : true)
   const [categoryId, setCategoryId] = useState<string | null>(source?.categoryId ?? null)
   const [stepIndex, setStepIndex] = useState(0)
@@ -130,7 +118,6 @@ export function SkillEditorDialog({
   }, [])
 
   const advancedSummary = [
-    agents.selected.length < SKILL_AGENTS.length ? t('editor.agents.heading') : null,
     hidden ? t('editor.hiddenLabel') : null,
     categoryId ? t('editor.category.heading') : null,
     preferredCards.length > 0 ? t('editor.cards.heading') : null,
@@ -210,7 +197,6 @@ export function SkillEditorDialog({
           enabled,
           hidden,
           preferred_card_count: preferredCards.length,
-          agent_count: agents.selected.length,
         })
         onSaved()
       } catch {
@@ -221,7 +207,7 @@ export function SkillEditorDialog({
   })
 
   const fieldsChanged = useStore(form.store, (state) => !state.isDefaultValue)
-  const arrangement = JSON.stringify([preferredCards, agents, hidden, enabled, categoryId, extraMetadata])
+  const arrangement = JSON.stringify([preferredCards, hidden, enabled, categoryId, extraMetadata])
   const openedWith = useRef(arrangement)
   const dirty = fieldsChanged || arrangement !== openedWith.current
 
@@ -266,7 +252,6 @@ export function SkillEditorDialog({
       form.setFieldValue('description', parsed.description)
       form.setFieldValue('body', parsed.body)
       setPreferredCards(parsePreferredCardTypes(readMetadata(parsed.metadata, METADATA_CARDS)))
-      setAgents(parseAgentScope(readMetadata(parsed.metadata, METADATA_AGENTS)))
       setHidden(readHidden(parsed.metadata))
       setExtraMetadata(withoutReservedKeys(parsed.metadata))
       toast.success(t('editor.raw.applied'))
@@ -547,8 +532,6 @@ export function SkillEditorDialog({
                               data-testid="skill-advanced"
                             >
                               <SkillAvailabilitySection
-                                agents={agents}
-                                setAgents={setAgents}
                                 hidden={hidden}
                                 setHidden={setHidden}
                                 enabled={enabled}

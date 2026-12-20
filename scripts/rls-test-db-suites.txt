@@ -29,17 +29,20 @@ batch              bff/projects/collection-placement.integration.spec.ts
 batch              bff/projects/folder-visibility.integration.spec.ts
 batch              bff/documents/shelf-folders.integration.spec.ts
 batch              bff/documents/name-per-folder.integration.spec.ts
+batch              bff/documents/agent-document-next-version.integration.spec.ts
 batch              bff/documents/retry-policy.integration.spec.ts
 batch              bff/project-profile/profile-bindings.integration.spec.ts
 batch              bff/compliance/legal-hold.integration.spec.ts
 batch              bff/conversations/erasure-queue.integration.spec.ts
 batch              bff/conversations/delete-own.integration.spec.ts
 batch              bff/conversations/conversation-side.integration.spec.ts
+batch              bff/conversations/chat-moves-up.integration.spec.ts
 batch              bff/scheduling/conversation-trace-erasure.integration.spec.ts
 batch              bff/conversations/restricted-use.integration.spec.ts
 batch              bff/conversations/personal-shelf-use.integration.spec.ts
 batch              bff/conversations/message-page.integration.spec.ts
 batch              bff/conversations/personal-chat-rls.integration.spec.ts
+batch              bff/conversations/private-project-chat-rls.integration.spec.ts
 batch              bff/feedback/restricted-feedback.integration.spec.ts
 batch              bff/tasks/subject-access.integration.spec.ts
 batch              bff/tasks/active-runs.integration.spec.ts
@@ -91,7 +94,6 @@ batch              bff/projects/cleanup.integration.spec.ts
 batch              bff/feedback/repository.integration.spec.ts
 batch              bff/filing/root-sort-run-repository.integration.spec.ts
 batch              bff/folder-cards/repository.integration.spec.ts
-batch              bff/estate-tree/repository.integration.spec.ts
 batch              bff/mail-import/repository.integration.spec.ts
 batch              bff/search/providers.integration.spec.ts
 batch              bff/search/document-repository.integration.spec.ts
@@ -113,6 +115,8 @@ batch              bff/base-knowledge/platform/single-operator.integration.spec.
 batch              bff/base-knowledge/platform/texts.integration.spec.ts
 batch              bff/base-knowledge/platform/organization-countries.integration.spec.ts
 batch              bff/skills/platform-folder.integration.spec.ts
+batch              bff/skills/served-tool-names.integration.spec.ts
+batch              bff/document-design/repository.integration.spec.ts
 editions-in-time   bff/base-knowledge/time/time.integration.spec.ts
 onboarding-door    bff/agent-api/onboarding-door.integration.spec.ts
 synthetic-country  bff/agent-api/synthetic-country-door.integration.spec.ts

@@ -158,6 +158,7 @@ export const QUESTION_AREA: Need = {
   unit: 'm²',
   why: 'Die Fläche entscheidet bei Gebäuden mit bis zu vier Geschoßen mit, ob Gebäudeklasse 2 oder 3 gilt.',
   foundIn: ['Einreichplan (Plankopf)', 'Baubeschreibung'],
+  sourceDocuments: ['titleBlock', 'buildingDescription'],
   decisive: true,
   state: 'open',
 }
@@ -266,6 +267,35 @@ export const DERIVATION_OPEN: DerivationReview = {
   suggestion: null,
 }
 
+export const PROCEDURE_IN_PLANNING: NonNullable<IntakeView['procedure']> = {
+  filedOn: { key: 'filed_on@p1', value: null, state: 'open' },
+  decidedOn: { key: 'decided_on@p1', value: null, state: 'open' },
+  worksStartedOn: { key: 'works_started_on@p1', value: null, state: 'open' },
+}
+
+export const PROCEDURE_FILED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_IN_PLANNING,
+  filedOn: { key: 'filed_on@p1', value: '2024-11-14', state: 'confirmed' },
+  decidedOn: { key: 'decided_on@p1', value: 'pending', state: 'confirmed' },
+}
+
+export const PROCEDURE_APPROVED: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  decidedOn: { key: 'decided_on@p1', value: '2025-03-02', state: 'confirmed' },
+}
+
+export const PROCEDURE_FILED_DAY_UNKNOWN: NonNullable<IntakeView['procedure']> = {
+  ...PROCEDURE_FILED,
+  filedOn: { key: 'filed_on@p1', value: null, state: 'unknown' },
+}
+
+export const PROCEDURE_FIXTURES = {
+  planning: PROCEDURE_IN_PLANNING,
+  filed: PROCEDURE_FILED,
+  filedDayUnknown: PROCEDURE_FILED_DAY_UNKNOWN,
+  approved: PROCEDURE_APPROVED,
+} as const
+
 const BASE: IntakeView = {
   projectId: FIXTURE_PROJECT_ID,
   status: 'waiting',
@@ -285,6 +315,7 @@ const BASE: IntakeView = {
   buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }],
   canDecide: true,
   canComplete: true,
+  procedure: PROCEDURE_IN_PLANNING,
   readingProgress: {
     documentsOpened: 0,
     documentsTotal: 0,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const ANNOTATION_ANCHORS = ['page', 'view'] as const
+export const ANNOTATION_ANCHORS = ['page', 'view', 'passage'] as const
 export type AnnotationAnchor = (typeof ANNOTATION_ANCHORS)[number]
 
 export const MAX_CLIPPING_PLANES = 6

@@ -21,7 +21,6 @@ from agent.observability import posthog_exceptions
 from agent.stages.delivery import register_stage_frame_sink
 from agent_host.auth.middleware import AuthMiddleware
 from agent_host.context_envelope import RequestContextEnvelopeMiddleware
-from agent_host.legacy_headers import LegacyHeaderNamesMiddleware
 from nat.builder.workflow_builder import WorkflowBuilder
 from nat.cli.register_workflow import register_front_end  # noqa: TID251
 from nat.data_models.config import Config
@@ -49,6 +48,7 @@ from .routes.cleanup_proposal import add_cleanup_proposal_routes
 from .routes.collections import add_collection_routes
 from .routes.config_info import add_config_info_routes
 from .routes.consistency_check import add_consistency_check_routes
+from .routes.design_preview import add_design_preview_routes
 from .routes.dictation import add_dictation_routes
 from .routes.document_search import add_document_search_routes
 from .routes.documents import add_document_routes
@@ -197,7 +197,7 @@ def _create_shutdown_signal_handler(
     return handler
 
 
-CHAT_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (add_chat_occupancy_routes,)
+CHAT_ROUTERS: tuple[Callable[[APIRouter], None], ...] = (add_chat_occupancy_routes, add_design_preview_routes)
 
 API_APP_REGISTRARS = (register_job_routes,)
 
@@ -255,7 +255,6 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
 def _add_request_middleware(app: FastAPI, *, validators: list, require_auth: bool, role: WebRole) -> None:
     app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth, validators=validators)
     app.add_middleware(AuthMiddleware, validators=validators, require_auth=require_auth)
-    app.add_middleware(LegacyHeaderNamesMiddleware)
     app.add_middleware(InFlightMiddleware, role=role.value)
 
 

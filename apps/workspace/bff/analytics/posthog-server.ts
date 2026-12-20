@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { PostHog } from 'posthog-node'
+import { type EventOptions, PostHog } from 'posthog-node'
 
 import { configuredAppHost } from '@/lib/app-origin'
 import { deployedSha, deploymentName } from '@/lib/boot'
@@ -119,7 +119,7 @@ export const getPosthogServer = (): PostHog | null => {
     client = new PostHog(config.projectToken, {
       host: config.host,
       disableGeoip: true,
-      before_send: scrubServerEvent,
+      beforeSend: scrubServerEvent,
       flushAt: 20,
       flushInterval: 5_000,
     })
@@ -137,14 +137,23 @@ export const organizationProperties = (organizationId: string): ServerProperties
   $groups: { [ORGANIZATION_GROUP]: organizationId },
 })
 
+export interface ServerEventIdentity {
+  distinctId: string
+  properties: ServerProperties
+  options: EventOptions
+}
+
 export const serverEventIdentity = (
   distinctId: string | null | undefined,
   organizationId: string | null | undefined,
-): { distinctId: string; properties: ServerProperties } => {
+): ServerEventIdentity => {
   const properties: ServerProperties = organizationId ? organizationProperties(organizationId) : {}
-  if (distinctId) return { distinctId, properties }
-  properties.$process_person_profile = false
-  return { distinctId: organizationId ? `${ORGANIZATION_GROUP}:${organizationId}` : SYSTEM_DISTINCT_ID, properties }
+  if (distinctId) return { distinctId, properties, options: {} }
+  return {
+    distinctId: organizationId ? `${ORGANIZATION_GROUP}:${organizationId}` : SYSTEM_DISTINCT_ID,
+    properties,
+    options: { process_person_profile: false },
+  }
 }
 
 export interface ServerCapture {
@@ -160,7 +169,7 @@ export const captureServer = ({ event, distinctId, organizationId, properties }:
   const identity = serverEventIdentity(distinctId, organizationId)
   const props: ServerProperties = { ...properties, ...identity.properties }
   try {
-    posthog.capture({ event, distinctId: identity.distinctId, properties: props })
+    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options: identity.options })
     return true
   } catch (error) {
     console.debug('[posthog] could not queue event', event, error)
@@ -182,7 +191,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
   const posthog = new PostHog(config.projectToken, {
     host: config.host,
     disableGeoip: true,
-    before_send: scrubServerEvent,
+    beforeSend: scrubServerEvent,
     flushAt: BATCH_QUEUE_LIMIT,
     flushInterval: 0,
     maxQueueSize: BATCH_QUEUE_LIMIT,
@@ -195,6 +204,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
         event,
         distinctId: identity.distinctId,
         properties: { ...properties, ...identity.properties },
+        options: identity.options,
         timestamp,
       })
     },

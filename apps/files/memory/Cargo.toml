@@ -18,5 +18,5 @@ dhat = "0.3.3"
 mimalloc = { version = "0.1.48", default-features = false }
 tempfile = "3.27.0"
 testing = { path = "../testing" }
-tikv-jemallocator = "0.6.1"
+tikv-jemallocator = "0.8.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "test-util"] }

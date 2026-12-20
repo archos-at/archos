@@ -16,15 +16,19 @@ const RECONCILE_CONCURRENCY = 5
 
 const DEFAULT_STALE_MINUTES = 10
 const DEFAULT_UNKNOWN_GRACE_MINUTES = 120
+const DEFAULT_MAX_LIVE_MINUTES = 24 * 60
 
 export const LOST_JOB_REASON =
   'Der Lauf ist im Hintergrunddienst nicht mehr auffindbar; sein Ergebnis ließ sich nicht wiederherstellen.'
+export const OUTLIVED_REASON =
+  'Der Lauf ist über seine längste mögliche Laufzeit hinaus nicht fertig geworden; sein Ergebnis ließ sich nicht wiederherstellen.'
 export const NEVER_SUBMITTED_REASON =
   'Der Lauf hat den Hintergrunddienst nie nachweislich erreicht; sein Ergebnis ließ sich nicht wiederherstellen.'
 
 export interface ReconcileConfig {
   staleMinutes: number
   unknownGraceMinutes: number
+  maxLiveMinutes: number
   batch: number
 }
 
@@ -39,7 +43,11 @@ export function readReconcileConfig(env: Record<string, string | undefined> = pr
     staleMinutes,
     positiveInt(env.RUN_RECONCILE_UNKNOWN_GRACE_MINUTES, DEFAULT_UNKNOWN_GRACE_MINUTES),
   )
-  return { staleMinutes, unknownGraceMinutes, batch: RECONCILE_BATCH }
+  const maxLiveMinutes = Math.max(
+    unknownGraceMinutes,
+    positiveInt(env.RUN_RECONCILE_MAX_LIVE_MINUTES, DEFAULT_MAX_LIVE_MINUTES),
+  )
+  return { staleMinutes, unknownGraceMinutes, maxLiveMinutes, batch: RECONCILE_BATCH }
 }
 
 export type JobProbe =
@@ -62,7 +70,22 @@ function lostRun(reason: string): ReconcileDecision {
   return { kind: 'close', outcome: { status: 'failure', error: reason }, message: null }
 }
 
+function ageMinutesOf(run: RunForDecision, now: Date): number {
+  return (now.getTime() - (run.startedAt ?? run.createdAt).getTime()) / 60_000
+}
+
 export function decideReconciliation(
+  run: RunForDecision,
+  probe: JobProbe,
+  now: Date,
+  config: Pick<ReconcileConfig, 'unknownGraceMinutes' | 'maxLiveMinutes'>,
+): ReconcileDecision {
+  const decision = decideByProbe(run, probe, now, config)
+  if (decision.kind === 'wait' && ageMinutesOf(run, now) >= config.maxLiveMinutes) return lostRun(OUTLIVED_REASON)
+  return decision
+}
+
+function decideByProbe(
   run: RunForDecision,
   probe: JobProbe,
   now: Date,
@@ -84,9 +107,7 @@ export function decideReconciliation(
     return { kind: 'close', outcome: taskOutcome, message: outcome.message }
   }
 
-  const since = run.startedAt ?? run.createdAt
-  const ageMinutes = (now.getTime() - since.getTime()) / 60_000
-  if (ageMinutes < config.unknownGraceMinutes) return { kind: 'wait', why: 'within-grace' }
+  if (ageMinutesOf(run, now) < config.unknownGraceMinutes) return { kind: 'wait', why: 'within-grace' }
   return lostRun(probe.kind === 'no-job' ? NEVER_SUBMITTED_REASON : LOST_JOB_REASON)
 }
 
@@ -119,7 +140,7 @@ async function believeTheBlock(run: TaskRun, probe: JobProbe): Promise<Reconcile
 
 export async function reconcileRun(
   run: TaskRun,
-  config: Pick<ReconcileConfig, 'unknownGraceMinutes'>,
+  config: Pick<ReconcileConfig, 'unknownGraceMinutes' | 'maxLiveMinutes'>,
   now: Date = new Date(),
 ): Promise<ReconcileVerdict> {
   return (await reconcileRunWithEnding(run, config, now)).verdict
@@ -127,7 +148,7 @@ export async function reconcileRun(
 
 export async function reconcileRunWithEnding(
   run: TaskRun,
-  config: Pick<ReconcileConfig, 'unknownGraceMinutes'>,
+  config: Pick<ReconcileConfig, 'unknownGraceMinutes' | 'maxLiveMinutes'>,
   now: Date = new Date(),
 ): Promise<{ verdict: ReconcileVerdict; ending?: TaskOutcome['status'] }> {
   const probe = await probeJob(run)

@@ -68,6 +68,7 @@ vi.mock('./operation-targets-repository', () => ({
 vi.mock('@/lib/authz/folder-access', () => ({ isFolderVisibleTo: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./conversation-audience', () => ({ proposalReachRefusal: vi.fn(async () => null) }))
+vi.mock('./own-shelf-proposal', () => ({ ownShelfOfProposal: vi.fn(async () => null) }))
 
 const dispatch = vi.hoisted(() => ({ callOperation: vi.fn() }))
 vi.mock('./dispatch', async (original) => ({
@@ -113,11 +114,14 @@ let catalog = CATALOG
 vi.mock('./exposure.config', async (importOriginal) => {
   const real = await importOriginal<typeof import('./exposure.config')>()
   const offered = { external: true, agent: true }
-  return { ...real, EXPOSURE: { ...real.EXPOSURE, 'folder-rename': offered, 'folder-list': offered, 'folder-search': offered } }
+  return { ...real, EXPOSURE: { ...real.EXPOSURE, 'folder-rename': offered, 'folder-list': offered, 'folder-search': offered, 'organization-memory-create': offered } }
 })
 vi.mock('./catalog', () => ({
   AGENT_OPERATIONS: [],
   findOperation: (name: string) => catalog.find((op) => op.name === name),
+  findMergedOperation: () => undefined,
+  variantOfRoute: () => undefined,
+  variantKeyOfRoute: () => undefined,
 }))
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -346,7 +350,7 @@ describe('proposeOperation', () => {
     expect((store.get(proposalId)?.payload as { input: { body: unknown } }).input.body).toEqual({ title: 'Schnitt', conversationId: 'conv_1' })
   })
 
-  it('keeps the turn’s answer as the proposal’s origin message (x-grid-answer-message-id)', async () => {
+  it('keeps the turn’s answer as the proposal’s origin message (x-answer-message-id)', async () => {
     const answerMessageId = '0d9f8e7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f'
     await proposeOperation({
       principal: { session: ASKER, conversationId: 'conv_1', projectId: PROJECT, answerMessageId },
@@ -374,7 +378,7 @@ describe('proposeOperation', () => {
 
   it('names nested inputs in the summary and counts the ones it leaves out', async () => {
     const op = { ...ORG_MEMORY_CREATE, body: z.object({ content: z.string(), tags: z.array(z.string()), meta: z.object({ a: z.string() }), x: z.string(), y: z.string() }) }
-    catalog = [...CATALOG, op]
+    catalog = [op]
     const { summary } = await proposeOperation({
       principal: { session: ASKER, conversationId: 'conv_1' },
       op,
@@ -574,7 +578,7 @@ describe('applying an operation proposal', () => {
     catalog = [FOLDER_RENAME]
     const entries = EXPOSURE as Record<string, Exposure>
     const before = entries['folder-rename']
-    entries['folder-rename'] = { external: false, agent: false, platform: true }
+    entries['folder-rename'] = { platform: true }
     try {
       const hidden = await applyProposal(ACCEPTER, second.proposalId, new Request('https://example.test'))
       expect(hidden.status).toBe('failed')

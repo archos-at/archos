@@ -1,6 +1,7 @@
 import { skillActivityOf, skillLabel } from '@/features/skills/lib/skill-activity'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { TOOL_STEP_KINDS } from '@/shared/agent-tools.generated'
+import { LEGAL_DATABASE } from '@/shared/operation-wording'
 
 export interface ExecutedStep {
   key: string
@@ -11,14 +12,24 @@ export interface ExecutedStep {
   running: boolean
 }
 
-const LEGAL_DATABASE = 'ris'
-
 const STORED_TURN_LABEL_KEYS: Record<string, string> = {
   advanced_web_search_tool: 'webSearch',
   ris_search_tool: LEGAL_DATABASE,
   ris_fetch_tool: LEGAL_DATABASE,
   ris_lookup_tool: LEGAL_DATABASE,
   ris_catalog_lookup_tool: LEGAL_DATABASE,
+  // The named tools our agent held before it read these through the door; stored turns carry them.
+  knowledge_search: 'corpus',
+  law_lookup: LEGAL_DATABASE,
+  look: 'drawing',
+  ifc_measure: 'measure',
+  dxf_measure: 'measure',
+  drawing_measure: 'measure',
+  bim_model_query: 'model',
+  annotation_create: 'annotations',
+  conversation_draft_file: 'filing',
+  cross_project_search: 'otherProjects',
+  cross_project_brief: 'otherProjects',
   // Retired for `look` (ADR-0128); a read-side alias, because stored turns carry it.
   view_knowledge_image: 'drawing',
   emit_card: 'card',
@@ -31,6 +42,31 @@ const STORED_TURN_LABEL_KEYS: Record<string, string> = {
   assign_document: 'fileProposal',
   set_doc_class: 'fileProposal',
   deep_research: 'deepResearch',
+  // Names the tools had before they were renamed; stored turns keep them.
+  web_search_tool: 'webSearch',
+  create_task: 'task',
+  task_delegate: 'task',
+  remember: 'note',
+  memory_note_create: 'note',
+  project_lookup: 'otherProjects',
+  file_draft: 'filing',
+  ifc_query: 'model',
+  mark: 'annotations',
+  point: 'presence',
+  highlight: 'presence',
+  reply: 'annotations',
+  marks: 'annotations',
+  room: 'presence',
+  view_guide: 'view',
+  call: 'workspace',
+  annotation_delete: 'annotations',
+  annotation_update: 'annotations',
+  annotation_reply_create: 'annotations',
+  cross_project_projects: 'otherProjects',
+  personal_memory_create: 'note',
+  personal_memory_forget: 'note',
+  project_memory_create: 'note',
+  organization_memory_create: 'note',
 }
 
 const TOOL_LABEL_KEYS: Record<string, string> = { ...STORED_TURN_LABEL_KEYS, ...TOOL_STEP_KINDS }
@@ -65,8 +101,8 @@ const ESTATE_LABEL_KEYS: Record<string, string> = {
 const OWN_FILE_LABEL_KEYS: Readonly<Record<string, string | undefined>> = {
   drafts: 'draft',
   skills: undefined,
-  results: 'results',
-  history: 'history',
+  results: undefined,
+  history: undefined,
 }
 
 const toolLabelKey = (tool: string, mount: unknown): string | undefined => {

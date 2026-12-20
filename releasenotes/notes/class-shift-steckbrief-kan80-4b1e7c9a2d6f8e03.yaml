@@ -1,0 +1,11 @@
+---
+# area: projects
+# date: 2026-12-08
+features:
+  - >
+    When a project on an existing building raises its building class, for
+    example a rooftop extension that takes a Gebäudeklasse 3 building to
+    Gebäudeklasse 4, the project setup's Steckbrief now shows both classes
+    side by side and names the measured values that crossed a limit of the
+    classification, such as the escape level going from 6.4 m to 9.2 m
+    past the 7 m limit.

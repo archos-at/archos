@@ -192,7 +192,7 @@ full-text index.
 | `paragraph_refs[]` | keyword | Every `§ n` the text cites (`§ 3`, `§ 12.1`, `§ 3a`), derived at write time. No tokenizer keeps the `§`, so "§ 3" as a phrase is the token `3` and matches "Abs. 3" |
 | `stand` | datetime, `is_principal` on documents | Document date, for recency |
 | `licence_class` | keyword | How the source may be used: `public_open`, `public_restricted`, `licensed` (office base knowledge). An office copy's mark is declared to the file service with the document (`declareTextUse`, `withholdText`); a base-corpus text's country, edition and release are declared by `oib_sync` (`PUT /v1/collections/{c}/knowledge-mark` changes them and declares again, `withdrawCorpusFile`) |
-| `knowledge_edition_id` | keyword | The knowledge edition the source belongs to; written like `licence_class`. Every ranked read (`hybrid_search`, `grouped_search`) prefers the editions that bind at the turn's site by it: each channel is rescored by `$score * (1 + EDITION_PREFERENCE)` for a passage of one (`boost.ranking_formula`, 0.05), a preference and never a filter, so another edition's passage stays a candidate |
+| `knowledge_edition_id` | keyword | The knowledge edition the source belongs to; written like `licence_class`. Every ranked read (`hybrid_search`, `grouped_search`) prefers the editions that bind at the turn's site by it: each channel is rescored by `$score * (1 + EDITION_PREFERENCE)` for a passage of one (`boost.ranking_formula`, 0.05), a preference and never a filter, so another edition's passage stays a candidate. A ranked search of the base collection also runs once filtered to the binding editions and their notes (`binding_edition.site_editions`), fused beside the unfiltered one. The reranker does not see the preference, so after the rerank `binding_edition.binding_editions_first` puts the passages of editions not in the turn's site editions behind the rest ([backend-deep-dive](backend-deep-dive.md), steps 2 and 3c). A passage's `Rechtlicher Hinweis` says which: its edition binds at the site (and through which act), or it is not an edition the site's law names (`knowledge_context.edition_note`); with no site law in the turn it says nothing |
 | `country_id` | keyword | The country whose pack a base-corpus point belongs to (ADR-0173); `scope.corpus_country_condition` reads only the request's countries |
 | `released` | bool | Whether a base-corpus point's text is released: a release writes true, a rollback and an ingest no release names false, and `corpus_country_condition` reads no point marked false. A point from before the flag has none and is read by its country alone |
 | `ai_processing_attested` | not indexed (bool) | Whether the office stated its licence covers processing by the hosted AI services; written like `licence_class`. The licensed seam (ADR-0159) lists a licensed point without its text until it is true |
@@ -280,7 +280,7 @@ folder-card search and the visual details carry the office condition too
 (`vector_store.office_read`). The plain `agent_host` routes that reach them
 (visual details, revision pages, project experience) read inside
 `reading_as(internal_office(request))`: the signed envelope's organization, or
-with the internal token the `x-grid-organization-id` the BFF sends. The summary
+with the internal token the `x-organization-id` the BFF sends. The summary
 reconciliation, the platform's own sweep over every office's collections, reads
 under `reading_for_maintenance` and names none. Writes, deletes, facets and the
 ingest's file listing still use `scope_filter` alone, and the BM25 IDF corpus is
@@ -350,7 +350,7 @@ matching with `ascii_folding` covers its real queries (gate G1b). If it does
 not, exact mode keeps reading the Postgres mirror, and the mirror stays for
 that one job.
 
-**`read_passage` and the family overview.** `scroll(filter: file_name = F and
+**`read_passage`.** `scroll(filter: file_name = F and
 the Punkt, page or outline clause, order_by: reading_order)`. No embedding and
 no ranking. Built: `BaseRetriever.fetch`, `vector_store/reads.py`.
 
@@ -493,9 +493,9 @@ run inside the query, on the chunks' `tags`. Grouped mode asks each project for
 a backstop that judges by the document row. The endpoint also takes
 `project_facts` and `project_status` filters.
 
-**Fact filters in the agent's contract.** `project_lookup` takes
-`project_facts` (one flat token list for the model; `projectFacts` on the
-wire, `crossProjectFactsSchema` in `types.ts`) for `search` and `find`. The
+**Fact filters in the agent's contract.** `cross-project-search` and
+`cross-project-projects` take `projectFacts` (grouped by fact, the model and a
+person writing the same body; `crossProjectFactsSchema` in `types.ts`). The
 BFF judges them on the Postgres profile (`holdsFacts`, which reads what
 `similarityFacts` reads and so what the mirror copies), over the audience's
 reach and before the page is cut. It does not pass them to the grouped query
@@ -573,7 +573,7 @@ These are policy. They decide what goes into the envelope, and Qdrant only
 executes it. Two things need product decisions this design does not take:
 
 - Whether `read_passage` may open another project's document (today it cannot,
-  `tools/cross_project/register.py:27-31`). Points carry `document_id` and the
+  the cross-project lookups return passages only). Points carry `document_id` and the
   compiler can authorize per hit, so it becomes technically possible.
 - Lifting the 500-project listing cap. For wide chats the envelope can say
   `project_status = closed` instead of listing ids, so the cap stops mattering
@@ -770,10 +770,10 @@ itself.
 | Trace metadata: `vector_backend` on every `retrieve.knowledge_search` span (dropped in slice 3, one store) | `register.py` |
 | `knowledge_search` pre-filters under `qdrant`: `doc_class = X` (the stored class over the chunk's guess, as `_hit_doc_class` resolves), `superseded != true` on user shelves unless `file_name=` names a file, `folder` as one match on `folder_ancestors` (case-folded paths, `/`-bounded). No 3× over-fetch and no `file_name $in/$nin` lists for them. The Postgres post-filters stay as a backstop, and the Postgres superseded list still drops hits a lagging mirror let through. The span carries `prefiltered: [fields]` | `vector_store/prefilter.py`; `register.py` — `search` |
 | Payload indexes added to an existing collection on first read or write (`ensure_payload_indexes`), so a new indexed field needs no rebuild | `vector_store/schema.py`, `store.py` — `exists`, `ensure` |
-| Structural reads by filter: `read_passage` (Punkt, page, outline, the whole-document fallback) and the family overview scroll by filter, ordered by `reading_order`, with no embedding and no ranking; Chroma keeps the embedded probe. `family_read` (`fetch` or `retrieve`) on the `retrieve.knowledge_search` span | `BaseRetriever.fetch`, `vector_store/reads.py`, `read_passage._structural_fetch` |
+| Structural reads by filter: `read_passage` (Punkt, page, outline, the whole-document fallback) scrolls by filter, ordered by `reading_order`, with no embedding and no ranking; Chroma keeps the embedded probe | `BaseRetriever.fetch`, `vector_store/reads.py`, `read_passage._structural_fetch` |
 | Project facts and status on every chunk of a project, indexed; declared with every document of the project on profile save and lifecycle move, declared again by the scheduled reconcile | `vector_store/payload.py` — `project_payload`; BFF `cross-project/project-facts-mirror.ts` — `syncProjectFacts` |
 | Cross-project tag pre-filters and the current project's likeness inside the one grouped query (§7 "As built") | `vector_store/boost.py`, `vector_store/search.py` — `grouped_search`; BFF `cross-project/service.ts` — `searchPage` |
-| Project-fact filters in the agent's cross-project contract (`project_facts` on `search` and `find`), judged on the Postgres profile before the page is cut; likeness still ranks | `tools/cross_project/project_facts.py` — `project_facts_filter`; BFF `cross-project/types.ts` — `crossProjectFactsSchema`, `service.ts` — `holdsFacts`, `projectsInScope` |
+| Project-fact filters in the agent's cross-project contract (`project_facts` on `search` and `find`), judged on the Postgres profile before the page is cut; likeness still ranks | `tools/cross_project/project_facts.py` — `facts_line`; BFF `cross-project/types.ts` — `crossProjectFactsSchema`, `service.ts` — `holdsFacts`, `projectsInScope` |
 | Similar passages („Im Büro behandelt“): the nearest passages to one the reader is looking at, across the collections the BFF authorized (the reader's project, the projects a solo chat reaches with closed ones, the Bürobibliothek), the source document and superseded Fassungen filtered out in the query. A stored chunk is queried by its point id (by `chunk_id`, or a cited passage found in its file by its text), from the corpus by `lookup_from`; a selection is embedded once through the cached query path. Hits are joined to screened rows only (`SCREENED_ONLY`), so a held document never shows. A `retrieve.similar_passages` retriever observation per call | `vector_store/similar.py` — `find_similar`; `POST /v1/collections/similar` (`routes/similar_passages.py`); BFF `lib/similar-passages/service.ts` — `findSimilarPassages` |
 | Grouped answers ordered document by document across projects | `routes/document_search.py` — `_ranked_group_hits` |
 | Operations: every peer scraped by the collector on a keyless metrics port, 13 alert rules held to the collector's real export, quotas, the alias record beside the snapshots, alias-based rebuilds, a second key for rotation, the low-memory load mode, and a runbook whose procedures were drilled against real containers | `data/qdrant.ts`, `data/qdrant-alerts.ts`, `platform/otel-collector.ts` — `qdrantScrape`; `vector_store/rebuild.py`, `scripts/qdrant_rebuild.py`; [`qdrant-runbook.md`](../deployment/qdrant-runbook.md) |
@@ -824,7 +824,7 @@ test that fails without the fix.
 |---|---|
 | `knowledge_search(group_by="document")`: one entry per document (best passage, passages in the ranked pool, pages), keyed by `grid_document_id`, else collection and file name. Grouped client-side over the reranked pool, never by Qdrant's group query, which re-fuses per round on a fusion | `document_groups.py`; `register.py` — `search` |
 | Folder card points: `kind = folder` in the folder's own scope, dense vector of path, abstract and key facts, no BM25 vector. `scope_filter` takes `kind` (`chunk` by default, `folder`, `any`), so every chunk read leaves them out; the store's whole-scope reads go through it too, a whole-scope delete takes them. Written beside the BFF `PUT`, restamped and deleted beside it; a rebuild copies them | `vector_store/scope.py`, `vector_store/folders.py`, `vector_store/store.py`; `agent/knowledge/folder_cards/worker.py` |
-| The folder channel: one dense query over the turn's office scopes beside the chunk search, up to three `Folder:` lines after the passages, never a grounding record. Behind the `folder-cards` flag | `folder_channel.py`; `register.py` |
+| The folder channel: one dense query over the turn's office scopes beside the chunk search, up to three `Folder:` lines after the passages, never a grounding record. A card is shown only when it names a word of the question (path, abstract or key facts, compounds and inflections met, the words every card or question uses left out: `folder_words.py`): a dense score alone ranked an unrelated drawing folder 0.38 for a fire-safety question, beside 0.40 to 0.68 for the cards that held the answer. A card's own verbs („erläutern") are among the words left out, or the folder of drawings „Die Blätter erläutern …" met a question about the Erläuterungen. A folder is shown only for lexical overlap with `query`; no query word narrows the scope to a guideline, and a search narrowed by `file_name` or `title_contains` asks no folder: it reads documents of that name, and a folder is no answer to it. Its search-in-it call names `office_shelf` only for a folder of the office library; a project folder's call names no shelf. Behind the `folder-cards` flag | `folder_channel.py`; `vector_store/folders.py`; `register.py` |
 | BM25 length per collection: `bm25_length` in the collection metadata (none: Qdrant's defaults), read by every write and query (five minutes' trust). A `_vN` copy measures the source's chunk lengths from its stored weights and, more than 10 % off, writes the target with the measured `avg_len` and recomputed lexical vectors | `vector_store/schema.py` — `bm25_length_of`; `store.bm25_length`; `vector_store/rebuild.py` — `measure_lengths`, `tuned_length`; `scripts/qdrant_chunk_length_stats.py` |
 | Inflected exact search: a second text field `text_stem` with a Snowball German full-text index; `match="exact", stemmed=true` adds what it matches to the literal result. Written with every new point; a rebuild fills it on the rest | `schema.TEXT_STEM_INDEX`, `payload.build_payload`, `retrieval.stem_condition`, `browse.stemmed_pattern` |
 

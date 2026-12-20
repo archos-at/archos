@@ -35,7 +35,7 @@ const choose = async (finding: string) => {
 describe('findings from a count', () => {
   it('raises no finding on the example boxed in the legend', () => {
     const legend: [number, number, number, number] = [0.9, 0.9, 0.04, 0.04]
-    const count = countOf({ total: 3, example: legend, boxes: [legend, ...COUNT.boxes] })
+    const count = countOf({ total: 2, withExample: 3, example: legend, boxes: COUNT.boxes })
 
     const marks = countFindingMarks(count.boxes, 1, 'deviation', (index, total) => `Sockets ${index} of ${total}`)
 

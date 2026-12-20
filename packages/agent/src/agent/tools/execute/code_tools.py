@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from collections import Counter
 from dataclasses import dataclass
 from dataclasses import field
@@ -13,9 +12,15 @@ from pydantic import ValidationError
 from agent.common import nested_calls
 from agent.common.client_tools import KNOWN_CLIENT_TOOLS
 from agent.common.tool_declaration import after_the_run
+from agent.common.tool_declaration import model_tool_name
 from agent.common.tool_declaration import not_script_callable
+from agent.common.tool_facts import Proposed
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_from_artifact
+from agent.common.tool_facts import with_facts
 from agent.tools.documents.draft_store import get_draft_store
 from agent.tools.documents.scratch import read_scratch
+from agent.tools.workspace.client import run_proposals_left
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +31,7 @@ MAX_ERROR_CHARS = 1_000
 
 MAX_LISTED = 40
 
-_DATA_LINE = re.compile(r"Full result \([^)]*\) at (/large_tool_results/\S+\.json)")
-
-_PROPOSAL = re.compile(r"Proposal ([0-9a-f-]{36}): (.+?)\.?$", re.MULTILINE)
+RUN_PROPOSAL_CAP = 20
 
 
 @dataclass(frozen=True)
@@ -68,12 +71,14 @@ class CodeTools:
     deferred: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)
+    in_flight: int = 0
 
     @property
     def names(self) -> list[str]:
         return sorted(self.tools)
 
     async def call(self, name: str, args: Any) -> dict[str, Any]:
+        name = model_tool_name(name)
         self.calls.append(name)
         answer = await self._call(name, args)
         if not answer["ok"]:
@@ -97,33 +102,38 @@ class CodeTools:
 
     async def _invoke(self, name: str, tool: Any, args: dict[str, Any]) -> dict[str, Any]:
         call = {"type": "tool_call", "id": f"run-{len(self.calls)}", "name": name, "args": args}
+        budget = run_proposals_left.set(RUN_PROPOSAL_CAP - len(self.proposals) - self.in_flight)
+        self.in_flight += 1
         try:
-            output = await tool.ainvoke(call)
+            with collecting_facts() as facts:
+                output = await tool.ainvoke(call)
         except ValidationError as exc:
             return _failed(f"invalid arguments: {exc}")
         except Exception as exc:
             logger.warning("execute: the tool %s failed when called from a run", name, exc_info=True)
             return _failed(f"the tool failed: {exc}")
+        finally:
+            self.in_flight -= 1
+            run_proposals_left.reset(budget)
         if getattr(output, "status", None) == "error":
             return _failed(_text(output))
-        grounded = await nested_calls.ground(name, _text(output), getattr(output, "artifact", None))
-        text = grounded.text
+        artifact = with_facts(getattr(output, "artifact", None), facts)
+        grounded = await nested_calls.ground(name, _text(output), artifact, args)
+        stated = facts_from_artifact(grounded.artifact)
         self.sources.extend(key for key in grounded.sources if key and key not in self.sources)
-        self._note_proposals(name, text)
-        return {"ok": True, "value": {"text": text, "data": await self._data(text)}}
+        self._note_proposal(name, stated.proposed)
+        return {"ok": True, "value": {"text": grounded.text, "data": await self._data(stated.data_path)}}
 
-    def _note_proposals(self, tool: str, text: str) -> None:
-        known = {proposal.proposal_id for proposal in self.proposals}
-        for proposal_id, summary in _PROPOSAL.findall(text):
-            if proposal_id not in known:
-                known.add(proposal_id)
-                self.proposals.append(RunProposal(tool, proposal_id, summary.strip()))
+    def _note_proposal(self, tool: str, proposed: Proposed | None) -> None:
+        if proposed is None or proposed.proposal_id is None:
+            return
+        if proposed.proposal_id not in {proposal.proposal_id for proposal in self.proposals}:
+            self.proposals.append(RunProposal(tool, proposed.proposal_id, proposed.summary.strip().rstrip(".")))
 
-    async def _data(self, text: str) -> Any:
-        match = _DATA_LINE.search(text)
-        if match is None:
+    async def _data(self, path: str | None) -> Any:
+        if path is None:
             return None
-        body = await read_scratch(await get_draft_store(), self.conversation_id, match.group(1))
+        body = await read_scratch(await get_draft_store(), self.conversation_id, path)
         return json.loads(body) if body is not None else None
 
     async def after_the_run(self) -> list[str]:

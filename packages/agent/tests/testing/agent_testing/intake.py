@@ -14,6 +14,7 @@ from agent.agents.intake.read_log import bind_read_log
 from agent.agents.intake.read_log import reset_read_log
 from agent.common import bff_http
 from agent.knowledge.schema import AvailableDocument
+from agent_testing.door_catalog import route_input_schema
 from scripts.intake_eval.bff import FakeIntakeRoute as _IntakeRoute
 
 ROOT = next(path for path in Path(__file__).resolve().parents if (path / "Taskfile.yml").is_file())
@@ -22,6 +23,7 @@ INTAKE_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "project-in
 HEADER, SIGNATURE = "eyJzaWduZWQiOiJydW4ifQ", "c0ffee"
 TOKEN = "internal-token"
 JOB = "job-intake-1"
+PROJECT = "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 
 NEEDS = [
     {
@@ -102,6 +104,7 @@ def signed_run(monkeypatch):
     monkeypatch.setattr(pc, "get_request_envelope_from_context", lambda: (HEADER, SIGNATURE))
     monkeypatch.setenv("INTERNAL_API_TOKEN", TOKEN)
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff.test")
+    monkeypatch.setattr(pc, "get_project_id_from_context", lambda: PROJECT)
 
 
 @pytest.fixture
@@ -174,3 +177,16 @@ def intake_schema() -> dict[str, Any]:
 
 def validator(schema: dict[str, Any], name: str) -> Draft202012Validator:
     return Draft202012Validator({**schema["$defs"][name], "$defs": schema["$defs"]}, format_checker=FormatChecker())
+
+
+def operation_input_schema(name: str) -> dict[str, Any]:
+    return route_input_schema(name)
+
+
+def wire_errors(schema: dict[str, Any], fake: _IntakeRoute) -> list[str]:
+    request = validator(schema, "InternalIntakeRequest")
+    errors = [error.message for body in fake.internal for error in request.iter_errors(body)]
+    for name, operation_input in fake.door:
+        door = Draft202012Validator(operation_input_schema(name), format_checker=FormatChecker())
+        errors += [f"{name}: {error.message}" for error in door.iter_errors(operation_input)]
+    return errors

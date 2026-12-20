@@ -46,6 +46,22 @@ def _masked(opcode: int, payload: bytes) -> bytes:
     return bytes([0x80 | opcode, 0x80 | len(payload)]) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
 
 
+TEXT, PING = 0x1, 0x9
+
+
+async def _frame(reader: asyncio.StreamReader) -> tuple[int, bytes]:
+    head = await reader.readexactly(2)
+    return head[0] & 0x0F, await reader.readexactly(head[1] & 0x7F)
+
+
+async def _echo_and_ping(reader: asyncio.StreamReader) -> str:
+    frames: dict[int, bytes] = {}
+    while not {TEXT, PING} <= frames.keys():
+        opcode, payload = await _frame(reader)
+        frames.setdefault(opcode, payload)
+    return frames[TEXT].decode()
+
+
 async def _close_during_a_ping(implementation: str) -> tuple[list[str], str]:
     loop = asyncio.get_running_loop()
     reports: list[str] = []
@@ -75,9 +91,7 @@ async def _close_during_a_ping(implementation: str) -> tuple[list[str], str]:
         )
         await reader.readuntil(b"\r\n\r\n")
         writer.write(_masked(0x1, b"hallo"))
-        echoed = (await reader.readexactly(7))[2:].decode()  # an unmasked 5-byte text frame
-        ping = await reader.readexactly(2)  # the server's keepalive ping; never answered
-        assert ping[0] & 0x0F == 0x9
+        echoed = await asyncio.wait_for(_echo_and_ping(reader), 5)
         writer.write(_masked(0x8, (1000).to_bytes(2, "big")))  # a normal close, ping still outstanding
         await asyncio.sleep(0.3)
         writer.close()

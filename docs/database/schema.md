@@ -176,7 +176,7 @@ export const conversations = pgTable('conversations', {
 | `job_id` | `uuid` | FK → `task_definitions.id` ON DELETE SET NULL (repointed by migration `0086`; was `jobs.id`, and the definition ids for job-backed rows are the same uuids) | **Provenance, not ownership**: the definition whose `output='chat'` run was materialised into this thread, or NULL when a person started it (every row before 0044, and the great majority after). `created_by` on a job conversation is still the JOB'S OWNER — a real user id, because the sharing roster, the last-owner invariant, `attributeLegacyAuthor` and audit all read that column as a person — so this column is the only thing that says "nobody typed this". Two behaviours hang off it: rendering the thread with the job's name and a job glyph instead of the owner's face, and filtering it out of the owner's personal sessions list (a weekly job is 52 threads a year) while it stays openable by URL and from the job's run history. `SET NULL`, because deleting a definition must never delete its output. **From PR 1 (ADR-0062) a standing definition owns exactly ONE thread**, and each fire appends its run message to it rather than minting a conversation per fire. The invariant is held by the thread's ID, which is derived from the definition's (`lib/tasks/task-thread.ts`, uuid5) so the primary key plus `ON CONFLICT DO NOTHING` makes „ensure the thread“ idempotent: **this column is NOT unique and cannot become unique**, because every fire before that change stamped its own conversation with the same value, and clearing the duplicates would delete the provenance the column exists for (migration `0091`'s header carries the record). That derived id is also how a reader tells the two apart: the standing thread is shown in the sessions list, the per-fire conversations stay hidden. |
 | `audience_version` | `integer` | NOT NULL, default `0` (migration 0261, ADR-0194) | Counts the changes of who may read the chat. Bumped by the database, never the app: trigger `conversations_audience_version` on a change of `visibility`, `created_by` or `project_id` (a hand-set value other than the next number is ignored), and `resource_shares_conversation_audience` on an insert, update or delete of a conversation grant. A bump that would be lost (a grant naming another organization's chat, or none) raises; only the delete of an orphaned grant passes. The BFF decides a turn under the version it read and compares it under the audience lock (`decidedUnder`, `bff/conversation-context/audience.ts`); a chat with no row yet is `null` there, never `0` |
 | `personal_shelf_used_at` | `timestamptz` | NULL (migration 0265, ADR-0193) | When a turn of this solo chat without a project first read from its owner's own shelf („Meine Ablage“). Written under the audience lock by the admission (`admitPersonalShelf`, `bff/conversations/personal-shelf-use.ts`); sharing a chat that has it asks its owner first |
-| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269, [row-level security](row-level-security.md#rows-one-person-reads)). |
+| `visibility` | `text` | NOT NULL, default `'private'` | `private` \| `project` \| `organization` (ADR-0032). Read on the hot path with the row, so access resolution costs no join. **Migration 0027 backfilled pre-existing rows with a `project_id` to `'project'`** — conversations used to be resolved org-scoped only, so any org member with an id could read any thread; `'project'` keeps access for everyone inside the project and withdraws the accidental org-wide read. Rows with a NULL `project_id` stayed `'private'` (no project membership could describe their audience). A chat without a project is read only by its creator, its grantees and a named system reader whatever this says (migration 0269), and so is a `private` chat in a project (migration 0322, [row-level security](row-level-security.md#rows-one-person-reads)). |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | |
 | `updated_at` | `timestamptz` | NOT NULL, `defaultNow()` | Updated on message activity |
 
@@ -226,7 +226,7 @@ Since the citations design's slice 1 a source also keeps what its line states
 as it was resolved on the day of the answer: `role`, `work_id`, `edition_id`,
 `designation`, `edition_label`, `route`, `role_since`, `as_of`,
 `last_checked_at`, `freshness`, `language`, `text_status`, `public_url`,
-`retrieved_at`, `revision` (`shared/citation-line.ts`). Every field is
+`retrieved_at`, `revision`, `version` (`shared/citation-line.ts`). Every field is
 optional and the column has no constraint on its shape, so no migration: a row
 stored before carries none and reads as a citation with no status line.
 
@@ -348,7 +348,7 @@ export const documents = pgTable('documents', {
 | `organization_id` | `text` | NOT NULL | |
 | `project_id` | `uuid` | FK → `projects.id` ON DELETE CASCADE | **Nullable since ADR-0024**: `NULL` for org-wide `office_shelf` documents; set for `project` documents. |
 | `scope` | `text` | NOT NULL, DEFAULT `'project'` | ADR-0024 discriminator: `'project'` (hangs off `project_id`) or `'office_shelf'` (org-wide, `project_id` NULL, `collection_name = archiv_<orgId>`). |
-| `created_by` | `text` | NOT NULL | Uploading user ID — for an agent-authored document, the **commissioning** user. Provenance of the row, never responsibility for the content (ADR-0047); who is on the hook lives in `resource_assignments`. |
+| `created_by` | `text` | NOT NULL | Uploading user ID — for an agent-authored document, the **commissioning** user, until a person supplies its current bytes: a replace upload, or text written into the draft that is the item's bytes, makes that person the uploader, who alone opens them while they are held. Provenance of the row, never responsibility for the content (ADR-0047); who is on the hook lives in `resource_assignments`. |
 | `authored_by` | `text` | NOT NULL, DEFAULT `'user'` | **Migration `0063`**: whose hand wrote the bytes. `user` (somebody uploaded a file) and `agent` (a commissioned run produced it) are the members that exist today, declared as the `DOCUMENT_AUTHORS` tuple the way `DOCUMENT_SCOPES` is. No CHECK on the value, so a later producer (`system` for a scheduled sync, `import` for a partner feed) is a TypeScript change — anticipated, not promised, and nothing writes either today. Every row predating the column is `user` by definition, so there is no backfill (the `storage_bucket` reasoning again). |
 | `authored_by_producer` | `text` | | **Migration `0063`**: WHAT wrote a non-`user` document, as a producer identifier (`deep_research`, `diagram_svg`, `diagram_pdf`), never a display label. A producer is a KIND OF DELIVERABLE, not a piece of software — which is why one run can carry two of them, and why migration `0065` makes it half of the idempotency key. `NULL` for everything a person uploaded. Separate from `authored_by_ref` because a reference identifies the producer only while there is exactly one of them; recovering it later from pruned job history is archaeology. Since migration `0066` it is also what the reference KIND is derived from. |
 | `authored_by_ref` | `text` | | **Migration `0063`, renamed by `0066`**: the identifier of the thing that produced a non-`user` document. `NULL` for everything a person uploaded. `text`, not `uuid` — every kind of reference is carried from somewhere else, never generated here. It was called `authored_by_run_id` and documented as "the backend async job id of the run", which was true while `deep_research` was the only producer and false for the two diagram producers, whose reference is the chat answer the drawing came from plus a hash of its source. Read it WITH `authored_by_ref_kind`. |
@@ -367,7 +367,7 @@ export const documents = pgTable('documents', {
 | `quarantine` | `jsonb` | CHECK `documents_quarantine_shape_check` (NULL, or an object with a `reasons` array), CHECK `documents_quarantine_held_check` (NULL unless `status = 'quarantined'`) | **Migration `0148`, ADR-0113**: why the content check held the row, as the ingest job's typed verdict (`{reasons:[{kind, term?, count, pages, pages_truncated?, sample?}], checked, omitted?, after_transcription?}`; kinds kept as the job wrote them). Written by `applyFilesState` with the `quarantined` status, from the verdict of the file service's `held` state (`storedVerdictOf`, `lib/files/state-mapping.ts`); cleared by `markScreeningReleased`. Read through `quarantineVerdictOf` (`lib/upload-screening/quarantine.ts`), and shown only to whoever may see the held row. The migration backfilled it row by row from `error_message`; a row whose message did not parse stays NULL and is read from the message. The down drops it (lossless for older builds, which read `error_message`) |
 | `metadata` | `jsonb` | | Internal to the BFF, never sent to a browser. `filesFile`, `filesRound` and `ingestContentHash` (the file, the round and the digest the last declaration to the file service named, written by `stampDeclarations` before the declaration is sent; a state told about another file is ignored), `filesRead` (`{file, round}` of the last reading that made the row `completed`, so a move or rename of a read document keeps it `completed`), `filingChoice` (`{documentType?, revisionOfId?}`: what the person filing those bytes chose, the Fassung as the older document's id, kept so a reviewer's release of a held file declares it again after re-resolving the id; `lib/documents/filing-choice.ts`), `bffJobId` (a job at `processing`, below) |
 | `screening_outcome` | `text` | CHECK `NULL` or `clean`/`partial`/`unchecked`/`quarantined`/`released` | **Migration `0109`, ADR-0086**: what the local content screening found before the first model call. `NULL` = not screened (a row older than the column, or one replaced since: a replacement resets it). `partial` = some pages had no text layer and were checked by name only; `unchecked` = no text could be read locally at all; `quarantined` = a term or detector matched and nothing went to a model. Written by `applyFilesState` from the file service's state: `quarantined` for a `held` state, the reported result for a `searchable` state of a screened reading. A reading declared with the screening off writes none, so a held document stays held. |
-| `screened_hash` | `text` | | **Migration `0123`, ADR-0086**: the `content_hash` of the bytes `screening_outcome` judged (or, with screening off, the completed read covered). Recorded by the dispatch beside its job id (`metadata.ingestContentHash`), written by reconciliation with the verdict and by a release. A person's upload passes the hold only while it equals `content_hash`, so bytes swapped in after a verdict are held until their own screen. Backfilled to `content_hash` for every person's upload; NULL for the agent's documents, which are never held. |
+| `screened_hash` | `text` | | **Migration `0123`, ADR-0086**: the `content_hash` of the bytes `screening_outcome` judged (or, with screening off, the completed read covered). Recorded by the dispatch beside its job id (`metadata.ingestContentHash`), written by reconciliation with the verdict and by a release. Every row passes the hold only while it equals `content_hash`, so bytes swapped in after a verdict are held until their own screen. On a document the agent filed it is also written when the agent supplies the bytes (at filing, and when a version the agent wrote becomes current: `clearedItemBytes`), so the agent's bytes are cleared as written and a person's upload onto it, or a person's text in its draft, waits for its verdict (migration `0341` stamped the agent's rows written before). Backfilled to `content_hash` for every person's upload. |
 | `screening_released_hash` / `screening_released_by` / `screening_released_at` | `text` / `text` / `timestamptz` | all three or none (CHECK) | **Migration `0109`**: a reviewer released a quarantined document. The release names the BYTES (`content_hash` at the time), so a replacement under the same id is screened again instead of riding the old release. |
 | `upload_batch_id` | `uuid` | partial index | **Migration `0110`**: the upload gesture this row arrived in (`upload_batches.id`). Recorded only when the batch is the uploader's own, open one for this shelf; anything else is ignored rather than refused. No FK: a batch is history, and pruning it must not touch documents. |
 | `created_at` | `timestamptz` | NOT NULL, `defaultNow()` | |
@@ -416,8 +416,8 @@ threw the previous bytes away. That was versioning without the history. Now:
 |---|---|
 | a person uploads a file | version 1, `published`, `origin = 'upload'`, `published_by = created_by` and **no approver** (migration `0137`) — the person who uploaded it IS the assertion, and no review round is invented. Rows written before 0137 carried the uploader in `approved_by`; the migration cleared it |
 | a person re-uploads the same name into the same folder (or chooses „Ersetzen“) | version N+1, `published`; version N becomes `superseded` and **keeps its object**, under the `v<n>/` storage prefix it was written to |
-| a person files a file the agent made (its card, or `file_draft` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
-| a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, which walks `draft → in_review → published` (approving publishes in one step, ADR-0104 rule 5) and can be sent back with `changes_requested` or `rejected`. A version still `approved` from before 0137 is published by `publish` |
+| a person files a file the agent made (its card, or `conversation_draft_file` at their request) | version 1, `published`, `origin = 'filing'`, `published_by` = the filer and **no approver** (migration `0249`, ADR-0054 update of 2026-11-18): the person who files it signs it off. Filing it again publishes the next Fassung the same way |
+| a background run files its result (a task's report; a deep-research report in the past) | version 1, `draft`, `origin = 'draft'`, submitted for review: an open `document_version_reviews` round makes it `in_review` until a person approves (publishes), asks for changes or rejects it (`discarded`) (ADR-0222) |
 
 `documents.published_version_id` points at the live version and the item's
 `file_id` / `file_size` / `content_type` / `content_hash` mirror it, which is
@@ -450,7 +450,9 @@ transaction that records the item's verdict: the reconcile sets it on every
 version of the document holding the bytes a completed, passing job judged and
 clears it on a quarantine of those bytes; a reviewer's release sets it on the
 released bytes. A forked draft carries its source's value with the bytes it
-copies. Backfilled where the rows prove a pass about exactly those bytes: the
+copies. On a document the agent filed, a version whose bytes the agent supplied
+is written with it set (`screenedHashAtWrite`, migration `0341` for the rows
+before); a person's upload or text write leaves it NULL. Backfilled where the rows prove a pass about exactly those bytes: the
 item's passing verdict about them, or a standing release of them
 (`screening_released_hash`) that no current quarantine of the same bytes
 overrides. A version superseded before 0131 whose item verdict had already been
@@ -458,7 +460,9 @@ reset stays NULL, and stays closed to members.
 
 **Constraints — the ratchet, not decoration:**
 
-- `document_versions_state_known` — `draft | in_review | changes_requested | approved | published | superseded | rejected`, generated from `DOCUMENT_VERSION_STATES` so the tuple and the CHECK cannot drift.
+- `document_versions_state_known` — `draft | published | superseded | discarded`, plus `in_review | changes_requested | rejected`, which the expand step (migration `0336`, ADR-0222) still reads and no longer writes; generated from `DOCUMENT_VERSION_STATES` so the tuple and the CHECK cannot drift. Review is the round in `document_version_reviews`; the standing a reader shows comes from `versionStanding`.
+- `document_versions_created_by_actor_known` — `human | agent` (migration `0336`). `created_by_actor` and `created_in_conversation_id` record who made the version and in which chat; the trigger `document_version_birth_is_fixed` refuses any update of either. `origin_conversation_id` keeps meaning the last chat that wrote it. Rows older than `0336` keep the default, a person's in no chat: the last writing chat is no record of who made a version.
+- `base_version_id` and `restored_from_version_id` (migration `0336`), each a composite FK `(col, document_id)` → `document_versions (id, document_id)` `ON DELETE SET NULL (col)`. `base_version_id` is the version that was current when a draft began; a draft whose base is no longer current is stale and waits for a person's yes before it becomes current. `restored_from_version_id` is the older version a restored draft copies.
 - `document_versions_review_complete` — `(reviewed_by IS NULL) = (reviewed_at IS NULL)`. Copied from `tasks_review_complete` (migration `0075`): a decision is by somebody, at some time, or it is not a decision.
 - `document_versions_published_is_approved` — `state <> 'published' OR origin IN ('upload', 'filing') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL)` (migration `0137`, widened by `0249`). **The publish door.** Only a published version is ever dispatched to the retrieval index, so this makes "indexed ⟹ a person uploaded it, filed it or approved it" a row invariant rather than a predicate in a fail-open retrieval path.
 - `document_versions_origin_known` — `upload | filing | draft` (migration `0137`, `filing` from `0249`, ADR-0104). How the version began: a person's upload, a person's filing of a file the agent made, or a draft that is published only through an approval. Defaults to `draft`, the value that demands an approver, so a writer that names none is refused rather than publishing unreviewed bytes.
@@ -630,12 +634,14 @@ cannot disagree.
 | `requested_by`, `requested_by_actor` | `text` | NOT NULL; actor `human` \| `agent` | Who sent it, and whose hand |
 | `requested_at` | `timestamptz` | NOT NULL | |
 | `reviewer_user_ids` | `text[]` | NOT NULL, DEFAULT `'{}'` | Whom the round was sent to; empty means the project's editors |
-| `outcome` | `text` | `requested` \| `approved` \| `changes_requested` \| `rejected` | At most one `requested` per version (partial unique index) |
+| `outcome` | `text` | `requested` \| `approved` \| `changes_requested` \| `rejected` \| `withdrawn` | At most one `requested` per version (partial unique index) |
+| `decided_content_hash` | `text` | | The bytes a `changes_requested` decision was about (migration `0336`): the draft shows „Änderungen angefordert“ while its hash still equals it |
+| `requested_in_conversation_id` | `text` | | The chat the agent opened the round in; the agent may withdraw only a round it opened there |
 | `decided_by`, `decided_at` | | Both NULL exactly while `requested` | |
 | `comment` | `text` | NOT NULL for `changes_requested` and `rejected` | |
 
-**Nothing reads it yet.** This is step 1 of ADR-0104's slice 4: the version's own
-approval columns stay authoritative until the readers move here. The backfill
+**Every reader keys review on it** since ADR-0222: an open round is what makes a
+draft `in_review`. Migration `0336` wrote the rounds the first backfill skipped. That backfill
 recovered the latest round of every version that was ever submitted; a person's
 upload, which was never submitted, has no round, because its approval was the
 synthetic one ADR-0104 stops recording.
@@ -691,7 +697,7 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   one-shot that has already fired (0090) — `scheduled_run_id` (0192: the
   Hatchet scheduled run that fires the row at `next_run_at`, NULL when none is
   known), `due_at` (live only on `once`), `budget_usd`, `last_run_at`,
-  `pinned_at` (0323: when the task was pinned to the top of the list, NULL when
+  `pinned_at` (0351: when the task was pinned to the top of the list, NULL when
   it is not), `created_at`, `updated_at`. `plan.grounding` holds the task's
   basis (files by document id, guidelines), `plan.templateId` the template it
   was set up from and `plan.customized` whether its prompt is its own (absent or
@@ -1521,7 +1527,7 @@ Its CHECKs and the audience-version triggers are exercised in `scripts/rls-test-
 
 Another project whose content a chat drew on through a cross-project lookup:
 written by the BFF BEFORE a lookup answers (`recordCrossProjectHandOut`, called
-by `POST /api/internal/cross-project/*`), under the same per-conversation lock
+by `POST /api/cross-project/*`), under the same per-conversation lock
 as `conversation_restricted_folders` and every widening of the audience, with
 the check that the audience is still at the `audience_version` the lookup
 searched under (migration 0261). A restricted
@@ -1818,6 +1824,22 @@ row, so no row can break them. The down is a hand-run rollback only: it unlinks 
 (`carried_from_id` null, losing their link to the source), restores the unique
 index over every link, and drops the four columns and their checks; a carried
 mark stays where it went.
+
+## document_annotations: a passage of a text (migration 0328)
+
+A mark on a Markdown, CSV or plain text file sits on its words
+([`document-annotations.md`](../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+`anchor` now takes `passage` beside `page` and `view` (`document_annotations_anchor_known`).
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `passage_exact` | `text` | 1 to 2000 characters; set exactly when `anchor` is `passage` (`document_annotations_passage_quoted`) | the words the mark is about, as they read on screen |
+| `passage_prefix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just before them, to tell apart words that occur twice |
+| `passage_suffix` | `text` | at most 64 characters; only beside `passage_exact` | what stands just after them |
+
+A passage mark is a point on page 1 and no finding
+(`document_annotations_passage_is_a_pin`). The down deletes every passage mark
+with its thread.
 
 ## document_annotations: the answer it was set from (migration 0321)
 
@@ -2171,6 +2193,18 @@ and what each organization decided about it. Schema:
   `office-pdf`). Its down deletes the seeded rows; the dropped decisions and
   detached skills do not come back.
 
+- **Migration 0326** renames `office-pdf`, `office-word`, `office-excel`,
+  `office-powerpoint` and `office-design` in place (the same id, so the audit
+  history stays) to `pdf`, `docx`, `xlsx`, `pptx` and `document-design`, and
+  writes them and `execute` as the folders that read the design system at
+  `/workspace/design/`, generated through `bff/skills/folder.ts` as 0278 was.
+  An office's decision, a clone that kept the old name, every clone's
+  `cloned_from`, a task definition's attached platform skill and a `/old`
+  token in its prompt move to the new name. Where a row of the new name
+  already exists the old one is dropped, so it applies twice. Its `DO` block
+  raises unless the six folders are at their revision and no retired name is
+  left. Its down gives the 0278 folders back under their old names.
+
 - `platform_skill_audit` (0277): one row per write to a platform skill —
   `skill_id` (no FK, so a deleted skill keeps its history), `skill_name`,
   `action` (CHECK: `create`, `update`, `files`, `import`, `publish`,
@@ -2196,6 +2230,27 @@ one in or out of the boundary. Its `.down.sql` is safe but LOSSY in a way worth
 reading before a rollback — published standard rows become ordinary offers, which
 means they run for nobody until each organization switches them on, and nothing
 records which rows were standard.
+
+## design_systems / design_system_files (migration 0327, ADR-0219)
+
+An office's own design system, for the whole office or for one project
+([file-design-system.md](../design/file-design-system.md)). The brand default is
+no row: it ships with the image as `platform-default`.
+
+- `design_systems`: `id`, `organization_id`, `scope` (`organization` with no
+  `project_id`, or `project` with one; CHECK), `project_id` (FK to
+  `(projects.id, organization_id)`, ON DELETE CASCADE), `name` (1 to 120
+  characters), `revision` (the compiled revision, 64 hex), `design` (the
+  `design.json` object), `readme`, `created_by`, `updated_by`, `created_at`,
+  `updated_at`. One office system per organization and one own system per
+  project (partial unique indexes). `secure_table`.
+- `design_system_files`: `(design_system_id, path)` primary key,
+  `organization_id`, `content` bytea, `size` (equal to the content's length, at
+  most 32 MiB), `sha256`. FK to `(design_systems.id, organization_id)`, ON
+  DELETE CASCADE. Holds the office's own files (fonts, logos, templates) and the
+  compiled `manifest.json` and `build/`, replaced on every save, so a run never
+  compiles. The BFF holds a file to 16 MiB and a system's own files to 24 MiB.
+  `secure_table`.
 
 ## skill_categories (migration 0089)
 
@@ -2801,7 +2856,7 @@ owner's.
 | `knowledge_records` | A work, an edition or a copy (`type`), with `head_revision_id` (the confirmed revision; NULL while proposed) and, for an office copy, its office shelf `document_id` | One entry per document (`knowledge_records_document_type_key` on `(document_id, type)`); a platform row names no office document (`knowledge_records_document_is_office`); only `head_revision_id` changes (`knowledge_records_head_only`); the document's delete cascades |
 | `knowledge_revisions` | One version of a record's values: who, when, `provenance` (`reading`, `person`, `agent`) | Append-only (`knowledge_append_only`); goes only with its record |
 | `knowledge_work_revisions` | `kind` (`statute`, `technical_standard`, `guideline`, `commentary`, `authority_directive`), title, `identifiers` (`designation`, indexed; and the work's ids at its source by scheme, any scheme a source record declares (`^[a-z][a-z0-9_]{0,39}$`, at most eight; `eli` a URL ending with `/`), read into the turn's `sourceRefs`), `territory_ids`, issuer, `addressees` | Append-only |
-| `knowledge_edition_revisions` | The edition's `label`, `issued_on`, `in_force_from`/`to`, `outline`, `transition` (0206), and `applies_when` (0221, ADR-0178): its scope, a boolean `decision_table.v1` over the building facts, null for every building | Append-only; dates ordered; `applies_when` is an object or null |
+| `knowledge_edition_revisions` | The edition's `label`, `issued_on`, `in_force_from`/`to`, `outline`, `transition` (0206), `applies_when` (0221, ADR-0178): its scope, a boolean `decision_table.v1` over the building facts, null for every building, and `scope_terms` (0348): the words people use for the buildings of that scope, such as "Hochhaus", which a question names it by | Append-only; dates ordered; `applies_when` is an object or null |
 | `knowledge_manifestation_revisions` | The copy: `form`, `language`, `text_status`, `licence_class` (`public_open`, `public_restricted`, `licensed`), `terms` (the office's statements and quote cap), `sha256` | Append-only; `licensed` only on an office row (`knowledge_manifestation_revisions_licensed_is_office`) |
 | `knowledge_checks` | That somebody checked a work, edition or copy is still in force, and the `result` | Append-only; target and owner checked by trigger (`knowledge_refuse_cross_owner`) |
 

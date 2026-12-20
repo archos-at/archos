@@ -2,7 +2,7 @@ import type { CitationStylePayload } from '@/lib/base-knowledge/wire/citation-st
 import { splitReportSources } from '@/features/layout/lib/report-citations'
 import { sourceLine } from '@/shared/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { looksLikeFileName, personDocumentName } from '@/features/chat/lib/document-names'
+import { isPersonName, personDocumentName } from '@/features/chat/lib/document-names'
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { citationNumbers, citedLoci, isHttpUrl, locusNumbers, refHost, refPage, refPages, type CitationRef, type CitedDocument } from '@/features/chat/lib/citations/model'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
@@ -23,11 +23,6 @@ export interface SourceListOptions {
 export interface SourceLabelOptions extends SourceListOptions {
   withUrl?: boolean
 }
-
-const HASH_TOKEN = /(?:^|[^0-9a-z])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{10,}(?![0-9a-z])/i
-
-const isPersonName = (text: string | undefined | null): text is string =>
-  !!text?.trim() && !looksLikeFileName(text) && !HASH_TOKEN.test(text)
 
 const outboundUrl = (document: CitedDocument): string | undefined =>
   document.url && isHttpUrl(document.url) ? document.url : undefined

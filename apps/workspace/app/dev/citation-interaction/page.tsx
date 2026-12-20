@@ -1,11 +1,15 @@
 'use client'
 
-import { useEffect, type FC, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
+import { CitationSheet } from '@/features/chat/components/CitationMarker'
 import { CitationPeek } from '@/features/chat/components/CitationPeek'
-import { buildCitationModel } from '@/features/chat/lib/citations'
+import { buildCitationModel, type CitationRef } from '@/features/chat/lib/citations'
+import { useChatStore } from '@/features/chat/store'
 import type { CitationSource } from '@/features/chat/types'
+import type { DocumentVersionListResponse, DocumentVersionView } from '@/lib/documents/lifecycle-types'
+import type { RevisionRef } from '@/lib/documents/revision-links'
 
 const at = new Date('2026-07-28T14:30:00')
 const OIB = 'oib-rl_2.1_ausgabe_mai_2023.pdf'
@@ -67,17 +71,55 @@ const answer = [
   '- [4] [RIS] Bauordnung für Wien § 108 — https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006',
 ].join('\n')
 
-const olderRevisionRef = () => {
-  const fileName = 'EG_Grundriss_Index_B.pdf'
+const PLAN = 'EG_Grundriss.pdf'
+const PLAN_DOCUMENT = '6f1d2c34-0000-4000-8000-000000000001'
+
+const planVersion = (number: number, state: DocumentVersionView['state']): DocumentVersionView => ({
+  id: `6f1d2c34-0000-4000-8000-00000000000${number}`,
+  documentId: PLAN_DOCUMENT,
+  versionNumber: number,
+  state,
+  contentType: 'application/pdf',
+  fileSize: null,
+  contentHash: null,
+  submittedBy: null,
+  submittedAt: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  approvedBy: null,
+  approvedAt: null,
+  publishedBy: null,
+  publishedAt: null,
+  reviewComment: null,
+  createdBy: 'user_preview',
+  createdAt: at.toISOString(),
+  updatedAt: at.toISOString(),
+  bytesReadable: true,
+})
+
+const SUPERSEDED = planVersion(2, 'superseded')
+const CURRENT = planVersion(3, 'published')
+const DRAFT = planVersion(4, 'draft')
+
+const PLAN_VERSIONS: DocumentVersionListResponse = {
+  documentId: PLAN_DOCUMENT,
+  lifecycle: 'active',
+  publishedVersionId: CURRENT.id,
+  versions: [DRAFT, CURRENT, SUPERSEDED],
+}
+
+const planRef = ({ id, versionNumber }: DocumentVersionView, title = 'EG Grundriss'): CitationRef | null => {
   const [document] = buildCitationModel({
     citations: [
       {
-        id: 'older-revision',
-        content: `[KB] ${fileName}, p.1`,
-        citationKey: `${fileName}, p.1`,
-        fileName,
+        id: `plan-v${versionNumber}`,
+        content: `[KB] ${PLAN}, p.1`,
+        citationKey: `${PLAN}, p.1`,
+        fileName: PLAN,
+        storedDocumentId: PLAN_DOCUMENT,
+        line: { version: { id, number: versionNumber } },
         collection: 'proj_1',
-        title: 'EG Grundriss, Index B',
+        title,
         origin: 'kb',
         kind: 'project',
         shelf: 'project',
@@ -91,12 +133,118 @@ const olderRevisionRef = () => {
   return document ? { document, locus: document.loci[0] } : null
 }
 
-const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
+const REPLACEMENT: RevisionRef = { id: 'doc-c', filename: 'EG_Grundriss_Index_C_2026-08-14.pdf' }
+const LONG_TITLE = 'EG Grundriss, Index B — Ausführungsplanung Bauteil Nord mit Tiefgarage und Technikzentrale'
+const LONG_QUOTE = [
+  'Die Wand in Achse 3 liegt in der Flucht der Stütze C3 und wird als tragende Stahlbetonwand mit 25 cm ausgeführt.',
+  'Öffnungen in dieser Wand sind mit der Tragwerksplanung abzustimmen; Durchbrüche über 30 cm erhalten einen Sturz.',
+  'Die Brandabschnittsbildung zur Tiefgarage erfolgt über diese Wand (REI 90), Türen in T30-RS.',
+  'Die Fuge zur Bestandsdecke ist schalltechnisch zu entkoppeln.',
+].join(' ')
+
+interface PeekState {
+  key: string
+  label: string
+  citation: CitationRef | null
+  snippet: string
+  supersededBy?: RevisionRef
+}
+
+const PEEK_STATES: PeekState[] = [
+  {
+    key: 'plain',
+    label: 'Current version v3',
+    citation: planRef(CURRENT),
+    snippet: 'Die Wand in Achse 3 liegt 12 cm weiter westlich.',
+  },
+  {
+    key: 'older',
+    label: 'Older version v2, v3 is current',
+    citation: planRef(SUPERSEDED),
+    snippet: 'Die Wand in Achse 3 liegt in der Flucht der Stütze.',
+  },
+  {
+    key: 'draft',
+    label: 'Draft v4, not signed off',
+    citation: planRef(DRAFT),
+    snippet: 'Die Wand in Achse 3 entfällt.',
+  },
+  {
+    key: 'replaced',
+    label: 'A file since replaced, long title and quote',
+    citation: planRef(CURRENT, LONG_TITLE),
+    snippet: LONG_QUOTE,
+    supersededBy: REPLACEMENT,
+  },
+  {
+    key: 'replaced-older',
+    label: 'Replaced, and an older version of it',
+    citation: planRef(SUPERSEDED),
+    snippet: 'Die Wand in Achse 3 liegt in der Flucht der Stütze.',
+    supersededBy: REPLACEMENT,
+  },
+  {
+    key: 'replaced-draft',
+    label: 'Replaced, and a draft of it',
+    citation: planRef(DRAFT),
+    snippet: 'Die Wand in Achse 3 entfällt.',
+    supersededBy: REPLACEMENT,
+  },
+]
+
+const StatePeek: FC<{ state: PeekState }> = ({ state }) =>
+  state.citation ? (
+    <div className="flex w-80 flex-col gap-1" data-peek-state={state.key}>
+      <p className="text-xs font-medium text-muted-foreground">{state.label}</p>
+      <div className="rounded-lg border bg-popover p-3">
+        <CitationPeek
+          citation={state.citation}
+          snippet={state.snippet}
+          supersededBy={state.supersededBy}
+          onOpen={() => {}}
+        />
+      </div>
+    </div>
+  ) : null
+
+/** `?sheet=<state>` opens that state in the phone's bottom sheet, as a touch screen shows it. */
+const SheetOnLoad: FC = () => {
+  const params = useSearchParams()
+  const [open, setOpen] = useState(true)
+  const state = PEEK_STATES.find((each) => each.key === params?.get('sheet'))
+  if (!state?.citation) return null
+  return (
+    <CitationSheet open={open} onOpenChange={setOpen} title={state.citation.document.title} onReturnFocus={() => {}}>
+      <CitationPeek
+        citation={state.citation}
+        snippet={state.snippet}
+        supersededBy={state.supersededBy}
+        presentation="sheet"
+        onOpen={() => setOpen(false)}
+      />
+    </CitationSheet>
+  )
+}
+
+/** Inside a project, as the plans are: their peeks lead on to the project's files. */
+const InProject: FC = () => {
+  useLayoutEffect(() => {
+    const previous = useChatStore.getState().projectId
+    useChatStore.setState({ projectId: 'preview-project' })
+    return () => {
+      useChatStore.setState({ projectId: previous })
+    }
+  }, [])
+  return null
+}
+
+const Block: FC<{ title: string; note: string; children: ReactNode; testId?: string }> = ({
   title,
   note,
   children,
+  testId,
 }) => (
-  <section className="flex flex-col gap-2">
+  <section data-testid={testId} className="flex flex-col gap-2">
     <div>
       <h2 className="text-sm font-semibold text-foreground">{title}</h2>
       <p className="max-w-2xl text-xs text-muted-foreground">{note}</p>
@@ -139,12 +287,17 @@ const OpenOnLoad: FC = () => {
   return null
 }
 
-const CorpusListing: FC = () => {
-  useEffect(() => {
+/** Installed before any passive effect, so the peeks' first version request already meets it. */
+const FixtureListings: FC = () => {
+  useLayoutEffect(() => {
     const real = window.fetch
+    const answers: Record<string, unknown> = {
+      '/api/knowledge-base': { files: [{ fileName: OIB, state: 'ingested' }] },
+      [`/api/documents/${PLAN_DOCUMENT}/versions`]: PLAN_VERSIONS,
+    }
     window.fetch = (input, init) =>
-      String(input) === '/api/knowledge-base'
-        ? Promise.resolve(Response.json({ files: [{ fileName: OIB, state: 'ingested' }] }))
+      String(input) in answers
+        ? Promise.resolve(Response.json(answers[String(input)]))
         : real(input, init)
     return () => {
       window.fetch = real
@@ -159,8 +312,10 @@ export default function CitationInteractionPreview() {
       data-testid="citation-interaction-preview"
       className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"
     >
-      <CorpusListing />
+      <FixtureListings />
+      <InProject />
       <OpenOnLoad />
+      <SheetOnLoad />
       <Block
         title="Inline markers are citations"
         note="Each [N] is tinted by the provenance family of the source it names — three OIB passages and one binding legal source, distinguishable mid-sentence. Clicking one previews the document, its authority, its page and the passage itself, and marks the chip it belongs to. A claim carried by two sources is written [2][3] and renders as two pills, not as text."
@@ -175,20 +330,14 @@ export default function CitationInteractionPreview() {
       </Block>
 
       <Block
-        title="A citation of an older Fassung"
-        note="When the cited document is a Fassung a person has since replaced, the peek adds one muted line — ‚Ältere Fassung — aktuell: …‘ — and the name opens the current Fassung beside the conversation. The citation itself stays as it was: an older Fassung is read on request."
+        testId="cited-version-peeks"
+        title="A citation of a quoted version, or of a file since replaced"
+        note="A passage read from a stored file carries the Fassung it was read from. The peek says nothing while that is still the current one. An older one joins the meta line (‚S. 1 · Fassung v2‘) and a chip in the label row opens the current one (‚v3 ist aktuell ›‘); a quoted draft is marked ‚Entwurf‘. A file a person has since replaced says ‚Ältere Fassung‘ in the meta line, and its chip, ‚Aktuelle Fassung ›‘, opens the file that replaced it; the meta line still names the quoted version and a draft. The title keeps the full width. Add ?sheet=<state> (plain, older, draft, replaced, replaced-older, replaced-draft) for the phone sheet."
       >
-        <div className="w-80 rounded-lg border bg-popover p-3">
-          {(() => {
-            const ref = olderRevisionRef()
-            return ref ? (
-              <CitationPeek
-                citation={ref}
-                snippet="Die Wand in Achse 3 liegt 12 cm weiter westlich."
-                supersededBy={{ id: 'doc-c', filename: 'EG_Grundriss_Index_C_2026-08-14.pdf' }}
-              />
-            ) : null
-          })()}
+        <div className="flex flex-wrap items-start gap-4">
+          {PEEK_STATES.map((state) => (
+            <StatePeek key={state.key} state={state} />
+          ))}
         </div>
       </Block>
 

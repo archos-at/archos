@@ -2,12 +2,32 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from types import SimpleNamespace
 from typing import Any
 
+from agent.common.quoted_lines import one_line
+
+from .designation import asked_title
+from .designation import binding_edition
+from .designation import designated
+from .designation import edition_of_title
+from .designation import held_works
 from .models import PassageTarget
 from .revisions import _current_revision
 
 logger = logging.getLogger("knowledge_layer.read_passage.tool")
+
+
+def _derived_names(file_name: str, stored_title: str) -> tuple[str | None, str | None]:
+    try:
+        from agent.common.norm_registry import guess_display_title
+        from agent.common.norm_registry import oib_families
+    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
+        return None, None
+    stored = SimpleNamespace(file_name=file_name, display_title=stored_title)
+    families = oib_families([stored])
+    member = families[0].members[0] if families else None
+    return guess_display_title(file_name), member
 
 
 def _document_names(document: Any) -> list[str]:
@@ -15,15 +35,9 @@ def _document_names(document: Any) -> list[str]:
     stored = getattr(document, "display_title", None)
     if stored:
         names.append(str(stored))
-    try:
-        from agent.common.norm_registry import guess_display_title
-        from agent.common.norm_registry import oib_family_member
-
-        derived = guess_display_title(names[0])
-        member = oib_family_member(names[0])
-    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
-        derived = None
-        member = None
+        if titled := edition_of_title(str(stored)):
+            names.append(titled[0])
+    derived, member = _derived_names(names[0], str(stored or ""))
     if derived:
         names.append(derived)
         head = derived.split(",", 1)[0].strip()
@@ -60,14 +74,25 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
     if not document.strip():
         return []
     listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in entries))
-    listed = [(entry, docs, candidate) for entry, docs in zip(entries, listings, strict=True) for candidate in docs]
+    listed = [
+        (entry, docs, candidate, _document_names(candidate))
+        for entry, docs in zip(entries, listings, strict=True)
+        for candidate in docs
+    ]
     targets: list[PassageTarget] = []
-    for entry, docs, candidate in addressed(
-        listed,
-        document,
-        names=lambda row: _document_names(row[2]),
-        folder=lambda row: getattr(row[2], "folder_path", None),
-        document_id=lambda row: _document_id(row[2]),
+    works = held_works(listed, lambda row: row[3])
+    named = (
+        addressed(
+            listed,
+            document,
+            names=lambda row: row[3],
+            folder=lambda row: getattr(row[2], "folder_path", None),
+            document_id=lambda row: _document_id(row[2]),
+        )
+        or designated(works, document).matches
+    )
+    for entry, docs, candidate, _names in binding_edition(
+        works, named, document, lambda row: getattr(row[2], "file_name", "")
     ):
         shelf = getattr(entry, "shelf", None)
         targets.append(
@@ -79,6 +104,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
                 mail_origin=getattr(candidate, "mail_origin", None),
                 document_id=_document_id(candidate),
                 folder_path=str(getattr(candidate, "folder_path", None) or "").strip().strip("/"),
+                title=str(getattr(candidate, "display_title", None) or "").strip() or None,
             )
         )
     return targets
@@ -91,26 +117,39 @@ def _document_id(document: Any) -> str | None:
 def namesakes_refusal(document: str, targets: list[PassageTarget]) -> str:
     from knowledge_layer.document_address import citation_form
 
-    held = {target.document_id: target for target in targets if target.document_id}
+    held = {target.document_id or target.file_name.casefold(): target for target in targets}
     if len(held) < 2:
         return ""
     listed = "\n".join(
-        f"- {citation_form(target.folder_path, target.file_name)} (Document-ID: {document_id})"
-        for document_id, target in sorted(
-            held.items(), key=lambda item: citation_form(item[1].folder_path, item[1].file_name).casefold()
+        _namesake_line(target)
+        for target in sorted(
+            held.values(), key=lambda target: citation_form(target.folder_path, target.file_name).casefold()
         )
     )
     return (
         f"{document!r} names {len(held)} different documents, and this tool never reads two as one. "
-        "Pass one of them as `document=`, by its folder path or its Document-ID:\n" + listed
+        "Pass one of them as `document=`, by its folder path or its id:\n" + listed
     )
+
+
+def _namesake_line(target: PassageTarget) -> str:
+    from knowledge_layer.document_address import citation_form
+
+    title = f" · {one_line(target.title)}" if target.title and target.title != target.file_name else ""
+    held = f" (id {target.document_id})" if target.document_id else ""
+    return f"- {one_line(citation_form(target.folder_path, target.file_name))}{title}{held}"
 
 
 def reading_label(document: str, targets: list[PassageTarget]) -> str:
     from knowledge_layer.document_address import citation_form
     from knowledge_layer.document_address import names_document_id
 
-    if len(targets) != 1 or not names_document_id(document, targets[0].document_id):
+    if len(targets) != 1:
         return document
     target = targets[0]
+    by_file = citation_form(target.folder_path, target.file_name).casefold().endswith(f"/{document.strip().casefold()}")
+    if not by_file and target.title and edition_of_title(target.title) and not asked_title(document).edition:
+        return target.title
+    if not names_document_id(document, target.document_id):
+        return document
     return citation_form(target.folder_path, target.file_name) if target.folder_path else target.file_name

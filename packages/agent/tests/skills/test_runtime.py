@@ -181,10 +181,11 @@ class TestPinned:
         assert runtime.activated == ("alpha",)
 
     def test_a_retired_platform_name_pins_the_skill_that_replaced_it(self) -> None:
-        renamed = Skill(name="office-pdf", description="PDF.", body="renamed body", delivery="always")
+        renamed = Skill(name="pdf", description="PDF.", body="renamed body", delivery="always")
         runtime = _runtime(renamed)
         assert runtime.pin("office-pdf-charts")
-        assert runtime.record_applied(["office-pdf-charts"]) == ("office-pdf",)
+        assert not runtime.pin("office-pdf"), "both old names are the one skill, pinned once"
+        assert runtime.record_applied(["office-pdf-charts"]) == ("pdf",)
 
     def test_a_stored_house_skill_pins_and_applies_under_either_name(self) -> None:
         from agent.skills.legacy_names import LEGACY_PLATFORM_SKILL_NAMES
@@ -282,28 +283,54 @@ class TestWhatARunReceives:
         word, excel, pdf = office_skill_folders()
         office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
         runtime = SkillRuntime((word, excel, office, pdf))
-        _read(runtime, "office-word")
+        _read(runtime, "docx")
         _read(runtime, "ours")
-        runtime.pin("office-excel")
+        runtime.pin("xlsx")
         folders, failed = runtime.run_folders()
-        assert list(folders) == ["office-word", "office-excel"]
-        assert "scripts/memo.js" in folders["office-word"]
-        assert "SKILL.md" in folders["office-word"]
+        assert list(folders) == ["docx", "xlsx"]
+        assert "scripts/memo.js" in folders["docx"]
+        assert "SKILL.md" in folders["docx"]
+        assert failed == {}
+
+    def test_a_skill_the_code_or_a_mounted_script_imports_goes_into_the_run_with_it(self) -> None:
+        from agent_testing.skill_folders import platform_skill
+
+        shared = platform_skill("document-design", {"SKILL.md": b"d", "scripts/design.js": b"export const x = 1;\n"})
+        word = platform_skill(
+            "docx",
+            {
+                "SKILL.md": b"w",
+                "scripts/memo.js": b'import { x } from "/workspace/skills/document-design/scripts/design.js";\n',
+            },
+        )
+        sheet = platform_skill(
+            "xlsx", {"SKILL.md": b"x", "assets/note.txt": b"/workspace/skills/pdf/ is not an import"}
+        )
+        pdf = platform_skill("pdf", {"SKILL.md": b"p"})
+        office = Skill(name="ours", description="Unser Ablauf.", body="ours body", origin="org", scope="organization")
+        runtime = SkillRuntime((shared, word, sheet, pdf, office))
+        _read(runtime, "xlsx")
+        folders, failed = runtime.run_folders(
+            'import "/workspace/skills/docx/scripts/memo.js"; "/workspace/skills/ours/"'
+        )
+        assert list(folders) == ["xlsx", "docx", "document-design"]
         assert failed == {}
 
     def test_a_folder_that_cannot_be_fetched_is_named_with_its_reason(self, monkeypatch) -> None:
-        from agent_testing.bff import fake_bff
-
         from agent.skills.models import SkillFile
+        from agent.tools.workspace import register
+        from agent.tools.workspace.client import WorkspaceError
 
-        fake_bff(monkeypatch, error=OSError("down"), token="test-token")
+        def down(*_: object) -> None:
+            raise WorkspaceError("down")
+
+        monkeypatch.setattr(register, "read_operation_blocking", down)
         platform = Skill(
             name="house-rules",
             description="d.",
             body="b",
             origin="org",
-            id="id-1",
-            revision="rev-1",
+            delivery="always",
             files=(SkillFile(path="SKILL.md", size=1),),
         )
         runtime = SkillRuntime((platform,))

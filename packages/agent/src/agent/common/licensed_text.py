@@ -17,7 +17,8 @@ from typing import Any
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
-from agent.common.passage_fence import neutralise_tags
+from agent.common.quoted_lines import QUOTE_MARK
+from agent.common.quoted_lines import quote
 
 logger = logging.getLogger(__name__)
 
@@ -221,7 +222,7 @@ def _expand_text(
         if not send:
             return NOT_ZERO_RETENTION_NOTE
         used[match.group(1)] = found
-        return neutralise_tags(found[0])
+        return quote(found[0]).removeprefix(f"{QUOTE_MARK} ")
 
     return REFERENCE_RE.sub(replace, text)
 

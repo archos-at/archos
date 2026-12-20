@@ -10,6 +10,7 @@ vi.mock('../lib/pdfjs-runtime', () => ({
 
 interface RenderCall {
   width: number
+  canvas: HTMLCanvasElement
   finish: () => void
   cancelled: boolean
 }
@@ -18,14 +19,14 @@ function fakeDoc(): { doc: PDFDocumentProxy; calls: RenderCall[] } {
   const calls: RenderCall[] = []
   const page = {
     getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 850 * scale }),
-    render: ({ viewport }: { viewport: { width: number } }) => {
+    render: ({ viewport, canvas }: { viewport: { width: number }; canvas: HTMLCanvasElement }) => {
       let finish = (): void => {}
       let fail = (_: unknown): void => {}
       const promise = new Promise<void>((resolve, reject) => {
         finish = resolve
         fail = reject
       })
-      const call: RenderCall = { width: viewport.width, finish, cancelled: false }
+      const call: RenderCall = { width: viewport.width, canvas, finish, cancelled: false }
       calls.push(call)
       return {
         promise,
@@ -115,6 +116,24 @@ describe('PdfPageCanvas', () => {
     view.rerender(canvasAt(doc, 800))
     await settle(1000)
     expect(calls.map((call) => Math.round(call.width))).toEqual([1000, 800])
+  })
+
+  it('keeps the drawn page on screen, whole, until its redraw is finished', async () => {
+    const { doc, calls } = fakeDoc()
+    const view = render(canvasAt(doc, 1000))
+    const onScreen = () => Array.from(view.container.querySelectorAll('canvas'))
+    await settle(0)
+    calls[0].finish()
+    await settle(0)
+    view.rerender(canvasAt(doc, 800))
+    await settle(1000)
+    expect(calls).toHaveLength(2)
+    expect(onScreen()).toEqual([calls[0].canvas])
+    expect(calls[0].canvas.width).toBe(1000)
+    calls[1].finish()
+    await settle(0)
+    expect(onScreen()).toEqual([calls[1].canvas])
+    expect(calls[0].canvas.width).toBe(0)
   })
 
   it('pre-renders against the scroll frame it sits in, not the browser window', async () => {

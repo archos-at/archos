@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileDraftCard } from './FileDraftCard'
-import { filingBody, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
+import { filingBody, filingCalls, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
 
 const setCardDecision = vi.fn()
 const setComposerPrefill = vi.fn()
@@ -251,6 +251,59 @@ describe('FileDraftCard — filing', () => {
     expect(notice).toHaveTextContent('Project “Schule Nord”')
   })
 
+  it('after a reload, takes the filed version from the working directory, not from the stored card', async () => {
+    stubFetch((url) =>
+      String(url).includes('/draft?path=')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 3 }),
+          })
+        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+    )
+    render(
+      <FileDraftCard
+        {...XLSX}
+        version={3}
+        filedDraftVersion={2}
+        documentId="00000000-0000-4000-8000-000000000001"
+        versionId="00000000-0000-4000-8000-0000000000a1"
+        versionState="published"
+      />,
+    )
+
+    await waitFor(() => expect(screen.queryByText('Changed since it was filed')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Update in the project' })).not.toBeInTheDocument()
+    expect(filingCalls()).toHaveLength(0)
+  })
+
+  it('keeps offering the update when the working directory says the draft changed since filing', async () => {
+    stubFetch((url) =>
+      String(url).includes('/draft?path=')
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ path: XLSX.path, encoding: 'base64', bytes: 9412, version: 3, filedAtVersion: 2 }),
+          })
+        : Promise.reject(new Error(`unexpected ${String(url)}`)),
+    )
+    render(
+      <FileDraftCard
+        {...XLSX}
+        version={3}
+        filedDraftVersion={2}
+        documentId="00000000-0000-4000-8000-000000000001"
+        versionId="00000000-0000-4000-8000-0000000000a1"
+        versionState="published"
+      />,
+    )
+
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/draft?path='))).toBe(true),
+    )
+    expect(await screen.findByRole('button', { name: 'Update in the project' })).toBeInTheDocument()
+  })
+
   it('files the file through the save dialog, then says where it lies and offers the project', async () => {
     stubFetch(filedResponse('Berichte'))
     const user = userEvent.setup()
@@ -274,7 +327,7 @@ describe('FileDraftCard — filing', () => {
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
-  for (const versionState of ['draft', 'in_review', 'changes_requested', 'approved', 'published'] as const) {
+  for (const versionState of ['draft', 'in_review', 'changes_requested', 'published', 'discarded'] as const) {
     it(`shows a filed file as in the project, with no submit and no review state (${versionState})`, () => {
       render(<FileDraftCard {...XLSX} documentId="doc-1" versionId="ver-1" versionState={versionState} />)
 

@@ -1,6 +1,9 @@
 import { answerKeyFor, isBuildingId, modeKeyFor, type BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import { evaluateIntakeCondition } from '@/lib/project-profile/intake-conditions'
 import { answersFromProfile } from '@/lib/project-profile/intake-profile'
+import { formatIntakeAnswer } from '@/lib/project-profile/intake-vocabulary'
+import { foundInKinds } from '@/lib/project-profile/intake-options'
+import { PROCEDURE_DATE_QUESTIONS, PROCEDURE_IDS } from '@/lib/project-profile/intake-stages/project-basis'
 import { siteCountry } from '@/lib/project-profile/site'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import type {
@@ -104,18 +107,29 @@ function buildingCandidates(
   return [...own, ...zones].filter((candidate): candidate is Candidate => candidate !== null)
 }
 
+function procedureCandidates(): Candidate[] {
+  return PROCEDURE_IDS.flatMap((procedureId) =>
+    PROCEDURE_DATE_QUESTIONS.flatMap((question) => {
+      const baseKey = baseKeyOf(question)
+      if (!baseKey || !isNeedType(question.type)) return []
+      return [{ question, type: question.type, key: `${baseKey}@${procedureId}`, baseKey, buildingId: null, zone: null }]
+    })
+  )
+}
+
 function candidatesFor(
   definition: ProjectIntakeDefinition,
   answers: Answers,
   buildings: BuildingInstance[]
 ): Candidate[] {
-  return definition.stages.flatMap((stage) => {
+  const staged = definition.stages.flatMap((stage) => {
     if (stage.scope === 'building')
       return buildings.flatMap((building) => buildingCandidates(stage, building, answers))
     return stage.questions
       .map((question) => candidateFor(question, answers, {}))
       .filter((candidate): candidate is Candidate => candidate !== null)
   })
+  return [...staged, ...procedureCandidates()]
 }
 
 function isUndecidedOption(option: { value: string; label: string }): boolean {
@@ -279,9 +293,16 @@ function toNeed(
     ...(question.unit ? { unit: question.unit } : {}),
     ...(question.why ? { why: question.why } : {}),
     foundIn: question.foundIn ?? [],
+    sourceDocuments: foundInKinds(question.foundIn ?? []),
+    ...(state === 'confirmed' ? { display: confirmedDisplay(question, profile.facts[candidate.key]?.value) } : {}),
     decisive: decisive && state !== 'confirmed',
     state,
   }
+}
+
+function confirmedDisplay(question: ProjectIntakeQuestion, value: unknown): string {
+  if (value === null || value === undefined) return ''
+  return formatIntakeAnswer(question, value as Parameters<typeof formatIntakeAnswer>[1])
 }
 
 function needState(key: string, profile: ProjectProfile): NeedState {
@@ -297,12 +318,16 @@ export interface KeyQuestion {
   zone: string | null
 }
 
+type WriterScope = 'project' | 'procedure' | 'building' | 'zone'
+
 function scopedParts(
-  scope: 'project' | 'building' | 'zone',
+  scope: WriterScope,
   parts: string[]
 ): { buildingId: string | null; zone: string | null } | null {
   const [, buildingId, zone] = parts
   if (scope === 'project') return parts.length === 1 ? { buildingId: null, zone: null } : null
+  if (scope === 'procedure')
+    return parts.length === 2 && PROCEDURE_IDS.includes(buildingId ?? '') ? { buildingId: null, zone: null } : null
   if (!isBuildingId(buildingId ?? '')) return null
   if (scope === 'building') return parts.length === 2 ? { buildingId, zone: null } : null
   return parts.length === 3 && zone ? { buildingId, zone } : null
@@ -310,11 +335,12 @@ function scopedParts(
 
 function writers(definition: ProjectIntakeDefinition): Array<{
   question: ProjectIntakeQuestion
-  scope: 'project' | 'building' | 'zone'
+  scope: WriterScope
   uses: readonly string[] | null
 }> {
   const allUses = zoneUses(definition).map((option) => option.value)
-  return definition.stages.flatMap((stage) => [
+  const procedure = PROCEDURE_DATE_QUESTIONS.map((question) => ({ question, scope: 'procedure' as const, uses: null }))
+  return [...procedure, ...definition.stages.flatMap((stage) => [
     ...stage.questions.map((question) => ({
       question,
       scope: stage.scope === 'building' ? ('building' as const) : ('project' as const),
@@ -324,7 +350,7 @@ function writers(definition: ProjectIntakeDefinition): Array<{
     ...Object.entries(stage.zoneDefinitions ?? {}).flatMap(([use, zone]) =>
       zone.questions.map((question) => ({ question, scope: 'zone' as const, uses: [use] }))
     ),
-  ])
+  ])]
 }
 
 export function questionForKey(

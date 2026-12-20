@@ -70,8 +70,8 @@ async function envValue(env: EnvVar[], name: string): Promise<string | undefined
 }
 
 describe("code-runner", () => {
-  const env: Record<"chat" | "worker" | "api" | "folderCards" | "chatOff", EnvVar[]> = {
-    chat: [], worker: [], api: [], folderCards: [], chatOff: [],
+  const env: Record<"chat" | "worker" | "api" | "folderCards" | "chatOff" | "frontend" | "bffJobs", EnvVar[]> = {
+    chat: [], worker: [], api: [], folderCards: [], chatOff: [], frontend: [], bffJobs: [],
   };
   let defaults: Awaited<ReturnType<typeof import("../config")["loadConfig"]>> = undefined as never;
 
@@ -84,7 +84,8 @@ describe("code-runner", () => {
     const { loadConfig } = await import("../config");
     const { installCodeRunner, installCodeRunnerScaling } = await import("./code-runner");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { chatEnv, workerEnv, apiEnv, folderCardsWorkerEnv } = await import("./config");
+    const { chatEnv, workerEnv, apiEnv, folderCardsWorkerEnv, frontendEnv } = await import("./config");
+    const { bffJobsEnv } = await import("./bff-jobs-env");
     const cfg = loadConfig();
     defaults = cfg;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
@@ -107,6 +108,8 @@ describe("code-runner", () => {
     env.worker = workerEnv(on);
     env.api = apiEnv(on);
     env.folderCards = folderCardsWorkerEnv(on, "/tmp/alive");
+    env.frontend = frontendEnv(on);
+    env.bffJobs = bffJobsEnv(on);
     env.chatOff = chatEnv(wiring);
     await new Promise((done) => runner.service.id.apply(done));
   });
@@ -180,14 +183,14 @@ describe("code-runner", () => {
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
   });
 
-  it("admits the agent tiers alone on 8080, and denies every egress, DNS included", async () => {
+  it("admits the agent tiers and the MCP door's frontend alone on 8080, and denies every egress, DNS included", async () => {
     const pol = await resolve(find(NETPOL, "code-runner-agent-only").inputs.spec);
     expect(pol.podSelector).toEqual({ matchLabels: { "app.kubernetes.io/name": "code-runner" } });
     expect(pol.policyTypes).toEqual(["Ingress", "Egress"]);
     expect(pol.egress).toEqual([]);
     expect(pol.ingress).toEqual([
       {
-        from: ["chat", "agent-worker"].map((name) => ({
+        from: ["chat", "agent-worker", "frontend"].map((name) => ({
           podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
         })),
         ports: [{ protocol: "TCP", port: 8080 }],
@@ -228,13 +231,15 @@ describe("code-runner", () => {
     }
   });
 
-  it("hands its address to the chat tier and agent-worker, and to no other pod", async () => {
+  it("hands its address to the chat tier, agent-worker and the frontend (the MCP door's script-run), and to no other pod", async () => {
     const svc = await resolve(find("kubernetes:core/v1:Service", "code-runner").inputs.spec);
     expect(svc.ports[0].port).toBe(8080);
 
     expect(await envValue(env.chat, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.worker, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
+    expect(await envValue(env.frontend, "CODE_RUNNER_URL")).toBe("http://code-runner:8080");
     expect(await envValue(env.api, "CODE_RUNNER_URL")).toBeUndefined();
+    expect(await envValue(env.bffJobs, "CODE_RUNNER_URL")).toBeUndefined();
     expect(await envValue(env.folderCards, "CODE_RUNNER_URL")).toBeUndefined();
     expect(await envValue(env.chatOff, "CODE_RUNNER_URL")).toBeUndefined();
   });

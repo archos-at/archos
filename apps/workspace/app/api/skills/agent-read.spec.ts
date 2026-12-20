@@ -1,23 +1,24 @@
 /**
  * @vitest-environment node
  *
- * `skill-search` and `skill-get` (ADR-0122): an outside agent finds the office's
+ * `skill-get` (ADR-0122, ADR-0223): an outside agent finds the office's
  * procedures through search-operations, and call-operation reaches the routes
- * the operations name, as the person.
+ * its `view: search` and `view: one` name, as the person.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { findOperation } from '@/lib/agent-api/catalog'
+import { findDoorOperation, findOperation } from '@/lib/agent-api/catalog'
 import { searchOperations } from '@/lib/agent-api/discovery'
-import { callOperation } from '@/lib/agent-api/dispatch'
+import { callOperation, type OperationInput } from '@/lib/agent-api/dispatch'
+import { visibleRoute } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
 
-vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn() }))
+vi.mock('@/lib/skills/service', () => ({ searchSkills: vi.fn(), readSkill: vi.fn(), readSkillFile: vi.fn() }))
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
   requireSkillsEnabled: () => null,
 }))
 
-import { searchSkills } from '@/lib/skills/service'
+import { readSkill, readSkillFile, searchSkills } from '@/lib/skills/service'
 
 const session = {
   userId: 'user-1',
@@ -30,8 +31,8 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const agent: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const agent: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 function operation(name: string) {
   const op = findOperation(name)
@@ -40,7 +41,7 @@ function operation(name: string) {
 }
 
 function found(principal: AgentPrincipal, query: string): string[] {
-  const result = searchOperations({ principal, mode: 'search' }, { query })
+  const result = searchOperations({ principal }, { query })
   return (result.structuredContent as { operations: { name: string }[] }).operations.map((op) => op.name)
 }
 
@@ -48,16 +49,30 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('an outside agent finds the office’s procedures on its own', () => {
-  it('ranks skill-search and skill-get first for the words an agent uses', () => {
-    expect(found(outside, 'office procedure').slice(0, 2).sort()).toEqual(['skill-get', 'skill-search'])
-    expect(found(outside, 'find skill').slice(0, 3)).toContain('skill-search')
+function routed(principal: AgentPrincipal, input: OperationInput & { readonly view?: string }): string {
+  const op = findDoorOperation('skill-get')
+  if (!op) throw new Error('skill-get is not on the door')
+  const route = visibleRoute(principal, op, input)
+  return 'refusal' in route ? 'refused' : route.op.name
+}
+
+describe('every agent finds the office’s procedures on its own', () => {
+  it('ranks skill-get first for the words an agent uses', () => {
+    expect(found(outside, 'office procedure')[0]).toBe('skill-get')
+    expect(found(outside, 'find skill').slice(0, 3)).toContain('skill-get')
     expect(found(outside, 'read skill').slice(0, 3)).toContain('skill-get')
   })
 
-  it('is not offered to the agent, which reads skills with its own read_file', () => {
-    expect(found(agent, 'office procedure')).not.toContain('skill-search')
-    expect(found(agent, 'office procedure')).not.toContain('skill-get')
+  it('reaches the search and one skill through skill-get, one skill by default', () => {
+    expect(routed(outside, { view: 'search' })).toBe('skill-search')
+    expect(routed(outside, { params: { name: 'stair-check' } })).toBe('skill-get')
+  })
+
+  it('runs the search and one skill for our agent’s turn too, as for every client', () => {
+    expect(found(agent, 'office procedure')[0]).toBe('skill-get')
+    expect(routed(agent, { view: 'search' })).toBe('skill-search')
+    expect(routed(agent, { view: 'one', params: { name: 'stair-check' } })).toBe('skill-get')
+    expect(routed(agent, { view: 'list' })).toBe('skill-list')
   })
 })
 
@@ -69,5 +84,21 @@ describe('skill-search', () => {
     expect(searchSkills).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'Stiegen prüfen', 5, undefined)
     await callOperation(operation('skill-search'), {}, session)
     expect(searchSkills).toHaveBeenLastCalledWith(expect.anything(), '', 10, undefined)
+  })
+})
+
+describe('skill-get', () => {
+  it('reads the skill, or with `file` one file beside its SKILL.md, for the same reach', async () => {
+    vi.mocked(readSkill).mockResolvedValue({
+      skill: { name: 'pptx', description: 'd', origin: 'platform', scope: 'platform', metadata: {}, files: [], body: 'b', preferredCards: [] },
+    })
+    vi.mocked(readSkillFile).mockResolvedValue({
+      file: { skill: 'pptx', path: 'scripts/deck.mjs', size: 1, sha256: 'a'.repeat(64), isText: true, text: 'x' },
+    })
+    expect((await callOperation(operation('skill-get'), { params: { name: 'pptx' } }, session)).status).toBe(200)
+    expect(readSkill).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-1' }), 'pptx', undefined)
+    const file = await callOperation(operation('skill-get'), { params: { name: 'pptx' }, query: { file: 'scripts/deck.mjs' } }, session)
+    expect(file.status).toBe(200)
+    expect(readSkillFile).toHaveBeenCalledWith(expect.anything(), 'pptx', 'scripts/deck.mjs', undefined)
   })
 })

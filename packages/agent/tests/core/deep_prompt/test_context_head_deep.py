@@ -68,8 +68,8 @@ async def test_personal_notes_leave_the_stored_head_when_the_conversation_stops_
 
 def _compacting_round(turn: int) -> list[AIMessage]:
     long = AIMessage(
-        content=f"Antwort {turn} " + ("mit sehr viel Begründung " * 9000),
-        usage_metadata={"input_tokens": 80_000, "output_tokens": 10, "total_tokens": 80_010},
+        content=f"Antwort {turn} " + ("mit sehr viel Begründung " * 18000),
+        usage_metadata={"input_tokens": 210_000, "output_tokens": 10, "total_tokens": 210_010},
     )
     return [answer_round(turn)[0], long]
 

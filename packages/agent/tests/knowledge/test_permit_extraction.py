@@ -234,46 +234,6 @@ def test_the_synthetic_notices_reach_the_model_whole(document_id):
     assert text in next(m for m in llm.messages if isinstance(m, HumanMessage)).content
 
 
-def test_extract_and_store_hands_the_record_to_the_client(monkeypatch):
-    stored: list[tuple] = []
-    monkeypatch.setattr(
-        "agent.knowledge.permit_records_client.store_permit_record", lambda *args: stored.append(args) or True
-    )
-
-    landed = permit_extraction.extract_and_store_permit_record(
-        [(1, "Text")],
-        FakeLLM(_record()),
-        organization_id="org_1",
-        document_id="d1",
-        collection="proj_1",
-        file_name="m.pdf",
-    )
-
-    assert landed is True
-    org, doc, collection, file_name, model, record = stored[0]
-    assert (org, doc, collection, file_name, model) == ("org_1", "d1", "proj_1", "m.pdf", "fake/model")
-    assert record.kind == "information_request"
-
-
-def test_nothing_extracted_leaves_the_stored_record_alone(monkeypatch):
-    stored: list[tuple] = []
-    monkeypatch.setattr(
-        "agent.knowledge.permit_records_client.store_permit_record", lambda *args: stored.append(args) or True
-    )
-
-    landed = permit_extraction.extract_and_store_permit_record(
-        [(1, "Text")],
-        FakeLLM(raises=RuntimeError("down")),
-        organization_id="o",
-        document_id="d",
-        collection="c",
-        file_name="f",
-    )
-
-    assert landed is False
-    assert stored == []
-
-
 def test_a_legacy_kind_maps_to_the_current_one_and_a_current_one_stays():
     from agent.knowledge.permit_extraction import canonical_record_kind
     from agent.knowledge.permit_extraction import canonical_requirement_kind

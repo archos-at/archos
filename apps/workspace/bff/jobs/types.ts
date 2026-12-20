@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { JOB_OUTPUTS, type JobOutput } from '@/lib/db/schema/jobs'
 import { taskGroundingSchema } from '@/lib/tasks/grounding'
-import { skillNameSchema, type KnownSkillAgent, type SkillSnapshot } from '@/lib/skills/types'
+import { skillNameSchema, type SkillSnapshot } from '@/lib/skills/types'
 import { isValidCronExpression, isValidTimezone } from './schedule'
 
 export const MAX_JOB_NAME_LENGTH = 200
@@ -13,7 +13,7 @@ export const RIS_SOURCE_ID = 'ris'
 
 export const ALWAYS_ON_SOURCE_IDS: readonly string[] = [KNOWLEDGE_SOURCE_ID, RIS_SOURCE_ID]
 
-export const AGENT_FOR_OUTPUT: Record<JobOutput, KnownSkillAgent> = {
+export const AGENT_FOR_OUTPUT: Record<JobOutput, 'researcher'> = {
   chat: 'researcher',
 }
 

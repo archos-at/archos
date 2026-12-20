@@ -1,9 +1,14 @@
 import json
 import logging
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+RETRIEVAL_SPAN_PREFIX = "retrieve."
 
 PICK_LIMIT = 50
 
@@ -72,7 +77,7 @@ def build_retrieval_output(*, chunks: list[Any]) -> dict[str, Any]:
 
 
 def emit_retrieval_span(*, tool_name: str, search_input: dict[str, Any], picks: dict[str, Any]) -> None:
-    emit_step_span(f"retrieve.{tool_name}", search_input, picks)
+    emit_step_span(f"{RETRIEVAL_SPAN_PREFIX}{tool_name}", search_input, picks)
 
 
 def _end_timestamps(started_at: float | None, ended_at: float | None) -> dict[str, float]:
@@ -84,6 +89,19 @@ def _end_timestamps(started_at: float | None, ended_at: float | None) -> dict[st
     return stamps
 
 
+_spans_for_the_door: ContextVar[list[dict[str, Any]] | None] = ContextVar("spans_for_the_door", default=None)
+
+
+@contextmanager
+def recording_step_spans() -> Iterator[list[dict[str, Any]]]:
+    spans: list[dict[str, Any]] = []
+    token = _spans_for_the_door.set(spans)
+    try:
+        yield spans
+    finally:
+        _spans_for_the_door.reset(token)
+
+
 def emit_step_span(
     step_name: str,
     body_in: dict[str, Any],
@@ -92,6 +110,9 @@ def emit_step_span(
     started_at: float | None = None,
     ended_at: float | None = None,
 ) -> None:
+    recorded = _spans_for_the_door.get()
+    if recorded is not None and step_name.startswith(RETRIEVAL_SPAN_PREFIX):
+        recorded.append({"name": step_name, "input": body_in, "output": body_out})
     try:
         from nat.data_models.intermediate_step import IntermediateStepPayload
         from nat.data_models.intermediate_step import IntermediateStepType

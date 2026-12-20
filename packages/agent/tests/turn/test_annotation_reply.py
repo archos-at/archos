@@ -1,13 +1,9 @@
 from __future__ import annotations
 
 import contextvars
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
-from jsonschema import Draft202012Validator
-from jsonschema import FormatChecker
 
 from agent.common.bff_http import SignedEnvelope
 from agent.common.wire_v2 import FocusRegion
@@ -19,8 +15,9 @@ from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
 from agent.knowledge.restricted_use import reset_cross_project_turn
 from agent.knowledge.restricted_use import reset_restricted_use
-from agent.tools.canvas.client import CanvasRequestError
-from agent.turn import annotation_reply
+from agent.tools.workspace import client
+from agent.tools.workspace.client import ToolResult
+from agent.tools.workspace.client import WorkspaceError
 from agent.turn.annotation_reply import MAX_REPLY_CHARS
 from agent.turn.annotation_reply import ThreadReply
 from agent.turn.annotation_reply import bind_thread_reply
@@ -31,9 +28,6 @@ from agent.turn.annotation_reply import post_fallback_reply
 from agent.turn.annotation_reply import reset_thread_reply
 from agent.turn.annotation_reply import settle_thread_reply
 from agent.turn.annotation_reply import thread_text
-
-ROOT = Path(__file__).resolve().parents[4]
-ANNOTATIONS_SCHEMA = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "document-annotations.schema.json"
 
 ANNOTATION = "33333333-0000-4000-8000-000000000003"
 DOCUMENT = "11111111-0000-4000-8000-000000000001"
@@ -73,14 +67,14 @@ def _nothing_restricted():
 
 
 @pytest.fixture
-def posted(monkeypatch) -> list[tuple[dict[str, Any], SignedEnvelope]]:
-    made: list[tuple[dict[str, Any], SignedEnvelope]] = []
+def posted(monkeypatch) -> list[tuple[str, dict[str, Any], SignedEnvelope, str | None]]:
+    made: list[tuple[str, dict[str, Any], SignedEnvelope, str | None]] = []
 
-    def fake(payload: dict[str, Any], envelope: SignedEnvelope, **_: Any) -> dict[str, Any]:
-        made.append((payload, envelope))
-        return {"documentId": DOCUMENT, "documentName": "x.pdf", "annotationId": ANNOTATION, "number": 4}
+    def fake(name: str, arguments: dict[str, Any], envelope: SignedEnvelope, **kwargs: Any) -> ToolResult:
+        made.append((name, arguments, envelope, kwargs.get("answer_message_id")))
+        return ToolResult(text="{}", structured={"id": "r_1", "annotationId": ANNOTATION})
 
-    monkeypatch.setattr(annotation_reply, "post_canvas", fake)
+    monkeypatch.setattr(client, "call_tool_result", fake)
     return made
 
 
@@ -110,24 +104,26 @@ class TestTheDecision:
         request = fallback_reply_request(_settled(), _finished(), answer_message_id=ANSWER)
 
         assert request == {
-            "op": "reply",
-            "annotationId": ANNOTATION,
-            "body": "Die Breite reicht nicht.",
-            "answerMessageId": ANSWER,
-            "documentId": DOCUMENT,
+            "name": "issue-comment-change",
+            "input": {
+                "act": "add",
+                "id": DOCUMENT,
+                "annotationId": ANNOTATION,
+                "body": "Die Breite reicht nicht.",
+                "idempotencyKey": f"{ANSWER}:thread-reply",
+            },
         }
 
-    def test_the_body_is_one_the_route_accepts(self) -> None:
-        schema = json.loads(ANNOTATIONS_SCHEMA.read_text(encoding="utf-8"))
-        validator = Draft202012Validator(
-            {**schema["$defs"]["InternalAnnotationRequest"], "$defs": schema["$defs"]}, format_checker=FormatChecker()
-        )
-        long_answer = _finished("Absatz. " * 600)
-
-        request = fallback_reply_request(_settled(), long_answer, answer_message_id=ANSWER)
+    def test_a_long_answer_is_cut_to_what_the_operation_takes(self) -> None:
+        request = fallback_reply_request(_settled(), _finished("Absatz. " * 600), answer_message_id=ANSWER)
 
         assert request is not None
-        validator.validate(request)
+        assert len(request["input"]["body"]) <= MAX_REPLY_CHARS
+
+    def test_a_thread_without_its_document_posts_nothing(self) -> None:
+        record = _settled(ThreadReply(annotation_id=ANNOTATION))
+
+        assert fallback_reply_request(record, _finished(), answer_message_id=ANSWER) is None
 
     def test_a_turn_the_tool_already_answered_posts_nothing(self) -> None:
         record = _settled()
@@ -209,20 +205,29 @@ class TestThePost:
     async def test_it_goes_out_as_the_asker_with_the_envelope_echoed(self, posted) -> None:
         assert await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 
-        [(payload, envelope)] = posted
-        assert envelope is ENVELOPE
-        assert (payload["op"], payload["annotationId"], payload["answerMessageId"]) == ("reply", ANNOTATION, ANSWER)
+        [(name, arguments, envelope, answer)] = posted
+        assert (name, envelope, answer) == ("call-operation", ENVELOPE, ANSWER)
+        assert (arguments["name"], arguments["input"]["act"]) == ("issue-comment-change", "add")
+        assert arguments["input"]["annotationId"] == ANNOTATION
 
     async def test_without_an_envelope_nothing_is_sent(self, posted) -> None:
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=None)
         assert posted == []
 
-    @pytest.mark.parametrize("error", [CanvasRequestError("gone", status=404), RuntimeError("boom")])
+    @pytest.mark.parametrize("error", [WorkspaceError("gone", status=404), RuntimeError("boom")])
     async def test_a_refused_or_broken_post_never_raises(self, monkeypatch, error) -> None:
-        def failing(*_: Any, **__: Any) -> dict[str, Any]:
+        def failing(*_: Any, **__: Any) -> ToolResult:
             raise error
 
-        monkeypatch.setattr(annotation_reply, "post_canvas", failing)
+        monkeypatch.setattr(client, "call_tool_result", failing)
+
+        assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
+
+    async def test_a_refusal_from_the_door_is_not_a_reply(self, monkeypatch) -> None:
+        def refusing(*_: Any, **__: Any) -> ToolResult:
+            return ToolResult(text="Error: Not possible.", is_error=True, problem={"status": 403})
+
+        monkeypatch.setattr(client, "call_tool_result", refusing)
 
         assert not await post_fallback_reply(_settled(), _finished(), answer_message_id=ANSWER, envelope=ENVELOPE)
 

@@ -12,8 +12,8 @@
 #   postgres     - PostgreSQL for jobs and checkpoints
 #
 # One backend image runs as four processes (ADR-0082). The frontend reaches the
-# api role with BACKEND_URL for every HTTP call, and the chat role with
-# BACKEND_CHAT_URL for the WebSocket alone.
+# api role with BACKEND_URL for every other HTTP call, and the chat role with
+# BACKEND_CHAT_URL for the WebSocket and a design system's sample files.
 #
 # Build targets (backend only):
 #   dev     - Development build (includes CLI)
@@ -89,8 +89,8 @@ services:
       # Stateless chat tier via the Dragonfly pub/sub conversation bus (ADR-0028).
       # On by default; fails open to local delivery. Set to 0 to opt out.
       CONVERSATION_BUS: ${CONVERSATION_BUS:-${GRID_CONVERSATION_BUS:-1}}
-      # Project Memory: the `remember` tool writes via the frontend's internal
-      # API (single-writer separation — the backend never touches app).
+      # The agent reaches the frontend's internal API and the MCP door here
+      # (single-writer separation — the backend never touches app).
       FRONTEND_INTERNAL_URL: ${FRONTEND_INTERNAL_URL:-http://frontend:3000}
       INTERNAL_API_TOKEN: &internal-api-token ${INTERNAL_API_TOKEN:-${GRID_INTERNAL_API_TOKEN:-grid-internal-dev-token}}
       # The file service (apps/files): every read of an office's document and
@@ -640,7 +640,7 @@ services:
       # The file service's own token, which the routes it calls accept beside INTERNAL_API_TOKEN.
       - FILES_CALLBACK_TOKEN=${FILES_CALLBACK_TOKEN:-files-callback-dev-token}  # pragma: allowlist secret (local compose default)
       # S1 security default: agent org-wide memory writes are OFF unless explicitly
-      # enabled here (see app/api/internal/memory/route.ts). Leave false in production.
+      # enabled here (see bff/projects/agent-memory.ts). Leave false in production.
       - ALLOW_AGENT_ORG_MEMORY=${ALLOW_AGENT_ORG_MEMORY:-${GRID_ALLOW_AGENT_ORG_MEMORY:-false}}
       # Admin token for the backend's /v1/admin/oib/* endpoints (must match
       # chat). Powers the platform-owner base-knowledge management UI.
@@ -961,7 +961,12 @@ services:
     #     lets a conversion in flight at `docker compose up` finish.
     #   - --libreoffice-auto-start: start soffice at boot so the first upload
     #     does not pay its cold start inside the 120s budget.
-    image: gotenberg/gotenberg:8.37.0-libreoffice
+    # The image is the stock one with the brand default's faces installed
+    # (deploy/gotenberg/Dockerfile), so a draft that names General Sans renders in it.
+    image: ${GOTENBERG_IMAGE:-gotenberg:local}
+    build:
+      context: ../../packages/document-design/default/fonts
+      dockerfile: ../../../../deploy/gotenberg/Dockerfile
     command:
       [
         "gotenberg",
@@ -1011,7 +1016,7 @@ services:
     #   - Healthy only while clamd answers and its signatures are younger than
     #     48 hours: the Kubernetes readiness check, `$` doubled for Compose, and
     #     the age past which the BFF refuses every scan.
-    image: clamav/clamav:1.5.5@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     profiles: [malware-scan]
     environment:
       - FRESHCLAM_CHECKS=12
@@ -1369,7 +1374,7 @@ services:
     # migrates in stages (kubernetes.md §9b, "Upgrading to Langfuse v4").
     # Pinned to the version the Pulumi digests carry (deploy/pulumi/src/config/langfuse.ts);
     # web and worker must stay on the same one, so bump the two lines together.
-    image: ghcr.io/langfuse/langfuse:4.91.0
+    image: ghcr.io/langfuse/langfuse:4.96.0
     profiles: [langfuse]
     ports:
       - "3100:3000" # 3000 is taken by the frontend
@@ -1438,7 +1443,7 @@ services:
     restart: unless-stopped
 
   langfuse-worker:
-    image: ghcr.io/langfuse/langfuse-worker:4.91.0
+    image: ghcr.io/langfuse/langfuse-worker:4.96.0
     profiles: [langfuse]
     environment:
       DATABASE_URL: postgresql://langfuse_app:langfuse_dev@postgres:5432/langfuse  # pragma: allowlist secret (compose dev default, fixed by init-db.sql)

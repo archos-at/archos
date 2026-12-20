@@ -84,7 +84,7 @@ export interface FolderUploadCounts {
 
 export type PlanDocument = Pick<
   FileItem,
-  'id' | 'filename' | 'displayName' | 'fileSize' | 'contentHash' | 'folderId' | 'authoredBy' | 'status'
+  'id' | 'filename' | 'displayName' | 'fileSize' | 'contentHash' | 'folderId' | 'status'
 > & { lifecycle?: FileItem['lifecycle'] }
 
 export interface FolderUploadPlanInput {
@@ -220,7 +220,6 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     takenIn(folderKey).add(key)
   }
   for (const document of documents) {
-    if (document.authoredBy === 'agent') continue
     const folderKey = `id:${document.folderId ?? ''}`
     hold(heldByFilename, folderKey, document.filename, document)
     if (document.displayName) hold(heldByDisplayName, folderKey, document.displayName, document)

@@ -30,8 +30,9 @@ the plan itself, without a second door, a mode or a column.
 ### What stays
 
 **One view, every host.** Every document opens in the one view: from the file
-preview host (modal, peek, expanded, split) and from `FilePreviewDialog` (the
-shelves, base knowledge, sources, the input area). A click in the Ablage opens
+preview host (modal, peek, expanded, split), which the shelves and the base
+knowledge open it in as a project does, and from `FilePreviewDialog` (a chat's
+attachments: sources, the input area). A click in the Ablage opens
 it as the page; a chat card or a citation opens it beside the chat. The sidebar
 is the same view, narrower. A source of an answer (its chip, a look's crop, a
 page place in a work list) that is a project document opens the same view at
@@ -39,7 +40,11 @@ the cited page and region: beside the chat when there is one, else in the
 dialog host. The view zooms to the region as it does to an answer's letter, and
 marks it in the evidence ink of a look's crop and the answer's letters, so it reads at a 320 px plan too. A law text of the base knowledge keeps its reader: it is a file of
 the platform's corpus, addressed by name, not an office document the view can
-open. A place on an earlier Fassung, a measured line and a session file keep the
+open. It wears the view's frame all the same (`components/ui/document-frame.tsx`):
+the dialog, the head with the name, ⋯ and ×, and the side panel that is Details
+here. Its copy actions sit in ⋯. The passages the turn read are stepped through on
+the document's own bar („‹ Fundstelle 1 von 3 ›“), and the count opens them
+as that panel, closed until asked for. A place on an earlier Fassung, a measured line and a session file keep the
 dialog until the view draws them. A source the reader may not open is refused by
 the read the view makes first, and falls back to the dialog's own access-checked
 path, which shows nothing of it. A citation with several regions marks every one
@@ -49,28 +54,41 @@ opened, or the person opens a document meanwhile, the first moves nothing.
 
 **The default screen** is the plan, its name, the
 [Index chip](aenderungen.md#the-index-chip) at the plan's top left, and two
-words on the plan: **Messen** and **Anmerkung**. On touch the bar also carries
-**Fragen**; with a frame standing, it asks about that frame at once. A word
-in hand is filled dark, not tinted, and one line over the bar says what it
-wants next, „Klicken Sie auf die Stelle.“ with a mouse and „Tippen Sie auf die
-Stelle.“ on touch (Messen: „… auf den ersten Punkt.“), until the first place is
-set. On a page with no scale, where a click sets no point, it says „Kein
-Maßstab gefunden“ and where to set it ([Messen](flaechen-und-messen.md#messen)).
-The line is a live region that stays in place, empty while nothing waits, so a
-screen reader hears each line. Nothing else shows until something calls it: the page turning, the way
-back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms, the
-press that fits the page again („Einpassen 125 %“, the percent in muted ink) stand in one row over the
-words, in the same place at every width and on every device. While a sheet
+tools on the plan: **Messen** and **Anmerkung**, one above the other in a
+rail at the stage's right edge, centred on what the sheets at its foot leave
+open. On touch the rail also carries **Fragen**, with the agent's sparkle; with a frame standing, it
+asks about that frame at once. A tool in hand is filled dark, not tinted, with
+its „?“ beside it, and says what it wants next in a few words: with a mouse a
+dark chip follows the cursor below and left of it, clear of the snap tag and
+the running length on its right, with „Esc“ beside it („Stelle anklicken“,
+„Ersten Punkt anklicken“, „Weiter anklicken · ↵ beendet“); it goes when the
+cursor leaves the stage, rests on a control or a menu opens. On touch the same
+few words stand once over the bar („Stelle antippen“). On a page with no scale,
+where a click sets no point, they say „Kein Maßstab gefunden“ and the whole
+sentence says where to set it ([Messen](flaechen-und-messen.md#messen)). The
+whole sentence („Klicken Sie auf die Stelle.“) is a live region that stays in
+place, empty while nothing waits, so a screen reader hears each line. A
+right-click offers what fits the place and the tool in hand, and ends with
+„Datei ›“, the file's own entries from ⋯. With a mouse or trackpad (`pointer: fine`, not
+`coarse`) the zoom steps „−“ and „+“ stand in the bar at the foot, since
+without them a reader with a mouse has no visible way to zoom; touch pinches
+and gets none. Nothing else shows until something calls it: the page turning,
+the way back to a cited place („⌖ Zur Fundstelle“) and, once the person zooms,
+the press that fits the page again („Einpassen 125 %“, the percent in muted
+ink, between − and +) join that row, in the same place at every width and on
+every device. While a sheet
 covers the stage's foot the bar steps back under it, never peeking out. Finding text is
-in ⋯. From 280 px up the bar fits without scrolling; under 304 px the words
-drop their glyphs.
+in ⋯. From 280 px up the bar fits without scrolling. Each tool in the rail
+is a square of its glyph alone, 40 px (44 under touch), named in its tooltip
+with what it does and to a screen reader by its label: a glyph above its name
+made the rail 87 px wide, and „Anmerkung“ under its glyph did not fit a square.
 
 **The header.**
 
 | Part | Does |
 |---|---|
 | „← Ablage“ · the name | back to the folder; the drawing's name („Einreichplan_Grundriss_EG.pdf“) |
-| „{productName} fragen“ | on the page, opens the person's conversation about this document beside the view, and the view narrows; beside a chat, the chat is already there |
+| „{productName} fragen“ | on the page, opens the person's conversation about this document beside the view, and the view narrows; outside a project (Bürobibliothek, Grundlagen, Meine Ablage) a new personal chat with the document as its subject; beside a chat, the chat is already there |
 | Details | opens the index of what this document has |
 | ⋯ | today's menu: „Im Dokument suchen“ (a paged document with text), Herunterladen, „In neuem Tab öffnen“, Einladen, the Protokoll export |
 | ⤢, close | in the sidebar only: open as the page, or close |
@@ -98,7 +116,7 @@ click and does what a click does. A click starts no backend work.
 **Frame.** A rectangle dragged on the paper offers two words at its edge:
 „Fragen · Anmerkung“. Enter means Fragen. The wheel, space, the middle button
 and on touch a finger pan. On touch a drag pans, so the person taps „Fragen“ or
-„Anmerkung“ in the bar first and then drags the frame. Escape steps back
+„Anmerkung“ in the rail first and then drags the frame. Escape steps back
 (card, frame, selection), one thing on screen per press, and never closes the
 document. Beside the chat, Escape in an empty chat steps the plan back the same
 way, past an Anmerkung with words in it, which it leaves standing; with text in
@@ -132,23 +150,32 @@ rooms, instead of the whole sheet, so a tall narrow pane is not mostly margin
 and title block; „Einpassen“ brings back the sheet.
 
 **Device.** One rule: a phone has no Messen. Everything else stays: reading,
-zoom, pins, Anmerkung and asking; the bar reads „Anmerkung · Fragen“. A tablet
+zoom, pins, Anmerkung and asking; the rail reads „Anmerkung · Fragen“. A tablet
 gets everything, with no target under 44 px.
 
 **Kinds of document.**
 
 | Kind | The view |
 |---|---|
-| vector PDF, DXF | everything |
-| Office file | served as a PDF, and behaves like any paged document |
+| vector PDF | everything |
+| Office file, DXF | its PDF pages, with everything a PDF has; Messen once a person sets a scale at a known length, as the page's own figures seldom confirm one |
 | scanned PDF | Anmerkung and asking (read from the image); the Index chip says „nicht verglichen“; no rooms |
-| image, site photo | Anmerkung only |
+| image, site photo | a scanned page: Messen once a person sets its scale at a known length, Anmerkung and asking; no rooms |
 | text, HTML | no bar |
-| IFC | the model ([Models](#models)) |
+| IFC | the model: asking about an element, Anmerkung on a view ([Models](#models)) |
 | a held file | a notice |
 | a mail thread | keeps its rail |
 
-A tool the kind cannot use is not drawn.
+A tool the kind cannot use is not drawn. Which row a file takes is one rule,
+`surfaceOf` (`apps/workspace/bff/documents/file-surface.ts`), which the view and
+the tape both read.
+
+**Every shelf.** A document of a project, the Bürobibliothek, the Grundlagen
+or Meine Ablage carries the same words; what the person may do decides them,
+never where the file lies: write sets an Anmerkung, chat asks, and a frame
+offers whichever of the two they may. Messen and a wake of {productName} reach
+Meine Ablage too: its owner alone reads a file there, its thread and what the
+tape says about it (ADR-0193, amendment of 2026-12-15).
 
 **Live faces.** The faces of who is here show only when a second person has
 the document open, behind `collaboration`, oneself first.
@@ -200,9 +227,9 @@ The Prüfansicht's drawing layer (`components/review/`, 118 files, about 16,600
 lines) moves into the view and is rebuilt there for 280 to 960 px, not wrapped.
 `document-review.tsx` is deleted with the mode. The view is one shell under
 `ui/features/documents/`: one component mounts the header, the plan, the bar
-and the card slot; one hook holds the frame and the Escape chain; one function
-of the view's width and the device decides the layout. Each card reads its own
-operation. No file passes 600 lines.
+and the card slot; one state holds the tool, its wait and the Escape order
+(`lib/file-view-machine.ts`); one function of the view's width and the device
+decides the layout. Each card reads its own operation. No file passes 600 lines.
 
 ### Edge cases
 
@@ -236,8 +263,8 @@ operation. No file passes 600 lines.
 
 ### Job
 
-Look at a building model beside the chat or on the page, name an element, and
-set an Anmerkung on a view, with the same gestures as a plan.
+Look at a building model beside the chat or on the page, name an element, ask
+about it, and set an Anmerkung on a view, with the same gestures as a plan.
 
 ### Evidence
 
@@ -256,8 +283,23 @@ Schnitt, Anmerkung, and nothing else in words: the camera (back, show
 everything, fit, the view menu) stands in a pill of glyphs beside them. As on a
 plan, the bar wraps rather than scrolling from 280 px up, and under 304 px the
 words drop their glyphs. Resting on an element names it; a click names it and
-offers „Eigenschaften“, and the element is outlined in the page's ink in both
-themes, never in a colour. Details lists Struktur (the explorer), Tabellen, Modell prüfen,
+offers „Eigenschaften“, „Fragen“ where the person may ask, and „Anmerkung“ from a
+tablet up; the element is outlined in the page's ink in both themes, never in a
+colour. „Fragen“ asks about the element as a frame asks about a place: beside a
+chat it waits above the composer as „Bauteil · <Name>“ for the question typed
+there, and on the page it opens the person's conversation about the model
+beside it. The question carries the element by its GlobalId (`focus_element`,
+[websocket-protocol.md](../../api/websocket-protocol.md#an-element-of-the-model-focus_element)),
+and the agent reads it with `ifc_query` before it answers. A text file
+(Markdown, CSV, plain text) takes both the same way over a selected passage:
+„Anmerkung · Fragen“ stands above the selection as above a frame. „Fragen“
+holds it as „Textstelle · „…““ and the question carries its words
+(`focus_passage`,
+[websocket-protocol.md](../../api/websocket-protocol.md#a-passage-of-a-text-focus_passage)).
+„Anmerkung“ sets the mark on the words, shaded in the page's ink with its pin
+at their end
+([document-annotations.md](../../architecture/document-annotations.md#marks-on-a-passage-of-a-text)).
+Details lists Struktur (the explorer), Tabellen, Modell prüfen,
 and BCF Importieren and Exportieren. An Anmerkung on a model keeps its view, as
 built (BCF viewpoint). A phone has no Messen here either.
 
@@ -335,7 +377,7 @@ in the evidence ink on the place; with none free near, it stays on the place.
 Letters are laid out before pins, so a pin steps aside for a letter, and while
 an answer's places show every pin but the open one steps back to 40 %
 ([Anmerkungen](anmerkungen.md#the-list)). They stay with the message when the chat is reopened.
-The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `canvas__highlight` and `canvas__point` point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
+The agent writes each place it shows the person into the answer as `:place`, and says a spot is marked on the plan only where one stands; `presence`'s pointer and frame point the others in the document while it answers and go with the answer. An answer that wrote no `:place` keeps the page spots it showed as its letters, so „im Plan markiert“ never stands over an empty plan.
 The frame a question asked about stays on the plan with that answer's letters,
 dashed in neutral ink, on the Fassung it was drawn on, while the answer streams
 and after, until Escape, a new frame on any document or a new question. It never
@@ -367,7 +409,7 @@ and they have none.
 `surface:document-workspace`, which replaces `surface:review-canvas`
 (`REVIEW_CANVAS_TAG` in `packages/agent/src/agent/observability/langfuse_trace_attributes.py`).
 `turn_surface` (`packages/agent/src/agent/turn/payload.py`) gains
-`document_question`. `answer_finished` gains `focus` (`region`, `document`).
+`document_question`. `answer_finished` gains `focus` (`region`, `element`, `passage`, `document`).
 
 ### What is cut
 

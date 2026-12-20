@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 CARD_TYPE = "operation_proposal"
 
+PROPOSAL_KEY = "proposal"
+
 PROPOSE_DECISION = "propose"
 
 
@@ -26,10 +28,18 @@ class OperationProposal:
     summary: str
 
 
-def proposal_from(structured: object) -> OperationProposal | None:
-    if not isinstance(structured, dict) or structured.get("decision") != PROPOSE_DECISION:
-        return None
-    proposal_id, operation, summary = (structured.get(key) for key in ("proposalId", "operation", "summary"))
+def _stated_proposal(records: dict[str, Any], structured: dict[str, Any] | None) -> dict[str, Any]:
+    stated = records.get(PROPOSAL_KEY)
+    if isinstance(stated, dict):
+        return stated
+    if structured is None or structured.get("decision") != PROPOSE_DECISION:
+        return {}
+    return {**structured, "id": structured.get("proposalId")}
+
+
+def proposal_from(records: dict[str, Any], structured: dict[str, Any] | None) -> OperationProposal | None:
+    stated = _stated_proposal(records, structured)
+    proposal_id, operation, summary = (stated.get(key) for key in ("id", "operation", "summary"))
     if not (isinstance(proposal_id, str) and isinstance(operation, str) and isinstance(summary, str)):
         return None
     try:
@@ -156,3 +166,36 @@ def emit_revision_compare_card(structured: object, call_input: dict[str, Any] | 
             return index + 1
     registry.add(card)
     return len(registry)
+
+
+def _task_text(value: Any) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def emit_task_card(body: dict[str, Any], *, goal: str, kind: str) -> bool:
+    registry = get_card_registry()
+    if registry is None:
+        return False
+
+    task_id = _task_text(body.get("taskId"))
+    if not task_id:
+        logger.warning("Task API answered without a task id; no card emitted")
+        return False
+
+    card = {
+        "type": "task_created",
+        "task_id": task_id,
+        "kind": _task_text(body.get("kind")) or kind,
+        "title": _task_text(body.get("title")) or goal,
+        "goal": goal,
+        "due_at": _task_text(body.get("dueAt")),
+        "conversation_id": _task_text(body.get("conversationId")),
+    }
+    try:
+        validated = answer_card_adapter.validate_python(card).model_dump(exclude_none=True)
+    except ValidationError:
+        logger.exception("Failed to build task_created card for %s", task_id)
+        return False
+    registry.add(validated)
+    logger.info("Emitted task_created card (task=%s kind=%s)", task_id, card["kind"])
+    return True

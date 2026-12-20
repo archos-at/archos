@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-08
+features:
+  - >
+    The Steckbrief, the last step of the project setup, now shows the project's
+    mail address, copied with one click, and says that mail sent there lands in
+    the project's documents.

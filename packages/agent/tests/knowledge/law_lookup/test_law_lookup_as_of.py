@@ -10,7 +10,7 @@ from agent.knowledge.law_lookup.as_of import parse_day
 
 OLD_URL = f"https://{xa.DOCS}/documents/national/XAN40000001.html"
 NEW_URL = f"https://{xa.DOCS}/documents/national/XAN40000002.html"
-_ARGS = {"question": "What does § 3 say?", "instrument": "§ 3", "application": "National"}
+_ARGS = {"instrument": "Act (fixture)", "provisions": ["§ 3"]}
 
 
 def _versions() -> xa.Portal:
@@ -69,7 +69,7 @@ async def test_no_version_of_the_day_is_a_miss_that_does_not_substitute_today():
 async def test_a_past_day_never_reads_the_catalog_or_the_whole_law():
     portal = _versions()
     await _ask(
-        portal, catalog=[xa.catalog_entry()], question="Permit application § 63 Building Code", as_of="2019-06-01"
+        portal, catalog=[xa.catalog_entry()], instrument="Building Code", provisions=["§ 63"], as_of="2019-06-01"
     )
 
     assert all("/consolidated/" not in url for url in portal.documents_requested)
@@ -78,7 +78,7 @@ async def test_a_past_day_never_reads_the_catalog_or_the_whole_law():
 
 @pytest.mark.asyncio
 async def test_a_malformed_day_is_an_error():
-    output = await _ask(xa.Portal(), question="What does § 3 say?", as_of="01.06.2019")
+    output = await _ask(xa.Portal(), instrument="Act (fixture)", provisions=["§ 3"], as_of="01.06.2019")
 
     assert output.startswith("Error: as_of must be a calendar day")
 
@@ -100,7 +100,7 @@ def test_the_lookup_span_records_the_day_asked_for_and_the_versions_left_unread(
     from agent.knowledge.law_lookup.trace import LookupTrace
 
     law = xa.xa_law()
-    address = parse_address("What does § 3 say?", "", "", law)
+    address = parse_address("Act (fixture)", ["§ 3"], "", law)
     context = _span_context("What does § 3 say?", address, LookupTrace(as_of="2019-06-01", versions_dropped=2), [], "t")
 
     assert context["as_of"] == "2019-06-01" and context["versions_dropped"] == 2
@@ -116,11 +116,11 @@ def test_a_date_with_trailing_text_is_no_date_but_a_timestamp_is_its_day():
     assert in_force_on({engine.in_force_from: "2015-01-01 (provisional)"}, date(2020, 1, 1), engine) is False
 
 
-def _offered(tool) -> tuple[str, set[str]]:
+def _offered(tool) -> tuple[str, dict[str, dict]]:
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
     function = convert_to_openai_tool(tool)["function"]
-    return function["description"], set(function["parameters"]["properties"])
+    return function["description"], function["parameters"]["properties"]
 
 
 @pytest.mark.asyncio
@@ -136,12 +136,21 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
         fn = LambdaFunction.from_info(config=_probe_config(), info=lookup.info)
         tool = langchain_tool_wrapper("law_lookup", fn, None)
         description, arguments = _offered(tool)
-        output = await tool.ainvoke(
-            {"question": "What does § 3 say?", "application": "National", "as_of": "2019-06-01"}
-        )
+        output = await tool.ainvoke({"instrument": "Act (fixture)", "provisions": ["§ 3"], "as_of": "2019-06-01"})
 
-    assert arguments == {"question", "conclusion", "jurisdiction", "instrument", "application", "as_of"}
-    assert description == describe(law_source(xa.FALLBACK_SOURCE)) and "as_of (str)" in description
+    assert set(arguments) == {
+        "view",
+        "instrument",
+        "provisions",
+        "query",
+        "jurisdiction",
+        "as_of",
+        "application",
+        "conclusion",
+    }
+    assert description == describe(law_source(xa.FALLBACK_SOURCE))
+    described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
+    assert described == list(arguments), "the description says what each argument takes"
     assert "old version" in output and "new version" not in output
 
 
@@ -155,13 +164,14 @@ def test_no_switch_decides_the_offer_any_more():
 @pytest.mark.asyncio
 async def test_today_reads_the_consolidated_law_and_dates_it_with_no_hits_version():
     portal = _versions()
+    portal.search = xa.search_answer()
     portal.set_text(xa.CODE_URL, "Act (fixture)", "§ 3. (1) Today's version applies.")
-    output = await _ask(portal, **_ARGS)
+    output = await _ask(portal, catalog=[xa.catalog_entry(title="Act (fixture)")], **_ARGS)
 
     assert "Today's version applies" in output
 
     assert set(portal.documents_requested) == {xa.CODE_URL}
-    assert "Fassung 2015-01-01" not in output and "Fassung 2021-01-01" not in output
+    assert "version of" not in output
 
 
 @pytest.mark.asyncio
@@ -172,14 +182,14 @@ async def test_a_hit_read_from_its_own_version_document_keeps_its_date():
     output = await _ask(portal, **_ARGS)
 
     assert portal.documents_requested == [OLD_URL]
-    assert "Fassung 2015-01-01" in output
+    assert "\n[1] § 3, version of 2015-01-01\n" in output
 
 
 TODAY = date(2026, 11, 12)
 REGIONAL = "Southmark Building Code"
 _REGIONAL_ARGS = {
-    "question": "How many parking spaces does a new building need?",
-    "instrument": f"§ 60 {REGIONAL}",
+    "instrument": REGIONAL,
+    "provisions": ["§ 60"],
     "jurisdiction": "Southmark",
 }
 OLD_60 = f"https://{xa.DOCS}/documents/regional/XAR60-2015.html"
@@ -247,8 +257,8 @@ async def test_today_as_the_day_reads_the_named_act_as_a_call_without_a_day_does
     portal = _regional_versions(*_ALL_VERSIONS)
     output = await _ask_on(portal, catalog=[_regional_code()], **_REGIONAL_ARGS, as_of="2026-11-12")
 
-    assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
-    assert "Every new building provides parking spaces" in output
+    assert portal.documents_requested == [NEW_60]
+    assert "One parking space per two flats (2021)" in output
     assert output.startswith("as_of 2026-11-12 is today")
     assert "version document of that day" not in output
 
@@ -258,7 +268,7 @@ async def test_a_later_day_reads_today_and_says_it_is_todays_text():
     portal = _regional_versions(*_ALL_VERSIONS)
     output = await _ask_on(portal, catalog=[_regional_code()], **_REGIONAL_ARGS, as_of="2027-03-01")
 
-    assert portal.documents_requested == [xa.REGIONAL_CODE_URL]
+    assert portal.documents_requested == [NEW_60]
     assert output.startswith("as_of 2027-03-01 is after today (2026-11-12): the text in force today.")
 
 
@@ -282,8 +292,7 @@ async def test_a_past_day_the_named_act_has_no_version_of_is_still_a_miss():
 
     assert portal.documents_requested == []
     assert "Today's text is not given in its place" in output
-    assert [search.get("section") for search in portal.searches] == ["60", None, None]
-    assert "q" in portal.searches[-1]
+    assert portal.searches[0].get("section") == "60"
 
 
 def test_only_a_day_before_today_is_a_past_day():
@@ -293,12 +302,12 @@ def test_only_a_day_before_today_is_a_past_day():
 
 
 @pytest.mark.asyncio
-async def test_a_past_day_with_the_act_but_no_provision_is_the_planned_search():
+async def test_a_past_day_with_explicit_query_terms_searches_those_terms():
     portal = _regional_versions(*_ALL_VERSIONS)
-    args = {**_REGIONAL_ARGS, "instrument": REGIONAL}
+    args = {**_REGIONAL_ARGS, "provisions": [], "query": "parking spaces"}
     output = await _ask_on(portal, **args, as_of="2019-06-01")
 
-    assert len(portal.searches) == 1 and "q" in portal.searches[0]
+    assert portal.searches and portal.searches[0]["q"] == "parking spaces"
     assert portal.documents_requested == []
     assert "Today's text is not given in its place" in output
 
@@ -334,7 +343,7 @@ async def test_the_note_of_a_day_read_as_today_keeps_the_answers_records():
 
 
 @pytest.mark.asyncio
-async def test_a_past_days_version_found_and_not_read_is_named():
+async def test_every_asked_version_of_a_past_day_is_read():
     portal = _regional_versions(*_ALL_VERSIONS)
     old_62 = f"https://{xa.DOCS}/documents/regional/XAR62-2015.html"
     old_63 = f"https://{xa.DOCS}/documents/regional/XAR63-2015.html"
@@ -349,8 +358,9 @@ async def test_a_past_days_version_found_and_not_read_is_named():
     )
     for url, number in ((old_62, 62), (old_63, 63)):
         portal.set_text(url, REGIONAL, f"§ {number}. (1) Provision {number} (2015).")
-    args = {**_REGIONAL_ARGS, "instrument": f"§§ 61, 62 and 63 {REGIONAL}"}
+    args = {**_REGIONAL_ARGS, "provisions": ["§ 61", "§ 62", "§ 63"]}
     output = await _ask_on(portal, **args, as_of="2019-06-01")
 
-    assert len(portal.documents_requested) == 2
-    assert "Versions of 2019-06-01 found and not read in this call: § 63." in output
+    assert len(portal.documents_requested) == 3
+    assert "Provision 63 (2015)" in output
+    assert "found and not read" not in output

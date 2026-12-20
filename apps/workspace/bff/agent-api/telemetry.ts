@@ -1,20 +1,19 @@
 import 'server-only'
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type DoorCallTrace, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
 import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
+import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
-
-export type McpMode = 'search' | 'tools'
+import type { ProposalBudget } from './proposal-budget'
 
 export type { CallDoor, SessionSource } from './call-origin'
 export { sessionSourceOf }
 
 export interface McpCallContext {
   principal: AgentPrincipal
-  mode: McpMode | null
   door?: CallDoor
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource
@@ -22,6 +21,8 @@ export interface McpCallContext {
   protocol?: McpProtocol
   via?: CallVia
   askPath?: AskPath
+  codeRun?: true
+  proposals?: ProposalBudget
 }
 
 export interface McpProtocol {
@@ -57,15 +58,27 @@ export function recordOperationCalled(
     decision: RecordedDecision
     status: number
     startedAt: number
+    trace?: DoorCallTrace
+    input?: Record<string, unknown>
+    output?: Record<string, unknown>
+    problemCode?: string
+    looks?: Readonly<Record<string, string | number>>
+    notShown?: string
   },
 ): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   const endedAt = Date.now()
+  const of = call.operation === null ? undefined : variantOfRoute(call.operation)
+  const operation = of?.operation ?? call.operation
+  const variant = of?.variant ?? null
   void recordToolCallTrace({
-    operation: call.operation,
+    operation,
+    variant,
+    ...(call.problemCode ? { problemCode: call.problemCode } : {}),
+    ...(call.looks ? { looks: call.looks } : {}),
+    ...(call.notShown ? { notShown: call.notShown } : {}),
     domain: call.domain,
     door: callDoorOf(ctx),
-    mode,
     decision: call.decision,
     ...(ctx.decisionSource ? { decisionSource: ctx.decisionSource } : {}),
     status: call.status,
@@ -77,17 +90,20 @@ export function recordOperationCalled(
     conversationId: principal.conversationId ?? null,
     protocol: protocolProperties(ctx),
     ...(ctx.protocol?.traceparent ? { traceparent: ctx.protocol.traceparent } : {}),
+    ...(call.trace ? { trace: call.trace } : {}),
+    ...(call.input ? { input: call.input } : {}),
+    ...(call.output ? { output: call.output } : {}),
   })
   captureServer({
     event: 'agent_operation_called',
     distinctId: principal.session.userId,
     organizationId: principal.session.organizationId,
     properties: {
-      operation: call.operation,
+      operation,
+      variant,
       domain: call.domain,
       door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       decision: call.decision,
       ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
       status: call.status,
@@ -99,7 +115,7 @@ export function recordOperationCalled(
 }
 
 export function recordOperationMissing(ctx: McpCallContext, description: string, category: string): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   captureServer({
     event: 'agent_operation_missing',
     distinctId: principal.session.userId,
@@ -109,7 +125,6 @@ export function recordOperationMissing(ctx: McpCallContext, description: string,
       category,
       door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       client_id: principal.clientId,
     },
   })

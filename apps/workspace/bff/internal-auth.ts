@@ -4,7 +4,6 @@ import { createVerifier, ExpiredError, httpbis, type VerifyingKey } from 'http-m
 import { isInnerList, parseDictionary, Token, type BareItem } from 'structured-headers'
 import { ApiError, ServiceUnavailableError } from '@/lib/api/errors'
 import { configuredAppOrigin } from '@/lib/app-origin'
-import { readHeader } from '@/lib/http/legacy-header-names'
 import { isTokenSafeDestination } from '../workers/token-safe-destination'
 
 export { isTokenSafeDestination }
@@ -60,7 +59,7 @@ export function requireInternalToken(
     console.error(`[${label}] ${unusable.join('; ')} — refusing to serve`)
     return NextResponse.json({ error: 'Internal API disabled' }, { status: 503 })
   }
-  const provided = readHeader(request.headers, INTERNAL_TOKEN_HEADER)
+  const provided = request.headers.get(INTERNAL_TOKEN_HEADER)
   if (!expected.map((secret) => tokensMatch(provided, secret)).includes(true)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }

@@ -6,6 +6,7 @@ from agent.common.pinned_versions import pin_versions
 from agent.common.pinned_versions import pinned_version
 from agent.common.plan_documents import sanitize_plan_documents
 from agent.common.stored_file import document_file_query
+from agent.common.version_ref import VersionSelector
 
 DOC = "00000000-0000-4000-8000-00000000000a"
 OTHER = "00000000-0000-4000-8000-00000000000b"
@@ -24,19 +25,19 @@ def test_a_run_on_earlier_versions_asks_the_bff_for_that_version():
             "collection": "p_x",
             "filename": "Raumliste.xlsx",
             "documentId": DOC,
-            "versionId": VERSION,
+            "version": VERSION,
         }
-        assert "versionId" not in document_file_query("p_x", "b.pdf", OTHER)
+        assert "version" not in document_file_query("p_x", "b.pdf", OTHER)
 
 
 def test_outside_a_pinned_run_every_file_is_read_as_it_is_now():
     assert pinned_version(DOC) is None
-    assert "versionId" not in document_file_query("p_x", "Raumliste.xlsx", DOC)
+    assert "version" not in document_file_query("p_x", "Raumliste.xlsx", DOC)
 
 
 def test_the_pin_reaches_a_read_on_a_worker_thread():
     with pin_versions(_plan()):
-        assert asyncio.run(asyncio.to_thread(pinned_version, DOC)) == VERSION
+        assert asyncio.run(asyncio.to_thread(pinned_version, DOC)) == VersionSelector(VERSION)
 
 
 def test_a_pinned_version_with_no_stored_text_is_never_rebuilt_from_current_chunks():

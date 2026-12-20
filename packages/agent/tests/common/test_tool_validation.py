@@ -12,11 +12,11 @@ def _tool(name: str, description: str) -> SimpleNamespace:
 
 
 def test_a_registered_stub_is_unavailable_with_its_reason():
-    stub = _tool("web_search_tool", "Web search tool (unavailable - missing TAVILY_API_KEY).")
+    stub = _tool("web_search", "Web search tool (unavailable - missing TAVILY_API_KEY).")
     assert validate_tool_availability([stub], enable_logging=False) == (
         False,
         0,
-        ["web_search_tool (missing TAVILY_API_KEY)"],
+        ["web_search (missing TAVILY_API_KEY)"],
     )
 
 
@@ -40,5 +40,5 @@ def test_a_scoped_miss_tells_the_reader_to_widen_the_scope():
 
 def test_an_unavailable_tool_is_named_before_any_scope_advice(monkeypatch):
     monkeypatch.delenv("DEV_ENV", raising=False)
-    message = format_no_sources_message("research", ["web_search_tool (missing KEY)"], 0, scoped=True)
+    message = format_no_sources_message("research", ["web_search (missing KEY)"], 0, scoped=True)
     assert message == TOOLS_UNAVAILABLE_MESSAGE

@@ -7,11 +7,11 @@ import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import { documentDisplayName, validateDocumentName } from '@/lib/documents/display-name'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import { listProjectDocuments, DOCUMENT_LIST_LIMIT } from '@/lib/documents/repository'
-import { folderOfSource } from '@/lib/documents/agent-folder'
+import { agentDestination } from '@/lib/documents/agent-folder'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import type { DocumentListRow } from '@/lib/documents/repository'
 import { findConversationInOrg } from './repository'
-import { readDraftFacts, type DraftFacts } from './draft-preview'
+import { readDraftFacts } from './draft-preview'
 import { draftFileName, draftFileType, filedExtension, type DraftFileType } from './draft-media'
 import { fileAgentFileDraft } from '@/lib/documents/agent-file'
 import { REFUSED_AGENT_FILE_TYPES } from '@/lib/documents/agent-file-types'
@@ -119,12 +119,15 @@ export interface FileConversationDraftInput {
   title?: string
   name?: string
   folderId?: string | null
+  folder?: string
   force?: boolean
   as?: 'own' | 'revision'
   overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
   changeNote?: string
   release?: boolean
   locale?: Locale
+  actingHuman?: false
 }
 
 export type DraftFilingOutcome = 'filed' | 'unchanged' | 'updated' | 'revised'
@@ -168,6 +171,7 @@ interface FilingTarget {
   request?: Request
   locale?: Locale
   release?: FilingRelease
+  actingHuman?: false
 }
 
 async function fileDraftContent(target: FilingTarget, type: DraftFileType): Promise<FiledAgentDocumentDraft> {
@@ -179,6 +183,7 @@ async function fileDraftContent(target: FilingTarget, type: DraftFileType): Prom
     title: target.title,
     folderId: target.folderId,
     request: target.request,
+    actingHuman: target.actingHuman,
     originConversationId: target.conversationId,
     locale: target.locale,
     release: target.release,
@@ -195,12 +200,20 @@ async function fileDraftContent(target: FilingTarget, type: DraftFileType): Prom
   return fileAgentDocumentDraft({ ...common, content: work.content })
 }
 
-async function sourceFolder(
-  session: AuthorizedSession,
-  projectId: string,
-  facts: DraftFacts,
+async function destinationOf(
+  context: RefilingContext,
+  input: FileConversationDraftInput,
 ): Promise<string | null | undefined> {
-  return facts.derivedFrom ? folderOfSource(session, projectId, facts.derivedFrom.documentId) : undefined
+  if (input.folderId !== undefined) {
+    if (input.folder !== undefined) {
+      throw new BadRequestError('Give either folderId or folder, not both', { reason: 'two-folders' })
+    }
+    return input.folderId
+  }
+  return agentDestination(context.session, context.projectId, {
+    folder: input.folder,
+    sourceDocumentId: context.facts.derivedFrom?.documentId,
+  })
 }
 
 async function fileNew(
@@ -212,7 +225,7 @@ async function fileNew(
   const title =
     input.name === undefined ? (input.title ?? '').trim() || fallbackTitle(path) : filingName(input.name, filedExtension(type))
   if (title.length > MAX_FILING_TITLE_CHARS) throw new BadRequestError('Title is too long')
-  const folderId = input.folderId === undefined ? await sourceFolder(session, projectId, facts) : input.folderId
+  const folderId = await destinationOf(context, input)
   const destination: Destination = folderId === undefined ? { kind: 'default' } : { kind: 'chosen', folderId }
 
   if (!input.force) {
@@ -239,6 +252,7 @@ async function fileNew(
       request: context.request,
       locale: context.locale,
       release: context.release,
+      actingHuman: context.actingHuman,
     },
     type,
   )
@@ -280,6 +294,11 @@ export async function fileConversationDraft(
   const ref = filingReference(conversationId, path)
   const release = filingReleaseOf(session, input.release === true, request)
   if (!conversation.projectId) {
+    if (input.actingHuman === false) {
+      throw new UnprocessableError('This conversation has no project, so a draft cannot be filed into project files', {
+        reason: 'no-project',
+      })
+    }
     return fileDraftToPersonalShelf(
       { session, conversationId, path, type, facts, request, locale: input.locale, release },
       input,
@@ -288,7 +307,18 @@ export async function fileConversationDraft(
     )
   }
   const projectId = conversation.projectId
-  const context: RefilingContext = { session, conversationId, projectId, path, type, facts, request, locale: input.locale, release }
+  const context: RefilingContext = {
+    session,
+    conversationId,
+    projectId,
+    path,
+    type,
+    facts,
+    request,
+    locale: input.locale,
+    release,
+    actingHuman: input.actingHuman,
+  }
 
   const nameOf = (folderId: string | null) => folderNameOf(projectId, session.organizationId, folderId)
   if (input.as === 'revision') return fileAsRevision(context, input, nameOf)

@@ -24,7 +24,10 @@ def render_need(need: dict[str, Any]) -> str:
     found_in = ", ".join(str(item) for item in need.get("foundIn") or [])
     why = str(need.get("why") or "").strip()
     why = (why[:MAX_WHY_CHARS] + "…") if len(why) > MAX_WHY_CHARS else why
-    parts = [f"- {flags}{need.get('key')} — {need.get('label')} ({need.get('type')}{unit}) · {need.get('state')}"]
+    shown = f": {need['display']}" if need.get("display") else ""
+    parts = [
+        f"- {flags}{need.get('key')} — {need.get('label')} ({need.get('type')}{unit}) · {need.get('state')}{shown}"
+    ]
     parts.append(_options_text(need))
     if found_in:
         parts.append(f" · found in: {found_in}")

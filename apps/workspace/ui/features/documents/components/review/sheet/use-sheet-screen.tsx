@@ -442,7 +442,7 @@ export function useSheetScreen({
         scope={pointed.scope ? 'area' : 'sheet'}
         scan={scan}
         partial={countView?.read === false && phase === 'counted'}
-        notes={countView ? { exampleInLegend: countView.exampleInLegend, notLookedAt: countView.notLookedAt, leftOut: countView.leftOut } : undefined}
+        notes={countView ? { exampleInLegend: countView.exampleInLegend, notLookedAt: countView.notLookedAt, leftOut: countView.leftOut, unread: countView.unread.length } : undefined}
         kept={pointed.saved}
         current={current?.index ?? null}
         kinds={

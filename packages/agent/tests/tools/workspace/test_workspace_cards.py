@@ -13,6 +13,7 @@ from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
 from agent.tools.workspace import cards
+from agent.tools.workspace import presenters
 from agent.tools.workspace import register as workspace
 
 from .test_workspace_client import SECRET
@@ -22,6 +23,7 @@ from .test_workspace_client import turn_of
 
 PROPOSAL_ID = str(uuid.uuid4())
 PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
+DOOR = "/api/mcp"
 CALL_INPUT = {"params": {"id": "p1", "folderId": "f1"}, "body": {"name": "Pläne"}}
 
 
@@ -41,6 +43,9 @@ def proposed(proposal_id: str = PROPOSAL_ID, operation: str = "folder-rename") -
     }
 
 
+TOO_MANY = {"problem": {"status": 429, "code": "rate_limited"}}
+
+
 class Server:
     def __init__(self) -> None:
         self.answers: list[str] = []
@@ -54,6 +59,8 @@ class Server:
 
     def open(self, request: Any, timeout: float) -> _Response:  # noqa: ARG002
         self.requests.append(request)
+        if not request.full_url.endswith(DOOR):
+            return _Response("{}")
         return _Response(self.answers.pop(0))
 
 
@@ -98,7 +105,8 @@ async def test_the_card_is_shown_without_asking_the_proposals_route_for_anything
     await workspace.run_call("folder-rename", CALL_INPUT)
 
     paths = {request.full_url for request in server.requests}
-    assert paths == {"http://bff.test/api/mcp?mode=search"}
+    assert "http://bff.test/api/mcp" in paths
+    assert [path for path in paths if "proposal" in path] == []
 
 
 async def test_the_same_call_repeated_shows_one_card(server, registry) -> None:
@@ -144,7 +152,7 @@ async def test_anything_but_a_proposal_emits_no_card(server, registry, answer) -
 async def test_only_call_emits_cards(server, registry) -> None:
     server.append(structured_answer(proposed()))
 
-    await workspace.run_describe("folder-rename")
+    await workspace.run_search("folder-rename")
 
     assert registry.snapshot() == []
 
@@ -160,7 +168,7 @@ async def test_a_rate_limited_door_tells_the_model_to_call_again_next_round(serv
 
 
 async def test_a_rate_limited_operation_tells_the_model_to_call_again_next_round(server, registry) -> None:
-    server.append(structured_answer(None, "Too many requests. (HTTP 429, rate_limited)", is_error=True))
+    server.append(structured_answer(TOO_MANY, "x", is_error=True))
 
     assert await workspace.run_call("folder-rename", CALL_INPUT) == workspace.RATE_LIMITED
     assert registry.snapshot() == []
@@ -174,6 +182,14 @@ async def test_a_read_returns_the_servers_text_unchanged(server, registry) -> No
     assert text.split("\n\nFull result (", 1)[0] == '{"projects": []}'
 
 
+async def test_a_text_that_names_the_proposal_is_not_told_twice(server, registry) -> None:
+    said = f"Waits for the person: Rename (folder-rename) (proposal {PROPOSAL_ID}). Nothing has changed yet."
+    server.append(structured_answer(proposed(), said))
+
+    assert await workspace.run_call("folder-rename", CALL_INPUT) == said
+    assert len(registry.snapshot()) == 1
+
+
 async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is_told(server) -> None:
     server.append(structured_answer(proposed()))
 
@@ -185,12 +201,15 @@ async def test_without_a_card_channel_the_proposal_still_stands_and_the_model_is
 
 
 def test_proposal_from_reads_only_the_documented_shape() -> None:
-    assert cards.proposal_from(proposed()) == cards.OperationProposal(
+    stated = {"id": PROPOSAL_ID, "operation": "folder-rename", "summary": "Rename (folder-rename)"}
+    shown = cards.OperationProposal(
         proposal_id=PROPOSAL_ID, operation="folder-rename", summary="Rename (folder-rename)"
     )
-    assert cards.proposal_from(None) is None
-    assert cards.proposal_from("propose") is None
-    assert cards.proposal_from({**proposed(), "summary": "  "}) is None
+    assert cards.proposal_from({"proposal": stated}, None) == shown
+    assert cards.proposal_from({}, proposed()) == shown
+    assert cards.proposal_from({}, None) is None
+    assert cards.proposal_from({"proposal": "propose"}, None) is None
+    assert cards.proposal_from({"proposal": {**stated, "summary": "  "}}, None) is None
 
 
 async def test_a_read_lands_in_the_retrieval_ledger_and_a_proposal_or_refusal_does_not(server, registry) -> None:
@@ -214,7 +233,7 @@ async def test_a_read_lands_in_the_retrieval_ledger_and_a_proposal_or_refusal_do
     finally:
         end_lane_capture(token)
 
-    assert [(hit["name"], hit.get("shelf")) for hit in hits] == [("project-list", workspace.WORKSPACE_SHELF)]
+    assert [(hit["name"], hit.get("shelf")) for hit in hits] == [("project-list", presenters.WORKSPACE_SHELF)]
 
 
 NEWER_ID = str(uuid.uuid4())
@@ -384,7 +403,7 @@ async def test_a_refused_call_is_an_error_row(server, registry, emitted) -> None
 
 
 async def test_a_rate_limited_call_is_an_error_row(server, registry, emitted) -> None:
-    server.append(structured_answer(None, "Too many requests. (HTTP 429, rate_limited)", is_error=True))
+    server.append(structured_answer(TOO_MANY, "x", is_error=True))
 
     await workspace.run_call("folder-rename", CALL_INPUT)
 

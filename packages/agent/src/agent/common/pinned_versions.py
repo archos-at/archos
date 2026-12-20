@@ -5,14 +5,18 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import parse_selector
+
 if TYPE_CHECKING:
     from agent.common.plan_documents import PlanDocuments
 
 _PINNED: ContextVar[dict[str, str]] = ContextVar("pinned_versions", default={})
 
 
-def pinned_version(document_id: str | None) -> str | None:
-    return _PINNED.get().get(document_id) if document_id else None
+def pinned_version(document_id: str | None) -> VersionSelector | None:
+    version_id = _PINNED.get().get(document_id) if document_id else None
+    return parse_selector(version_id) if version_id else None
 
 
 @contextmanager

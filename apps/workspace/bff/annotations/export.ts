@@ -192,7 +192,7 @@ function threadBlocks(annotation: AnnotationView, t: Translator, f: Formatters):
 }
 
 export function entryBlocks(annotation: AnnotationView, t: Translator, f: Formatters): DocBlock[] {
-  const entry = t('review.export.document.entry', {
+  const entry = t(annotation.passage ? 'review.export.document.entryOnPassage' : 'review.export.document.entry', {
     number: annotation.number,
     page: annotation.page,
     kind: t(`annotations.kinds.${annotation.kind}`),
@@ -203,6 +203,7 @@ export function entryBlocks(annotation: AnnotationView, t: Translator, f: Format
     : entry
   return [
     { kind: 'heading', level: 3, text: heading },
+    ...(annotation.passage ? [paragraph(t('review.export.document.passage', { text: annotation.passage.exact }), 'meta')] : []),
     ...attributionLines(annotation, t, f).map((line) => paragraph(line, 'meta')),
     paragraph(annotation.body),
     ...factLines(annotation, t, f),

@@ -93,7 +93,7 @@ class TestReadButUncited:
             url="https://example.gv.at/hinweis",
             title="Hinweis",
             source_type="generic",
-            tool_name="web_search_tool",
+            tool_name="web_search",
         )
         wire = read_but_uncited([web], [])
         assert wire is not None
@@ -135,7 +135,7 @@ class TestAClaimWithoutRecordsCapsLikeUnsettledLaw:
         url="https://www.jusline.at/gesetz/wgarg_2008/paragraf/50a",
         title="§ 50a WGarG 2008 (Wiener Garagengesetz 2008) - JUSLINE Österreich",
         source_type="generic",
-        tool_name="web_search_tool",
+        tool_name="web_search",
     )
 
     def _state(self, content: str, **fields):

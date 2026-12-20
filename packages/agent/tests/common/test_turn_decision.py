@@ -31,12 +31,60 @@ FIXTURE = (
 def test_the_python_reader_takes_every_field_the_bff_contract_requires():
     schema = json.loads(FIXTURE.read_text(encoding="utf-8"))["$defs"]["conversationDecision"]
     payload = decision_payload()
-    assert set(schema["required"]) == set(payload)
+    assert set(schema["required"]) - turn_decision._OPTIONAL_DECISION_KEYS == set(payload)
+    assert set(schema["properties"]) <= set(payload) | turn_decision._OPTIONAL_DECISION_KEYS
     assert set(schema["properties"]["may"]["required"]) == set(payload["may"])
-    for field in schema["required"]:
+    for field in set(schema["required"]) - turn_decision._OPTIONAL_DECISION_KEYS:
         broken = dict(payload)
         del broken[field]
         assert verify_decision(*sign_payload(broken), SECRET) is None, field
+
+
+FOCUS = {
+    "documentId": "doc_1",
+    "versionId": "ver_1",
+    "region": {"page": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4},
+}
+
+
+def test_a_decision_without_a_focus_still_reads_as_before():
+    assert signed_decision().focus is None
+    assert signed_decision(focus=None).focus is None
+
+
+def test_it_reads_the_focus_the_bff_signed():
+    focus = signed_decision(focus=FOCUS).focus
+
+    assert focus == turn_decision.TurnFocus(
+        document_id="doc_1", version_id="ver_1", region=turn_decision.FocusBox(page=2, x=0.1, y=0.2, w=0.3, h=0.4)
+    )
+    assert focus.wire() == FOCUS
+    assert signed_decision(focus={"documentId": "doc_1"}).focus == turn_decision.TurnFocus("doc_1")
+
+
+@pytest.mark.parametrize(
+    "focus",
+    [
+        {"versionId": "ver_1"},
+        {"documentId": ""},
+        {"documentId": "doc_1", "extra": True},
+        {"documentId": "doc_1", "region": {"page": 0, "x": 0, "y": 0, "w": 1, "h": 1}},
+        {"documentId": "doc_1", "region": {"page": 1, "x": 0, "y": 0, "w": 1.5, "h": 1}},
+        {"documentId": "doc_1", "region": {"page": 1, "x": 0, "y": 0, "w": 1}},
+        "doc_1",
+    ],
+)
+def test_it_refuses_a_malformed_focus(focus):
+    assert verify_decision(*sign_payload(decision_payload(focus=focus)), SECRET) is None
+
+
+def test_the_focus_reader_takes_the_fixture_s_focus():
+    properties = json.loads(FIXTURE.read_text(encoding="utf-8"))["$defs"]["conversationDecision"]["properties"]
+    (focus,) = [shape for shape in properties["focus"]["anyOf"] if shape.get("type") == "object"]
+    (region,) = [shape for shape in focus["properties"]["region"]["anyOf"] if shape.get("type") == "object"]
+    assert set(focus["properties"]) == turn_decision._FOCUS_KEYS
+    assert set(region["properties"]) == turn_decision._REGION_KEYS
+    assert signed_decision(focus={**FOCUS, "versionId": None, "region": None}).focus == turn_decision.TurnFocus("doc_1")
 
 
 def test_it_reads_what_the_bff_signed():
@@ -140,6 +188,25 @@ def test_fetch_refuses_a_decision_for_another_conversation_answer_asker_organiza
         )
     assert sent.call_args.kwargs["body"] == {"answerMessageId": answer}
     assert (fetched is not None) is accepted
+
+
+def test_fetch_asks_about_the_focus_only_when_the_turn_has_one(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+    header, signature = sign_payload(decision_payload(answerMessageId=ANSWER, focus=FOCUS))
+    response = bff_http.BffResponse(
+        status=200,
+        content_type="application/json",
+        body=json.dumps({"decision": header, "signature": signature}).encode(),
+        server_timing="",
+    )
+    focus = turn_decision.TurnFocus("doc_1", "ver_1", turn_decision.FocusBox(2, 0.1, 0.2, 0.3, 0.4))
+    with patch.object(bff_http, "send", return_value=response) as sent:
+        fetched = turn_decision.fetch_turn_decision(
+            bff_http.SignedEnvelope("h", "s"), conversation_id="s_conv_1", answer_message_id=ANSWER, focus=focus
+        )
+
+    assert sent.call_args.kwargs["body"] == {"answerMessageId": ANSWER, "focus": FOCUS}
+    assert fetched is not None and fetched.focus == focus
 
 
 def test_the_python_enums_are_the_fixture_s():

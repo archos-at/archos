@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.version_ref import VersionSelector
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_kinds
 from agent.drawings import sheet_reading
@@ -38,6 +40,8 @@ FIGURE_WEIGHT = 8
 BYTES_FILES = 2
 READ_TIMEOUT_S = 90
 MAX_RENDERED_PDF_BYTES = 40 * 1024 * 1024
+PICTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+PICTURE_TYPES = frozenset({"image/png", "image/jpeg", "image/jpg", "image/webp"})
 
 _SheetKey = tuple[str, str, int]
 _SHEETS: OrderedDict[_SheetKey, Sheet] = OrderedDict()
@@ -79,11 +83,6 @@ async def load_sheet(document: str, page: int) -> LoadedSheet | str:
 async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | str:
     if not resolved.collection:
         return f"'{resolved.file_name}' is a base-corpus document, not a drawing of this project."
-    if not resolved.file_name.lower().endswith(".pdf"):
-        return (
-            f"'{resolved.file_name}' is no PDF. {TOOL} reads the pages of a PDF drawing; for a DXF use dxf_measure, "
-            "for an IFC model ifc_measure, for an image look."
-        )
     licence = await licence_of(resolved)
     if licence is not None and licence.licensed:
         return f"'{resolved.file_name}' is a licensed copy: {TOOL} does not read it. Look at the page instead."
@@ -93,7 +92,9 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
     headers = bff_http.SignedEnvelope(header=header, signature=signature).headers()
     try:
         located, sheet = await asyncio.wait_for(
-            asyncio.to_thread(_sheet, resolved.collection, resolved.file_name, page, headers, resolved.document_id),
+            asyncio.to_thread(
+                _sheet, resolved.collection, resolved.file_name, page, headers, resolved.document_id, resolved.version
+            ),
             READ_TIMEOUT_S,
         )
     except SheetUnavailableError as exc:
@@ -117,9 +118,14 @@ async def load_resolved_sheet(resolved: Resolved, page: int) -> LoadedSheet | st
 
 
 def _sheet(
-    collection: str, file_name: str, page: int, headers: dict[str, str], document_id: str | None = None
+    collection: str,
+    file_name: str,
+    page: int,
+    headers: dict[str, str],
+    document_id: str | None = None,
+    version: VersionSelector | None = None,
 ) -> tuple[StoredFile, Sheet]:
-    located = _locate(collection, file_name, headers, page, document_id)
+    located = _locate(collection, file_name, headers, page, document_id, version)
     key = (located.organization_id, located.file_id, page)
     with _LOCK:
         reading = _READING.setdefault(key, threading.Lock())
@@ -135,7 +141,7 @@ def _read_once(reading: threading.Lock, key: _SheetKey, located: StoredFile, fil
     with reading:
         sheet = _cached(key)
         if sheet is None:
-            data = _bytes(located)
+            data = _bytes(located, file_name)
             sheet = _read_sheet(data, key[2], file_name)
             _keep_page_render(sheet, data, key[2])
             _remember(key, sheet)
@@ -195,13 +201,13 @@ def _held() -> int:
     return sum(len(kept.segments) + FIGURE_WEIGHT * len(kept.figures) for kept in _SHEETS.values())
 
 
-def _bytes(located: StoredFile) -> bytes:
+def _bytes(located: StoredFile, file_name: str) -> bytes:
     key = (located.organization_id, located.file_id)
     with _LOCK:
         if key in _BYTES:
             _BYTES.move_to_end(key)
             return _BYTES[key]
-    data = _read(located)
+    data = _read(located, file_name)
     with _LOCK:
         _BYTES[key] = data
         while len(_BYTES) > BYTES_FILES:
@@ -218,23 +224,61 @@ _REASONS = {
     "too_large": "The PDF is larger than 150 MB; ask for the sheet in question as its own file.",
     "read_failed": "The stored PDF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
+    "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
+    "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
+    "no_pdf_form": (
+        f"'{{name}}' has no pages to read: {TOOL} reads a PDF, a picture, an Office file or a DXF drawing as the "
+        "pages it shows, and this file is none of them or could not be drawn as pages. For an IFC model use "
+        "ifc_measure."
+    ),
 }
 
 
 def _locate(
-    collection: str, file_name: str, headers: dict[str, str], page: int, document_id: str | None = None
+    collection: str,
+    file_name: str,
+    headers: dict[str, str],
+    page: int,
+    document_id: str | None = None,
+    version: VersionSelector | None = None,
 ) -> StoredFile:
     try:
-        return locate_stored_file(collection, file_name, headers, document_id=document_id, calibrations_page=page)
+        return locate_stored_file(
+            collection, file_name, headers, document_id=document_id, calibrations_page=page, version=version
+        )
     except StoredFileUnavailable as exc:
         raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 
 
-def _read(located: StoredFile) -> bytes:
+def _is_picture(located: StoredFile, file_name: str) -> bool:
+    media = (located.content_type or "").split(";", 1)[0].strip().lower()
+    if media and media != "application/octet-stream":
+        return media in PICTURE_TYPES
+    return file_name.lower().endswith(PICTURE_SUFFIXES)
+
+
+def _read(located: StoredFile, file_name: str) -> bytes:
+    form = "original" if _is_picture(located, file_name) else "pdf"
     try:
-        return read_stored_file(located, MAX_PDF_BYTES)
+        return as_page(read_stored_file(located, MAX_PDF_BYTES, form=form, timeout=READ_TIMEOUT_S))
     except StoredFileUnavailable as exc:
-        raise SheetUnavailableError(_REASONS[exc.reason]) from exc
+        raise SheetUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
+
+
+def as_page(data: bytes) -> bytes:
+    if b"%PDF" in data[:1024]:
+        return data
+    from PIL import Image
+    from PIL import ImageOps
+
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            upright = ImageOps.exif_transpose(opened).convert("RGB")
+    except (OSError, ValueError) as exc:
+        raise SheetUnavailableError("The stored file is neither a PDF nor a picture.") from exc
+    page = io.BytesIO()
+    upright.save(page, format="PDF", resolution=72.0)
+    return page.getvalue()
 
 
 def clear_cache() -> None:

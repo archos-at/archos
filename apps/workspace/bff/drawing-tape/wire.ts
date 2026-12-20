@@ -133,22 +133,6 @@ export type TapeSnap = z.infer<typeof tapeSnapSchema>
 const shareBox = z.tuple([z.number(), z.number(), z.number(), z.number()])
 type ShareBox = z.infer<typeof shareBox>
 
-const SAME_PLACE = 0.5
-
-function sharedArea(first: ShareBox, second: ShareBox): number {
-  const width = Math.min(first[0] + first[2], second[0] + second[2]) - Math.max(first[0], second[0])
-  const height = Math.min(first[1] + first[3], second[1] + second[3]) - Math.max(first[1], second[1])
-  if (width <= 0 || height <= 0) return 0
-  return (width * height) / Math.max(Math.min(first[2] * first[3], second[2] * second[3]), 1e-12)
-}
-
-function setApartFromTheExample({ total, example, boxes }: { total: number; example: ShareBox; boxes: ShareBox[] }) {
-  const shares = boxes.map((box) => sharedArea(box, example))
-  const own = shares.indexOf(Math.max(-1, ...shares))
-  if (own < 0 || shares[own] < SAME_PLACE) return { total, withExample: total + 1, example, boxes }
-  return { total: total - 1, withExample: total, example, boxes: boxes.filter((_, index) => index !== own) }
-}
-
 const KIND_WORDS = z.string().trim().min(1).max(60)
 
 const symbolSchema = z
@@ -168,7 +152,6 @@ export const tapeCountSchema = z
       .number()
       .int()
       .min(0)
-      .optional()
       .describe('`total` and the example: the count when the example itself sits on the drawing, not in a legend.'),
     example: shareBox.nullable().describe('The symbol pointed at; null when the kind was named in words or nothing was.'),
     boxes: z.array(shareBox).max(200).describe('Each sure place besides the example, in reading order.'),
@@ -193,12 +176,9 @@ export const tapeCountSchema = z
     exampleInLegend: z.boolean().optional().describe('The symbol pointed at is a legend’s sample, so it is not counted.'),
     notLookedAt: z.number().int().min(0).optional().describe('Places the model could not look at in time; they are among those to check.'),
     leftOut: z.number().int().min(0).optional().describe('Symbols in the area past what one count looks at; a smaller frame counts them.'),
+    unread: z.array(shareBox).max(64).optional().describe('Parts of the area whose linework was not read in time; nothing there is counted, and that is not zero.'),
   })
-  .transform(({ withExample, example, ...count }) => {
-    const shown = example ?? count.within ?? ([0, 0, 1, 1] as ShareBox)
-    if (withExample !== undefined) return { ...count, example: shown, pointed: example !== null, withExample }
-    return { ...count, ...setApartFromTheExample({ ...count, example: shown }), pointed: example !== null } // drop after release 2026-W51
-  })
+  .transform(({ example, ...count }) => ({ ...count, example: example ?? count.within ?? ([0, 0, 1, 1] as ShareBox), pointed: example !== null }))
 export type TapeCount = z.infer<typeof tapeCountSchema>
 
 export const ROOM_USES = ['living', 'bedroom', 'kitchen', 'dining', 'bathroom', 'wc', 'hall', 'corridor', 'stair', 'lift', 'storage', 'wardrobe', 'utility', 'technical', 'shaft', 'office', 'meeting', 'classroom', 'shop', 'garage', 'balcony', 'terrace', 'outside', 'other'] as const
@@ -255,8 +235,6 @@ export const measureResponseSchema = z.union([
 export type MeasureResponse = z.infer<typeof measureResponseSchema>
 
 export const measurePath = (documentId: string) => `/api/documents/${encodeURIComponent(documentId)}/measure`
-
-export const isTapeDocument = (document: { filename: string }) => document.filename.toLowerCase().endsWith('.pdf')
 
 export const MAX_KEPT_ROOMS = MAX_DETECTED_ROOMS
 export const KEEP_SKIP_REASONS = ['not-found', 'changed', 'no-number'] as const
