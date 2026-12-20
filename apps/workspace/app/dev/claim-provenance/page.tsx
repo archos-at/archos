@@ -229,6 +229,18 @@ function Preview() {
         />
       </Block>
       <Block
+        title="Aus der Dateiliste beantwortet"
+        note="Die Antwort steht auf der Dateiliste des Projekts: weder der Hinweis „keine Quellen“ noch „Ohne Quellenbeleg“."
+      >
+        <AgentResponse
+          content="Das Projekt enthält 7 Dateien, alle auf der obersten Ebene."
+          messageId="check-from-listing"
+          timestamp={at}
+          routingDecision="shallow"
+          restsOnRecords
+        />
+      </Block>
+      <Block
         title="Gespeicherte Antwort von vorher"
         note="Ohne Prüfung: die Stufe und die Texte der Regel, unter der sie gespeichert wurde."
       >
