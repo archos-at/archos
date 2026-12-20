@@ -1886,8 +1886,9 @@ base knowledge's binding data (`knowledge/law_lookup/edition_in_force.py`, no se
 `view: edition-as-of` reads the same bindings before a work's own edition dates (`time/bound-edition.ts`, with the
 law and provision in `boundBy`), and `project-get` `view: base` reads the project's site: one source
 (`makes_binding` relations), three doors, one answer.
-`law-lookup` and `knowledge-search` take an optional `jurisdiction`, a Land's canonical name, alias or territory id
-resolved against the source record's `territory` names and aliases (`context/jurisdiction.ts`, `address.resolve_territory`).
+`law-lookup` and `knowledge-search` take an optional `jurisdiction`, a country's or Land's name, alias or territory id
+resolved at the door against the released territory records the office reads (`context/released-jurisdictions.ts`,
+`context/jurisdiction.ts`); a released source's `lookup.territory` aliases add spellings, never a territory of their own.
 Omitted, it is the project's site or the office's default place from the signed turn context; an unknown or ambiguous
 value is refused with every accepted name. No question or query text is read for a Land, date, section or intent; normal retrieval over the raw query (embeddings, lexical or hybrid search, reranking, requery, HyDE, query expansion) is allowed and returns no structured field.
 With no jurisdiction on `view: "editions"` every Land is listed, one line each with its edition, the law, the day
