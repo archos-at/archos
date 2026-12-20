@@ -2708,6 +2708,10 @@
     "de": "Antworten beginnen jetzt mit einer klaren Überschrift, egal worum es geht: Übersichten erhalten einen Titel und eine Zeile zum Umfang, Gerichtsentscheidungen behalten ihren Kopf mit dem Urteil, und Antworten zu einer einzelnen Vorschrift zitieren darunter direkt die entscheidende Textstelle."
   },
   {
+    "en": "Answers now point out when a cited rule leaves out a condition, exception, footnote or limit, and project classification shows contested profile and document values with both outcomes.",
+    "de": "Antworten weisen jetzt darauf hin, wenn eine zitierte Regelung eine Bedingung, Ausnahme, Fußnote oder Einschränkung auslässt, und die Projektklassifizierung zeigt strittige Profil- und Dokumentwerte mit beiden Ergebnissen."
+  },
+  {
     "en": "Answers now say how far the base knowledge goes where a project stands: not set up for that country, read from the official source without review, or overdue for a check. Your documents and your office's own copies still answer, and the HOAI is shown as depending on the office's seat.",
     "de": "Antworten zeigen jetzt den Stand des Basiswissens für das jeweilige Projekt: für das betreffende Land nicht eingerichtet, aus der offiziellen Quelle übernommen, aber nicht geprüft, oder eine Prüfung ist überfällig. Ihre Dokumente und die eigenen Kopien Ihres Büros liefern weiterhin Antworten; die HOAI wird abhängig vom Sitz Ihres Büros angezeigt."
   },
@@ -6106,6 +6110,10 @@
   {
     "en": "Search finds anything the office holds, from anywhere with Ctrl+K: documents by their name, by what they are and by what they say, with the matching passage and page, plus annotations, folders, projects and conversations. It searches every project and the office shelf at once, or inside one project or folder.",
     "de": "Die Suche findet alles, was das Büro hat, von überall mit Strg+K: Dokumente nach ihrem Namen, nach ihrer Art und nach ihrem Inhalt, mit der passenden Fundstelle und Seite, dazu Anmerkungen, Ordner, Projekte und Unterhaltungen. Sie durchsucht alle Projekte und die Büroablage auf einmal oder nur ein Projekt oder einen Ordner."
+  },
+  {
+    "en": "Searches and passage reads take explicit state, edition, document and place arguments, return only publisher-marked changes, and compare two documents verbatim.",
+    "de": "Suchanfragen und Passagenabrufe benötigen explizite Angaben zu Status, Ausgabe, Dokument und Fundstelle, geben nur vom Herausgeber gekennzeichnete Änderungen zurück und vergleichen zwei Dokumente wortgetreu."
   },
   {
     "en": "Searching a project's documents or the Archiv now also finds a document by its name and by what it is, not only by what it says. Each result shows the matching passage and its page in ranked order, without a relevance percentage.",
