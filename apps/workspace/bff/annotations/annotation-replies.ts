@@ -87,15 +87,15 @@ export async function postReply(
   wake: WakeOutcome
   mentioned: string[]
 }> {
-  const { body, addressesPiloti, mentions: picked, photoIds: picturing } = createReplyRequestSchema.parse(input)
+  const { body, addressesAgent, mentions: picked, photoIds: picturing } = createReplyRequestSchema.parse(input)
   const doc = await requireWritableDocument(session, documentId)
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()
   const photoIds = await requireOwnDraftPhotos({ organizationId: session.organizationId, documentId: doc.id, addedBy: session.userId }, picturing)
   const mentions = actor.kind === 'person' ? await keepMentions(session, doc, body, picked ?? [], { agent: true, sharedWith: existing.sharedWith }) : []
   const mentioned = await spendMentions(session, newlyMentioned(mentions, [], session.userId), mentionsAgent(mentions))
-  const addresses = actor.kind === 'person' && (Boolean(addressesPiloti) || mentionsAgent(mentions))
-  const trigger = replyTrigger(existing, { authorKind: actor.kind, addressesPiloti: addresses })
+  const addresses = actor.kind === 'person' && (Boolean(addressesAgent) || mentionsAgent(mentions))
+  const trigger = replyTrigger(existing, { authorKind: actor.kind, addressesAgent: addresses })
   const enabled = trigger !== null && wakesEnabled(session)
   const enqueued: { wake: EnqueuedWake | null } = { wake: null }
   const reply = await insertAnnotationReply(
@@ -189,7 +189,7 @@ async function agentTookUp(
   mark: AnnotationRecord,
   reply: DocumentAnnotationReplyRow
 ): Promise<boolean> {
-  if (!replyIsForAgent(mark, { authorKind: reply.authorKind, addressesPiloti: reply.addressesAgent })) return false
+  if (!replyIsForAgent(mark, { authorKind: reply.authorKind, addressesAgent: reply.addressesAgent })) return false
   if (agentRepliedSince(mark.replies, reply)) return true
   const wake = await findWake(session.organizationId, wakeTurnId(reply.id))
   return wake !== null && TAKEN_UP_WAKES.has(wake.status)

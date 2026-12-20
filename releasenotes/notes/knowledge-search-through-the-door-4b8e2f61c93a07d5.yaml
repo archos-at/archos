@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    When an AI client you connected, such as Claude or Cursor, searches your
+    documents, each hit now also comes as a record with its folder, page,
+    version and edition, so it can cite the passage exactly.
+operators:
+  - >
+    ARCHOS's own document search now runs through the same MCP operation as
+    every connected client (knowledge-search). Its name, its step in the chat,
+    its citations and the passages it reads are unchanged. The licensed text of
+    a standard reaches it only when the turn's signed decision allows it, as
+    before; a connected client still gets the withheld note.

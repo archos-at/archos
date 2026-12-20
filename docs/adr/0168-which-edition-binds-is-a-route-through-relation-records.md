@@ -66,8 +66,8 @@ territory gets dated parents: `AT` lies in `EU` from 1995-01-01.
 **One pure resolver** (`apps/workspace/bff/base-knowledge/chain/resolve.ts`):
 law binds in its territory while in force; everything else binds only through
 a `makes_binding` route from something binding, followed to depth eight, each
-instrument once, into any pack; a directive, a commentary and an authority
-directive never bind; `deviates_from` displaces clauses; without a route a
+instrument once, into any pack; a directive and an authority directive never
+bind (a commentary: the amendment of 2026-12-17 below); `deviates_from` displaces clauses; without a route a
 norm's newest edition guides and its older ones are information. One graph for
 both owners: a route through an office relation is `office_maintained`, and a
 platform relation on the same target and anchors displaces it.
@@ -111,6 +111,25 @@ does not name it (`routeAddressOf`); `law_lookup` reads it as its `instrument`
 in one call (`test_route_address.py` parses every Austrian route). The line
 stays a record, not a source: it is never registered for citation, so an answer
 cites the ordinance's passage and names the record in its prose.
+
+Amended 2026-12-17: a commentary binds where a law's route names its edition,
+and interprets everywhere else. The Steiermark's StBTV 2020 § 1 Abs. 1 Z 1 lets
+a building meet its requirements by keeping the OIB-Richtlinien „unter
+Berücksichtigung“ of five more documents it annexes, three of them Leitfäden;
+five other Länder declare one or more of them beside the Richtlinien and
+Vorarlberg orders two to be applied. The resolver skipped such a relation, so a
+Leitfaden a regulation annexes read "never the source of a requirement". Its
+other editions then read as a standard's do: a newer one guides, an older one is
+information. A Leitfaden no ordinance of the Land names stays an interpretation
+of the edition that binds there.
+
+„Unter Berücksichtigung“ gets no word of its own: it is `static_reference`, a
+binding instrument pointing at one dated edition as part of what it requires,
+and the line gives the provision to read. Rejected: a fourth mode, which no
+reader would treat differently; and the kind `guideline` for the Leitfäden,
+which would lose that one interprets the edition that binds in a Land whose
+ordinance does not name it. `configs/knowledge-packs/at-companion-documents.json`
+holds the relations, Land by Land from RIS, as a change request of its own.
 
 **Austria is pack 1, the EU pack 0.** `configs/knowledge-packs/{eu,at}.json`
 are proposals in the records format, generated once from the OIB's own table

@@ -14,7 +14,11 @@ function reportOutsideSlot(what: string, error: MissingTenantContextError): void
   const posthog = getPosthogServer()
   if (!posthog) return
   const identity = serverEventIdentity(undefined, undefined)
-  posthog.captureException(error, identity.distinctId, { ...identity.properties, source: 'bff-best-effort', what })
+  posthog.captureException(error, {
+    distinctId: identity.distinctId,
+    properties: { ...identity.properties, source: 'bff-best-effort', what },
+    options: identity.options,
+  })
 }
 
 export async function bestEffort<T>(what: string, work: () => Promise<T>): Promise<T | null> {

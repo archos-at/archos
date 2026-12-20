@@ -200,28 +200,28 @@ const SOURCES: CitationSource[] = [
   },
 ]
 
-const ClickOnLoad: FC<{ selector: string; then?: string }> = ({ selector, then }) => {
+/** Presses each control in turn as it appears; a menu trigger takes the pointer-down Radix opens on. */
+const PressOnLoad: FC<{ steps: readonly string[] }> = ({ steps }) => {
+  const chain = steps.join('\n')
   useEffect(() => {
     let attempts = 0
     let timer = 0
-    let step = selector
+    let index = 0
+    const selectors = chain.split('\n')
     const tick = (): void => {
-      const target = document.querySelector<HTMLElement>(step)
+      const target = document.querySelector<HTMLElement>(selectors[index]!)
       if (target) {
+        target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
         target.click()
-        if (then && step !== then) {
-          step = then
-          attempts = 0
-          timer = window.setTimeout(tick, 50)
-        }
-        return
-      }
-      if (attempts++ > 120) return
+        index += 1
+        if (index === selectors.length) return
+        attempts = 0
+      } else if (attempts++ > 120) return
       timer = window.setTimeout(tick, 50)
     }
     tick()
     return () => window.clearTimeout(timer)
-  }, [selector, then])
+  }, [chain])
   return null
 }
 
@@ -349,7 +349,13 @@ function Preview() {
       )}
       {variant === 'select' && <SelectOnLoad contains="Laufbreite" />}
       {(variant === null || variant === undefined || variant === 'opened') && (
-        <ClickOnLoad selector="[data-find-similar]" then={variant === 'opened' ? '[data-similar-passage]' : undefined} />
+        <PressOnLoad
+          steps={[
+            '[data-testid="pdf-viewer-actions"]',
+            '[data-testid="citation-find-similar"]',
+            ...(variant === 'opened' ? ['[data-similar-passage]'] : []),
+          ]}
+        />
       )}
     </div>
   )

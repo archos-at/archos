@@ -294,7 +294,7 @@ async def record_values(session: IntakeSession, values: list[RecordedValue]) -> 
     to_send = await screened_values(session, batch, lambda key: session.needs.get(key), lines)
     opened = ""
     if to_send:
-        reply = await client.call_intake("record", client.record_request(session.job_id, [c.wire() for c in to_send]))
+        reply = await client.call_record(session.job_id, [c.wire() for c in to_send])
         session.stale = session.stale or reply.stale
         _record_results(session, to_send, reply, lines)
         opened = render_opened(reply.body.get("opened")) if reply.ok else ""

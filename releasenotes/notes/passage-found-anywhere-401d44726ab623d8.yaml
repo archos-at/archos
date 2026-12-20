@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-15
+fixes:
+  - >
+    A citation now marks the quoted passage even when it sits far from the
+    cited page, and „Ansehen“ on a regulation opens at the quoted sentence
+    instead of on page 1.

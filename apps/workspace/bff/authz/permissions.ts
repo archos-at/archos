@@ -15,6 +15,7 @@ export const ORG_PERMISSIONS = {
   downloadLogView: 'org:downloads:view',
   officeShelfManage: 'org:office_shelf:manage',
   skillsManage: 'org:skills:manage',
+  designSystemsManage: 'org:design-systems:manage',
   projectsCreate: 'org:projects:create',
   membersManage: 'org:members:manage',
   projectsAdminister: 'org:projects:administer',

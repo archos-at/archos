@@ -22,6 +22,7 @@ export function contextUse(designation: string, editionLabel: string, overrides:
     connectsBy: ['site'],
     labels: [],
     corpusFiles: [],
+    title: designation,
     designation,
     editionLabel,
     sourceRefs: [],
@@ -30,6 +31,7 @@ export function contextUse(designation: string, editionLabel: string, overrides:
     textStatus: null,
     applicability: null,
     issuer: null,
+    relatedEditionId: null, scopeTerms: [],
     ...overrides,
   }
 }
@@ -39,7 +41,7 @@ export function contextAt(territoryId: string, gate: GateState, uses: ContextUse
     gate: {
       state: gate,
       reason: null,
-      leaves: [{ territoryId, country: territoryId.slice(0, 2), certainty: 'verified', entitled: true, coverage: null, municipalLaw: null }],
+      leaves: [{ territoryId, country: territoryId.slice(0, 2), certainty: 'verified', basis: 'project', places: [], entitled: true, coverage: null, municipalLaw: null }],
     },
     packs: [],
     chains: { [territoryId]: [territoryId] },

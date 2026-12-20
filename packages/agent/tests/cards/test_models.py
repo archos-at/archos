@@ -68,7 +68,7 @@ class TestIfcViewerHighlightSelectors:
             == []
         )
 
-    def test_a_filter_copied_from_ifc_query_is_not_silently_emptied(self):
+    def test_a_filter_copied_from_bim_model_query_is_not_silently_emptied(self):
         [card] = self._card(
             {
                 "match": {"ifcTypes": ["IfcWall"], "nameContains": "AW", "classification": "B.1.2"},

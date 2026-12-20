@@ -31,7 +31,7 @@ async def test_a_legacy_conversation_continues_on_deep_with_its_prose_history():
         "conv-moved",
         [
             HumanMessage(content="Fluchtweg in GK 4?"),
-            AIMessage(content="", tool_calls=[{"name": "web_search_tool", "args": {"query": "GK 4"}, "id": "c1"}]),
+            AIMessage(content="", tool_calls=[{"name": "web_search", "args": {"query": "GK 4"}, "id": "c1"}]),
             ToolMessage(content="results", tool_call_id="c1"),
             AIMessage(content="In GK 4 höchstens 40 m."),
         ],

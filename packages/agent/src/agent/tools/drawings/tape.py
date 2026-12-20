@@ -137,6 +137,7 @@ def _count(found: Count) -> dict[str, Any]:
         "exampleInLegend": found.example_in_legend,
         "notLookedAt": found.not_looked_at,
         "leftOut": found.left_out,
+        "unread": [list(box) for box in found.unread],
     }
 
 

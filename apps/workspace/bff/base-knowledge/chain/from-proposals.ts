@@ -62,6 +62,7 @@ export function graphFromProposals(records: readonly ProposedRecord[], owner: Gr
           sourceUrl: sourceUrls.get(id) ?? null,
           text: texts.get(id) ?? null,
           appliesWhen: record.appliesWhen,
+          scopeTerms: record.scopeTerms,
         })
         break
       case 'relation':
@@ -76,8 +77,10 @@ export function graphFromProposals(records: readonly ProposedRecord[], owner: Gr
           toType: record.to.type,
           anchors: record.anchors,
           provision: record.provision,
+          sourceUrl: record.citations?.[0]?.url ?? null,
           validFrom: record.validFrom,
           validTo: record.validTo,
+          transition: record.transition,
         })
         break
       default:

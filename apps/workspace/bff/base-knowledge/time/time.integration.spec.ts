@@ -15,6 +15,7 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { publishedRequest } from '../platform/testing/lifecycle'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
@@ -280,6 +281,21 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
     expect(rows.map((row) => row.definition)).toEqual([
       'CHECK (((in_force_to IS NULL) OR (in_force_from IS NULL) OR (in_force_to > in_force_from)))',
     ])
+  })
+
+  it('lists the works an office reads by id, narrowed by territory and words, and no other office’s', async () => {
+    const works = await import('./works')
+    const as = (organizationId: string) => ({ organizationId }) as AuthorizedSession
+    const listed = await works.listWorks(as(ORG), { territoryId: NODE, q: key('noe-bo'), limit: 200 }, NOW)
+    expect(listed.nextCursor).toBeNull()
+    expect(listed.works).toEqual([
+      { id: workId(), designation: null, title: 'Bauordnung (fixture)', kind: 'statute', territoryIds: ['AT-3'] },
+    ])
+    expect((await works.listWorks(as(ORG), { territoryId: 'DE', q: key('noe-bo'), limit: 200 }, NOW)).works).toEqual([])
+    expect((await works.listWorks(as(ORG), { q: key('noe-bo'), limit: 200, cursor: workId() }, NOW)).works).toEqual([])
+    expect((await works.listWorks(as(OUTSIDER), { q: key('noe-bo'), limit: 200 }, NOW)).works).toEqual([])
+    expect(await works.readableWorkIds(ORG)).toContain(workId())
+    expect(await works.readableWorkIds(OUTSIDER)).not.toContain(workId())
   })
 
   it('an office not entitled to Austria reads no such work', async () => {

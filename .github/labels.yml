@@ -44,7 +44,7 @@
 
 - name: migration:contract
   color: "d93f0b"
-  description: "This PR's migration removes an old shape on purpose; production is past every build that reads it (ci/migration_contract.py)"
+  description: "Migration drops an old shape on purpose; prod is past every reader of it (ci/migration_contract.py)"
 
 - name: answer-suite
   color: "5319e7"

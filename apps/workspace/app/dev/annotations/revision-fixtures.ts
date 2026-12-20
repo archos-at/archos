@@ -94,6 +94,9 @@ const COMPARISON: ComparisonView = {
 }
 
 const CHANGES: RevisionChangesResponse = {
+  status: 'compared',
+  askAgainInSeconds: null,
+  unlisted: 0,
   comparisons: [COMPARISON],
   changes: [],
   answers: [

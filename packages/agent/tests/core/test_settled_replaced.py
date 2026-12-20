@@ -132,8 +132,8 @@ async def test_a_turn_binds_its_decision_before_any_scope_read_and_traces_it(wor
     decision = signed_decision(conversationId="c1", may={"restrictedCollections": ["proj_p_r0123456789ab"]})
     seen: dict = {}
 
-    async def decide(_request, conversation_id, answer_id):
-        seen["asked"] = (conversation_id, answer_id)
+    async def decide(_request, conversation_id, answer_id, focus=None):
+        seen["asked"] = (conversation_id, answer_id, focus)
         return decision
 
     def scope():
@@ -148,7 +148,7 @@ async def test_a_turn_binds_its_decision_before_any_scope_read_and_traces_it(wor
 
     [_ async for _ in workflow["run"]([], _terminal("A."))]
 
-    assert seen["asked"] == ("c1", "answer-1")
+    assert seen["asked"] == ("c1", "answer-1", None)
     assert seen["bound_at_scope"] is decision
     assert seen["use"].drawable == {"proj_p_r0123456789ab"}
     assert traced["context.kind"] == "chat"

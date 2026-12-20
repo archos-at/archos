@@ -175,7 +175,7 @@ _OPEN_A_LOOP_THEN_A_BUILDING = """
 import sys
 from agent.common.files_contract import File
 from agent.knowledge import ifc_spatial_client as engine
-from agent.knowledge.bim_query import BimQueryUnavailableError
+from agent.knowledge.ifc_spatial_client import ModelSourceUnavailableError
 
 def source(key):
     return {"resolved": True, "model": {"modelId": key}, "source": {"fileId": key}}
@@ -190,7 +190,7 @@ engine._engine()
 engine._PATH_BY_SOURCE.update({"sha256:looped": sys.argv[1], "sha256:building": sys.argv[2]})
 try:
     engine.open_model("org_stand_in", source("looped"))
-except BimQueryUnavailableError as refused:
+except ModelSourceUnavailableError as refused:
     print(refused)
 print(engine._OPEN_LOCK.locked())
 print(bool(engine.open_model("org_stand_in", source("building"))))

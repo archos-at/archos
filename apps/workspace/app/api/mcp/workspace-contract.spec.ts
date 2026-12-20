@@ -8,11 +8,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectGenerated } from '@/test-utils/generated-file'
 
 vi.mock('@/lib/agent-api/catalog', async () => {
-  const { FAKE_OPERATIONS } = await import('@/lib/agent-api/test-operations')
-  return {
-    AGENT_OPERATIONS: FAKE_OPERATIONS,
-    findOperation: (name: string) => FAKE_OPERATIONS.find((op) => op.name === name),
-  }
+  const { FAKE_OPERATIONS, fakeCatalog } = await import('@/lib/agent-api/test-operations')
+  return fakeCatalog(FAKE_OPERATIONS)
 })
 vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
   (await import('@/lib/agent-api/test-operations')).withFakeExposure(
@@ -269,7 +266,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.refused_shared_conversation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^This conversation is shared/)
+    expect(result.content[0].text).toMatch(/^Not allowed: This conversation is shared/)
     expect(vi.mocked(callOperation)).not.toHaveBeenCalled()
     expect(vi.mocked(recordWorkspaceHandOut)).not.toHaveBeenCalled()
   })
@@ -286,7 +283,7 @@ describe('what client.py sends, replayed against the real route', () => {
     answers.unknown_operation = answer
     const result = messageOf<ToolResult>(answer).result
     expect(result.isError).toBe(true)
-    expect(result.content[0].text).toMatch(/^Unknown operation "nope"/)
+    expect(result.content[0].text).toMatch(/^Not found: no operation is called "nope"/)
   })
 })
 

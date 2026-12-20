@@ -89,9 +89,7 @@ async def propose_building(session: IntakeSession, item: ProposeBuildingInput) -
     lines: dict[int, str] = {}
     to_send = await screened_values(session, list(batch), session.building_need, lines)
     evidence = {"fileName": place.file_name, "page": place.page, "quote": place.quote}
-    reply = await client.call_intake(
-        "propose", client.propose_request(session.job_id, name, evidence, [c.wire() for c in to_send])
-    )
+    reply = await client.call_propose(session.job_id, name, evidence, [c.wire() for c in to_send])
     session.stale = session.stale or reply.stale
     if not reply.ok:
         return reply.refusal

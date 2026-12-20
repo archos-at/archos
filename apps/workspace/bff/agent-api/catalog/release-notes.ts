@@ -28,7 +28,7 @@ export const releaseNotesOperations = [
     description:
       'The newest week’s release-notes summary, in English and German, when the person has not seen it yet; ' +
       '`{ summary: null }` once they have, or when the newest week has no summary. What the app’s notice shows. ' +
-      'To read the summaries themselves, use release-note-list.',
+      'To read the summaries themselves, use preference-get `view: release-notes`.',
     method: 'GET',
     path: '/api/release-notes/unseen-summary',
     load: () => import('@/app/api/release-notes/unseen-summary/route'),
@@ -38,8 +38,8 @@ export const releaseNotesOperations = [
     domain: 'organization',
     summary: 'Record that the person has seen a weekly summary',
     description:
-      'Records `week` (from release-summary-unseen-get) as seen, so the app’s notice does not show it again on any ' +
-      'device; `stop: true` also turns the notice off, as release-summary-notice-set does. Never moves back to an ' +
+      'Records `week` (from preference-get `view: release-unseen`) as seen, so the app’s notice does not show it again on any ' +
+      'device; `stop: true` also turns the notice off, as preference-change `act: release-notice` does. Never moves back to an ' +
       'older week; a week without a published summary is refused.',
     method: 'POST',
     path: '/api/release-notes/seen',

@@ -3,7 +3,6 @@ import {
   budgetDeleteSchema,
   budgetPutSchema,
   confidentialReleaseSchema,
-  createOrgMemorySchema,
   deletedFolderContentSchema,
   downloadLogQuerySchema,
   downloadLogRetentionSchema,
@@ -26,22 +25,22 @@ import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const memoryParams = z.object({
-  itemId: z.string().describe('The organization memory item id, from organization-memory-list.'),
+  itemId: z.string().describe('The organization memory item id, from memory-get `scope: organization`.'),
 })
 
 const roleParams = z.object({
-  slug: z.string().describe('The custom role’s slug, from organization-role-list.'),
+  slug: z.string().describe('The custom role’s slug, from people-list `of: roles`.'),
 })
 
 const credentialParams = z.object({
-  id: z.guid().describe('The credential id (a UUID), from organization-llm-credential-list.'),
+  id: z.guid().describe('The credential id (a UUID), from organization-secret-change `act: list`.'),
 })
 
 const versionParams = z.object({
   id: z
     .string()
     .describe(
-      'A model configuration version id (a UUID) from organization-model-config-version-list, or the word "none" to drop every override and return to the inherited defaults.',
+      'A model configuration version id (a UUID) from organization-settings-get `view: model-config-versions`, or the word "none" to drop every override and return to the inherited defaults.',
     ),
 })
 
@@ -53,7 +52,7 @@ export const organizationOperations = [
     summary: 'List the organization’s members',
     description:
       'Every active member of the organization with user id, email and display name, read from the identity provider. ' +
-      'Organization admins only. Use the user ids for the userId filter of organization-download-log-list.',
+      'Organization admins only. Use the user ids for the userId filter of organization-get `view: download-log`.',
     method: 'GET',
     path: '/api/organization/members',
     load: () => import('@/app/api/organization/members/route'),
@@ -76,7 +75,7 @@ export const organizationOperations = [
     summary: 'Define a custom role',
     description:
       'Creates a custom role from `name`, an optional `description` and `permissions`, at most 50, each one the editor holds; ' +
-      'the `assignable` list of organization-role-list names them. The slug is derived from the name, once. Needs ' +
+      'the `assignable` list of people-list `of: roles` names them. The slug is derived from the name, once. Needs ' +
       'org:members:manage. Returns `{ role }`. Sensitive: the organization switches it on for agents, and the person confirms every call.',
     method: 'POST',
     path: '/api/organization/roles',
@@ -121,7 +120,7 @@ export const organizationOperations = [
     summary: 'Read the organization’s settings',
     description:
       'Display name, default language and the settings bag of the caller’s organization. Any member may read. ' +
-      'Change them with organization-settings-update.',
+      'Change them with organization-change `act: settings`.',
     method: 'GET',
     path: '/api/organization/settings',
     load: () => import('@/app/api/organization/settings/route'),
@@ -132,10 +131,9 @@ export const organizationOperations = [
     summary: 'Update the organization’s settings',
     description:
       'Merges the provided fields into the organization’s settings: displayName, defaultLocale, and keys of the settings bag. ' +
-      'Needs org:settings:manage. Keys that own a dedicated operation are refused: switch zero data retention with ' +
-      'organization-zdr-set, the upload policy with organization-upload-screening-set, download log retention with ' +
-      'organization-download-log-retention-set, web search with organization-web-search-set. Read the current ' +
-      'values first with organization-settings-get.',
+      'Needs org:settings:manage. Keys that own a dedicated operation are refused: zero data retention, the upload ' +
+      'policy, download log retention and web search are each an `act` of control-change (`zdr`, `upload-screening`, ' +
+      '`download-log-retention`, `web-search`). Read the current values first with organization-settings-get.',
     method: 'PUT',
     path: '/api/organization/settings',
     body: orgSettingsPutSchema,
@@ -162,7 +160,7 @@ export const organizationOperations = [
     summary: 'Read the standing instructions',
     description:
       'The organization’s standing instruction block that shapes every answer its members get. Any member may read. ' +
-      'Change it with organization-instructions-set.',
+      'Change it with organization-change `act: instructions`.',
     method: 'GET',
     path: '/api/organization/instructions',
     load: () => import('@/app/api/organization/instructions/route'),
@@ -174,7 +172,7 @@ export const organizationOperations = [
     description:
       'Replaces the organization’s standing instruction block with the given text; an empty or blank text clears it. ' +
       'Needs org:settings:manage. The block applies to every member’s answers, so read the current text with ' +
-      'organization-instructions-get and edit it rather than overwriting it blindly.',
+      'organization-settings-get `view: instructions` and edit it rather than overwriting it blindly.',
     method: 'PUT',
     path: '/api/organization/instructions',
     body: orgInstructionsSchema,
@@ -190,7 +188,7 @@ export const organizationOperations = [
       'most projects keep, the shape of Plannummern, the Index style and how file names write a date. Each line has a `key`, ' +
       'the projects that show it (`projects` of `of`), whether the latest count still `counted` it, and the office’s ' +
       '`decision` (`confirmed`, `declined` or null). Declined lines never reach ' + PRODUCT_NAME + '’s answers; confirmed lines always do. ' +
-      'Any member may read. The keys feed office-conventions-decide.',
+      'Any member may read. The keys feed organization-change `act: conventions-decide`.',
     method: 'GET',
     path: '/api/organization/office-conventions',
     load: () => import('@/app/api/organization/office-conventions/route'),
@@ -200,7 +198,7 @@ export const organizationOperations = [
     domain: 'organization',
     summary: 'Confirm or decline a learned convention',
     description:
-      'Confirms or declines one line of office-conventions-list by its `lineKey`, or takes an earlier decision back with ' +
+      'Confirms or declines one line of organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with ' +
       '`undecided`. Confirmed lines stay in ' + PRODUCT_NAME + '’s answers even when later counts fall below the threshold; declined lines ' +
       'are never used. The decision holds for everyone in the organization. Needs org:settings:manage. Returns the updated list.',
     method: 'POST',
@@ -217,22 +215,10 @@ export const organizationOperations = [
     description:
       'Knowledge shared by every project of the organization (kind, content, status, confidence, pinned), pinned, then newest, a `limit` (default 50) page with `nextCursor`. ' +
       '`topics` counts active items; `topic` filters. ' +
-      'Any member reads. Ids feed organization-memory-update and organization-memory-delete.',
+      'Any member reads. Ids feed memory-change `act: organization-update` and `act: organization-delete`.',
     method: 'GET',
     path: '/api/organization/memory',
     query: listOrganizationMemoryQuerySchema,
-    load: () => import('@/app/api/organization/memory/route'),
-  },
-  {
-    name: 'organization-memory-create',
-    domain: 'organization',
-    summary: 'Add an organization memory item',
-    description:
-      'Records one item of organization-wide knowledge that every project then carries. Any member may add one. ' +
-      'Returns the created item with its id. Check organization-memory-list first to avoid a duplicate.',
-    method: 'POST',
-    path: '/api/organization/memory',
-    body: createOrgMemorySchema,
     load: () => import('@/app/api/organization/memory/route'),
   },
   {
@@ -241,7 +227,7 @@ export const organizationOperations = [
     summary: 'Edit an organization memory item',
     description:
       'Changes fields of one organization memory item (kind, content, status, confidence, verification, pinned, or `topic`). ' +
-      'At least one field is required. The id comes from organization-memory-list.',
+      'At least one field is required. The id comes from memory-get `scope: organization`.',
     method: 'PATCH',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
@@ -255,7 +241,7 @@ export const organizationOperations = [
     summary: 'Delete an organization memory item',
     description:
       'Permanently deletes one organization memory item; it cannot be undone. To keep it but stop using it, set its ' +
-      'status with organization-memory-update instead. The id comes from organization-memory-list.',
+      'status with `act: organization-update` instead. The id comes from memory-get `scope: organization`.',
     method: 'DELETE',
     path: '/api/organization/memory/[itemId]',
     params: memoryParams,
@@ -270,7 +256,7 @@ export const organizationOperations = [
     description:
       'The agent groups, the active model configuration version, whether zero data retention is on and applicable, and ' +
       'which groups have no ZDR-capable model. Needs org:models:manage. Pick models with ' +
-      'organization-model-search, then save with organization-model-config-set.',
+      'organization-settings-get `view: models`, then save with organization-change `act: model-config`.',
     method: 'GET',
     path: '/api/organization/model-config',
     load: () => import('@/app/api/organization/model-config/route'),
@@ -282,8 +268,8 @@ export const organizationOperations = [
     description:
       'Validates the chosen model per agent group against the live catalog (and ZDR, while it is on), then writes a new ' +
       'version and activates it for the whole organization. Needs org:models:manage. Group ids come from ' +
-      'organization-model-config-get, model ids from organization-model-search. The earlier version stays in ' +
-      'organization-model-config-version-list for rollback.',
+      'organization-settings-get `view: model-config`, model ids from organization-settings-get `view: models`. The earlier version stays in ' +
+      'organization-settings-get `view: model-config-versions` for rollback.',
     method: 'PUT',
     path: '/api/organization/model-config',
     body: modelConfigPutSchema,
@@ -297,7 +283,7 @@ export const organizationOperations = [
     description:
       'Models that satisfy one agent group’s requirements, filtered by a search text, with context length, a ZDR mark and ' +
       'an approximate credit cost per request. Needs org:models:manage. The group id comes from ' +
-      'organization-model-config-get; pass the chosen model id to organization-model-config-set.',
+      'organization-settings-get `view: model-config`; pass the chosen model id to organization-change `act: model-config`.',
     method: 'GET',
     path: '/api/organization/model-config/models',
     query: modelSearchQuerySchema,
@@ -309,7 +295,7 @@ export const organizationOperations = [
     summary: 'List model configuration versions',
     description:
       'The history of the organization’s model configurations, newest first, with the id of the active one. ' +
-      'Needs org:models:manage. A version id goes to organization-model-config-version-activate to roll back.',
+      'Needs org:models:manage. A version id goes to organization-change `act: model-config-activate` to roll back.',
     method: 'GET',
     path: '/api/organization/model-config/versions',
     load: () => import('@/app/api/organization/model-config/versions/route'),
@@ -336,7 +322,7 @@ export const organizationOperations = [
       'Switches the organization’s zero-data-retention privacy control. On (the default) only models with a ZDR endpoint ' +
       'are accepted and every model request is sent with data collection denied; turning it off lets data reach ' +
       'endpoints that may retain it, so do it only when the person asks. Needs org:models:manage. The response names ' +
-      'groups whose model has no ZDR endpoint; fix them with organization-model-config-set.',
+      'groups whose model has no ZDR endpoint; fix them with organization-change `act: model-config`.',
     method: 'PUT',
     path: '/api/organization/model-config/zdr',
     body: zdrPutSchema,
@@ -365,7 +351,7 @@ export const organizationOperations = [
     description:
       'Checks `apiKey` against the provider, stores it encrypted and makes it the active key. `provider` is one of the presets; ' +
       '`baseUrl` only where the provider takes one; `rotatedFrom` names the key it replaces. The key is write-only: no answer carries it ' +
-      'back. Returns `{ credential }` as organization-llm-credential-list shows it. Needs ' +
+      'back. Returns `{ credential }` as organization-secret-change `act: list` shows it. Needs ' +
       'org:models:manage and the byok-llm feature. Sensitive: the organization switches it on for agents, and the person confirms every call. Ask the person for the key; never invent or reuse one.',
     method: 'POST',
     path: '/api/organization/llm-credentials',
@@ -422,8 +408,8 @@ export const organizationOperations = [
     summary: 'Read the LLM budgets',
     description:
       'Daily and monthly limits (credits, or tokens for an organization on its own key) for the organization and the ' +
-      'caller; budget admins also get every member and project limit. Change with organization-budget-set, remove a ' +
-      'member or project limit with organization-budget-remove.',
+      'caller; budget admins also get every member and project limit. Change with organization-change `act: budget-set`, remove a ' +
+      'member or project limit with organization-change `act: budget-remove`.',
     method: 'GET',
     path: '/api/organization/budgets',
     load: () => import('@/app/api/organization/budgets/route'),
@@ -435,7 +421,7 @@ export const organizationOperations = [
     description:
       'Sets the daily and monthly limit (null means unlimited) for the organization, one member or one project. ' +
       'The unit follows the organization’s key mode. Organization and member scopes need budget admin rights; project ' +
-      'scope also works for that project’s admins. subjectId is a user id from organization-member-list or a ' +
+      'scope also works for that project’s admins. subjectId is a user id from people-list `of: organization` or a ' +
       'project id from project-list; omit it for the organization scope.',
     method: 'PUT',
     path: '/api/organization/budgets',
@@ -448,8 +434,8 @@ export const organizationOperations = [
     summary: 'Remove a member or project budget limit',
     description:
       'Deletes the limit of one member or one project so that the organization limits alone apply. The organization ' +
-      'limits themselves are changed with organization-budget-set. subjectId is a user id from ' +
-      'organization-member-list or a project id from project-list.',
+      'limits themselves are changed with organization-change `act: budget-set`. subjectId is a user id from ' +
+      'people-list `of: organization` or a project id from project-list.',
     method: 'DELETE',
     path: '/api/organization/budgets',
     body: budgetDeleteSchema,
@@ -498,7 +484,7 @@ export const organizationOperations = [
     summary: 'Read the upload screening policy',
     description:
       'The policy that screens file names before an upload, whether it is still ' + PRODUCT_NAME + '’s suggested list, and that ' +
-      'suggestion. Any member may read. Change with organization-upload-screening-set.',
+      'suggestion. Any member may read. Change with control-change `act: upload-screening`.',
     method: 'GET',
     path: '/api/organization/upload-screening',
     load: () => import('@/app/api/organization/upload-screening/route'),
@@ -509,7 +495,7 @@ export const organizationOperations = [
     summary: 'Save the upload screening policy',
     description:
       'Replaces the organization’s upload screening policy. Needs org:settings:manage. Read the current policy and ' +
-      'the suggested one with organization-upload-screening-get and send the whole policy.',
+      'the suggested one with organization-settings-get `view: upload-screening` and send the whole policy.',
     method: 'PUT',
     path: '/api/organization/upload-screening',
     body: uploadScreeningPolicySchema,
@@ -523,7 +509,7 @@ export const organizationOperations = [
     description:
       'Whether the office forbids a member to file a chat draft drawn from restricted folders or other projects into a ' +
       'folder those sources do not restrict, after confirming they checked it. Unset, release is allowed. Any member ' +
-      'may read. Change with organization-confidential-release-set.',
+      'may read. Change with control-change `act: confidential-release`.',
     method: 'GET',
     path: '/api/organization/confidential-release',
     load: () => import('@/app/api/organization/confidential-release/route'),
@@ -535,7 +521,7 @@ export const organizationOperations = [
     description:
       'Switches whether the office forbids releasing a chat draft drawn from restricted folders or other projects into ' +
       'a wider folder after the member confirmed they checked it. Forbidden, such drafts file only where their sources ' +
-      'allow. Needs org:settings:manage. Read the current choice with organization-confidential-release-get.',
+      'allow. Needs org:settings:manage. Read the current choice with organization-settings-get `view: confidential-release`.',
     method: 'PUT',
     path: '/api/organization/confidential-release',
     body: confidentialReleaseSchema,
@@ -548,7 +534,7 @@ export const organizationOperations = [
     summary: 'Read the deleted-folder content policy',
     description:
       'Who may still see conversations, answers and notes drawn from a folder once the folder is purged. Any member may read. ' +
-      'Change with organization-deleted-folder-content-set.',
+      'Change with control-change `act: deleted-folder-content`.',
     method: 'GET',
     path: '/api/organization/deleted-folder-content',
     load: () => import('@/app/api/organization/deleted-folder-content/route'),
@@ -560,7 +546,7 @@ export const organizationOperations = [
     description:
       'Chooses what happens to content derived from a folder when the folder is purged. Needs org:settings:manage. ' +
       'Takes effect at read time for all derived content at once. Read the current choice with ' +
-      'organization-deleted-folder-content-get.',
+      'organization-settings-get `view: deleted-folder-content`.',
     method: 'PUT',
     path: '/api/organization/deleted-folder-content',
     body: deletedFolderContentSchema,
@@ -575,7 +561,7 @@ export const organizationOperations = [
       'Who took which document out, newest first, filtered by user, document, kind and day range (UTC, YYYY-MM-DD), ' +
       'paged by cursor (pass the cursor of the previous page). Needs org:downloads:view. Every read is recorded in the ' +
       'audit trail. Rows in folders the caller may not read come without document and folder names. User ids come ' +
-      'from organization-member-list.',
+      'from people-list `of: organization`.',
     method: 'GET',
     path: '/api/organization/download-log',
     query: downloadLogQuerySchema,
@@ -610,6 +596,7 @@ export const organizationOperations = [
   },
   {
     name: 'organization-failed-document-reingest',
+    tier: 'code',
     domain: 'organization',
     summary: 'Re-read every document that failed ingestion',
     description:

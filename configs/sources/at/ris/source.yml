@@ -128,6 +128,7 @@ access:
         Bks: EntscheidungsdatumVon
         BgblAuth: Kundmachung.Von
         BrKons: Fassung.FassungVom
+        LrKons: Fassung.FassungVom
     provision_type:
       values: {"§": Paragraph, Art: Artikel}
     date_to_param:
@@ -183,7 +184,8 @@ access:
 
 engine:
   content_selector: "#content"
-  drop_selectors: [".sr-only"]
+  drop_selectors: [".sr-only", "h3.onlyScreenreader"]
+  text_blocks: {block: "div.paperw > div.contentBlock", label: "h1.Titel", keep: ["Text"]}
   host_rewrites:
     - ["https://ogd.ris.bka.gv.at/", "https://www.ris.bka.gv.at/"]
 
@@ -240,6 +242,40 @@ lookup:
       AT-8: Vorarlberg
       AT-9: Wien
     choices: [Wien, Niederösterreich, Oberösterreich, Steiermark, Kärnten, Salzburg, Tirol, Vorarlberg, Burgenland]
+    aliases:
+      vienna: Wien
+      lower austria: Niederösterreich
+      noe: Niederösterreich
+      upper austria: Oberösterreich
+      ooe: Oberösterreich
+      styria: Steiermark
+      stmk: Steiermark
+      carinthia: Kärnten
+      tyrol: Tirol
+      bgld: Burgenland
+      vbg: Vorarlberg
+      sbg: Salzburg
+      ktn: Kärnten
+      kärntner: Kärnten
+      vlbg: Vorarlberg
+      steirisch: Steiermark
+      steirische: Steiermark
+      steirischen: Steiermark
+      steirischer: Steiermark
+      steirisches: Steiermark
+      steirischem: Steiermark
+      steiermärkisch: Steiermark
+      steiermärkische: Steiermark
+      steiermärkischen: Steiermark
+      steiermärkischer: Steiermark
+      steiermärkisches: Steiermark
+      steiermärkischem: Steiermark
+      burgenländisch: Burgenland
+      burgenländische: Burgenland
+      burgenländischen: Burgenland
+      burgenländischer: Burgenland
+      burgenländisches: Burgenland
+      burgenländischem: Burgenland
     fact_keys: [federal_state]
     fact_values:
       vienna: Wien

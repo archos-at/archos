@@ -45,8 +45,23 @@ const stored = {
       },
     ],
   },
-  provenance: { answerConfidence: 'high', answerConfidenceReason: 'Zitiert aus dem Dokument.' },
+  provenance: { confidencePending: true },
+  stages: {
+    confidence: {
+      answerConfidence: 'medium',
+      answerConfidenceCappedReason: 'open_point',
+      answerConfidenceVersion: 2,
+      confidenceCheck: {
+        status: 'judged',
+        level: 'medium',
+        findings: [{ statement: 'Höchstens 40 m.', problem: 'unbacked', reason: 'Seite 3 nennt keinen Wert.', source: 'Brandschutzkonzept, S. 3' }],
+      },
+    },
+  },
 }
+
+const at = (seconds: number) => new Date(createdAt.getTime() + seconds * 1_000)
+const read = (metadata: unknown, now = at(5)) => answerEvidence({ metadata, createdAt }, { conversationId: THREAD, projectId: null }, now)
 
 describe('answerEvidence', () => {
   it('lists the cited sources with a link that opens the cited page, and the stored confidence', () => {
@@ -61,7 +76,8 @@ describe('answerEvidence', () => {
     expect(url.origin + url.pathname).toBe(`https://app.piloti.at/app/projects/${PROJECT}/chat`)
     expect(url.searchParams.get('session')).toBe(THREAD)
     expect(parseCitationLink(url.searchParams.get('cite'))?.documentId).toBe('col_p:Brandschutzkonzept.pdf')
-    expect(evidence.confidence).toEqual({ level: 'high', reason: 'Zitiert aus dem Dokument.' })
+    expect(evidence.confidence).toEqual({ level: 'medium', reason: 'Seite 3 nennt keinen Wert.', cappedReason: 'open_point' })
+    expect(evidence.confidencePending).toBeUndefined()
   })
 
   it('leaves the link relative where the deployment pins no origin', () => {
@@ -82,6 +98,34 @@ describe('answerEvidence', () => {
     expect(evidence.sources?.[0]).toMatchObject({ name: 'RIS', url: 'https://www.ris.bka.gv.at/x' })
   })
 
+  it('gives a law passage the public address its line holds, and an uploaded file the link that opens the cited page', () => {
+    const address = 'https://www.ris.bka.gv.at/Dokumente/LrStmk/LST40017436/LST40017436.html'
+    const law = { file_name: 'StBTV 2020, § 1', title: 'StBTV 2020', collection: 'ris/LrKons/Steiermark', clause: '§ 1', shelf: 'base', doc_class: 'law', public_url: address, is_cited: true }
+    const guideline = { file_name: 'oib-rl_2.pdf', document_id: 'col_b:oib-rl_2.pdf', collection: 'col_b', title: 'OIB-Richtlinie 2', page: 4, shelf: 'base', doc_class: 'oib_guideline', public_url: 'https://www.oib.or.at/x', is_cited: true }
+    const { sources } = read({ citations: { v: 1, sources: [law, guideline] } })
+    expect(sources?.find((source) => source.clause === '§ 1')?.url).toBe(address)
+    expect(sources?.find((source) => source.page === 4)?.url).toContain('&cite=')
+  })
+
+  it('carries the binding act stored on a cited source route', () => {
+    const route = { work_id: 'work:wbtv', designation: 'WBTV', provision: 'WBTV 2023, LGBl. 14/2024' }
+    const { sources } = read({
+      citations: { v: 1, sources: [{ file_name: 'oib-rl-2.pdf', document_id: 'col_b:oib-rl-2.pdf', title: 'OIB-Richtlinie 2', page: 26, shelf: 'base', doc_class: 'oib_guideline', work_id: 'work:oib-rl-2', designation: 'OIB-Richtlinie 2', route, is_cited: true }] },
+    })
+    expect(sources?.[0]?.binding).toBe('WBTV 2023, LGBl. 14/2024 (WBTV)')
+  })
+
+  it('says the confidence is still being checked until its stage lands, and no longer once its time is over', () => {
+    const waiting = { provenance: { confidencePending: true } }
+    expect(read(waiting)).toEqual({ confidencePending: true })
+    expect(read(waiting, at(600))).toEqual({})
+    expect(read({ ...waiting, stages: { confidence: { confidenceCheck: { status: 'unavailable', findings: [] } } } })).toEqual({})
+  })
+
+  it('reads no level from the provenance, where no answer stores one', () => {
+    expect(read({ provenance: { answerConfidence: 'high' } })).toEqual({})
+  })
+
   it('carries no key for what the message does not store', () => {
     expect(answerEvidence({ metadata: null, createdAt }, { conversationId: THREAD, projectId: null })).toEqual({})
     expect(answerEvidence({ metadata: { citations: { v: 1, sources: [] } }, createdAt }, { conversationId: THREAD, projectId: null })).toEqual({})
@@ -89,7 +133,13 @@ describe('answerEvidence', () => {
 
   it('reports an answer the search found nothing for as ungrounded', () => {
     const evidence = answerEvidence(
-      { metadata: { provenance: { answerConfidence: 'low', lookupFoundNothing: true } }, createdAt },
+      {
+        metadata: {
+          provenance: { lookupFoundNothing: true },
+          stages: { confidence: { answerConfidence: 'low', confidenceCheck: { status: 'judged', level: 'low', findings: [] } } },
+        },
+        createdAt,
+      },
       { conversationId: THREAD, projectId: null },
     )
     expect(evidence).toEqual({ confidence: { level: 'low', lookupFoundNothing: true } })

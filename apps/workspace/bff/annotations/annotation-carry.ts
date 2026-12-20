@@ -17,6 +17,7 @@ import type { DocumentAnnotationRow } from '@/lib/db/schema/document-annotations
 import { keepMentions } from './mentions'
 import { isChangeItem, isOpenItem, type AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { surfaceOf } from '@/lib/documents/file-surface'
 import { type AnnotationActor, isAssignable, requireWritableDocument } from './annotation-access'
 import { announce, markEvent } from './annotation-events'
 import { viewOf } from './annotation-views'
@@ -105,9 +106,12 @@ async function carryAcross(
   const assignee =
     existing.assigneeUserId && (await isAssignable(session, target, existing.assigneeUserId)) ? existing.assigneeUserId : null
   const mentions = await keepMentions(session, target, existing.body, existing.mentions, { agent: false, sharedWith: existing.sharedWith })
+  if (existing.anchor === 'passage' && surfaceOf(target).kind !== 'text') {
+    throw new UnprocessableError('An Anmerkung on a passage goes on only with a text file.', { field: 'carryToCurrent', reason: 'not-a-text' })
+  }
   const model = existing.anchor === 'view' ? await readyModelOf(session, target) : null
   const prepared = model ? await prepareViewCarry(session, existing.id, model.id) : null
-  const place = model ? null : await placeOnReplacement(session, doc, target, existing)
+  const place = model || existing.anchor === 'passage' ? null : await placeOnReplacement(session, doc, target, existing)
   let carried: AnnotationViewpointRow | null = null
   const row = await carryAnnotationToDocument({
     organizationId: session.organizationId,

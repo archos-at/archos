@@ -30,6 +30,33 @@ _SHELVES = frozenset({"office_shelf", "project", "session", "base", "personal"})
 
 
 @dataclass(frozen=True)
+class FocusBox:
+    page: int
+    x: float
+    y: float
+    w: float
+    h: float
+
+    def wire(self) -> dict[str, Any]:
+        return {"page": self.page, "x": self.x, "y": self.y, "w": self.w, "h": self.h}
+
+
+@dataclass(frozen=True)
+class TurnFocus:
+    document_id: str
+    version_id: str | None = None
+    region: FocusBox | None = None
+
+    def wire(self) -> dict[str, Any]:
+        wired: dict[str, Any] = {"documentId": self.document_id}
+        if self.version_id:
+            wired["versionId"] = self.version_id
+        if self.region is not None:
+            wired["region"] = self.region.wire()
+        return wired
+
+
+@dataclass(frozen=True)
 class TurnDecision:
     header: str
     signature: str
@@ -51,6 +78,8 @@ class TurnDecision:
     workspace_read: str
     deep_research: bool
     tasks: bool
+    focus: TurnFocus | None = None
+    licensed_text: bool = False
 
     def headers(self) -> dict[str, str]:
         return {DECISION_HEADER: self.header, SIGNATURE_HEADER: self.signature}
@@ -104,6 +133,11 @@ def reset_turn_decision(token: contextvars.Token) -> None:
 def current_turn_decision() -> TurnDecision | None:
     bound = _bound.get()
     return bound if isinstance(bound, TurnDecision) else None
+
+
+def focused_document_id() -> str | None:
+    decision = current_turn_decision()
+    return decision.focus.document_id if decision is not None and decision.focus is not None else None
 
 
 def decision_missing() -> bool:
@@ -163,6 +197,9 @@ _DECISION_KEYS = frozenset(
         "may",
     }
 )
+_OPTIONAL_DECISION_KEYS = frozenset({"focus"})
+_FOCUS_KEYS = frozenset({"documentId", "versionId", "region"})
+_REGION_KEYS = frozenset({"page", "x", "y", "w", "h"})
 _MAY_KEYS = frozenset(
     {
         "shelves",
@@ -176,8 +213,36 @@ _MAY_KEYS = frozenset(
 )
 
 
+def _share(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 1:
+        raise ValueError("not a share of the page")
+    return float(value)
+
+
+def _region(value: Any) -> FocusBox | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != _REGION_KEYS:
+        raise ValueError("not a focus region")
+    page = value["page"]
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        raise ValueError("bad focus page")
+    return FocusBox(page, *(_share(value[key]) for key in ("x", "y", "w", "h")))
+
+
+def _focus(value: Any) -> TurnFocus | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - _FOCUS_KEYS:
+        raise ValueError("not a turn focus")
+    document_id = _optional_str(value.get("documentId"))
+    if document_id is None:
+        raise ValueError("a focus names its document")
+    return TurnFocus(document_id, _optional_str(value.get("versionId")), _region(value.get("region")))
+
+
 def _build(header: str, signature: str, payload: Any) -> TurnDecision:
-    if not isinstance(payload, dict) or set(payload) != _DECISION_KEYS:
+    if not isinstance(payload, dict) or set(payload) - _OPTIONAL_DECISION_KEYS != _DECISION_KEYS:
         raise ValueError("not a decision object")
     may = payload["may"]
     if not isinstance(may, dict) or set(may) != _MAY_KEYS:
@@ -219,6 +284,8 @@ def _build(header: str, signature: str, payload: Any) -> TurnDecision:
         workspace_read=may["workspaceRead"],
         deep_research=_bool(features["deepResearch"]),
         tasks=_bool(features["tasks"]),
+        focus=_focus(payload.get("focus")),
+        licensed_text=features.get("licensedText") is True,
     )
 
 
@@ -253,10 +320,13 @@ def fetch_turn_decision(
     answer_message_id: str | None,
     user_id: str | None = None,
     organization_id: str | None = None,
+    focus: TurnFocus | None = None,
 ) -> TurnDecision | None:
     if envelope is None:
         return None
-    body = {"answerMessageId": answer_message_id} if answer_message_id else {}
+    body: dict[str, Any] = {"answerMessageId": answer_message_id} if answer_message_id else {}
+    if focus is not None:
+        body["focus"] = focus.wire()
     try:
         answer = bff_http.send(
             "POST", TURN_DECISION_PATH, timeout=_TIMEOUT_SECONDS, body=body, headers=envelope.headers()

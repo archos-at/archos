@@ -86,6 +86,8 @@ pub(crate) struct Outside {
     pub(crate) answered: Arc<Mutex<Vec<String>>>,
     pub(crate) told: Arc<Mutex<Vec<Value>>>,
     pub(crate) described_before_stalling: Arc<AtomicUsize>,
+    pub(crate) holding_depictions: Arc<AtomicBool>,
+    pub(crate) depictions_released: Arc<tokio::sync::Notify>,
     pub(crate) down: Arc<AtomicBool>,
 }
 
@@ -97,12 +99,19 @@ impl Default for Outside {
             answered: Arc::default(),
             told: Arc::default(),
             described_before_stalling: Arc::new(AtomicUsize::new(usize::MAX)),
+            holding_depictions: Arc::default(),
+            depictions_released: Arc::default(),
             down: Arc::default(),
         }
     }
 }
 
 impl Outside {
+    pub(crate) fn release_depictions(&self) {
+        self.holding_depictions.store(false, Ordering::SeqCst);
+        self.depictions_released.notify_waiters();
+    }
+
     pub(crate) fn answered(&self, shape: &str) -> usize {
         self.answered.lock().map_or(0, |answered| answered.iter().filter(|one| *one == shape).count())
     }
@@ -114,6 +123,10 @@ async fn completions(State(outside): State<Outside>, Json(body): Json<Value>) ->
         answered.push(shape.to_owned());
         answered.iter().filter(|one| *one == "depiction").count()
     });
+    let released = outside.depictions_released.notified();
+    if shape == "depiction" && outside.holding_depictions.load(Ordering::SeqCst) {
+        released.await;
+    }
     if shape == "depiction" && described > outside.described_before_stalling.load(Ordering::SeqCst) {
         tokio::time::sleep(A_MODEL_STALLS).await;
     }

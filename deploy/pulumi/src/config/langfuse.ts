@@ -176,10 +176,10 @@ export function loadLangfuse(
     domain: langfuseDomain,
     webImage:
       cfg.get("langfuseWebImage") ??
-      "ghcr.io/langfuse/langfuse@sha256:89e3523e9b361b7136cbbfbcaa4b55e07c36c8dfafedb6b573a79d6dcb9f8700",
+      "ghcr.io/langfuse/langfuse@sha256:11c3cbb0eda3f8181cacf1e47fd09d6a83bd56c6a575847f4ab6141d4ff6cc7f",
     workerImage:
       cfg.get("langfuseWorkerImage") ??
-      "ghcr.io/langfuse/langfuse-worker@sha256:3927458cda8f27d4271510cc33c911b59c93a78774203902df79d6492d483ab3",
+      "ghcr.io/langfuse/langfuse-worker@sha256:8a798ae65d7db5b4dc45135f1c23ed7f2128850fe676328e09d134c434683e9b",
     clickhouseImage:
       cfg.get("clickhouseImage") ??
       "clickhouse/clickhouse-server@sha256:13f4949b03320e04fe1d2f75ed38734530e78b55469168cc6d5062f198563269",

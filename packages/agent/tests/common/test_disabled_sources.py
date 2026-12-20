@@ -19,7 +19,7 @@ def _setup_registry():
                 "id": "web_search",
                 "name": "Web Search",
                 "description": "Search the web.",
-                "tools": ["web_search_tool", "advanced_web_search_tool"],
+                "tools": ["web_search", "advanced_web_search_tool"],
             },
             {
                 "id": "knowledge_layer",
@@ -59,20 +59,20 @@ class TestParseDisabledSources:
 
 class TestFilterWithDisabledSources:
     def test_disabled_subtracted_from_all_sources_request(self):
-        tools = [_tool("web_search_tool"), _tool("knowledge_search"), _tool("think")]
+        tools = [_tool("web_search"), _tool("knowledge_search"), _tool("think")]
         selected = filter_tools_by_sources(tools, None, disabled_sources={"web_search"})
         assert [t.name for t in selected] == ["knowledge_search", "think"]
 
     def test_disabled_beats_explicit_selection(self):
-        tools = [_tool("web_search_tool"), _tool("advanced_web_search_tool"), _tool("knowledge_search")]
+        tools = [_tool("web_search"), _tool("advanced_web_search_tool"), _tool("knowledge_search")]
         selected = filter_tools_by_sources(tools, ["web_search", "knowledge_layer"], disabled_sources={"web_search"})
         assert [t.name for t in selected] == ["knowledge_search"]
 
     def test_no_disabled_is_the_legacy_behavior(self):
-        tools = [_tool("web_search_tool"), _tool("knowledge_search"), _tool("think")]
+        tools = [_tool("web_search"), _tool("knowledge_search"), _tool("think")]
         assert filter_tools_by_sources(tools, None, disabled_sources=set()) == tools
         selected = filter_tools_by_sources(tools, ["web_search"], disabled_sources=set())
-        assert [t.name for t in selected] == ["web_search_tool", "think"]
+        assert [t.name for t in selected] == ["web_search", "think"]
 
     def test_unmapped_tools_always_survive(self):
         tools = [_tool("think"), _tool("emit_card")]

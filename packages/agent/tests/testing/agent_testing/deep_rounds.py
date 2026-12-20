@@ -13,6 +13,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agent.common import LLMProvider
+from agent.common.turn_budget import without_turn_budget
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.middleware.guards import DISABLED_SOURCES
 from agent.core.deep.middleware.guards import ToolGuardMiddleware
@@ -33,6 +34,10 @@ class TurnRun:
         return list(self.values["messages"])
 
     def answer_for(self, call_id: str) -> str:
+        (message,) = [m for m in self.messages if isinstance(m, ToolMessage) and m.tool_call_id == call_id]
+        return without_turn_budget(str(message.content))
+
+    def shown_for(self, call_id: str) -> str:
         (message,) = [m for m in self.messages if isinstance(m, ToolMessage) and m.tool_call_id == call_id]
         return str(message.content)
 

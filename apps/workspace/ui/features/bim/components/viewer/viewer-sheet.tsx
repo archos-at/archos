@@ -153,6 +153,8 @@ function BottomSheet({
     <ViewerSurface
       aria-label={title}
       role="complementary"
+      tabIndex={-1}
+      data-focus-start
       data-snap={snap ?? 'static'}
       style={travel > 0 ? { transform: `translateY(${travel}px)`, transition: 'none' } : undefined}
       className={cn(

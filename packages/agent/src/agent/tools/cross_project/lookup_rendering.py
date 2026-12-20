@@ -6,14 +6,13 @@ from agent.common.grounding_block import PROJECT_STATUS_LABELS
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
-from agent.knowledge.restricted_collections import is_restricted_collection
 from agent.knowledge.restricted_use import note_collections_read
 from agent.knowledge.restricted_use import note_cross_project_hand_out
 
 from .hit_judge import HitVerdicts
 from .permit_records import permits_of
 from .permit_records import plain_text
-from .project_facts import _facts_line
+from .project_facts import facts_line
 from .source_hits import PROJECT_LOOKUP_TOOL
 from .source_hits import _brief_hit
 from .source_hits import _decision_hits
@@ -30,8 +29,19 @@ _CLOSED_DOORS = (
 )
 
 
-def _restricts(status: object, collection: object) -> bool:
-    return str(status) != "closed" or is_restricted_collection(collection if isinstance(collection, str) else None)
+def _handed_out(body: dict[str, Any]) -> tuple[list[str], bool]:
+    hand_out = body.get("handOut") if isinstance(body.get("handOut"), dict) else {}
+    collections = [name for name in hand_out.get("collections") or [] if isinstance(name, str) and name]
+    return collections, bool(hand_out.get("restricting"))
+
+
+def _hand_out(body: dict[str, Any], *, read: bool) -> bool:
+    collections, restricting = _handed_out(body)
+    if read:
+        note_collections_read(collections)
+    if collections:
+        note_cross_project_hand_out(collections, restricting=restricting)
+    return restricting
 
 
 def _status_label(status: object) -> str:
@@ -51,22 +61,11 @@ def _search_preamble(
         f"Hits from other projects: {found} from {projects} project(s); {searched} of {in_scope} projects searched."
     ]
     if facts:
-        lines.append(_facts_line(facts))
+        lines.append(facts_line(facts))
     next_offset = body.get("nextOffset")
     if isinstance(next_offset, int):
         lines.append(f"[More projects not searched: the same search with offset={next_offset} continues.]")
-    if any(_restricts(hit.project.status if hit.project else None, hit.collection) for hit in passages):
-        lines.append(_CLOSED_DOORS)
     return lines
-
-
-def _records_restrict(records: list[dict[str, Any]]) -> bool:
-    return any(
-        str(item["project"].get("status")) != "closed"
-        or item.get("restricted")
-        or is_restricted_collection(item["collection"] if isinstance(item.get("collection"), str) else None)
-        for item in records
-    )
 
 
 _PAGE_ON = (
@@ -83,7 +82,7 @@ def _injection_line(raw: dict[str, Any]) -> str:
     )
 
 
-def _render_search(
+def render_search(
     body: dict[str, Any], verdicts: HitVerdicts | None = None, facts: dict[str, list[str | int]] | None = None
 ) -> str:
     usable = _usable_hits(body)
@@ -98,18 +97,12 @@ def _render_search(
         next_offset = body.get("nextOffset")
         if passages and verdicts.all_judged and not verdicts.any_solved and isinstance(next_offset, int):
             preamble.append(_PAGE_ON.format(offset=next_offset))
-    recorded = [*decisions, *permits]
-    if recorded and _records_restrict(recorded) and _CLOSED_DOORS not in preamble:
-        preamble.append(_CLOSED_DOORS)
     if not hits:
         return "\n".join([*preamble, "Keine passenden Dokumente, Entscheidungen oder Bescheide in diesen Projekten."])
+    if _hand_out(body, read=False):
+        preamble.append(_CLOSED_DOORS)
     from knowledge_layer.search import trace_lanes_for_hits
 
-    note_cross_project_hand_out(
-        (hit.collection for hit in hits),
-        restricting=_records_restrict(recorded)
-        or any(_restricts(hit.project.status if hit.project else None, hit.collection) for hit in passages),
-    )
     return render_grounding_block(
         GroundingBlock(
             preamble="\n".join(preamble),
@@ -153,39 +146,23 @@ def _project_line(project: dict[str, Any]) -> str:
     return f"- {line}" + (" — this chat's own project" if project.get("current") else "")
 
 
-def _others(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [project for project in projects if project.get("collection") and not project.get("current")]
-
-
-def _any_active(projects: list[dict[str, Any]]) -> bool:
-    return any(str(project.get("status")) != "closed" for project in _others(projects))
-
-
-def _hand_out(projects: list[dict[str, Any]]) -> None:
-    collections = [str(project["collection"]) for project in _others(projects)]
-    note_collections_read(collections)
-    if collections:
-        note_cross_project_hand_out(collections, restricting=_any_active(projects))
-
-
-def _render_find(body: dict[str, Any], facts: dict[str, list[str | int]] | None = None) -> str:
+def render_find(body: dict[str, Any], facts: dict[str, list[str | int]] | None = None) -> str:
     projects = [project for project in body.get("projects") or [] if isinstance(project, dict)]
-    narrowed = [_facts_line(facts)] if facts else []
+    narrowed = [facts_line(facts)] if facts else []
     if not projects:
         return "\n".join(["No projects found that everyone in this chat may open.", *narrowed])
-    _hand_out(projects)
+    restricting = _hand_out(body, read=True)
     total = body.get("total", len(projects))
     lines = [f"{len(projects)} of {total} project(s):", *narrowed, *(_project_line(project) for project in projects)]
-    if _any_active(projects):
+    if restricting:
         lines.append(_CLOSED_DOORS)
     return "\n".join(lines)
 
 
-def _render_brief(body: dict[str, Any]) -> str:
+def render_brief(body: dict[str, Any]) -> str:
     project = body.get("project") if isinstance(body.get("project"), dict) else {}
-    _hand_out([project])
     preamble = [_project_line(project).removeprefix("- ")]
-    if _any_active([project]):
+    if _hand_out(body, read=True):
         preamble.append(_CLOSED_DOORS)
     summary = plain_text(body.get("summary"))
     facts = str(body.get("facts") or "").strip()

@@ -226,7 +226,7 @@ knowledge_checks(id, organization_id, owner_key, target_id, target_type CHECK (I
 | `directive` | never a project directly; its transposing law does | EPBD 2024/1275, as `information` |
 | `intergovernmental_agreement` | through dated accession relations | IVHB, IVTH, EEA Agreement |
 | `model_code`, `technical_standard`, `guideline` | only through `makes_binding` | OIB-RL, MVV TB, ÖNORM B 1600, SIA 500 |
-| `commentary` | never; interprets | MANZ on the BO Wien |
+| `commentary` | only through `makes_binding`; interprets everywhere else | MANZ on the BO Wien; an OIB-Leitfaden, which the StBTV annexes |
 | `authority_directive` | practice of its addressees | MA 37 Weisungen |
 
 Every kind joins the CHECK in A3, each with a fixture test, independent of any country's content run.
@@ -243,7 +243,7 @@ Every kind joins the CHECK in A3, each with a fixture test, independent of any c
 - **Adoption** is one relation per Richtlinie and Land [verify each LGBl.]: the WBTV declares OIB-RL 1-6:2023 and RL 6:2025, the Oö. BauTV RL 1-5:2023 from 2025-10-01, Tirol RL 6:2025. A Land without a 2023 relation keeps its earlier edition (defect 7).
 - **Accession.** A canton's IVHB accession is a dated `makes_binding declared`. A municipality's BZO conversion date is a dated fact that a transition reads.
 
-**Roles** are `binding`, `guidance`, `interpretation`, `authority_practice` and `information`, qualified `uncurated` (coverage `open`) or `office_maintained` (a route with an office hop). A role is computed from the route, never stored or set by an owner, and replaces the host regex in `citations/binding.py`. Without a route, a norm's newest edition is `guidance`. A commentary never yields a requirement, and one on an older edition ranks lower ("Kommentar zur Fassung 2018; geltende Fassung 2023").
+**Roles** are `binding`, `guidance`, `interpretation`, `authority_practice` and `information`, qualified `uncurated` (coverage `open`) or `office_maintained` (a route with an office hop). A role is computed from the route, never stored or set by an owner, and replaces the host regex in `citations/binding.py`. Without a route, a norm's newest edition is `guidance`. A commentary no route reaches never yields a requirement, and one on an older edition ranks lower ("Kommentar zur Fassung 2018; geltende Fassung 2023").
 
 ### 3.6 Time: procedures, Stichtag, transitions
 
@@ -348,7 +348,7 @@ Areas 1 to 15 come from Externe Quellen, 16 to 24 from R3. Form: **C** corpus, *
 | A platform row never points at office records | `refuse_cross_owner`; planted test |
 | Tenants read only released platform revisions | `knowledge_revision_released()` |
 | No norm binds without a route; every relation target resolves | resolver tests; KC-1, KC-4 |
-| A commentary never yields a requirement; a directive applies only to addressees | resolver fixtures |
+| A commentary yields a requirement only where a law's route names its edition; a directive applies only to addressees | resolver fixtures |
 | No licensed body beyond quoted spans of at most `quoteMaxChars` rests in a trace, log, analytics event, cache, checkpoint or job payload; quoted spans live only with the answer and are erased with it | untraced-ingest, seam-ordering and collector-redaction tests |
 | An office's records never reach another office, lessons included | RLS, `office_id` in `ScopeRead`, leak tests with positive control, distiller refusal |
 | No approval counts for a revision its approver created; approvals need a server-side yes | approvals trigger; `decision_source` CHECK |

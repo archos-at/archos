@@ -10,17 +10,15 @@ from typing import Any
 
 from opentelemetry import metrics
 
-from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
-from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import compose_project_context
 
-from ..legacy_headers import with_legacy_header_names
 from .agent_construction import _create_llm_provider
 from .agent_construction import _resolve_worker_tool_refs
 from .run_envelope import envelope_headers_for_run
 from .run_result import TEMPORARY_CONVERSATION_KEY
 from .run_result import extract_result
 from .run_result import is_temporary_conversation
+from .runner import WORKER_IDENTITY_HEADERS
 from .runner import _b64url_encode_text
 from .runner import _identity_values
 from .runner import _inject_worker_headers
@@ -36,12 +34,6 @@ ENVELOPE_LESS_RUNS = "jobs.envelope_less_runs"
 _envelope_less_runs = metrics.get_meter(__name__).create_counter(
     ENVELOPE_LESS_RUNS, description="Runs the worker started without a signed request-context envelope"
 )
-
-_IDENTITY_HEADERS = ("x-project-id", "x-organization-id", "x-user-id")
-_ENVELOPE_HEADERS = {
-    REQUEST_CONTEXT_ENVELOPE_HEADER: "x-request-context",
-    REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: "x-request-context-sig",
-}
 
 
 @dataclass(frozen=True)
@@ -144,13 +136,11 @@ def _function_config(builder: Any, name: str) -> Any:
 
 
 async def prepare_tools(builder: Any, fn_config: Any, data_sources: list[str] | None) -> list[Any]:
-    from nat.plugin_api import LLMFrameworkEnum
+    from agent.common.agent_tools import load_agent_tools
 
-    tools = await builder.get_tools(
-        tool_names=_resolve_worker_tool_refs(fn_config), wrapper_type=LLMFrameworkEnum.LANGCHAIN
+    tools = await load_agent_tools(
+        builder, _resolve_worker_tool_refs(fn_config), getattr(fn_config, "exclude_tools", None)
     )
-    excluded = set(getattr(fn_config, "exclude_tools", None) or ())
-    tools = [tool for tool in tools if getattr(tool, "name", "") not in excluded]
     if data_sources is not None:
         from agent.common import filter_tools_by_sources
 
@@ -207,11 +197,7 @@ def bind_knowledge(request: JobRequest) -> None:
 
 def _inject_scope_headers(state: Any, request: JobRequest, fn_config: Any) -> None:
     if request.model_overrides:
-        _inject_service_headers(state, {"x-model-overrides": _b64url_encode_text(json.dumps(request.model_overrides))})
-
-
-def _inject_service_headers(state: Any, headers: dict[str, str]) -> None:
-    _inject_worker_headers(state, with_legacy_header_names(headers))
+        _inject_worker_headers(state, {"x-model-overrides": _b64url_encode_text(json.dumps(request.model_overrides))})
 
 
 async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | None:
@@ -225,22 +211,18 @@ async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | No
     )
     identity_headers = {
         name: value
-        for name, value in zip(_IDENTITY_HEADERS, _identity_values(identity), strict=True)
+        for name, value in zip(WORKER_IDENTITY_HEADERS, _identity_values(identity), strict=True)
         if isinstance(value, str) and value.strip()
     }
     if identity_headers:
-        _inject_service_headers(state, identity_headers)
+        _inject_worker_headers(state, identity_headers)
     envelope_headers = await envelope_headers_for_run(
         request.request_envelope, run_id=request.run_id, job_id=request.job_id, identity=identity
     )
     if not envelope_headers:
-        _envelope_less_runs.add(
-            1, {"agent_type": request.registered_agent_type, "renewal": bool(request.request_envelope)}
-        )
+        _envelope_less_runs.add(1, {"agent_type": request.agent_type, "renewal": bool(request.request_envelope)})
     if envelope_headers:
-        _inject_service_headers(
-            state, {_ENVELOPE_HEADERS.get(name, name): value for name, value in envelope_headers.items()}
-        )
+        _inject_worker_headers(state, envelope_headers)
     return _run_user_info(request.user_info, envelope_headers)
 
 
@@ -264,7 +246,7 @@ async def _inject_memory_header(state: Any, request: JobRequest) -> str | None:
                 exc_info=True,
             )
     if digest:
-        _inject_service_headers(state, {"x-project-memory": _b64url_encode_text(digest)})
+        _inject_worker_headers(state, {"x-project-memory": _b64url_encode_text(digest)})
     return digest
 
 

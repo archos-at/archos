@@ -19,7 +19,7 @@ import { ChangeCard, type ChangeAsk } from './change-card'
 import { useHeldSources } from './held-sources'
 import { useComparedNames } from './revision-names'
 import type { PlanChanges } from './use-plan-changes'
-import { ViewSidePanel } from './view-details'
+import { DocumentSidePanel } from '@/components/ui/document-frame'
 
 /** Every change the newest Fassung made, page by page, in words; pressing one goes to it on the plan and opens its card. */
 export function ChangePanel({
@@ -64,7 +64,7 @@ export function ChangePanel({
   const sub = names.older ? t('list.comparedWith', { name: names.older }) : t('list.comparedWithPlain')
   const answers = review.revisionChanges.changes?.answers ?? []
   return (
-    <ViewSidePanel
+    <DocumentSidePanel
       panelRef={panelRef}
       id={`document-changes-${file.id}`}
       side={side}
@@ -123,7 +123,7 @@ export function ChangePanel({
           {status}
         </p>
       </div>
-    </ViewSidePanel>
+    </DocumentSidePanel>
   )
 }
 

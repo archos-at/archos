@@ -34,6 +34,17 @@ A Fassung is stored in one of two ways, and the reader sees one of them.
 | Undo | Not needed, the old bytes stay | Unlink. No citation, share, assignment or folder placement moves |
 | Owner | `apps/workspace/bff/documents/lifecycle*.ts`, `version-repository.ts` | `packages/agent/src/agent/knowledge/document_metadata_store.py` |
 
+**A document the agent filed takes a same-name upload like any other.** Its row
+keeps a storage name of its own, `generated/<document id>/<name>`, and shows its
+title as `display_name`; an upload under either name is its next version. The
+unique index, the upload's lookup (`findLiveDocumentByFilename`) and the upload
+dialog's name probe read the same rows, `underLiveNameIndex`
+(`bff/documents/visibility.ts`). When a person's document is stored
+under the very name the agent's only shows, the upload goes to the person's.
+An upload that already knows its document (`POST /api/documents/{id}/revisions`,
+a move answered „Ersetzen“) names it by id, `onConflict: { replaces: id }`, and
+looks up no name.
+
 `supersedes` is never stored. It is the reverse of `superseded_by`, derived when
 the listing is read.
 
@@ -296,23 +307,74 @@ link was never at risk there (`register` writes only the summary, tags and topic
 Freigabe is about the same-name chain. It says whether anybody stands behind the
 content of a version. It is not the link between two documents.
 
-| State | Meaning |
-|---|---|
-| `draft`, `in_review`, `changes_requested` | Being worked on. At most one open version per document. |
-| `approved` | Only a version approved before approval became one step (ADR-0104): asserted, not yet answering, published by „Veröffentlichen“. Nothing lands here any more. |
-| `published` | The version the index holds. |
-| `superseded` | Replaced by a later published version. Bytes stay. |
-| `rejected` | Closed without publishing. |
+A version is stored in one of four states. Review is not a state: it is the
+`document_version_reviews` round beside the version, and what the list shows is
+the **standing**, derived in one place, `versionStanding` in
+`bff/documents/version-standing.ts` (ADR-0222).
 
+| Stored | Standing | Meaning |
+|---|---|---|
+| `draft` | `draft` | Being worked on. At most one open version per document. |
+| `draft` | `in_review` | A review round is open. Nobody edits it; the requester withdraws it first. |
+| `draft` | `changes_requested` | The latest round asked for changes, and the bytes are still the ones it decided (`decided_content_hash`). |
+| `published` | `published` | The current version, the one the index holds. |
+| `superseded` | `superseded` | Replaced by a later published version. Bytes stay. |
+| `discarded` | `rejected` | Closed by a reviewer's rejection. Bytes stay. |
+| `discarded` | `discarded` | A draft nobody will sign off, discarded by its author. Bytes stay. |
+
+Migration 0336 is the expand step: rows still stored as `in_review`,
+`changes_requested` or `rejected` are read as those standings, and nothing
+writes them any more. `approved` is gone.
+
+- **A stale draft waits for a person's yes.** A draft remembers the version that
+  was current when it began (`base_version_id`). When another version became
+  current since, filing or approving the draft answers 409 `stale_draft` with
+  both versions, and the version list says „Beruht auf Fassung 3; Fassung 4 ist
+  neuer.“ The person's `overNewer: accept` moves the base and publishes; the
+  agent never sends it. Creating, editing and submitting a stale draft go on as
+  before. A person's upload, and a mail filing, that will leave an open draft
+  stale say so. The agent's revision of a person's document checks this before
+  it writes any bytes (`reviseWithAgentWork`), again once it has chosen the
+  draft it writes into, and answers `stale_draft` too when a version that became
+  current mid-write makes it lose the publish.
+- **Withdraw, discard, restore.** The requester withdraws a round; anyone else
+  needs `project:edit`, the reviewer's permission, so `documents:write` alone
+  never closes someone else's round and then files the draft past its
+  reviewers. A draft nobody will sign off is discarded; a person restores an
+  older published or superseded version as a new draft based on the current
+  one, and publishing it runs ADR-0216's title-block check (409
+  `older_title_block`). The agent withdraws only a round it opened in this
+  conversation, and discards only a draft it made here. The same rule holds its
+  text write through the door (`document-version-content-replace`): it writes,
+  without asking, only into a draft it forked in this conversation. Any other
+  draft answers `not-agent-own`, and the door turns that call into a proposal
+  the person accepts, as before the agent wrote drafts directly. Replacing the file of a draft that is not
+  text (`document-upload` `as: draft`) judges the writer the same way
+  (`draftWriteOf`), and the in-product agent always proposes it on a card. An agent call
+  with no conversation owns nothing and gets the same answer: ownership is
+  decided by the call's door (`kindOf(door, source) === 'external'`), never by a missing
+  turn. Versions older than
+  migration 0336 count as a person's: the agent's own-work rights start with
+  the drafts made after it.
+- **Every agent write carries `ifMatch`**, the hash it read; without it the
+  write is refused (422 `if-match-required`), on approve, reject, request
+  changes and discard as on every edit. A filing as a revision whose draft does
+  not record the source version it was made from is refused with
+  `source-version-unknown`: the agent reads the source again and makes the
+  draft anew.
+- **A refusal the agent is told about is the latest round's.** The chat's
+  review-decisions block lists a version only while its standing is
+  `changes_requested` or `rejected`, with that round's comment; a draft
+  discarded after a request for changes, or withdrawn after an unchanged
+  resubmission, drops out.
 - **Only a published version is indexed.** The database holds the chain: a version
   that began as a draft (`origin = 'draft'`) may be published only if a person
-  approved it, and only the `upload`, `approve` and `publish` transitions promote
-  a version. `ingestPublished` appears on the `approve` and `publish` rows of the
-  transition table and nowhere else (`lib/documents/lifecycle-types.ts`).
+  approved it, and only the `upload`, `file` and `approve` transitions promote
+  a version. `ingestPublished` appears on the `file` and `approve` rows of the
+  transition table and nowhere else (`lib/documents/lifecycle-transitions.ts`).
 - **„Freigeben“ is one step** (ADR-0104 rule 5). Approving a version in review
   publishes it: it becomes the one the agent answers from, and the open review round
-  is decided in the same transaction. `publish` remains only for a version
-  approved before this.
+  is decided in the same transaction.
 - **A person's upload is born published, and approved by nobody**
   (`origin = 'upload'`, migration 0137). Putting the file there is the assertion;
   no approver column carries the uploader's name. Approval matters for what
@@ -331,8 +393,32 @@ content of a version. It is not the link between two documents.
   Fassung stays indexed, keyed by its id) is accepted and not built: until it
   is, search sees only the current Fassung of a document. Fassungen under
   different file names are both indexed.
-- **Actors.** Approve, request changes, reject and publish are a person's. The agent
-  may create, update and submit.
+- **Actors.** Approve, request changes, reject, restore and replacing a draft's
+  file are a person's. The agent may create, update and submit, files only at a
+  person's request, and withdraws or discards only its own work.
+- **The agent edits a filed text in one turn.** It forks a draft
+  (`document-version-fork`), which keeps the hash of the version it read, and
+  replaces the draft's text with that hash as `ifMatch`
+  (`document-version-content-replace`). Both run without a card, because a draft
+  changes nothing current and the agent writes only its own. The person then
+  decides once: filing the draft or sending it to review, each a proposal.
+  The fork meets the conversation's filing confinement (ADR-0087) before it
+  opens anything, so a confined chat leaves no empty draft holding the
+  document's one open slot. When the agent's write fails or it gives up, it
+  discards its own fork (`document-version-discard`, direct for `agent_own`).
+  A `409` on the fork names the draft already open: the agent writes into that
+  one, which is a proposal unless the draft is its own.
+- **Outside clients' drafts.** A draft forked by an external MCP or A2A client
+  is stamped `created_by_actor = 'agent'` with no conversation
+  (`created_in_conversation_id` null). No chat owns it: the in-product agent
+  can neither write nor discard it directly, and the outside client writes it
+  as the person it acts for.
+- **Who wrote last does not count.** A draft the agent forked stays its own after
+  a person edits it, because `document_versions` records who made a version,
+  not who wrote it last, and a column for that would be a migration for a
+  narrow case. What keeps a person's edit safe is `ifMatch`: the agent writes
+  the whole body over the hash it read, so a person's edit after that read
+  answers `409`, and the agent can overwrite it only after reading it.
 
 The two notions meet in the timeline, and nowhere else: a Fassung under another
 name shows as „Ersetzt“, while a same-name version shows its approval state.
@@ -613,11 +699,98 @@ The agent reads the same facts the UI does, through the knowledge layer.
 | `read_passage` | Reading an older Fassung is allowed, because „Index B“ and „die alte Fassung“ ask for it. A one-line notice names the current one and tells the answer to say it read the older state | `packages/knowledge-layer/src/knowledge_layer/read_passage/revisions.py`, `_current_revision`, `_older_revision_notice` |
 | Inventory | A row suffix carries only the confirmed link, never a suggestion | `packages/agent/src/agent/knowledge/inventory.py` |
 
+### Versions of one file
+
+A document's own versions (the same-name uploads, drafts and their replacements
+in `document_versions`) are named in every reading tool by their number or id:
+`Plan.pdf@v3` is the document's `version_number` 3, `Plan.pdf@<versionId>` that
+version. One parser splits the name (`packages/agent/src/agent/common/version_ref.py`,
+`split_version`): a name that is itself a file wins, so `x@v2.pdf` stays a name;
+otherwise the last `@` splits it when the tail is `v<n>` or a uuid. `read_file`,
+`grep` with a one-document `path`, `look`, `execute`'s `documents` and
+`drawing_measure` take it; `list_files(revisions_of=…)` lists each file's own
+versions after its chain (`browse/versions.py`), each with how to read it.
+The four name resolvers (look, files, canvas, plan documents) share one matcher,
+`common/document_names.py`, `documents_named`: id, folder path, exact name, name
+without suffix, part of a name, the first rule that names any document wins.
+
+Without a version the agent reads the current one, else, when nothing is
+published, the newest draft. Every read says which version it read, its Index,
+its standing, what is newer and the content hash to send as `ifMatch` when it
+writes over it (`version_line`). The BFF decides which version it serves and
+whether the agent may read it (`GET /api/internal/document-file`,
+`bff/documents/served-version.ts`): what the person may see, screened bytes
+(never the uploader's exemption for a held file), active and outside the
+Papierkorb. Who wrote the file is no condition, so a filed table the agent made
+is read like a person's upload (#2556). A refusal is final: a read the service
+refused, and any read of a named version, is never answered from the search
+index, which holds only the current version (`stored_pages.read_pages`,
+`StoredReadRefused`). Only a file not stored yet, or a store that cannot be
+reached, falls back to the index, and that text says it is "the current version
+as last indexed".
+
 A citation of an older Fassung says so. The citation peek shows „Ältere Fassung –
 aktuell: …“ with a button that opens the current one
 (`features/chat/components/CitationPeek.tsx`, `OlderRevisionLine`;
 `features/chat/hooks/use-open-current-revision.ts`). The link is visible to the
 peek only if the reader may open the newer document.
+
+A citation of a stored file pins the version it quoted. A passage that
+`read_file`, `grep` (on stored pages) or `look` read carries the version it was
+served as `GroundingHit.version` (`common/source_records.py`, `SourceVersion.of`
+over the read's `served`): its id, number and content hash. The model reads it as
+the hit's `Fassung: v2 (version_id …, content hash …)` line, both read-backs
+(`citations/extraction.py`, `citations/grounding_text.py`) put it on the
+`SourceEntry`, and the wire sends it as the citation line's `version`
+(`citations/wire.py`, `shared/citation-line.ts`), so the stored answer keeps it.
+A passage from the search index carries only the content hash of the file the
+indexer read (`content_hash` on each passage, written by `write()` in
+`apps/files/service/src/outside/index.rs`), read as `SourceVersion.indexed` and
+shown as `Fassung: as last indexed (content hash …)`; the peek finds the version
+with that `contentHash` in the listing it loads. A passage indexed before the
+hash was written (2026-12-15), whoever wrote the document, or a hash no version
+has, opens as before. Such a passage gets its hash the next time its document is
+declared: `place()`, which runs only when the index shows the declared file in
+full, names that file on every passage without a hash and never changes a hash a
+passage has. „Projekt neu indizieren“ (`POST /api/projects/{id}/reindex`) reads
+every document of a project again, the agent's filed ones included; for single
+documents in any office the operator has `scripts/files_read_again.py`
+([how](../technical-reference/document-ingestion.md#the-operator-reads-named-documents-again)).
+Only a passage of an office document carries it: a shared-corpus hit has no
+stored versions to open, and an IFC model is indexed from its digest, whose hash
+no version of the model has. The registry keeps each version of a page as its
+own source and passage (`citations/registry.py`, the version id, or the content
+hash of a hit that has none, is part of the `_by_document` key and of the
+passage key): a read of v2 and a read of v3 of the same page stay apart, and a
+versioned read never merges into an index hit's text or the other way round.
+
+The version belongs to the citation, not to the document: the UI keeps it on
+each citation's locus (`CitationLocus.version`, `lib/citations/model.ts`), so
+one answer that quotes `Plan.pdf@v2` and `Plan.pdf` (v3) opens each at its own
+version. The peek opens the cited version, not whatever is current now. Opening
+asks the document's versions (`GET /api/documents/{id}/versions`) and, when the
+cited one is no longer current, its bytes are open to the reader and the version
+route shows it inline (a PDF or an image, `servesVersionInline` in
+`bff/documents/inline-version-types.ts`, the set `streamVersionFile` serves
+inline), shows that version's file (`features/chat/lib/citations/cited-version.ts`,
+`citedVersionStanding`; `source-preview/use-document-preview.tsx`). Any other
+type, an older `.xlsx` or `.md`, opens as today in the workspace viewer. When the
+current version is newer, the peek's meta line says „S. 1 · Fassung v2“ and a
+chip at the end of the source's label row, „v3 ist aktuell ›“, opens the current one
+(`CitationPeek.tsx`, `SourceMeta` and `VersionMarker`; `hooks/use-cited-version.ts`;
+the number is `currentNumber` of `citedVersionStanding`), only if the reader may
+open it. When the cited version is a draft not signed off, the peek opens the
+published version, its meta line says „Fassung v4“ and a chip says „Entwurf“
+with an ochre glyph (its accessible name adds „nicht freigegeben“), only to a
+reader whose version list shows that draft. A file a person has since replaced
+by another (ADR-0099) is never called current: `VersionMarker` asks for
+`supersededBy` first, so its one chip opens the replacing file, and the meta line
+keeps the quoted version and a draft before „Ältere Fassung“ („S. 1 · Fassung v2
+· Ältere Fassung“). The chip sits in the label row and leaves the title the full
+width; on a touch screen its 44px target makes that row taller. A
+citation stored before versions were cited has no `version` and opens as
+before. An Office file shown through its rendition opens the current rendition,
+which is the only one stored.
 
 ### Two different documents
 
@@ -817,7 +990,16 @@ no switch and no model: the comparison is geometry only, from the two files.
 The panel reads it through `GET /api/documents/{id}/review/changes`
 (`readRevisionChanges`, the operation `revision-changes-get`): the current
 version's comparisons, the changes of the aligned pages, the answers on them,
-the revision's number and uploader, and the bulk notes. The
+the revision's number and uploader, and the bulk notes. Until a comparison is
+kept it says why the lists are empty: `status` is `reading` while the new
+revision is still read, `comparing` while its `revision_changes` job is queued
+or running (`comparedRevision`, with `askAgainInSeconds`), else `none`. A page's
+`differences` counts every change it found: those listed, `leftOut` past the
+page's limit, and `unlisted`, counted by a comparison made before each change
+was kept as a row (migration 0317), which lists none. The sheet's status
+(`getDocumentStatus`) reads the same `comparedRevision`: its `comparison` carries
+the status and the count, and once the comparison found changes its words
+replace the change summary (`withComparedChange`), so the two never disagree. The
 header counts the unasked changes and the asked items the revision touched
 (`changesHeader` in `ui/features/documents/lib/revision-changes.ts`); the lens
 narrows the list to those and counts the rest under "Also waiting on you", so
@@ -889,10 +1071,38 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   reviewer's release marks the released bytes. A forked draft carries its
   source's value with the bytes it copies.
 - **Read by one rule.** `versionBytesPassedScreening` (`document-reader.ts`):
-  the item must have passed, and a version holding a person's upload
-  (`published`, `superseded`) must hold bytes a passing verdict judged, its own
+  the item must have passed, and a version holding item bytes (`published`,
+  `superseded`) must hold bytes a passing verdict judged, its own
   (`screened_hash = content_hash`) or the item's. Workflow text follows the
-  item, the agent's own documents are never held.
+  item.
+- **Who supplied the bytes decides, not who wrote the row.** On a document the
+  agent filed, the agent's bytes are cleared as written: the filing stamps
+  `documents.screened_hash`, and a version the in-product agent writes is
+  stamped (`screenedHashAtWrite`). Each write names its supplier
+  (`supplier` on `ReplaceVersionOptions` and `CreateVersionInput`); unnamed is
+  a person, so a path that forgets it holds rather than clears. The agent
+  supplies the bytes of a filing, of its own draft rewritten in its chat or a
+  task run (`draftWriteOf` for `writer.by === 'agent'`), and of the agent's
+  chat draft filed again (`reviseWithAgentWork`), whoever clicked. An outside
+  MCP client is a person: `actingHuman: false` says who may act, not whose
+  bytes they are. A filing that finds its reference already filed keeps the
+  row's bytes as the agent's only while they are cleared
+  (`recordGeneratedDraft`). When a version becomes the item, by a publish or as
+  the draft that is the item's bytes, a version cleared this way or by its own
+  verdict carries its `screened_hash` onto the item of an agent's document
+  (`clearedItemBytes`); a person's document keeps its item verdict. A person's
+  bytes on the agent's document, a revision upload, a replace under its name or
+  new text in its draft, are stamped by nothing: the item is held from every
+  member but its uploader and the quarantine's reviewers until a verdict passes
+  them, as on a person's own document. Text a person writes into the draft
+  that is the item's bytes makes them its uploader (`documents.created_by`,
+  as a replace upload does), so they still open what they just wrote.
+- **A held draft reaches its reading by its publish.** The file service never
+  reads a draft (`mayBeIndexed` in `apps/workspace/bff/files/declaration.ts`), and its contract
+  has no screening without indexing, so a person's text in the agent's
+  unpublished draft is held until it is published. It cannot be submitted for
+  review while held (409 `held`); its writer publishes it (`file`), the
+  publish declares it, and the verdict opens it to colleagues.
 - **So** a member opens, downloads and compares every screened earlier upload,
   and an upload replaced while it was still being read, after its reading
   failed or while quarantined stays closed to everyone but its uploader and the
@@ -903,6 +1113,12 @@ an earlier upload's bytes is kept on its version: `document_versions.screened_ha
   same bytes overrides. A version superseded before 0131 whose item verdict a
   re-upload had already reset carries no proof and stays closed to members, as
   it was before. `scripts/rls-test-db.sh` checks the rule row by row.
+- **Backfill (0341).** The agent's documents and versions written before carry
+  no stamp. Each was stamped with its current bytes except a person's upload:
+  a version or item whose bytes are an upload on the same document that no
+  verdict passed keeps waiting for its verdict, whether it came as the upload
+  (`origin = 'upload'`) or as a restored version or a person's fork that
+  copied it. `scripts/rls-test-db.sh` checks it row by row.
 
 ## Observability
 
@@ -974,8 +1190,9 @@ its rounds after `getAccessibleDocument` read the sheet. Per revision:
   anyone looked has none and the row says „uploaded“ instead of „issued“.
 - **Review.** The round whose revision number is this one, else a round started
   while this revision was current.
-- **What it brought** (`broughtBy` in `sheet-revision-facts.ts`): items of kind
-  `change` raised on it, and items marked done while it was current.
+- **What it brought** (`broughtBy` in `sheet-revision-facts.ts`): the
+  differences of the newest comparison laid on it, counted as the changes view
+  counts them (`comparedCounts`), and items marked done while it was current.
 
 **One revision** (`GET /api/documents/{id}/revisions/{versionId}`,
 `readSheetRevision`) answers its review read-only and its items: those raised on
@@ -1020,6 +1237,15 @@ still shows its code and date once the new file is current.
 
 ## Known gaps
 
+- **A person's text in the agent's draft written before 0341 stays open.** The
+  rows do not tell it from the agent's, so the backfill stamped it as the
+  agent's.
+- **A person's text in the agent's unpublished draft waits for its publish.**
+  The file service reads no draft and screens nothing it does not index, so
+  until its writer publishes it only they and the quarantine's reviewers open
+  it, and it cannot go to review. A screening-only reading in the files
+  contract would close this.
+
 - **An earlier upload superseded before migration 0131 may stay closed to
   members.** Where the item's verdict about it had already been reset by a
   re-upload, nothing on record proves its bytes passed, so the backfill left it
@@ -1054,7 +1280,8 @@ still shows its code and date once the new file is current.
   for the Index and number the model reads, or for how many boxes land on the
   right spot. Treat both as suggestions, as the UI does.
 - **The change summary compares descriptions, not drawings.** It can miss a
-  changed dimension, and the UI says so. Only what a title block prints (number,
+  changed dimension, and the UI says so. On a drawing the comparison found
+  changes on, the sheet's status says what the comparison found instead. Only what a title block prints (number,
   Index, scale) comes from the sheets themselves. The visual marks are the check on the
   page itself.
 - **A revision's title block is kept only once it was read.** Nothing stamps

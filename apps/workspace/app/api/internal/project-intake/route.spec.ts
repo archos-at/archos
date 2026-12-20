@@ -9,13 +9,9 @@ vi.mock('@/lib/api/internal-envelope', () => ({
   requirePinnedSession: vi.fn(),
 }))
 vi.mock('@/lib/project-intake/service', () => ({
-  intakeNeeds: vi.fn(),
-  recordIntakeValues: vi.fn(),
-  withdrawIntakeValues: vi.fn(),
   reportIntakeProgress: vi.fn(),
   finishIntakeReading: vi.fn(),
 }))
-vi.mock('@/lib/project-intake/proposal-service', () => ({ proposeIntakeBuilding: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', async (original) => ({
   ...(await original<typeof import('@/lib/db/tenant-context')>()),
   withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()),
@@ -23,14 +19,8 @@ vi.mock('@/lib/db/tenant-context', async (original) => ({
 import { requirePinnedSession, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { withTenant } from '@/lib/db/tenant-context'
-import {
-  finishIntakeReading,
-  intakeNeeds,
-  recordIntakeValues,
-  withdrawIntakeValues,
-  reportIntakeProgress,
-} from '@/lib/project-intake/service'
-import { INTERNAL_INTAKE_RESPONSE_SCHEMAS, type InternalIntakeRequest } from '@/lib/project-intake/types'
+import { finishIntakeReading, reportIntakeProgress } from '@/lib/project-intake/service'
+import { INTERNAL_INTAKE_RESPONSE_SCHEMAS } from '@/lib/project-intake/types'
 import type { VerifiedRequestContext } from '@/lib/request-context'
 import { POST } from './route'
 
@@ -51,28 +41,16 @@ const post = (body: unknown, token = SECRET) =>
   POST(
     new Request('https://example.test/api/internal/project-intake', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-grid-internal-token': token },
+      headers: { 'content-type': 'application/json', 'x-internal-token': token },
       body: JSON.stringify(body),
     })
   )
-
-const RECORD: InternalIntakeRequest = {
-  op: 'record',
-  jobId: JOB,
-  values: [{ key: 'building_type@bldg1', value: 'building', evidence: { fileName: 'Einreichplan.pdf', page: 2, quote: 'Wohngebäude' } }],
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.mocked(requireVerifiedContext).mockReturnValue(CONTEXT)
   vi.mocked(requirePinnedSession).mockResolvedValue(SESSION)
-  vi.mocked(intakeNeeds).mockResolvedValue({ needs: [], unreadFiles: ['Einreichplan.pdf'], description: null, location: null, mode: 'active', previousSummary: null })
-  vi.mocked(recordIntakeValues).mockResolvedValue({
-    results: [{ key: 'building_type@bldg1', outcome: 'suggested' }],
-    opened: [{ key: 'storeys_above_ground@bldg1', decisive: true }],
-  })
-  vi.mocked(withdrawIntakeValues).mockResolvedValue({ results: [{ key: 'project_phase', outcome: 'withdrawn' }] })
   vi.mocked(finishIntakeReading).mockResolvedValue({ status: 'ready' })
   vi.mocked(reportIntakeProgress).mockResolvedValue({ filesOpened: 2 })
 })
@@ -83,25 +61,21 @@ afterEach(() => {
 
 describe('POST /api/internal/project-intake', () => {
   it('needs the internal token', async () => {
-    expect((await post({ op: 'needs', jobId: JOB }, 'wrong')).status).toBe(403)
-    expect(intakeNeeds).not.toHaveBeenCalled()
+    expect((await post({ op: 'progress', jobId: JOB, filesOpened: [] }, 'wrong')).status).toBe(403)
+    expect(reportIntakeProgress).not.toHaveBeenCalled()
   })
 
-  it('answers `needs` for the envelope’s project, as its pinned session, in its tenant', async () => {
-    const response = await post({ op: 'needs', jobId: JOB })
+  it('reports progress for the envelope’s project, as its pinned session, in its tenant', async () => {
+    const response = await post({ op: 'progress', jobId: JOB, filesOpened: ['Einreichplan.pdf'] })
 
     expect(response.status).toBe(200)
-    INTERNAL_INTAKE_RESPONSE_SCHEMAS.needs.parse(await response.json())
-    expect(intakeNeeds).toHaveBeenCalledWith(SESSION, PROJECT, JOB)
+    INTERNAL_INTAKE_RESPONSE_SCHEMAS.progress.parse(await response.json())
+    expect(reportIntakeProgress).toHaveBeenCalledWith(SESSION, PROJECT, JOB, ['Einreichplan.pdf'])
     expect(requirePinnedSession).toHaveBeenCalledWith(CONTEXT)
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_1' }, expect.any(Function))
   })
 
-  it('records values, and finishes a reading', async () => {
-    const recorded = await post(RECORD)
-    INTERNAL_INTAKE_RESPONSE_SCHEMAS.record.parse(await recorded.json())
-    expect(recordIntakeValues).toHaveBeenCalledWith(SESSION, PROJECT, JOB, RECORD.op === 'record' ? RECORD.values : [])
-
+  it('finishes a reading', async () => {
     const finished = await post({ op: 'finish', jobId: JOB, summary: 'Gelesen.', documentsRead: ['Einreichplan.pdf'], traceId: 't-1' })
     expect(await finished.json()).toEqual({ status: 'ready' })
     expect(finishIntakeReading).toHaveBeenCalledWith(SESSION, PROJECT, JOB, {
@@ -111,17 +85,19 @@ describe('POST /api/internal/project-intake', () => {
     })
   })
 
-  it('refuses a body that names a project, an unknown op, and a record without values', async () => {
-    expect((await post({ op: 'needs', jobId: JOB, projectId: 'other' })).status).toBe(400)
+  it('refuses a body that names a project, and the operations that moved to the MCP door', async () => {
+    expect((await post({ op: 'progress', jobId: JOB, filesOpened: [], projectId: 'other' })).status).toBe(400)
     expect((await post({ op: 'delete', jobId: JOB })).status).toBe(400)
+    expect((await post({ op: 'needs', jobId: JOB })).status).toBe(400)
     expect((await post({ op: 'record', jobId: JOB, values: [] })).status).toBe(400)
-    expect(intakeNeeds).not.toHaveBeenCalled()
-    expect(recordIntakeValues).not.toHaveBeenCalled()
+    expect((await post({ op: 'withdraw', jobId: JOB, keys: ['k'] })).status).toBe(400)
+    expect(reportIntakeProgress).not.toHaveBeenCalled()
+    expect(finishIntakeReading).not.toHaveBeenCalled()
   })
 
   it('answers a typed 422 for a run outside a project', async () => {
     vi.mocked(requireVerifiedContext).mockReturnValue({ ...CONTEXT, projectId: null } as Partial<VerifiedRequestContext> as VerifiedRequestContext)
-    const response = await post({ op: 'needs', jobId: JOB })
+    const response = await post({ op: 'progress', jobId: JOB, filesOpened: [] })
     expect(response.status).toBe(422)
     expect(await response.json()).toMatchObject({ details: { reason: 'no-project' } })
   })

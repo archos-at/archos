@@ -287,6 +287,16 @@ def test_an_assumed_site_is_said_quietly_and_only_where_law_binds():
     assert "assumption in the project memory" not in (jurisdiction_note() or "")
 
 
+def test_the_office_s_default_place_is_never_called_a_project_s_site():
+    leaf = {**WIRE["gate"]["leaves"][0], "certainty": "unverified", "basis": "office", "places": ["Wien", "Österreich"]}
+    context = parse_knowledge_context({**WIRE, "gate": {**WIRE["gate"], "leaves": [leaf]}})
+    assert (context.site_basis, context.site_places) == ("office", ("Wien", "Österreich"))
+    set_turn_knowledge_context(context)
+    note = jurisdiction_note() or ""
+    assert "the law is read for Wien, the office's default place" in note
+    assert "assumption in the project memory" not in note
+
+
 def test_the_research_doctrine_is_the_method_then_the_note_or_the_chain():
     chain = "Building law at this site, Wien"
     set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", text=chain))

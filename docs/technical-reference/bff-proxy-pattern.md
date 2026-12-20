@@ -74,8 +74,8 @@ When auth is required, these headers are forwarded:
 | Header | Value |
 |--------|-------|
 | `Authorization` | `Bearer {session.accessToken}` — the WorkOS JWT |
-| `X-Grid-Organization-Id` | `session.organizationId` |
-| `X-Grid-User-Id` | `session.userId` |
+| `X-Organization-Id` | `session.organizationId` |
+| `X-User-Id` | `session.userId` |
 
 Source: `apps/workspace/app/api/v1/[...path]/route.ts:175`
 

@@ -49,6 +49,7 @@ const ContextMenuContent = React.forwardRef<
           + OVERLAY_MOTION,
         className,
       )}
+      collisionPadding={8}
       {...props}
     />
   </ContextMenuPrimitive.Portal>

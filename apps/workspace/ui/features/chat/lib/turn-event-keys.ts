@@ -24,10 +24,15 @@ export const TURN_EVENT_KEYS: Record<string, string> = {
   'status.action.fileCheck': 'thinking.turnStatus.',
   'status.action.fileRetry': 'thinking.turnStatus.',
   'status.action.calculation': 'thinking.turnStatus.',
+  'status.action.remember': 'thinking.turnStatus.',
+  'status.action.taskCreated': 'thinking.turnStatus.',
+  'status.action.draftFiled': 'thinking.turnStatus.',
   'status.action.annotationsSet': 'thinking.turnStatus.',
+  'status.action.annotationsPropose': 'thinking.turnStatus.',
+  'status.action.annotationsUpdate': 'thinking.turnStatus.',
+  'status.action.annotationsDelete': 'thinking.turnStatus.',
+  'status.action.annotationsReply': 'thinking.turnStatus.',
   'status.action.deepResearch': 'thinking.turnStatus.',
-  'status.action.resultsRead': 'thinking.turnStatus.',
-  'status.action.historyRead': 'thinking.turnStatus.',
   'status.synthesis': 'thinking.turnStatus.',
   'status.citations': 'thinking.turnStatus.',
   'status.repair': 'thinking.turnStatus.',
@@ -88,5 +93,26 @@ export const renderTurnEventKey = (
   return rendered && rendered !== `${prefix}${key}` ? rendered : null
 }
 
-export const stepEventLiveText = (step: Pick<StoredThinkingStep, 'turnEvent'>, t: StepEventTranslator): string | null =>
-  step.turnEvent ? renderTurnEventKey(step.turnEvent.key, step.turnEvent.values, t) : null
+const SEARCH_KEY = 'status.retrieval.withQuery'
+const CLIPPED = '…'
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+/** A search's query, only when the backend kept it whole and it is not the asker's own question
+ *  (`null`: the question is unknown, so the query is never quoted). */
+const searchedQuery = (step: Pick<StoredThinkingStep, 'turnEvent'>, question: string | null): string | undefined => {
+  if (question === null) return undefined
+  if (!step.turnEvent || modernizeTurnEventKey(step.turnEvent.key) !== SEARCH_KEY) return undefined
+  const query = step.turnEvent.values?.query?.trim()
+  if (!query || query.endsWith(CLIPPED) || words(query) === words(question)) return undefined
+  return query
+}
+
+export const stepEventLiveText = (
+  step: Pick<StoredThinkingStep, 'turnEvent'>,
+  t: StepEventTranslator,
+  question: string | null = null
+): string | null => {
+  const query = searchedQuery(step, question)
+  if (query) return t('thinking.turnStatus.status.retrieval.query', { query })
+  return step.turnEvent ? renderTurnEventKey(step.turnEvent.key, step.turnEvent.values, t) : null
+}

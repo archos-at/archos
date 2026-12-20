@@ -22,7 +22,7 @@ import { expectGenerated } from '@/test-utils/generated-file'
 import { jsonSchemaDocument } from '@/lib/api/zod-json-schema'
 import { graphFromProposals } from '../chain/from-proposals'
 import { MAX_PROPOSED_RECORDS, proposeRecordsBodySchema } from '../platform/wire'
-import { resolveKnowledgeContext } from './resolve'
+import { editionBindingsOf, resolveKnowledgeContext } from './resolve'
 import { knowledgeContextSchema } from './wire'
 
 const ROOT = join(process.cwd(), '..', '..')
@@ -57,13 +57,14 @@ const contextAt = (territoryId: string, entitled = 'AT', at = graph) =>
     resolveKnowledgeContext({
       homeCountry: 'AT',
       entitled: new Set(['AT', entitled]),
-      sites: [{ territoryId, certainty: 'verified' }],
+      sites: [{ territoryId, certainty: 'verified', basis: 'project' }],
       graph: at,
       truncated: false,
       date: DATE,
       now: new Date(`${DATE}T12:00:00Z`),
       procedures: [],
       packSeqs: { AT: 1, EU: 1 },
+      editionBindings: editionBindingsOf(at, [territoryId.slice(0, 2)]),
     }),
   )
 
@@ -127,6 +128,21 @@ describe('the knowledge context’s contract with the Python tier', () => {
         if (use.role !== 'binding') expect(use.roleSince, use.workId).toBeNull()
       }
     }
+  })
+
+  it('names each edition of a guideline a Land makes binding, and the Länder it binds in on the day', () => {
+    const contexts = JSON.parse(generated) as Record<string, { knowledgeContext: ReturnType<typeof contextAt> }>
+    const editions = contexts['AT-9'].knowledgeContext.editions ?? []
+    expect(editions.length).toBeGreaterThan(0)
+    const bound = editions.filter((edition) => edition.bindings.length > 0)
+    expect(bound.length).toBeGreaterThan(0)
+    expect(bound.some((edition) => edition.bindings.some((binding) => binding.territory === 'Wien') && edition.bindings.length > 1)).toBe(true)
+    for (const edition of editions) expect(edition.label, edition.editionId).toBeTruthy()
+    for (const binding of bound.flatMap((edition) => edition.bindings)) {
+      expect(binding.title, binding.workId).toBeTruthy()
+      expect(binding.since, binding.workId).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    }
+    expect(contexts[OPEN].knowledgeContext.editions).toBeUndefined()
   })
 
   it('is the committed fixture', () => {

@@ -129,7 +129,6 @@ updates:
       - dependency-name: "typescript-api"
         versions: [">=7"]
       - dependency-name: "bun-types"
-        versions: ["1.4.5"]
       # The runtime is Node 22 (`FROM node:22-slim` in the Dockerfiles,
       # node-version "22" in CI), so newer @types/node majors type APIs that
       # crash at runtime. Lift this when the runtime moves to a new major, and
@@ -277,6 +276,20 @@ updates:
     open-pull-requests-limit: 1
     allow:
       - dependency-name: "ghcr.io/actions/actions-runner"
+
+  - package-ecosystem: docker
+    directory: "/deploy/gotenberg"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Vienna
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "gotenberg/gotenberg"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: bun
     directory: "/apps/browser-renderer"

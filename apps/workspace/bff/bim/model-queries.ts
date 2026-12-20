@@ -80,12 +80,14 @@ export async function listBimModels(
     projectId?: string | null
     includeOfficeShelf?: boolean
     limit?: number
+    offset?: number
     hiddenFolderIds?: readonly string[]
     reader: DocumentReader
   }
 ): Promise<BimModelHeader[]> {
   const db = getDb()
-  const limit = Math.min(Math.max(1, Math.trunc(options.limit ?? 50)), 200)
+  const limit = Math.max(1, Math.trunc(options.limit ?? 50))
+  const offset = Math.max(0, Math.trunc(options.offset ?? 0))
   const officeShelfScope = and(eq(documents.scope, 'office_shelf'), outsideTheBin())
   const scope =
     options.projectId === undefined
@@ -112,7 +114,8 @@ export async function listBimModels(
           documentVisibleTo(options.reader)
         )
       )
-      .orderBy(desc(bimModels.updatedAt))
+      .orderBy(desc(bimModels.updatedAt), desc(bimModels.id))
       .limit(limit)
+      .offset(offset)
   )
 }

@@ -168,6 +168,15 @@ describe('reading a model must not spend the budget uploading one needs', () => 
     expect(walkRequests + 12).toBeLessThanOrEqual(BIM_QUERY_LIMIT.limit)
   })
 
+  it('gives the agent’s calls to the door their own bucket, so an outside client cannot spend a turn’s budget', async () => {
+    const { AGENT_MCP_REQUEST_LIMIT, MCP_REQUEST_LIMIT } = await import('./catalog')
+    const subject = nextSubject()
+    for (let i = 0; i < (MCP_REQUEST_LIMIT.burst?.limit ?? MCP_REQUEST_LIMIT.limit); i++) await consumeLimit(MCP_REQUEST_LIMIT, subject)
+
+    expect((await consumeLimit(MCP_REQUEST_LIMIT, subject)).allowed).toBe(false)
+    expect((await consumeLimit(AGENT_MCP_REQUEST_LIMIT, subject)).allowed).toBe(true)
+  })
+
   it('keeps every rule in the catalog on its own key', async () => {
     const { LIMIT_CATALOG } = await import('./catalog')
     const names = Object.values(LIMIT_CATALOG).map((rule) => rule.name)

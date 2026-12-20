@@ -100,8 +100,28 @@ def expected_values(records: list[dict], relation: dict) -> dict[str, str | None
     return {
         "edition": _year(edition["label"]),
         "lgbl": lgbl.group(1) if lgbl else None,
-        "in_force": relation["validFrom"],
+        "in_force": _run_start(records, relation),
     }
+
+
+def _run_start(records: list[dict], relation: dict) -> str:
+    start = relation["validFrom"]
+    for _ in records:
+        earlier = next((r for r in records if _continues(r, relation, start)), None)
+        if earlier is None:
+            return start
+        start = earlier["validFrom"]
+    return start
+
+
+def _continues(record: dict, relation: dict, start: str) -> bool:
+    return (
+        record["type"] == "relation"
+        and record["relationType"] == "makes_binding"
+        and record["from"] == relation["from"]
+        and record["to"] == relation["to"]
+        and record["validTo"] == start
+    )
 
 
 def held_editions(records: list[dict], guideline: str) -> list[str]:

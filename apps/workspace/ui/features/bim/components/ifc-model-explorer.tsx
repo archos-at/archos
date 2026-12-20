@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import { cn } from '@/lib/utils'
 import { formatMeasure, formatPropertyValue } from '../lib/format-value'
+import { readableElementName } from '../lib/model-menu'
 import type { BimModelSummary } from '@/lib/bim/types'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import type { BimHealth } from '@/lib/bim/validate'
@@ -485,7 +486,7 @@ export function IfcElementTable({
                     aria-current={element.globalId === selectedGlobalId}
                     className="w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-1 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1"
                   >
-                    {element.name ?? t('elements.unnamed')}
+                    {readableElementName(element.name) ?? t('elements.unnamed')}
                   </button>
                 </td>
                 <td className="px-2 py-1 text-muted-foreground">{element.storeyName ?? '—'}</td>
@@ -596,7 +597,7 @@ export function IfcPropertyPanel({ element, isLoading, error }: IfcPropertyPanel
               <div key={name} className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{name}</dt>
                 <dd className="text-right font-medium tabular-nums">
-                  {(Math.round(value * 1000) / 1000).toLocaleString(locale)}
+                  {value.toLocaleString(locale, { maximumFractionDigits: 3, signDisplay: 'negative' })}
                 </dd>
               </div>
             ))}

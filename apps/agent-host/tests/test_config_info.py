@@ -45,9 +45,9 @@ def test_requires_matching_token_when_configured(client, monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", "secret-token")
 
     assert client.get("/v1/config/llm-defaults").status_code == 403
-    assert client.get("/v1/config/llm-defaults", headers={"x-grid-internal-token": "wrong"}).status_code == 403
+    assert client.get("/v1/config/llm-defaults", headers={"x-internal-token": "wrong"}).status_code == 403
 
-    ok = client.get("/v1/config/llm-defaults", headers={"x-grid-internal-token": "secret-token"})
+    ok = client.get("/v1/config/llm-defaults", headers={"x-internal-token": "secret-token"})
     assert ok.status_code == 200
     assert ok.json()["llms"]["chat_llm"] == "deepseek/deepseek-v4-flash"
 

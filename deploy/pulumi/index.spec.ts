@@ -180,6 +180,7 @@ describe("the program constructs in the split topology", () => {
       "code-runner": `ghcr.io/archos-at/code-runner:${tag}`,
       "browser-renderer": `ghcr.io/archos-at/browser-renderer:${tag}`,
       files: `ghcr.io/archos-at/files:${tag}`,
+      gotenberg: `ghcr.io/archos-at/gotenberg:${tag}`,
     });
   });
 

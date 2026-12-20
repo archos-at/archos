@@ -538,7 +538,7 @@ def render_inventory_block(
         "hast du\"), answer ONLY from that shelf's files. If the group is empty, say "
         "so. Never fill a gap with another shelf. Bürobibliothek is never the OIB corpus. "
         "When the group says it is incomplete, or the question narrows by folder, name, "
-        "kind or date, `list_files` returns the complete, filtered list.",
+        "kind or date, `document-list` returns the complete, filtered list.",
         "",
     ]
     if any(_folder_of(doc) for doc in docs):
@@ -576,9 +576,9 @@ def render_inventory_block(
         if missing > 0:
             lines.append(
                 f"- (and {missing} more file(s) on this shelf, not listed here — "
-                f'this list is incomplete. `list_files(shelf="{shelf.value}")` shows all, '
-                f"also filtered by folder, name or date; without that call do not treat the list "
-                f"as complete)"
+                "this list is incomplete. `document-list` with this shelf shows all, "
+                "also filtered by folder or name; without that call do not treat the list "
+                "as complete)"
             )
         lines.append("")
 

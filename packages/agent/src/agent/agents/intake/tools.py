@@ -31,7 +31,8 @@ INTAKE_NEEDS_DESCRIPTION = (
     "is asked), and the files no reading has read yet. `decisive`: filling it could change a Bauwerk's "
     "building class. State `open`: nothing on the profile. `suggested`: a document's value is there, unconfirmed; "
     "record it again only from another document, which corroborates it or, if different, is kept beside it for "
-    "a person. `confirmed`: a person confirmed a building-class input; record it only from a document that states "
+    "a person. `confirmed`: a person confirmed a building-class input, shown with its value (`confirmed: 14 m`); "
+    "record it only from a document that states "
     "it (a newer Stand, say): the same value corroborates it, a different one becomes a contradiction a person "
     "decides, and the confirmed value is never overwritten. Answers change as values are recorded: a recorded "
     "value can open new questions (Nutzungen open the Wohnungen of a Wohnbau). A key you know from the "
@@ -92,7 +93,7 @@ def make_intake_tools(
 ) -> list[StructuredTool]:
 
     async def _needs(start: int = 0) -> str:
-        reply = await client.call_intake("needs", client.needs_request(session.job_id))
+        reply = await client.call_needs(session.job_id)
         if not reply.ok:
             session.stale = session.stale or reply.stale
             return reply.refusal

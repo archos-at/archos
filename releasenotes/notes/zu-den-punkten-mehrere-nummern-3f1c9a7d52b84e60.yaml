@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-16
+fixes:
+  - >
+    An explanation that covers several Punkte, such as "Zu den Punkten 7.8.7
+    bis 7.8.10", now opens under each of them, and running headers and page
+    numbers no longer end up in the text or stretch its page range.

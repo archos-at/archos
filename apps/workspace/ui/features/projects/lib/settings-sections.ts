@@ -5,6 +5,7 @@ export const PROJECT_SETTINGS_SECTION_KEYS = [
   'skills',
   'usage',
   'documents',
+  'design',
   'references',
 ] as const
 

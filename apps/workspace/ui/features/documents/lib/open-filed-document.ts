@@ -12,6 +12,7 @@ export interface DocumentStatusRow {
   displayName: string | null
   fileSize: number | null
   contentType: string | null
+  contentHash: string | null
   status: string | null
   createdAt: string
   errorMessage: string | null
@@ -67,6 +68,7 @@ function statusRow(body: unknown): DocumentStatusRow | null {
     displayName: text('displayName'),
     fileSize: count('fileSize'),
     contentType: text('contentType'),
+    contentHash: text('contentHash'),
     status: text('status'),
     createdAt: text('createdAt') ?? new Date().toISOString(),
     errorMessage: text('errorMessage'),
@@ -86,7 +88,7 @@ function statusRow(body: unknown): DocumentStatusRow | null {
 
 export interface DocumentPeekTarget {
   documentId: string
-  source: 'project' | 'office' | 'session'
+  source: 'project' | 'office' | 'personal' | 'session'
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
@@ -95,17 +97,19 @@ export interface DocumentPeekTarget {
   beforeOpen?: (row: DocumentStatusRow) => boolean
 }
 
-export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
-  let body: unknown = null
+export async function readDocumentStatus(documentId: string): Promise<DocumentStatusRow | null> {
   try {
-    const response = await fetch(`/api/documents/${encodeURIComponent(target.documentId)}/status`)
-    if (!response.ok) return false
-    body = await response.json()
+    const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}/status`)
+    if (!response.ok) return null
+    return statusRow(await response.json())
   } catch (error) {
     console.debug('[documents] could not read the document to open', error)
-    return false
+    return null
   }
-  const row = statusRow(body)
+}
+
+export async function openDocumentPeek(target: DocumentPeekTarget): Promise<boolean> {
+  const row = await readDocumentStatus(target.documentId)
   if (!row) return false
   if (target.stillWanted && !target.stillWanted()) return true
   if (target.beforeOpen && !target.beforeOpen(row)) return true

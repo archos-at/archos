@@ -1,0 +1,19 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    Asked which edition of an OIB-Richtlinie bound in a Land on a given day,
+    ARCHOS now answers from the binding data instead of searching RIS: the
+    edition, the ordinance and its first and last day. Asked what applied
+    before, it lists the Land's editions by period and points to the
+    transitional provisions for procedures that were pending.
+  - >
+    Niederösterreich's OIB records cite § 3 NÖ BTV 2014 as amended by LGBl.
+    73/2026 from 18 December 2026, and Tirol's 2019 editions name § 38 TBV
+    2016 until 15 July 2026.
+  - >
+    When a passage names a table of another guideline, such as "Tabelle 3 der
+    OIB-Richtlinie 2" in OIB-Richtlinie 2.2, the offered call opens that
+    guideline's table, not the table with the same number in the document
+    you are reading.

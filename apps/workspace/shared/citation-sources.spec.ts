@@ -226,6 +226,56 @@ describe('an unnumbered sources section the model wrote, over metadata without [
   })
 })
 
+const OIB_3 = 'oib-rl-3-2023-text-192f7d863f80.pdf'
+
+const ONE_PAGE_ANSWER =
+  'Regelfall ≥ 2,50 m [1]. Höchstens drei Wohnungen ≥ 2,40 m [2]. Dachschrägen über die Hälfte [3].\n\n' +
+  '## Quellen\n' +
+  `- [1] [KB] ${OIB_3}, p.11\n` +
+  `- [2] [KB] ${OIB_3}, p.11\n` +
+  `- [3] [KB] ${OIB_3}, p.11`
+
+const ONE_PAGE_CITATIONS = {
+  v: 1,
+  sources: (['11.2.2', '11.2.3', '11.2.4'] as const).map((clause, index) => ({
+    number: index + 1,
+    kind: 'building_law',
+    lane: 'building_law_oib',
+    origin: 'kb',
+    title: 'OIB-Richtlinie 3, Ausgabe Mai 2023',
+    clause,
+    page: 11,
+    file_name: OIB_3,
+    citation_key: `${OIB_3}, p.11`,
+    content: `[KB] ${OIB_3}, p.11`,
+    document_id: `doc:base_corpus:${OIB_3}`,
+    collection: 'base_corpus',
+  })),
+}
+
+describe('three clauses cited from one page', () => {
+  it('lists each number at the clause its passage quotes, not the first clause of the page', () => {
+    const text = answerTextForAgent(ONE_PAGE_ANSWER, { citations: ONE_PAGE_CITATIONS, answeredAt: ANSWERED_AT })
+
+    expect(text).toMatch(/^\[1\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.2, S\. 11/m)
+    expect(text).toMatch(/^\[2\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.3, S\. 11/m)
+    expect(text).toMatch(/^\[3\] OIB-Richtlinie 3, Ausgabe Mai 2023, Pkt\. 11\.2\.4, S\. 11/m)
+  })
+
+  it('gives an agent asking over MCP one source per clause', () => {
+    const evidence = answerEvidence(
+      { metadata: { citations: ONE_PAGE_CITATIONS }, createdAt: ANSWERED_AT },
+      { conversationId: 'c1', projectId: null }
+    )
+
+    expect(evidence.sources?.map(({ page, clause }) => [page, clause])).toEqual([
+      [11, '11.2.2'],
+      [11, '11.2.3'],
+      [11, '11.2.4'],
+    ])
+  })
+})
+
 describe('an answer stored without metadata', () => {
   it('keeps the lines the model wrote, the only sources it has', () => {
     expect(answerTextForAgent(ANSWER)).toContain('[1] [KB] oib-rl-2-2023-text-80c174ce27a0.pdf, p.4')

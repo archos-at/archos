@@ -21,7 +21,7 @@ def _setup_registry():
                 "id": "web_search",
                 "name": "Web Search",
                 "description": "Search the web for real-time information.",
-                "tools": ["web_search_tool", "web_search", "tavily_search"],
+                "tools": ["web_search", "web_search", "tavily_search"],
             },
             {
                 "id": "knowledge_layer",
@@ -104,7 +104,7 @@ class TestFilterToolsBySourcesBasic:
 
     def test_filter_empty_sources_keeps_unmapped_tools(self):
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         knowledge_tool = MagicMock()
         knowledge_tool.name = "knowledge_search"
         calculator = MagicMock()
@@ -116,7 +116,7 @@ class TestFilterToolsBySourcesBasic:
 class TestFilterToolsBySourcesWebSearch:
     def test_filter_web_search_includes_web_tools(self):
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         other_tool = MagicMock()
         other_tool.name = "other_tool"
 
@@ -302,7 +302,7 @@ class TestAllMappedToolsFilteredOut:
         from agent.common.data_sources import all_mapped_tools_filtered_out
 
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         assert all_mapped_tools_filtered_out([web_tool], [web_tool], None) is False
 
     def test_no_mapped_tools_in_input_returns_false(self):
@@ -316,7 +316,7 @@ class TestAllMappedToolsFilteredOut:
         from agent.common.data_sources import all_mapped_tools_filtered_out
 
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         calculator = MagicMock()
         calculator.name = "calculator"
         assert all_mapped_tools_filtered_out([web_tool, calculator], [calculator], []) is True
@@ -325,14 +325,14 @@ class TestAllMappedToolsFilteredOut:
         from agent.common.data_sources import all_mapped_tools_filtered_out
 
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         assert all_mapped_tools_filtered_out([web_tool], [], ["nonexistent_source"]) is True
 
     def test_some_mapped_tools_survive_returns_false(self):
         from agent.common.data_sources import all_mapped_tools_filtered_out
 
         web_tool = MagicMock()
-        web_tool.name = "web_search_tool"
+        web_tool.name = "web_search"
         knowledge_tool = MagicMock()
         knowledge_tool.name = "knowledge_search"
         assert all_mapped_tools_filtered_out([web_tool, knowledge_tool], [web_tool], ["web_search"]) is False

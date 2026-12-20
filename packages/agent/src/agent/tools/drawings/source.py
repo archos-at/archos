@@ -13,6 +13,7 @@ from agent.common.stored_file import StoredFileUnavailable
 from agent.common.stored_file import ambiguous_name_message
 from agent.common.stored_file import locate_stored_file
 from agent.common.stored_file import read_stored_file
+from agent.common.version_ref import VersionSelector
 from agent.drawings.dxf_source import UnreadableDrawingError
 from agent.drawings.dxf_source import read_dxf
 from agent.drawings.site import Site
@@ -70,7 +71,13 @@ async def load_site(document: str, building_layers: tuple[str, ...] = ()) -> Loa
     try:
         site = await asyncio.wait_for(
             asyncio.to_thread(
-                _site, resolved.collection, resolved.file_name, headers, building_layers, resolved.document_id
+                _site,
+                resolved.collection,
+                resolved.file_name,
+                headers,
+                building_layers,
+                resolved.document_id,
+                resolved.version,
             ),
             PARSE_TIMEOUT_S,
         )
@@ -88,8 +95,9 @@ def _site(
     headers: dict[str, str],
     building_layers: tuple[str, ...],
     document_id: str | None = None,
+    version: VersionSelector | None = None,
 ) -> Site:
-    stored = _locate(collection, file_name, headers, document_id)
+    stored = _locate(collection, file_name, headers, document_id, version)
     cache_key = (stored.organization_id, stored.file_id, tuple(layer.upper() for layer in building_layers))
     with _CACHE_LOCK:
         parsing = _PARSING.setdefault(cache_key, threading.Lock())
@@ -134,12 +142,20 @@ _REASONS = {
     "too_large": "The DXF is larger than 150 MB; ask for an extract of the area in question.",
     "read_failed": "The stored DXF could not be read; try again shortly.",
     "ambiguous": ambiguous_name_message("{name}"),
+    "no_such_version": "That version of '{name}' does not exist. `document-version-get` with `view: list` lists them.",
+    "version_held": "That version of '{name}' has not passed screening, so no model may read it; tell the person.",
 }
 
 
-def _locate(collection: str, file_name: str, headers: dict[str, str], document_id: str | None) -> StoredFile:
+def _locate(
+    collection: str,
+    file_name: str,
+    headers: dict[str, str],
+    document_id: str | None,
+    version: VersionSelector | None = None,
+) -> StoredFile:
     try:
-        return locate_stored_file(collection, file_name, headers, document_id=document_id)
+        return locate_stored_file(collection, file_name, headers, document_id=document_id, version=version)
     except StoredFileUnavailable as exc:
         raise SiteUnavailableError(_REASONS[exc.reason].format(name=file_name)) from exc
 

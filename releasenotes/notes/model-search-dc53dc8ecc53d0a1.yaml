@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - |
+    The IFC viewer has a search: press Suchen, the slash key or ⌘F and type a name, a class such as „Tür“, a storey, a Kennzeichen or a GlobalId.
+    Picking a hit selects the component and zooms to it, and with several hits the first row isolates them all.

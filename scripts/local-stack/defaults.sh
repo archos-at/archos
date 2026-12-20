@@ -28,6 +28,7 @@ LOCAL_STACK_UI_PORT="${LOCAL_STACK_UI_PORT:-3000}"     # the gateway (server.js)
 LOCAL_STACK_NEXT_PORT="${LOCAL_STACK_NEXT_PORT:-3001}" # `next dev` behind the gateway
 LOCAL_STACK_API_PORT="${LOCAL_STACK_API_PORT:-8000}"   # backend, PROCESS_ROLE=api
 LOCAL_STACK_CHAT_PORT="${LOCAL_STACK_CHAT_PORT:-8001}" # backend, PROCESS_ROLE=chat
+LOCAL_STACK_LLM_PORT="${LOCAL_STACK_LLM_PORT:-4011}"   # fake-llm.mjs, with LOCAL_STACK_LLM=fake
 LOCAL_STACK_PREVIEW_PORT="${LOCAL_STACK_PREVIEW_PORT:-3311}" # `previews`: next dev alone, for /dev/* and captures
 
 # Free disk `previews` and `up` insist on before starting next dev. Turbopack's
@@ -63,3 +64,24 @@ LOCAL_STACK_CLIENT_ID="client_local_stack"
 # own it starts on a placeholder that is never accepted: pages work, and a chat
 # turn is refused by the provider (`Error code: 401` in logs/chat.log).
 LOCAL_STACK_BACKEND_LLM_KEY="${OPENROUTER_API_KEY:-${OPENROUTER_KEY:-local-stack-no-llm-key}}" # pragma: allowlist secret
+
+# `provider`: the backend calls OpenRouter with the key above. `fake`: it calls
+# fake-llm.mjs, which answers every completion with one fixed text and needs no
+# key, so a chat turn runs end to end offline (`smoke-ask`, CI's chat-path job).
+LOCAL_STACK_LLM="${LOCAL_STACK_LLM:-provider}"
+
+# `false`: the backend trusts every caller (REQUIRE_AUTH=false), as most local
+# work wants. `true`: it verifies the session's token against fake-workos.mjs
+# and refuses an authenticated call without a validly signed request context,
+# as staging does; `smoke-ask` needs it to catch a broken handshake.
+LOCAL_STACK_BACKEND_AUTH="${LOCAL_STACK_BACKEND_AUTH:-false}"
+
+# More settings for one side only, as `NAME=value NAME=value`: the backend's two
+# roles, and the UI. For a service this stack does not start, beside which the
+# two need different values (FILES_TOKEN: scripts/turn_census/door_benchmark).
+LOCAL_STACK_BACKEND_ENV="${LOCAL_STACK_BACKEND_ENV:-}"
+LOCAL_STACK_UI_ENV="${LOCAL_STACK_UI_ENV:-}"
+
+# `true`: fake-workos.mjs also knows the platform organization, with no members,
+# which the knowledge carry records its index runs under.
+export LOCAL_STACK_PLATFORM_OFFICE="${LOCAL_STACK_PLATFORM_OFFICE:-false}"

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import unicodedata
 from dataclasses import dataclass
+from dataclasses import replace
 from uuid import UUID
 
 from agent import project_context
@@ -11,10 +12,12 @@ from agent.common.focus_file import get_focused_document_id
 from agent.common.focus_file import get_focused_file_name
 from agent.common.stored_file import AmbiguousDocumentName
 from agent.common.stored_file import ambiguous_name_message
+from agent.common.version_ref import VersionSelector
+from agent.common.version_ref import split_version
 
 from ..canvas import target as canvas_target
-from ..canvas.calls import call
 from ..canvas.calls import envelope
+from ..canvas.calls import list_marks
 from ..canvas.target import Target
 from ..canvas.target import Unresolved
 from ..canvas.target import collection_of
@@ -26,7 +29,8 @@ from ..canvas.target import resolve_target
 NO_FILE = "I do not know which file this document is. Name it in `document` (the file name from the inventory)."
 NOT_FOUND = (
     "Not found: '{name}' is neither a base-corpus document nor a file of this conversation. Name it exactly as the "
-    "inventory or a hit's `Citation:` line lists it, or ask which document is meant; do not guess."
+    "inventory or a hit's citation lists it, or ask which document is meant; do not guess. A project's file is "
+    "found only with that project: in its own conversation, or with its `projectId` from outside one."
 )
 
 
@@ -37,6 +41,7 @@ class Resolved:
     target: Target | None = None
     signed: SignedEnvelope | None = None
     read_by_bff: bool = False
+    version: VersionSelector | None = None
 
     @property
     def document_id(self) -> str | None:
@@ -80,10 +85,10 @@ async def _collection(file_name: str, known: str | None, document_id: str | None
     return await _probe(file_name, document_id)
 
 
-async def _file_name(target: Target, signed: SignedEnvelope) -> str | None:
+async def _file_name(target: Target) -> str | None:
     if target.file_name:
         return target.file_name
-    body = await call({"op": "list"}, target, signed)
+    body = await list_marks(target)
     name = body.get("documentName")
     return name if isinstance(name, str) and name else None
 
@@ -110,18 +115,26 @@ async def _open(document: str) -> Resolved | str:
     if isinstance(target, Unresolved):
         return target.message
     read_by_bff = not target.file_name
-    file_name = await _file_name(target, signed)
+    file_name = await _file_name(target)
     if not file_name:
         return NO_FILE
     collection = await _collection(file_name, target.collection, target.document_id)
     return Resolved(file_name, collection, target, signed, read_by_bff)
 
 
+def _lists_file(name: str) -> bool:
+    match = match_document(name)
+    return not isinstance(match, Unresolved) or match.ambiguous
+
+
 async def resolve_document(document: str) -> Resolved | str:
+    """`Plan.pdf@v3` resolves Plan.pdf and carries v3; a file literally called `Plan.pdf@v3` stays itself."""
+    named, version = split_version(document or "", names_a_file=_lists_file)
     try:
-        return await _resolved(document)
+        resolved = await _resolved(named)
     except AmbiguousDocumentName as ambiguous:
         return ambiguous_name_message(ambiguous.file_name)
+    return replace(resolved, version=version) if version is not None and isinstance(resolved, Resolved) else resolved
 
 
 async def _resolved(document: str) -> Resolved | str:

@@ -51,15 +51,13 @@ def test_ranked_chunks_collapse_to_distinct_units_keeping_the_first_occurrence()
     assert corpus.dedupe_to_units(chunks, limit=1) == [("x.pdf", 5)]
 
 
-def test_the_production_exclusion_list_still_covers_every_change_log_pdf():
-    excluded = corpus.production_excluded_file_names()
+def test_every_change_log_pdf_is_classed_as_a_change_document():
     corpus_dir = corpus.default_corpus_dir()
     if not any(corpus_dir.glob("*.pdf")):
         pytest.skip("no OIB corpus in this checkout — see data/oib/README.md")
-    assert excluded, "production config declares no exclude_file_names — the Änderungen filter is gone"
-    change_logs = {path.name for path in corpus_dir.glob("aenderungen_*.pdf")}
-    assert change_logs, "no aenderungen_* files found — the forbidden-hit metric would measure nothing"
-    assert change_logs <= excluded
+    change_logs = {path.name for path in corpus_dir.glob("*aenderungen*.pdf")}
+    assert change_logs, "no aenderungen files found — the forbidden-hit metric would measure nothing"
+    assert corpus.change_documents(change_logs) == change_logs
 
 
 @pytest.fixture(scope="module")

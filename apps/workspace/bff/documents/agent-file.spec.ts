@@ -11,7 +11,7 @@ vi.mock('./generated', async (importOriginal) => ({
 vi.mock('./lifecycle', () => ({ replaceVersionFile: vi.fn() }))
 vi.mock('./version-creation', () => ({ createDocumentVersion: vi.fn() }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn() }))
-vi.mock('./version-repository', () => ({ findOpenVersion: vi.fn() }))
+vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findOpenVersion: vi.fn() }))
 
 import { ConflictError } from '@/lib/api/errors'
 import { markingIsInBytes } from '@/lib/ai-provenance'

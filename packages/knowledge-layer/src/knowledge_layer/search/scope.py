@@ -92,6 +92,16 @@ def _shelf_name(entry) -> str | None:
     return getattr(shelf, "value", None) or str(shelf)
 
 
+SHELF_WORDS = {"office": "office_shelf"}
+
+
+def restrict_scope_to_shelf(entries, shelf: str | None):
+    named = SHELF_WORDS.get((shelf or "").strip(), (shelf or "").strip())
+    if not named:
+        return entries
+    return [entry for entry in entries if _shelf_name(entry) == named]
+
+
 def restrict_scope_to_turn(entries):
     try:
         from agent.common.focus_file import get_turn_shelves
@@ -114,11 +124,12 @@ def _resolve_target_collections(
 _NON_EVIDENCE_CHUNKING = "page"
 
 
-def base_collection_filters(config: KnowledgeRetrievalConfig, caller_filters: dict | None) -> dict:
+def base_collection_filters(caller_filters: dict | None, *, changes: bool = False) -> dict:
+    from .edition_changes import stored_change_classes
+
     clauses: list[dict] = [{"chunking": {"$ne": _NON_EVIDENCE_CHUNKING}}]
-    excluded = sorted(set(config.exclude_file_names))
-    if excluded:
-        clauses.append({"file_name": {"$nin": excluded}})
+    if not changes:
+        clauses.append({"doc_class": {"$nin": stored_change_classes()}})
     if caller_filters:
         clauses.append(caller_filters)
 

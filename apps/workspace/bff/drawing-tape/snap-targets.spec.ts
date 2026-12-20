@@ -5,9 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('@/lib/drawing-calibrations/repository', () => ({ listDrawingCalibrations: vi.fn() }))
-vi.mock('@/lib/drawing-calibrations/service', () => ({
-  isPdfDocument: (doc: { filename: string }) => doc.filename.endsWith('.pdf'),
-}))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async () => ({ kind: 'reader' })),
 }))
@@ -125,14 +122,14 @@ describe('snapTargetsOfDocument', () => {
     expect(response.headers.get('Cache-Control')).toBe('no-store')
   })
 
-  it('refuses without the entitlement before reading the document, and refuses a file that is no PDF', async () => {
+  it('refuses without the entitlement before reading the document, and refuses a file without pages', async () => {
     await expect(
       snapTargetsOfDocument({ ...SESSION, featureFlags: [] } as never, 'doc-1', 1, null)
     ).rejects.toBeInstanceOf(FeatureDisabledError)
     expect(getAccessibleDocument).not.toHaveBeenCalled()
     vi.mocked(getAccessibleDocument).mockResolvedValue({
       ...DOC,
-      filename: 'plan.dxf',
+      filename: 'Haus.ifc',
       contentType: null,
     } as never)
     await expect(snapTargetsOfDocument(SESSION, 'doc-1', 1, null)).rejects.toMatchObject({

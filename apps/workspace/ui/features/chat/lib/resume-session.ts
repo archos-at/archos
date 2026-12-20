@@ -1,4 +1,4 @@
-import { conversationMatchesProject, conversationsOnSide } from './project-scope'
+import { conversationMatchesProject, conversationsOnSide, rememberedOnSide } from './project-scope'
 
 export const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000
 
@@ -43,6 +43,7 @@ export interface ArrivalState {
   currentUserId: string | null
   currentConversation: { id: string; userId?: string | null; projectId?: string | null } | null
   conversations: readonly ArrivalConversation[]
+  lastChatBySide: Readonly<Record<string, string>>
 }
 
 export function openOnSide(
@@ -53,8 +54,16 @@ export function openOnSide(
   return open && open.userId === state.currentUserId && conversationMatchesProject(open, side) ? open.id : null
 }
 
+export function chatToReopen(state: ArrivalState, side: string | null | undefined, now: number = Date.now()): string | null {
+  return (
+    openOnSide(state, side) ??
+    rememberedOnSide(state, side) ??
+    resumableSessionId(conversationsOnSide(state.conversations, state.currentUserId, side), now)
+  )
+}
+
 export function resumesUntil(state: ArrivalState, side: string | null, now: number = Date.now()): number | null {
-  if (openOnSide(state, side)) return Number.POSITIVE_INFINITY
+  if (openOnSide(state, side) || rememberedOnSide(state, side)) return Number.POSITIVE_INFINITY
   const onSide = conversationsOnSide(state.conversations, state.currentUserId, side)
   const resumed = onSide.find((c) => c.id === resumableSessionId(onSide, now))
   return resumed ? timeOf(resumed.updatedAt) + RESUME_WINDOW_MS : null

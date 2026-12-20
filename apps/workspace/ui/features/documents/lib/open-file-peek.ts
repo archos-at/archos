@@ -27,7 +27,7 @@ const ensureCloseClearsSubject = (): void => {
 
 export interface OpenFilePeekOptions {
   file: FileItem
-  source: 'project' | 'office' | 'session' | null
+  source: 'project' | 'office' | 'personal' | 'session' | null
   projectId?: string | null
   projectName?: string | null
   canCollaborate?: boolean
@@ -40,11 +40,12 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
   ensureCloseClearsSubject()
   const shelf =
     options.source === 'office' ? 'office_shelf' : options.source === 'session' ? 'session' : options.source === 'project' ? 'project' : undefined
+  const subjectShelf = shelf ?? (options.source === 'personal' ? 'personal' : undefined)
 
   useFilePreviewStore.getState().open(options.file, options.presentation ?? 'peek', {
     projectId: options.source === 'project' ? (options.projectId ?? undefined) : undefined,
     projectName: options.projectName ?? undefined,
-    scope: options.source === 'office' ? 'officeShelf' : 'files',
+    scope: options.source === 'office' ? 'officeShelf' : options.source === 'personal' ? 'personal' : 'files',
     ...(shelf ? { shelf } : {}),
     canManage: false,
     canCollaborate: options.canCollaborate,
@@ -58,7 +59,7 @@ export function openFilePeek(options: OpenFilePeekOptions): void {
     resourceId: options.file.id,
     title: documentDisplayName(options.file),
     filename: options.file.filename,
-    ...(shelf ? { shelf } : {}),
+    ...(subjectShelf ? { shelf: subjectShelf } : {}),
   })
 }
 

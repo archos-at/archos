@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 
 from agent.common import bff_http
 from agent.common.bff_http import SignedEnvelope
-from agent.tools.workspace.legacy_names import LEGACY_MODE_HEADER
+from agent.common.merged_routes import merged_call
 
 logger = logging.getLogger(__name__)
 
@@ -15,13 +19,38 @@ MCP_PATH = "/api/mcp"
 
 PROTOCOL_VERSION = "2025-11-25"
 
-SEARCH_MODE = "search"
-
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
-REQUEST_TIMEOUT_SECONDS = 30
+RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+
+run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
+
+BACKEND_READ_TIMEOUT_SECONDS = 120
+
+REQUEST_TIMEOUT_SECONDS = BACKEND_READ_TIMEOUT_SECONDS + 10
 
 ERROR_PREFIX = "Error: "
+
+CALL_OPERATION = "call-operation"
+
+CODE_RUN_META_KEY = "workspace/code-run"
+
+RECORDS_META_KEY = "workspace/records"
+
+ModelContent = list[dict[str, Any]] | str
+
+
+def tools_call_body(name: str, arguments: dict[str, Any], *, program: bool = False) -> dict[str, Any]:
+    params: dict[str, Any] = {"name": name, "arguments": arguments}
+    if program or run_proposals_left.get() is not None:
+        params["_meta"] = {CODE_RUN_META_KEY: True}
+    return {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}
+
+
+@dataclass(frozen=True)
+class Attached:
+    mime_type: str
+    data: bytes
 
 
 @dataclass(frozen=True)
@@ -29,6 +58,24 @@ class ToolResult:
     text: str
     structured: dict[str, Any] | None = None
     is_error: bool = False
+    problem: dict[str, Any] | None = None
+    attached: tuple[Attached, ...] = ()
+    images: tuple[Attached, ...] = ()
+    records: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def reason(self) -> str:
+        return self.text.removeprefix(ERROR_PREFIX)
+
+    def model_content(self, text: str) -> ModelContent:
+        if not self.images:
+            return text
+        return [{"type": "text", "text": text}, *(image_block(image) for image in self.images)]
+
+
+def image_block(image: Attached) -> dict[str, Any]:
+    data = base64.b64encode(image.data).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": f"data:{image.mime_type};base64,{data}"}}
 
 
 class WorkspaceError(bff_http.BffError):
@@ -40,11 +87,13 @@ def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = No
     headers = {
         "Accept": "application/json, text/event-stream",
         "MCP-Protocol-Version": PROTOCOL_VERSION,
-        LEGACY_MODE_HEADER: SEARCH_MODE,
         **envelope.headers(),
     }
     if answer_message_id:
         headers[ANSWER_MESSAGE_HEADER] = answer_message_id
+    left = run_proposals_left.get()
+    if left is not None:
+        headers[RUN_PROPOSALS_LEFT_HEADER] = str(max(left, 0))
     return headers
 
 
@@ -74,9 +123,54 @@ def _structured_content(message: dict[str, Any]) -> dict[str, Any] | None:
     return structured if isinstance(structured, dict) else None
 
 
+def _records(message: dict[str, Any]) -> dict[str, Any]:
+    result = message.get("result")
+    meta = result.get("_meta") if isinstance(result, dict) else None
+    records = meta.get(RECORDS_META_KEY) if isinstance(meta, dict) else None
+    return records if isinstance(records, dict) else {}
+
+
 def _is_error(message: dict[str, Any]) -> bool:
     result = message.get("result")
     return isinstance(result, dict) and bool(result.get("isError"))
+
+
+def _problem(message: dict[str, Any]) -> dict[str, Any] | None:
+    result = message.get("result")
+    structured = result.get("structuredContent") if isinstance(result, dict) else None
+    problem = structured.get("problem") if isinstance(structured, dict) else None
+    return problem if isinstance(problem, dict) else None
+
+
+def _attached(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        resource = item.get("resource") if isinstance(item, dict) and item.get("type") == "resource" else None
+        blob = resource.get("blob") if isinstance(resource, dict) else None
+        if not isinstance(blob, str):
+            continue
+        try:
+            data = base64.b64decode(blob, validate=True)
+        except binascii.Error, ValueError:
+            continue
+        found.append(Attached(str(resource.get("mimeType") or "application/octet-stream"), data))
+    return tuple(found)
+
+
+def _images(message: dict[str, Any]) -> tuple[Attached, ...]:
+    result = message.get("result")
+    found: list[Attached] = []
+    for item in (result.get("content") or []) if isinstance(result, dict) else []:
+        data = item.get("data") if isinstance(item, dict) and item.get("type") == "image" else None
+        mime_type = item.get("mimeType") if isinstance(item, dict) else None
+        if not isinstance(data, str) or not isinstance(mime_type, str) or not mime_type.startswith("image/"):
+            continue
+        try:
+            found.append(Attached(mime_type, base64.b64decode(data, validate=True)))
+        except binascii.Error, ValueError:
+            continue
+    return tuple(found)
 
 
 def _result_text(message: dict[str, Any]) -> str:
@@ -99,22 +193,40 @@ def call_tool(
     return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
 
 
-def call_tool_result(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
+def ask_as_program(
+    operation: str, given: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
 ) -> ToolResult:
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    name, sent = merged_call(operation, given)
+    arguments = {"name": name, "input": sent}
+    return call_tool_result(CALL_OPERATION, arguments, envelope, answer_message_id=answer_message_id, program=True)
+
+
+def call_tool_result(
+    name: str,
+    arguments: dict[str, Any],
+    envelope: SignedEnvelope,
+    *,
+    answer_message_id: str | None = None,
+    program: bool = False,
+) -> ToolResult:
+    body = tools_call_body(name, arguments, program=program)
     try:
         response = bff_http.send(
             "POST",
             MCP_PATH,
             timeout=REQUEST_TIMEOUT_SECONDS,
             body=body,
-            query={"mode": SEARCH_MODE},
             headers=request_headers(envelope, answer_message_id),
         )
         message = _jsonrpc_from(response.body.decode("utf-8"), response.content_type)
         return ToolResult(
-            text=_result_text(message), structured=_structured_content(message), is_error=_is_error(message)
+            text=_result_text(message),
+            structured=_structured_content(message),
+            is_error=_is_error(message),
+            problem=_problem(message),
+            attached=_attached(message),
+            images=_images(message),
+            records=_records(message),
         )
     except bff_http.BffNotConfiguredError as exc:
         raise WorkspaceError(str(exc)) from exc

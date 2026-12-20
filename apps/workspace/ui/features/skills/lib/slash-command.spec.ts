@@ -74,11 +74,12 @@ describe('resolveSlashInvocation', () => {
   })
 
   it('resolves a retired skill name to the skill that replaced it, and keeps the typed token', () => {
-    expect(resolveSlashInvocation('/office-pdf-charts bis Freitag', ['office-pdf', 'hygiene'])).toEqual({
-      skillName: 'office-pdf',
+    expect(resolveSlashInvocation('/office-pdf-charts bis Freitag', ['pdf', 'hygiene'])).toEqual({
+      skillName: 'pdf',
       token: 'office-pdf-charts',
       argument: 'bis Freitag',
     })
+    expect(resolveSlashInvocation('/office-word', ['docx'])?.skillName).toBe('docx')
     expect(resolveSlashInvocation('/office-pdf-charts', ['hygiene'])).toBeNull()
   })
 
@@ -100,10 +101,10 @@ describe('resolveSlashInvocation', () => {
 describe('filterSlashCommands', () => {
   it('finds a skill by a retired name it replaced', () => {
     const renamed = [
-      { name: 'office-pdf', description: 'PDFs und Diagramme.' },
+      { name: 'pdf', description: 'PDFs und Diagramme.' },
       { name: 'hygiene', description: 'Aufenthaltsraum.' },
     ]
-    expect(filterSlashCommands(renamed, 'office-html').map((skill) => skill.name)).toEqual(['office-pdf'])
+    expect(filterSlashCommands(renamed, 'office-html').map((skill) => skill.name)).toEqual(['pdf'])
   })
 
   it('ranks a name prefix above a name substring above a description match', () => {

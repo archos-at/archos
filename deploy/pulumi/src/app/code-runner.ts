@@ -17,7 +17,7 @@ export const CODE_RUNNER = {
   name: "code-runner",
   port: 8080,
   uid: 1001,
-  callers: [CHAT_TIER, "agent-worker"] as const,
+  callers: [CHAT_TIER, "agent-worker", "frontend"] as const,
   workDir: "/run/code-runner/do",
   workDirSizeLimit: "1Gi",
   tmpSizeLimit: "64Mi",

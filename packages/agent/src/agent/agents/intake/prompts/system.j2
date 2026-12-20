@@ -32,7 +32,7 @@ When several reads do not depend on each other, request them in one response.
 </tools>
 
 <budget>
-About {{ max_steps }} tool calls and {{ max_minutes }} minutes; after that only `finish_intake` runs.
+About {{ max_steps }} tool calls and {{ max_minutes }} minutes; after that only `finish_intake` runs. Each tool result ends with the run's clock: the seconds elapsed and the tool calls used so far.
 </budget>
 
 <working_alone>

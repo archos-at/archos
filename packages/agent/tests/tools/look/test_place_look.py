@@ -18,6 +18,7 @@ from PIL import Image
 from agent.common import image_view_budget
 from agent.common.focus_file import set_turn_intent
 from agent.common.focus_region import FocusRegion
+from agent.common.tool_facts import facts_of
 from agent.tools.look import place_look as place
 from agent.tools.look import register
 from agent.tools.look.place_look import framed_jpeg
@@ -124,7 +125,7 @@ class TestTheOpening:
         class Turn:
             focus_region = None
 
-        assert await place.place_look(Turn(), ("look",)) == []
+        assert await place.place_look(Turn(), ("call_operation",)) == []
         Turn.focus_region = FRAME
         assert await place.place_look(Turn(), ("read_file",)) == []
 
@@ -141,14 +142,17 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", shown)
 
-        call, result = await place.place_look(Turn(), ("look", "read_file"))
+        call, result = await place.place_look(Turn(), ("call_operation", "read_file"))
 
         assert asked == [("Grundriss_EG.pdf", FRAME)]
         assert isinstance(call, AIMessage) and isinstance(result, ToolMessage)
         [made] = call.tool_calls
-        assert made["name"] == "look"
-        assert made["args"] == {"document": "Grundriss_EG.pdf", "page": 1, "region": [0.4, 0.4, 0.2, 0.1]}
-        assert result.tool_call_id == made["id"] and result.name == "look"
+        assert made["name"] == "call_operation"
+        assert made["args"] == {
+            "name": "document-look",
+            "input": {"document": "Grundriss_EG.pdf", "page": 1, "region": [0.4, 0.4, 0.2, 0.1]},
+        }
+        assert result.tool_call_id == made["id"] and result.name == "call_operation"
         assert result.content == [{"type": "text", "text": "the place"}]
 
     async def test_a_place_that_fails_to_show_leaves_the_look_to_the_model(self, monkeypatch) -> None:
@@ -161,9 +165,9 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", broken)
 
-        call, result = await place.place_look(Turn(), ("look",))
+        call, result = await place.place_look(Turn(), ("call_operation",))
 
-        assert call.tool_calls[0]["args"]["document"] == ""
+        assert call.tool_calls[0]["args"]["input"]["document"] == ""
         assert result.content == place.UNSHOWN
 
     async def test_the_place_is_shown_as_the_turns_model_sees_images(self, monkeypatch) -> None:
@@ -178,7 +182,7 @@ class TestTheOpening:
 
         monkeypatch.setattr(register, "run_place_look", shown)
 
-        _, result = await place.place_look(Turn(), ("look",), "vendor/text-only")
+        _, result = await place.place_look(Turn(), ("call_operation",), "vendor/text-only")
 
         assert result.content == "vendor/text-only"
 
@@ -186,14 +190,14 @@ class TestTheOpening:
         from agent.knowledge import restricted_use
 
         shelf = "proj_holzbau_r0123456789ab"
-        carried: list[set[str]] = []
+        carried: list[list[str]] = []
 
         async def shown(document, frame, **_):
             restricted_use.note_collections_read([shelf])
             return "the place"
 
         async def refused(messages):
-            carried.extend(restricted_use.collections_read(message) for message in messages)
+            carried.extend(facts_of(message).collections for message in messages)
             return [message.model_copy(update={"content": restricted_use.WITHHELD_NOTICE}) for message in messages]
 
         class Turn:
@@ -203,7 +207,7 @@ class TestTheOpening:
         monkeypatch.setattr(register, "run_place_look", shown)
         monkeypatch.setattr(restricted_use, "admit_tool_results", refused)
 
-        call, result = await place.place_look(Turn(), ("look",))
+        call, result = await place.place_look(Turn(), ("call_operation",))
 
-        assert carried == [{shelf}]
+        assert carried == [[shelf]]
         assert isinstance(call, AIMessage) and result.content == restricted_use.WITHHELD_NOTICE

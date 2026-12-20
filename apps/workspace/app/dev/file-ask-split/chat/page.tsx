@@ -144,7 +144,7 @@ export default function FileAskSplitPreview(): JSX.Element {
         />
         <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto outline-none">
           <div data-testid="file-ask-split-preview" data-variant={variant} className="contents">
-            <FilePreviewBridge>
+            <FilePreviewBridge side={null}>
               {/* The REAL chat surface, not a stand-in. `MainLayout` keeps its
                   own inline width rule for the peek, and that rule is only
                   wrong in combination with the split around it — a stand-in

@@ -42,6 +42,7 @@ export const proposedChanges = pgTable(
     applyingBy: text('applying_by'),
     applyingSince: timestamp('applying_since', { withTimezone: true }),
     originTraceId: text('origin_trace_id'),
+    ownShelfOf: text('own_shelf_of'),
   },
   (table) => ({
     projectFk: foreignKey({
@@ -109,6 +110,10 @@ export const proposedChanges = pgTable(
     claimComplete: check(
       'proposed_changes_claim_complete',
       sql`(${table.applyingBy} IS NULL) = (${table.applyingSince} IS NULL)`
+    ),
+    ownShelfOfProposer: check(
+      'proposed_changes_own_shelf_of_proposer',
+      sql`${table.ownShelfOf} IS NULL OR (${table.ownShelfOf} = ${table.onBehalfOf} AND ${table.projectId} IS NULL AND ${table.kind} = 'operation' AND ${table.originConversationId} IS NOT NULL)`
     ),
     claimWhileProposed: check(
       'proposed_changes_claim_while_proposed',

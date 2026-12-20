@@ -90,7 +90,7 @@ describe('the drawing layer is the view', () => {
     serve([], { canMeasure: true })
     render(view({ file: { ...mockFile, contentTypes: ['drawing', 'text'] } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Measure', 'Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
     openDetails()
     fireEvent.click(await screen.findByTestId('document-details-take-room'))
@@ -128,25 +128,28 @@ describe('the drawing layer is the view', () => {
     expect(screen.queryByTestId('document-details-take-room')).toBeNull()
   })
 
-  it('keeps Messen in the bar on a DXF, and says why it cannot measure there', async () => {
-    serve([], { measureNeedsPdf: true })
-    nav.params = new URLSearchParams('doc=dxf-3')
-    render(view({ file: { ...mockFile, id: 'dxf-3', filename: 'Grundriss.dxf', contentType: 'application/dxf' } }))
-    const word = await screen.findByTestId('plan-tool-measure')
-    expect(word).toHaveAttribute('aria-disabled', 'true')
+  it.each([
+    ['a DXF', 'Grundriss.dxf', 'application/dxf'],
+    ['an office file', 'Baubeschreibung.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ])('carries the words of a PDF on %s, and measures on the pages it is shown as', async (_kind, filename, contentType) => {
+    serve([], { canMeasure: true })
+    nav.params = new URLSearchParams('doc=drawn-3')
+    render(view({ file: { ...mockFile, id: 'drawn-3', filename, contentType } }))
+    const bar = await screen.findByTestId('plan-tools')
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
 
+    const word = screen.getByTestId('plan-tool-measure')
+    expect(word).not.toHaveAttribute('aria-disabled')
     fireEvent.click(word)
-    expect(await screen.findByTestId('plan-tool-measure-refused')).toHaveTextContent('Measuring works on PDF drawings')
-    expect(word).not.toHaveAttribute('aria-pressed')
-    expect(screen.queryByTestId('document-details-take-room')).toBeNull()
+    expect(word).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('carries only Anmerkung on a photo, with no word for Messen at all', async () => {
-    serve([])
+  it('carries the words of a PDF on a photo', async () => {
+    serve([], { canMeasure: true })
     nav.params = new URLSearchParams('doc=img-2')
     render(view({ file: { ...mockFile, id: 'img-2', filename: 'Baustelle.jpg', contentType: 'image/jpeg' } }))
     const bar = await screen.findByTestId('plan-tools')
-    expect(within(bar).getAllByRole('button').map((word) => word.textContent)).toEqual(['Annotation'])
+    expect(within(bar).getAllByRole('button').map((tool) => tool.getAttribute('aria-label'))).toEqual(['Measure', 'Annotation'])
   })
 
   it('closes the Details sheet first on Escape when it covers the plan, though the plan has the focus', async () => {

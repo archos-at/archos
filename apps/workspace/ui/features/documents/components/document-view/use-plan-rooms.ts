@@ -74,7 +74,6 @@ export interface PlanRooms {
   exporting: boolean
   exportList: () => void
   correctedBy: (room: RoomView) => RoomCorrector | null
-  stepBack: () => boolean
 }
 
 type Reviewing = Pick<DocumentReview, 'tool' | 'draft' | 'selectedId' | 'select' | 'setDraft'>
@@ -519,12 +518,6 @@ export function usePlanRooms({
     [me]
   )
 
-  const stepBack = useCallback((): boolean => {
-    if (!selected) return false
-    close()
-    return true
-  }, [close, selected])
-
   return {
     enabled,
     canCorrect,
@@ -553,6 +546,5 @@ export function usePlanRooms({
     exporting,
     exportList,
     correctedBy,
-    stepBack,
   }
 }

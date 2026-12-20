@@ -22,3 +22,7 @@ apps/cms/src/payload-types.ts linguist-generated=true
 packages/brand/dist/** linguist-generated=true
 apps/website/src/styles/brand/** linguist-generated=true
 apps/workspace/shared/brand/** linguist-generated=true
+
+# The brand default's design system: its design.json (packages/brand/build-tokens.mjs) and its compiled copy and compiler in the app (sync.mjs)
+packages/document-design/default/design.json linguist-generated=true
+apps/workspace/shared/document-design/** linguist-generated=true

@@ -4,11 +4,15 @@ from typing import Any
 from urllib.parse import quote
 
 from agent.tools.bim.measurement_sources import note_model_read
-from agent.tools.bim.query_build import _valid_building_class
+from agent.tools.bim.rendering import chosen_notice
 from agent.tools.bim.rendering import clipped
 from agent.tools.bim.rendering import listed
 from agent.tools.bim.rendering import render_unresolved
 from agent.tools.bim.rendering import shelf_notice
+
+
+def _valid_building_class(value: int | None) -> int:
+    return value if value and 1 <= value <= 5 else 0
 
 
 def _element_link(
@@ -230,7 +234,7 @@ def _truncation_note(op: str) -> str:
     return "(More hits exist — narrow the query or aggregate.)"
 
 
-def _render(
+def render_query(
     result: dict[str, Any],
     project_id: str | None = None,
     building_class: int = 0,
@@ -244,6 +248,7 @@ def _render(
     note_model_read(ctx.filename, op)
     lines: _Lines = [
         shelf_notice(result),
+        chosen_notice(result),
         f"Model: {ctx.filename}" if ctx.filename else None,
         str(result.get("summary") or ""),
         str(result.get("caveat") or ""),

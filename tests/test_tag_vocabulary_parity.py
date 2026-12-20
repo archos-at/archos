@@ -1,6 +1,5 @@
 import re
 from pathlib import Path
-from typing import get_args
 
 import pytest
 
@@ -8,8 +7,6 @@ from agent.knowledge.document_classification import CORRESPONDENCE_TAG
 from agent.knowledge.document_classification import DISCIPLINE_TAGS
 from agent.knowledge.document_classification import DOCUMENT_TYPE_CRITERIA
 from agent.knowledge.document_classification import DOCUMENT_TYPE_TAGS
-from agent.tools.cross_project.register import Discipline
-from agent.tools.cross_project.register import DocumentType
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TS_VOCAB = REPO_ROOT / "apps" / "workspace" / "bff" / "documents" / "tag-vocabulary.ts"
@@ -32,11 +29,6 @@ def test_document_type_tags_match(ts_source):
 
 def test_discipline_tags_match(ts_source):
     assert _extract_ts_array(ts_source, "DISCIPLINE_TAGS") == list(DISCIPLINE_TAGS)
-
-
-def test_the_cross_project_tool_offers_the_same_vocabulary():
-    assert list(get_args(DocumentType)) == list(DOCUMENT_TYPE_TAGS)
-    assert list(get_args(Discipline)) == list(DISCIPLINE_TAGS)
 
 
 TOKEN = re.compile(r"[a-z][a-z_]*")

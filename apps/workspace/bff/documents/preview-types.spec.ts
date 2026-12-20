@@ -132,6 +132,18 @@ describe('storedContentType', () => {
     expect(storedContentType({ name: 'Kataster.dxf', type: 'image/vnd.dxf' })).toBe('application/dxf')
     expect(storedContentType({ name: 'Kataster.DXF', type: '' })).toBe('application/dxf')
   })
+
+  it('names an untyped picture by its ending, so it is shown and measured as a page', () => {
+    expect(storedContentType({ name: 'Scan.PNG', type: '' })).toBe('image/png')
+    expect(storedContentType({ name: 'Foto.jpg', type: 'application/octet-stream' })).toBe('image/jpeg')
+    expect(storedContentType({ name: 'Skizze.webp', type: 'application/octet-stream' })).toBe('image/webp')
+  })
+
+  it('keeps a type the upload stated, and an untyped file that is no picture untyped', () => {
+    expect(storedContentType({ name: 'Plan.png', type: 'application/pdf' })).toBe('application/pdf')
+    expect(storedContentType({ name: 'Pläne.zip', type: 'application/octet-stream' })).toBe('application/octet-stream')
+    expect(storedContentType({ name: 'Notiz', type: '' })).toBeNull()
+  })
 })
 
 describe('pagePictureType', () => {

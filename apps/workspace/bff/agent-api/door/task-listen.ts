@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { isTerminalAskState, type AskView } from '@/lib/agent-asks/ask-wire'
 import { TASKS_EXTENSION, askOperationsFor, detailedTaskOf, readTask, type AskOperations } from '../ask-calls'
 import type { AgentPrincipal } from '../principal'
-import type { McpCallContext, McpMode } from '../telemetry'
+import type { McpCallContext } from '../telemetry'
 
 export const MAX_LISTENED_TASKS = 20
 
@@ -51,7 +51,7 @@ interface Listener {
 async function readable(listener: Listener, taskId: string, waitSeconds: number): Promise<{ view: AskView; task: object } | null> {
   try {
     const read = await readTask(listener.ctx, listener.ops.get, taskId, waitSeconds)
-    return { view: read.view, task: detailedTaskOf(listener.ops, read) }
+    return { view: read.view, task: detailedTaskOf(listener.ctx, listener.ops, read) }
   } catch (error) {
     if (error instanceof ProtocolError && error.code === ProtocolErrorCode.InvalidParams) return null
     throw error
@@ -60,7 +60,7 @@ async function readable(listener: Listener, taskId: string, waitSeconds: number)
 
 export async function serveTaskListen(
   body: unknown,
-  door: { principal: AgentPrincipal; mode: McpMode },
+  door: { principal: AgentPrincipal },
   signal: AbortSignal,
   onerror: (error: Error) => void,
 ): Promise<Response> {
@@ -81,7 +81,6 @@ export async function serveTaskListen(
         ops,
         ctx: {
           principal: door.principal,
-          mode: door.mode,
           via: 'subscriptions/listen',
           protocol: { era: 'modern', tasks: true, ...(typeof traceparent === 'string' ? { traceparent } : {}) },
         },

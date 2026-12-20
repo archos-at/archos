@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from dataclasses import field
 
 from agent.citations.entries import SourceEntry
+from agent.common.change_marks import without_markers
 from agent.common.quote_polarity import polarity_agrees
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ class UnverifiedQuote:
 
 
 def normalize_for_quote_match(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text)
+    text = without_markers(unicodedata.normalize("NFKC", text))
     text = re.sub(r"-\n", "", text)
     text = re.sub(r"(?m)^[ \t]*>[ \t]?", "", text)
     text = re.sub(r"\s+", " ", text).strip()

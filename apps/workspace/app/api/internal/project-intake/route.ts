@@ -2,14 +2,7 @@ import { UnprocessableError } from '@/lib/api/errors'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
 import { requirePinnedSession, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { withTenant } from '@/lib/db/tenant-context'
-import {
-  finishIntakeReading,
-  intakeNeeds,
-  recordIntakeValues,
-  reportIntakeProgress,
-  withdrawIntakeValues,
-} from '@/lib/project-intake/service'
-import { proposeIntakeBuilding } from '@/lib/project-intake/proposal-service'
+import { finishIntakeReading, reportIntakeProgress } from '@/lib/project-intake/service'
 import { internalIntakeRequestSchema, type InternalIntakeResponse } from '@/lib/project-intake/types'
 
 export const POST = internalApiRoute(
@@ -24,18 +17,6 @@ export const POST = internalApiRoute(
     const session = await requirePinnedSession(context)
     return withTenant({ organizationId: context.organizationId }, async (): Promise<InternalIntakeResponse> => {
       switch (body.op) {
-        case 'needs':
-          return intakeNeeds(session, projectId, body.jobId)
-        case 'record':
-          return recordIntakeValues(session, projectId, body.jobId, body.values)
-        case 'withdraw':
-          return withdrawIntakeValues(session, projectId, body.jobId, body.keys)
-        case 'propose':
-          return proposeIntakeBuilding(session, projectId, body.jobId, {
-            name: body.name,
-            evidence: body.evidence,
-            values: body.values,
-          })
         case 'progress':
           return reportIntakeProgress(session, projectId, body.jobId, body.filesOpened)
         case 'finish':

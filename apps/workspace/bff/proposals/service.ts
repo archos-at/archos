@@ -8,6 +8,7 @@ import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { findOperation } from '@/lib/agent-api/catalog'
+import { requirePersonDecision } from '@/lib/agent-api/person-decision'
 import { describeTargets, requireTargetsReadable, TooManyTargetsError, targetsOf } from '@/lib/agent-api/operation-targets'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { loadOrganizationDirectory } from '@/lib/sharing/directory'
@@ -72,6 +73,7 @@ export interface CreateProposalInput {
   answerMessageId: string | null
   originCardIndex?: number | null
   originTraceId?: string | null
+  ownShelfOf?: string | null
 }
 
 export async function createProposal(session: AuthorizedSession, input: CreateProposalInput): Promise<ProposedChangeRow> {
@@ -99,6 +101,7 @@ export async function createProposal(session: AuthorizedSession, input: CreatePr
     originMessageId: input.answerMessageId,
     originCardIndex: input.answerMessageId ? (input.originCardIndex ?? null) : null,
     originTraceId: input.originTraceId ?? null,
+    ...(input.ownShelfOf ? { ownShelfOf: input.ownShelfOf } : {}),
   })
   if (!created) {
     if (
@@ -315,6 +318,7 @@ export async function applyProposal(
   request: Request,
   options: ApplyProposalOptions = {}
 ): Promise<ProposedChangeView> {
+  requirePersonDecision('Applying a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)
@@ -335,6 +339,8 @@ export async function applyProposal(
       memoryScope: options.memoryScope,
       norms: options.norms,
       proposalId: claim.id,
+      onBehalfOf: claim.onBehalfOf,
+      ownShelfOf: claim.ownShelfOf,
     })
   } catch (error) {
     await releaseProposedChange(session.organizationId, claim)
@@ -347,6 +353,7 @@ export async function applyProposal(
 }
 
 export async function dismissProposal(session: AuthorizedSession, id: string): Promise<ProposedChangeView> {
+  requirePersonDecision('Dismissing a proposal')
   const row = await requireReadableProposal(session, id)
   if (row.status !== 'proposed') throw alreadyDecided(row)
   await requireDecider(session, row)

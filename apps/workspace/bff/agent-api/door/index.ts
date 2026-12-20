@@ -1,11 +1,21 @@
 import { type McpServer, ResourceTemplate, completable, fromJsonSchema } from '@modelcontextprotocol/server'
 import { SKILL_SEARCH_MAX } from '@/lib/skills/types'
 import vocabulary from '@/lib/text/operation-search-vocabulary.json'
+import { findMergedOperation } from '../catalog'
+import { CORE_WORKFLOWS, type CoreWorkflowStep } from '../core-workflows'
 import { readOperationBody } from '../discovery'
-import { audienceOf } from '../exposure'
 import { PROMPT_ICONS, RESOURCE_ICONS } from '../icons'
-import { AGENT_DOMAINS, annotationsOf } from '../operation'
-import { doorOfPrincipal, findVisibleOperation, visibleBackendOperations, visibleOperations } from '../policy'
+import { AGENT_DOMAINS, annotationsOf, codeValuesOf, isCodeOperation, isMerged } from '../operation'
+import {
+  doorOfPrincipal,
+  findVisibleBackendOperation,
+  findVisibleOperation,
+  findVisibleRouteOperation,
+  visibleBackendOperations,
+  visibleOperations,
+  visibleVariants,
+} from '../policy'
+import type { AgentPrincipal } from '../principal'
 import type { McpCallContext } from '../telemetry'
 import { DOOR_DOCS, type DoorDoc } from './docs.generated'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -14,6 +24,9 @@ import { DEPLOY_TEXT, PERSON_SURFACE } from './cache-hints'
 export const GUIDE_URI = 'workspace://guide'
 export const GLOSSARY_URI = 'workspace://glossary'
 export const CATALOG_URI = 'workspace://catalog'
+
+export const CODE_MODE_NOTE =
+  'Rare bulk and maintenance values run only from code mode (script-run); search-operations with `code: true` ranks them.'
 export const PROJECT_URI_TEMPLATE = 'workspace://project/{projectId}'
 
 const PLACEHOLDER = /\{\{(\w+)\}\}/g
@@ -33,9 +46,29 @@ export function glossaryText(): string {
   return `${DOOR_DOCS['glossary.md'].trimEnd()}\n\n${search}\n`
 }
 
+function stepText(step: CoreWorkflowStep): string {
+  const merged = findMergedOperation(step.operation)
+  return merged && step.value ? `\`${step.operation}\` \`${merged.discriminator}: ${step.value}\`` : `\`${step.operation}\``
+}
+
+function runsStep(principal: AgentPrincipal, step: CoreWorkflowStep): boolean {
+  const op = findVisibleOperation(principal, step.operation)
+  if (!op) return findVisibleBackendOperation(principal, step.operation) !== undefined
+  return !isMerged(op) || !step.value || visibleVariants(principal, op).includes(step.value)
+}
+
+export function guideText(principal?: AgentPrincipal): string {
+  const runnable = CORE_WORKFLOWS.filter((workflow) => !principal || workflow.steps.every((step) => runsStep(principal, step)))
+  const lines = runnable.map((workflow) => `- ${workflow.goal} ${workflow.steps.map(stepText).join(' → ')}`)
+  const workflows = `## Common workflows\n\nThe fewest operations that do each, in order:\n\n${lines.join('\n')}`
+  return `${DOOR_DOCS['guide.md'].trimEnd()}\n\n${workflows}\n`
+}
+
 export function catalogText(ctx: McpCallContext): string {
   const rows = [
-    ...visibleOperations(ctx.principal).map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: annotationsOf(op).readOnlyHint === true })),
+    ...visibleOperations(ctx.principal)
+      .filter((op) => !isCodeOperation(op, isMerged(op) ? visibleVariants(ctx.principal, op) : undefined))
+      .map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: annotationsOf(op).readOnlyHint === true })),
     ...visibleBackendOperations(ctx.principal).map((op) => ({ name: op.name, domain: op.domain, summary: op.summary, read: op.annotations.readOnlyHint === true })),
   ]
   const domains = [...new Set<string>([...AGENT_DOMAINS, ...rows.map((row) => row.domain)])]
@@ -44,7 +77,11 @@ export function catalogText(ctx: McpCallContext): string {
     if (ops.length === 0) return []
     return [`## ${domain}\n\n${ops.map((op) => `- \`${op.name}\` (${op.read ? 'read' : 'write'}): ${op.summary}`).join('\n')}\n`]
   })
-  return `# Operations you can run\n\nRun one with call-operation; describe-operation shows its input.\n\n${sections.join('\n')}`
+  const code = visibleOperations(ctx.principal).some((op) =>
+    isMerged(op) ? codeValuesOf(op, visibleVariants(ctx.principal, op)).length > 0 : op.tier === 'code',
+  )
+  const codeLine = code ? `\n${CODE_MODE_NOTE}\n` : ''
+  return `# Operations you can run\n\nRun one with call-operation; describe-operation shows its input.\n\n${sections.join('\n')}${codeLine}`
 }
 
 interface DoorPrompt {
@@ -123,7 +160,7 @@ function argsSchema(args: Readonly<Record<string, string>>, completers: Readonly
 const userMessage = (text: string) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }] })
 
 async function skillNames(ctx: McpCallContext): Promise<string[]> {
-  const read = await readOperationBody(ctx, 'skill-search', { query: { limit: SKILL_SEARCH_MAX } })
+  const read = await readOperationBody(ctx, 'skill-get', { view: 'search', query: { limit: SKILL_SEARCH_MAX } })
   if ('refusal' in read) return []
   return ((read.body as { skills?: { name: string }[] } | null)?.skills ?? []).map((skill) => skill.name)
 }
@@ -137,11 +174,11 @@ async function officeSkillText(ctx: McpCallContext, name: string): Promise<strin
 }
 
 export function offersDoorGuide(ctx: McpCallContext): boolean {
-  return doorOfPrincipal(ctx.principal) === 'office' && audienceOf(ctx.principal) === 'external'
+  return doorOfPrincipal(ctx.principal) === 'office' && ctx.principal.credential !== 'turn'
 }
 
 export function offersProjectResource(ctx: McpCallContext): boolean {
-  return offersDoorGuide(ctx) && findVisibleOperation(ctx.principal, 'project-overview-get') !== undefined
+  return offersDoorGuide(ctx) && findVisibleRouteOperation(ctx.principal, 'project-overview-get') !== undefined
 }
 
 export const MAX_RESOURCE_SUBSCRIPTIONS = 50
@@ -154,7 +191,7 @@ export async function readableProjectUris(ctx: McpCallContext, uris: readonly st
   const readable = await Promise.all(
     candidates.map(async (uri) => {
       const id = PROJECT_URI.exec(uri)?.[1] ?? ''
-      const read = await readOperationBody(ctx, 'project-overview-get', { params: { id } })
+      const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
       return 'refusal' in read ? null : uri
     }),
   )
@@ -168,8 +205,8 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
   server.registerResource(
     'guide',
     GUIDE_URI,
-    { title: 'Working in ' + PRODUCT_NAME, description: 'How the workspace fits together, how ids flow, and which operation reads what.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.guide, cacheHint: DEPLOY_TEXT },
-    async () => markdown(GUIDE_URI, DOOR_DOCS['guide.md']),
+    { title: 'Working in ' + PRODUCT_NAME, description: 'How the workspace fits together, how ids flow, and which operation reads what.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.guide, cacheHint: PERSON_SURFACE },
+    async () => markdown(GUIDE_URI, guideText(ctx.principal)),
   )
   server.registerResource(
     'glossary',
@@ -183,7 +220,7 @@ export function registerDoorGuide(server: McpServer, ctx: McpCallContext): void 
     { title: 'Operations you can run', description: 'Every operation this connection may run, by domain, and whether it reads or writes.', mimeType: 'text/markdown', icons: RESOURCE_ICONS.catalog, cacheHint: PERSON_SURFACE },
     async () => markdown(CATALOG_URI, catalogText(ctx)),
   )
-  if (findVisibleOperation(ctx.principal, 'project-overview-get')) registerProjectResource(server, ctx)
+  if (findVisibleRouteOperation(ctx.principal, 'project-overview-get')) registerProjectResource(server, ctx)
   for (const prompt of DOOR_PROMPTS) {
     const doc = promptDoc(prompt.name)
     const config = { title: prompt.title, description: prompt.description, icons: PROMPT_ICONS[prompt.name as keyof typeof PROMPT_ICONS] }
@@ -230,7 +267,7 @@ function registerProjectResource(server: McpServer, ctx: McpCallContext): void {
     { title: 'A project', description: 'One project’s overview: its profile summary, counts and latest activity.', mimeType: 'application/json', icons: RESOURCE_ICONS.project },
     async (uri, variables) => {
       const id = String(variables.projectId ?? '')
-      const read = await readOperationBody(ctx, 'project-overview-get', { params: { id } })
+      const read = await readOperationBody(ctx, 'project-get', { view: 'overview', params: { id } })
       const text = 'refusal' in read ? JSON.stringify({ error: read.refusal }) : JSON.stringify(read.body)
       return { contents: [{ uri: uri.href, mimeType: 'application/json', text }] }
     },

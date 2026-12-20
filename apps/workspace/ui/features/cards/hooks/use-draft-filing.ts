@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
-import { documentFilesHref } from '@/features/documents/chat-card-parts'
+import { documentFilesHref, refreshShownDocument } from '@/features/documents/chat-card-parts'
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
@@ -76,6 +76,10 @@ function isAlreadySubmitted(error: unknown): boolean {
 
 function projectChangeOf(error: unknown): ProjectChange | null {
   const details = errorDetails(error, 409)
+  if (details?.reason === 'stale_draft') {
+    const current = details.current as { versionNumber?: unknown } | undefined
+    return { versionNumber: typeof current?.versionNumber === 'number' ? current.versionNumber : null }
+  }
   if (details?.reason !== 'changed-in-project') return null
   return { versionNumber: typeof details.versionNumber === 'number' ? details.versionNumber : null }
 }
@@ -216,6 +220,7 @@ export function useDraftFiling({
       setFiledDoc(result)
       setConflict(null)
       decide('filed')
+      void refreshShownDocument(result.documentId)
       return 'filed'
     } catch (fileError) {
       const row = conflictRow(fileError)
@@ -242,7 +247,7 @@ export function useDraftFiling({
   }
 
   const update = (): Promise<DraftFileOutcome> => file(false, {})
-  const fileOverChanges = (): Promise<DraftFileOutcome> => file(false, { overChanges: true })
+  const fileOverChanges = (): Promise<DraftFileOutcome> => file(false, { overChanges: true, overNewer: 'accept' })
   const fileAsOwn = (): Promise<DraftFileOutcome> => file(false, { as: 'own' })
   const release = (): Promise<DraftFileOutcome> => file(lastForce.current, { ...destination.current, release: true })
   const keepConfidential = (): void => setReleaseSources(null)

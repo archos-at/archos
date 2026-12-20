@@ -32,6 +32,7 @@ export interface CountNotes {
   exampleInLegend: boolean
   notLookedAt: number
   leftOut: number
+  unread: number
 }
 
 export interface CountCardProps {
@@ -189,7 +190,7 @@ function Retry({ onRetry, onAnother }: { onRetry: () => void; onAnother: () => v
 
 function Notes({ notes, onRetry, onPickArea }: { notes?: CountNotes; onRetry: () => void; onPickArea: () => void }): JSX.Element | null {
   const t = useTranslations(sheetReviewCopy)
-  if (!notes || (!notes.exampleInLegend && !notes.notLookedAt && !notes.leftOut)) return null
+  if (!notes || (!notes.exampleInLegend && !notes.notLookedAt && !notes.leftOut && !notes.unread)) return null
   return (
     <div className="text-meta mt-2 space-y-1.5" data-testid="sheet-count-notes">
       {notes.exampleInLegend && (
@@ -205,6 +206,17 @@ function Notes({ notes, onRetry, onPickArea }: { notes?: CountNotes; onRetry: ()
             {t('count.notLookedAt', { count: notes.notLookedAt })}{' '}
             <Button type="button" variant="inline" onClick={onRetry} data-testid="sheet-count-retry">
               {t('count.retry')}
+            </Button>
+          </span>
+        </p>
+      )}
+      {notes.unread > 0 && (
+        <p className="text-foreground flex items-start gap-1.5" data-testid="sheet-count-unread-areas">
+          <CircleHelp className="text-warning mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            {t('count.unreadAreas', { count: notes.unread })}{' '}
+            <Button type="button" variant="inline" onClick={onPickArea} data-testid="sheet-count-unread-area">
+              {t('count.pickArea')}
             </Button>
           </span>
         </p>
@@ -331,7 +343,7 @@ export function CountCard(props: CountCardProps): JSX.Element {
   const tally = <div data-testid="sheet-count" data-count={sure.length} data-unsure={open.length} data-scope={scope} data-how={how} />
   if (compact && !expanded)
     return (
-      <CountBar label={label} count={sure.length} line={line} missing={partial || Boolean(props.notes && (props.notes.notLookedAt > 0 || props.notes.leftOut > 0))} open={open} total={places} current={current} onExpand={() => setExpanded(true)} onClose={onClose} onDecide={props.onDecide}>
+      <CountBar label={label} count={sure.length} line={line} missing={partial || Boolean(props.notes && (props.notes.notLookedAt > 0 || props.notes.leftOut > 0 || props.notes.unread > 0))} open={open} total={places} current={current} onExpand={() => setExpanded(true)} onClose={onClose} onDecide={props.onDecide}>
         {tally}
       </CountBar>
     )

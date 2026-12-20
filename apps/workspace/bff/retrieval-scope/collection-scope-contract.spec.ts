@@ -26,7 +26,7 @@ const contract = JSON.parse(readFileSync(FIXTURE, 'utf-8')) as {
   cases: ScopeCase[]
 }
 
-describe('X-Grid-Collection-Scope — the shape the agent decodes', () => {
+describe('X-Collection-Scope — the shape the agent decodes', () => {
   const emitted = contract.cases.filter((entry) => entry.emittedByBff)
 
   test.each(emitted)('the BFF still encodes "$name" byte-for-byte', (scopeCase) => {

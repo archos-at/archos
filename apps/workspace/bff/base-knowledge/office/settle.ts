@@ -77,7 +77,7 @@ async function settleOne(session: AuthorizedSession, row: Row, request: Request,
   const { topics, rootId } = place
   const { stored, entry } = await storedEntryOf(session, row.entryId)
   if (stored.confirmed) {
-    if (row.notNorm) throw new ConflictError('This entry is confirmed; take it off the norms with base-knowledge-unlist.')
+    if (row.notNorm) throw new ConflictError('This entry is confirmed; take it off the norms with base-knowledge-change `act: unlist`.')
     return 'confirmed'
   }
   const lies = entry.folderId ?? null
@@ -86,7 +86,7 @@ async function settleOne(session: AuthorizedSession, row: Row, request: Request,
     return 'not_norm'
   }
   if (row.topicId && !topics.has(row.topicId)) {
-    throw new UnprocessableError('topicId is not a base-knowledge folder; take one from base-knowledge-folder-list.')
+    throw new UnprocessableError('topicId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`.')
   }
   const label = editionOf(row, stored)
   const held = heldEditionsOf(stored, await readOfficeEntries(session.organizationId))

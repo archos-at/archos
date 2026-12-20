@@ -4,31 +4,37 @@ import { unwrapModelSource } from '../lib/model-source'
 import { downloadWithProgress } from '../lib/viewer-camera'
 import { readViewerTheme, viewerOverlayTheme } from '../lib/viewer-scene'
 import { runExclusive } from '../lib/geometry-queue'
-import { noteGeometryEvent } from '../lib/render-frame'
+import { frameOf, noteGeometryEvent } from '../lib/render-frame'
+import { axesInRenderFrame, hasGrid } from '../lib/plan-axes'
+import { totalYupOffset } from '@ifc-lite/geometry/world-frame'
 import { classifyLoadFailure, GpuInitError, ModelDownloadError } from '../lib/load-failure'
 import { guardedKernel, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import type { IfcViewerStatus } from '../components/ifc-viewer-canvas-contract'
 import type { IfcViewerState } from './use-ifc-viewer-state'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
+import { trueNorthOf } from '../lib/true-north'
+import { planOpeningsOf } from '../lib/plan-openings'
 
 type LoadPhase = 'downloading' | 'waiting' | 'building' | 'finalizing'
 
 export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
   const {
-    cameraLoopRef,
     canvasRef,
     elementsRef,
     fittedOnLoadRef,
-    frameRef,
     onStatusRef,
     rendererRef,
     requestFrame,
     setHovering,
     setReady,
+    setTrueNorth,
+    setAxes,
     sourceUrl,
+    stopFrames,
     streamingRef,
     themeRef,
     overlayBaseRef,
+    openingsRef,
   } = viewer
   useEffect(() => {
     let cancelled = false
@@ -73,6 +79,8 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
         downloadedBytes = downloaded.byteLength
         const buffer = await unwrapModelSource(downloaded)
         if (cancelled) return
+        setTrueNorth(trueNorthOf(buffer))
+        setAxes([])
 
         enter('waiting')
         report({ phase: 'parsing', percent: null, meshCount: 0 })
@@ -115,6 +123,9 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             capturePosthogException(new Error(info.message), { source: 'ifc-viewer-device-lost' })
             report({ phase: 'error', percent: null, meshCount: 0, cause: 'device-lost' })
           })
+          renderer.onPersistentRenderDegradation((info) => {
+            capturePosthogException(new Error(info.detail), { source: 'ifc-viewer-degraded', frames: info.consecutiveDegradedFrames, origin: info.origin })
+          })
 
           let count = 0
           for await (const event of geometry.processAdaptive(buffer)) {
@@ -125,6 +136,21 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
             count += event.meshes.length
             report({ phase: 'parsing', percent: null, meshCount: count })
             requestFrame()
+          }
+          if (!cancelled && hasGrid(buffer)) {
+            try {
+              const axes = geometry.parseGridAxes(buffer, { x: 0, y: 0, z: 0, needsShift: false }) ?? []
+              setAxes(axesInRenderFrame(axes, totalYupOffset(frameOf(renderer))))
+            } catch (error) {
+              capturePosthogException(error, { source: 'ifc-viewer-axes' })
+            }
+          }
+          if (!cancelled) {
+            try {
+              openingsRef.current = planOpeningsOf(buffer)
+            } catch (error) {
+              capturePosthogException(error, { source: 'ifc-viewer-openings' })
+            }
           }
           kernel.release()
           return cancelled ? null : count
@@ -195,15 +221,12 @@ export function useIfcModelLoad(viewer: IfcViewerState & IfcViewerFrame) {
           bytes: downloadedBytes,
         })
       }
-      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
-      frameRef.current = null
-      if (cameraLoopRef.current !== null) cancelAnimationFrame(cameraLoopRef.current)
-      cameraLoopRef.current = null
+      stopFrames()
       rendererRef.current?.destroy()
       rendererRef.current = null
       kernel.release()
       setReady(false)
       setHovering(false)
     }
-  }, [sourceUrl, requestFrame])
+  }, [sourceUrl, requestFrame, stopFrames])
 }

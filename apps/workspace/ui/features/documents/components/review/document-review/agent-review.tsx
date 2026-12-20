@@ -55,7 +55,7 @@ export function AgentReview({ review, onWalk, primary = false }: { review: Revie
   const checking = run.checkFixed !== null
   const found = run.status === 'answered' && !checking ? review.counts.proposed : 0
   const line = working
-    ? (liveLine(stepsOf(run.view), tChat) ?? t(checking ? 'review.piloti.checkingFixed' : 'review.piloti.reviewing'))
+    ? (liveLine(stepsOf(run.view), tChat, null) ?? t(checking ? 'review.piloti.checkingFixed' : 'review.piloti.reviewing'))
     : run.status === 'failed'
       ? t('review.piloti.reviewFailed')
       : found > 0

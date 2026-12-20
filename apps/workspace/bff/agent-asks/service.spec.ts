@@ -85,7 +85,6 @@ import {
 } from './service'
 import { CHAT_TURN_DEADLINE_SECONDS, DEFAULT_ASK_MAX_SECONDS } from './ask-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { legacyHeaderName } from '@/lib/http/legacy-header-names'
 
 const SECRET = 'internal-secret'
 const ORG = 'org_1'
@@ -222,7 +221,6 @@ describe('askAgent', () => {
     })
     expect(request.requires).toEqual(ASK_REQUIRES)
     expect(request.headers['x-chat-mode']).toBe('headless')
-    expect(request.headers[legacyHeaderName('x-chat-mode')]).toBe('headless')
     const context = verifyRequestContextEnvelope(
       request.headers['x-request-context'],
       request.headers['x-request-context-sig'],
@@ -271,7 +269,7 @@ describe('askAgent', () => {
             createdAt: new Date(),
             metadata: {
               citations: { v: 1, sources: [{ file_name: 'Konzept.pdf', document_id: 'c:Konzept.pdf', page: 2, is_cited: true }] },
-              provenance: { answerConfidence: 'medium' },
+              stages: { confidence: { answerConfidence: 'medium', confidenceCheck: { status: 'judged', level: 'medium', findings: [] } } },
             },
           } as Message)
         : null,

@@ -58,6 +58,18 @@ describe('errorResponse', () => {
     error.mockRestore()
   })
 
+  it('logs the path of a failed request without its query, so an upload link token never reaches a log line', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const request = new Request('https://piloti.test/api/documents/upload-links/6f1c?token=fakepayload.fakesig', { method: 'PUT' })
+
+    errorResponse(new Error('boom'), request)
+
+    expect(error).toHaveBeenCalled()
+    expect(error.mock.calls[0]?.[0]).toContain('PUT /api/documents/upload-links/6f1c ')
+    expect(JSON.stringify(error.mock.calls.map((call) => call.map(String)))).not.toContain('fakesig')
+    error.mockRestore()
+  })
+
   it('keeps the rate-limit headers a 429 needs while adding its own', async () => {
     const request = makeRequest()
     const decision = {

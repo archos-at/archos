@@ -45,4 +45,5 @@ export {
 export { DraftCard, ThreadCard } from './components/review/thread-card'
 export { MarkRowContent, markRowClassName } from './components/review/mark-row'
 export { markInk } from './components/review/review-page-layer'
+export { back, type FileViewState } from './lib/file-view-machine'
 export { useFilePeekBesideChat } from './components/file-preview-host'

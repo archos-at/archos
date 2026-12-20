@@ -172,7 +172,7 @@ fn words() -> Vec<PageWords> {
 
 fn page(number: u32, text: &str, ink: Ink) -> Page {
     let bounds = Rect { x0: 40.0, y0: 40.0, x1: 500.0, y1: 52.0 };
-    let lines = text.lines().map(|line| Line { text: line.to_owned(), bounds, size: 10.0, bold: false }).collect();
+    let lines = text.lines().map(|line| Line { text: line.to_owned(), bounds, size: 10.0, bold: false, tints: Vec::new() }).collect();
     Page { number, width: 595.0, height: 842.0, blocks: vec![Block::Text(TextBlock { bounds, turn: 0, lines })], ink }
 }
 

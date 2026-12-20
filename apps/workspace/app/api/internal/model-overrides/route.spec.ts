@@ -39,7 +39,7 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token'): Request =>
   new Request('http://localhost/api/internal/model-overrides?organizationId=org_abc', {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/model-overrides', () => {

@@ -40,9 +40,9 @@ with the reason. The design text stays as written; this section is the delta.
 | The read-only async backend (rows, resolution, rendering) | `packages/knowledge-layer/src/knowledge_layer/estate/backend.py` (`EstateBackend`) |
 | Stored page text and the chunk rebuild | `packages/knowledge-layer/src/knowledge_layer/stored_pages.py` |
 | The tools, the `CompositeBackend`, the `/drafts/` route | `packages/agent/src/agent/tools/documents/filesystem.py`, `tools.py` |
-| Citations on `ToolMessage.artifact` | `packages/agent/src/agent/common/citation_collector.py`; read first by `extract_sources_from_tool_result` |
+| Citations on `ToolMessage.artifact` | `packages/agent/src/agent/common/tool_facts.py`; read first by `extract_sources_from_tool_result` |
 | `ToolStep.mount` | `common/wire_v2.py`, `action_rows.ToolStepCallback`; the UI's `executed-steps.ts` |
-| Config | `filesystem: knowledge_search` on `shallow_research_agent` (`configs/config_oib_openrouter.yml`) |
+| Config | was `filesystem: knowledge_search` on `shallow_research_agent`; since ADR-0226 the estate is the door's `files_browse` function (`configs/config_oib_openrouter.yml`) |
 
 Departures, each with its reason:
 
@@ -83,7 +83,7 @@ Departures, each with its reason:
 9. **`mount` has a sixth value, `estate`**, for a call over every estate mount (`grep`
    without a path); absent still means the drafts.
 10. **Deferred:** txt/md/csv are read from their chunks, not their original bytes (the
-    window is still in lines); an IFC model answers with the way to `ifc_query` and
+    window is still in lines); an IFC model answers with the way to `bim_model_query` and
     `ifc_measure`, not the `bim_models` summary; the door (`backend_tools.py`) does not
     serve the new names yet.
 
@@ -146,7 +146,7 @@ the evidence tool surface went from 5,560 to 3,111 tokens per call (o200k).
 | Piece | Where |
 |---|---|
 | The descriptions, bare schema fields, `conclusion` on `grep` and `read_file` | `packages/agent/src/agent/tools/documents/tools.py` (`_ESTATE_DESCRIPTIONS`), `filesystem.py` |
-| `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | `packages/knowledge-layer/src/knowledge_layer/chat_binding.py`, applied in `core/register._chat_bound` only when `filesystem` is set (`estate_paths.reads_the_estate`) |
+| `knowledge_search` (ranked only, `path`) and `list_files` (no tree view) where the estate is read | retired with the chat's own estate tools ([ADR-0226](../adr/0226-the-estate-is-read-at-the-door.md)): the chat reads through the door, whose operations carry their full contracts |
 | A retired argument is an error that names it and its replacement | the chat schemas forbid unknown arguments; `packages/agent/src/agent/common/retired_calls.py` adds the replacement in `tool_errors.render_tool_error` |
 | Shared hints state facts and name no tool | `read_passage/tool.py`, `register.py`, `browse/tool.py`, `document_groups.py`, `chunk_noise.py`, `vector_store/folders.py`, `revision_diff.py` |
 | A citation written as a path resolves to its key | `citations/citation_keys.py::citation_key_of_path` |
@@ -176,6 +176,37 @@ Departures, each with its reason:
    history-with-retired-calls row (a pre-slice conversation resumed on each provider path) is not
    added yet.
 
+**The estate at the door, `files-browse`** ([ADR-0226](../adr/0226-the-estate-is-read-at-the-door.md), built 2026-12-16).
+The four verbs over the estate moved off the chat's own tools onto one backend operation every
+agent reaches: `files-browse`, with `how` (`list`, `tree`, `revisions`, `glob`, `grep`, `read`)
+picking the verb and the verb's arguments beside it (`path`, `pattern`, `depth`, `output_mode`,
+`pages`, `clause`, …). It runs the same `EstateBackend` over the same scope, so a restricted path
+reads as a miss and a read or a `content` grep answers with the same grounding block, sources and
+Herleitung rows. `tree` (the folder cards with the current revision), `revisions` (a document's
+Fassungen and, with `compare_to`, what changed) and a `list` narrowed by `files-list`'s filters
+(`shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort`, `offset`) or given a
+folder that is no mount path run `list_files`' code, so nothing `files-list` did is lost.
+
+| Piece | Where |
+|---|---|
+| The NAT function the door serves | `packages/knowledge-layer/src/knowledge_layer/estate/tool.py` (`files_browse`), listed in `BACKEND_READ_TOOLS` |
+| The operation, its summary and its input | `apps/workspace/bff/agent-api/backend-operations.ts`; `projectId` is optional (`backend-project-id.ts`): without it there is no `/project/` |
+| Our agent's call to it | `agent/common/door_operations.py` (`FILES_BROWSE_VALUES`: the value names the verb the estate logic already keys on; `files_browse_member` and `listing_arguments` send `tree`, `revisions` and a narrowed `list` to `list_files`, for the server and the records alike); `agent/knowledge/files_door.py` presents it with the rows `EstateBackend` wrote; `ToolStepCallback` steps it as that verb on its mount |
+| The chat's own files | `agent/tools/documents/tools.py::chat_filesystem` binds `ls`, `glob`, `grep`, `read_file`, `write_file` and `edit_file` over the drafts, skills, context files, offloaded results and history only; an office path is refused by `core/deep/backend.at_the_door` with a notice that names `files-browse` |
+| An old `files-list` call | `apps/workspace/bff/agent-api/policy.ts` (`backendInputOf`): `view: "tree"` is `how: "tree"`, `revisions_of` is `how: "revisions"`, any other listing the narrowed `list` |
+| How it is found and named | `search-asks.json` (`files-browse`), `operation-search-vocabulary.json` (`liegen`, `Seite`, `Wortlaut`, `Namensmuster`, `Dokument lesen`), `shared/operation-wording.ts` (`filesBrowse`) |
+
+Departures, each with its reason:
+
+1. **It replaces `files-list` at the door.** Both browse the files, and the door offers exactly
+   the operations its ceiling allows. Everything `files-list` did is a value of `files-browse`,
+   and the old name answers for one release as `files-browse` with its input carried over.
+   `list_files` stays a function for the intake agent, and the code behind three of the values.
+2. **`passage-read` is a door read for our agent too**, as it is for every other: no operation is
+   held back for a tool our agent binds.
+3. **Not measured:** the answer suite and the golden run on this change (no model access in the
+   build container).
+
 **The Herleitung rows** ([ADR-0132](../adr/0132-the-herleitung-shows-the-work-one-row-per-call.md),
 amendment of 2026-10-27). §6's table as built, where it departs:
 
@@ -202,7 +233,7 @@ The UI's words are `chat.thinking.work.place*`; the `/dev/derivation` variants `
 | `/law/oib/` | the platform's OIB corpus, flat, file names as oib.or.at publishes them | the base collection | no |
 | `/drafts/` | this conversation's drafts | today's `StoreBackend` (`tools/documents/draft_store.py`) | `write_file`, `edit_file` |
 
-Not mounted: other projects (`project_lookup`, ADR-0094, because the BFF records a
+Not mounted: other projects (`cross_project_search`, `cross_project_brief`, ADR-0094, because the BFF records a
 cross-project hand-out first), RIS (a live API with no tree; `law_lookup`), the web.
 If the MCP door later serves this projection to outside agents, which span
 projects, it uses `/projects/<project id>/…`, and `/project/` is the agent's alias for
@@ -262,7 +293,7 @@ the turn's one.
 | Drawing page | `<name>.pdf.md` | the vision model's reading, `Content Type: drawing`, under a header line: a reading of the sheet, not its printed text; read off, not measured; `look` shows it | `pages` | yes, as today; a number quoted from it is `observed` only when it comes from `look` |
 | txt, md, csv | own name | the original bytes, real lines, one block per window (`page: None`) | `offset`, `limit` in lines | yes |
 | Image, photo | `<name>.jpg.md` | the caption and `capture.captured_at`, never coordinates | none | yes, the caption |
-| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `ifc_query` and `ifc_measure` | none | **no**: a measurement is not a source |
+| IFC model | `<name>.ifc.md` | a summary from `bim_models` (storeys, type counts, totals) and the way to `bim_model_query` and `ifc_measure` | none | **no**: a measurement is not a source |
 | Folder card | `README.md` in each folder | the tier-1 abstract and key facts with the tier-0 counts ([ADR-0127](../adr/0127-search-finds-list-orients-read-reads.md)) | none | **no**: an index; a key fact is read back from its document |
 | Draft | `/drafts/<name>.md` | the stock rendering, lines, because it is edited | `offset`, `limit` | no: a draft is never evidence |
 
@@ -332,26 +363,17 @@ grep("Fluchtweg", path="/project/", output_mode="content")
 ## Matches for "Fluchtweg" in /project: 3 occurrences in 1 file (12 files searched; case, ä/ae, ß/ss and hyphenation folded)
 /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md: 3× p.3, 7, 11
 
---- Result 1 ---
-Source: Brandschutzkonzept Hubergasse 14
-Path: /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md
-Shelf: project
-Ordner: Gutachten/Brandschutz
-Page: 3
-Citation: Brandschutzkonzept_Hubergasse14.pdf, p.3
-Content Type: text
+document "Brandschutzkonzept Hubergasse 14", path "/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md"
+[1] p.3
+> 2. Bauliche Maßnahmen
+> 2.1 Rettungsweg
+> Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. …
+[2] p.7
+> …
 
-2. Bauliche Maßnahmen
-2.1 Rettungsweg
-Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. …
-
---- Result 2 --- (p.7)   --- Result 3 --- (p.11)
-
-## Lines around the matches
-<document_content>
-/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md#page=3 [2.1 Rettungsweg]:
+Lines around the matches:
+> /project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md#page=3 [2.1 Rettungsweg]:
 > Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. Das Stiegenhaus bleibt der einzige
-</document_content>
 Cite the passages above, not these lines.
 ```
 
@@ -394,25 +416,17 @@ own.
 ```text
 read_file("/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md", pages="3")
 
-/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md, page 3 of 14. Each block is one citable passage; cite its Citation line.
+/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md, page 3 of 14. Each block is one citable passage.
 
---- Result 1 ---
-Source: Brandschutzkonzept Hubergasse 14
-Collection: proj_files_eval
-Shelf: project
-Ordner: Gutachten/Brandschutz
-Page: 3
-Punkt: 2.1 Rettungsweg
-Citation: Brandschutzkonzept_Hubergasse14.pdf, p.3
-Content Type: text
+document "Brandschutzkonzept Hubergasse 14", path "/project/Gutachten/Brandschutz/Brandschutzkonzept_Hubergasse14.pdf.md"
+[1] "2.1 Rettungsweg", p.3
+> 2. Bauliche Maßnahmen
+> 2.1 Rettungsweg
+> Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. Das Stiegenhaus bleibt der einzige
+> vertikale Rettungsweg; die Aufstockung erhält keine zweite Stiege.
+> Die Rettungsweglänge von der Wohnungseingangstür bis zum Stiegenhaus beträgt im 3. Obergeschoß höchstens 12 m.
 
-2. Bauliche Maßnahmen
-2.1 Rettungsweg
-Der Fluchtweg aller Wohnungen führt über das bestehende Stiegenhaus ins Freie. Das Stiegenhaus bleibt der einzige
-vertikale Rettungsweg; die Aufstockung erhält keine zweite Stiege.
-Die Rettungsweglänge von der Wohnungseingangstür bis zum Stiegenhaus beträgt im 3. Obergeschoß höchstens 12 m.
-
-Read page 3. Next: pages="4-6". The Gliederung: read_file without pages.
+Read page 3. Next: pages="4-6". The contents: read_file without pages.
 ```
 
 A drawing (*illustrative*: the fixture holds no drawing named this):
@@ -422,21 +436,17 @@ read_file("/project/Einreichung/Pläne/Einreichplan EG.pdf.md", pages="1")
 
 …/Einreichplan EG.pdf.md, page 1 of 4. A drawing: the text below is a vision model's reading of the sheet, not its printed text. Read off, not measured; look(document="Einreichplan EG.pdf", page=1) shows it.
 
---- Result 1 ---
-Source: Einreichplan EG
-Page: 1
-Citation: Einreichplan EG.pdf, p.1
-Content Type: drawing
-
-[DRAWING from page 1]
-Floor plan 1 of 1, Erdgeschoß (Scale 1:100)
-Spaces: Stiegenhaus, Fahrradraum (14 Stellplätze), Müllraum …
-Annotations: 2,45, 1,20 x 2,10, T30-RS …
+document "Einreichplan EG"
+[1] p.1, drawing
+> [DRAWING from page 1]
+> Floor plan 1 of 1, Erdgeschoß (Scale 1:100)
+> Spaces: Stiegenhaus, Fahrradraum (14 Stellplätze), Müllraum …
+> Annotations: 2,45, 1,20 x 2,10, T30-RS …
 ```
 
 The law: `read_file("/law/oib/oib-rl_2_ausgabe_mai_2023.pdf.md", clause="3.5.2")`
-returns one block with `Punkt: 3.5.2` and `Citation: oib-rl_2_ausgabe_mai_2023.pdf,
-p.12` (page *illustrative*). `ls("/law/oib/")` stops at the document level; a Punkt is
+returns one passage headed `[1] 3.5.2, p.12`
+(page *illustrative*). `ls("/law/oib/")` stops at the document level; a Punkt is
 never a node. Which edition binds depends on the Land, and the listing says so.
 
 A missing or restricted path: `No file "/project/Personal/Vertrag.pdf.md". Did you
@@ -495,21 +505,16 @@ signed scope does not exist; it never answers "permission denied", because that 
 confirm the file.
 
 The tree comes from inventory rows (`without_restricted`), as `list_files` builds it
-today. Empty folders and folder descriptions need the BFF's tree, and a folder name is
-itself a name, so the BFF serves it filtered for the conversation's whole audience
-(slice 7, **built**): `POST /api/internal/estate-tree`, one shelf (`project`,
-`office_shelf`, `session`) per call, the shelf taken from the signed envelope and its
-signed scope, never from the body. It lists every living folder, empty ones included,
-with its description and whether it has a card, and a keyset page of documents with
-the search projection's Dokumentart, pages, Plankopf and superseded mark and the
-published Fassung. Who may list what is the search's listing reach (`reachForAudience`
-with `listing` and `includeOwnProject`, `lib/search/reach.ts`), so a
-restricted folder is absent in every audience, a solo chat's included; held uploads,
-binned folders and archived documents are absent too. The contract is
-[`docs/api/bff-routes.md`](../api/bff-routes.md) (`/api/internal/estate-tree`); the
-agent's client is `agent/knowledge/estate_tree_client.py`, which the estate backend
-of slices 2–3 calls. A missing, binned and restricted folder all answer the same 404,
-so `ls` renders each as the same "No file".
+today. The office's folder descriptions beside `/project/` and `/office/` come through
+the door (ADR-0221): the estate backend (`_described` in
+`knowledge_layer/estate/backend.py`) reads `project-folder-list` or
+`office-shelf-folder-list` as the asker, and the BFF screens each description for the
+agent (`foldersForReader`, `maskChatText`) as it screens chat text. The door's read gate
+applies: a shared conversation gets no descriptions (the listing answers with what the
+person may see, not every reader), and in a conversation that is the person's alone the
+read is recorded like any read of the own project, its restricted folders with it. A
+description is a line beside the counts, so a refused or failed read lists without one.
+Empty folders are not listed: the tree is the inventory's.
 
 ## 6. Herleitung and wire
 
@@ -528,10 +533,19 @@ so `ls` renders each as the same "No file".
   means `drafts`, which every stored turn is.
   `results` names a tool result the agent set aside under `/large_tool_results/` and reads
   back in parts, `history` the earlier conversation summarization moved to
-  `/conversation_history/`. Both are the agent's own files, like a draft: no retrieval
-  round, no data source and no repeat guard (`estate_paths.AGENT_FILE_ROOTS`). The field
-  reads an unknown value as none (`x-unknown-as-null`), so the next mount needs no client
-  release first.
+  `/conversation_history/`. Both are the agent's own plumbing, not a source: no retrieval
+  round, no data source, no repeat guard, and no step in the Herleitung at all, whether
+  the read succeeds or fails (`estate_paths.reaches_scratch`, skipped by
+  `ToolStepCallback` and `retrieval_status`). The sources the set-aside result carries
+  stay the sources of the tool that produced them, and the read stays in Langfuse. Stored
+  turns that still hold such a step show no chip for it. The field reads an unknown value
+  as none (`x-unknown-as-null`), so the next mount needs no client release first.
+- **Which reads reach the estate.** With an estate bound, `read_file`, `ls`, `glob` and
+  `grep` hand a path to the stock tool, and so to the routed store, whenever the
+  composite backend routes it (`_off_the_estate` in `tools/documents/filesystem.py`):
+  `/drafts/`, `/skills/`, `/context/`, `/large_tool_results/`, `/conversation_history/`.
+  Every other path is the estate's. So the path Deep Agents' eviction message names,
+  `/large_tool_results/<tool call id>`, reads back with `offset` and `limit`.
 - **Repeat-fetch guard.** Estate `read_file` (path, pages, clause) and `grep` are signed;
   `/drafts/` never is, since a draft read after `edit_file` is not a repeat.
 - **Per-mount source toggles.** `ls` and `read_file` serve both drafts and the estate, so
@@ -589,7 +603,7 @@ our own caching stays), the general-purpose subagent, `write_todos`.
 | `knowledge_search(match="exact"\|"regex")` | `grep` |
 | draft `ls`, `read_file`, `write_file`, `edit_file` | the same tools, on `/drafts/` |
 | `knowledge_search` (meaning) | stays, with `path` |
-| `look`, `law_lookup`, `web_search_tool`, `ifc_query`, `ifc_measure`, `project_lookup`, `workspace__*`, `canvas__*` and the write tools | stay |
+| `look`, `law_lookup`, `web_search`, `bim_model_query`, `ifc_measure`, `cross_project_*`, `search_operations`, `call_operation`, `presence`, `annotation_list` and the write tools | stay |
 
 Since slice 6 `read_passage` and the literal `knowledge_search` are off the agent's chat binding
 where the estate is read. A `read_passage` call is answered by the tool node's own error, which
@@ -597,8 +611,9 @@ names the tools there are; a retired argument (`match`, `stemmed`, `context`, `v
 rejected by the schema with its replacement named (`common/retired_calls.py`). `list_files` keeps
 every filter and its paging. The old names stay registered, because stored and replayed turns
 name them, the read side reads them for good, and the answer suite's matcher maps old to new so
-before and after compare. The MCP door keeps its operations (`files-list`,
-`passage-read`, `knowledge-search`) and gains `path`. Deep research and intake keep the
+before and after compare. Since ADR-0226 the chat reads the estate at the door, like every
+agent: `files-browse` (which replaced `files-list`), `passage-read` and `knowledge-search`; its own
+four verbs reach its own folders only. Deep research and intake keep the
 old names until each is measured on the new ones; deep research never mounts the estate
 as a backend route.
 

@@ -35,7 +35,7 @@ import { answerEvidence } from './answer-evidence'
 import { citationStylesFor } from '@/lib/citations/style'
 import { answerTextForAgent } from './answer-text'
 import {
-  FOCUS_REGION_FIELD,
+  fieldsFocusNeeds,
   findFocusedDocument,
   focusFields,
   projectOfFocus,
@@ -208,7 +208,7 @@ async function startTurn(
       ...turnDoorHeaders(actingDoor()),
     },
     message: askMessage({ askId: ask.id, conversationId: ask.conversationId, question, authorName: session.name, focus }),
-    requires: focus?.focus_region ? [...ASK_REQUIRES, FOCUS_REGION_FIELD] : ASK_REQUIRES,
+    requires: [...ASK_REQUIRES, ...fieldsFocusNeeds(focus)],
   })
   switch (outcome.kind) {
     case 'started':

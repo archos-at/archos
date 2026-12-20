@@ -15,22 +15,22 @@ const BADGE_VARIANT: Record<DocumentBadgeState, 'secondary' | 'outline'> = {
   draft: 'secondary',
   in_review: 'secondary',
   changes_requested: 'secondary',
-  approved: 'secondary',
   published: 'secondary',
   rejected: 'outline',
+  discarded: 'outline',
   superseded: 'outline',
   archived: 'outline',
 }
 
-const SETTLED: ReadonlySet<DocumentBadgeState> = new Set(['approved', 'published'])
+const SETTLED: ReadonlySet<DocumentBadgeState> = new Set(['published'])
 
 const LABEL_KEY: Record<DocumentBadgeState, string> = {
   draft: 'lifecycle.states.draft',
   in_review: 'lifecycle.states.inReview',
   changes_requested: 'lifecycle.states.changesRequested',
-  approved: 'lifecycle.states.approved',
   published: 'lifecycle.states.published',
   rejected: 'lifecycle.states.rejected',
+  discarded: 'lifecycle.states.discarded',
   superseded: 'lifecycle.states.superseded',
   archived: 'lifecycle.states.archived',
 }

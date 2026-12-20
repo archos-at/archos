@@ -22,7 +22,7 @@ from agent.project_context import get_organization_id_from_context
 logger = logging.getLogger(__name__)
 
 TRACE_NAME = "look-reading"
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 
 DEFAULT_QUESTION = "What does this region show: labels, dimensions, symbols, counts?"
 
@@ -37,8 +37,11 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 PROMPT = (
     "You read a drawing for an architect. Below is one crop of a page (or the page itself) and a question. "
     "Answer ONLY from what is printed or drawn in the image. Copy dimensions, labels, dates and numbers exactly "
-    "as written, with their unit; do not compute, convert or infer a value that is not there. If something the "
-    "question needs is not visible in this crop, say so in the summary instead of guessing. Reply with ONLY a "
+    "as written, with their unit; do not compute, convert or infer a value that is not there. A box outlined in "
+    "blue is the region asked about and the lightened part around it is context: a thing is in the region when "
+    "its centre lies inside the outline, and a label or dimension the outline cuts is read whole from the "
+    "context. If something the question needs is not visible in the image, say so in the summary instead of "
+    "guessing. Reply with ONLY a "
     'JSON object: {"readings": [{"text": string, "kind": "dimension"|"count"|"date"|"label"|"symbol"|"other", '
     '"confidence": "high"|"medium"|"low"}], "summary": string}. At most '
     f"{MAX_READINGS} readings, each under {MAX_READING_CHARS} characters; the summary is one short sentence. "

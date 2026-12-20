@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer import register as register_module
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
@@ -20,6 +22,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 PROJECT = "proj_1"
 
@@ -93,9 +97,9 @@ class TestTheGrouping:
 
         trailer = render_document_groups(groups, 3)
 
-        assert trailer.startswith("## Documents (2, grouped from 3 ranked passages)")
-        assert "| 1 | A.pdf | 2 | 3, 5 |" in trailer
-        assert "| 2 | B/C.pdf | 1 | 1 |" in trailer
+        assert trailer.startswith("2 documents, grouped from 3 ranked passages.")
+        assert '\n1 | "A.pdf" | 2 | 3, 5\n' in trailer
+        assert '\n2 | "B|C.pdf" | 1 | 1\n' in trailer
         assert "a literal search counts every mention" in trailer
 
     def test_many_pages_are_counted_not_listed(self):
@@ -161,7 +165,7 @@ async def _search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return cited_keys(out)
 
 
 class TestThroughTheTool:
@@ -169,8 +173,8 @@ class TestThroughTheTool:
         out = await _search(query="Aufzug", group_by="document")
 
         assert _cited(out) == ["Baubeschreibung.pdf, p.4", "Aufzug_Angebot.pdf, p.1"]
-        assert "| 1 | Baubeschreibung.pdf | 4 | 4, 7, 8, 12 |" in out
-        assert "| 2 | Aufzug_Angebot.pdf | 1 | 1 |" in out
+        assert '\n1 | "Baubeschreibung.pdf" | 4 | 4, 7, 8, 12\n' in out
+        assert '\n2 | "Aufzug_Angebot.pdf" | 1 | 1\n' in out
         assert "grouped from 6 ranked passages" in out
 
     async def test_only_the_passages_shown_are_citable(self, retriever):
@@ -192,7 +196,7 @@ class TestThroughTheTool:
     async def test_without_grouping_the_search_is_as_it_was(self, retriever):
         out = await _search(query="Aufzug")
 
-        assert "## Documents" not in out
+        assert "grouped from" not in out
         assert _cited(out) == ["Baubeschreibung.pdf, p.4", "Baubeschreibung.pdf, p.7"]
 
     async def test_an_exact_search_is_told_it_already_counts_per_file(self, retriever):

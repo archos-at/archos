@@ -27,7 +27,7 @@ def data_source_registry():
                 "id": "web_search",
                 "name": "Web Search",
                 "description": "Search the web.",
-                "tools": ["web_search_tool"],
+                "tools": ["web_search"],
             },
             {
                 "id": "knowledge_layer",
@@ -76,10 +76,10 @@ async def submit_app(monkeypatch, tmp_path):
         _front_end_config=SimpleNamespace(expiry_seconds=86400),
     )
 
-    web_tool = SimpleNamespace(name="web_search_tool")
+    web_tool = SimpleNamespace(name="web_search")
     knowledge_tool = SimpleNamespace(name="knowledge_search_tool")
     tools_by_name: dict[str, SimpleNamespace] = {
-        "web_search_tool": web_tool,
+        "web_search": web_tool,
         "knowledge_search_tool": knowledge_tool,
     }
 
@@ -211,7 +211,7 @@ async def test_submit_job_rejects_source_unavailable_for_agent(submit_app):
     app, submitted_job, builder = submit_app
     builder.get_function_config.return_value = SimpleNamespace(
         tools=None,
-        exclude_tools=["web_search_tool"],
+        exclude_tools=["web_search"],
     )
 
     with TestClient(app) as client:
@@ -233,7 +233,7 @@ async def test_submit_job_rejects_source_unavailable_for_agent(submit_app):
 @pytest.mark.asyncio
 async def test_submit_job_rejects_mixed_available_and_agent_unavailable_sources(submit_app):
     app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search_tool"])
+    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search"])
 
     with TestClient(app) as client:
         response = client.post(
@@ -258,7 +258,7 @@ async def test_submit_job_rejects_mixed_available_and_agent_unavailable_sources(
 @pytest.mark.asyncio
 async def test_submit_job_rejects_combined_unknown_and_agent_unavailable_sources(submit_app):
     app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search_tool"])
+    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search"])
 
     with TestClient(app) as client:
         response = client.post(
@@ -286,7 +286,7 @@ async def test_submit_job_rejects_combined_unknown_and_agent_unavailable_sources
 @pytest.mark.asyncio
 async def test_submit_job_dedupes_problematic_ids_preserving_first_seen_order_and_casing(submit_app):
     app, submitted_job, builder = submit_app
-    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search_tool"])
+    builder.get_function_config.return_value = SimpleNamespace(tools=None, exclude_tools=["web_search"])
 
     with TestClient(app) as client:
         response = client.post(
@@ -360,7 +360,7 @@ async def test_submit_job_validates_sources_for_researcher(submit_app, monkeypat
     monkeypatch.setattr(job_handlers, "get_agent_config", lambda _agent_type: research_config)
     builder.get_function_config.return_value = SimpleNamespace(
         tools=None,
-        exclude_tools=["web_search_tool"],
+        exclude_tools=["web_search"],
     )
 
     with TestClient(app) as client:
@@ -485,7 +485,7 @@ async def test_validation_calls_get_all_tool_refs_when_fn_config_tools_is_none(s
     spy.assert_called_once()
     builder.get_tools.assert_awaited_once()
     _, kwargs = builder.get_tools.await_args
-    assert sorted(kwargs["tool_names"]) == ["knowledge_search_tool", "web_search_tool"]
+    assert sorted(kwargs["tool_names"]) == ["knowledge_search_tool", "web_search"]
     submitted_job.assert_awaited_once()
 
 

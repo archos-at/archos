@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    In an IFC model, the pointer, a click and the right-click menu now all land on the component you see, looking through rooms and openings.
+    Before, the menu could open for a room while a click selected the floor under it.

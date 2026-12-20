@@ -1,0 +1,8 @@
+---
+# area: general
+# date: 2026-12-15
+improvements:
+  - >
+    In Chrome and Edge, buttons, cards, dialogs and chat messages now have
+    softer corners that curve gradually into the edge, at the same size as
+    before. Safari and Firefox keep the round corners.

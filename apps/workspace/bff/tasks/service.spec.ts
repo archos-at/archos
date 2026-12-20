@@ -287,7 +287,7 @@ describe('completeRunForOutcome, by kind', () => {
       'ver-2',
       '# Befund, überarbeitet',
       'sha256:abc',
-      { actingHuman: false },
+      { actingHuman: false, supplier: 'agent' },
     ])
     expect(transitionDocumentVersion).toHaveBeenCalledWith(
       expect.anything(),

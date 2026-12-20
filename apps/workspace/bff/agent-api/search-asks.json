@@ -1,0 +1,3182 @@
+{
+  "comment": "How an architect asks for each value an agent can reach, in English and in German (the office's words: Plan, Planstand, Besprechung, Protokoll, Mangel, Ordner, Ablage). `found` holds every value search-operations offers an outside agent or the agent in-product, keyed `operation#value` (an operation without values by its name); `persons` the values only the person runs, which search names to nobody; `code` the code-mode-only values, which search offers only when asked for code mode. search-ranking.spec.ts holds every value to an English and a German ask, and each ask to its operation in the first three.",
+  "found": {
+    "agent-ask#ask": {
+      "en": [
+        "ask the agent a question about the project"
+      ],
+      "de": [
+        "dem Agenten eine Frage zum Projekt stellen"
+      ]
+    },
+    "agent-ask#cancel": {
+      "en": [
+        "stop the agent working on an ask"
+      ],
+      "de": [
+        "Frage an den Agenten abbrechen"
+      ]
+    },
+    "agent-ask-get": {
+      "en": [
+        "read the answer to my ask"
+      ],
+      "de": [
+        "Antwort auf meine Anfrage abrufen"
+      ]
+    },
+    "annotation-create": {
+      "en": [
+        "place an annotation on a document"
+      ],
+      "de": [
+        "Anmerkung setzen"
+      ]
+    },
+    "assignment-change#add": {
+      "en": [
+        "assign a person to a resource"
+      ],
+      "de": [
+        "Person zuweisen"
+      ]
+    },
+    "assignment-change#remove": {
+      "en": [
+        "release a person from a resource"
+      ],
+      "de": [
+        "Zuweisung entfernen"
+      ]
+    },
+    "base-knowledge-change#bulk": {
+      "en": [
+        "check or move many base knowledge entries at once"
+      ],
+      "de": [
+        "viele Normen im Grundwissen auf einmal verschieben"
+      ]
+    },
+    "base-knowledge-change#check": {
+      "en": [
+        "record that a norm in the base knowledge is still current"
+      ],
+      "de": [
+        "Norm im Grundwissen als geprüft vermerken"
+      ]
+    },
+    "base-knowledge-change#folder-create": {
+      "en": [
+        "create a base knowledge folder"
+      ],
+      "de": [
+        "Ordner im Grundwissen anlegen"
+      ]
+    },
+    "base-knowledge-change#propose": {
+      "en": [
+        "propose a document as base knowledge"
+      ],
+      "de": [
+        "Dokument als Grundwissen vorschlagen"
+      ]
+    },
+    "base-knowledge-change#remove": {
+      "en": [
+        "remove an entry from the base knowledge"
+      ],
+      "de": [
+        "Eintrag aus dem Grundwissen entfernen"
+      ]
+    },
+    "base-knowledge-change#unlist": {
+      "en": [
+        "take a norm off the base knowledge but keep the file"
+      ],
+      "de": [
+        "Norm aus dem Grundwissen entfernen und Datei behalten"
+      ]
+    },
+    "base-knowledge-change#update": {
+      "en": [
+        "change the details of a base knowledge entry"
+      ],
+      "de": [
+        "Angaben einer Norm im Grundwissen ändern"
+      ]
+    },
+    "base-knowledge-decide#confirm": {
+      "en": [
+        "confirm base knowledge entry",
+        "confirm base knowledge"
+      ],
+      "de": [
+        "Grundwissen bestätigen"
+      ]
+    },
+    "base-knowledge-decide#licence": {
+      "en": [
+        "set the licence of a norm"
+      ],
+      "de": [
+        "Lizenz einer Norm festlegen"
+      ]
+    },
+    "base-knowledge-decide#report": {
+      "en": [
+        "report a base knowledge entry"
+      ],
+      "de": [
+        "falsches Gesetz im Grundwissen melden"
+      ]
+    },
+    "base-knowledge-get#folder-norms": {
+      "en": [
+        "which files in an office shelf folder are norms"
+      ],
+      "de": [
+        "welche Dateien im Ordner der Büroablage sind Normen"
+      ]
+    },
+    "base-knowledge-get#folders": {
+      "en": [
+        "list the base knowledge folders"
+      ],
+      "de": [
+        "Ordner des Grundwissens anzeigen"
+      ]
+    },
+    "base-knowledge-get#list": {
+      "en": [
+        "list the office base knowledge"
+      ],
+      "de": [
+        "Grundwissen des Büros anzeigen"
+      ]
+    },
+    "base-knowledge-get#one": {
+      "en": [
+        "read one base knowledge entry"
+      ],
+      "de": [
+        "einen Eintrag im Grundwissen lesen"
+      ]
+    },
+    "base-knowledge-get#project-norms": {
+      "en": [
+        "norms in a project"
+      ],
+      "de": [
+        "Normen im Projekt"
+      ]
+    },
+    "bim-check-change#confirm": {
+      "en": [
+        "confirm an OIB rule for a model"
+      ],
+      "de": [
+        "OIB Regel bestätigen"
+      ]
+    },
+    "bim-check-change#withdraw": {
+      "en": [
+        "withdraw a confirmed OIB rule"
+      ],
+      "de": [
+        "OIB Bestätigung zurückziehen"
+      ]
+    },
+    "bim-check-get#export": {
+      "en": [
+        "export the check register as BCF"
+      ],
+      "de": [
+        "Prüfregister als BCF exportieren"
+      ]
+    },
+    "bim-check-get#list": {
+      "en": [
+        "list the BIM check verdicts"
+      ],
+      "de": [
+        "BIM Prüfungen anzeigen"
+      ]
+    },
+    "bim-model-get#list": {
+      "en": [
+        "list the BIM models of a project"
+      ],
+      "de": [
+        "IFC-Modelle des Projekts auflisten"
+      ]
+    },
+    "bim-model-get#one": {
+      "en": [
+        "read one BIM model’s summary"
+      ],
+      "de": [
+        "Zusammenfassung eines Modells lesen"
+      ]
+    },
+    "bim-model-get#source": {
+      "en": [
+        "link to a model’s IFC file"
+      ],
+      "de": [
+        "IFC-Datei eines Modells herunterladen"
+      ]
+    },
+    "bim-model-query": {
+      "en": [
+        "IFC model storeys rooms"
+      ],
+      "de": [
+        "Geschoße und Räume im IFC-Modell abfragen"
+      ]
+    },
+    "conversation-change#create": {
+      "en": [
+        "start a new conversation"
+      ],
+      "de": [
+        "neue Unterhaltung beginnen"
+      ]
+    },
+    "conversation-change#delete": {
+      "en": [
+        "delete a conversation"
+      ],
+      "de": [
+        "Unterhaltung löschen"
+      ]
+    },
+    "conversation-change#delete-all": {
+      "en": [
+        "delete all my chats"
+      ],
+      "de": [
+        "alle Chats löschen"
+      ]
+    },
+    "conversation-change#open-for-document": {
+      "en": [
+        "open the conversation about a document"
+      ],
+      "de": [
+        "Unterhaltung zu einem Dokument öffnen"
+      ]
+    },
+    "conversation-change#release-mention": {
+      "en": [
+        "carry on without the colleague a thread waits on"
+      ],
+      "de": [
+        "Erwähnung freigeben und ohne Kollegen weitermachen"
+      ]
+    },
+    "conversation-change#update": {
+      "en": [
+        "rename a conversation"
+      ],
+      "de": [
+        "Chat umbenennen"
+      ]
+    },
+    "conversation-get#answer-trail": {
+      "en": [
+        "what an answer read"
+      ],
+      "de": [
+        "welche Ordner hat die Antwort gelesen"
+      ]
+    },
+    "conversation-get#awaiting": {
+      "en": [
+        "which colleagues does a conversation wait on"
+      ],
+      "de": [
+        "offene Erwähnungen im Chat"
+      ]
+    },
+    "conversation-get#draft": {
+      "en": [
+        "read an unfiled draft in the conversation"
+      ],
+      "de": [
+        "Entwurf im Chat lesen"
+      ]
+    },
+    "conversation-get#draft-bytes": {
+      "en": [
+        "download the bytes of a draft file"
+      ],
+      "de": [
+        "Entwurf herunterladen"
+      ]
+    },
+    "conversation-get#draft-pdf": {
+      "en": [
+        "read a draft as PDF"
+      ],
+      "de": [
+        "Entwurf als PDF ansehen"
+      ]
+    },
+    "conversation-get#files": {
+      "en": [
+        "files attached to a conversation"
+      ],
+      "de": [
+        "Anhänge einer Unterhaltung"
+      ]
+    },
+    "conversation-get#list": {
+      "en": [
+        "list my conversations"
+      ],
+      "de": [
+        "meine Unterhaltungen auflisten"
+      ]
+    },
+    "conversation-get#message-changes": {
+      "en": [
+        "list the changes one answer made"
+      ],
+      "de": [
+        "was hat die Antwort geändert"
+      ]
+    },
+    "conversation-get#message-export": {
+      "en": [
+        "export an answer as a Word file"
+      ],
+      "de": [
+        "Antwort als Word-Datei exportieren"
+      ]
+    },
+    "conversation-get#messages": {
+      "en": [
+        "read the messages of a conversation"
+      ],
+      "de": [
+        "Nachrichten eines Chats lesen"
+      ]
+    },
+    "conversation-get#one": {
+      "en": [
+        "read one conversation"
+      ],
+      "de": [
+        "eine Unterhaltung lesen"
+      ]
+    },
+    "conversation-get#votes": {
+      "en": [
+        "my votes on answers"
+      ],
+      "de": [
+        "meine Bewertungen der Antworten"
+      ]
+    },
+    "conversation-message-change#add": {
+      "en": [
+        "store a message in a conversation"
+      ],
+      "de": [
+        "Nachricht in den Chat schreiben"
+      ]
+    },
+    "conversation-message-change#attachment-remove": {
+      "en": [
+        "remove a file attached to a conversation"
+      ],
+      "de": [
+        "Anhang aus dem Chat entfernen"
+      ]
+    },
+    "conversation-message-change#draft-delete": {
+      "en": [
+        "delete a draft from a conversation"
+      ],
+      "de": [
+        "Entwurf aus dem Chat löschen"
+      ]
+    },
+    "conversation-message-change#draft-file": {
+      "en": [
+        "file a draft into the project"
+      ],
+      "de": [
+        "Entwurf im Projekt ablegen"
+      ]
+    },
+    "conversation-message-change#update": {
+      "en": [
+        "record a card decision on an answer"
+      ],
+      "de": [
+        "Entscheidung auf der Karte einer Antwort festhalten"
+      ]
+    },
+    "conversation-message-change#vote": {
+      "en": [
+        "vote on an answer"
+      ],
+      "de": [
+        "Antwort bewerten"
+      ]
+    },
+    "conversation-message-change#vote-retract": {
+      "en": [
+        "take back my vote on an answer"
+      ],
+      "de": [
+        "Bewertung zurücknehmen"
+      ]
+    },
+    "cross-project-search": {
+      "en": [
+        "search our earlier projects for how we solved this"
+      ],
+      "de": [
+        "in alten Projekten nachschauen, wie wir das gelöst haben"
+      ]
+    },
+    "design-system-change#create": {
+      "en": [
+        "create a design system"
+      ],
+      "de": [
+        "Gestaltungssystem anlegen"
+      ]
+    },
+    "design-system-change#delete": {
+      "en": [
+        "delete a design system"
+      ],
+      "de": [
+        "Gestaltungssystem löschen"
+      ]
+    },
+    "design-system-change#file-delete": {
+      "en": [
+        "remove a font from the design system"
+      ],
+      "de": [
+        "Schrift aus dem Gestaltungssystem entfernen"
+      ]
+    },
+    "design-system-change#file-put": {
+      "en": [
+        "add a logo to the design system"
+      ],
+      "de": [
+        "Logo zum Gestaltungssystem hinzufügen"
+      ]
+    },
+    "design-system-change#update": {
+      "en": [
+        "change the colours of the office design system"
+      ],
+      "de": [
+        "Farben des Gestaltungssystems ändern"
+      ]
+    },
+    "design-system-change#use-for-project": {
+      "en": [
+        "use a design system for a project"
+      ],
+      "de": [
+        "Gestaltungssystem für ein Projekt verwenden"
+      ]
+    },
+    "design-system-get#check": {
+      "en": [
+        "check a proposed design system before saving"
+      ],
+      "de": [
+        "Gestaltungssystem vor dem Speichern prüfen"
+      ]
+    },
+    "design-system-get#import": {
+      "en": [
+        "propose a design system from our letterhead"
+      ],
+      "de": [
+        "Gestaltungssystem aus unserem Briefpapier ableiten"
+      ]
+    },
+    "design-system-get#list": {
+      "en": [
+        "list the office design systems"
+      ],
+      "de": [
+        "Gestaltungssysteme des Büros auflisten"
+      ]
+    },
+    "design-system-get#one": {
+      "en": [
+        "read the design system"
+      ],
+      "de": [
+        "Gestaltungssystem lesen"
+      ]
+    },
+    "design-system-get#preview": {
+      "en": [
+        "preview a design system"
+      ],
+      "de": [
+        "Vorschau des Gestaltungssystems"
+      ]
+    },
+    "design-system-get#resolved": {
+      "en": [
+        "which design system do a project’s files get",
+        "design system"
+      ],
+      "de": [
+        "welches Gestaltungssystem gilt für das Projekt",
+        "Gestaltungssystem des Büros"
+      ]
+    },
+    "document-find#export": {
+      "en": [
+        "export a search as a drawing register"
+      ],
+      "de": [
+        "Suche als Planverzeichnis exportieren",
+        "Suche exportieren"
+      ]
+    },
+    "document-find#name": {
+      "en": [
+        "find documents by file name"
+      ],
+      "de": [
+        "Dokumente nach Dateinamen finden"
+      ]
+    },
+    "document-find#name-match": {
+      "en": [
+        "check which file names a shelf already holds"
+      ],
+      "de": [
+        "welche Dateinamen hat die Ablage schon"
+      ]
+    },
+    "document-find#revision-candidates": {
+      "en": [
+        "which document does a new file replace"
+      ],
+      "de": [
+        "welches Dokument ersetzt eine neue Datei"
+      ]
+    },
+    "document-find#similar-passage": {
+      "en": [
+        "find passages like this one"
+      ],
+      "de": [
+        "ähnliche Textstellen finden"
+      ]
+    },
+    "document-find#suggest": {
+      "en": [
+        "complete a search filter"
+      ],
+      "de": [
+        "Suchfilter vervollständigen"
+      ]
+    },
+    "document-get#download": {
+      "en": [
+        "download link for a document"
+      ],
+      "de": [
+        "Dokument herunterladen"
+      ]
+    },
+    "document-get#file": {
+      "en": [
+        "read the bytes of a document version"
+      ],
+      "de": [
+        "Datei einer älteren Version holen"
+      ]
+    },
+    "document-get#preview": {
+      "en": [
+        "preview link for a document"
+      ],
+      "de": [
+        "Vorschau eines Dokuments"
+      ]
+    },
+    "document-get#quarantine": {
+      "en": [
+        "why is a document held"
+      ],
+      "de": [
+        "warum ist ein Dokument zurückgehalten"
+      ]
+    },
+    "document-get#row": {
+      "en": [
+        "read one document"
+      ],
+      "de": [
+        "Name und Status eines Dokuments anzeigen"
+      ]
+    },
+    "document-get#run-file": {
+      "en": [
+        "pages of a file a script run returned"
+      ],
+      "de": [
+        "Seiten einer Datei aus einem Skriptlauf ansehen"
+      ]
+    },
+    "document-get#status": {
+      "en": [
+        "ingestion status of a document"
+      ],
+      "de": [
+        "Einlesestatus eines Dokuments"
+      ]
+    },
+    "document-list#documents": {
+      "en": [
+        "list the documents of a project"
+      ],
+      "de": [
+        "Dokumente eines Projekts auflisten"
+      ]
+    },
+    "document-list#quarantine": {
+      "en": [
+        "list the quarantine queue"
+      ],
+      "de": [
+        "Dateien in Quarantäne auflisten"
+      ]
+    },
+    "document-list#sheets": {
+      "en": [
+        "sheet index of a project"
+      ],
+      "de": [
+        "Planliste des Projekts"
+      ]
+    },
+    "document-list#summary": {
+      "en": [
+        "count the documents per folder"
+      ],
+      "de": [
+        "Anzahl der Dokumente pro Ordner"
+      ]
+    },
+    "document-list#upload-batch": {
+      "en": [
+        "what one upload held"
+      ],
+      "de": [
+        "was war in diesem Upload"
+      ]
+    },
+    "document-list#uploads": {
+      "en": [
+        "upload history of a project"
+      ],
+      "de": [
+        "hochgeladene Dateien eines Projekts auflisten"
+      ]
+    },
+    "document-look": {
+      "en": [
+        "look at a region of a drawing page"
+      ],
+      "de": [
+        "Ausschnitt eines Plans ansehen"
+      ]
+    },
+    "document-read#calibrations": {
+      "en": [
+        "which scale is set on a PDF drawing"
+      ],
+      "de": [
+        "Kalibrierungen eines Plans anzeigen"
+      ]
+    },
+    "document-read#measure": {
+      "en": [
+        "measure an area on a PDF drawing"
+      ],
+      "de": [
+        "Fläche im Plan messen"
+      ]
+    },
+    "document-read#model": {
+      "en": [
+        "building model of an IFC document"
+      ],
+      "de": [
+        "Gebäudemodell eines IFC-Dokuments lesen"
+      ]
+    },
+    "document-read#rooms": {
+      "en": [
+        "list the rooms read on a PDF drawing"
+      ],
+      "de": [
+        "Räume einer Zeichnung auflisten"
+      ]
+    },
+    "document-read#rooms-export": {
+      "en": [
+        "export the rooms as an Excel room list"
+      ],
+      "de": [
+        "Räume als Excel exportieren",
+        "Raumbuch als Excel aus dem Plan"
+      ]
+    },
+    "document-read#text": {
+      "en": [
+        "read the contents of a text file"
+      ],
+      "de": [
+        "Text einer Datei lesen"
+      ]
+    },
+    "document-read#visual": {
+      "en": [
+        "what was seen on a drawing"
+      ],
+      "de": [
+        "was auf einer Zeichnung gesehen wurde"
+      ]
+    },
+    "document-reingest#cancel": {
+      "en": [
+        "cancel the ingestion of a document"
+      ],
+      "de": [
+        "Einlesen eines Dokuments abbrechen"
+      ]
+    },
+    "document-reingest#reingest": {
+      "en": [
+        "read a document again"
+      ],
+      "de": [
+        "Dokument erneut einlesen"
+      ]
+    },
+    "document-revision-change#align": {
+      "en": [
+        "align two revisions of a drawing"
+      ],
+      "de": [
+        "zwei Fassungen ausrichten"
+      ]
+    },
+    "document-revision-change#answer": {
+      "en": [
+        "answer the revision question"
+      ],
+      "de": [
+        "Frage zur Fassung beantworten"
+      ]
+    },
+    "document-revision-change#link": {
+      "en": [
+        "link a document as the next revision"
+      ],
+      "de": [
+        "Fassung verknüpfen"
+      ]
+    },
+    "document-revision-change#seen": {
+      "en": [
+        "note changes as seen"
+      ],
+      "de": [
+        "Änderungen als gesehen markieren"
+      ]
+    },
+    "document-revision-get#changes": {
+      "en": [
+        "what changed on a drawing since the last revision"
+      ],
+      "de": [
+        "Änderungen seit der letzten Fassung"
+      ]
+    },
+    "document-revision-get#compare": {
+      "en": [
+        "compare a drawing visually with the older revision"
+      ],
+      "de": [
+        "Plan mit alter Fassung vergleichen"
+      ]
+    },
+    "document-revision-get#list": {
+      "en": [
+        "list the revisions of a sheet"
+      ],
+      "de": [
+        "Fassungen eines Plans anzeigen"
+      ]
+    },
+    "document-revision-get#one": {
+      "en": [
+        "read one revision of a sheet as it stood"
+      ],
+      "de": [
+        "eine Fassung eines Plans lesen"
+      ]
+    },
+    "document-revision-get#question": {
+      "en": [
+        "is this the next revision of another document"
+      ],
+      "de": [
+        "Frage zur neuen Fassung lesen"
+      ]
+    },
+    "document-update#archive": {
+      "en": [
+        "archive a document"
+      ],
+      "de": [
+        "Dokument archivieren"
+      ]
+    },
+    "document-update#bin": {
+      "en": [
+        "move a document to the bin"
+      ],
+      "de": [
+        "Dokument in den Papierkorb"
+      ]
+    },
+    "document-update#cleanup": {
+      "en": [
+        "move the chosen documents of a cleanup to the bin"
+      ],
+      "de": [
+        "ausgewählte Dokumente beim Aufräumen in den Papierkorb"
+      ]
+    },
+    "document-update#delete-permanently": {
+      "en": [
+        "permanently delete a document"
+      ],
+      "de": [
+        "Dokument endgültig löschen"
+      ]
+    },
+    "document-update#move": {
+      "en": [
+        "move a document to another folder"
+      ],
+      "de": [
+        "Dokument in einen anderen Ordner verschieben"
+      ]
+    },
+    "document-update#rename": {
+      "en": [
+        "rename a document"
+      ],
+      "de": [
+        "Dokument umbenennen"
+      ]
+    },
+    "document-update#request-allow": {
+      "en": [
+        "ask a reviewer to allow a held upload"
+      ],
+      "de": [
+        "Freigabe einer zurückgehaltenen Datei anfordern"
+      ]
+    },
+    "document-update#restore": {
+      "en": [
+        "undo deleting a document"
+      ],
+      "de": [
+        "Dokument wiederherstellen"
+      ]
+    },
+    "document-update#role": {
+      "en": [
+        "declare the role of a document in a project"
+      ],
+      "de": [
+        "Rolle eines Dokuments festlegen"
+      ]
+    },
+    "document-update#role-clear": {
+      "en": [
+        "clear the role of a document"
+      ],
+      "de": [
+        "Rolle eines Dokuments entfernen"
+      ]
+    },
+    "document-update#tags": {
+      "en": [
+        "set the tags of a document"
+      ],
+      "de": [
+        "Schlagworte eines Dokuments setzen"
+      ]
+    },
+    "document-update#unarchive": {
+      "en": [
+        "bring an archived document back"
+      ],
+      "de": [
+        "Dokument aus dem Archiv zurückholen"
+      ]
+    },
+    "document-upload#base-knowledge": {
+      "en": [
+        "upload a standard as base knowledge"
+      ],
+      "de": [
+        "Norm als Grundwissen hochladen",
+        "Grundlage hochladen"
+      ]
+    },
+    "document-upload#conversation": {
+      "en": [
+        "attach a file to a conversation"
+      ],
+      "de": [
+        "Datei an ein Gespräch anhängen"
+      ]
+    },
+    "document-upload#diagram": {
+      "en": [
+        "file a drawn diagram into a project"
+      ],
+      "de": [
+        "Diagramm ablegen"
+      ]
+    },
+    "document-upload#draft": {
+      "en": [
+        "replace the file of a draft version"
+      ],
+      "de": [
+        "Datei eines Entwurfs ersetzen"
+      ]
+    },
+    "document-upload#edition": {
+      "en": [
+        "upload a newer edition of a base-knowledge entry"
+      ],
+      "de": [
+        "neue Ausgabe hochladen"
+      ]
+    },
+    "document-upload#file": {
+      "en": [
+        "upload a file to a project"
+      ],
+      "de": [
+        "Datei in ein Projekt hochladen"
+      ]
+    },
+    "document-upload#link": {
+      "en": [
+        "get a link to upload a large file from my disk"
+      ],
+      "de": [
+        "Link zum Hochladen einer großen Datei"
+      ]
+    },
+    "document-upload#revision": {
+      "en": [
+        "upload the next revision of a sheet"
+      ],
+      "de": [
+        "neue Fassung hochladen",
+        "neuen Planstand hochladen"
+      ]
+    },
+    "document-upload-batch#open": {
+      "en": [
+        "announce an upload of many files"
+      ],
+      "de": [
+        "Hochladen vieler Dateien ankündigen"
+      ]
+    },
+    "document-upload-batch#seal": {
+      "en": [
+        "seal an upload batch"
+      ],
+      "de": [
+        "Stapel versiegeln"
+      ]
+    },
+    "document-version-change#discard": {
+      "en": [
+        "discard a draft"
+      ],
+      "de": [
+        "Entwurf einer Version verwerfen"
+      ]
+    },
+    "document-version-change#edit": {
+      "en": [
+        "edit the text of a draft"
+      ],
+      "de": [
+        "Text des Entwurfs einer Version bearbeiten"
+      ]
+    },
+    "document-version-change#fork": {
+      "en": [
+        "start a new draft of a document"
+      ],
+      "de": [
+        "neuen Entwurf eines Dokuments beginnen"
+      ]
+    },
+    "document-version-change#publish": {
+      "en": [
+        "publish a draft as the current version"
+      ],
+      "de": [
+        "Entwurf als aktuelle Version veröffentlichen"
+      ]
+    },
+    "document-version-change#restore": {
+      "en": [
+        "start a draft from an older version"
+      ],
+      "de": [
+        "alte Version wiederherstellen"
+      ]
+    },
+    "document-version-change#submit": {
+      "en": [
+        "submit a draft for review"
+      ],
+      "de": [
+        "Freigabe anfordern"
+      ]
+    },
+    "document-version-change#withdraw": {
+      "en": [
+        "withdraw a draft from review"
+      ],
+      "de": [
+        "Entwurf aus der Freigabe zurückziehen"
+      ]
+    },
+    "document-version-decide#approve": {
+      "en": [
+        "approve a version"
+      ],
+      "de": [
+        "Version freigeben"
+      ]
+    },
+    "document-version-decide#reject": {
+      "en": [
+        "reject a version under review"
+      ],
+      "de": [
+        "Version ablehnen"
+      ]
+    },
+    "document-version-decide#request-changes": {
+      "en": [
+        "request changes on a version"
+      ],
+      "de": [
+        "Änderungen an einer Version anfordern"
+      ]
+    },
+    "document-version-get#content": {
+      "en": [
+        "read the text of a document version"
+      ],
+      "de": [
+        "Text einer Version lesen"
+      ]
+    },
+    "document-version-get#diff": {
+      "en": [
+        "compare two versions of a document"
+      ],
+      "de": [
+        "zwei Versionen vergleichen"
+      ]
+    },
+    "document-version-get#list": {
+      "en": [
+        "list the versions of a document"
+      ],
+      "de": [
+        "Versionen eines Dokuments anzeigen"
+      ]
+    },
+    "document-version-get#one": {
+      "en": [
+        "read one version of a document"
+      ],
+      "de": [
+        "Stand einer Version lesen"
+      ]
+    },
+    "drawing-calibration-change#set": {
+      "en": [
+        "set the scale of a PDF drawing"
+      ],
+      "de": [
+        "Maßstab im Plan festlegen"
+      ]
+    },
+    "drawing-calibration-change#withdraw": {
+      "en": [
+        "withdraw the scale calibration of a drawing"
+      ],
+      "de": [
+        "Maßstab eines Plans zurückziehen"
+      ]
+    },
+    "drawing-change#room-correct": {
+      "en": [
+        "correct a room outline"
+      ],
+      "de": [
+        "Raumumriss korrigieren"
+      ]
+    },
+    "drawing-change#room-revert": {
+      "en": [
+        "undo a room correction"
+      ],
+      "de": [
+        "Raumkorrektur rückgängig machen"
+      ]
+    },
+    "drawing-change#rooms-keep": {
+      "en": [
+        "keep detected rooms on the sheet"
+      ],
+      "de": [
+        "erkannte Räume übernehmen"
+      ]
+    },
+    "drawing-change#rooms-read": {
+      "en": [
+        "read the rooms of a page of a PDF drawing"
+      ],
+      "de": [
+        "Räume eines Plans einlesen"
+      ]
+    },
+    "drawing-measure": {
+      "en": [
+        "measure a page of a PDF drawing"
+      ],
+      "de": [
+        "Plan im PDF vermessen"
+      ]
+    },
+    "dxf-measure": {
+      "en": [
+        "measure setbacks in the DXF site plan"
+      ],
+      "de": [
+        "Abstände zur Grundgrenze im DXF-Lageplan messen"
+      ]
+    },
+    "feedback-change#reply": {
+      "en": [
+        "answer the team on my feedback report"
+      ],
+      "de": [
+        "auf eine Rückmeldung antworten"
+      ]
+    },
+    "feedback-change#report": {
+      "en": [
+        "report a bug to the product team"
+      ],
+      "de": [
+        "Fehler melden"
+      ]
+    },
+    "feedback-get#mine": {
+      "en": [
+        "my feedback reports"
+      ],
+      "de": [
+        "meine Rückmeldungen"
+      ]
+    },
+    "feedback-get#office": {
+      "en": [
+        "every feedback report of the office"
+      ],
+      "de": [
+        "alle Rückmeldungen des Büros"
+      ]
+    },
+    "feedback-get#thread": {
+      "en": [
+        "read the thread of a feedback report"
+      ],
+      "de": [
+        "Verlauf einer Rückmeldung lesen"
+      ]
+    },
+    "file-run-change#apply-root-sort": {
+      "en": [
+        "apply the root sort"
+      ],
+      "de": [
+        "Sortierung anwenden"
+      ]
+    },
+    "file-run-change#cancel-root-sort": {
+      "en": [
+        "cancel a root sort"
+      ],
+      "de": [
+        "Sortierung abbrechen"
+      ]
+    },
+    "file-run-change#resolve-copy": {
+      "en": [
+        "resolve the name conflicts of a copy"
+      ],
+      "de": [
+        "Konflikte beim Kopieren lösen"
+      ]
+    },
+    "file-run-change#resolve-move": {
+      "en": [
+        "answer the name conflicts of a move"
+      ],
+      "de": [
+        "Konflikte beim Verschieben auflösen"
+      ]
+    },
+    "file-run-change#undo-bin": {
+      "en": [
+        "undo the delete of several documents"
+      ],
+      "de": [
+        "Löschen mehrerer Dokumente rückgängig machen"
+      ]
+    },
+    "file-run-change#undo-copy": {
+      "en": [
+        "undo a copy"
+      ],
+      "de": [
+        "Kopieren rückgängig machen"
+      ]
+    },
+    "file-run-change#undo-move": {
+      "en": [
+        "undo a move"
+      ],
+      "de": [
+        "Verschieben rückgängig machen"
+      ]
+    },
+    "file-run-change#undo-root-sort": {
+      "en": [
+        "undo the root sort"
+      ],
+      "de": [
+        "Sortierung rückgängig machen"
+      ]
+    },
+    "file-run-get#bin": {
+      "en": [
+        "status of the delete run"
+      ],
+      "de": [
+        "Fortschritt beim Löschen mehrerer Dokumente"
+      ]
+    },
+    "file-run-get#bin-entries": {
+      "en": [
+        "progress of emptying the bin"
+      ],
+      "de": [
+        "Fortschritt beim Leeren des Papierkorbs"
+      ]
+    },
+    "file-run-get#bin-terms": {
+      "en": [
+        "how long do deleted files stay restorable"
+      ],
+      "de": [
+        "wie lange sind gelöschte Dateien wiederherstellbar"
+      ]
+    },
+    "file-run-get#copy": {
+      "en": [
+        "copy run status"
+      ],
+      "de": [
+        "Status des Kopier-Laufs"
+      ]
+    },
+    "file-run-get#move": {
+      "en": [
+        "follow the progress of a move run"
+      ],
+      "de": [
+        "Fortschritt des Verschiebe-Laufs"
+      ]
+    },
+    "file-run-get#root-sort": {
+      "en": [
+        "what did the root sort propose"
+      ],
+      "de": [
+        "Sortierung der Projektwurzel prüfen"
+      ]
+    },
+    "file-run-get#shelf-root": {
+      "en": [
+        "what does the office shelf root hold"
+      ],
+      "de": [
+        "Büroablage-Wurzel Inhalt"
+      ]
+    },
+    "file-run-start#bin": {
+      "en": [
+        "delete several documents at once"
+      ],
+      "de": [
+        "mehrere Dokumente auf einmal löschen"
+      ]
+    },
+    "file-run-start#bin-entries": {
+      "en": [
+        "empty the bin",
+        "restore several folders from the bin"
+      ],
+      "de": [
+        "Papierkorb leeren",
+        "mehrere Ordner aus dem Papierkorb wiederherstellen"
+      ]
+    },
+    "file-run-start#copy": {
+      "en": [
+        "copy documents to another project"
+      ],
+      "de": [
+        "Dokumente in ein anderes Projekt kopieren"
+      ]
+    },
+    "file-run-start#move": {
+      "en": [
+        "move several documents and folders at once"
+      ],
+      "de": [
+        "mehrere Dateien in einen Ordner verschieben"
+      ]
+    },
+    "file-run-start#root-sort": {
+      "en": [
+        "sort loose files of the project root into folders",
+        "sort the office shelf root"
+      ],
+      "de": [
+        "lose Dateien im Projekt in Ordner sortieren",
+        "Büroablage sortieren"
+      ]
+    },
+    "files-browse": {
+      "en": [
+        "browse the project files by folder",
+        "find files by name pattern",
+        "grep the fire-safety concept for Sprinkler",
+        "find wording across documents",
+        "read page 3 of a document by its path",
+        "see the folder tree of a project with the current revisions",
+        "list the revisions of a file by its path",
+        "browse the files of a folder by document type, newest first"
+      ],
+      "de": [
+        "Welche Dokumente liegen im Projekt",
+        "Dateien nach Namensmuster finden",
+        "Wortlaut in Dokumenten finden",
+        "Dokument lesen Seite 3",
+        "Ordner des Projekts mit aktueller Fassung durchsehen",
+        "Fassungen einer Datei nach Pfad auflisten",
+        "Dateien im Ordner nach Dokumentart durchsehen"
+      ]
+    },
+    "folder-change#bin": {
+      "en": [
+        "move a folder to the bin",
+        "move a folder of my personal shelf to the bin"
+      ],
+      "de": [
+        "Ordner in den Papierkorb",
+        "Ordner der persönlichen Ablage in den Papierkorb"
+      ]
+    },
+    "folder-change#create": {
+      "en": [
+        "create folder",
+        "create a folder on my personal shelf"
+      ],
+      "de": [
+        "Ordner anlegen",
+        "Ordner in der persönlichen Ablage anlegen"
+      ]
+    },
+    "folder-change#ensure": {
+      "en": [
+        "ensure folder path exists",
+        "ensure folder path exists on my personal shelf"
+      ],
+      "de": [
+        "Ordnerpfad anlegen falls er fehlt",
+        "Ordnerpfad in der persönlichen Ablage anlegen falls er fehlt"
+      ]
+    },
+    "folder-change#purge": {
+      "en": [
+        "delete folder",
+        "permanently delete a folder from my personal shelf"
+      ],
+      "de": [
+        "Ordner endgültig löschen",
+        "Ordner der persönlichen Ablage endgültig löschen"
+      ]
+    },
+    "folder-change#restore": {
+      "en": [
+        "restore a deleted folder",
+        "restore a deleted folder on my personal shelf"
+      ],
+      "de": [
+        "gelöschten Ordner wiederherstellen",
+        "gelöschten Ordner der persönlichen Ablage wiederherstellen"
+      ]
+    },
+    "folder-change#update": {
+      "en": [
+        "rename a folder",
+        "rename a folder on my personal shelf"
+      ],
+      "de": [
+        "Ordner umbenennen",
+        "Ordner in der persönlichen Ablage umbenennen"
+      ]
+    },
+    "folder-list#bin": {
+      "en": [
+        "list the bin of the project",
+        "list the bin of my personal shelf"
+      ],
+      "de": [
+        "Papierkorb des Projekts anzeigen",
+        "Papierkorb der persönlichen Ablage anzeigen"
+      ]
+    },
+    "folder-list#folders": {
+      "en": [
+        "list folders of the project",
+        "list the folders of my personal shelf"
+      ],
+      "de": [
+        "Ordnerstruktur des Projekts anzeigen",
+        "Ordner der persönlichen Ablage anzeigen"
+      ]
+    },
+    "ifc-measure": {
+      "en": [
+        "measure distances in the building model"
+      ],
+      "de": [
+        "Abstände im Gebäudemodell messen"
+      ]
+    },
+    "inbound-mail-change#address-create": {
+      "en": [
+        "create the project email address"
+      ],
+      "de": [
+        "E-Mail-Adresse des Projekts anlegen"
+      ]
+    },
+    "inbound-mail-change#address-delete": {
+      "en": [
+        "switch off the project email address"
+      ],
+      "de": [
+        "E-Mail-Adresse des Projekts abschalten"
+      ]
+    },
+    "inbound-mail-change#address-forwards": {
+      "en": [
+        "which office addresses forward to the project email address"
+      ],
+      "de": [
+        "Weiterleitung von Büroadressen an die Projekt-E-Mail festlegen"
+      ]
+    },
+    "inbound-mail-change#address-rotate": {
+      "en": [
+        "replace the project email address"
+      ],
+      "de": [
+        "E-Mail-Adresse des Projekts erneuern"
+      ]
+    },
+    "inbound-mail-change#dismiss": {
+      "en": [
+        "dismiss an incoming email"
+      ],
+      "de": [
+        "E-Mail verwerfen"
+      ]
+    },
+    "inbound-mail-change#file": {
+      "en": [
+        "file email attachment"
+      ],
+      "de": [
+        "E-Mail-Anhang ablegen"
+      ]
+    },
+    "inbound-mail-change#restore": {
+      "en": [
+        "restore a dismissed email"
+      ],
+      "de": [
+        "verworfene E-Mail wiederherstellen"
+      ]
+    },
+    "inbox-get#list": {
+      "en": [
+        "inbox unread"
+      ],
+      "de": [
+        "ungelesene Nachrichten im Eingang"
+      ]
+    },
+    "inbox-get#summary": {
+      "en": [
+        "inbox badge count"
+      ],
+      "de": [
+        "Anzahl im Posteingang"
+      ]
+    },
+    "issue-change#delete": {
+      "en": [
+        "delete an annotation"
+      ],
+      "de": [
+        "Anmerkung löschen"
+      ]
+    },
+    "issue-change#remind": {
+      "en": [
+        "remind whoever holds an item"
+      ],
+      "de": [
+        "an offenen Punkt erinnern"
+      ]
+    },
+    "issue-change#send-done": {
+      "en": [
+        "hand the items marked done back for checking"
+      ],
+      "de": [
+        "erledigte Punkte zur Prüfung senden"
+      ]
+    },
+    "issue-change#set-aside": {
+      "en": [
+        "set a finding aside"
+      ],
+      "de": [
+        "Befund zurückstellen"
+      ]
+    },
+    "issue-change#set-aside-undo": {
+      "en": [
+        "undo setting a finding aside"
+      ],
+      "de": [
+        "Zurückstellen eines Befunds rückgängig machen"
+      ]
+    },
+    "issue-change#site-photo-check": {
+      "en": [
+        "check which open marks a site photo shows"
+      ],
+      "de": [
+        "Baustellenfoto prüfen"
+      ]
+    },
+    "issue-change#site-photo-decide": {
+      "en": [
+        "close a mark a site photo shows fixed"
+      ],
+      "de": [
+        "Mangel laut Baustellenfoto schließen"
+      ]
+    },
+    "issue-change#update": {
+      "en": [
+        "resolve an annotation"
+      ],
+      "de": [
+        "Anmerkung erledigen"
+      ]
+    },
+    "issue-comment-change#add": {
+      "en": [
+        "annotation reply"
+      ],
+      "de": [
+        "Anmerkung beantworten"
+      ]
+    },
+    "issue-comment-change#photo-add": {
+      "en": [
+        "add a photo to an annotation"
+      ],
+      "de": [
+        "Foto zur Anmerkung hinzufügen"
+      ]
+    },
+    "issue-comment-change#photo-remove": {
+      "en": [
+        "remove a photo I added"
+      ],
+      "de": [
+        "Foto entfernen"
+      ]
+    },
+    "issue-comment-change#reword": {
+      "en": [
+        "reword my reply"
+      ],
+      "de": [
+        "Antwort umformulieren"
+      ]
+    },
+    "issue-comment-change#take-back": {
+      "en": [
+        "take back my reply"
+      ],
+      "de": [
+        "Antwort zurücknehmen"
+      ]
+    },
+    "issue-file-get#bcf": {
+      "en": [
+        "download the marks on a model as BCF"
+      ],
+      "de": [
+        "Markierungen als BCF herunterladen"
+      ]
+    },
+    "issue-file-get#export": {
+      "en": [
+        "export the annotations of a document as PDF"
+      ],
+      "de": [
+        "Anmerkungen als PDF exportieren"
+      ]
+    },
+    "issue-file-get#photo": {
+      "en": [
+        "photo on an annotation"
+      ],
+      "de": [
+        "Foto einer Anmerkung ansehen"
+      ]
+    },
+    "issue-file-get#project-export": {
+      "en": [
+        "export the open points of the project"
+      ],
+      "de": [
+        "offene Punkte des Projekts exportieren"
+      ]
+    },
+    "issue-file-get#viewpoint": {
+      "en": [
+        "viewpoint of a mark on a building model"
+      ],
+      "de": [
+        "Ansicht einer Markierung im Modell"
+      ]
+    },
+    "issue-file-get#viewpoint-snapshot": {
+      "en": [
+        "picture of the view of a mark on the model"
+      ],
+      "de": [
+        "Bild der Ansicht einer Modellmarkierung"
+      ]
+    },
+    "issue-get#answer-draft": {
+      "en": [
+        "what would an answer set as an annotation"
+      ],
+      "de": [
+        "Anmerkung aus einer Antwort entwerfen"
+      ]
+    },
+    "issue-get#list": {
+      "en": [
+        "list the annotations on a document"
+      ],
+      "de": [
+        "Anmerkungen eines Dokuments anzeigen"
+      ]
+    },
+    "issue-get#one": {
+      "en": [
+        "read one annotation with its thread"
+      ],
+      "de": [
+        "Anmerkung mit Verlauf lesen"
+      ]
+    },
+    "issue-get#project-list": {
+      "en": [
+        "open points of the project"
+      ],
+      "de": [
+        "offene Punkte des Projekts"
+      ]
+    },
+    "issue-get#recheck": {
+      "en": [
+        "recheck open marks of an older revision"
+      ],
+      "de": [
+        "offene Anmerkungen der alten Fassung prüfen"
+      ]
+    },
+    "issue-get#site-photo-check": {
+      "en": [
+        "which marks does a site photo show"
+      ],
+      "de": [
+        "Baustellenfoto Prüfung lesen"
+      ]
+    },
+    "issue-import#answer": {
+      "en": [
+        "set an answer as an annotation"
+      ],
+      "de": [
+        "Antwort auf dem Dokument als Anmerkung setzen"
+      ]
+    },
+    "issue-import#bcf": {
+      "en": [
+        "import a BCF file onto a model"
+      ],
+      "de": [
+        "BCF Datei importieren"
+      ]
+    },
+    "issue-import#list": {
+      "en": [
+        "place many annotations at once"
+      ],
+      "de": [
+        "viele Anmerkungen auf einmal setzen"
+      ]
+    },
+    "knowledge-get#citation-style": {
+      "en": [
+        "citation style of the office"
+      ],
+      "de": [
+        "Zitierstil des Büros"
+      ]
+    },
+    "knowledge-get#corpus": {
+      "en": [
+        "which documents the building law corpus contains"
+      ],
+      "de": [
+        "welche Gesetze und Richtlinien hat die Wissensbasis"
+      ]
+    },
+    "knowledge-get#corpus-document": {
+      "en": [
+        "open the PDF of a base corpus document"
+      ],
+      "de": [
+        "PDF einer OIB-Richtlinie aus der Wissensbasis öffnen"
+      ]
+    },
+    "knowledge-get#coverage": {
+      "en": [
+        "which countries and editions the knowledge covers"
+      ],
+      "de": [
+        "Abdeckung der Wissensbasis"
+      ]
+    },
+    "knowledge-get#edition-as-of": {
+      "en": [
+        "which edition applied on a date"
+      ],
+      "de": [
+        "welche Fassung galt am Stichtag",
+        "welche Fassung der Bauordnung galt bei der Einreichung"
+      ]
+    },
+    "knowledge-get#works": {
+      "en": [
+        "list work ids for edition as of"
+      ],
+      "de": [
+        "Werke mit ihren IDs auflisten"
+      ]
+    },
+    "knowledge-get#norm-register": {
+      "en": [
+        "list of norms"
+      ],
+      "de": [
+        "Normenverzeichnis"
+      ]
+    },
+    "knowledge-get#site": {
+      "en": [
+        "resolve a site address"
+      ],
+      "de": [
+        "Adresse eines Grundstücks auflösen"
+      ]
+    },
+    "knowledge-search": {
+      "en": [
+        "which OIB guidelines apply to project",
+        "what does the project require under building law",
+        "search documents for a topic"
+      ],
+      "de": [
+        "welche OIB-Richtlinien gelten für das Projekt"
+      ]
+    },
+    "law-lookup": {
+      "en": [
+        "Austrian law paragraph Bauordnung"
+      ],
+      "de": [
+        "Paragraph der Bauordnung nachschlagen"
+      ]
+    },
+    "mail-get#address": {
+      "en": [
+        "project email address"
+      ],
+      "de": [
+        "Projekt-E-Mail-Adresse"
+      ]
+    },
+    "mail-get#held": {
+      "en": [
+        "incoming email"
+      ],
+      "de": [
+        "eingegangene E-Mails des Projekts"
+      ]
+    },
+    "mail-get#held-one": {
+      "en": [
+        "read a held email"
+      ],
+      "de": [
+        "eine wartende E-Mail lesen"
+      ]
+    },
+    "mail-get#import": {
+      "en": [
+        "upload plan of one Outlook import"
+      ],
+      "de": [
+        "Stand eines Outlook-Imports"
+      ]
+    },
+    "mail-get#imports": {
+      "en": [
+        "status of an Outlook import"
+      ],
+      "de": [
+        "Outlook-Importe des Projekts"
+      ]
+    },
+    "mail-get#thread": {
+      "en": [
+        "read an email thread with its messages"
+      ],
+      "de": [
+        "E-Mail-Verlauf lesen"
+      ]
+    },
+    "mail-get#threads": {
+      "en": [
+        "email thread of the project"
+      ],
+      "de": [
+        "E-Mail-Verläufe des Projekts"
+      ]
+    },
+    "mail-thread-change#detach": {
+      "en": [
+        "move an email to another thread"
+      ],
+      "de": [
+        "E-Mail in einen anderen Verlauf verschieben"
+      ]
+    },
+    "mail-thread-change#import-cancel": {
+      "en": [
+        "cancel a mail import"
+      ],
+      "de": [
+        "E-Mail-Import abbrechen"
+      ]
+    },
+    "mail-thread-change#import-complete": {
+      "en": [
+        "finish sending an Outlook archive"
+      ],
+      "de": [
+        "Outlook-Archiv fertig hochgeladen"
+      ]
+    },
+    "mail-thread-change#import-part": {
+      "en": [
+        "send the next part of an Outlook archive"
+      ],
+      "de": [
+        "nächsten Teil des Outlook-Archivs senden"
+      ]
+    },
+    "mail-thread-change#import-start": {
+      "en": [
+        "import an Outlook archive"
+      ],
+      "de": [
+        "Outlook-Archiv importieren"
+      ]
+    },
+    "mail-thread-change#unfollow": {
+      "en": [
+        "stop following email thread"
+      ],
+      "de": [
+        "E-Mail-Verlauf nicht mehr verfolgen"
+      ]
+    },
+    "memory-change#create": {
+      "en": [
+        "remember a note",
+        "add a note to the project memory",
+        "add an item to the organization memory"
+      ],
+      "de": [
+        "merke dir das",
+        "Notiz im Projektgedächtnis anlegen",
+        "Eintrag im Gedächtnis des Büros anlegen"
+      ]
+    },
+    "memory-change#extract-experience": {
+      "en": [
+        "extract experience from a closing project"
+      ],
+      "de": [
+        "Erfahrungen aus dem Projekt ableiten"
+      ]
+    },
+    "memory-change#organization-delete": {
+      "en": [
+        "delete an organization memory item"
+      ],
+      "de": [
+        "Eintrag aus dem Gedächtnis des Büros löschen"
+      ]
+    },
+    "memory-change#organization-update": {
+      "en": [
+        "edit an organization memory item"
+      ],
+      "de": [
+        "Eintrag im Gedächtnis des Büros ändern"
+      ]
+    },
+    "memory-change#project-delete": {
+      "en": [
+        "delete a project memory item"
+      ],
+      "de": [
+        "Eintrag aus dem Projektgedächtnis löschen"
+      ]
+    },
+    "memory-change#project-topic-rename": {
+      "en": [
+        "rename a topic of the project memory"
+      ],
+      "de": [
+        "Thema im Projektgedächtnis umbenennen"
+      ]
+    },
+    "memory-change#project-update": {
+      "en": [
+        "edit a project memory item"
+      ],
+      "de": [
+        "Eintrag im Projektgedächtnis ändern"
+      ]
+    },
+    "memory-get#organization": {
+      "en": [
+        "organization memory"
+      ],
+      "de": [
+        "Gedächtnis des Büros"
+      ]
+    },
+    "memory-get#personal": {
+      "en": [
+        "my personal memory"
+      ],
+      "de": [
+        "mein persönliches Gedächtnis"
+      ]
+    },
+    "memory-get#project": {
+      "en": [
+        "project memory"
+      ],
+      "de": [
+        "Projektgedächtnis anzeigen"
+      ]
+    },
+    "norm-sort#decide-folder": {
+      "en": [
+        "recognize norms in a folder"
+      ],
+      "de": [
+        "Normen in einem Ordner erkennen"
+      ]
+    },
+    "norm-sort#place-project": {
+      "en": [
+        "place a project norm on the office shelf"
+      ],
+      "de": [
+        "Projektnorm in die Bürobibliothek übernehmen"
+      ]
+    },
+    "norm-sort#recognize": {
+      "en": [
+        "recognise which documents on the office shelf are norms"
+      ],
+      "de": [
+        "Normen in der Büroablage erkennen"
+      ]
+    },
+    "norm-sort#settle": {
+      "en": [
+        "confirm or drop the recognized norm proposals"
+      ],
+      "de": [
+        "erkannte Normen bestätigen oder verwerfen"
+      ]
+    },
+    "organization-change#conventions-decide": {
+      "en": [
+        "confirm an office convention"
+      ],
+      "de": [
+        "Konvention des Büros bestätigen"
+      ]
+    },
+    "organization-change#hold-place": {
+      "en": [
+        "place a legal hold"
+      ],
+      "de": [
+        "Aufbewahrungssperre setzen"
+      ]
+    },
+    "organization-get#conventions": {
+      "en": [
+        "office conventions"
+      ],
+      "de": [
+        "Konventionen des Büros"
+      ]
+    },
+    "organization-get#countries": {
+      "en": [
+        "which countries is the office entitled to"
+      ],
+      "de": [
+        "für welche Länder ist das Büro freigeschaltet"
+      ]
+    },
+    "organization-get#download-log": {
+      "en": [
+        "download log of the office"
+      ],
+      "de": [
+        "wer hat welche Dateien heruntergeladen"
+      ]
+    },
+    "organization-get#holds": {
+      "en": [
+        "legal holds"
+      ],
+      "de": [
+        "Aufbewahrungssperren anzeigen"
+      ]
+    },
+    "organization-get#storage": {
+      "en": [
+        "storage the office uses"
+      ],
+      "de": [
+        "Speicherplatz des Büros"
+      ]
+    },
+    "passage-read": {
+      "en": [
+        "passage read exact match in building law text",
+        "quote a clause from an OIB guideline"
+      ],
+      "de": [
+        "Absatz aus der OIB-Richtlinie wörtlich zitieren"
+      ]
+    },
+    "people-list#assignee-candidates": {
+      "en": [
+        "who can be assigned to a resource"
+      ],
+      "de": [
+        "wen kann ich zuweisen"
+      ]
+    },
+    "people-list#assignees": {
+      "en": [
+        "who is a resource assigned to"
+      ],
+      "de": [
+        "wer ist zuständig"
+      ]
+    },
+    "people-list#folder-access": {
+      "en": [
+        "who may open a project folder"
+      ],
+      "de": [
+        "Zugriff auf einen Ordner anzeigen"
+      ]
+    },
+    "people-list#mention-candidates": {
+      "en": [
+        "who can be mentioned in a conversation"
+      ],
+      "de": [
+        "wen kann ich im Chat erwähnen"
+      ]
+    },
+    "people-list#organization": {
+      "en": [
+        "members of the organization"
+      ],
+      "de": [
+        "Mitglieder des Büros"
+      ]
+    },
+    "people-list#project-members": {
+      "en": [
+        "list project members"
+      ],
+      "de": [
+        "Projektmitglieder anzeigen"
+      ]
+    },
+    "people-list#review-guests": {
+      "en": [
+        "guest links of a drawing’s review"
+      ],
+      "de": [
+        "Links für Gäste der Prüfung"
+      ]
+    },
+    "people-list#reviewers": {
+      "en": [
+        "who can be asked to review a document"
+      ],
+      "de": [
+        "wen kann ich um Freigabe bitten"
+      ]
+    },
+    "people-list#roles": {
+      "en": [
+        "roles of the organization"
+      ],
+      "de": [
+        "Rollen im Büro"
+      ]
+    },
+    "people-list#share-candidates": {
+      "en": [
+        "who could be invited to a resource"
+      ],
+      "de": [
+        "wen kann ich einladen"
+      ]
+    },
+    "people-list#shares": {
+      "en": [
+        "who has access to a resource"
+      ],
+      "de": [
+        "wer hat Zugriff"
+      ]
+    },
+    "personal-memory-change#clear": {
+      "en": [
+        "delete all personal memory notes"
+      ],
+      "de": [
+        "alle persönlichen Notizen löschen"
+      ]
+    },
+    "personal-memory-change#delete": {
+      "en": [
+        "delete a personal memory note"
+      ],
+      "de": [
+        "persönliche Notiz löschen"
+      ]
+    },
+    "personal-memory-change#forget": {
+      "en": [
+        "forget what you know about me"
+      ],
+      "de": [
+        "vergiss das über mich"
+      ]
+    },
+    "personal-memory-change#topic-delete": {
+      "en": [
+        "delete a personal memory topic"
+      ],
+      "de": [
+        "Thema meiner persönlichen Notizen löschen"
+      ]
+    },
+    "personal-memory-change#topic-rename": {
+      "en": [
+        "rename a personal memory topic"
+      ],
+      "de": [
+        "Thema meiner persönlichen Notizen umbenennen"
+      ]
+    },
+    "personal-memory-change#update": {
+      "en": [
+        "edit a personal memory note"
+      ],
+      "de": [
+        "persönliche Notiz ändern"
+      ]
+    },
+    "preference-change#saved-search-create": {
+      "en": [
+        "save a search"
+      ],
+      "de": [
+        "Suche speichern"
+      ]
+    },
+    "preference-change#saved-search-delete": {
+      "en": [
+        "delete a saved search"
+      ],
+      "de": [
+        "gespeicherte Suche löschen"
+      ]
+    },
+    "preference-change#saved-search-update": {
+      "en": [
+        "share a saved search with the office"
+      ],
+      "de": [
+        "gespeicherte Suche umbenennen"
+      ]
+    },
+    "preference-get#release-notes": {
+      "en": [
+        "what changed in the product"
+      ],
+      "de": [
+        "Neuigkeiten im Produkt"
+      ]
+    },
+    "preference-get#saved-searches": {
+      "en": [
+        "saved searches"
+      ],
+      "de": [
+        "gespeicherte Suchen anzeigen"
+      ]
+    },
+    "project-check#classification": {
+      "en": [
+        "building class"
+      ],
+      "de": [
+        "Gebäudeklasse ermitteln"
+      ]
+    },
+    "project-check#cleanup": {
+      "en": [
+        "propose cleanup of documents"
+      ],
+      "de": [
+        "Projekt aufräumen"
+      ]
+    },
+    "project-check#consistency": {
+      "en": [
+        "check intake answers for contradictions"
+      ],
+      "de": [
+        "Widersprüche prüfen"
+      ]
+    },
+    "project-create": {
+      "en": [
+        "create project"
+      ],
+      "de": [
+        "Projekt anlegen"
+      ]
+    },
+    "project-get#base": {
+      "en": [
+        "the legal basis a project rests on"
+      ],
+      "de": [
+        "Rechtsgrundlage des Projekts"
+      ]
+    },
+    "project-get#brief": {
+      "en": [
+        "key facts of another project"
+      ],
+      "de": [
+        "Eckdaten eines anderen Projekts"
+      ]
+    },
+    "project-get#document-roles": {
+      "en": [
+        "document roles of the project"
+      ],
+      "de": [
+        "Dokumentrollen"
+      ]
+    },
+    "project-get#findings": {
+      "en": [
+        "document findings contradictions"
+      ],
+      "de": [
+        "Widersprüche in den Dokumenten"
+      ]
+    },
+    "project-get#intake": {
+      "en": [
+        "intake review"
+      ],
+      "de": [
+        "Projektaufnahme ansehen"
+      ]
+    },
+    "project-get#intake-definition": {
+      "en": [
+        "intake questionnaire"
+      ],
+      "de": [
+        "Fragebogen der Aufnahme"
+      ]
+    },
+    "project-get#intake-needs": {
+      "en": [
+        "what the intake reading still needs"
+      ],
+      "de": [
+        "was fehlt der Projektaufnahme noch"
+      ]
+    },
+    "project-get#overview": {
+      "en": [
+        "project overview"
+      ],
+      "de": [
+        "Projektübersicht"
+      ]
+    },
+    "project-get#profile": {
+      "en": [
+        "project profile"
+      ],
+      "de": [
+        "Projektprofil lesen"
+      ]
+    },
+    "project-get#record": {
+      "en": [
+        "project record people period"
+      ],
+      "de": [
+        "Projektakte Beteiligte"
+      ]
+    },
+    "project-get#row": {
+      "en": [
+        "read a project"
+      ],
+      "de": [
+        "Projekt lesen"
+      ]
+    },
+    "project-intake-change#building": {
+      "en": [
+        "add building to project"
+      ],
+      "de": [
+        "Gebäude hinzufügen"
+      ]
+    },
+    "project-intake-change#complete": {
+      "en": [
+        "finish intake"
+      ],
+      "de": [
+        "Aufnahme abschließen"
+      ]
+    },
+    "project-intake-change#decide": {
+      "en": [
+        "decide intake suggestions"
+      ],
+      "de": [
+        "Vorschläge der Aufnahme bestätigen"
+      ]
+    },
+    "project-intake-change#reading-record": {
+      "en": [
+        "record intake reading values"
+      ],
+      "de": [
+        "Werte aus den Unterlagen in die Projektaufnahme eintragen"
+      ]
+    },
+    "project-intake-change#reading-propose": {
+      "en": [
+        "propose a building found in the documents"
+      ],
+      "de": [
+        "ein in den Unterlagen gefundenes Bauwerk vorschlagen"
+      ]
+    },
+    "project-intake-change#reading-withdraw": {
+      "en": [
+        "withdraw intake reading values"
+      ],
+      "de": [
+        "vorgeschlagene Werte der Projektaufnahme zurückziehen"
+      ]
+    },
+    "project-intake-change#start": {
+      "en": [
+        "start intake reading"
+      ],
+      "de": [
+        "Projektaufnahme starten"
+      ]
+    },
+    "project-list#other-projects": {
+      "en": [
+        "other projects of the office",
+        "reference projects"
+      ],
+      "de": [
+        "andere Projekte des Büros auflisten",
+        "Referenzprojekte"
+      ]
+    },
+    "project-list#projects": {
+      "en": [
+        "list projects"
+      ],
+      "de": [
+        "Projekte auflisten"
+      ]
+    },
+    "project-list#same-address": {
+      "en": [
+        "find projects at an address"
+      ],
+      "de": [
+        "Projekte an dieser Adresse"
+      ]
+    },
+    "project-profile-replace": {
+      "en": [
+        "replace whole profile"
+      ],
+      "de": [
+        "Profil ersetzen"
+      ]
+    },
+    "project-update#base-confirm": {
+      "en": [
+        "confirm the project's base knowledge"
+      ],
+      "de": [
+        "Rechtsgrundlage bestätigen"
+      ]
+    },
+    "project-update#delete": {
+      "en": [
+        "delete project"
+      ],
+      "de": [
+        "Projekt löschen"
+      ]
+    },
+    "project-update#name": {
+      "en": [
+        "rename project"
+      ],
+      "de": [
+        "Projekt umbenennen"
+      ]
+    },
+    "project-update#person-add": {
+      "en": [
+        "add person to project record",
+        "add member project"
+      ],
+      "de": [
+        "Person zur Projektakte hinzufügen"
+      ]
+    },
+    "project-update#person-change": {
+      "en": [
+        "change the phone number of the planner on the project record"
+      ],
+      "de": [
+        "Person in der Projektakte ändern"
+      ]
+    },
+    "project-update#person-erase": {
+      "en": [
+        "erase person from project record"
+      ],
+      "de": [
+        "Person aus der Projektakte löschen"
+      ]
+    },
+    "project-update#profile-patch": {
+      "en": [
+        "change profile fact"
+      ],
+      "de": [
+        "Profil ändern"
+      ]
+    },
+    "project-update#restore": {
+      "en": [
+        "restore deleted project"
+      ],
+      "de": [
+        "Projekt wiederherstellen"
+      ]
+    },
+    "project-update#site": {
+      "en": [
+        "set project site address"
+      ],
+      "de": [
+        "Bauplatz Adresse setzen"
+      ]
+    },
+    "project-update#start-month": {
+      "en": [
+        "set project start month"
+      ],
+      "de": [
+        "Projektbeginn setzen"
+      ]
+    },
+    "project-update#status": {
+      "en": [
+        "close project",
+        "pause project"
+      ],
+      "de": [
+        "Projekt abschließen",
+        "Projekt pausieren"
+      ]
+    },
+    "project-update#summary": {
+      "en": [
+        "generate project summary"
+      ],
+      "de": [
+        "Projektzusammenfassung erstellen"
+      ]
+    },
+    "proposal-change#apply": {
+      "en": [
+        "apply a proposal"
+      ],
+      "de": [
+        "Vorschlag anwenden"
+      ]
+    },
+    "proposal-change#create": {
+      "en": [
+        "propose a change for the person to accept on a card"
+      ],
+      "de": [
+        "Änderung auf einer Karte zum Annehmen vorschlagen"
+      ]
+    },
+    "proposal-change#dismiss": {
+      "en": [
+        "dismiss a proposal"
+      ],
+      "de": [
+        "Vorschlag verwerfen"
+      ]
+    },
+    "proposal-change#undo-change": {
+      "en": [
+        "undo a change the agent made"
+      ],
+      "de": [
+        "Änderung des Agenten rückgängig machen"
+      ]
+    },
+    "proposal-get#list": {
+      "en": [
+        "list proposals"
+      ],
+      "de": [
+        "offene Vorschläge"
+      ]
+    },
+    "proposal-get#one": {
+      "en": [
+        "read one proposed change"
+      ],
+      "de": [
+        "einen Vorschlag lesen"
+      ]
+    },
+    "review-change#change": {
+      "en": [
+        "change or close the review round"
+      ],
+      "de": [
+        "Prüfrunde schließen"
+      ]
+    },
+    "review-change#meeting-change": {
+      "en": [
+        "end the meeting"
+      ],
+      "de": [
+        "Besprechung beenden"
+      ]
+    },
+    "review-change#meeting-record": {
+      "en": [
+        "record what the meeting decided on an item"
+      ],
+      "de": [
+        "Beschluss der Besprechung festhalten"
+      ]
+    },
+    "review-change#meeting-start": {
+      "en": [
+        "start a meeting"
+      ],
+      "de": [
+        "Besprechung starten"
+      ]
+    },
+    "review-change#minutes-save": {
+      "en": [
+        "keep the minutes of the meeting"
+      ],
+      "de": [
+        "Protokoll speichern"
+      ]
+    },
+    "review-change#respond": {
+      "en": [
+        "give my response to a revision"
+      ],
+      "de": [
+        "Stellungnahme zur Fassung abgeben"
+      ]
+    },
+    "review-change#start": {
+      "en": [
+        "start a review round on a drawing"
+      ],
+      "de": [
+        "Prüfrunde starten"
+      ]
+    },
+    "review-get#meeting": {
+      "en": [
+        "meeting running on a drawing"
+      ],
+      "de": [
+        "laufende Besprechung lesen"
+      ]
+    },
+    "review-get#meeting-proposal": {
+      "en": [
+        "propose sheets and people for a meeting"
+      ],
+      "de": [
+        "Besprechung vorschlagen"
+      ]
+    },
+    "review-get#minutes": {
+      "en": [
+        "read kept minutes"
+      ],
+      "de": [
+        "Protokoll lesen"
+      ]
+    },
+    "review-get#minutes-bcf": {
+      "en": [
+        "download minutes as BCF"
+      ],
+      "de": [
+        "Protokoll als BCF herunterladen"
+      ]
+    },
+    "review-get#minutes-draft": {
+      "en": [
+        "read the draft minutes of the meeting"
+      ],
+      "de": [
+        "Protokollentwurf lesen"
+      ]
+    },
+    "review-get#queue": {
+      "en": [
+        "what waits for my review"
+      ],
+      "de": [
+        "was wartet auf meine Freigabe"
+      ]
+    },
+    "review-get#round": {
+      "en": [
+        "read the review round of a drawing"
+      ],
+      "de": [
+        "Prüfrunde eines Plans lesen"
+      ]
+    },
+    "skill-change#category-create": {
+      "en": [
+        "create a skill category"
+      ],
+      "de": [
+        "Kategorie anlegen"
+      ]
+    },
+    "skill-change#category-delete": {
+      "en": [
+        "delete a skill category"
+      ],
+      "de": [
+        "Kategorie löschen"
+      ]
+    },
+    "skill-change#category-update": {
+      "en": [
+        "edit a skill category"
+      ],
+      "de": [
+        "Kategorie umbenennen"
+      ]
+    },
+    "skill-change#create": {
+      "en": [
+        "write a skill for the office"
+      ],
+      "de": [
+        "neue Fähigkeit anlegen"
+      ]
+    },
+    "skill-change#delete": {
+      "en": [
+        "delete a skill"
+      ],
+      "de": [
+        "Fähigkeit löschen"
+      ]
+    },
+    "skill-change#update": {
+      "en": [
+        "change a skill"
+      ],
+      "de": [
+        "Fähigkeit ändern"
+      ]
+    },
+    "skill-get#categories": {
+      "en": [
+        "list the skill categories"
+      ],
+      "de": [
+        "Kategorien der Fähigkeiten"
+      ]
+    },
+    "skill-get#invocable": {
+      "en": [
+        "skills a conversation turn may invoke"
+      ],
+      "de": [
+        "Fähigkeiten im Chat aufrufen"
+      ]
+    },
+    "skill-get#list": {
+      "en": [
+        "list the skills in reach"
+      ],
+      "de": [
+        "Fähigkeiten auflisten"
+      ]
+    },
+    "skill-get#one": {
+      "en": [
+        "read skill"
+      ],
+      "de": [
+        "Fähigkeit lesen"
+      ]
+    },
+    "skill-get#search": {
+      "en": [
+        "find skill"
+      ],
+      "de": [
+        "Fähigkeit suchen"
+      ]
+    },
+    "task-change#create": {
+      "en": [
+        "create a task"
+      ],
+      "de": [
+        "Aufgabe erstellen"
+      ]
+    },
+    "task-change#delegate": {
+      "en": [
+        "hand a piece of work to a task"
+      ],
+      "de": [
+        "Arbeit als Aufgabe übergeben"
+      ]
+    },
+    "task-change#delete": {
+      "en": [
+        "delete a task"
+      ],
+      "de": [
+        "Aufgabe löschen"
+      ]
+    },
+    "task-change#run": {
+      "en": [
+        "run a task now"
+      ],
+      "de": [
+        "Aufgabe jetzt ausführen"
+      ]
+    },
+    "task-change#run-add-document": {
+      "en": [
+        "add a document to a running task run"
+      ],
+      "de": [
+        "Dokument zum Lauf hinzufügen"
+      ]
+    },
+    "task-change#run-cancel": {
+      "en": [
+        "stop a running task run"
+      ],
+      "de": [
+        "Lauf abbrechen"
+      ]
+    },
+    "task-change#run-review": {
+      "en": [
+        "accept or reject a finished task run"
+      ],
+      "de": [
+        "Lauf ablehnen"
+      ]
+    },
+    "task-change#run-write-now": {
+      "en": [
+        "tell a task run to write its report now"
+      ],
+      "de": [
+        "Bericht jetzt schreiben"
+      ]
+    },
+    "task-change#update": {
+      "en": [
+        "pause a task"
+      ],
+      "de": [
+        "Aufgabe pausieren"
+      ]
+    },
+    "task-get#list": {
+      "en": [
+        "list the tasks of a project"
+      ],
+      "de": [
+        "Aufgaben des Projekts anzeigen"
+      ]
+    },
+    "task-get#one": {
+      "en": [
+        "read one task"
+      ],
+      "de": [
+        "eine Aufgabe lesen"
+      ]
+    },
+    "task-get#run": {
+      "en": [
+        "read the report of a task run"
+      ],
+      "de": [
+        "Bericht eines Laufs lesen"
+      ]
+    },
+    "task-get#runs": {
+      "en": [
+        "list the task runs of a project"
+      ],
+      "de": [
+        "Läufe einer Aufgabe anzeigen"
+      ]
+    },
+    "workspace-search": {
+      "en": [
+        "search all documents for the fire protection report"
+      ],
+      "de": [
+        "in allen Unterlagen nach dem Brandschutzkonzept suchen"
+      ]
+    }
+  },
+  "persons": {
+    "access-change#member-add": {
+      "en": [
+        "add the structural engineer to the project as a member"
+      ],
+      "de": [
+        "Statiker zum Projekt hinzufügen"
+      ]
+    },
+    "access-change#member-remove": {
+      "en": [
+        "remove a colleague from the project"
+      ],
+      "de": [
+        "Kollegin aus dem Projekt entfernen"
+      ]
+    },
+    "access-change#grant": {
+      "en": [
+        "grant access to this document"
+      ],
+      "de": [
+        "Zugriff auf das Dokument gewähren"
+      ]
+    },
+    "access-change#grant-change": {
+      "en": [
+        "change the role I granted on a shared document"
+      ],
+      "de": [
+        "Rolle im geteilten Chat ändern"
+      ]
+    },
+    "access-change#revoke": {
+      "en": [
+        "revoke access to a document"
+      ],
+      "de": [
+        "Zugriff auf das Dokument entziehen"
+      ]
+    },
+    "access-change#visibility": {
+      "en": [
+        "set the visibility of a conversation to the whole office"
+      ],
+      "de": [
+        "Sichtbarkeit des Chats festlegen"
+      ]
+    },
+    "access-change#folder-access": {
+      "en": [
+        "set who may open a project folder"
+      ],
+      "de": [
+        "Zugriff auf den Ordner festlegen"
+      ]
+    },
+    "access-change#role-create": {
+      "en": [
+        "define a custom role"
+      ],
+      "de": [
+        "eigene Rolle anlegen"
+      ]
+    },
+    "access-change#role-update": {
+      "en": [
+        "change a custom role"
+      ],
+      "de": [
+        "eigene Rolle ändern"
+      ]
+    },
+    "access-change#role-delete": {
+      "en": [
+        "delete a custom role"
+      ],
+      "de": [
+        "eigene Rolle löschen"
+      ]
+    },
+    "access-change#guest-invite": {
+      "en": [
+        "invite the client as a guest to review a drawing"
+      ],
+      "de": [
+        "Bauherrn als Gast zur Planprüfung einladen"
+      ]
+    },
+    "access-change#guest-revoke": {
+      "en": [
+        "end a guest link to a drawing review"
+      ],
+      "de": [
+        "Gastlink der Planprüfung widerrufen"
+      ]
+    },
+    "control-change#hold-release": {
+      "en": [
+        "release the legal hold"
+      ],
+      "de": [
+        "Aufbewahrungssperre aufheben"
+      ]
+    },
+    "control-change#quarantine-allow": {
+      "en": [
+        "allow a held upload through screening"
+      ],
+      "de": [
+        "Datei aus der Quarantäne freigeben"
+      ]
+    },
+    "control-change#quarantine-decide": {
+      "en": [
+        "allow several held uploads at once"
+      ],
+      "de": [
+        "mehrere zurückgehaltene Dateien aus der Quarantäne freigeben"
+      ]
+    },
+    "control-change#thread-follow": {
+      "en": [
+        "follow an email thread so replies are filed"
+      ],
+      "de": [
+        "E-Mail-Verlauf verfolgen, damit Antworten abgelegt werden"
+      ]
+    }
+  },
+  "code": {
+    "document-list#deletions": {
+      "en": [
+        "pending and failed deletions"
+      ],
+      "de": [
+        "Löschungen auflisten"
+      ]
+    },
+    "document-reingest#reindex-project": {
+      "en": [
+        "rebuild the document index of a project"
+      ],
+      "de": [
+        "Suchindex des Projekts neu aufbauen"
+      ]
+    },
+    "document-reingest#reingest-failed": {
+      "en": [
+        "re-read every document that failed"
+      ],
+      "de": [
+        "fehlgeschlagene Dokumente erneut einlesen"
+      ]
+    }
+  }
+}

@@ -5,7 +5,11 @@ from collections.abc import Sequence
 from typing import Any
 
 from agent.common.action_outcome import ActionOutcome
+from agent.common.quoted_lines import named
+from agent.common.quoted_lines import one_line
 
+from .designation import designated
+from .designation import held_works
 from .models import PassageTarget
 from .models import ReadPassageInput
 from .ranges import _locus_label
@@ -29,6 +33,8 @@ def _suggestion_names(wanted: str, documents: list[Any], *, limit: int = _MAX_DI
     folded = (wanted or "").strip().casefold()
     if not folded:
         return []
+    if near := designated(held_works(documents, _document_names), wanted).near:
+        return sorted(str(getattr(document, "display_title", None) or document.file_name) for document in near)[:limit]
     with_folder = "/" in folded
     scored: list[tuple[float, str, Any]] = []
     for document in documents or ():
@@ -83,14 +89,14 @@ def _unknown_document_message(document: str, known: int, suggestions: Sequence[s
         base = (
             f"No document in scope is named {document!r}. This tool never guesses a name: it opens "
             "the document you name or nothing.\n"
-            f"{known} document(s) are readable this turn. Take the name from a hit's `Source:` or "
-            "`Citation:` line, or from the knowledge-base inventory, and call again — or call "
+            f"{known} document(s) are readable this turn. Take the id or the name from a hit's document "
+            "line, or the name from the knowledge-base inventory, and call again — or call "
             "`knowledge_search` with the topic when you do not yet know which document holds it. "
             "Do not invent a citation. " + _NOT_READABLE_IS_NOT_ABSENT
         )
     if not shown:
         return base
-    guesses = "\n".join(f"- {name}" for name in shown)
+    guesses = "\n".join(f"- {one_line(name)}" for name in shown)
     message = (
         base + "\nDid you mean (guesses — pass one back verbatim as `document=` if it is the file "
         "you want, do not modify it):\n" + guesses
@@ -102,7 +108,7 @@ def _unknown_document_message(document: str, known: int, suggestions: Sequence[s
 
 def _unknown_document_id_message(document_id: str) -> str:
     return (
-        f"No document readable this turn has the Document-ID {document_id!r}: it may be in the bin, deleted, "
+        f"No document readable this turn has the id {document_id!r}: it may be in the bin, deleted, "
         "unreadable or outside this turn's scope. Do not cite it, and do not look for it by name. "
         + _NOT_READABLE_IS_NOT_ABSENT
     )
@@ -113,21 +119,21 @@ def _no_passage_message(
 ) -> str:
     asked = _locus_label(document, clause, page, pages)
     hint = (
-        "The Punkt must be the number alone as the hit's `Punkt:` line prints it ('3.5.2'), and "
-        "a parent heading is not a chunk of its own — read the child Punkt instead. "
+        "The clause must be the number alone as a hit prints it ('3.5.2'), and "
+        "a parent heading is not a chunk of its own — read the clause below it instead. "
         if clause
         else ""
     )
     return (
-        f"{document} carries no passage at {asked}. "
+        f"No passage at {asked}. "
         + hint
-        + "Search the topic with `knowledge_search` rather than citing a Punkt you could not open."
+        + "Search the topic with `knowledge_search` rather than citing a clause you could not open."
     )
 
 
 def _empty_document_message(document: str) -> str:
     return (
-        f"{document} is registered but no passage of it could be read — the store holds no "
+        f"{named(document)} is registered but no passage of it could be read — the store holds no "
         "chunk of this document. Search the topic with `knowledge_search` rather than citing a "
         "document you could not open."
     )

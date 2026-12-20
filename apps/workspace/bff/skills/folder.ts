@@ -167,13 +167,19 @@ export function parseSkillMd(text: string): { frontmatter: SkillFrontmatter; bod
   return problems.length > 0 ? { problems } : { frontmatter, body }
 }
 
-export function serialiseSkillMd(frontmatter: SkillFrontmatter, body: string): string {
-  const fields: Record<string, unknown> = { name: frontmatter.name, description: frontmatter.description }
+export type SkillMdFields = { name: string; description: string } & Record<string, unknown>
+
+export function skillMdFields(frontmatter: SkillFrontmatter): SkillMdFields {
+  const fields: SkillMdFields = { name: frontmatter.name, description: frontmatter.description }
   if (frontmatter.license) fields.license = frontmatter.license
   if (frontmatter.compatibility) fields.compatibility = frontmatter.compatibility
   if (Object.keys(frontmatter.metadata).length > 0) fields.metadata = { ...frontmatter.metadata }
   if (frontmatter.allowedTools) fields['allowed-tools'] = frontmatter.allowedTools
-  return `---\n${stringifyYaml(fields, { lineWidth: 0 })}---\n\n${body.trim()}\n`
+  return fields
+}
+
+export function serialiseSkillMd(frontmatter: SkillFrontmatter, body: string): string {
+  return `---\n${stringifyYaml(skillMdFields(frontmatter), { lineWidth: 0 })}---\n\n${body.trim()}\n`
 }
 
 function pathProblem(path: string): string | null {

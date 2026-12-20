@@ -72,11 +72,27 @@ def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
     text = entry.chunk_text or entry.read or ""
     digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
     if entry.citation_key:
-        document = entry.document_id or (entry.collection or "").strip().lower()
-        return ("key", document, entry.citation_key.strip().lower(), _folder_key(entry), entry.clause, digest)
+        document = entry.document_id or _home_of(entry)
+        return (
+            "key",
+            document,
+            _version(entry),
+            entry.citation_key.strip().lower(),
+            _folder_key(entry),
+            entry.clause,
+            digest,
+        )
     if entry.url:
         return ("url", normalize_url(entry.url), digest)
     return None
+
+
+def _home_of(entry: SourceEntry) -> str:
+    return (entry.collection or entry.shelf or "").strip().lower()
+
+
+def _version(entry: SourceEntry) -> str | None:
+    return entry.version_id or entry.content_hash
 
 
 def _folder_key(entry: SourceEntry) -> str:
@@ -101,7 +117,7 @@ class SourceRegistry:
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []
         self._by_name: dict[NameIdentity, list[SourceEntry]] = {}
-        self._by_document: dict[tuple[str, int | None], SourceEntry] = {}
+        self._by_document: dict[tuple[str, str | None, int | None], SourceEntry] = {}
         self._all: list[SourceEntry] = []
         self._passages: dict[str, Passage] = {}
         self._passage_keys: dict[tuple[str | None, ...], str] = {}
@@ -119,15 +135,14 @@ class SourceRegistry:
     @staticmethod
     def _identity(entry: SourceEntry) -> NameIdentity:
         _filename, page = parse_citation_key(entry.citation_key or "")
-        collection = (entry.collection or "").strip().lower() or None
-        return (collection, bare_file_name(entry).lower(), page)
+        return (_home_of(entry) or None, bare_file_name(entry).lower(), page)
 
     def _held(self, entry: SourceEntry) -> SourceEntry | None:
         identity = self._identity(entry)
-        named = self._by_name.get(identity, [])
+        named = [existing for existing in self._by_name.get(identity, []) if _version(existing) == _version(entry)]
         folder = _folder_key(entry)
         if entry.document_id:
-            held = self._by_document.get((entry.document_id, identity[2]))
+            held = self._by_document.get((entry.document_id, _version(entry), identity[2]))
             unclaimed = (
                 existing
                 for existing in named
@@ -142,7 +157,7 @@ class SourceRegistry:
         if not any(existing is entry for existing in named):
             named.append(entry)
         if entry.document_id:
-            self._by_document.setdefault((entry.document_id, identity[2]), entry)
+            self._by_document.setdefault((entry.document_id, _version(entry), identity[2]), entry)
 
     def add(self, entry: SourceEntry) -> SourceEntry | None:
         added = False
@@ -340,7 +355,10 @@ class SourceRegistry:
     def entry_for_citation_key(self, key: str) -> SourceEntry | None:
         matches, target_page = self._entries_for_key(key)
         on_page = [entry for entry in matches if parse_citation_key(entry.citation_key)[1] == target_page]
-        candidates = on_page if target_page is not None and on_page else matches
+        if target_page is None:
+            candidates = matches
+        else:
+            candidates = on_page or sorted(matches, key=lambda entry: _page_distance(entry, target_page))
         documents = {entry.document_id for entry in candidates if entry.document_id}
         return candidates[0] if candidates and len(documents) <= 1 else None
 
@@ -357,3 +375,8 @@ class SourceRegistry:
         self._passages.clear()
         self._passage_keys.clear()
         self._last_passage = 0
+
+
+def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:
+    page = parse_citation_key(entry.citation_key)[1]
+    return (page is None, abs(page - target_page) if page is not None else 0)

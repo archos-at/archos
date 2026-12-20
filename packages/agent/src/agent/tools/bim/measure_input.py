@@ -31,16 +31,13 @@ class IfcMeasureInput(BaseModel):
     )
 
     operation: _literal(OPERATIONS) = Field(
-        description=(
-            "WHICH question to ask. The only required argument — every other field is scoped by this "
-            "one. On a model you have not looked at yet, 'briefing'."
-        )
+        description="Which question to ask; every other field is scoped by it. 'briefing' first on a new model."
     )
     global_id: str | list[str] = Field(
         default="",
         description=(
-            "The element's IFC GlobalId, from 'find_elements', 'element' or an ifc_query result in THIS "
-            "turn; an invented id is refused. Usually ONE id. "
+            "The element's IFC GlobalId, from 'find_elements', 'element' or a bim-model-query result in this "
+            "turn; an invented id is refused. Usually one id. "
             "A list (or one comma-separated string) where the question is about a set: 'measure' over "
             f"an already-known selection (at most {MAX_BATCH}, each element keeping its own answer, "
             "tolerance and refusal), 'view' to mark several at once, 'fire' with kind='compartmentArea' "
@@ -52,10 +49,10 @@ class IfcMeasureInput(BaseModel):
     other_global_id: str | list[str] = Field(
         default="",
         description=(
-            "The SECOND element, and it means a different thing per operation. 'distance' and "
+            "The second element, and it means a different thing per operation. 'distance' and "
             "'clearance': the element to measure against. 'overhang': the element whose outer face is "
-            "the REFERENCE plane, while global_id is the projecting one (get it from "
-            "relations/hostedIn on the window). 'light_incidence': the elements EXCLUDED from the test "
+            "the reference plane, while global_id is the projecting one (get it from "
+            "relations/hostedIn on the window). 'light_incidence': the elements excluded from the test "
             "— a list, or several ids separated by commas. Unused by every other operation."
         ),
     )
@@ -68,7 +65,7 @@ class IfcMeasureInput(BaseModel):
     measure: _literal(MEASURES) | None = Field(
         default=None,
         description=(
-            f"'measure' (one element) and 'survey' (a whole selection) — WHICH quantity:\n{_enum_lines(MEASURES)}"
+            f"'measure' (one element) and 'survey' (a whole selection) — which quantity:\n{_enum_lines(MEASURES)}"
         ),
     )
     mode: _literal(DISTANCE_MODES, VIEW_MODES) | None = Field(
@@ -77,7 +74,7 @@ class IfcMeasureInput(BaseModel):
             "Two vocabularies on one field, scoped by operation.\n"
             "  'distance' (default 'min'):\n"
             f"{_enum_lines(DISTANCE_MODES, indent='    ')}\n"
-            "  NONE of those four is a clear dimension: use operation='clearance' for the smallest "
+            "  none of those four is a clear dimension: use operation='clearance' for the smallest "
             "surface-to-surface gap.\n"
             "  'view' (default 'highlight'):\n"
             f"{_enum_lines(VIEW_MODES, indent='    ')}\n"
@@ -87,32 +84,31 @@ class IfcMeasureInput(BaseModel):
     ifc_type: str = Field(
         default="",
         description=(
-            "'find_elements', 'survey' and 'draw' — the IFC CLASS, e.g. IfcSpace, IfcWindow, IfcDoor. "
+            "'find_elements', 'survey' and 'draw' — the IFC class, e.g. IfcSpace, IfcWindow, IfcDoor. "
             "The spatial role goes in 'kind' instead."
         ),
     )
     name_contains: str = Field(
         default="",
         description=(
-            "'find_elements' and 'survey' — a substring of the element's name. Take it from the "
-            "briefing or from an earlier result; an invented fragment matches nothing."
+            "'find_elements' and 'survey' — a substring of the element's name, from the briefing or an earlier result."
         ),
     )
     storey: str = Field(
         default="",
         description=(
-            "'find_elements', 'survey', 'draw' and 'view' — the storey name EXACTLY as the briefing spells it."
+            "'find_elements', 'survey', 'draw' and 'view' — the storey name exactly as the briefing spells it."
         ),
     )
     kind: _literal(KINDS, FIRE_ASPECTS, ENVELOPE_ASPECTS, PROFILE_KINDS) | None = Field(
         default=None,
         description=(
             "Three vocabularies on one field, scoped by operation.\n"
-            "  'find_elements' and 'survey' — the spatial ROLE, not the IFC type (a room is 'space'): "
+            "  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): "
             f"{', '.join(KINDS)}.\n"
             "  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n"
             f"{_enum_lines(FIRE_ASPECTS, indent='    ')}\n"
-            "  'envelope' — which OIB 6 (Wärmeschutz) geometry of the WHOLE building, default "
+            "  'envelope' — which OIB 6 (Wärmeschutz) geometry of the whole building, default "
             "'thermalEnvelope':\n"
             f"{_enum_lines(ENVELOPE_ASPECTS, indent='    ')}\n"
             "  'element_profile' — 'expensive' to include escape route, reachability, turning circle "
@@ -122,7 +118,7 @@ class IfcMeasureInput(BaseModel):
     )
     room_kind: _literal(ROOM_KINDS) | None = Field(
         default=None,
-        description=("'room_inventory' only — which SUSPECTED use to group the rooms by."),
+        description=("'room_inventory' only — which suspected use to group the rooms by."),
     )
     model_name: str = Field(
         default="",
@@ -141,7 +137,7 @@ class IfcMeasureInput(BaseModel):
         lt=90.0,
         description=(
             "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. "
-            "It is a fact about the BESTIMMUNG, not the model (OIB 3: 45, with swivel_deg 30), so the "
+            "It is a fact about the Bestimmung, not the model (OIB 3: 45, with swivel_deg 30), so the "
             "tool refuses without it rather than defaulting."
         ),
     )
@@ -157,7 +153,7 @@ class IfcMeasureInput(BaseModel):
     when: str = Field(
         default="",
         description=(
-            "'sun_position' only — an ISO 8601 instant WITH a time zone, e.g. "
+            "'sun_position' only — an ISO 8601 instant with a time zone, e.g. "
             "'2026-06-21T12:00:00+02:00' or '2026-06-21T10:00:00Z'. A timestamp without a zone is "
             "refused rather than read as UTC."
         ),

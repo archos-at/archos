@@ -51,6 +51,21 @@ describe('oncePerKey', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
+  it('refuses one key reused across the variants or shelves of a merged operation, which the caller sees as one', async () => {
+    setCacheStore(memory())
+    const run = vi.fn(async () => created('f_1'))
+    const create = { name: 'project-folder-create' } as AgentOperation
+    const bin = { name: 'project-folder-delete' } as AgentOperation
+    const officeCreate = { name: 'office-shelf-folder-create' } as AgentOperation
+    const input = { body: { name: 'Pläne' }, idempotencyKey: 'k-f' }
+    await oncePerKey(create, input, session, false, run)
+    const otherAct = await oncePerKey(bin, input, session, false, run)
+    const otherShelf = await oncePerKey(officeCreate, input, session, false, run)
+    expect(otherAct).toMatchObject({ status: 422, body: { code: 'IDEMPOTENCY_KEY_REUSED' } })
+    expect(otherShelf).toMatchObject({ status: 422, body: { code: 'IDEMPOTENCY_KEY_REUSED' } })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
   it('keys by person: another person’s same key is their own (positive control)', async () => {
     setCacheStore(memory())
     const run = vi.fn(async () => created('cr'))

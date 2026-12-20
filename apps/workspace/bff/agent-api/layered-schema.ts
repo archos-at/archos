@@ -31,10 +31,17 @@ function fieldNames(node: Node): string[] {
 
 export type FieldResolution = { node: Node } | { error: string }
 
+const SLOT_PREFIX = /^(?:params|query|body)\.(?=.)/
+
+function withoutSlot(root: Node, field: string): string {
+  const [first] = field.split('.')
+  return first !== undefined && isNode(root.properties) && root.properties[first] !== undefined ? field : field.replace(SLOT_PREFIX, '')
+}
+
 export function resolveField(root: Node, field: string): FieldResolution {
   let current = root
   const walked: string[] = []
-  for (const step of field.split('.')) {
+  for (const step of withoutSlot(root, field).split('.')) {
     const target = objectOf(current)
     const properties = target && isNode(target.properties) ? target.properties : null
     const next = properties?.[step]
@@ -92,6 +99,7 @@ export function layerSchema(node: Node, prefix = ''): LayeredSchema {
       ...kept('description'),
       properties,
       ...kept('required'),
+      ...kept('oneOf'),
       ...kept('additionalProperties'),
       ...(node.examples !== undefined && size(node.examples) <= INLINE_EXAMPLES_CHARS ? { examples: node.examples } : {}),
     },

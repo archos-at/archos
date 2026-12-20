@@ -8,10 +8,12 @@ export function IfcViewerCanvasView({
   controller,
   pins = null,
   pinLayerRef,
+  chrome = null,
 }: {
   controller: IfcViewerCanvasController
   pins?: ReactNode
   pinLayerRef?: RefObject<HTMLDivElement | null>
+  chrome?: ReactNode
 }) {
   const {
     canvasRef,
@@ -19,15 +21,21 @@ export function IfcViewerCanvasView({
     compact,
     dragging,
     endHover,
+    handleContextMenu,
     handleDoubleClick,
     handleKeyDown,
+    handleKeyUp,
+    handleBlur,
     handlePointerCancel,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     hovering,
     keysId,
+    marqueeRef,
     measuring,
+    walking,
+    standing,
     overlayLabelsRef,
     overlaySvgRef,
     t,
@@ -39,7 +47,7 @@ export function IfcViewerCanvasView({
         className={cn(
           compact ? 'touch-pan-y' : 'touch-none',
           'focus-visible:ring-ring/60 size-full outline-none select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset',
-          measuring
+          measuring || (walking && !standing)
             ? 'cursor-crosshair'
             : dragging
               ? 'cursor-grabbing'
@@ -54,7 +62,9 @@ export function IfcViewerCanvasView({
         onPointerLeave={endHover}
         onDoubleClick={(event) => void handleDoubleClick(event)}
         onKeyDown={handleKeyDown}
-        onContextMenu={(event) => event.preventDefault()}
+        onKeyUp={handleKeyUp}
+        onBlur={handleBlur}
+        onContextMenu={handleContextMenu}
         tabIndex={0}
         role="img"
         aria-label={t('viewer.canvasLabel')}
@@ -70,7 +80,14 @@ export function IfcViewerCanvasView({
       />
       <div
         ref={overlayLabelsRef}
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
+        aria-hidden="true"
+      />
+      <div
+        ref={marqueeRef}
+        hidden
+        className="border-foreground/70 bg-foreground/5 pointer-events-none absolute border"
+        data-testid="model-marquee"
         aria-hidden="true"
       />
       {pins ? (
@@ -82,6 +99,7 @@ export function IfcViewerCanvasView({
           {pins}
         </div>
       ) : null}
+      {chrome}
     </div>
   )
 }

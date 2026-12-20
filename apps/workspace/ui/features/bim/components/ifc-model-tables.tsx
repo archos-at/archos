@@ -22,10 +22,23 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import {
   BIM_TAKEOFF_DIMENSION,
   BIM_TAKEOFF_QUANTITIES,
+  quantityTakeoffToCsv,
   roomScheduleToCsv,
   type BimQuantityRow,
   type BimRoomSchedule,
 } from '@/lib/bim/schedule'
+
+const baseName = (filename: string): string => filename.replace(/\.(ifc|ifczip)$/i, '')
+
+/** A BOM up front, so Excel reads the umlauts as UTF-8. */
+function saveCsv(csv: string, name: string): void {
+  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
 
 function PanelError({ text, onRetry }: { text: string; onRetry?: () => void }): JSX.Element {
   const t = useTranslations(bimCopy)
@@ -48,8 +61,8 @@ const VISIBLE_TAKEOFF_ROWS = 40
 function useNumberFormat(): (value: number | null, digits?: number) => string {
   const { locale } = useLocale()
   return useMemo(() => {
-    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
-    const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
+    const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, signDisplay: 'negative' })
+    const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0, signDisplay: 'negative' })
     return (value, digits = 2) => (value === null ? '—' : (digits === 0 ? integer : format).format(value))
   }, [locale])
 }
@@ -81,15 +94,7 @@ export function IfcRoomSchedule({
 
   const download = (): void => {
     if (!schedule) return
-    const blob = new Blob([`\uFEFF${roomScheduleToCsv(schedule, { truncated })}`], {
-      type: 'text/csv;charset=utf-8',
-    })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${filename.replace(/\.(ifc|ifczip)$/i, '')}-raumbuch.csv`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    saveCsv(roomScheduleToCsv(schedule, { truncated }), `${baseName(filename)}-raumbuch.csv`)
     capturePosthog('report_exported', { kind: 'room_schedule', format: 'csv' })
   }
 
@@ -296,6 +301,7 @@ export interface IfcQuantityTakeoffProps {
   byMaterial: boolean
   onByMaterialChange: (byMaterial: boolean) => void
   units: { area: string; volume: string; length: string }
+  filename?: string
 }
 
 export function IfcQuantityTakeoff({
@@ -309,6 +315,7 @@ export function IfcQuantityTakeoff({
   byMaterial,
   onByMaterialChange,
   units,
+  filename = 'modell',
 }: IfcQuantityTakeoffProps): JSX.Element {
   const t = useTranslations(bimCopy)
   const format = useNumberFormat()
@@ -316,13 +323,30 @@ export function IfcQuantityTakeoff({
   const incomplete = (rows ?? []).reduce((sum, row) => sum + row.missing, 0)
   const [expandedRows, setExpandedRows] = useState(false)
   const visibleRows = expandedRows ? (rows ?? []) : (rows ?? []).slice(0, VISIBLE_TAKEOFF_ROWS)
+  const quantityLabel = `${t(`takeoff.quantityName.${quantity}`)}${quantityUnit ? ` (${quantityUnit})` : ''}`
+
+  const download = (): void => {
+    if (!rows) return
+    const notes = [...(truncated ? [t('takeoff.truncated')] : []), ...(incomplete > 0 ? [t('takeoff.missing', { count: incomplete })] : [])]
+    const columns = { group: t('takeoff.group'), elements: t('takeoff.elements'), quantity: quantityLabel, missing: t('takeoff.withoutValue') }
+    saveCsv(quantityTakeoffToCsv(rows, columns, notes), `${baseName(filename)}-massenermittlung.csv`)
+    capturePosthog('report_exported', { kind: 'quantity_takeoff', format: 'csv' })
+  }
 
   return (
     <section aria-labelledby="bim-takeoff-heading" className="space-y-2">
-      <h2 id="bim-takeoff-heading" className="flex items-center gap-2 text-sm font-medium">
-        <Ruler className="size-4 text-muted-foreground" aria-hidden="true" />
-        {t('takeoff.title')}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="bim-takeoff-heading" className="flex items-center gap-2 text-sm font-medium">
+          <Ruler className="size-4 text-muted-foreground" aria-hidden="true" />
+          {t('takeoff.title')}
+        </h2>
+        {rows && rows.length > 0 && (
+          <Button type="button" size="sm" variant="ghost" onClick={download} data-attr="model-takeoff-export">
+            <Download className="size-3.5" aria-hidden="true" />
+            {t('schedule.download')}
+          </Button>
+        )}
+      </div>
       <p className="text-xs text-muted-foreground">{t('takeoff.description')}</p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -387,8 +411,7 @@ export function IfcQuantityTakeoff({
                     {t('takeoff.elements')}
                   </th>
                   <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                    {t(`takeoff.quantityName.${quantity}`)}
-                    {quantityUnit && ` (${quantityUnit})`}
+                    {quantityLabel}
                   </th>
                 </tr>
               </thead>

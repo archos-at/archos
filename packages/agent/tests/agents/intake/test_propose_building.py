@@ -4,6 +4,7 @@ import pytest
 from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import validator
+from agent_testing.intake import wire_errors
 
 from agent.agents.intake.proposing import propose_building
 from agent.agents.intake.session import IntakeSession
@@ -54,7 +55,8 @@ class TestProposingABuilding:
         text = await propose_building(session, _proposal(_held("storeys_above_ground", "3")))
 
         (body,) = fake.bodies("propose")
-        assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert not wire_errors(intake_schema, fake)
+        assert [name for name, _ in fake.door] == ["project-intake-reading-propose"]
         assert body == {
             "op": "propose",
             "jobId": JOB,

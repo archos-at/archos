@@ -629,9 +629,8 @@ streaming rate after the reasoning had collapsed made the end jump twice
 2. Only when all of it is on screen is the answer `settled`, and everything
    that belongs to a finished answer follows that, not `isStreaming`: the
    caret goes, the footer fades in and becomes operable, the citation pills
-   turn real, and the Herleitung's header
-   (folded since the answer's first word) swaps its glyph and freezes its
-   timer. The Herleitung lives in `ChatArea`, outside the answer, so the
+   turn real, and the Herleitung's line (closed unless the reader opened it)
+   swaps its glyph and freezes its timer. The Herleitung lives in `ChatArea`, outside the answer, so the
    answer publishes that it is still revealing
    (`stores/answer-reveal-store.ts`) and `ChatArea` keeps the turn live until
    it stops.
@@ -654,7 +653,9 @@ the answer settled 70–100 ms after the terminal; CLS after completion was
 unchanged (0.18–0.20 on `varianten`, 0.59–0.69 on `oib2`), and fps, long tasks
 and main-thread time were within run-to-run noise. That CLS came from the card
 placeholder leaving and the Herleitung's height animation, both at the settle.
-Neither happens there any more: the Herleitung folds at the first word, and a
+Neither happens there any more: the Herleitung opens only when the reader
+asks, and then grows out of its line while the answer slides down by
+`translate` (`useMorph`), so nothing above the answer changes height by itself, and a
 place is held or folded away while the reader watches
 ([The turn on screen](#the-turn-on-screen)). `measure-stream-socket.mjs` now
 splits CLS at the settle (`clsBeforeSettle`, `clsAfterSettle`) and observes
@@ -701,10 +702,11 @@ fixture and its check: [`lifecycles/chat-turn.md`](lifecycles/chat-turn.md).
 Three rules hold across all of them:
 
 - **The working turn looks alive; the settled one is still.** While the turn
-  works, the Herleitung header's icon spins beside its shimmering label, the
-  graph's connectors into its newest row march, and a running step's chip
-  pulses: people watch this panel to see the agent at work, and a static dot
-  with solid connectors read as a stalled turn (2026-10). During the prose the
+  works, the Herleitung header's icon spins beside its shimmering label and,
+  once the reader opens it, the spine's segment into its newest node marches
+  and a running step's chip pulses: people watch this panel to see the agent
+  at work, and a static dot with solid connectors read as a stalled turn
+  (2026-10). During the prose the
   label stops shimmering and the caret is the text's one motion; the header
   icon spins until the settle. After the settle, nothing moves.
 - **Fade, then resize.** A block that must change size while visible fades
@@ -719,46 +721,61 @@ Three rules hold across all of them:
 
 **One object from the send.** The question's Herleitung header mounts with the
 question row and is the working cue from the first frame: „Denkt nach…" with
-the label's shimmer, a timer from the question's timestamp once it passes two
-seconds (`useElapsedSeconds`, in a slot `4ch` wide that stands for the whole
-live turn, tabular digits read from the left), and no typing bubble that a
-panel later replaces. The parts right of the label (the wide panel's summary,
-the ending word, the clock, the chevron) have no box of their own, and the ones
-that come, go or change stand left of the ones that stay, so none of them
-pushes another; the summary fades to a new line when its count changes. In a
-box of their own they slid left whenever the clock arrived or the summary grew. The steps grow into the same
-object. The header's icon slot holds a spinner while the turn works; the
-screen reader hears the phase, never the per-step phrase, at most once every 3 s.
+the label's shimmer, and no typing bubble that a panel later replaces. The
+steps grow into the same object.
 
-**No live cap.** The panel shows its whole graph from the framing card down,
-with the executed-step chips under it. A cap at `min(50svh, 420px)`, pinned to
-the newest row, was tried (2026-10): it cut the graph's first steps off at the
-top and read as broken. The fold at the answer's first content is what keeps
-the answer in view, not a cap.
+**A wait that shows its work, not its length.** A wait feels shorter when the
+reader sees what is being done, and longer when a clock is the thing that
+moves. So the live line names the work: a search says what it looks for
+(„Sucht nach „OIB-Richtlinie 2 Geltungsbereich“ …“) when the backend kept the
+query whole and it is not the asker's own question; a clipped query
+(`clip`, 32 characters), the question echoed back, or a line that does not
+know the question (a document review's run) says where it searches
+instead („Sucht in den Dokumenten …“), since a cut word or one's own words
+quoted back read as a machine (`stepEventLiveText`). Three searches under one
+unchanging phrase read as a stall (the replay of 2026-12-16: 13 s of „Sucht in
+den Dokumenten …“). Each phrase holds at least 1.2 s (`ACTIVITY_MIN_HOLD_MS`):
+steps a few hundred milliseconds apart strobed, which reads as frantic, not as
+progress. The clock appears only past 15 s and only before the answer's first
+word (`CLOCK_FROM_SECONDS`; it was 2 s until 2026-12): an ordinary answer comes
+without one, and a long wait gets it when the reader starts to wonder. It
+counts from the question's timestamp (`useElapsedSeconds`, in a slot `4ch`
+wide that stands for the whole live turn, tabular digits read from the left),
+after the chevron, so its arrival moves nothing.
 
-**The fold.** The answer has begun the moment it has anything to draw: a
-masthead or a card counts as well as the first word. At that moment a panel
-the turn opened, and the reader never touched, folds: its content fades on
-`motionQuickExit` (180 ms) with its height held, then the height drops in one
-frame (`AnimatePresence` custom reason `fold`). The answer row is withheld
-until the fold is done (`FOLD_HOLD_MS`, the fade plus two frames) and mounts
-directly under the folded bar. Mounted at once, its first line painted below
-the open panel and was yanked up by the panel's height, 400 px, as the reader
-started reading. The hold applies only to an answer this view watched begin
-under a Herleitung that had steps to fold, and only to one not on screen yet:
-an answer row a snapshot mounted before its first word already stands where it
-stays. The hold runs from the fold's start to its end whatever the turn does
-meanwhile, so a Stop or an end inside the fold does not mount the answer under
-the fading panel. A panel the reader opened or closed
-by hand is never overruled.
+**The line glides when its words change.** The label and the wide panel's
+summary each sit in a `WidthGlide` box (`chat-thinking/width-glide.tsx`) that
+takes its new width in one pass and, on `motionMove`, uncovers the new words
+with a `clip-path` (or covers the old ones) while the parts after it (the
+summary, the ending word, the chevron, the clock) slide from where they stood
+by `translate`; two glides at once add up (`composite: 'add'`). Nothing
+animates a width (design-language.md, Binding constraints). Without the glide
+the summary jumped sideways in one frame at every new phrase; moved by a
+`translate` alone, with no clip on the words, it slid under the longer phrase
+for a few frames. Under reduced motion
+nothing glides. The screen reader hears the phase, never the per-step phrase,
+at most once every 3 s. The header's icon slot holds a spinner while the turn
+works.
+
+**One line until the reader asks.** From the send the Herleitung is one line
+on the paper: status icon, live sentence, chevron. Nothing opens it but the
+reader: no step, wait or answer opens or folds it, and a panel the reader
+opened stays open through the answer. Until 2026-12 the turn opened the panel
+at its first step and folded it at the answer's first content, holding the
+answer back until the fold was done (`FOLD_HOLD_MS`); people found the open
+graph busy, and the fold existed only to undo the opening. Calm by default is
+how Claude and ChatGPT show their thinking: the work is a sentence until you
+want its detail. Open, the panel shows its whole graph from the question down,
+with no cap: a cap at `min(50svh, 420px)`, pinned to the newest row, was tried
+(2026-10) and read as broken.
 
 **The header through the settle.** From the first word the label stops
 shimmering and becomes the panel's summary („Herleitung · n Quellen"); the
 caret is the turn's one moving thing from then on. The header stays live
 until the answer settles. At the settle the label does not change: the spinner
 in the icon slot becomes a check on `iconSwapTransition` (scale 0.7 → 1 on
-`springSnap`, opacity on a tween), and the timer freezes on the answer's own
-duration, never below the last live figure. There is no „Fertig": swapping
+`springSnap`, opacity on a tween); a clock left at the first word, so there is
+none to freeze. There is no „Fertig": swapping
 the label for it at the settle moved the summary across the row. A label
 change never blanks the line: at the first word the activity phrase rolls up
 out of a one-line clip as the summary rolls in beneath it, both travelling on
@@ -900,8 +917,8 @@ settle, lets go of the height on a glide. The answer's card arrivals are
 forgotten (`CardSlotArrival`): the next round writes its cards at the same
 indices, and remembered as arrived they appeared without their entrance. The lede and the kept summary are
 decided again from the next round's first words, once the old ones have
-faded. The Herleitung stays folded: reopening it pushed the held frame down by
-248 px, only to fold again at the next first word.
+faded. The Herleitung stays as the reader left it: when the turn reopened it,
+it pushed the held frame down by 248 px, only to fold again at the next first word.
 
 ### Joining a turn that is already running
 
@@ -1012,9 +1029,13 @@ as it does on a desk.
   top, against what the reader can see above the composer. Measured against
   the scroll height, every live turn read as "not at the bottom" and showed
   the button.
-- **Jump-to-latest stands in its own band.** From the composer's top, the
-  thread fades out under the button as it does under the toolbar, so the button
-  never covers a line of text (`chat-scroll-to-latest-dock`).
+- **Jump-to-latest floats.** A small sheet at elevation 2 over the thread, just
+  above the composer, in a soft halo: the text under it blurs and recedes into
+  the page's colour, fading out radially, so the arrow reads without a cut
+  (`chat-scroll-to-latest-dock`). It
+  used to stand in a band of the page's colour that faded the thread out under
+  it, so it never covered a line of text; the band read as a hard bar cutting
+  the answer off (owner review, 2026-12-15).
 - **The anchor spacer counts the composer.** The list's bottom padding (the
   composer's height plus 1.5rem) is scroll room too, so a composer that shrinks
   after a send gives back what the spacer takes and nothing is clamped. The

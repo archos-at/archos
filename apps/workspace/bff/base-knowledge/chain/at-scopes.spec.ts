@@ -59,18 +59,26 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
     expect(validateProposal(scopeRecords, 'AT', published, new Map()).filter((problem) => problem.code !== 'KC-6')).toEqual([])
   })
 
-  it('give each 2019 and 2023 edition of the three a scope, and change nothing else of it but add its citations', () => {
+  it('give each 2019 and 2023 edition of the three a scope, 2.3 its scope word, and change nothing else of it but add its citations', () => {
     expect(scopeRecords.map(recordIdOf).sort()).toEqual(SCOPED.map((key) => `edition:${key}`))
     for (const record of scopeRecords) {
       const inPack = atRecords.find((candidate) => recordIdOf(candidate) === recordIdOf(record))
       if (record.type !== 'edition' || inPack?.type !== 'edition') throw new Error(`${recordIdOf(record)} is no edition of the pack`)
-      const { appliesWhen, citations, ...rest } = record
-      const { appliesWhen: before, citations: cited, ...packRest } = inPack
+      const { appliesWhen, citations, scopeTerms, ...rest } = record
+      const { appliesWhen: before, citations: cited, scopeTerms: noTerms, ...packRest } = inPack
       expect(before).toBeNull()
+      expect(noTerms).toEqual([])
+      expect(scopeTerms).toEqual(record.workKey === 'oib-rl-2-3' ? ['Hochhaus'] : [])
       expect(rest).toEqual(packRest)
       expect(citations.slice(0, cited.length)).toEqual(cited)
       expect(appliesWhen?.rows.every((row) => row.provision?.citation.includes('Begriffsbestimmungen'))).toBe(true)
     }
+  })
+
+  it('refuse a scope word no citation of the record quotes', () => {
+    const high = scopeRecords.find((record) => recordIdOf(record) === 'edition:oib-rl-2-3-2023')
+    const refused = proposedRecordSchema.safeParse({ ...high, scopeTerms: ['Hochhaus', 'Wolkenkratzer'] })
+    expect(refused.error?.issues.map((issue) => issue.path.join('/'))).toEqual(['scopeTerms/1'])
   })
 
   it('in Vienna, names 2.2 for a block of flats over a garage and neither 2.1 nor 2.3', () => {

@@ -8,6 +8,10 @@ export function walkSeeds(leafId: string): string[] {
 
 const MAX_CHAIN = 32
 
+export function countryOf(territoryId: string): string | null {
+  return /^([A-Z]{2})(?:$|[-:])/.exec(territoryId)?.[1] ?? null
+}
+
 export function inInterval(date: string, from: string | null | undefined, to: string | null | undefined): boolean {
   return (!from || from <= date) && (!to || date < to)
 }

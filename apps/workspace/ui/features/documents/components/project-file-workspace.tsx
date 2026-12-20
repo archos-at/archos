@@ -106,7 +106,7 @@ export function ProjectFileWorkspace({
     probeNames: (names) => probe.project(projectId, names),
     probeRevisions: (names, landsIn) => probe.projectRevisions(projectId, names, landsIn),
     handoverKey: projectId,
-    preview: { kind: 'store', projectName },
+    projectName,
     messages: {
       dropToUpload: t('workspace.dropToUpload'),
       ingestionComplete: (name) => t('toast.ingestionComplete', { name }),

@@ -7,7 +7,14 @@ import { describe, expect, it } from 'vitest'
 
 
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { actingDoor, actingProposalId, actingReaderIsAgent, currentActingSession, runAsActingSession } from './acting-session'
+import {
+  actingDoor,
+  actingProposalId,
+  actingReaderIsAgent,
+  actingTurn,
+  currentActingSession,
+  runAsActingSession,
+} from './acting-session'
 import { callsTo, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
 const ALLOWED = new Set(['bff/agent-api/acting-session.ts', 'bff/agent-api/dispatch.ts'])
@@ -55,5 +62,17 @@ describe('the acting session', () => {
     )
     await runAsActingSession(session, async () => expect(actingDoor()).toBeUndefined(), 'agent')
     expect(actingDoor()).toBeUndefined()
+  })
+
+  it('names the turn an agent call belongs to, with what the person has open, and none outside that call', async () => {
+    const session = { userId: 'user_1' } as AuthorizedSession
+    const turn = {
+      conversationId: 'conv_1',
+      answerMessageId: '5a5a5a5a-0000-4000-8000-000000000001',
+      focus: { documentId: '5a5a5a5a-0000-4000-8000-0000000000d1', versionId: null, region: { page: 1, x: 0, y: 0, w: 0.5, h: 0.5 } },
+    }
+    await runAsActingSession(session, async () => expect(actingTurn()).toEqual(turn), 'agent', { turn })
+    await runAsActingSession(session, async () => expect(actingTurn()).toBeUndefined(), 'agent')
+    expect(actingTurn()).toBeUndefined()
   })
 })

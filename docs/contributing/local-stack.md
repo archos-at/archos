@@ -35,6 +35,7 @@ of them.
 | Postgres 16, from the server binaries | 55432 (`LOCAL_STACK_PG_PORT`) | the CloudNativePG cluster. Migrated on every `up` by the deploy's own steps: `deploy/postgres/rename-legacy-names.sh`, `drizzle-kit migrate`, then the same script with `after-migrate` |
 | `redis-server` | 56379 (`LOCAL_STACK_REDIS_PORT`) | Dragonfly (cache, conversation streams) |
 | `scripts/local-stack/fake-workos.mjs` | 4010 (`LOCAL_STACK_WORKOS_PORT`) | the WorkOS API: a test double, described at the top of the file |
+| `scripts/local-stack/fake-llm.mjs`, with `LOCAL_STACK_LLM=fake` | 4011 (`LOCAL_STACK_LLM_PORT`) | the model provider: one fixed answer, see [The chat path without a provider](#the-chat-path-without-a-provider) |
 | backend, `PROCESS_ROLE=api` | 8000 (`LOCAL_STACK_API_PORT`) | the api tier |
 | backend, `PROCESS_ROLE=chat` | 8001 (`LOCAL_STACK_CHAT_PORT`) | the chat tier (the WebSocket a turn runs on) |
 | `next dev` | 3001 (`LOCAL_STACK_NEXT_PORT`) | the UI and the BFF |
@@ -80,6 +81,13 @@ flags are every flag the registry marks `rollout`
 `task local:up` alike, then mint a new session: the flags travel in the token
 as well as in the test double's answers. Nobody is on
 the platform organization, so the operator console stays closed.
+
+**Beside another service.** The stack starts no file service, vector store or code
+runner. Export their addresses before `up` and both sides read them. A setting
+that differs per side goes in `LOCAL_STACK_BACKEND_ENV` or `LOCAL_STACK_UI_ENV`
+(`NAME=value NAME=value`), and `LOCAL_STACK_PLATFORM_OFFICE=true` lets the test double name the platform organization a
+knowledge carry needs. `local-stack.sh ui-env <command>` runs a job with the UI's
+settings. `scripts/turn_census/door_benchmark/office.sh` is the worked example.
 
 ## A browser session
 
@@ -131,6 +139,34 @@ four more things:
 A plain turn needs none of Qdrant, SeaweedFS, Hatchet, the public-source
 fetcher, ClamAV or Langfuse.
 
+## The chat path without a provider
+
+`LOCAL_STACK_LLM=fake` starts `scripts/local-stack/fake-llm.mjs` on 4011
+(`LOCAL_STACK_LLM_PORT`) and points the backend's OpenRouter clients at it
+(`OPENROUTER_BASE_URL`). It answers every completion with one fixed English
+sentence and needs no key, no credit and no ZDR switch. Use it to check that a
+turn crosses the services, never to judge an answer.
+
+`task local:smoke:ask` asks the way the office MCP's `agent-ask-create` does:
+anna creates a project, `POST /api/agent-asks` asks in it, and `GET
+/api/agent-asks/<id>` reads it until it ends. It fails when the ask never
+leaves `submitted`, is not `completed` within `SMOKE_ASK_SECONDS` (60), ends
+with a reason, or has no answer. The ask needs the `agent-requests` flag, and
+the handshake is only checked when the backend checks it, so start the stack
+for it with all three:
+
+```bash
+LOCAL_STACK_LLM=fake LOCAL_STACK_BACKEND_AUTH=true LOCAL_STACK_FLAGS=agent-requests task local:up
+task local:smoke:ask
+```
+
+`LOCAL_STACK_BACKEND_AUTH=true` runs the backend with `REQUIRE_AUTH=true`: it
+verifies the session's token against the test double's keys (`WORKOS_JWKS_URL`)
+and refuses the chat socket of a signed-in person whose `X-Request-Context` is
+missing or wrongly signed, as staging does. Without it a broken envelope is
+logged and ignored, and the smoke passes. CI's `Chat path` job runs exactly
+these steps on every pull request that touches the backend or the workspace.
+
 ## Exploring it with Bombadil
 
 [Bombadil](https://antithesishq.github.io/bombadil/browser/1-introduction.html)
@@ -170,9 +206,10 @@ through it. Separating Bombadil's own artifacts from real bugs is in the
 - **WorkOS's decisions.** The test double answers every authorization write
   with success and stores nothing, so a project's sharing and role changes are
   not checked against WorkOS as in production.
-- **The backend's own access checks.** The backend runs with
-  `REQUIRE_AUTH=false` (only the UI checks sessions), so it does not check
-  signed job scopes ([security-config.md](../deployment/security-config.md)).
+- **The backend's own access checks**, unless `LOCAL_STACK_BACKEND_AUTH=true`.
+  By default the backend runs with `REQUIRE_AUTH=false` (only the UI checks
+  sessions), so it checks neither the request envelope nor signed job scopes
+  ([security-config.md](../deployment/security-config.md)).
 - **Qdrant, SeaweedFS, Hatchet, ClamAV, the public-source fetcher, Langfuse.**
   Not started. Uploading or previewing a document, ingestion, retrieval over
   the corpus and traces do not work. Bring one up yourself and point its

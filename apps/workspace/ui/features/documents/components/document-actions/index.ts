@@ -1,5 +1,8 @@
 export {
+  DocumentActionsDropdown,
   DocumentActionsMenu,
+  useDocumentActionMenu,
+  type DocumentActionMenu,
   type DocumentActionKind,
   type DocumentActionsMenuProps,
 } from './document-actions-menu'

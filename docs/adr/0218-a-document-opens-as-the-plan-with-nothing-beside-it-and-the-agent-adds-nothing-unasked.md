@@ -208,6 +208,18 @@ Nothing enforces this yet; review is the only gate. As the lanes land:
   runs before and after every engine change, with a bar of 0 for „sieht erledigt
   aus“ on work not done.
 
+### Amendment, 2026-12-15: the shelves open in the host, and ask outside a project
+
+The shelves and the base knowledge opened the view in `FilePreviewDialog`, with
+no „{productName} fragen“, because asking needed a project. They now open it
+through the preview store and `FilePreviewHost`, as a project's Dateien does;
+`FilePreviewDialog` is left to a chat's attachments, and
+`documents/one-document-view.spec.ts` fails a new place that opens a stored
+document its own way. Outside a project „{productName} fragen“ starts a new
+chat under Persönlich with the document as its subject: that chat reads the
+office shelf and the asker's own Meine Ablage (ADR-0193, rule 3), so the
+document's own conversation stays a project's.
+
 ## More Information
 
 * The design and its proof: [`docs/design/document-workspace.md`](../design/document-workspace.md).

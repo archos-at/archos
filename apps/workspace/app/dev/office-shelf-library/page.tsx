@@ -12,6 +12,7 @@ import { OfficeShelfWithNorms } from '@/features/base-knowledge'
 import type { NormRecognition } from '@/adapters/api/base-knowledge-client'
 import type { FolderNorm, FolderNormsDecision } from '@/lib/office-shelf/folder-norms-wire'
 import { NORM_RECOGNITION } from '../_fixtures/base-knowledge'
+import { FilePreviewBridge } from '@/features/documents/components/file-preview-host'
 
 function makeFile(
   id: string,
@@ -205,13 +206,15 @@ export default function OfficeShelfLibraryDevPage(): JSX.Element {
   return (
     <DevRailShell projectId="dev" projectName="Stadthaus Wien" pathname={OFFICE_SHELF_FILES_HREF}>
       {/* A page beside the rail, as /app/office-shelf renders since KAN-86: no sheet, no Schließen. */}
-      <div className="@container/section h-full min-h-0">
-        {withNorms ? (
-          <OfficeShelfWithNorms canManage={!readOnly} organizationName="Atelier Nord" places={places} normsInFolders />
-        ) : (
-          <OfficeShelfWorkspace canManage={!readOnly} organizationName="Atelier Nord" places={places} />
-        )}
-      </div>
+      <FilePreviewBridge side={undefined}>
+        <div className="@container/section h-full min-h-0">
+          {withNorms ? (
+            <OfficeShelfWithNorms canManage={!readOnly} organizationName="Atelier Nord" places={places} normsInFolders />
+          ) : (
+            <OfficeShelfWorkspace canManage={!readOnly} organizationName="Atelier Nord" places={places} />
+          )}
+        </div>
+      </FilePreviewBridge>
     </DevRailShell>
   )
 }

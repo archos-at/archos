@@ -6,13 +6,13 @@ from langchain_core.messages import ToolMessage
 
 from agent.common import licensed_recall
 from agent.common import licensed_text
-from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import render_grounding_block
 from agent.common.licensed_text import LicenceTerms
+from agent.common.passage_print import TRUNCATION_MARKER
 
 PASSAGE = "Tabelle 7 – Mindesthöhen: | Zeile 07 | Absturzhöhe bis 23,7 m | Mindesthöhe 111 cm | Öffnung 12 cm |"
 TERMS = LicenceTerms(licence_class="licensed", quote_max_chars=120, ai_processing=True)

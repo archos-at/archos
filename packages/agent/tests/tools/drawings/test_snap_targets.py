@@ -88,8 +88,10 @@ async def test_a_call_the_bff_stated_no_pdf_for_reads_nothing(stored) -> None:
     assert snap_targets.file_service_stand_in.reads == 0
 
 
-async def test_a_file_that_is_no_pdf_is_unavailable_with_its_sentence(stored) -> None:
-    assert "is no PDF" in (await _targets("site.dxf"))["unavailable"]["reason"]
+async def test_a_file_without_pages_is_unavailable_with_its_sentence(stored) -> None:
+    snap_targets.file_service_stand_in.hold(data=b"ISO-10303-21;", media="application/x-step")  # type: ignore[attr-defined]
+
+    assert "has no pages to read" in (await _targets("Haus.ifc"))["unavailable"]["reason"]
 
 
 async def test_a_drawing_the_bff_names_by_id_is_read_by_that_id(stored) -> None:

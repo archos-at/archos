@@ -149,6 +149,13 @@ function requireInvites(session: AuthorizedSession): void {
   if (!isReviewInvitesEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.reviewInvites)
 }
 
+function noOpenRound(session: AuthorizedSession, action: 'change' | 'respond to'): NotFoundError {
+  const next = isReviewInvitesEnabled(session)
+    ? 'Start a round on it first.'
+    : `Starting one needs the ${FEATURE_FLAGS.reviewInvites} feature, which is not switched on for this organization.`
+  return new NotFoundError(`This sheet has no open review round to ${action}. ${next}`)
+}
+
 export async function startReview(session: AuthorizedSession, documentId: string, input: StartReviewRequest): Promise<{ review: ReviewView }> {
   const parsed = startReviewRequestSchema.parse(input)
   requireInvites(session)
@@ -173,7 +180,7 @@ export async function changeReview(session: AuthorizedSession, documentId: strin
   if (parsed.people) requireInvites(session)
   const doc = await requireWritableDocument(session, documentId)
   const review = await openReviewOf(session.organizationId, doc.id)
-  if (!review) throw new NotFoundError()
+  if (!review) throw noOpenRound(session, 'change')
   const people = parsed.people ? await resolvePeople(session, doc, parsed.people) : undefined
   const done = await updateReview({
     organizationId: session.organizationId,
@@ -198,7 +205,7 @@ export async function respondToReview(
   const parsed = reviewResponseRequestSchema.parse(input)
   const doc = await getAccessibleDocument(session, documentId, 'read')
   const review = await openReviewOf(session.organizationId, doc.id)
-  if (!review) throw new NotFoundError()
+  if (!review) throw noOpenRound(session, 'respond to')
   const ok = await recordResponse({
     organizationId: session.organizationId,
     reviewId: review.id,

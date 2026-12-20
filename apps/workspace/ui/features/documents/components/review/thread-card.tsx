@@ -42,11 +42,11 @@ import { CommentPin } from '@/components/ui/comment-pin'
 import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
+import { toggleDelegation } from './thread-card/delegation'
 
 export { DraftCard } from './thread-card/draft-card'
 
-export const toggleDelegation = (review: DocumentReview, annotation: AnnotationView) =>
-  review.update(annotation.id, { delegateToPiloti: !annotation.delegatedBy })
+export { toggleDelegation } from './thread-card/delegation'
 export { KIND_ICONS } from './thread-card/kind-picker'
 export { CARD_CLOSE, ReviewCard, type CardPlacement } from './thread-card/review-card'
 
@@ -102,7 +102,7 @@ export function ThreadCard({
     if (shownTo.length > before.length) await review.update(annotation.id, { sharedWith: shownTo })
     thread.follow()
     const { annotation: after, wake, replyId } = await review.reply(annotation.id, body, {
-      addressesPiloti: mentioned,
+      addressesAgent: mentioned,
       mentions,
       photoIds,
     })
@@ -185,7 +185,7 @@ export function ThreadCard({
           {
             type: 'item' as const,
             id: 'delegate',
-            label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToPiloti'),
+            label: annotation.delegatedBy ? t('review.takeBackFromAgent') : t('review.delegateToAgent'),
             icon: annotation.delegatedBy ? Undo2 : Sparkles,
             onSelect: () => void act(() => toggleDelegation(review, annotation)),
           },

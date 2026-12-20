@@ -32,6 +32,11 @@ const outcomeSchema = z.object({
 })
 export type ClassificationOutcome = z.infer<typeof outcomeSchema>
 
+const shiftSchema = z.object({
+  changed: z.boolean().nullable().describe('null while either side is undetermined.'),
+  differingInputs: z.array(factKey),
+})
+
 export const classificationEvaluationSchema = z.object({
   status: z.enum(['evaluated', 'site_unknown', 'not_published', 'no_classification', 'undetermined']),
   gate: z.object({ state: z.enum(GATE_STATES), reason: z.enum(SITE_UNKNOWN_REASONS).nullable() }).nullable(),
@@ -41,18 +46,42 @@ export const classificationEvaluationSchema = z.object({
     .nullable(),
   planned: outcomeSchema.nullable(),
   existing: outcomeSchema.nullable(),
-  shift: z
-    .object({
-      changed: z.boolean().nullable().describe('null while either side is undetermined.'),
-      differingInputs: z.array(factKey),
-    })
-    .nullable(),
+  shift: shiftSchema.nullable(),
   requests: z.array(
     z.object({
       factKeys: z.array(factKey),
       document: z.string(),
       reason: z.string(),
       sources: z.array(factSourceCitationSchema),
+    })
+  ),
+  contested: z.array(
+    z.object({
+      subject: z.string(),
+      input: factKey.nullable(),
+      profileKey: z.string(),
+      profileValue: z.string(),
+      sources: z.array(
+        z.object({
+          documentId: z.string(),
+          name: z.string(),
+          pages: z.array(z.number().int()),
+          value: z.string().nullable(),
+          unit: z.string().nullable(),
+        })
+      ),
+    })
+  ),
+  variants: z.array(
+    z.object({
+      input: factKey,
+      value: z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]),
+      documentId: z.string(),
+      name: z.string(),
+      pages: z.array(z.number().int()),
+      planned: outcomeSchema,
+      existing: outcomeSchema.nullable(),
+      shift: shiftSchema.nullable(),
     })
   ),
 })

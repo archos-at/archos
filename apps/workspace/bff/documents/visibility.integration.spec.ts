@@ -259,13 +259,16 @@ describe.skipIf(!url)('the hold on a document, against Postgres', () => {
     expect(found.map((row) => row.id).sort()).toEqual(expected)
   })
 
-  it("holds a person's upload whose verdict judged other bytes than it holds, whatever the verdict says", async () => {
+  it('holds bytes no verdict and no agent write cleared, whoever wrote the row, whatever the verdict says', async () => {
     const seen = new Set(await visibleIds(memberReader('user_vis_nobody')))
-    const stale = rows.filter((row) => row.authoredBy === 'user' && row.screenedHash !== row.contentHash)
+    const stale = rows.filter((row) => row.screenedHash !== row.contentHash)
+    expect(stale.filter((row) => row.authoredBy === 'agent').length).toBeGreaterThan(10)
     expect(stale.length).toBeGreaterThan(50)
     expect(stale.filter((row) => seen.has(row.id))).toEqual([])
-    const agentStale = rows.find((row) => row.authoredBy === 'agent' && row.screenedHash !== row.contentHash && row.status === 'completed')
-    expect(agentStale && seen.has(agentStale.id)).toBe(true)
+    const agentAsWritten = rows.find(
+      (row) => row.authoredBy === 'agent' && row.screenedHash === row.contentHash && row.status === 'pending' && row.screeningOutcome === null,
+    )
+    expect(agentAsWritten && seen.has(agentAsWritten.id)).toBe(true)
   })
 
   describe('a verdict names the bytes it judged (migration 0123)', () => {

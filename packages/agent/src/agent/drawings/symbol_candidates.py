@@ -26,6 +26,7 @@ DIMENSION_END_FIGURES = 3.0
 class Places:
     boxes: tuple[Box, ...]
     left_out: int = 0
+    unread: tuple[Box, ...] = ()
 
 
 def _raster(sheet: Sheet) -> tuple[np.ndarray, float]:
@@ -63,14 +64,18 @@ def _drawn(sheet: Sheet) -> bool:
     return not sheet.scan and bool(len(sheet.segments))
 
 
-def _symbol_sized(sheet: Sheet, area: Box) -> list[Box]:
+def _grouped(sheet: Sheet, area: Box) -> sheet_symbols.Grouped:
     if not _drawn(sheet):
-        return [box for box in _blobs(sheet) if _within(box, area)]
+        return sheet_symbols.Grouped(tuple(box for box in _blobs(sheet) if _within(box, area)))
     if area == _whole(sheet):
         if "symbol_groups" not in sheet.memo:
             sheet.memo["symbol_groups"] = sheet_symbols.groups_in(sheet, area)
         return sheet.memo["symbol_groups"]
     return sheet_symbols.groups_in(sheet, area)
+
+
+def _symbol_sized(sheet: Sheet, area: Box) -> list[Box]:
+    return list(_grouped(sheet, area).boxes)
 
 
 def _printed(sheet: Sheet) -> list[Box]:
@@ -145,9 +150,10 @@ def _dimension_end(sheet: Sheet, box: Box) -> bool:
 def places(sheet: Sheet, area: Box) -> Places:
     glyphs, legend = _marks(sheet)
     printed = _printed(sheet)
-    found = [box for box in _symbol_sized(sheet, area) if _a_symbol(sheet, box, glyphs, legend, printed)]
+    grouped = _grouped(sheet, area)
+    found = [box for box in grouped.boxes if _a_symbol(sheet, box, glyphs, legend, printed)]
     ordered = sorted(sheet_marks.one_per_symbol(found), key=lambda box: (round(box[1], 1), round(box[0], 1)))
-    return Places(tuple(ordered[:MAX_CANDIDATES]), max(0, len(ordered) - MAX_CANDIDATES))
+    return Places(tuple(ordered[:MAX_CANDIDATES]), max(0, len(ordered) - MAX_CANDIDATES), grouped.unread)
 
 
 def candidates(sheet: Sheet, area: Box) -> list[Box]:

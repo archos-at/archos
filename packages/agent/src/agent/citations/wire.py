@@ -54,7 +54,7 @@ def source_entry_to_wire(entry: SourceEntry, *, number: int | None = None) -> di
     payload: dict[str, Any] = {
         "number": number,
         "document_id": document_key(entry),
-        "stored_document_id": entry.document_id,
+        "stored_document_id": entry.document_id if entry_shelf(entry) != Shelf.BASE else None,
         "content": content,
         "title": entry.title or file_name,
         "citation_key": entry.citation_key,
@@ -89,12 +89,22 @@ def _line_fields(entry: SourceEntry, use: EditionUse | None) -> dict[str, Any]:
         "site_name": source_name_at(entry.url or public_url),
         "retrieved_at": entry.retrieved_at,
         "revision": _wire_revision(entry),
+        "version": _wire_version(entry),
     }
 
 
 def _wire_revision(entry: SourceEntry) -> dict[str, str] | None:
     revision = {"index": entry.revision_index, "date": entry.revision_date}
     return {key: value for key, value in revision.items() if value} or None
+
+
+def _wire_version(entry: SourceEntry) -> dict[str, object] | None:
+    version: dict[str, object] = {}
+    if entry.version_id and entry.version_number is not None:
+        version = {"id": entry.version_id, "number": entry.version_number}
+    if entry.content_hash:
+        version["content_hash"] = entry.content_hash
+    return version or None
 
 
 def _wire_project(entry: SourceEntry) -> dict[str, str] | None:
