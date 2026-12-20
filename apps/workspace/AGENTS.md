@@ -19,7 +19,7 @@ For how the UI looks, [`design-language.md`](../../docs/design/design-language.m
   its own WHERE. `documents/document-visibility.spec.ts`.
 - Only `bff/agent-api/dispatch.ts` calls `runAsActingSession`. `acting-session.spec.ts`.
 - The agent reaches the workspace through `/api/mcp` operations; an internal route it calls is registered in `app/api/internal/internal-routes.json`. `internal-routes.spec.ts`, `test_one_door.py`. A new capability is a variant of an existing operation (`mergeOperations`, `bff/agent-api/variants.ts`), under `AGENT_OPERATION_CEILING`, named from `AGENT_NOUNS`. `agent-catalog-ceiling.spec.ts`.
-- An agent operation takes explicit, validated arguments and reads defaults from the signed turn or project, never from query text; a state or Land argument resolves against the released record and an unknown or ambiguous one is refused with the candidates ([the rule](../../docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
+- An agent operation takes explicit, validated arguments and reads defaults from the signed turn or project, never from query text; a state or Land argument resolves against the released record and an unknown or ambiguous one is refused with the candidates. Normal retrieval over the raw query is fine; parsing or guessing structured arguments from it is not ([the rule](../../docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
 - Reach the Python backend through `getBackendUrl` and `internalServiceHeaders`. `internal-auth.spec.ts`, `backend-url.spec.ts`.
 - Coerce a raw `sql<T>` result at the repository (`new Date(row.x)`). Nothing checks it.
 - Translate through the namespace's module (`@/i18n/namespaces/<ns>`), never the whole dictionary. `aggregate-imports.spec.ts`.

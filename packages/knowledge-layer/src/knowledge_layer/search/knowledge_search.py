@@ -67,7 +67,7 @@ class SearchArgs:
     file_name: str | None
     folder: str | None
     mode: str
-    context: int | str | None
+    context: int | None
     grouping: str | None
     stemmed: bool
     shelf: str | None
@@ -84,7 +84,7 @@ def parse_args(
     file_name: str | None,
     folder: str | None,
     match: str,
-    context: int | str | None,
+    context: int | None,
     group_by: str | None,
     stemmed: bool,
     shelf: str | None,
@@ -156,7 +156,7 @@ def ranked_refusal(args: SearchArgs) -> str | None:
             '`match` must be "meaning" (ranked by what a passage says), "exact" (every literal occurrence) '
             'or "regex" (every match of a pattern).'
         )
-    if args.context not in (None, ""):
+    if args.context is not None:
         return (
             '`context` shows lines around a hit, and only `match="exact"` or `match="regex"` '
             "has hits to show them around."

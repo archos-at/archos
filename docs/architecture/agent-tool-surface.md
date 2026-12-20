@@ -20,7 +20,7 @@ We apply the published guidance:
   expressed, combine functions always called in sequence, and do not make the
   model fill arguments the caller already knows ([OpenAI, function
   calling][oai-fc]).
-- **The model owns intent; the tool takes explicit validated arguments.** A tool never parses prose for a Land, date, section or comparison and never calls a model to choose an answer; it returns authoritative structure and verbatim evidence, leaving equivalence and relevance to the model ([adding-a-tool.md](adding-a-tool.md#a-tool-does-not-read-intent)).
+- **The model owns intent; the tool takes explicit validated arguments.** A tool never parses prose for a Land, date, section or comparison and never calls a model to choose an answer; it returns authoritative structure and verbatim evidence, leaving equivalence and relevance to the model. Normal retrieval over the raw query (embeddings, lexical or hybrid search, reranking, requery, HyDE, query expansion) is allowed and returns no structured field ([adding-a-tool.md](adding-a-tool.md#a-tool-does-not-read-intent)).
 - **Parameter guidance goes in the description or the schema.** The runtime's
   `FunctionInfo.from_fn` builds the schema from the signature with bare
   `Field(default=…)` and the LangChain wrapper passes only `fn.description`, so a

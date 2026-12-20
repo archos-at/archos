@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 import os
+import re
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -48,10 +49,14 @@ def report(
     ]
 
 
-def _families(text: str) -> frozenset[str]:
-    from agent.common.family_query import listed_guideline_numbers
+_GUIDELINE = re.compile(
+    r"\b(?:oib(?:\s*-?\s*(?:rl|richtlinie))?|richtlinie|rl)\s*[-]?\s*(\d+(?:\.\d+)*)\b",
+    re.IGNORECASE,
+)
 
-    return frozenset(number.split(".")[0] for number in listed_guideline_numbers(text))
+
+def _families(text: str) -> frozenset[str]:
+    return frozenset(match.split(".")[0] for match in _GUIDELINE.findall(text))
 
 
 def _other_guideline(query: str, chunks: Sequence[str], titles: dict[str, str]) -> bool | None:

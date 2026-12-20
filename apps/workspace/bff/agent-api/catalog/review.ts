@@ -39,7 +39,7 @@ const documentParams = z.object({
   id: z.string().describe('The document id, from a project document listing or workspace-search.'),
 })
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 
 const versionParams = documentParams.extend({
   versionId: z.string().describe('The version id, from document-version-get `view: list`.'),

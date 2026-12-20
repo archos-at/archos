@@ -291,7 +291,7 @@ export const baseKnowledgeOperations = [
       'context withholds law, `undetermined` with its `gate`. Needs project:view.',
     method: 'POST',
     path: '/api/projects/[id]/classification-evaluations',
-    params: z.object({ id: z.string().describe('The project id, from project-list.') }),
+    params: z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') }),
     body: classificationEvaluateRequestSchema,
     readOnly: true,
     load: () => import('@/app/api/projects/[id]/classification-evaluations/route'),

@@ -107,6 +107,14 @@ describe('answerEvidence', () => {
     expect(sources?.find((source) => source.page === 4)?.url).toContain('&cite=')
   })
 
+  it('carries the binding act stored on a cited source route', () => {
+    const route = { work_id: 'work:wbtv', designation: 'WBTV', provision: 'WBTV 2023, LGBl. 14/2024' }
+    const { sources } = read({
+      citations: { v: 1, sources: [{ file_name: 'oib-rl-2.pdf', document_id: 'col_b:oib-rl-2.pdf', title: 'OIB-Richtlinie 2', page: 26, shelf: 'base', doc_class: 'oib_guideline', work_id: 'work:oib-rl-2', designation: 'OIB-Richtlinie 2', route, is_cited: true }] },
+    })
+    expect(sources?.[0]?.binding).toBe('WBTV 2023, LGBl. 14/2024 (WBTV)')
+  })
+
   it('says the confidence is still being checked until its stage lands, and no longer once its time is over', () => {
     const waiting = { provenance: { confidencePending: true } }
     expect(read(waiting)).toEqual({ confidencePending: true })

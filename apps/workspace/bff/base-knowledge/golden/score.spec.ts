@@ -230,7 +230,7 @@ describe('the kit on a case with follow-ups', () => {
 
   it('parses every case written before follow-ups unchanged: no follow-ups, and no project but the Munich site', () => {
     const single = goldenRecords.filter((record) => !record.tags.includes('multi-turn'))
-    expect(single).toHaveLength(28)
+    expect(single).toHaveLength(29)
     for (const record of single) {
       expect(record.followUps, record.key).toEqual([])
       expect(record.context.projectName, record.key).toBe(record.key === 'at-b16-setback-areas-munich-project' ? 'Scorecard München' : null)
@@ -239,10 +239,10 @@ describe('the kit on a case with follow-ups', () => {
 })
 
 describe('Austria’s golden cases', () => {
-  it('are the 20 scorecard questions, the 8 acceptance scenarios and 6 conversations, each under its own key', () => {
-    expect(goldenRecords.map((record) => record.type)).toEqual(Array(34).fill('golden_case'))
-    expect(new Set(goldenRecords.map((record) => record.key)).size).toBe(34)
-    expect(goldenRecords.filter((record) => record.tags.includes('scorecard'))).toHaveLength(20)
+  it('are the 21 scorecard questions, the 8 acceptance scenarios and 6 conversations, each under its own key', () => {
+    expect(goldenRecords.map((record) => record.type)).toEqual(Array(35).fill('golden_case'))
+    expect(new Set(goldenRecords.map((record) => record.key)).size).toBe(35)
+    expect(goldenRecords.filter((record) => record.tags.includes('scorecard'))).toHaveLength(21)
     expect(goldenRecords.filter((record) => record.tags.includes('dev-acceptance'))).toHaveLength(8)
   })
 

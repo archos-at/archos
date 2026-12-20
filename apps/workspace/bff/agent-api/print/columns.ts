@@ -1,8 +1,10 @@
+import { buildProjectBriefView } from '@/lib/project-profile/brief-view'
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
-import { type Row, day, isEmpty } from './cell'
+import { type Row, day, isEmpty, oneLine, quotedWord } from './cell'
+import type { Section } from './page'
 import { moreFollow, words } from './shape'
-import { type Column, recordsIn } from './table'
+import { type Column, recordsIn, table } from './table'
 
 export interface Layout {
   readonly noun: string
@@ -11,7 +13,10 @@ export interface Layout {
   readonly total?: number
   readonly atLeast?: boolean
   readonly more?: boolean
+  readonly head?: readonly string[]
   readonly facts?: readonly string[]
+  readonly sections?: readonly Section[]
+  readonly notes?: readonly string[]
   readonly aside?: readonly string[]
   readonly next?: readonly Readonly<Record<string, unknown>>[]
 }
@@ -212,7 +217,180 @@ const projects: Chosen = (body) => {
 
 const factLine = (where: string, counts: readonly string[]): Partial<Layout> => (counts.length > 0 ? { facts: [`${where}: ${counts.join(', ')}.`] } : {})
 
+const byteSize = (bytes: number): string =>
+  bytes < 1024
+    ? `${bytes} B`
+    : bytes < 1024 * 1024
+      ? `${(bytes / 1024).toFixed(1)} KiB`
+      : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
+
+const OVERVIEW_COLUMNS = [column('label'), column('value'), column('source')]
+
+function overviewSource(profile: Row, key: string): string {
+  const facts = isRecord(profile.facts) ? profile.facts : {}
+  const raw = facts[key]
+  const fact = isRecord(raw) ? raw : null
+  const evidence = Array.isArray(fact?.evidence) ? fact.evidence.filter(isRecord) : []
+  const document = evidence.find((entry) => entry.kind === 'document')
+  if (document) {
+    const fileName = typeof document.fileName === 'string' ? document.fileName : ''
+    const page = typeof document.page === 'number' ? `, S. ${document.page}` : ''
+    return `Dok. ${fileName}${page}`
+  }
+  if (evidence.some((entry) => entry.kind === 'register')) return 'Register'
+  if (evidence.some((entry) => entry.kind === 'derivation')) return 'Abgeleitet'
+  if (evidence.some((entry) => entry.kind === 'person')) return 'Person'
+  if (fact?.source === 'onboarding') return 'Onboarding'
+  if (fact?.source === 'admin_edit') return 'Admin'
+  return 'Person'
+}
+
+const recentColumns = [
+  column('name', 'filename'),
+  dayColumn('added', 'createdAt'),
+  column('status'),
+  column('size', 'fileSize', (row) => (typeof row.fileSize === 'number' ? byteSize(row.fileSize) : null)),
+  column('type', 'contentType'),
+]
+
+const overview: Chosen = (body) => {
+  const profile = body.profile
+  const display = body.profileDisplay
+  if (!isRecord(profile) || !isRecord(display)) return null
+  const brief = buildProjectBriefView(profile)
+  const profileFacts = brief.groups.flatMap((group) => group.facts)
+  const stored = Array.isArray(display.keyFacts) ? display.keyFacts.filter(isRecord) : []
+  const rows: Row[] =
+    profileFacts.length > 0
+      ? profileFacts.map((fact) => ({
+          label: fact.label,
+          value: fact.value,
+          source: overviewSource(profile, fact.key),
+        }))
+      : stored.map((fact) => ({ label: fact.label, value: fact.value, source: '–' }))
+  const facts: string[] = []
+  if (typeof body.status === 'string') facts.push(`Status: ${body.status}.`)
+  const count = typeof body.documentCount === 'number' ? body.documentCount : undefined
+  if (count !== undefined) {
+    const size = typeof body.totalFileSize === 'number' ? `, ${byteSize(body.totalFileSize)}` : ''
+    facts.push(`Documents: ${count}${size}.`)
+  }
+  const summary = typeof display.summary === 'string' ? oneLine(display.summary) : ''
+  if (summary) facts.push(`Summary: ${summary}`)
+  const missing = Array.isArray(display.missingInfo)
+    ? display.missingInfo.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : []
+  if (missing.length > 0) facts.push(`Missing info: ${missing.join('; ')}.`)
+  const recent = recordsIn(body.recentDocuments)
+  const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
+  return {
+    noun: 'key facts',
+    rows,
+    columns: OVERVIEW_COLUMNS,
+    head: [`Project overview ${quotedWord(String(body.name ?? body.id ?? ''))}.`],
+    facts,
+    sections,
+  }
+}
+
+function outcomeText(label: string, value: unknown): string | null {
+  if (!isRecord(value)) return null
+  const missing = Array.isArray(value.missing) ? value.missing.map(String) : []
+  const grade = value.value === null || value.value === undefined ? 'undetermined' : `class ${String(value.value)}`
+  const kind = value.highRise === true ? ' (high-rise)' : value.applicable === false ? ' (not applicable)' : ''
+  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}.`
+}
+
+const CONTESTED_COLUMNS = [
+  column('input', 'input'),
+  column('profile', 'profile'),
+  column('document', 'document'),
+  column('page', 'page'),
+  column('document name', 'name'),
+  column('document id', 'documentId'),
+]
+
+const REQUEST_COLUMNS = [
+  column('missing inputs', 'missing'),
+  column('document', 'document'),
+  column('reason', 'reason'),
+  column('sources', 'sources'),
+]
+
+const VARIANT_COLUMNS = [
+  column('input', 'input'),
+  column('document value', 'value', (row) => (Array.isArray(row.value) ? row.value.join(', ') : row.value)),
+  column('document', 'name'),
+  column('page', 'pages', (row) => (Array.isArray(row.pages) ? row.pages.join(', ') : null)),
+  column('planned class', 'planned', (row) => (isRecord(row.planned) ? String(row.planned.value ?? 'undetermined') : null)),
+  column('existing class', 'existing', (row) => (isRecord(row.existing) ? String(row.existing.value ?? 'undetermined') : null)),
+]
+
+const classification: Chosen = (body) => {
+  if (!('planned' in body) || !('requests' in body) || !('classification' in body)) return null
+  const status = String(body.status ?? 'evaluated')
+  const facts: string[] = []
+  const planned = outcomeText('Planned', body.planned)
+  if (planned) facts.push(planned)
+  const existing = outcomeText('Existing', body.existing)
+  if (existing) facts.push(existing)
+  if (isRecord(body.shift)) {
+    const differing = Array.isArray(body.shift.differingInputs) ? body.shift.differingInputs.map(String) : []
+    const changed = body.shift.changed === null ? 'undetermined' : String(body.shift.changed)
+    facts.push(`Shift: changed ${changed}${differing.length > 0 ? `; differing inputs ${differing.join(', ')}` : ''}.`)
+  }
+  if (isRecord(body.classification) && typeof body.classification.rule === 'string') {
+    facts.push(`Rule: ${body.classification.rule}${typeof body.classification.citation === 'string' ? ` (${body.classification.citation})` : ''}.`)
+  }
+  const requests = recordsIn(body.requests)
+  if (status === 'evaluated' && requests.length === 0) facts.push('All inputs are settled; no document is requested.')
+  const contested = recordsIn(body.contested)
+  const contestedRows: Row[] = contested.flatMap((entry) => {
+    const sources = recordsIn(entry.sources)
+    if (sources.length === 0) return [{ input: entry.input ?? entry.subject, profile: entry.profileValue, document: null, page: null, name: null, documentId: null }]
+    return sources.map((source) => ({
+      input: entry.input ?? entry.subject,
+      profile: entry.profileValue,
+      document: source.value ?? null,
+      page: Array.isArray(source.pages) ? source.pages.join(', ') : null,
+      name: source.name,
+      documentId: source.documentId,
+    }))
+  })
+  const variants = recordsIn(body.variants)
+  const sections: Section[] = []
+  if (requests.length > 0) {
+    sections.push(
+      table(
+        requests.map((request) => ({
+          missing: Array.isArray(request.factKeys) ? request.factKeys.join(', ') : '',
+          document: request.document,
+          reason: request.reason,
+          sources: recordsIn(request.sources)
+            .map((source) => [source.title, source.reference].filter((part) => typeof part === 'string' && part).join(', '))
+            .filter(Boolean)
+            .join('; '),
+        })),
+        REQUEST_COLUMNS,
+        `Requests (${requests.length}):`
+      ).section
+    )
+  }
+  if (contestedRows.length > 0) sections.push(table(contestedRows, CONTESTED_COLUMNS, `Contested inputs (${contestedRows.length}):`).section)
+  if (variants.length > 0) sections.push(table(variants, VARIANT_COLUMNS, `Document variants (${variants.length}):`).section)
+  return {
+    noun: 'classification inputs',
+    rows: [],
+    columns: [],
+    head: [`Building classification: ${status}.`],
+    facts,
+    sections,
+  }
+}
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
+  'project-overview-get': overview,
+  'classification-evaluate': classification,
   'project-list': projects,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>

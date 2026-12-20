@@ -3,7 +3,6 @@ from __future__ import annotations
 from agent.lazy_exports import lazy_exports
 
 _LAZY: dict[str, str] = {
-    "FamilyUnreadable": ".tool",
     "LABEL_FILTERS": ".tool",
     "ORDER_FILTERS": ".tool",
     "PassageTarget": ".tool",
@@ -12,7 +11,6 @@ _LAZY: dict[str, str] = {
     "ReadPassageConfig": ".tool",
     "decode_cursor": ".tool",
     "encode_cursor": ".tool",
-    "family_overview": ".tool",
     "older_revision_line": ".tool",
     "outline_for": ".tool",
     "read_passage": ".tool",
@@ -35,7 +33,6 @@ _LAZY: dict[str, str] = {
     "_store_silent_message": ".tool",
     "_whole_document_filters": ".tool",
     "_without_overlap": ".tool",
-    "changed_among": ".changed_here",
     "joined_tables": ".tables",
     "table_part": ".tables",
 }
@@ -43,7 +40,6 @@ _LAZY: dict[str, str] = {
 __getattr__ = lazy_exports(__name__, _LAZY, cache=False)
 
 __all__ = [
-    "FamilyUnreadable",
     "LABEL_FILTERS",
     "ORDER_FILTERS",
     "PassageTarget",
@@ -69,10 +65,8 @@ __all__ = [
     "_store_silent_message",
     "_whole_document_filters",
     "_without_overlap",
-    "changed_among",
     "decode_cursor",
     "encode_cursor",
-    "family_overview",
     "joined_tables",
     "older_revision_line",
     "outline_for",

@@ -118,6 +118,12 @@ describe('search-operations', () => {
     expect(names(result)[0]).toBe('project-member-add')
   })
 
+  it('matches the first operation on a clear name lead even when several share the score', () => {
+    const result = searchOperations(ctx(person), { query: 'list my projects' })
+    expect(names(result)[0]).toBe('project-list')
+    expect(structured(result).match).toMatchObject({ name: 'project-list' })
+  })
+
   it('weighs the name above the summary above the description', () => {
     const result = searchOperations(ctx(person), { query: 'delete' })
     expect(names(result)[0]).toBe('project-delete')

@@ -60,12 +60,20 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | und
 const cap = (value: unknown, max: number): string | undefined =>
   typeof value === 'string' && value.trim().length > 0 ? value.trim().slice(0, max) : undefined
 
+const MAX_FINDING_STATEMENT_CHARS = 300
+const MAX_FINDING_REASON_CHARS = 1000
+
 function sanitizeFinding(input: unknown): ConfidenceFinding | undefined {
   if (!isRecord(input)) return undefined
-  const statement = cap(input.statement, 300)
+  const statement = cap(input.statement, MAX_FINDING_STATEMENT_CHARS)
   const problem = oneOf(input.problem, PROBLEMS)
   if (!statement || !problem) return undefined
-  return { statement, problem, reason: cap(input.reason, 300) ?? '', source: cap(input.source, 200) ?? 'none' }
+  return {
+    statement,
+    problem,
+    reason: cap(input.reason, MAX_FINDING_REASON_CHARS) ?? '',
+    source: cap(input.source, 200) ?? 'none',
+  }
 }
 
 const count = (value: unknown): number | undefined =>

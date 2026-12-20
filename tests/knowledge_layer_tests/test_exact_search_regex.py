@@ -213,7 +213,8 @@ class TestRegexSearch:
 
     async def test_context_is_bounded_and_only_for_literal_modes(self, search_with):
         search_with(_Store([]))
-        assert "0 to 3" in await _search(query="BA-03", match="exact", context=9)
+        with pytest.raises(ValidationError):
+            await _search(query="BA-03", match="exact", context=9)
         assert "only `match=" in await _search(query="BA-03", context=1)
 
     def test_snippets_stop_at_their_line_bound_and_say_so(self):

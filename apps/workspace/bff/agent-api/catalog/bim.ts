@@ -5,7 +5,7 @@ import { fileDiagramSchema } from '@/lib/diagrams/diagram-wire'
 import { bimModelListQuerySchema } from '@/lib/bim/model-list'
 import type { AgentOperation } from '../operation'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 const modelParams = z.object({
   modelId: z.string().describe('The BIM model (revision) id, from bim-model-get `view: list`.'),
 })

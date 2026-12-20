@@ -205,7 +205,10 @@ export function clearMatch(hits: readonly Hit[], query: string): Hit | null {
   if (!first || query.trim() === '') return null
   const named = hits.find((hit) => hit.name === query.trim().toLowerCase())
   if (named) return named
-  return !second || first.score >= 2 * second.score ? first : null
+  if (!second) return first
+  if (first.score >= 2 * second.score) return first
+  if (first.score >= second.score && nameCoverage(query, first.name) > nameCoverage(query, second.name)) return first
+  return null
 }
 
 const FILES_ASKED_FOR_ALONE: ReadonlySet<string> = new Set(['powerpoint', 'pptx', 'presentation', 'deck', 'slide', 'docx', 'xlsx'])

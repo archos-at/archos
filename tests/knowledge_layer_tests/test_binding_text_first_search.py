@@ -87,12 +87,12 @@ async def test_the_binding_edition_leads_and_the_others_follow():
     ]
 
 
-async def test_an_edition_the_question_names_keeps_its_place():
+async def test_a_question_naming_an_edition_does_not_override_the_site_binding():
     store = _Store(binding_text=[])
     assert await _cited("Fluchtweglänge Ausgabe 2023", store) == [
+        "rl2-2019.pdf, p.1",
         "rl2-notes-2023.pdf, p.1",
         "rl2-2023.pdf, p.1",
-        "rl2-2019.pdf, p.1",
     ]
 
 

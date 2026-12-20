@@ -235,6 +235,11 @@ documents that sit in the same search, and questions about what changed between
 editions ([below](#change-questions)). A label is `<edition key>#<clause id>`; a
 question's `building` gives the project's facts (`escape_level_m`, `uses`).
 
+The measurements below were recorded across earlier ranking iterations; the
+current code keeps the binding-editions second search and `binding_editions_first`
+only, and the query-driven scope, change-question, note-rule and special-use
+helpers named in the history have been removed.
+
 `task be:eval:binding-rule -- --passages <dir>` runs the production
 `KnowledgeSearch`, cross-encoder included, over every released text of the
 Austria bundle (`apps/workspace/config/knowledge-releases`), with each site's

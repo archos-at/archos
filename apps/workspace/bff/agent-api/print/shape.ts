@@ -99,7 +99,7 @@ function listSection(title: string, values: readonly unknown[]): Section {
   const given = values.filter((value) => !isEmpty(value))
   const rows = recordsIn(given)
   if (rows.length < given.length) return { lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }
-  const { section, shared } = wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`)
+  const { section, shared } = wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true })
   if (shared.length === 0 || section.lead === undefined) return section
   const [named, ...header] = section.lead.split('\n')
   return { ...section, lead: [`${named} All rows: ${shared.join('; ')}.`, ...header].join('\n') }
@@ -149,7 +149,9 @@ export const moreFollow = (body: unknown): boolean =>
   isRecord(body) && (body.hasMore === true || (typeof body.nextCursor === 'string' && body.nextCursor !== '') || typeof body.nextOffset === 'number')
 
 function mainList(body: Row): [string, readonly unknown[]] | null {
-  const lists = Object.entries(body).filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
+  const lists = Object.entries(body).filter(
+    (entry): entry is [string, unknown[]] => Array.isArray(entry[1]) && entry[1].length > 0
+  )
   const size = (value: readonly unknown[]) => plain(value).length
   const main = lists.toSorted((a, b) => size(b[1]) - size(a[1]))[0]
   if (!main) return null

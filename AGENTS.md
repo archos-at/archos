@@ -39,7 +39,7 @@ belongs in which: [`agent-onboarding-files.md`](docs/contributing/agent-onboardi
 
 The long form of each rule: [`working-style.md`](docs/contributing/working-style.md).
 
-- **Tools do not read intent.** A tool takes explicit, validated arguments and returns authoritative evidence or deterministic results; it never parses a question or calls a model to choose an answer ([the rule](docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
+- **Tools do not read intent.** A tool takes explicit, validated arguments and returns authoritative evidence or deterministic results; normal retrieval over the raw query (embeddings, lexical/hybrid search, reranking, requery, HyDE, query expansion) is allowed, but it never parses a question for a structured argument or calls a model to choose an answer ([the rule](docs/architecture/adding-a-tool.md#a-tool-does-not-read-intent)).
 - **Value driven.** Write down what the user expects to be true when this is done; say so before coding when the change would not produce it.
 - **Finish the task.** Carry reversible work to the end state, report at
   boundaries, and stop only for a one-way door or a real ambiguity.

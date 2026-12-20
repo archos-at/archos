@@ -18,6 +18,20 @@ describe('refusalResult', () => {
   })
 })
 
+describe('a 404 names not found or no access once', () => {
+  it('does not repeat the prefix and refuses existence and access together', () => {
+    const result = refusalResult({ status: 404, ok: false, body: { error: 'Not found' } }, '"id": The project id (a UUID), from project-list')
+    expect(result.content).toEqual([
+      { type: 'text', text: 'Not found or no access. "id": The project id (a UUID), from project-list' },
+    ])
+  })
+
+  it('keeps a specific 404 message after one refusal prefix', () => {
+    const result = refusalResult({ status: 404, ok: false, body: { error: 'Ask not found' } })
+    expect(result.content).toEqual([{ type: 'text', text: 'Not found: Ask not found' }])
+  })
+})
+
 describe('a validation error from the backend', () => {
   const missing = { detail: [{ type: 'missing', loc: ['body', 'modelId'], msg: 'Field required', input: {} }] }
   const wrongType = { detail: [{ type: 'int_parsing', loc: ['query', 'limit'], msg: 'Input should be a valid integer', input: 'x' }] }
@@ -34,6 +48,13 @@ describe('a validation error from the backend', () => {
       { type: 'literal_error', loc: ['body', 'how'], msg: 'Input should be', ctx: { expected: "'text' or 'visual'" } },
     ])
     expect(text).toBe("The input was refused. `limit`: send a whole number. `how`: send one of 'text' or 'visual'.")
+  })
+
+  it('names a malformed UUID field and asks for a UUID', () => {
+    const text = validationRefusalText([
+      { type: 'invalid_format', loc: ['params', 'id'], msg: 'Invalid UUID', ctx: { format: 'uuid' } },
+    ])
+    expect(text).toBe('The input was refused. `id`: send a UUID.')
   })
 
   it('leaves anything that is not a validation list alone', () => {

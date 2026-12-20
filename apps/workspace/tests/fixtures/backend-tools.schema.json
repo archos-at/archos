@@ -12,22 +12,23 @@
         "properties": {
           "conclusion": {
             "default": "",
+            "description": "Optional: one line on what you are looking for, shown to the person. No effect on the result.",
             "title": "Conclusion",
             "type": "string"
           },
           "context": {
             "anyOf": [
               {
+                "maximum": 3,
+                "minimum": 0,
                 "type": "integer"
-              },
-              {
-                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
+            "description": "Exact and regex only: show this many lines around every hit (0 to 3).",
             "title": "Context"
           },
           "doc_class": {
@@ -40,6 +41,7 @@
               }
             ],
             "default": null,
+            "description": "A document type key from the inventory.",
             "title": "Doc Class"
           },
           "document_type": {
@@ -52,6 +54,7 @@
               }
             ],
             "default": null,
+            "description": "A document kind recognised at upload, e.g. `fire_safety_concept`.",
             "title": "Document Type"
           },
           "file_name": {
@@ -64,6 +67,7 @@
               }
             ],
             "default": null,
+            "description": "Exact file name as the inventory or a listing shows it.",
             "title": "File Name"
           },
           "filters": {
@@ -77,6 +81,7 @@
               }
             ],
             "default": null,
+            "description": "Indexed-metadata filter tree over stored fields (Mongo-style operators `$and`, `$or`, `$eq`, `$ne`, `$in`, `$nin`); prefer `doc_class`, `file_name`, `folder`, `document_type` or `shelf`. An unindexed field is refused with the names that work.",
             "title": "Filters"
           },
           "folder": {
@@ -89,6 +94,7 @@
               }
             ],
             "default": null,
+            "description": "A folder path; covers everything beneath it.",
             "title": "Folder"
           },
           "group_by": {
@@ -102,6 +108,7 @@
               }
             ],
             "default": null,
+            "description": "Ranked search only: `document` returns one entry per document instead of passages.",
             "title": "Group By"
           },
           "jurisdiction": {
@@ -114,10 +121,12 @@
               }
             ],
             "default": null,
+            "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names.",
             "title": "Jurisdiction"
           },
           "match": {
             "default": "meaning",
+            "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
             "enum": [
               "meaning",
               "exact",
@@ -136,9 +145,11 @@
               }
             ],
             "default": null,
+            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
             "title": "Path"
           },
           "query": {
+            "description": "Search terms in the documents' language: topic and year, not the raw question.",
             "title": "Query",
             "type": "string"
           },
@@ -152,6 +163,7 @@
               }
             ],
             "default": null,
+            "description": "A norm, law, plan number or document kind the document cites.",
             "title": "Refers To"
           },
           "shelf": {
@@ -172,10 +184,12 @@
               }
             ],
             "default": null,
+            "description": "One shelf only: `project` (needs projectId), `office` or `office_shelf`, `personal`, `session` or `base` (the shared building-law corpus).",
             "title": "Shelf"
           },
           "stemmed": {
             "default": false,
+            "description": "Exact mode only: also match inflected forms of each word.",
             "title": "Stemmed",
             "type": "boolean"
           },
@@ -189,6 +203,7 @@
               }
             ],
             "default": null,
+            "description": "Words in the document's title.",
             "title": "Title Contains"
           }
         },
@@ -207,7 +222,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. A missing mark is not proof that nothing changed: after the marks come, labelled as our own comparison, the differences in wording against the edition before that the content marks do not show.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or `page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
+      "description": "Opens a document by name or id: `document=` alone returns its OUTLINE, the document's opening passage plus the contents of its top-level clauses; `document=` with `page=` returns exactly that passage, and with `clause=` that Punkt with its sub-Punkte (3.5 brings 3.5.1, 3.5.2 and the rest) as far as the answer budget reaches. A lookup, not a search: no ranking, and it cannot find a document from a topic (`knowledge_search` does).\nInputs: `document`, the exact name or display title as the inventory or a hit printed it (e.g. 'OIB-Richtlinie 2, Ausgabe Mai 2023' or 'oib-rl_2_ausgabe_mai_2023.pdf'), with or without its subject in quotes; without an edition the one binding at the project's site is read; when two documents share a name, its folder path ('Bestand/Plan.pdf') or the id a hit's document line prints. `clause`, the number alone ('3.5.2', no 'Pkt.') or a table's caption ('Tabelle 3'), or for a project document the place a hit printed ('§ 4', 'Zeilen 2-41'); with `clause=`, `page=` is ignored. `page`, one page number. `changes=true` on a change list (the publisher's list of what changed in a guideline since its edition before) returns only its marked changes, content [+…+] and editorial [~…~], with their clause and page: the whole list, or with `clause=` that Punkt and its sub-Punkte. Only the publisher's marked passages are returned; a missing mark is not a claim that nothing changed elsewhere.\n`pages`, a range ('4-6', at most 30 pages) in reading order without the overlap between neighbouring chunks, up to about 6k tokens; a read that stopped early ends with a `cursor` to pass back with the same `document=`.\nReturns: the document with its id, then each passage as `[n]` with its clause and page, its text in lines that start with `> `. The contents list is an index, not evidence; a clause it lists, or one the contents in a `knowledge_search` result list, opens here by its number (`clause=`). An unknown document name is refused, with up to three labelled guesses from this turn's readable inventory when anything is close.\n`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or `page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n`conclusion=` is optional: one line on what you are looking for; it has no effect on the call.",
       "inputSchema": {
         "properties": {
           "against": {
@@ -1344,6 +1359,7 @@
         "properties": {
           "application": {
             "default": "",
+            "description": "Which law collection to search; default statutes.",
             "enum": [
               "",
               "BrKons",
@@ -1365,6 +1381,7 @@
           },
           "as_of": {
             "default": "",
+            "description": "YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions.",
             "title": "As Of",
             "type": "string"
           },
@@ -1376,15 +1393,18 @@
           },
           "instrument": {
             "default": "",
+            "description": "The law’s title, a document number or a URL; for `view: editions` the work’s title or designation (e.g. a guideline family). Put sections in `provisions`, not here.",
             "title": "Instrument",
             "type": "string"
           },
           "jurisdiction": {
             "default": "",
+            "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
             "title": "Jurisdiction",
             "type": "string"
           },
           "provisions": {
+            "description": "Explicit citations in the law’s language, up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 ABGB\"; each is cut out by its number and subsection.",
             "items": {
               "type": "string"
             },
@@ -1394,11 +1414,13 @@
           },
           "query": {
             "default": "",
+            "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
             "title": "Query",
             "type": "string"
           },
           "view": {
             "default": "passages",
+            "description": "`passages` fetches a law and its addressed provisions; `editions` reads the base knowledge’s binding data for a work in a jurisdiction.",
             "enum": [
               "passages",
               "editions"

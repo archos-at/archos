@@ -1090,45 +1090,11 @@ its whole sentence, up to four lines either way, and a marked list item keeps th
 lead it: the lettered item above an indent („b) Versammlungsstätten“) and the sentence ending in
 a colon that opens the list („… ist ein Brandschutzkonzept erforderlich:“), or any line above
 a first item `a)` („… als Brennstofflagerraum auszuführen, wenn“). A table part whose only cut
-line is the header row an earlier part of the clause already shows is left out. Under the passages
-stands our own comparison of the edition's wording with the edition before
-(`read_passage/wording.py`), listing per clause what the content marks do not show: a number with
-a unit or a building class that changed („50 m² → 250 m²“), a list item that moved under another
-(„d) … now stands under c) (…)“), a sentence the edition before had and this one no longer
-has, and a condition dropped from a sentence that stays („drops "einer Nennwärmeleistung von
-mehr als 50 kW" after …“): a run of three words or more with a number or a word such as
-`wenn`, `nur` or `mehr`, most of whose long words the new wording lacks; a sentence or condition
-that now stands in a sub-clause or a table cell is not gone. A table is compared cell by cell
-(`read_passage/cells.py`, `read_passage/table_changes.py`). Each table of a clause is read on its
-own, and a head repeated on the next page continues it. Columns are paired by their head, rows by
-their label (the cells before the first value column), group by group: a row whose first label
-cell is empty belongs to the numbered row above and is paired only inside that row's partner,
-rows with the same label first. Footnote rows are left out. When fewer than half the rows pair,
-the table is said to be rewritten and nothing more („table: rewritten; its rows no longer line
-up one to one with the old table“). It names an added or removed row or column only when the
-other edition lacks its words, a row whose label changed („table row "4.3 Konstruktionen unter
-der Rohdecke …" now reads "4.3 Deckenbekleidungen …"“), and each changed cell by row and column:
-as items when the cell is a list („• …“ or „;“), whole when the cell is short or mostly changed
-(„"50" → "48 / 50"“), else as the changed run of words. A decimal, a class such as `A2-s1,d0`
-and a number with its unit stay whole („"1,51" → "1,48"“); a row that only lost its number, a
-footnote marker or a lone footnote digit, an apostrophe variant, `m2` against `m²`, a word broken
-at a line end, a space before a bracket and an empty cell are no change. A deletion never shows
-in a change list. It is said to be ours, not the publisher's, and
-compares a clause only with the clause of the same number whose wording is mostly the same, so a
-renumbered clause is not compared. A value is paired with the value of the same unit whose words
-around it match, the same value first, so a value standing elsewhere in the clause hides no
-change; it counts as shown when content marks cover the part of it that changed, a moved item
-when they cover the whole item. The comparison runs only when the list names the edition it
-compares with, or names none, and leaves out a clause with a passage not read for marks, whose
-text it cannot see whole. A clause without any mark reads `No change is marked in Punkt …`, never
-that its text is unchanged. A passage whose
-only marks are its own heading number or punctuation is folded into one line (`7.1.8 p.15
-(renumbered)`); a sign such as `≤` is not punctuation, and a table value equal to the
-clause number is not a heading. A mark that covers no text is dropped, and a passage left with none is not
-listed. The answer prints no call to itself, and a short marked line is never taken for figure
-lettering (`figure_lettering.without_lettering` reads a line without its markers). A passage
-whose colours could not be read, licensed or not, is named as not read for marks, with why; a
-drawing, image or chart never is, as it has no text to mark (`change_marks.PICTURED`). A quote matches its
+line is the header row an earlier part of the clause already shows is left out. Only the publisher's marked spans are returned; text outside them is not claimed unchanged,
+deleted text is not shown, and no semantic comparison or other prose verdict is produced. A
+passage whose colours could not be read, licensed or not, is named as not read for marks, with
+why; a drawing, image or chart never is, as it has no text to mark (`change_marks.PICTURED`).
+A quote matches its
 passage with or without the markers (`quote_matching.normalize_for_quote_match` drops them). A
 read whose text names tables of the same document (`gemäß Tabelle 2a bzw. 2b`) checks
 which of those captions the document holds and ends with one line naming them and one
@@ -1136,62 +1102,6 @@ call that opens the first by its caption. A table named with another work (`gem�
 OIB-Richtlinie 2`) is that work's: the read opens that work in the same edition and prints a call to its
 table when it holds one, or says the work is not held, never a call to this document's table of the same
 number (`read_passage/tables.py`, `tables_elsewhere`).
-
-A read of a Punkt or table of an edition that has a change list says under it what the list
-marks there (`read_passage/changed_here.py`): the list is the change document titled
-„Änderungen zu“ and the edition's own title, its passages of the same clause are read, and
-one line says what is new against the edition the list names, with the `passage-read` call
-with `changes: true` for that clause. A table names a new column by its head, a new row by its
-first cell and new footnotes by their numbers; any other content run is quoted cut at a word
-end and without markers, a run of three words or fewer with the words around it, three runs at
-most, and editorial marks are counted, not quoted (`read_passage/change_summary.py`):
-`Changed against Ausgabe April 2019: new column "GK 5 mit abgeschlossenem Gang …", new
-footnote (4)`. A Punkt the list marks as new content nearly whole says `Is new since Ausgabe
-April 2019`. Where the edition before is held, the line adds our comparison of the two wordings
-(`read_passage/wording.py`, as above, here every difference, marked or not), names that edition
-by its title and says it is not the publisher's. When the list marks only editorial changes but
-the comparison finds a difference, the line never says `editorial changes only`: it says the
-list marks only editorial changes, yet the wording differs. A clause the list does not mark and whose wording compares the same, a list not
-read for marks and a read by page get no line. A search does the same for the base passages it
-shows with text, one line each with one quoted run (`edition_changes.changed_excerpts`),
-except for a question about what changed, which the change list itself answers.
-
-The same lookup one granularity up is a whole Richtlinie, and it is reached
-from the search rather than from here. "Was weißt du über die OIB 2?" names
-four documents (2, 2.1, 2.2, 2.3); ranked passages answer it with the two that
-scored best, and the model then opens the rest one round at a time, when it
-knows they exist at all. `knowledge_search` recognises the shape
-(`norm_registry.family_query_number`: a family anchor with nothing but question
-words, overview nouns and edition words around it), asks
-`read_passage.family_overview` for one edition of each part the corpus holds
-(the binding one, else the newest), and renders those parts' Punkt 0 as the
-only hits of ONE grounding block. The trailer gives each part's contents, one
-line on how the other edition differs, and the companion documents once. That
-line compares the Punkte by title, then the sub-Punkte under the Punkte both
-editions keep: new, gone, renamed (same number, other heading) and renumbered
-ones by number and title, and new or gone ones without a heading by number
-(`read_passage/outline_changes.py`). A Punkt 0 that differs in at most two places
-is said in its words (`Punkt 0 adds "wobei gegenseitige Wechselwirkungen zu
-berücksichtigen sind"`); one that differs more ends with the call that reads the
-other edition's Punkt 0. Where the shown edition of the part has a change list
-(its year is that edition's year) whose legend names the edition compared against,
-and it was read for marks, the line takes what is new from
-its content marks instead of from the headings, at every depth: the Punkte
-whose number lies in a content mark, in clause order (one under a new Punkt is
-folded into it and counted), the ones changed in content, how many only editorially, how many
-of its passages were read without marks (a drawing, image or chart never counts,
-`change_marks.unread_for_marks`), and the `passage-read` call with
-`changes: true` that lists every marked change
-(`read_passage/marked_clauses.py`). The headings miss what a list marks: OIB-RL
-2, Ausgabe Mai 2023, adds 3.5.12 to 3.5.14 and 7.1.7 under Punkte both editions
-keep. A list of another edition, or one whose legend names no edition, leaves the
-heading comparison standing; a list longer than the read (`MAX_CHANGE_CHUNKS`)
-says how many of its passages were read and keeps the headings below the Punkte. A
-dotted number ("OIB 2.2") narrows it to that part. No ranked hit rides beside
-the overview, and the requery judge never runs on it. One search round, then one round of Punkt opens. Membership is derived from what is indexed
-(`oib_families`), so a deployment without 2.3 is never told it has one, and a
-query that also names a topic, a Punkt, a page, a table or a file is an
-ordinary search, as is one that passes `file_name=` or `folder=`.
 
 It is deterministic — one filtered fetch per collection the named document
 lives in, no reranker, no requery, no LLM anywhere — and it re-checks the
@@ -1248,9 +1158,8 @@ countable in a trace.
 
 Five retrieval-quality improvements sit in the knowledge layer's ranked search
 (`search/`: `knowledge_search.py`, `ranked_search.py`, `fusion.py`, the retriever;
-`base_channels.py` holds the base collection's reads beside its plain retrieve:
-within the site's and the asked editions and the change lists, the marked change
-passages, and the special parts out of scope), all
+`base_channels.py` holds the base collection's second read inside the turn's site
+editions), all
 **fail-open** (any error degrades to the previous plain behavior, never raises):
 
 1. **Agentic filters** — `knowledge_search` is the evidence tool (read/cite).
@@ -1294,20 +1203,8 @@ passages, and the special parts out of scope), all
    Both rankings go into the fusion, so a binding clause that other editions,
    foreign notes and special parts push out of the first 60 still reaches the
    reranker ("Fluchtweglänge GK 4" at a 2019 site: OIB-RL 2 Punkt 5.1.1 from
-   absent to rank 13 of 16). A question that names a work and a year of one of
-   its editions ("OIB-Richtlinie 2 Erläuterungen Ausgabe April 2019") is
-   searched once more inside that edition (`binding_edition.named_editions`:
-   the edition's year in its id or label, and the work named: every number of
-   its designation among the guideline numbers the question lists, "2 und 4"
-   and "2.1 bis 2.3" included (`family_query.listed_guideline_numbers`), or for
-   a work without one its title's words; a bare "2 m im Jahr 2019" names none.
-   The editions looked at are the site's uses and the turn's edition table
-   (`editions_in_reach`), which also holds a commentary that has no use at the
-   site, such as the 2019 Erläuterungen in Wien. Of the works with the same
-   numbers, the one whose designation the question names best wins: "OIB-Richtlinie
-   2 Erläuterungen … 2019" picks the Erläuterungen, not OIB-Richtlinie 2 of 2019.
-   Never a change question, whose years name the edition compared against).
-
+   absent to rank 13 of 16). A question that names a work and a year is an ordinary ranked search; no
+   query words choose an edition beyond the turn's binding context.
 3. **Reranker** — a cross-encoder first, the LLM judge as its fallback.
    `reranker_provider` (config field, env default `RERANKER_PROVIDER`; the
    reference config sets `openrouter`, model `cohere/rerank-v3.5`) names
@@ -1331,75 +1228,14 @@ passages, and the special parts out of scope), all
    only the text, so the binding edition's preference in retrieval
    (`EDITION_PREFERENCE`) is gone after it: the same clause of two editions scores
    alike, and a note quotes the rule it explains. `binding_edition.binding_editions_first`
-   therefore moves behind every other hit a passage whose edition the turn's
-   knowledge context names beside a binding edition of the same work (an older
-   or newer edition), or does not name at all (the notes of an edition that does
-   not bind there). Nothing is dropped; the moved passages fill what room is left.
-   The notes of the binding edition, definitions and project documents keep their
-   reranked place. A question that names a year keeps that year's edition in
-   place ("Ausgabe 2023"), and one that names a work and the year of one of its
-   editions gets that edition's passages first, before the binding edition's
-   (the Erläuterungen of 2019 came at rank 18, behind those of 2023). With no
-   binding edition in the turn (no site, a gate that may not bind) the order
-   stands. Measured with the second search of
-   step 2 on the binding-rule set: hit@3 of a rule question from 0.58 to 0.79,
-   the binding rule among the 16 hits for 47 of 48 questions instead of 43, and
-   no notes, definition or project question lost.
-
-   A binding special part whose own scope the building does not settle (an
-   `applicability` the chain left at `check`, `EditionUse.scope_unsettled`: OIB-RL
-   2.3 for a project that states no escape level) goes behind the same way, its
-   commentary with it (`related_edition_id`), and it is left out of step 2's second
-   search. It is never dropped: a third search reads only such parts (three
-   passages each), added to the pool after fusion so it displaces nothing, the
-   cross-encoder ranks the whole pool, and each part's best passage keeps a place
-   at the end of the `top_k` hits (`each_part_kept`, `binding_editions_first`'s
-   `room`). A part the building's facts rule out is not in the turn at all (ADR-0178).
-   A question that names the part keeps it in place: its designation's number
-   ("2.3"), a word of its title no other text of the turn has in its title
-   ("Fluchtniveau", "Garage", "Betriebsbau"), or one of the edition's
-   `scopeTerms` (`EditionUse.scope_terms`, 0348): what people call its buildings
-   ("Hochhaus"), each quoted in a citation of the record. Last, a binding clause comes just
-   before the first note on the same clause (`clause_id`) of a commentary on its
-   edition, unless the question names the commentary by the words its name adds
-   ("Erläuterungen"). Measured on the binding-rule set with the scopes: rule
-   hit@3 from 0.68 to 0.80 and hit@6 from 0.68 to 0.96, notes MRR from 0.70 to
-   0.80. "Fluchtweglänge Hochhaus" finds 2.3 at rank 1 and 2 with its scope
-   word, and at rank 11 and 12 without it.
-
-   A note can reach the pool when its rule does not ("Fluchtweglänge
-   Gebäudeklasse 4" finds the Erläuterungen to 5.1.3 to 5.1.5, never 5.1.1). So
-   after fusion, before the rerank, the pool gets the binding sub-clause each
-   note in it explains (a note on a whole Punkt, `9`, brings nothing), and the opening sub-clause (`5.1.1`) of a Punkt when two of
-   its sub-clauses are there: the first passage of each in reading order,
-   at most eight (`note_rules.with_rules_of_notes`, `binding_edition.rules_missing`),
-   none for a scoped-out part or a search the caller narrowed. In the order, an
-   opening sub-clause comes just after the first of its siblings, so the
-   passage the reranker put first keeps its place.
-
-   A numbered binding clause is sometimes cut into a sentence and a table
-   (OIB-RL 2 3.1.1: the separation of Wohnnutzung above 1.200 / 400 m² stands
-   beside the table of Brandabschnitte). The same fetch brings the text parts
-   of the first 24 numbered binding clauses in the pool, none of a part out of
-   scope (`binding_edition.held_clauses`), one fetch per clause so that a clause
-   of many parts takes no room from another; a table part comes only for the
-   rule of a note that has no text. A widened pool after a requery gets the same
-   fetch. In the order, the text parts of a clause join its best-ranked part,
-   in reading order (`document_position`); the other parts of a cut table keep
-   their own rank. The rerank cut keeps them and the rule of a note in the head
-   (`each_part_kept`), and after the per-document cap (`max_chunks_per_document`)
-   `kept_together` puts back a rule the cap dropped just before its note (its
-   table when the rule has no text), and a dropped text part beside its clause
-   (never a bare heading), giving up the lowest-ranked hits that brought
-   nothing in, so `top_k` holds. When the bundles do not all fit, a bundle goes
-   whole, never a rule without its note (also when both made the cap on their
-   own), no other passage of its clauses fills its room, and the one place
-   held for each part out of scope stays. A clause the question names by number ("Punkt 3.1.5",
-   "Pkt.3.1.5"; not a guideline number, a measure such as "2.5 m" or
-   "2.5 Meter", or a date such as "Stichtag 1.1.24") comes first, only in the
-   edition the question names, else in the guideline it names, else in the
-   guideline that leads, and never in a part out of scope
-   (`clause_numbers.named_clauses`).
+   therefore puts behind every other hit a passage whose edition the turn's
+   knowledge context does not name in `site_editions()` (the binding editions and
+   their commentaries, without a part whose scope the building leaves open).
+   Nothing is dropped; the moved passages fill what room is left. With no binding
+   edition in the turn (no site, a gate that may not bind) the order stands.
+   Measured with the second search of step 2 on the binding-rule set: hit@3 of a
+   rule question from 0.58 to 0.79, the binding rule among the 16 hits for 47 of
+   48 questions instead of 43, and no notes, definition or project question lost.
 
 3d. **Bare pages last** — `chunk_noise.hollow_last` puts behind every passage with
    text a chunk that is only a breadcrumb or a heading (a clause whose last
@@ -1414,16 +1250,6 @@ passages, and the special parts out of scope), all
    passages, all covers, back pages with only the web address, title pages of the
    Erläuterungen, pages of only the running head and footer, three section starts
    and one annex caption; no page with a rule or a value list. Nothing is dropped.
-   Once the answer is cut to its number of passages, behind the rest go the clauses of a
-   chapter of special provisions („Besondere Bestimmungen") whose use heading („7.5
-   Altersheime, …") is for a use the question does not name
-   (`special_uses.special_uses_last`): a plain Wohnbau question got the one-stairwell rule
-   of Altersheime at [6]. It moves them down inside the answer, never out of it. A use is
-   named by any word of its list in `special_uses.USES` („Hotel" or „Pension" for
-   Beherbergungsstätten, „Seniorenwohnheim" for Altersheime, „Kaufhaus" for
-   Verkaufsstätten) or by a word of the heading. A clause the question names by its number
-   („Punkt 7.5.4"), and every clause of a question about changes, keeps its rank.
-
 3a. **The retrieval loop** — optional `requery_llm` (the reference config points
    it at the same `rerank_llm`) and `requery_max_queries` (default 2). The
    judge (`knowledge_layer/search/requery.py`) reads the head of the fused pool beside
@@ -1437,16 +1263,13 @@ passages, and the special parts out of scope), all
    one German line naming the alternative formulations and why they were tried
    (`requery.requery_notice`), so the agent that issued the search is not the
    one party the widening is hidden from. Fail-open at every step. The judge
-   is skipped, and the skip recorded as `search_input["requery_skipped"]`, for a family
-   overview (`"family"`: the judge counts a scope note and a Gliederung as not
-   answering, so it would fan out by construction), keyed on the overview the
-   branch actually produced: a corpus without the family, or an overview that
-   failed open, keeps the judge. The turn's prefetch is judged like any other
+   is skipped for a pinned file (`"file_pinned"`), a requery that already fired
+   this turn (`"already_fired"`) and the cheap pre-checks of `should_skip_judge`.
+   The turn's prefetch is judged like any other
    search: a switch that skipped it (`requery_on_prefetch`) measured 3.4 s
    slower on the turns it applied to and was removed
    (`docs/audit/turn-latency-measured-2026-09.md` §3.5; it lived in the requery gate of `knowledge_layer/register.py`, marked by a `ContextVar` the prefetch node set). A pinned file (`"file_pinned"`), a requery that already fired this turn
-   (`"already_fired"`) and the cheap pre-checks of `should_skip_judge` skip it
-   too.
+   (`"already_fired"`) and the cheap pre-checks of `should_skip_judge` skip it.
 
 3b. **The coverage signal** — with `requery_decider: jev`, a search whose
    judge found the first pool insufficient asks the decider once more over the
@@ -1467,8 +1290,8 @@ passages, and the special parts out of scope), all
    `coverage: "insufficient"` and `coverage_best`. Anything short of a
    complete "no" claims nothing:
    a decision that did not run or left a passage unanswered, the LLM decider,
-   a degraded pool, and every search the judge skipped (family overview,
-   pinned file, `should_skip_judge`, a requery already spent this turn). There
+   a degraded pool, and every search the judge skipped (pinned file,
+   `should_skip_judge`, a requery already spent this turn). There
    is no cross-encoder score threshold: nothing in the repo measures Cohere
    rerank scores against labelled unanswerable questions.
 
@@ -1583,42 +1406,13 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   document (`oib_amendment`: the `aenderungen_*` files and the older
   `*-aenderungen-gegenueber-version-*` ones) prints the whole new text with
   its changes coloured; a passage read for marks shows them as `[+…+]` and
-  `[~…~]`, and `edition_changes.changes_lead` opens a change answer with the
-  edition they compare against and the `passage-read` call with `changes: true`;
-  what the marks mean stands under the list's document line. A rule
-  question leaves them out (`doc_class` not one of the vocabulary's
-  `CHANGE_DOC_CLASSES`, the `*_amendment` classes, on the base collection
-  only; session and project collections are never filtered). A
-  question about what changed between editions (`asks_for_changes` in
-  `search/edition_changes.py`: a change word plus a year or an edition word)
-  reads them, searches them once more on their own and once inside the change
-  documents of the Richtlinie it names, fetches every marked passage of the
-  latter (`edition_changes.marked_passages`, each list on its own up to
-  `MARKED_REACH` passages; a longer one is logged and its lead says how far it
-  was read), and puts those first after the rerank: the own list's passages
-  with content marks, then its editorial ones, then the Leitfaden's, each in
-  reading order. A change question that names tables (`Tabelle`, `Tabellen`,
-  `table`) puts a list's tables with content marks first, then the tables
-  changed only editorially, then its other marked passages, each in reading
-  order; a passage without marks, a table included, never stands ahead of a
-  marked one. A change document's passage read for
-  marks and holding none leaves the answer (`without_unchanged`): it is the
-  new text, unchanged, and filled the answer before. A list read before the
-  marks were kept stays in. A question that names an OIB-Richtlinie, or joins
-  several ("Richtlinien 2 und 4", "RL 2.1 bis 2.3"), leaves out the base
-  shelf's passages of documents whose title names only other Richtlinien, and
-  the office library's passages that do not bear on an asked one: kept are the
-  office's classified knowledge (a `doc_class` other than `other`, on the passage
-  or stored for its document), a file whose
-  title names an asked Richtlinie, and a text passage (not a drawing) that names
-  only asked ones (`search/guideline_scope.py`). Project and session files stay.
-  The answer ends with how many passages of how many documents (by document id) were left out
-  and how to widen: name their Richtlinie, or pass `file_name` or `folder`,
-  which turns the scope off. The folder channel shows no folder whose
-  path and abstract name none of the Richtlinien asked about, and when the question names
-  none but the answer leads with a passage of a Richtlinie, none whose path and abstract
-  miss that one (`folder_channel.folder_lines`). A search narrowed to change documents only (`doc_class`, or a
-  `file_name` that is one) reads them too. The same base-collection
+  `[~…~]`. A rule question leaves them out (`doc_class` not one of the
+  vocabulary's `CHANGE_DOC_CLASSES`, the `*_amendment` classes, on the base
+  collection only; session and project collections are never filtered). An
+  explicit `doc_class` that is a change class, or an explicit `file_name` that
+  names one, reads them instead (`search/edition_changes.py`: `reads_changes`,
+  `only_change_documents`). A query asking what changed is an ordinary search;
+  the model chooses to pass that class or file name. The same base-collection
   filter always carries `chunking != "page"`
   (`_NON_EVIDENCE_CHUNKING` in the knowledge layer's `search/scope.py`): the Punkt
   chunker emits each Richtlinie's cover page and Impressum as per-page chunks,
@@ -1646,7 +1440,7 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
   Addresses only, and only where the run's knowledge context lets the RIS
   tools run (`law_gate.law_sources_withheld`); no `binding_note`, no corpus
   edition, no verdicts (ADR-0175). **The agent renders none of it**: `law_lookup`
-  resolves a catalog pointer out of the question itself (ADR-0060 amendment).
+  takes the instrument explicitly (`instrument`, `provisions`, `jurisdiction`, `as_of`).
 - **Which law applies** — the turn's knowledge context alone (ADR-0173,
    ADR-0175, `common/knowledge_context.py`). The BFF resolves it on every turn
    and puts it in every research run's payload (`knowledge_context`;
@@ -1654,8 +1448,8 @@ Austria's). The org-Archiv stratum (ADR-0024) sits beside these unchanged.
    reads the project's text for a country or a Land, and nothing defaults to
    one: absent or malformed, the context is `knowledge_unavailable`, which
    withholds the legal-database tools (`law_gate.law_sources_withheld`), the
-   base corpus (`knowledge_layer.search.scoped_collections_for_site`), the
-   OIB family prefetch, and every edition's binding role, and the turn reads
+   base corpus (`knowledge_layer.search.scoped_collections_for_site`), and
+   every edition's binding role, and the turn reads
    the gate's note (`knowledge_context.gate_note`). The method that holds in
    every country is constant: `<legal_method>` in `chat_static_deep.md`, and
    `law_gate.LEGAL_METHOD` for deep research's `{{ norm_doctrine }}`, which

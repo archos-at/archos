@@ -126,13 +126,6 @@ def test_a_change_answer_is_a_listed_change_document(fixture, asked):
         assert question.answers <= listed, question.id
 
 
-def test_every_question_is_read_as_a_change_question_exactly_when_its_kind_is_change(fixture):
-    from knowledge_layer.search import asks_for_changes
-
-    misread = [raw["id"] for raw in fixture["questions"] if asks_for_changes(raw["query"]) != (raw["kind"] == "change")]
-    assert misread == []
-
-
 def test_a_change_document_above_the_answer_is_counted_only_for_other_questions():
     rows = [
         {"kind": "rule", "rank": 3, "pool_rank": 3, "change_rank": 1},

@@ -176,24 +176,17 @@ collection with limited readers, whose name is how `agent/knowledge/restricted_u
 withholds a passage it only has as text. The form in full:
 [`backend-deep-dive.md`](backend-deep-dive.md#the-grounding-block-a-record-and-the-text-that-renders-it-adr-0061).
 
-**The family overview.** A query that names a Richtlinie and nothing else returns
-the whole family, and nothing else: `norm_registry.family_query_number` detects it,
-`read_passage.family_overview` reads one edition of each part the corpus holds (the
-one binding at the site or the office's default place, else the newest), and
-`ranked_search.RankedSearch` renders their Punkt 0 passages as the only hits, with
-no ranked tail and no folders. The trailer (`read_passage.family_lines`) gives each
-part's contents to the last Punkt, one `Other edition:` line per other edition
-(the Punkte it adds, drops or renumbers by title, then the sub-Punkte under the Punkte
-both keep, new, gone, renamed or renumbered, Punkt 0 in the words that differ or else the
-call that reads it, the page count against the shown one, what its change list marks new
-and changed at every depth when it has one read for marks, and where it binds), and the Erläuterungen, Leitfaden and Änderungen once
-under `Read with it`, each by id and title. One dotted number ("OIB 2.2") narrows it to
-that part (`family_query_part`), with its own companions, the family's Leitfaden only
-when that part's Punkt 0 names one, and a call for the other parts. Every place a note calls an edition binding names its law
-(`binding in Wien through WBTV`), from the knowledge context's bindings, which carry
-the law's designation. The requery judge does not run on a query whose overview
-was built (`search_input["requery_skipped"] = "family"`); a family the corpus
-lacks is judged as usual. Membership is derived from what is indexed, never listed.
+**A query names its own place.** A tool takes explicit, validated arguments and returns
+authoritative evidence or deterministic results; it never parses query prose for a Land,
+date, section, year, intent or comparison. Normal retrieval (embeddings, lexical and hybrid
+search, reranking, requery, HyDE and query expansion over the raw query) stays in the search
+layer, while `jurisdiction`, `edition`, `clause`, `page` and `against` are schema arguments
+filled by the model. `read_passage` opens a named document's outline, Punkt or page, with
+`changes: true` returning only the publisher's marked spans, and with `against` returning the
+same place from two documents verbatim. Binding editions and their commentaries come from
+the signed turn context (`binding_edition.site_editions`) and lead after the rerank while
+nothing is dropped. Membership of an OIB family is derived from what is indexed
+(`oib_families`), never listed.
 
 **The coverage gap.** A ranked search the requery judge found insufficient is
 re-read by the `jev` decider after the requery round (`requery.judge_coverage`). A

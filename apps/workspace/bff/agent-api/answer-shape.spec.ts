@@ -189,8 +189,8 @@ describe('the receipt of every write', () => {
   })
 
   it('names the inverse of what was made', () => {
-    const text = printed(op('project-folder-create'), { id: 'f1', name: 'Plans' }, { params: { id: 'p1' }, body: { name: 'Plans' } })
-    expect(text).toMatch(/^Undo: call-operation \{"name":"folder-change","input":\{"act":"bin","shelf":"p1","folderId":"f1"\}\}$/m)
+    const text = printed(op('project-folder-create'), { id: 'f1', name: 'Plans' }, { params: { id: '11111111-1111-4111-8111-111111111111' }, body: { name: 'Plans' } })
+    expect(text).toMatch(/^Undo: call-operation \{"name":"folder-change","input":\{"act":"bin","shelf":"11111111-1111-4111-8111-111111111111","folderId":"f1"\}\}$/m)
   })
 
   it('never offers to run a write again for its next page', () => {

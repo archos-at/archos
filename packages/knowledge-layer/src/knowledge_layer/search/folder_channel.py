@@ -35,27 +35,7 @@ def _matches(retriever: Any, scopes: list[str], query_text: str, folder: str | N
 def folder_lines(hits: Sequence[Any], hint: str, answer: Sequence[Any] = ()) -> str:
     from knowledge_layer.vector_store import render_folder_hits
 
-    from .guideline_scope import guideline_families
-
-    asked = guideline_families(hint) or (_lead_guidelines(answer) if hits else frozenset())
-    return render_folder_hits([hit for hit in hits if not asked or guideline_families(_card(hit)) & asked], hint)
-
-
-def _lead_guidelines(answer: Sequence[Any]) -> frozenset[str]:
-    from agent.common.source_kinds import Shelf
-
-    from .guideline_scope import guideline_families
-    from .hit_metadata import hit_display_title
-    from .hit_metadata import resolve_display_titles
-
-    lead = answer[0] if answer else None
-    if lead is None or str((lead.metadata or {}).get("shelf") or "") != Shelf.BASE:
-        return frozenset()
-    return guideline_families(hit_display_title(lead, resolve_display_titles([lead])))
-
-
-def _card(hit: Any) -> str:
-    return f"{hit.folder_path} {hit.abstract}"
+    return render_folder_hits(list(hits), hint)
 
 
 async def folder_matches(retriever: Any, collections: Sequence[str], query_text: str, *, folder: str | None) -> list:
@@ -63,7 +43,7 @@ async def folder_matches(retriever: Any, collections: Sequence[str], query_text:
     if not scopes or not await asyncio.to_thread(_enabled):
         return []
     try:
-        return await asyncio.to_thread(_matches, retriever, scopes, query_text, folder)
+        return await asyncio.to_thread(_matches, retriever, scopes, query_text, folder=folder)
     except Exception:  # noqa: BLE001 - the passages are the answer; a folder is a hint
         logger.debug("Folder channel skipped", exc_info=True)
         return []

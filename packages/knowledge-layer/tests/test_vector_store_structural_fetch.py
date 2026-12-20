@@ -241,22 +241,6 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
     assert "Teil 1 von 3" in new[2] and new[2].index("Teil 1 von 3") < new[2].index("Teil 3 von 3")
 
 
-async def test_the_family_overview_reads_every_member_without_embedding(corpus, embed_spy, monkeypatch):
-    entries = [ScopedCollection(SCOPE, Shelf.BASE)]
-    new = await rp.family_overview(entries, "2")
-    assert embed_spy.queries == []
-    assert new is not None and new.structural
-    assert [member.number for member in new.members] == ["2", "2.1"]
-
-    _old_path(monkeypatch, corpus)
-    old = await rp.family_overview(entries, "2")
-    assert old is not None and not old.structural
-    assert new.trailer == old.trailer and new.preamble == old.preamble
-    assert [(chunk.chunk_id, chunk.content, chunk.metadata) for chunk in new.chunks] == [
-        (chunk.chunk_id, chunk.content, chunk.metadata) for chunk in old.chunks
-    ]
-
-
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
     pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
