@@ -39,7 +39,7 @@ export const knowledgeGet = mergeOperations({
     'goes in each country the office is entitled to (none, open, core, full); `norm-register` the laws and authority ' +
     'guidance known by number, narrowed by `federalState` or `topic`, whose `documentNumber` is law-lookup’s ' +
     '`instrument`; `works` the works the office reads with their ids, narrowed by `territoryId` or `q`; ' +
-    '`edition-as-of` which edition of one work (`workId` from `works`) applied on `asOf`, or to a permit procedure ' +
+    '`edition-as-of` which edition of one work (`workId` from `works`, in the legislating `territoryId` from `site`) applied on `asOf`, or to a permit procedure ' +
     '(`projectId` from project-list, `procedureId`): exactly one way; `citation-style` how the office’s home country writes a ' +
     'reference, per language; `site` looks a typed address (`q`) up in the official registers and answers a ' +
     'verified site with its municipality and competent authority, or candidates to ask the person about; its ' +
