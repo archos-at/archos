@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-20
+fixes:
+  - >
+    An answer that lists your project's files no longer says the search found
+    no sources, and no longer shows "Without source citation" under it. Both
+    still appear when a search of documents or building law really found
+    nothing.
