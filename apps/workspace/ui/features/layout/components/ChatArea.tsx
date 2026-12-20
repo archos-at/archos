@@ -150,17 +150,17 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </span>
         </div>
 
-        {/* The jump-to-latest button stands in its own band: the thread fades out under it from the
-            composer's top (as under the toolbar), so the button never sits on a line of text. Above the
-            status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
+        {/* The jump-to-latest button floats over the thread as a small sheet in a soft halo that blurs the
+            text under it; a band of the page's colour cut the answer off in a hard bar. Above the status
+            dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div
               className={cn(
-                'from-background pointer-events-none absolute inset-x-0 z-10 flex justify-center bg-gradient-to-t from-[length:calc(100%-0.75rem)] to-transparent pt-3 max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
+                'pointer-events-none absolute inset-x-0 z-10 flex justify-center max-sm:justify-end max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]',
                 connectionNote || (controller.shared && controller.typists.length > 0)
-                  ? 'bottom-[calc(var(--composer-h,11rem)+1.75rem)] pb-2'
-                  : 'bottom-[var(--composer-h,11rem)] pb-4 max-sm:pb-1'
+                  ? 'bottom-[calc(var(--composer-h,11rem)+2.25rem)]'
+                  : 'bottom-[calc(var(--composer-h,11rem)+1rem)] max-sm:bottom-[calc(var(--composer-h,11rem)+0.25rem)]'
               )}
               data-testid="chat-scroll-to-latest-dock"
               initial={{ opacity: 0, y: 6 }}
@@ -172,18 +172,25 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               }}
               transition={controller.prefersReducedMotion ? motionInstant : motionQuick}
             >
-              <button data-attr="chat-scroll-to-latest"
-                type="button"
-                onClick={controller.handleScrollToLatest}
-                aria-label={controller.t('chatArea.scrollToLatest')}
-                className={cn(
-                  PRESSABLE,
-                  FOCUS_RING,
-                  'bg-card text-muted-foreground hover:text-foreground touch-target pointer-events-auto flex size-9 items-center justify-center rounded-control outline-none shadow-md'
-                )}
-              >
-                <ArrowDown className="size-4" aria-hidden="true" />
-              </button>
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  data-testid="chat-scroll-to-latest-halo"
+                  className="bg-background/70 pointer-events-none absolute top-1/2 left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 backdrop-blur-[2px] [mask-image:radial-gradient(closest-side,#000_55%,transparent)]"
+                />
+                <button data-attr="chat-scroll-to-latest"
+                  type="button"
+                  onClick={controller.handleScrollToLatest}
+                  aria-label={controller.t('chatArea.scrollToLatest')}
+                  className={cn(
+                    PRESSABLE,
+                    FOCUS_RING,
+                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control outline-none shadow-md'
+                  )}
+                >
+                  <ArrowDown className="size-4" aria-hidden="true" />
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

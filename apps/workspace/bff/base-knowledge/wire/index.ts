@@ -106,7 +106,7 @@ export const listEntriesQuerySchema = z
     folderId: z
       .guid()
       .optional()
-      .describe('A folder from base-knowledge-folder-list: its entries and those of its subfolders.'),
+      .describe('A folder from base-knowledge-get `view: folders`: its entries and those of its subfolders.'),
     limit: z.coerce.number().int().min(1).max(MAX_ENTRY_PAGE).default(ENTRY_PAGE).describe(`Default ${ENTRY_PAGE}, max ${MAX_ENTRY_PAGE}.`),
     cursor: z.string().regex(/^\d{1,4}$/).optional().describe('The previous page’s `nextCursor`.'),
   })
@@ -114,7 +114,7 @@ export const listEntriesQuerySchema = z
 export type ListEntriesQuery = z.infer<typeof listEntriesQuerySchema>
 
 export const entryParamsSchema = z.object({
-  entryId: z.string().min(1).max(120).describe('From base-knowledge-list.'),
+  entryId: z.string().min(1).max(120).describe('From base-knowledge-get `view: list`.'),
 })
 
 export interface EntryCheck {
@@ -212,7 +212,7 @@ export type ListFoldersQuery = z.infer<typeof listFoldersQuerySchema>
 export const createFolderBodySchema = z
   .object({
     name: z.string().trim().min(1).max(255).describe('e.g. a trade, a topic or a standards body.'),
-    parentId: z.guid().optional().describe('A folder from base-knowledge-folder-list; omit for the top level.'),
+    parentId: z.guid().optional().describe('A folder from base-knowledge-get `view: folders`; omit for the top level.'),
     description: z.string().trim().max(500).optional().describe('What belongs in it, in the office’s words.'),
   })
   .strict()
@@ -222,10 +222,10 @@ export const MAX_BULK_ENTRIES = 50
 
 export const bulkEntriesBodySchema = z
   .object({
-    entryIds: z.array(z.string().min(1).max(120)).min(1).max(MAX_BULK_ENTRIES).describe(`From base-knowledge-list; at most ${MAX_BULK_ENTRIES}.`),
+    entryIds: z.array(z.string().min(1).max(120)).min(1).max(MAX_BULK_ENTRIES).describe(`From base-knowledge-get \`view: list\`; at most ${MAX_BULK_ENTRIES}.`),
     action: z.discriminatedUnion('type', [
       z.object({ type: z.literal('check'), result: recordCheckBodySchema.shape.result, note: recordCheckBodySchema.shape.note }).strict(),
-      z.object({ type: z.literal('move'), folderId: z.guid().describe('From base-knowledge-folder-list.') }).strict(),
+      z.object({ type: z.literal('move'), folderId: z.guid().describe('From base-knowledge-get `view: folders`.') }).strict(),
       z.object({ type: z.literal('remove') }).strict(),
     ]),
   })
@@ -291,7 +291,7 @@ export const settleProposalsBodySchema = z
       .array(
         z
           .object({
-            entryId: z.string().min(1).max(120).describe('A proposal from base-knowledge-recognize.'),
+            entryId: z.string().min(1).max(120).describe('A proposal from norm-sort `act: recognize`.'),
             notNorm: z.boolean().optional().describe('true: not a norm; the file returns to its folder, not offered again.'),
             kind: entryFields.kind.optional(),
             designation: entryFields.designation.optional(),
@@ -306,7 +306,7 @@ export const settleProposalsBodySchema = z
               .guid()
               .nullable()
               .optional()
-              .describe('From base-knowledge-folder-list; null: the root.'),
+              .describe('From base-knowledge-get `view: folders`; null: the root.'),
           })
           .strict(),
       )

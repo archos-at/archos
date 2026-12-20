@@ -9,6 +9,7 @@ import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversatio
 import { turnStateFor } from './messages-store'
 import { withoutUnseenAnswer } from '../lib/turn-selectors'
 import { createNewConversation } from './new-conversation'
+import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
 import type { SessionsSlice } from './sessions-store'
 
@@ -179,7 +180,7 @@ export const createSessionNavigationSlice: StateCreator<
     set(
       {
         currentConversation: null,
-        composerSubject: null,
+        ...subjectOnSide(null, undefined),
         composerTemporary: false,
         isStreaming: false,
         isLoading: false,
@@ -244,13 +245,12 @@ export const createSessionNavigationSlice: StateCreator<
           unseenAnswers: withoutUnseenAnswer(get().unseenAnswers, conversation.id),
           pendingMessagesFor: null,
           composerTemporary: false,
-          composerSubject: conversation.subjectResourceId
-            ? {
-                resourceType: 'document' as const,
-                resourceId: conversation.subjectResourceId,
-                title: null,
-              }
-            : null,
+          ...subjectOnSide(
+            conversation.subjectResourceId
+              ? { resourceType: 'document' as const, resourceId: conversation.subjectResourceId, title: null }
+              : null,
+            conversation.projectId ?? null
+          ),
         },
         false,
         'selectConversation'

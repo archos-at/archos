@@ -223,10 +223,21 @@ describe('mayOpenDocument on a held upload', () => {
     expect(allowed).toEqual(new Set(['user_uploader']))
   })
 
-  it('asks nobody about the hold once the upload has passed, and never for the agent’s own documents', async () => {
+  it('asks nobody about the hold once the upload has passed, nor for the agent’s bytes stamped as written', async () => {
     await mayOpenDocument(session, doc({}), ['user_a'])
-    await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: null }), ['user_a'])
+    await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: 'h1' }), ['user_a'])
 
     expect(isQuarantineReviewer).not.toHaveBeenCalled()
+  })
+
+  it('holds the agent’s document whose bytes are not screened as written, as it holds an upload', async () => {
+    const allowed = await mayOpenDocument(session, doc({ authoredBy: 'agent', screeningOutcome: null, screenedHash: 'h0' }), [
+      'user_uploader',
+      'user_reviewer',
+      'user_a',
+    ])
+
+    expect(allowed).toEqual(new Set(['user_uploader', 'user_reviewer']))
+    expect(isQuarantineReviewer).toHaveBeenCalledWith('org_1', expect.objectContaining({ authoredBy: 'agent' }), 'user_a')
   })
 })

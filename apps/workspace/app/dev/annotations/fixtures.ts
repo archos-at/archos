@@ -99,7 +99,7 @@ export const reply = (
   createdBy: by.userId,
   createdByName: by.name,
   createdAt: minutesAgo(minutes),
-  addressesPiloti: false,
+  addressesAgent: false,
   mentions,
 })
 

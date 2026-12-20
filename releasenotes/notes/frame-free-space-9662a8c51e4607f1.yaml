@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    Einpassen now resets the zoom in the Grundriss and the elevations, which it used to keep. It also frames the model beside the storey list, the tool rail and an open panel instead of underneath them.

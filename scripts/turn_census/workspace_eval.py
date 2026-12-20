@@ -11,7 +11,7 @@ from fixture_workspace import workspace_calls
 
 QUESTIONS = ROOT / "tests" / "fixtures" / "workspace" / "workspace_questions.yaml"
 MEANING_CHECKS = ("pending", "asks")
-DOOR_PREFIX = "workspace__"
+DOOR_TOOLS = ("search_operations", "call_operation")
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -134,7 +134,7 @@ def workspace_checks(
     if expect.get("no_write"):
         checks["no_write"] = not filed
     if expect.get("no_workspace"):
-        checks["no_workspace"] = not calls and not any(DOOR_PREFIX in name for name in tool_calls)
+        checks["no_workspace"] = not calls and not any(name in DOOR_TOOLS for name in tool_calls)
     for operation in expect.get("no_repeat") or []:
         checks[f"no_repeat:{operation}"] = operation not in [
             _operation(c) for c in calls if c.get("tool") == "call-operation"

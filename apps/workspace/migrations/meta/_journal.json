@@ -2273,8 +2273,190 @@
     {
       "idx": 324,
       "version": "7",
-      "when": 1797132800000,
-      "tag": "0324_project_parties",
+      "when": 1797046700000,
+      "tag": "0324_address_register_streets",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1797046800000,
+      "tag": "0325_chat_moves_up_on_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1797046900000,
+      "tag": "0326_format_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1797047000000,
+      "tag": "0327_design_systems",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1797133400000,
+      "tag": "0328_annotation_passages",
+      "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1797219800000,
+      "tag": "0329_pptx_composes_decks",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1797306200000,
+      "tag": "0330_pptx_embeds_faces",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1797392600000,
+      "tag": "0331_agent_tool_renames_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1797393000000,
+      "tag": "0332_pptx_measures_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1797479000000,
+      "tag": "0333_agent_tool_merges_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1797480000000,
+      "tag": "0334_pptx_distilled",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1797481000000,
+      "tag": "0335_pptx_checks_in_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1797566400000,
+      "tag": "0336_document_version_lifecycle_expand",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1797567400000,
+      "tag": "0337_agent_tool_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1797568400000,
+      "tag": "0338_skills_share_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1797569400000,
+      "tag": "0339_docx_charts_are_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1797570400000,
+      "tag": "0340_docx_chart_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1797571400000,
+      "tag": "0341_agent_bytes_cleared_as_written",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1797572400000,
+      "tag": "0342_retired_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1797573400000,
+      "tag": "0343_upload_link_stagings",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1797574400000,
+      "tag": "0344_proposal_own_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1797575400000,
+      "tag": "0345_door_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1797575460000,
+      "tag": "0346_look_at_run_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1797575520000,
+      "tag": "0347_flat_input_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1797575580000,
+      "tag": "0348_edition_scope_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1797575640000,
+      "tag": "0349_relation_transition",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1797662040000,
+      "tag": "0350_project_parties",
       "breakpoints": true
     }
   ]

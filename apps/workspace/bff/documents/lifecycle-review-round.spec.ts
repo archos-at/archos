@@ -7,6 +7,9 @@ import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findOpenVersion: vi.fn(),
   findPreviousVersion: vi.fn().mockResolvedValue(null),
@@ -231,7 +234,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      'draft',
+      { state: 'draft', round: 'none' },
       expect.objectContaining({ submittedBy: session.userId, submittedByActor: 'agent' }),
       expect.objectContaining({ kind: 'open', requestedBy: session.userId, requestedByActor: 'agent' }),
     )

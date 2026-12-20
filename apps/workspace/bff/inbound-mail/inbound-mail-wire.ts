@@ -214,6 +214,8 @@ export interface InboundMailSenderFolderView {
   count: number
 }
 
+export type InboundMailRevisionCandidateView = InboundMailDocumentRefView & { nextVersion: number; openDraftVersion?: number }
+
 export interface InboundMailPartView {
   id: string
   kind: InboundMailPartKind
@@ -232,7 +234,7 @@ export interface InboundMailPartView {
   documentId: string | null
   filedAs: InboundMailFiledAsView | null
   duplicateOf: InboundMailDocumentRefView | null
-  revisionCandidate: (InboundMailDocumentRefView & { nextVersion: number }) | null
+  revisionCandidate: InboundMailRevisionCandidateView | null
   revisionCandidateHidden: boolean
   suggestion: InboundMailPartSuggestionView | null
   preselected: boolean
@@ -286,7 +288,7 @@ export interface InboundMailTextView {
 
 const partDecisionSchema = z
   .object({
-    partId: uuid.describe('From inbound-mail-get `parts`.'),
+    partId: uuid.describe('From the `parts` of mail-get `view: held-one`.'),
     folderId: uuid
       .nullable()
       .describe('null: root or `newFolderPath`.'),
@@ -327,7 +329,7 @@ const threadTargetSchema = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('append'),
-      mailThreadId: uuid.describe('From `threadCandidates` or mail-thread-list.'),
+      mailThreadId: uuid.describe('From `threadCandidates` or mail-get `view: threads`.'),
     })
     .strict(),
   z
@@ -368,7 +370,7 @@ export type InboundMailMessageDecision = z.infer<typeof messageDecisionSchema>
 const mailDecisionSchema = z
   .object({
     mailId: uuid,
-    ifMatch: z.string().min(1).max(100).describe('From inbound-mail-get.'),
+    ifMatch: z.string().min(1).max(100).describe('From mail-get `view: held-one`.'),
     parts: z
       .array(partDecisionSchema)
       .max(INBOUND_MAIL_DECISION_MAX_PARTS - 1)
@@ -417,7 +419,7 @@ export const dismissInboundMailsBodySchema = z
       .array(uuid)
       .min(1)
       .max(INBOUND_MAIL_DECISION_MAX_MAILS)
-      .describe('From inbound-mail-list.'),
+      .describe('From mail-get `view: held`.'),
   })
   .strict()
   .refine((body) => new Set(body.mailIds).size === body.mailIds.length, { message: 'A mail is named twice', path: ['mailIds'] })

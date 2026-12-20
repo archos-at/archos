@@ -190,6 +190,65 @@ const READ_AT_THREE = [
 
 const READ_AT_ONE = [locus(1, CITED_PASSAGE, 1)]
 
+const LAW_FILE = 'oib-rl-2_2023.pdf'
+const LAW_TITLE = 'OIB-Richtlinie 2 — Brandschutz, Ausgabe Mai 2023'
+
+const LAW_PASSAGES: readonly { page: number; clause: string; text: string; number?: number }[] = [
+  { page: 1, clause: '0', number: 1, text: 'Die zitierten Normen und sonstigen technischen Regelwerke gelten in der im Dokument angeführten Fassung.' },
+  { page: 1, clause: '2.1', number: 3, text: 'Tragende Bauteile müssen im Brandfall die geforderte Tragfähigkeit behalten.' },
+  { page: 2, clause: '3.1', number: 5, text: 'Gebäude sind in Brandabschnitte zu unterteilen.' },
+  { page: 2, clause: '3.2', number: 6, text: 'Brandabschnitte dürfen eine Netto-Grundfläche von 1.200 m² nicht überschreiten.' },
+  { page: 3, clause: '5.1', number: 8, text: 'Fluchtwege müssen bis zu einem sicheren Ort des angrenzenden Geländes führen.' },
+  { page: 3, clause: '5.2', text: 'Die Gehlinie darf eine Länge von 40 m nicht überschreiten.' },
+  { page: 3, clause: '7.1', number: 9, text: 'Rauchabzugseinrichtungen sind an der obersten Stelle des Treppenhauses anzuordnen.' },
+]
+
+const wrap = (text: string): PdfLine[] => {
+  const lines: PdfLine[] = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    if (line && (line + ' ' + word).length > 62) {
+      lines.push([line, 11, false])
+      line = word
+    } else line = line ? `${line} ${word}` : word
+  }
+  if (line) lines.push([line, 11, false])
+  return lines
+}
+
+const LAW_PAGES: readonly (readonly PdfLine[])[] = [1, 2, 3].map((page) => [
+  [`OIB-Richtlinie 2 · Brandschutz · Seite ${page}`, 9, false],
+  ['', 11, false],
+  ...LAW_PASSAGES.filter((passage) => passage.page === page).flatMap((passage): PdfLine[] => [
+    [`${passage.clause} ${passage.clause === '0' ? 'Vorbemerkungen' : 'Anforderungen'}`, 14, true],
+    ['', 11, false],
+    ...wrap(passage.text),
+    ['', 11, false],
+  ]),
+])
+
+const LAW_SOURCES: CitationSource[] = LAW_PASSAGES.map((passage, index) => ({
+  id: `law-${index}`,
+  content: `[KB] ${LAW_FILE}, p.${passage.page}\n${passage.text}`,
+  citationKey: `${LAW_FILE}, p.${passage.page}`,
+  documentId: `doc:base_corpus:${LAW_FILE}`,
+  fileName: LAW_FILE,
+  collection: 'base_corpus',
+  title: LAW_TITLE,
+  origin: 'kb',
+  kind: 'building_law',
+  lane: 'building_law_oib',
+  laneLabel: 'Baurecht & Richtlinien',
+  sourceType: 'knowledge_layer',
+  page: passage.page,
+  clause: passage.clause,
+  number: passage.number,
+  isCited: passage.number !== undefined,
+  snippet: passage.text,
+  timestamp: new Date('2026-12-16T14:13:00'),
+}))
+
+
 const SelectOnLoad: FC<{ contains: string }> = ({ contains }) => {
   useEffect(() => {
     let attempts = 0
@@ -326,6 +385,13 @@ const DialogPreview = ({
   )
 }
 
+const buildLawText = (): Uint8Array<ArrayBuffer> => buildPdf(LAW_PAGES)
+
+const LawPreview = () => {
+  const src = useBlobUrl(buildLawText)
+  return src ? <DialogPreview sources={LAW_SOURCES} src={src} fileName={LAW_FILE} /> : null
+}
+
 const PlanPreview = () => {
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
@@ -368,6 +434,15 @@ export default function PdfPassagePreviewPage() {
     return (
       <div className="min-h-dvh bg-background p-6">
         <EnlargedPreview />
+      </div>
+    )
+  }
+
+  if (variant === 'law') {
+    return (
+      <div className="min-h-dvh bg-background p-6">
+        <style>{`.animate-passage-ping { animation: none; }`}</style>
+        <LawPreview />
       </div>
     )
   }

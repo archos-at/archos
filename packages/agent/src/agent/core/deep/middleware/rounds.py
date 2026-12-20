@@ -42,7 +42,8 @@ SKILL_READ_SHAPE = "read_skill"
 
 SYNTHESIS_ANCHOR = (
     "The research budget for this turn is spent; answer now from what you have and say what you could not check. "
-    "Answer in Markdown, with the citations [1], [2] and the '## References' section. No further tool calls."
+    "Answer in the usual form: cite each passage you rely on by its [S…] id inline, and write no sources list. "
+    "No further tool calls."
 )
 
 NO_TOOL_CALLS = "none"
@@ -83,7 +84,7 @@ def round_of(messages: list[Any]) -> tuple[AIMessage | None, set[str]]:
 
 def turn_input_tokens() -> int:
     tracker = cost_tracker_var.get()
-    return 0 if tracker is None else tracker.prompt_tokens
+    return 0 if tracker is None else tracker.prompt_tokens - tracker.cached_tokens
 
 
 def tool_call_shape(messages: list[Any], *, limit: int = 24) -> list[str]:

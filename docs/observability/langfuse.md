@@ -17,7 +17,7 @@ the Fachbereich): [`analyst-guide.md`](analyst-guide.md).
 
 | Field in Langfuse | Where it comes from | Values |
 |---|---|---|
-| Trace name | `trace_context.trace_name_for_root` (agent runs), `observed_generation` (auxiliary calls) | `chat-turn`, `research-job`, `conversation-title`, `dictation` (one dictation request: a span with `transcribe_ms`, `polish_ms`, `polish_requested`, `polished`, `words`, `model`, `error`, the write-ups inside it), `dictation-polish` (the fast model, or the Small model beside it, writing a dictated transcript up as a message; input is the transcript, so no audio), `project-summary`, `consistency-check`, `skill-review`, `lesson-distill`, `feedback-digest`, `cleanup-proposal`, `change-summary`, `revision-compare` (one revision compare request whose regions the decision model triaged: a span holding its `decide.revision:triage` generations, metadata `page`; none when no decision ran), `revision-recheck` (one recheck of a Fassung's open marks: its `decide.revision:recheck` and `decide.revision:place` generations, metadata `marks`), `site-photo-check` (one site photo checked against open marks: its `decide.photo:which` and `decide.photo:verdict` generations, metadata `marks`; the photo never reaches the trace), `drawing-tape` (one tape call from the BFF: the `decide.sheet:reading` generation when it read the page for its rooms, the first time a page of a document version is detected, a `decide.rooms:referee` generation when its walls and its line weights outlined a room differently, one `decide.count:means` when a count was asked in words, the `decide.count:sort` batch that sorted the sheet's groups of alike symbols into its kinds, the `decide.count:alike` batch that held its unsure groups to a sure group of the same kind, and `decide.count:sample` for the counted places it asked about the legend; the `look-reading` trace beside it lists the sheet's kinds, once per sheet), `decision` (a decision-model call that ran in no chat turn and under no surface or ingest trace: one root generation `decide.<slot>`, observation metadata `slot`), `revision-visual-compare` (two page images in one vision call, input shown without the pixels; metadata `page`, `prompt_version` and `purpose`, `person` from the compare view or `notice` when the agent compared a new Fassung on its own, ADR-0130), `look-reading` (the second reader of `look` with a `question`: the office's ingest vision model on the same crop, input shown without the pixels, metadata `prompt_version` and `region`; an ERROR generation when the model could not be reached, and the tool still answers), `filing-fit` (where an upload batch belongs, or a root sort's chunk with `purpose: sort`; metadata `batch_id`, `project_id`, `shelf`, `basis`, and the counts; a decision on the proposal it made is a `piloti-decision` score on its trace, through `proposed_changes.origin_trace_id`. With `basis: mail` it places a held mail's attachments, and its text when the mail matched no E-Mail-Verlauf, from masked names, the masked subject and the sender's domain only (ADR-0137), under its own system prompt (`MAIL_SYSTEM_PROMPT`): metadata `surface: inbound_mail`, `text_placed`, `sender_class`, and the mail's id as `batch_id` and `mail_id`, in the session named by the mail's id, so every call for one mail (a retry included) and its `mail-thread-match` trace are found together; the BFF adds an `inbound-mail-suggestion` event to the trace with the run's outcome (`status`, `reason`, `asked`, `stored`, `will_retry`; level ERROR for a failure, `lib/langfuse/mail-suggestion-trace.ts`); a person's decision on each suggested part is a `piloti-decision` with subject `inbound_mail_suggestion`, through `inbound_mail_parts.suggestion_trace_id`. A `verified_writer`'s suggestion is filed by its sender's own filing without a click (ADR-0137's amendment), so no decision score follows it: read the acceptance rate on the other classes), `mail-thread-match` (a person's decision on the E-Mail-Verlauf a held mail matched: no generation, the trace exists to carry the score of the same name, ids derived from the mail's text part, in the mail's session; metadata `mail_id`, `project_id`, `part_id`, `strength`, `preselected`, `candidates`, `chosen_rank`, `sender_trust`, `via`), `folder-proposals.map` and `folder-proposals.reduce` (a root sort's new folders: the groups of one chunk, then the merge across them), `folder-card` (one folder's written card in the ingest worker, ADR-0127: the summary model, metadata `collection`, `depth`, `prompt_version`, `documents`, `subfolders`, `mode` (`incremental`: the old card and the diff alone; `full`: the whole folder), `max_output_tokens` and the diff sizes `diff_added`, `diff_removed`, `diff_changed`; a reply cut off at the output cap is its own generation with `finish_reason` `length`, followed by one more with twice the cap; a card that only lost documents is pruned without a call and has no generation), `similar-passages` (a retriever, not a generation: `observed_retrieval`), `agent-tool-call` (one MCP tool call on the agent door, or one A2A method, `lib/langfuse/tool-call-trace.ts`: one `TOOL` observation `mcp.<operation>` or `a2a.<operation>`; metadata and tags below), `source-monitor` (one run of the public-source monitor, `lib/langfuse/source-monitor-trace.ts`, ADR-0174: no generation, no page; metadata `checked`, `changed`, `failed`, `opened`, `duration_ms`, tag `feature:source-monitor`, and a `freshness-lag-days` score per watched source) |
+| Trace name | `trace_context.trace_name_for_root` (agent runs), `observed_generation` (auxiliary calls) | `chat-turn`, `research-job`, `conversation-title`, `dictation` (one dictation request: a span with `transcribe_ms`, `polish_ms`, `polish_requested`, `polished`, `words`, `model`, `error`, the write-ups inside it), `dictation-polish` (the fast model, or the Small model beside it, writing a dictated transcript up as a message; input is the transcript, so no audio), `project-summary`, `consistency-check`, `skill-review`, `lesson-distill`, `feedback-digest`, `cleanup-proposal`, `change-summary`, `revision-compare` (one revision compare request whose regions the decision model triaged: a span holding its `decide.revision:triage` generations, metadata `page`; none when no decision ran), `revision-recheck` (one recheck of a Fassung's open marks: its `decide.revision:recheck` and `decide.revision:place` generations, metadata `marks`), `site-photo-check` (one site photo checked against open marks: its `decide.photo:which` and `decide.photo:verdict` generations, metadata `marks`; the photo never reaches the trace), `drawing-tape` (one tape call from the BFF: the `decide.sheet:reading` generation when it read the page for its rooms, the first time a page of a document version is detected, a `decide.rooms:referee` generation when its walls and its line weights outlined a room differently, one `decide.count:means` when a count was asked in words, the `decide.count:sort` batch that sorted the sheet's groups of alike symbols into its kinds, the `decide.count:alike` batch that held its unsure groups to a sure group of the same kind, and `decide.count:sample` for the counted places it asked about the legend; the `look-reading` trace beside it lists the sheet's kinds, once per sheet), `decision` (a decision-model call that ran in no chat turn and under no surface or ingest trace: one root generation `decide.<slot>`, observation metadata `slot`), `revision-visual-compare` (two page images in one vision call, input shown without the pixels; metadata `page`, `prompt_version` and `purpose`, `person` from the compare view or `notice` when the agent compared a new Fassung on its own, ADR-0130), `look-reading` (the second reader of `look` with a `question`: the office's ingest vision model on the same crop, input shown without the pixels, metadata `prompt_version` and `region`; an ERROR generation when the model could not be reached, and the tool still answers), `filing-fit` (where an upload batch belongs, or a root sort's chunk with `purpose: sort`; metadata `batch_id`, `project_id`, `shelf`, `basis`, and the counts; a decision on the proposal it made is a `piloti-decision` score on its trace, through `proposed_changes.origin_trace_id`. With `basis: mail` it places a held mail's attachments, and its text when the mail matched no E-Mail-Verlauf, from masked names, the masked subject and the sender's domain only (ADR-0137), under its own system prompt (`MAIL_SYSTEM_PROMPT`): metadata `surface: inbound_mail`, `text_placed`, `sender_class`, and the mail's id as `batch_id` and `mail_id`, in the session named by the mail's id, so every call for one mail (a retry included) and its `mail-thread-match` trace are found together; the BFF adds an `inbound-mail-suggestion` event to the trace with the run's outcome (`status`, `reason`, `asked`, `stored`, `will_retry`; level ERROR for a failure, `lib/langfuse/mail-suggestion-trace.ts`); a person's decision on each suggested part is a `piloti-decision` with subject `inbound_mail_suggestion`, through `inbound_mail_parts.suggestion_trace_id`. A `verified_writer`'s suggestion is filed by its sender's own filing without a click (ADR-0137's amendment), so no decision score follows it: read the acceptance rate on the other classes), `mail-thread-match` (a person's decision on the E-Mail-Verlauf a held mail matched: no generation, the trace exists to carry the score of the same name, ids derived from the mail's text part, in the mail's session; metadata `mail_id`, `project_id`, `part_id`, `strength`, `preselected`, `candidates`, `chosen_rank`, `sender_trust`, `via`), `folder-proposals.map` and `folder-proposals.reduce` (a root sort's new folders: the groups of one chunk, then the merge across them), `folder-card` (one folder's written card in the ingest worker, ADR-0127: the summary model, metadata `collection`, `depth`, `prompt_version`, `documents`, `subfolders`, `mode` (`incremental`: the old card and the diff alone; `full`: the whole folder), `max_output_tokens` and the diff sizes `diff_added`, `diff_removed`, `diff_changed`; a reply cut off at the output cap is its own generation with `finish_reason` `length`, followed by one more with twice the cap; a card that only lost documents is pruned without a call and has no generation), `similar-passages` (a retriever, not a generation: `observed_retrieval`), `agent-tool-call` (one MCP tool call on the agent door, or one A2A method, `apps/workspace/bff/langfuse/tool-call-trace.ts`: one `TOOL` observation `mcp.<operation>` or `a2a.<operation>`, and under it the backend's `tool.<tool>` span for a backend read; metadata and tags below), `backend-tool-call` (a backend read on `/v1/internal/tools/<tool>` that came without the door's `traceparent`: one span `tool.<tool>`), `source-monitor` (one run of the public-source monitor, `lib/langfuse/source-monitor-trace.ts`, ADR-0174: no generation, no page; metadata `checked`, `changed`, `failed`, `opened`, `duration_ms`, tag `feature:source-monitor`, and a `freshness-lag-days` score per watched source) |
 | Environment | `APP_ENV`, coerced to Langfuse's alphabet | `production`, … Staging runs `APP_ENV=production` too, so the environment never names the deployment: the tag below does |
 | Release | `GIT_SHA`, the image's commit | the commit hash |
 | Deployment tags | `trace_context.deployment_tags` from `POSTHOG_DEPLOYMENT` (the Pulumi stack) and `POSTHOG_APP_HOST` (the app domain), which Pulumi sets on the Python tiers only where the PostHog switch is on, on every span: the agent runtime's (`TraceContextProcessor`), and every span `direct_trace`'s provider starts (`ProcessContextSpanProcessor`), Hatchet's step runs included. The BFF's traces (`agent-tool-call`, `source-monitor`, `mail-thread-match`) take them from `deploymentTags` in `bff/langfuse/tool-call-trace.ts`: its own `POSTHOG_DEPLOYMENT` and the redirect URI's host | `deployment:prod`, `deployment:dev`, and beside it `app_host:app.archos.tech`, `app_host:app.dev.archos.tech`; each absent when its value is unknown. `app_host:` from the deploy after 2026-11-17, `deployment:` from the deploy that adds it |
@@ -90,24 +90,25 @@ Trace metadata on the root:
 | `lessons_arm`, `lesson_ids` | the platform-lessons experiment (`turn/context.py`): `treated`, `holdout` or `off`, and the comma-joined ids of the lessons in the digest the turn carried (none on a holdout turn). The holdout is a breakdown on these, not a join to the vote table. Always recorded: neither names a person |
 | `ifc_op`, `ifc_outcome`, `ifc_model`, … | what a building-model tool did (`tools/bim/trace.py`) |
 | `answer_precedent_sources`, `answer_precedent_projects` | cited sources from another project (ADR-0094), and from how many projects: the office's experience reaching the answer |
+| `context_window`, `compact_at_tokens`, `compact_keep_tokens` | on every deep-harness turn (`core/deep/harness.py`): the turn model's context window from the OpenRouter catalog (absent when the catalog does not know the model), the reported prompt tokens at which the history compacts (half the window, or 200k when it is unknown) and the tokens of messages a compaction keeps (`core/deep/summarization.compaction_limits`) |
 | `skills_offered` | the turn's skills (ADR-0135): how many the catalog listed (`core/deep/harness.py`). `skills_activated` above is what reached the model: a `read_file` of a `SKILL.md`, or a pinned body the envelope named |
 | `building_law_uses` | how many editions the turn's knowledge context gave a role (ADR-0168, ADR-0175), on every turn; the site's chain is `jurisdiction_chains` below. `0` when the gate carries no uses |
 | `law_sources` / `law_sources_dropped` | the released source records a law lookup may read this turn, as `key@revision`, and the keys of those the BFF could not carry (a configuration over 64,000 characters, or past eight); a lookup in a country whose source was dropped says so. Empty when the turn reads no country's law |
 | `gate`, `coverage`, `jurisdiction_chains`, `pack_seqs`, `reference_dates`, `base_updated_since_last_answer` | the turn's knowledge context (ADR-0173, ADR-0175, `common/knowledge_context.py`), recorded on every turn: the gate (`organization_unplaced`, `site_unknown`, `not_entitled`, `knowledge_unavailable`, or a coverage `none` to `full`), the coverage at the site's leaf, each leaf's chain (`DE-NW:DE-NW>DE>EU`), the packs read with their stable release sequence (`DE:12,EU:3`), each procedure's reference day per node (`p1@AT-9=2023-06-01` for a filing day that has come, else `p1@AT-9=undetermined`), and the packs released since the conversation's last recorded answer (E42). Filter on `gate` to see how often a turn was refused or ran uncurated (a turn the BFF sent no context reads `knowledge_unavailable`; `site_country` and `site_confirmed` went with the text-read site, ADR-0175), and on `pack_seqs` to find the turns a rollback touched |
 | `organization_id`, `project_id` | the tenant, only with identity attributes on |
 | `$posthog_session_id` | the asker's PostHog browser session, only with identity attributes on and a UUIDv7 ([PostHog export](#posthog-export)) |
-| `turn_surface` | where the question was asked: `chat`, `document_question` (a place drawn on a document, `user_message.focus_region`) or `annotation_thread` (asked in an Anmerkung's thread, `reply_in_thread` with the mark's id). Recorded by the socket for every turn (`record_turn_surface`); both document values also carry the tag `surface:document-workspace`. Before 2026-12-10 a place drawn on a document recorded `review_canvas` and a thread question `annotation_thread`, both with the tag `surface:review-canvas` |
+| `turn_surface` | where the question was asked: `chat`, `document_question` (a place drawn on a document, `user_message.focus_region`, or an element picked in a model, `user_message.focus_element`, or a passage selected in a text, `user_message.focus_passage`) or `annotation_thread` (asked in an Anmerkung's thread, `reply_in_thread` with the mark's id). Recorded by the socket for every turn (`record_turn_surface`); both document values also carry the tag `surface:document-workspace`. Before 2026-12-10 a place drawn on a document recorded `review_canvas` and a thread question `annotation_thread`, both with the tag `surface:review-canvas` |
 | `turn_trigger`, `trigger_event_id` | on a turn an event woke, not typed (`user_message.trigger`, the BFF's wake job; ADR-0106): the kind (`thread_mention`, `thread_reply`, `assigned`) and the id of the reply or assignment that woke it. Recorded by the socket (`record_turn_trigger`) with the tag `trigger:<kind>`; absent on a typed turn The trace id's turn is `wakeTurnId(<event id>)`, the same id as the `agent_wakes` row and the job. A wake that started no turn (a cap, the switch, rights lost, a spent budget) has no model call and so no trace: it is on its `agent_wakes` row and in the WorkOS audit trail, as `piloti.wake.suppressed` when it was held (`lib/annotations/wake.ts`), as `piloti.wake.ended` when the job was refused or gave up (`lib/annotations/wake-audit.ts`) |
 | `question_language`, `question_language_confidence`, `answer_language_instructed` | the language py3langid calls the person's newest message (ISO 639-1, or `undetermined` for one too short to call), its probability, and whether the turn context ended with the line telling the model to answer in it: only for a confident call that is not German (`common/question_language.py`, recorded by `agent.run`). A turn answered in German with `answer_language_instructed: true` is the model ignoring the line. |
 | `steer_count` | on a turn the asker steered: how many of their notes (`steer`, typed while the turn ran) it has read so far, recorded by the agent node each time it reads one (`turn_steering._announce_steer`). With the tag `steered` |
-| `thread_reply` | on a turn asked to answer in an Anmerkung's thread (`reply_in_thread`): `replied` (the model called `canvas__reply` on that mark), `skipped` (it did not, so the socket posts the answer in the thread after the turn, `agent.turn.annotation_reply`), or `skipped_withheld` (it did not, and the conversation drew on a restricted folder, so nothing is posted). Recorded when the turn leaves the canvas (`settle_thread_reply`). The fallback's own post runs after the trace closes and is not an observation; this value is what keeps a model that stops replying in threads visible |
+| `thread_reply` | on a turn asked to answer in an Anmerkung's thread (`reply_in_thread`): `replied` (the model called `annotation-reply-create` through `call_operation` on that mark), `skipped` (it did not, so the socket posts the answer in the thread after the turn, `agent.turn.annotation_reply`), or `skipped_withheld` (it did not, and the conversation drew on a restricted folder, so nothing is posted). Recorded when the turn leaves the canvas (`settle_thread_reply`). The fallback's own post runs after the trace closes and is not an observation; this value is what keeps a model that stops replying in threads visible |
 | `answer_excerpt_chars` | on a turn asked about a selected part of an earlier answer (`user_message.answer_excerpt`): the length of that part, recorded by `conversation_register._finished`. Absent on every other turn |
 | `focus_region_viewed` | on a turn with a box only: whether a region view (`look` with `region`) ran, read off the turn's image budget (`conversation_register._finished`). `false` is a turn that answered about a drawing it never looked at |
 
 Tags, the trace list's fast filter: `outcome:<…>`, `route:<…>`,
 `confidence:<…>`, `capped:<…>`, `citations-removed`, `quote-not-found`,
 `research-truncated`, `handed-off`, `error:<code>`, `feature:ifc`,
-`feature:cross-project` (a `project_lookup` ran), `feature:canvas` (a canvas
+`feature:cross-project` (a `cross-project-*` lookup ran), `feature:canvas` (a canvas
 tool ran), `feature:execute` (a script ran in the code runner), `surface:document-workspace` (the question was asked about a place on a
 document or in one of its Anmerkungen's threads; `surface:review-canvas` before 2026-12-10), `steered` (the asker typed a note the
 turn read mid-run), `trigger:<kind>` (an event woke the turn),
@@ -117,16 +118,20 @@ turn read mid-run), `trigger:<kind>` (an event woke the turn),
 identity attributes on. Tags are labels, never ids or text, with the one
 exception of the tenant tag.
 
-Each `project_lookup` call (ADR-0094) is also a `retrieve.project_lookup`
-retriever observation, as `knowledge_search` is: its input the action and the
-body sent (`scope`, `query`, `offset`, `openFoldersOnly`), its output what came
+Each `cross-project-*` lookup the agent makes (ADR-0094; the pinned tools
+`cross_project_search` and `cross_project_brief`, rendered by `tools/cross_project/presenter.py`) is also
+a `retrieve.project_lookup` retriever observation, as `knowledge_search` is:
+its input the action (`search`, `find`, `brief`) and the body sent (`scope`,
+`query`, `offset`, `openFoldersOnly`), or `refused` with the door's code, its output what came
 back as data, never passage text: `projects_in_scope`, `projects_searched`,
 `next_offset`, the counts of passages, decisions and permit records, each
 project named by id and status, and the picked passages by project, file, page
 and score, with each pick's `solved` and the pool's `solved_any` and
 `injection_flagged` when the hit judge ran (ADR-0064 use 11; `judged: false`
-when it did not). A refusal is `{"refused": <code>}`: `no_envelope`, `not_found`,
-`audience_changed`, `invalid`, `unreachable` or `invalid_arguments`.
+when it did not). A refusal is `{"refused": <code>}`: `not_found`, `audience_changed`, or the
+door's problem code (`VALIDATION_FAILED` and the like). A run with no envelope
+or a door it cannot reach is the `workspace.call` step's, as for every pinned
+operation.
 
 Each „Im Büro behandelt“ search (`POST /v1/collections/similar`) is a root
 trace `similar-passages` holding one `retrieve.similar_passages` retriever
@@ -152,24 +157,27 @@ by name: `proj_<uuid>`, `office_shelf_<org>`) and `below_meaning_floor` (the
 documents dropped because they matched by meaning alone below the floor).
 Metadata: `prefilter`, `collections`, `candidates`, `documents`,
 `below_meaning_floor`. A grouped search without the purpose
-(the cross-project lookup) is traced where it runs, as
+(the cross-project lookup) is traced where the agent's presenter renders it, as
 `retrieve.project_lookup`, never twice. The browser's side of the same search
 is PostHog's `search_issued`, and the route's `Server-Timing` header splits its
 time into `sql` and `content` ([`posthog-events.md`](posthog-events.md)).
 
 Each canvas tool (the `canvas` function group, `tools/canvas/`) is a tool
-observation of its own (`canvas__room`, `canvas__point`,
-`canvas__highlight`, `canvas__marks`, `canvas__mark`, `canvas__update`,
-`canvas__delete`, `canvas__reply`), and under it a `canvas.<tool>` step
+observation of its own (`presence`, `annotation_list`, the pinned
+`annotation_create`, and `call_operation` with `annotation-update`, `annotation-delete`
+or `annotation-reply-create`, whose presenter writes `canvas.mark`, `canvas.update`, `canvas.delete`, `canvas.reply`
+beside the `workspace.call` step), and under it a `canvas.<tool>` step
 (`calls.observe`): its input the page, whether a region was asked, how many
-marks were sent and whether `open`, which fields an `update` changes; its
+marks landed, which fields an `update` changes; its
 output counts and numbers, never the text of a mark, a reply, a note or a
 label, nor a person's name: the document id, and `annotations`, `live` and
-`by_kind` for `marks`, `proposed` (or `created`) and `pages` for `mark`, the
+`by_kind` for `marks`, `proposed`, `created` and `pages` for `mark`, the
 mark's `number`, the changed `fields`, its `status` and whether the note was
 posted (`noted`) for `update`, `number` and `deleted` for `delete`, the mark's
 `number` and its `replies` for `reply`, `peers`,
-`drafts` and `selected` for `room`, `viewed` for `look`, `ok` for a gesture. A
+`drafts` and `selected` for `room`, `viewed` for `look` (whose input also says
+whether it looked at a `draft`; an Office draft's PDF is a `workspace.call` step
+beside it), `ok` for a gesture. A
 refusal is `{"refused": <code>}`: `no_envelope`, `unresolved_document`,
 `no_document_subject`, `forbidden`, `not_found`, `conflict`, `invalid`,
 `assignee_unclear`, `unreachable`, `invalid_arguments`, or `restricted` (a write everyone who opens
@@ -186,7 +194,9 @@ input: the run's ordinal in the turn (`run`), the script's `code_chars` and
 whether named documents were passed (`documents`) and how many
 (`documents_named`), how many tool results were handed over (`data_named`),
 the `input_files` and `input_bytes` sent (the working directory plus those
-documents and results) and `timeout_s`. Its output: `status` (`ok`,
+documents and results, the skill folders and the design system) and `timeout_s`, and, when the run
+got one, `design_system` with its `scope`, `name` and `revision`, which look its files took
+([file-design-system.md](../design/file-design-system.md#how-a-run-gets-it)). Its output: `status` (`ok`,
 `error`, `timeout`, `unavailable`, `refused`), `reason` on an unavailable or
 refused run (`no_runner`, `unreachable`, `busy`, `http_error`;
 `no_conversation`, `no_envelope`, `unresolved`, `base_corpus`, `too_large`,
@@ -197,11 +207,11 @@ difference is reading the documents, the busy retries and keeping the files),
 and, on `error` or `timeout`, `stderr_first_line` (200 characters). Never the
 script, its value, its stdout, the rest of stderr or a file's bytes: the
 script holds the office's data. Per run the scores `execute-status`,
-`execute-files-made` and `execute-runs-to-file`, and when `file_draft` first
+`execute-files-made` and `execute-runs-to-file`, and when `conversation_draft_file` first
 files a file a run made, `execute-files-filed` ([Scores](#scores)); a run's
 scores carry the item `run:<n>`, so the turn's runs are told apart. A kept file
 is stamped `made_by: execute` in the working directory, which is how
-`file_draft` knows it.
+`conversation_draft_file` knows it.
 
 Each steering note the turn reads (`common/steering.py`) is a `turn.steer`
 step under the decision that read it: its input the `round` it was read in,
@@ -233,7 +243,7 @@ these rows: `docs/audit/turn-latency-measured-2026-09.md` §3.6.
 ### A tool call on the agent door
 
 Each MCP tool call at `/api/mcp` (ADR-0122), from an external agent or from
-the agent's own `workspace__*` tools, is a root trace `agent-tool-call` holding one
+the agent's own `search_operations` and `call_operation`, is a root trace `agent-tool-call` holding one
 `TOOL` observation named `mcp.<operation>` (`search-operations`, `call-operation`
 is recorded under the operation it ran, `unknown` for a name no operation has:
 that is the agent's own text). Each A2A method at `/api/a2a` (ADR-0124) is one
@@ -241,8 +251,13 @@ too, its observation `a2a.<operation>` (`agent-ask-create`, `agent-ask-get`,
 `agent-ask-cancel`); the polls a blocking call or a stream makes while it
 waits are not. A tool call on the platform door at `/api/platform/mcp`
 (ADR-0126) is the same trace, observation `mcp.<operation>`, door `platform`.
-Metadata on all: `operation`, `domain`, `door`
-(`mcp`, `piloti`, `a2a` or `platform`), `mode` (`search` or `tools`; null on the A2A door), `decision` (`run`, `propose`,
+Metadata on all: `operation`, `variant` (the value a merged operation ran as, `list` for `document-get`, `act: list`),
+`value` (the same as one key: `document-get#list`, or the operation itself when it has no variants, `unknown` for no
+operation; from the deploy after 2026-12-16), `outcome` (`answered` below HTTP 400, else `refused` with `problem_code`:
+the door's RFC 9457 problem code, `UNKNOWN_OPERATION`, `FORBIDDEN`, `CODE_MODE_ONLY`, the backend's own code such as
+`forbidden`, or `HTTP_<status>` when the call named none; from the same deploy; `not_shown`, level `WARNING`, for a `document-look` that answered a sentence
+in place of a picture, the sentence as its status message, on `mcp.document-look` and on `tool.look`), `domain`, `door`
+(`mcp`, `piloti`, `a2a` or `platform`; a trace before December 2026 also has `mode`, dropped with tools mode, ADR-0224), `decision` (`run`, `propose`,
 `refused`, `confirm` when an outside agent's destructive call was put to the person in their own chat, `declined` when they did not
 confirm it, `person_required` when it was not run because it needs the person's yes and the client cannot ask for it), `decision_source` (`elicitation`, only on the round that runs a call the person confirmed; `app`, a press on the agent's card inside the person's own assistant, an MCP App's app-only tool, from a client that declared MCP Apps; `app-unverified`, the same tool from a 2025-era client that declared nothing, ADR-0142), `status` (the route's HTTP status), `duration_ms`, `client_id`, and on the MCP doors the
 call's protocol facts as on `agent_operation_called`: `protocol_era`, `client_tasks`, `via`, `trace_linked`, and `ask_path`
@@ -253,8 +268,43 @@ Level `WARNING` for a 4xx, `ERROR` for a 5xx. Tags: `feature:agent-mcp`,
 `org:<id>` with identity attributes on. The session is the conversation when
 The agent made the call, so the call sits beside the turn that asked for it; the
 user only with `TRACE_IDENTITY_ATTRIBUTES=true`. Never the input or the
-answer. Posted best-effort through the ingestion API, never awaited by the call
-(`lib/langfuse/tool-call-trace.ts`, from `lib/agent-api/telemetry.ts`). No score.
+answer, except `law-lookup`: its observation holds the question and arguments as input and a compact outcome as output (`hits`, `laws` named, and for a miss its first line as `miss`, for a refusal `status` and `reason`), never a passage's text. No score.
+
+A look the door counts (`document-look`, `countsLooks` in `backend-operations.ts`) also carries the
+image budget it ran under, for every client alike: `look_period` (`turn` on a turn credential, `five_minutes`
+on a person's token, `look-budget.ts`), `looks_used` and `looks_left`, `whole_pages_used` and
+`whole_pages_left`, `contact_sheets_used` and `contact_sheets_left`, and `regions_viewed`, on the
+`mcp.document-look` observation and on its `tool.look` step. Before the deploy after 2026-12-16 the
+budget was only in the answer's text ("N looks left this turn"), so a door look's observation showed none.
+
+The BFF sends its traces (`agent-tool-call`, `source-monitor`, `mail-thread-match`,
+and the `inbound-mail-suggestion` event on a `filing-fit` trace) as OpenTelemetry
+spans, OTLP/JSON with `x-langfuse-ingestion-version: 4` as the collector sends (without it Langfuse
+holds direct OTLP data up to ten minutes), to `/api/public/otel/v1/traces` (`apps/workspace/bff/langfuse/export.ts`,
+`sendSpans`, from `apps/workspace/bff/langfuse/tool-call-trace.ts` and its siblings), best-effort
+and never awaited by the call. Its scores (`freshness-lag-days`, `mail-thread-match`)
+still go to `/api/public/ingestion` as `score-create` (`sendIngestion`), the one
+event type Langfuse v4 in `events_only` takes there. Before 2026-12-16 the traces
+went there too as `trace-create` and `observation-create`, which that endpoint
+refuses one by one inside a `207` the BFF read as sent: none of them reached
+Langfuse. A refusal is now a warning in the BFF's log, `[Langfuse] <trace>: … answered <status>, <n> span(s) refused: <what Langfuse said>`
+or `… ingestion event(s) refused, first <status>: …`, and counts on the metric
+`langfuse.export.rejected` (attributes `kind`: `spans` or `events`, and `what`: the trace or score name).
+
+A backend operation on the door (`law-lookup`, `knowledge-search`, `passage-read`
+and the other reads `BACKEND_OPERATIONS` lists) is a step inside that trace. The BFF draws the
+trace and span ids before it calls the backend, forwards them as a W3C
+`traceparent` on `POST /v1/internal/tools/<tool>` (`apps/workspace/bff/agent-api/backend-operations.ts`) and
+records its `TOOL` observation under the same ids. The route
+(`apps/agent-host/src/agent_host/routes/internal_tools.py`) opens the span `tool.<tool>`
+under it (`step_trace.observed_step`), with observation metadata `tool`,
+`operation` (the door's name for it), `value` (the same name: a backend read has no variants, so a
+filter on `value` finds the door's observation and its step alike), `outcome` (`answered`, `refused` with
+level `WARNING` and `HTTP <status> <code>` as its status message, `failed` with
+level `ERROR`) and `duration_ms`; the `tool.law_lookup` and `tool.read_passage` spans also record the call's arguments as input and the same compact outcome as output (`step_trace.StepRecorder.recorded`); a `read_passage` call that returned no passage has `outcome` `no_passage` (level `WARNING`, its first line as status message and as `miss` in the output), so a miss no longer looks like a hit; the decisions the tool asks for
+(`decide.passages` and the like) are generations under that span, where they
+used to be root `decision` traces of their own. A call that came without a
+`traceparent` is its own root trace `backend-tool-call`, the same facts as trace metadata.
 
 ### The project intake run
 
@@ -290,7 +340,8 @@ instead, with the same input, output, usage and cost, and with the environment,
 release and deployment tags every `direct_trace` span carries: under the
 request's surface root when a route opened one (`direct_trace.observed_surface`:
 `revision-compare`, `revision-recheck`, `site-photo-check`, `drawing-tape`,
-one root per request, started only when its first decision runs), or else as its
+one root per request, started only when its first decision runs), under the
+`tool.<tool>` step of a backend read on the agent door, or else as its
 own root trace `decision`. A surface root carries `organization_id` and `project_id`, and the
 `org:` tag, only with `TRACE_IDENTITY_ATTRIBUTES=true`. The slots:
 `reference_hits`, `passages`, `rerank`,
@@ -433,7 +484,7 @@ a name is written but not declared, or declared but not listed here.
 | `licensed-quote-capped` | numeric | agent | on a turn that read licensed text, the quotes of it a reply had cut at the licence's quote cap; absent when no licensed text was read (ADR-0164) |
 | `dialect-repairs` | numeric | agent | answer-dialect blocks repaired; 0 is a measurement |
 | `sketch-drawn` | categorical | agent | one per ```` ```excalidraw ```` fence in an answer (ADR-0146): `drawn`, or `refused` by the fence check (`common/sketch_fence.py`) and stored as `excalidraw-refused`, which the reader sees as one quiet line, never its JSON. The comment names the refusal (`malformed-json`, `too-many-elements`, …); metadata `elements` and `dimension_labels`, the labels that read like a measurement. The turn's trace metadata `answer_dialect.sketches` sums them per answer. The share `refused` is how well the `excalidraw-sketch` skill teaches the format; `dimension_labels` above 0 is a sketch claiming what only a document or the model view may |
-| `card-validity` | categorical | agent | per envelope card that missed its schema: `repaired`, `dropped`; or `stripped`, a calculation or formula that stated what the card computes (a `result`, a formula's `limits`), with `fields` in metadata |
+| `card-validity` | categorical | agent | per envelope card that missed its schema: `repaired`, `dropped`; or `stripped`, a calculation or formula that stated what the card computes (a `result`, a formula's `limits`), with `fields` in metadata; a model card (`ifc_element`, `ifc_viewer`) naming a GlobalId no tool returned in the turn is `dropped` with `reason: unsourced` |
 | `formula-input-provenance` | numeric 0..1 | agent | per formula card (ADR-0143): the share of its given inputs that say where the value is written (`source` or a norm `reference`); metadata `formula`, `inputs`, `given`, `sourced`, `unknown` |
 | `claims-by-class` | categorical | agent | retired with the per-sentence provenance classes (ADR-0139); no longer written, kept so older traces chart |
 | `claims-normative-uncited` | numeric | agent | retired with the normative-claim detector (ADR-0139); no longer written, kept so older traces chart |
@@ -458,11 +509,11 @@ a name is written but not declared, or declared but not listed here.
 | `turn-slots-stranded` | numeric | agent, when the turn's workflow stream stops | only when it is above zero: the admission slots (ADR-0040 L3) the turn's workflow still held when the turn ended, because its teardown outran `PRODUCER_TEARDOWN_SECONDS`; the stream gave them back (`agent_host/workflow_stream.py`). Before, such a slot was renewed for as long as the teardown ran and the organization was refused „several answers in progress" with nothing running. Any value is a teardown that hangs, worth its trace |
 | `work-report-matches` | boolean | agent, at the terminal | on a work turn (`kind: work`, ADR-0123) only: true when the report's `proposed` list is as long as the proposal cards the turn showed. The comment says both counts (`reported N, filed M`). The report's `proposed` lines are derived from the proposals the turn's writes filed, so false is a proposal card no write stands behind |
 | `answer-frontmatter-unparsed` | numeric | agent, the deep harness's settle | only when above zero: the parts of a Markdown answer the settle could not read and kept as written (`common/answer_markdown.py`); the comment names each, `header` (a header line other than `topic`, or a `verdict` without `value \| subject`) or `card` (a `card` fence that is not JSON, shown as code). Above zero is a model writing the answer form wrong |
-| `thread-answered-in-place` | boolean | agent, when the turn leaves the canvas | on a turn asked to answer in an Anmerkung's thread: true when the model replied there itself (`canvas__reply`), false when it did not and the socket posts the answer for it. No score when the turn may not post there (`thread_reply` = `skipped_withheld`). The false rate is how often the prompt is ignored, which the fallback otherwise hides |
+| `thread-answered-in-place` | boolean | agent, when the turn leaves the canvas | on a turn asked to answer in an Anmerkung's thread: true when the model replied there itself (`annotation-reply-create` through `call_operation`), false when it did not and the socket posts the answer for it. No score when the turn may not post there (`thread_reply` = `skipped_withheld`). The false rate is how often the prompt is ignored, which the fallback otherwise hides |
 | `execute-status` | categorical | agent, the `execute` tool | per run (item `run:<n>`): `ok`, `error` (the script threw, or the runner refused the request), `timeout`, `unavailable` (no runner configured, unreachable, busy past its retries, another HTTP answer), `refused` (nothing sent: no conversation, a named document that could not be resolved or read, over 50 MB). The comment is the `reason` of an unavailable or refused run. The share `error` is the run error rate; the step `execute.run` holds the first stderr line |
 | `execute-runs-to-file` | numeric ≥ 1 | agent, the `execute` tool | on a run that kept at least one file: the runs the turn made since its last run that kept one, this run included. 1 is a file on the first try; its mean is the tries until a file, the signal for the `execute` skill and the runner's libraries |
 | `execute-files-made` | numeric ≥ 0 | agent, the `execute` tool | on every run that reached the runner: the files it kept that were new to the working directory (a rewritten file is not counted again). Zero is a measurement |
-| `execute-files-filed` | numeric 0–1 | agent, `file_draft` | 1 when `file_draft` files a run's file into the project for the first time (item: the path's hash), on the filing turn's trace, which may be later than the turn that made it. Summed over a period against the sum of `execute-files-made`, the share of made files that reached the project |
+| `execute-files-filed` | numeric 0–1 | agent, `conversation_draft_file` | 1 when `conversation_draft_file` files a run's file into the project for the first time (item: the path's hash), on the filing turn's trace, which may be later than the turn that made it. Summed over a period against the sum of `execute-files-made`, the share of made files that reached the project |
 | `review-correctness` | categorical | reviewer, in the queue | `correct`, `partly_correct`, `incorrect` |
 | `review-sources` | categorical | reviewer, in the queue | `right_sources`, `missing_sources`, `wrong_sources` |
 | `judge-answers-question` | numeric 0–1 | LLM judge | how directly the answer addresses the question |

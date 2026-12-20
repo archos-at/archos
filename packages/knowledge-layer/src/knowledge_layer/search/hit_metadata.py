@@ -146,3 +146,14 @@ def apply_agent_filters(
                 continue
         kept.append(chunk)
     return kept
+
+
+def tag_with_collection(result, entry) -> None:
+    tag_chunks(getattr(result, "chunks", []) or [], entry)
+
+
+def tag_chunks(chunks: list, entry) -> None:
+    for chunk in chunks:
+        chunk.metadata.setdefault("collection", entry.collection)
+        if entry.shelf is not None:
+            chunk.metadata.setdefault("shelf", str(entry.shelf))

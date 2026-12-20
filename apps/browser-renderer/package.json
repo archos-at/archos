@@ -16,6 +16,6 @@
     "ws": "8.23.1"
   },
   "devDependencies": {
-    "devtools-protocol": "0.0.1759784"
+    "devtools-protocol": "0.0.1765323"
   }
 }

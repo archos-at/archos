@@ -19,7 +19,6 @@ export const REFUSED_AGENT_FILE_TYPES: Readonly<Record<string, string>> = {
 
 export const AGENT_FILE_MAX_BYTES = 25_000_000
 
-export const AGENT_FILE_MAX_BASE64_LENGTH = Math.ceil(AGENT_FILE_MAX_BYTES / 3) * 4
 
 export function normalizeContentType(contentType: string): string {
   return contentType.split(';')[0].trim().toLowerCase()

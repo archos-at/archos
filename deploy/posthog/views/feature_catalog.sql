@@ -53,7 +53,7 @@ FROM (SELECT arrayJoin([
         tuple(41, 'knowledge.law', 'Wissen und Recht', 'Gesetze und Normen nachschlagen', false, true, true, ''),
         tuple(42, 'knowledge.web', 'Wissen und Recht', 'Websuche', false, false, true, ''),
         tuple(43, 'memory.personal', 'Gedächtnis', 'Mein Gedächtnis', true, true, true, ''),
-        tuple(44, 'memory.project', 'Gedächtnis', 'Projektgedächtnis', true, true, false, ''),
+        tuple(44, 'memory.project', 'Gedächtnis', 'Projektgedächtnis', true, true, true, ''),
         tuple(45, 'automation.tasks', 'An den Agenten übergeben', 'Aufgaben und Zeitpläne', true, true, false, ''),
         tuple(46, 'automation.skills', 'An den Agenten übergeben', 'Skills verwalten', true, true, false, ''),
         tuple(47, 'team.sharing', 'Im Team', 'Teilen', true, false, false, ''),
@@ -61,9 +61,10 @@ FROM (SELECT arrayJoin([
         tuple(49, 'team.inbox', 'Im Team', 'Postfach', true, true, false, ''),
         tuple(50, 'team.push', 'Im Team', 'Benachrichtigungen aufs Handy', true, false, false, ''),
         tuple(51, 'office.admin', 'Büro', 'Büro verwalten', true, true, false, ''),
-        tuple(52, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
-        tuple(53, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
-        tuple(54, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
-        tuple(55, 'person.product_feedback', 'Person', 'Rückmeldung ans Team', true, false, false, ''),
-        tuple(56, 'agents.own_agents', 'Eigene Agenten', 'Eigene Agenten (MCP, A2A)', true, false, false, '')
+        tuple(52, 'office.appearance', 'Büro', 'Erscheinungsbild der Dateien', true, true, false, ''),
+        tuple(53, 'person.profile', 'Person', 'Profil und Einstellungen', true, true, false, ''),
+        tuple(54, 'person.whats_new', 'Person', 'Neuigkeiten', true, true, false, ''),
+        tuple(55, 'person.onboarding', 'Person', 'Einführung', true, true, false, ''),
+        tuple(56, 'person.product_feedback', 'Person', 'Rückmeldung ans Team', true, false, false, ''),
+        tuple(57, 'agents.own_agents', 'Eigene Agenten', 'Eigene Agenten (MCP, A2A)', true, false, false, '')
     ]) AS t)

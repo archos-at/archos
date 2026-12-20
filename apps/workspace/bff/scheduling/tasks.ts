@@ -79,6 +79,14 @@ const SWEEPS: SweepSpec[] = [
     run: sweeps.sweepUploads,
   },
   {
+    name: 'upload-link-sweep',
+    cron: '*/10 * * * *',
+    reason:
+      'lists the upload links of every organization past their life plus a margin; each staged copy is forgotten in its ' +
+      'own organization and its row deleted, so an abandoned upload stops counting against the office’s quota',
+    run: sweeps.sweepUploadLinks,
+  },
+  {
     name: 'folder-placement-sweep',
     cron: '* * * * *',
     reason: 'lists the projects of every organization that restrict a folder; each is placed inside its own organization',

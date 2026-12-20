@@ -1,0 +1,18 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A table split over several parts, such as Tabelle 2b of OIB-Richtlinie 2,
+    now comes into a building-law answer whole, rows included. Before, the
+    answer could lead with only its last part: the header and the footnotes.
+  - >
+    A building-law question that names no guideline no longer ends with an
+    office folder of drawings when the answer comes from a guideline.
+  - >
+    The closing line that offers to read on now says which passage and page it
+    opens.
+  - >
+    Two passages that follow each other in a guideline's Erläuterungen no
+    longer lose the words between them, figure captions keep their second
+    line, and words lettered inside a figure no longer show as text.

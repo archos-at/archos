@@ -3,7 +3,7 @@ import { ServiceUnavailableError, UnprocessableError, UpstreamError } from '@/li
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { contentDisposition } from '@/lib/documents/content-disposition'
 import { files, FilesRefusal, FilesUnreachable } from '@/lib/files/client'
-import { readConversationDraftBytes, type ConversationDraftBytes } from './draft-file'
+import { readConversationDraftBytes } from './draft-file'
 
 const DRAFT_RENDITION_TIMEOUT_MS = 45_000
 
@@ -38,15 +38,22 @@ export function forgetDraftRenditions(): void {
 
 const NOT_OFFERED: readonly FilesRefusal['refused']['error'][] = ['unavailable']
 
-async function officePdf(session: AuthorizedSession, conversationId: string, draft: ConversationDraftBytes) {
-  const key = `${session.organizationId}\u0000${conversationId}\u0000${draft.etag}`
+export interface OfficeFile {
+  readonly filename: string
+  readonly bytes: Uint8Array
+  readonly contentType: string
+  readonly etag: string
+}
+
+export async function officePdf(organizationId: string, scope: string, file: OfficeFile): Promise<Uint8Array> {
+  const key = `${organizationId}\u0000${scope}\u0000${file.etag}`
   const cached = recall(key)
   if (cached) return cached
   try {
     const answer = await files.pdf(
-      session.organizationId,
-      draft.filename,
-      { body: Buffer.from(draft.bytes), contentType: draft.type.contentType },
+      organizationId,
+      file.filename,
+      { body: Buffer.from(file.bytes), contentType: file.contentType },
       AbortSignal.timeout(DRAFT_RENDITION_TIMEOUT_MS),
     )
     const pdf = new Uint8Array(await answer.arrayBuffer())
@@ -84,7 +91,10 @@ export async function renderConversationDraft(
   }
   if (ifNoneMatch === draft.etag) return new Response(null, { status: 304, headers })
 
-  const pdf = draft.type.preview === 'pdf' ? draft.bytes : await officePdf(session, conversationId, draft)
+  const pdf =
+    draft.type.preview === 'pdf'
+      ? draft.bytes
+      : await officePdf(session.organizationId, conversationId, { ...draft, contentType: draft.type.contentType })
   return new Response(Buffer.from(pdf), {
     status: 200,
     headers: {

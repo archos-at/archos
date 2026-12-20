@@ -102,9 +102,23 @@ export function isDrawingRenditionSource(file: { contentType?: string | null; fi
   return matchesTypeOrExtension(file, drawingTypes, drawingExtensions)
 }
 
+export const mediaTypeOf = (contentType: string | null | undefined): string =>
+  contentType?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+
+const PICTURE_BY_NAME: Record<string, PagePictureType> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+}
+
+const pictureNamed = (name: string): PagePictureType | null =>
+  PICTURE_BY_NAME[name.trim().toLowerCase().split('.').pop() ?? ''] ?? null
+
 export function storedContentType(file: { name: string; type: string }): string | null {
   if (isDrawingRenditionSource({ filename: file.name })) return 'application/dxf'
-  return file.type || null
+  const unnamed = !file.type || mediaTypeOf(file.type) === 'application/octet-stream'
+  return (unnamed ? pictureNamed(file.name) : null) ?? (file.type || null)
 }
 
 export function isRenditionSource(file: { contentType?: string | null; filename?: string | null }): boolean {

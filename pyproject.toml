@@ -123,8 +123,6 @@ forbidden_modules = ["knowledge_layer"]
 allow_indirect_imports = true
 ignore_imports = [
   "agent.knowledge.licences -> knowledge_layer.estate",
-  "agent.core.register -> knowledge_layer.chat_binding",
-  "agent.core.register -> knowledge_layer.estate",
   "agent.knowledge.collection_pages -> knowledge_layer.chunk_positions",
   "agent.knowledge.collection_pages -> knowledge_layer.vector_store",
   "agent.knowledge.folder_cards.inputs -> knowledge_layer.browse",
@@ -134,6 +132,7 @@ ignore_imports = [
   "agent.oib_sync -> knowledge_layer.learned",
   "agent.tools.cross_project.hit_judge -> knowledge_layer.search",
   "agent.tools.cross_project.lookup_rendering -> knowledge_layer.search",
+  "agent.tools.look.draft -> knowledge_layer.view_image",
   "agent.tools.look.reading -> knowledge_layer.vision_credentials",
   "agent.tools.look.register -> knowledge_layer.view_image",
   "agent.tools.look.resolve -> knowledge_layer.view_image",

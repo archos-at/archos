@@ -22,7 +22,7 @@ this design says so and builds the version that fits.
 | A new Determinanten-Register with rule, threshold, Ampel effect, where found, question | The intake definition **is** the register: its questions already carry conditions, rationale (`why`) and the profile key. This adds where a value is usually found (`foundIn`) and which derivation it feeds. The one derivation built is the Gebäudeklasse, as data with its Fundstelle | `compliance-derivation-graph.md` §2 counts five encodings of one rulebook already. A sixth table beside the wizard's would drift from it the first time someone edits a question |
 | „Nur fragen, was die Einstufung ändert" (C8 logic) | Computed, not listed: a gap is asked only when filling it with each band it could fall in gives different Gebäudeklassen | A hand-kept list of decisive questions is the C8 condition again, written once more. The computation is the rule itself |
 | Regelwerks-Ampel | Since ADR-0175 the Steckbrief's „Was für dieses Projekt gilt“ shows the law the platform's records resolve at the site (`projectLawFor`, `bff/base-knowledge/context/project-law.ts`): each edition with its role, or why none is named. The OIB verdict list (`applicable-standards.ts`) is gone | No Ampel exists anywhere in the code. Inventing one is a product decision of its own; the panel is the shipped answer to "which rules apply" |
-| Geocoder for AT and DE, address autocomplete | Built for Austria only, behind one BFF route, with Photon (OSM) as the adapter; off unless `GEOCODER_URL` is set. The address is one text field either way: a chosen hit adds Gemeinde, Bundesland and position, a typed line is kept as the person's `site_address`, an unconfirmed assumption until someone confirms it (no register confirmed it). Its Postleitzahl and the place after it suggest the Bundesland, as an unconfirmed assumption with a `postal_code` derivation (`bff/project-profile/postal-place.ts`, a table from GeoNames' postal codes, https://www.geonames.org, CC BY 4.0, written by `scripts/import_austrian_postal_codes.py`; no request leaves the cell). The code alone places nothing, because Swiss and Liechtenstein codes have four digits too, and a code serving two Länder answers only through a place in one. Beside the address the create form asks for the country first and then, in Austria, the Bundesland, both optional; a country other than Austria writes `federal_state=outside_austria`. Otherwise the Bundesland is the reading's to find or the review's to ask. `country=at` is written only for an Austrian site: never for `outside_austria`. (Until 2026-10 the field turned into a Bundesland select when no geocoder answered, which threw away what was typed in every deployment without one.) | The app supports Austria only. Buy, don't build. The provider is komoot's public Photon, no account and no workload of ours (ADR-0151, superseding the self-hosted Photon of ADR-0120); since ADR-0159 a deployment opts in by setting `GEOCODER_URL`, because every keystroke goes to it. A second country is a filter and a state mapping in the adapter |
+| Geocoder for AT and DE, address autocomplete | Built for Austria only, behind one BFF route, with Photon (OSM) as the adapter; off unless `GEOCODER_URL` is set. The address is one text field either way. In the create dialog a chosen hit writes the address, Land and Bundesland with `geocoder` evidence and keeps the hit with its position; its Gemeinde is only displayed, never a `municipality` fact, which only the register writes, and setup shows such an address as found on the map, not checked. A typed line is kept as the person's `site_address`, an unconfirmed assumption until someone confirms it. In the create dialog and in setup step 1 the field searches the address register as you type (ADR-0172, `GET /api/sites/search`, behind the `site-resolution` flag): streets from three letters, addresses once a house number follows, with or without commas, and a staircase, door or flat after the number kept in the line, since the register holds buildings. A picked register address is set by its id (`POST /api/projects/[id]/site`, or right after the project is created when picked in the dialog, which also fills Land and Bundesland from it) and only then are Gemeinde, Land and the competent authority facts, shown as checked with the register's attribution. The geocoder is asked at the same time and never holds the register's suggestions back; without a register hit its hits are offered marked "found on the map, not official" and are sent as typed text, so only the register can confirm them; without either the typed line stays, marked not checked. Its Postleitzahl and the place after it suggest the Bundesland, as an unconfirmed assumption with a `postal_code` derivation (`bff/project-profile/postal-place.ts`, a table from GeoNames' postal codes, https://www.geonames.org, CC BY 4.0, written by `scripts/import_austrian_postal_codes.py`; no request leaves the cell). The code alone places nothing, because Swiss and Liechtenstein codes have four digits too, and a code serving two Länder answers only through a place in one. Beside the address the create form asks for the country first and then, in Austria, the Bundesland, both optional; a country other than Austria writes `federal_state=outside_austria`. Otherwise the Bundesland is the reading's to find or the review's to ask. `country=at` is written only for an Austrian site: never for `outside_austria`. (Until 2026-10 the field turned into a Bundesland select when no geocoder answered, which threw away what was typed in every deployment without one.) | The app supports Austria only. Buy, don't build. The provider is komoot's public Photon, no account and no workload of ours (ADR-0151, superseding the self-hosted Photon of ADR-0120); since ADR-0159 a deployment opts in by setting `GEOCODER_URL`, because every keystroke goes to it. A second country is a filter and a state mapping in the adapter |
 | A point on a map when there is no address (competitions) | The place or Gemeinde name through the same search | A map needs a map library and tiles; what the address decides (Land, Gemeinde) a place name decides too |
 | Projektbeteiligte with roles at creation | Not at creation. The Steckbrief already holds people (ADR-0091, ADR-0101) | People are kept apart from the profile and the prompt on purpose, and a step at creation breaks the one-minute target |
 | Ablage-Onboarding: folder tree, blacklist, role permissions | Upload, folder access per role and the content check stay as they are. Each folder says what belongs in it, and on every upload the agent proposes the folder a file belongs in, learned from the office's other projects, confirmed folder by folder (see „Ablage" below) | Upload and access are built (ADR-0078, ADR-0087, ADR-0088, ADR-0086). What was missing is the sorting, and a folder that says what it holds |
@@ -56,12 +56,12 @@ setup sheet (?setup) ─▶ existing folder upload ─▶ ingest ─▶ settleUp
 startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `project_intake`
                     │ signed envelope (ADR-0108), scope = the project's main collection only
    Erfassungs-Agent (LangGraph ReAct, own prompt)
-     intake_needs   ─────────────▶ POST /api/internal/project-intake {op:'needs'}
+     intake_needs   ─────────────▶ GET /api/projects/[id]/intake/reading/needs (MCP door, call-operation)
      read_document / knowledge_search / read_passage / list_files  (every read is logged)
-     record_values  ─────────────▶ {op:'record'}   quote checked against the read log first;
+     record_values  ─────────────▶ POST …/intake/reading/record   quote checked against the read log first;
                                                    answers what each became and the needs it opened
-     withdraw_values ────────────▶ {op:'withdraw'} only this reading's own suggestions
-     finish_intake  ─────────────▶ {op:'needs'}, then {op:'finish'}; held once while decisive
+     withdraw_values ────────────▶ POST …/intake/reading/withdraw only this reading's own suggestions
+     finish_intake  ─────────────▶ needs (door), then POST /api/internal/project-intake {op:'finish'}; held once while decisive
                                                    needs are open and files unread
                     ▼
 profile: assumptions (agent_suggested) with evidence; alternatives on assumption or fact
@@ -115,7 +115,12 @@ The run's budgets are `max_tool_steps` (80) and `max_run_seconds` (1200) on
 `ProjectIntakeAgentConfig`, handed to the agent by the runner
 (`_create_agent_instance`). The finish is guaranteed in code: past the step
 budget only `finish_intake` runs, and a run that stops, times out or fails is
-finished with a summary written in code.
+finished with a summary written in code. Each tool result ends with the run's
+clock (seconds elapsed of `max_run_seconds`, tool calls used of
+`max_tool_steps`), so the model paces itself against a time limit it cannot
+otherwise see (`IntakeToolMiddleware`). A tool that raises answers with its
+error's class and message, secrets and signed URLs taken out
+(`common/tool_errors.render_error_detail`).
 
 Two answers let the model see what its own work changed. A `record` answer
 names the needs the values opened (`building_type = gebaeude` opens the
@@ -219,7 +224,19 @@ a pure function. The agent's `intake_needs` returns its result.
    Stand can corroborate it or bring a contradiction a person decides. The
    review's `questions` stay the decisive `open` needs only.
 3. Each need carries the label, the type and the option tokens, the unit, the
-   `why`, `foundIn`, and `decisive`.
+   `why`, `foundIn`, and `decisive`. `sourceDocuments` names the same documents
+   as kinds (`SOURCE_DOCUMENT_KINDS`, the keys of `FOUND_IN`), so step 4 can ask
+   for them in en and de: „Please upload the section drawings (Schnitt).
+   {productName} reads this value from it, and the value decides the building class.“
+   On the view, an open need also names up to three `unreadable` files of
+   those kinds (`source-documents.ts`): a reading that failed (the document's
+   status) or read only part of its pages (`pages_not_read` of its search
+   facets). A file is of a kind by its reading's type or tag. A file whose
+   reading gave neither (a failed file has none; the type `other` counts as
+   none) goes by its name, and so does every file for a kind no type or tag
+   names (Grundbuchauszug, Gefahrenzonenplan, Altlasten, Lärm, Denkmalliste).
+   A name matches at the start of a word: `Grundrissplan` is a floor plan,
+   `Ausschnitt` no section. No model call is made.
 4. In `mode: 'closing'` nothing is decisive: what matters is what the documents say.
 
 ## The location register
@@ -280,6 +297,18 @@ evidence naming its inputs and whether any is still only suggested. A
 Fluchtniveau above 22 m is no Gebäudeklasse: the derivation says Hochhaus
 (OIB-RL 2.3) and writes nothing; the applicability panel reads `escape_level_m`
 itself.
+
+For an existing building (`construction_status@bldgN` is `existing`) the
+derivation also classifies the Bestand, on the `existing_*` values the country's
+fact definitions name as each input's `existingKey`
+(`bff/project-intake/class-shift.ts`, the same code `classification-evaluate`
+runs). When both sides are decided and the planned class is higher, the
+derivation carries a `shift`: the existing class and the limits crossed, read
+from the table itself as the numeric comparisons of the Bestand's row that the
+planned values break and those of the planned row they newly meet (a GK 3
+Bestand raised to 4 storeys and a 9.2 m Fluchtniveau crosses GK 3's 3 storeys
+and 7 m). The Steckbrief's class card shows it. The ruleset carries no
+consequences of a class, so the card names none.
 
 ## Bauwerke: several buildings on one site
 
@@ -398,21 +427,32 @@ Suggestion = { key, baseKey, buildingId, label, value, display, state: 'suggeste
                evidence: ProfileEvidence[], alternatives: ProfileAlternative[], decisive }
 ```
 
-### The agent's route: `POST /api/internal/project-intake`
+### The agent's operations and route
 
-Signed envelope (ADR-0054 §4, ADR-0108), pinned session, the project from the
-envelope, `withTenant`. Discriminated on `op`, each branch strict, each with
-`jobId`:
+The reading's three operations are catalog operations the agent calls through
+the MCP door as named tools (`agent: 'tool'`, `external: false`; the writes are
+`agentWrites: 'direct'`). Their routes are under `app/api/projects/[id]/intake/reading/`
+and take the project from the path, with the reading's `jobId` in the query
+(`needs`) or the body (`record`, `withdraw`). The project's own `authz` applies
+(`project:view` to read, `project:memory:write` or `project:edit` to write), and
+the `jobId` must be the project's current reading.
+
+| Operation | Input | Answer |
+|---|---|---|
+| `project-intake-reading-needs` (GET) | query `{ jobId }` | `{ needs: Need[], unreadFiles: string[] (≤ 200), description, location, mode, previousSummary }` (`previousSummary`: the last finished reading's stored, masked summary, or null) |
+| `project-intake-reading-record` (POST) | body `{ jobId, values: [{ key, value, evidence: { fileName, page, quote } }] }` (1..20) | `{ results: [{ key, outcome: 'suggested' \| 'corroborated' \| 'contradiction' \| 'refused', reason?: 'vocabulary' \| 'unknown-key' \| 'dismissed' \| 'unreadable-file' }], opened: [{ key, decisive }] }` |
+| `project-intake-reading-withdraw` (POST) | body `{ jobId, keys: string[] }` (1..20) | `{ results: [{ key, outcome: 'withdrawn' \| 'refused', reason?: 'nothing-suggested' \| 'confirmed' \| 'not-this-reading' }] }` |
+
+The internal route `POST /api/internal/project-intake` (signed envelope,
+pinned session, the project from the envelope, `withTenant`) keeps the job's
+own machinery, discriminated on `op`, each branch strict, each with `jobId`:
 
 | op | Body | Answer |
 |---|---|---|
-| `needs` | `{ jobId }` | `{ needs: Need[], unreadFiles: string[] (≤ 200), description, location, mode, previousSummary }` (`previousSummary`: the last finished reading's stored, masked summary, or null) |
-| `record` | `{ jobId, values: [{ key, value, evidence: { fileName, page, quote } }] }` (1..20) | `{ results: [{ key, outcome: 'suggested' \| 'corroborated' \| 'contradiction' \| 'refused', reason?: 'vocabulary' \| 'unknown-key' \| 'dismissed' \| 'unreadable-file' }], opened: [{ key, decisive }] }` |
-| `withdraw` | `{ jobId, keys: string[] }` (1..20) | `{ results: [{ key, outcome: 'withdrawn' \| 'refused', reason?: 'nothing-suggested' \| 'confirmed' \| 'not-this-reading' }] }` |
 | `progress` | `{ jobId, filesOpened: string[] }` (≤ 500), every file the run opened so far, sent after a tool call that opened a new one | `{ filesOpened }`. Stored in `reading_files` (migration 0157) for the setup page's live „x von y gelesen" (step 3); never what decides the next reading's unread files |
 | `finish` | `{ jobId, summary (≤ 2000), documentsRead: string[] (≤ 500), traceId: string \| null }` | `{ status }` |
 
-A stale `jobId` answers 409 `stale-reading`. The BFF decides what a value
+A stale `jobId` answers 409 `stale-reading` on every route. The BFF decides what a value
 becomes: a token outside the question's vocabulary is refused; a key no wizard
 question writes, in the scope that question is asked in (the project, a
 procedure `@pN`, a Bauwerk `@bldgN`, a zone), or on a Bauwerk the

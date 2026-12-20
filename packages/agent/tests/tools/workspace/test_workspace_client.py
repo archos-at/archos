@@ -14,7 +14,6 @@ import pytest
 from agent.common import bff_http
 from agent.tools.workspace import client
 from agent.tools.workspace import register as workspace
-from agent.tools.workspace.legacy_names import LEGACY_MODE_HEADER
 
 SECRET = "workspace-test-secret"  # noqa: S105 - test fixture value  # pragma: allowlist secret
 
@@ -41,7 +40,7 @@ def turn_of(user: str) -> dict[str, str]:
     raw = json.dumps({"organizationId": "org_1", "userId": user, "issuedAt": 1_757_500_000_000})
     header = base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
     signature = hmac.new(SECRET.encode(), raw.encode(), hashlib.sha256).hexdigest()
-    return {"x-grid-request-context": header, "x-grid-request-context-sig": signature}
+    return {"x-request-context": header, "x-request-context-sig": signature}
 
 
 class _Response:
@@ -87,16 +86,16 @@ async def test_each_call_echoes_the_envelope_of_its_own_turn(monkeypatch, sent) 
     bind(monkeypatch, turn_of("anna"))
     await workspace.run_search("add a member")
     bind(monkeypatch, turn_of("ben"))
-    await workspace.run_describe("project-member-add")
+    await workspace.run_call("describe-operation", {"name": "project-member-add"})
 
     anna, ben = turn_of("anna"), turn_of("ben")
     assert [header(r, "X-request-context") for r in sent] == [
-        anna["x-grid-request-context"],
-        ben["x-grid-request-context"],
+        anna["x-request-context"],
+        ben["x-request-context"],
     ]
     assert [header(r, "X-request-context-sig") for r in sent] == [
-        anna["x-grid-request-context-sig"],
-        ben["x-grid-request-context-sig"],
+        anna["x-request-context-sig"],
+        ben["x-request-context-sig"],
     ]
 
 
@@ -119,7 +118,7 @@ async def test_concurrent_turns_never_swap_identities(monkeypatch, sent) -> None
     await asyncio.gather(*(asyncio.create_task(turn(u), name=u) for u in ("anna", "ben", "cleo")))
 
     by_query = {json.loads(r.data)["params"]["arguments"]["query"]: header(r, "X-request-context") for r in sent}
-    assert by_query == {f"query of {u}": turn_of(u)["x-grid-request-context"] for u in ("anna", "ben", "cleo")}
+    assert by_query == {f"query of {u}": turn_of(u)["x-request-context"] for u in ("anna", "ben", "cleo")}
 
 
 async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatch, sent) -> None:
@@ -127,15 +126,40 @@ async def test_the_request_is_one_stateless_tools_call_in_search_mode(monkeypatc
     await workspace.run_call("project-get", {"params": {"id": "p1"}})
 
     (request,) = sent
-    assert request.full_url == "http://bff.test/api/mcp?mode=search"
+    assert request.full_url == "http://bff.test/api/mcp"
     assert header(request, "X-internal-token") == SECRET
-    assert header(request, LEGACY_MODE_HEADER) == "search"
     assert json.loads(request.data) == {
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
         "params": {"name": "call-operation", "arguments": {"name": "project-get", "input": {"params": {"id": "p1"}}}},
     }
+
+
+async def test_a_call_from_a_code_run_says_so_in_its_meta_and_no_other_call_does(monkeypatch, sent) -> None:
+    bind(monkeypatch, turn_of("anna"))
+    budget = client.run_proposals_left.set(5)
+    try:
+        await workspace.run_call("document-reingest", {"act": "reindex-project", "params": {"id": "p1"}})
+    finally:
+        client.run_proposals_left.reset(budget)
+    await workspace.run_call("project-get", {"params": {"id": "p1"}})
+
+    inside, outside = (json.loads(request.data)["params"] for request in sent)
+    assert inside["_meta"] == {client.CODE_RUN_META_KEY: True}
+    assert "_meta" not in outside
+
+
+def test_a_program_asks_for_the_routes_data_as_a_code_run_does(monkeypatch, sent) -> None:
+    envelope = turn_of("anna")
+    signed = bff_http.SignedEnvelope(envelope["x-request-context"], envelope["x-request-context-sig"])
+
+    client.ask_as_program("annotation-list", {"id": "d1"}, signed, answer_message_id="m_1")
+
+    (request,) = sent
+    params = json.loads(request.data)["params"]
+    assert params["_meta"] == {client.CODE_RUN_META_KEY: True}
+    assert params["name"] == client.CALL_OPERATION and params["arguments"]["input"]["id"] == "d1"
 
 
 async def test_each_call_names_the_answer_its_turn_writes(monkeypatch, sent) -> None:
@@ -159,19 +183,22 @@ async def test_a_run_outside_a_conversation_names_no_answer(monkeypatch, sent) -
     assert header(request, client.ANSWER_MESSAGE_HEADER) is None
 
 
-async def test_the_four_functions_map_to_the_servers_four_tools(monkeypatch, sent) -> None:
+async def test_two_functions_reach_the_servers_four_tools(monkeypatch, sent) -> None:
     bind(monkeypatch, turn_of("anna"))
     await workspace.run_search("x", domain="projects", limit=3)
-    await workspace.run_describe("a")
+    await workspace.run_call("describe-operation", {"name": "a", "field": "body.files"})
     await workspace.run_call("a")
-    await workspace.run_report_missing("cannot do b")
+    await workspace.run_call("report-missing-operation", {"body": {"description": "cannot do b", "category": ""}})
 
     names = [json.loads(r.data)["params"]["name"] for r in sent]
     assert names == ["search-operations", "describe-operation", "call-operation", "report-missing-operation"]
-    assert json.loads(sent[0].data)["params"]["arguments"] == {"query": "x", "limit": 3, "domain": "projects"}
+    arguments = [json.loads(r.data)["params"]["arguments"] for r in sent]
+    assert arguments[0] == {"query": "x", "limit": 3, "domain": "projects"}
+    assert arguments[1] == {"name": "a", "field": "body.files"}
+    assert arguments[3] == {"description": "cannot do b"}
 
 
-@pytest.mark.parametrize("headers", [{}, {"x-grid-request-context": "h"}, {"x-grid-request-context-sig": "s"}])
+@pytest.mark.parametrize("headers", [{}, {"x-request-context": "h"}, {"x-request-context-sig": "s"}])
 async def test_without_a_full_envelope_nothing_is_sent(monkeypatch, sent, headers) -> None:
     bind(monkeypatch, headers)
     text = await workspace.run_call("project-delete", {})
@@ -190,7 +217,7 @@ async def test_a_tool_level_error_is_relayed_as_the_servers_lesson(monkeypatch, 
     )
     bind(monkeypatch, turn_of("anna"))
 
-    text = await workspace.run_describe("proj-get")
+    text = await workspace.run_call("describe-operation", {"name": "proj-get"})
 
     assert text == "Error: Unknown operation `proj-get`. Did you mean `project-get`?"
 
@@ -240,20 +267,62 @@ def test_a_long_answer_is_passed_on_whole_because_the_server_caps_it() -> None:
     assert not hasattr(client, "MAX_RESULT_CHARS")
 
 
-def test_the_group_exposes_exactly_the_four_named_functions() -> None:
-    assert set(workspace.DESCRIPTIONS) == set(workspace.SERVER_TOOLS)
+def test_the_group_exposes_search_and_call_only() -> None:
+    assert set(workspace.DESCRIPTIONS) == set(workspace.MODEL_TOOLS) == {"search", "call"}
 
 
 def test_the_descriptions_are_the_servers_words_read_from_the_fixture() -> None:
     tools = json.loads(workspace.META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
 
     assert set(tools) == set(workspace.SERVER_TOOLS.values())
-    for step, server_name in workspace.SERVER_TOOLS.items():
-        expected = tools[server_name]["description"]
-        for other_step, other_name in workspace.SERVER_TOOLS.items():
-            expected = expected.replace(other_name, f"workspace__{other_step}")
+    for step in workspace.MODEL_TOOLS:
+        expected = tools[workspace.SERVER_TOOLS[step]]["description"]
+        for other in workspace.MODEL_TOOLS:
+            expected = expected.replace(workspace.SERVER_TOOLS[other], workspace.SERVER_TOOLS[other].replace("-", "_"))
         assert workspace.DESCRIPTIONS[step] == expected
-        assert not any(name in workspace.DESCRIPTIONS[step] for name in workspace.SERVER_TOOLS.values())
+        assert not any(workspace.SERVER_TOOLS[other] in workspace.DESCRIPTIONS[step] for other in workspace.MODEL_TOOLS)
+
+
+def test_the_model_reads_the_servers_input_schemas_with_their_field_descriptions() -> None:
+    tools = json.loads(workspace.META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
+
+    for step, name in (("search", workspace.SEARCH_TOOL), ("call", workspace.CALL_TOOL)):
+        model = workspace.model_function(step, name, workspace.run_search).__annotations__["value"]
+        seen = model.model_json_schema()
+        served = tools[workspace.SERVER_TOOLS[step]]["inputSchema"]
+        assert set(seen["properties"]) == set(served["properties"])
+        assert seen["required"] == served["required"]
+        for field, part in served["properties"].items():
+            assert seen["properties"][field]["description"] == workspace._local_names(part["description"])
+    domain = workspace.SCHEMAS["search"]["properties"]["domain"]
+    assert domain["enum"] == tools["search-operations"]["inputSchema"]["properties"]["domain"]["enum"]
+    assert "search_operations" in workspace.SCHEMAS["call"]["properties"]["name"]["description"]
+
+
+async def test_the_schema_bound_tool_hands_the_runner_only_what_the_model_sent() -> None:
+    received: list[dict[str, Any]] = []
+
+    async def run(**given: Any) -> str:
+        received.append(given)
+        return "ok"
+
+    search = workspace.model_function("search", workspace.SEARCH_TOOL, run)
+    model = search.__annotations__["value"]
+
+    assert await search(model(query="add a member", domain="projects")) == "ok"
+    assert received == [{"query": "add a member", "domain": "projects"}]
+
+
+def test_the_in_product_search_points_past_the_tools_the_agent_has() -> None:
+    text = workspace.DESCRIPTIONS["search"]
+
+    assert "Start here" not in text and "building-law" not in text
+    assert "your own tools' work" in text
+    assert "BIM checks" in text and "base knowledge" in text
+
+
+def test_the_call_description_names_the_two_steps_it_reaches_by_name() -> None:
+    assert all(name in workspace.DESCRIPTIONS["call"] for name in workspace.DOOR_STEPS)
 
 
 def test_the_in_product_search_never_offers_the_platform_domain() -> None:

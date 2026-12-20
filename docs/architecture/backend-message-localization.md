@@ -29,11 +29,11 @@ Localization must be driven by a **per-request locale signal**. Investigation
 found that **no locale/language signal currently reaches the backend**:
 
 - The gateway (`apps/workspace/server.js`) injects a fixed set of headers at the
-  WebSocket upgrade: `x-grid-collection-scope`, `x-grid-organization-id`,
-  `x-grid-user-id`, `authorization`, `x-grid-project-context`,
-  `x-grid-project-id`, `x-grid-project-memory`,
-  `x-grid-feature-memory-reflection`, `x-grid-model-overrides`,
-  `x-grid-budget`. **None carries a locale.**
+  WebSocket upgrade: `x-collection-scope`, `x-organization-id`,
+  `x-user-id`, `authorization`, `x-project-context`,
+  `x-project-id`, `x-project-memory`,
+  `x-feature-memory-reflection`, `x-model-overrides`,
+  `x-budget`. **None carries a locale.**
 - The values for those headers come from `result.data` returned by
   `fetchCollectionScopeHeader`, which is populated by the Next.js
   (TypeScript) route/BFF layer. There is no `locale` field in that payload
@@ -71,9 +71,9 @@ decision rather than implemented ad hoc.
    produced by the BFF (`fetchCollectionScopeHeader` and the async submit
    path), then inject a single header in `apps/workspace/server.js` alongside
    the existing ones:
-   `req.headers['x-grid-locale'] = result.data.locale` (a short BCP-47 tag,
+   `req.headers['x-locale'] = result.data.locale` (a short BCP-47 tag,
    e.g. `de`, `en`). Absent header ⇒ default to `en` (fail-open).
-3. **Thread through async jobs.** Add `x-grid-locale` to the header whitelist
+3. **Thread through async jobs.** Add `x-locale` to the header whitelist
    reconstructed in `apps/agent-host/src/agent_host/jobs/agent_job_setup.py` (`_inject_scope_headers`) so deep-
    research/job bubbles localize consistently with chat.
 4. **Parse in one place.** Add a small helper next to the existing header
@@ -115,5 +115,5 @@ decision rather than implemented ad hoc.
 ## Decision needed
 
 - Confirm the locale source (app language preference vs. `Accept-Language`).
-- Approve adding `x-grid-locale` across gateway + BFF + async-job whitelist.
+- Approve adding `x-locale` across gateway + BFF + async-job whitelist.
 - Confirm the target languages (EN + DE now; structure supports more).

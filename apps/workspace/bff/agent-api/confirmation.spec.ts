@@ -5,6 +5,16 @@ import { webcrypto } from 'node:crypto'
 import { CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('./catalog/merged-routes', async (importOriginal) => {
+  const fake = await import('./catalog')
+  return {
+    ...(await importOriginal<object>()),
+    variantOfRoute: fake.variantOfRoute,
+    variantKeyOfRoute: fake.variantKeyOfRoute,
+    routeNamesOf: fake.routeNamesOf,
+    isVariantRoute: fake.isVariantRoute,
+  }
+})
 vi.mock('./catalog', async () => {
   const { FAKE_OPERATIONS } = await import('./test-operations')
   const { z } = await import('zod')
@@ -23,15 +33,42 @@ vi.mock('./catalog', async () => {
     },
     load: async () => ({}),
   }
-  const operations = [...FAKE_OPERATIONS, personDecides]
-  return {
-    AGENT_OPERATIONS: operations,
-    findOperation: (name: string) => operations.find((op) => op.name === name),
+  const decidedOnly: import('./operation').AgentOperation = {
+    name: 'offer-apply',
+    domain: 'collaboration',
+    summary: 'Apply an offer',
+    description: 'Applies an offer someone made. Only the person decides it.',
+    method: 'POST',
+    path: '/api/offers/[id]/apply',
+    params: z.object({ id: z.string().min(1) }),
+    personDecides: true,
+    load: async () => ({}),
   }
+  const named: import('./operation').AgentOperation = {
+    name: 'drawer-delete',
+    domain: 'documents',
+    summary: 'Delete a drawer',
+    description: 'Deletes a drawer for good. Requires its exact name.',
+    method: 'DELETE',
+    path: '/api/drawers/[id]',
+    params: z.object({ id: z.string().min(1) }),
+    body: z.object({ confirmName: z.string().min(1) }).strict(),
+    checkBeforeAsking: async (_session, input) => {
+      const { BadRequestError } = await import('@/lib/api/errors')
+      const { confirmName } = input.body as { confirmName: string }
+      if (confirmName !== 'Plans') throw new BadRequestError(`The drawer is called "Plans", not "${confirmName}".`)
+    },
+    load: async () => ({}),
+  }
+  const { LABEL_CHANGE, LABEL_ROUTES, fakeCatalog } = await import('./test-operations')
+  return fakeCatalog([...FAKE_OPERATIONS, personDecides, decidedOnly, named, ...LABEL_ROUTES], [LABEL_CHANGE])
 })
 vi.mock('./exposure.config', async (importOriginal) => {
   const faked = (await import('./test-operations')).withFakeExposure(await importOriginal<typeof import('./exposure.config')>())
-  return { ...faked, EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['hold-list'] } }
+  return {
+    ...faked,
+    EXPOSURE: { ...faked.EXPOSURE, 'held-item-file': faked.EXPOSURE['organization-get#holds'], 'offer-apply': faked.EXPOSURE['organization-get#holds'], 'drawer-delete': faked.EXPOSURE['organization-get#holds'] },
+  }
 })
 vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
@@ -71,8 +108,10 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'client_a', scopes: [], session }
-const inProductAgent: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'client_a', scopes: [], session }
+const inProductAgent: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
+
+const DELETED = 'Done: Delete a project.\n\ndeleted: true\n\nThis connection has no operation that undoes it.'
 
 const ELICITS = { elicitation: { form: {} } }
 const DELETE_P1 = { name: 'project-delete', arguments: { name: 'project-delete', input: { params: { id: 'p-1' } } } }
@@ -105,11 +144,9 @@ const handler = createAgentDoorHandler(() => undefined)
 async function modernCall(
   principal: AgentPrincipal,
   call: { name: string; arguments: unknown },
-  options: { capabilities?: Record<string, unknown>; mode?: 'search' | 'tools'; extra?: Record<string, unknown> } = {},
+  options: { capabilities?: Record<string, unknown>; extra?: Record<string, unknown> } = {},
 ): Promise<Rpc> {
-  const { capabilities = ELICITS, mode = 'search', extra = {} } = options
-  const tool = mode === 'search' ? 'call-operation' : call.name
-  const args = mode === 'search' ? call.arguments : (call.arguments as { input: unknown }).input
+  const { capabilities = ELICITS, extra = {} } = options
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
@@ -118,15 +155,15 @@ async function modernCall(
         accept: 'application/json, text/event-stream',
         'mcp-protocol-version': '2026-07-28',
         'mcp-method': 'tools/call',
-        'mcp-name': tool,
+        'mcp-name': 'call-operation',
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
         params: {
-          name: tool,
-          arguments: args,
+          name: 'call-operation',
+          arguments: call.arguments,
           ...extra,
           _meta: {
             [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
@@ -136,27 +173,27 @@ async function modernCall(
         },
       }),
     }),
-    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode } } },
+    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
   )
   return JSON.parse(await response.text()) as Rpc
 }
 
-async function legacyCall(principal: AgentPrincipal, call: { name: string; arguments: unknown }): Promise<string> {
+async function legacyCall(principal: AgentPrincipal, call: { name: string; arguments: unknown }, tool = 'call-operation'): Promise<string> {
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', 'mcp-protocol-version': '2025-11-25' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'call-operation', arguments: call.arguments } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: call.arguments } }),
     }),
-    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal, mode: 'search' } } },
+    { authInfo: { token: '', clientId: principal.clientId ?? '', scopes: [], extra: { principal } } },
   )
   return response.text()
 }
 
 const accept = (confirm: unknown) => ({ confirm: { action: 'accept', content: { confirm } } })
 
-async function askFor(principal = outside, call = DELETE_P1, mode: 'search' | 'tools' = 'search') {
-  const first = await modernCall(principal, call, { mode })
+async function askFor(principal = outside, call = DELETE_P1) {
+  const first = await modernCall(principal, call)
   return { first, state: first.result?.requestState as string }
 }
 
@@ -181,7 +218,7 @@ describe('a client that declares elicitation, on a destructive write', () => {
     const { state } = await askFor()
     const second = await modernCall(outside, DELETE_P1, { extra: { inputResponses: accept(true), requestState: state } })
     expect(second.result?.isError).toBeUndefined()
-    expect(second.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(second.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(vi.mocked(callOperation).mock.calls[0][0].name).toBe('project-delete')
     expect(vi.mocked(callOperation).mock.calls[0][1]).toEqual({ params: { id: 'p-1' } })
@@ -216,19 +253,63 @@ describe('a client that declares elicitation, on a destructive write', () => {
     const { state } = await askFor()
     const second = await modernCall(outside, DELETE_P1, { extra: { inputResponses, requestState: state } })
     expect(second.result?.content?.[0].text).toBe(
-      'The person did not confirm project-delete, so nothing was changed. Do not call it again unless they ask you to.',
+      'Not allowed: the person did not confirm project-delete, so nothing was changed. Do not call it again unless they ask you to.',
     )
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'project-delete', changed: false })
+    expect(second.result).toMatchObject({ isError: true })
+    expect(second.result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordAuditEventAfterCommit).mock.calls[0][0].metadata).toMatchObject({ decision: 'declined', decisionSource: 'elicitation' })
   })
+})
 
-  it('asks the same question in tools mode', async () => {
-    const { first, state } = await askFor(outside, DELETE_P1, 'tools')
+describe('what can be checked is checked before the person is asked', () => {
+  const drawer = (confirmName: string) => ({
+    name: 'drawer-delete',
+    arguments: { name: 'drawer-delete', input: { params: { id: 'd-1' }, body: { confirmName } } },
+  })
+
+  it('refuses a wrong confirmation name as an error, and asks nobody', async () => {
+    const first = await modernCall(outside, drawer('Plan'))
+    expect(first.result?.resultType).toBe('complete')
+    expect(first.result?.isError).toBe(true)
+    expect(first.result?.content?.[0].text).toContain('The drawer is called "Plans", not "Plan".')
+    expect(callOperation).not.toHaveBeenCalled()
+    expect(vi.mocked(recordOperationCalled).mock.calls.map(([, call]) => call)).toEqual([
+      expect.objectContaining({ operation: 'drawer-delete', decision: 'refused', status: 400 }),
+    ])
+  })
+
+  it('asks the person when the name is right', async () => {
+    expect((await modernCall(outside, drawer('Plans'))).result?.resultType).toBe('input_required')
+  })
+})
+
+describe('an operation with variants is judged by the variant its input names', () => {
+  const label = (act: string) => ({
+    name: 'label-change',
+    arguments: { name: 'label-change', input: { act, params: { id: 'd-1' }, ...(act === 'add' ? { body: { label: 'Statik' } } : {}) } },
+  })
+
+  it('runs a variant that is not destructive at once, though another variant of the operation is', async () => {
+    const first = await modernCall(outside, label('add'))
+    expect(first.result?.resultType).toBe('complete')
+    expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-add')
+  })
+
+  it('asks the person before a destructive variant, and runs that one route on their yes', async () => {
+    const first = await modernCall(outside, label('remove'))
     expect(first.result?.resultType).toBe('input_required')
-    const second = await modernCall(outside, DELETE_P1, { mode: 'tools', extra: { inputResponses: accept(true), requestState: state } })
-    expect(second.result?.content?.[0].text).toBe('{"deleted":true}')
-    expect(callOperation).toHaveBeenCalledTimes(1)
+    expect(callOperation).not.toHaveBeenCalled()
+    const state = first.result?.requestState as string
+    const second = await modernCall(outside, label('remove'), { extra: { inputResponses: accept(true), requestState: state } })
+    expect(second.result?.isError).toBeUndefined()
+    expect(vi.mocked(callOperation).mock.calls[0]?.[0].name).toBe('label-remove')
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ params: { id: 'd-1' } })
+  })
+
+  it('describes the operation as destructive, the worst of its variants', async () => {
+    const described = JSON.parse(await legacyCall(outside, { name: 'label-change', arguments: { name: 'label-change' } }, 'describe-operation')) as Rpc
+    expect(described.result?.content?.[0].text).toMatch(/It (?:destroys|writes, destroys with)/)
   })
 })
 
@@ -285,7 +366,7 @@ describe('what the answer can never do', () => {
     const first = await modernCall(outside, hidden)
     expect(first.result?.resultType).toBe('complete')
     expect(first.result?.isError).toBe(true)
-    expect(first.result?.content?.[0].text).toContain('Unknown operation')
+    expect(first.result?.content?.[0].text).toContain('Not found: no operation')
   })
 
   it('hands a malformed call to today’s path, whose validator refuses it, instead of asking about it', async () => {
@@ -300,7 +381,7 @@ describe('what the answer can never do', () => {
 describe('everyone the feature does not reach is answered as before', () => {
   it('runs a destructive write at once for a client that does not declare elicitation', async () => {
     const first = await modernCall(outside, DELETE_P1, { capabilities: {} })
-    expect(first.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(first.result?.content?.[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(1)
     expect(recordAuditEventAfterCommit).not.toHaveBeenCalled()
   })
@@ -315,7 +396,7 @@ describe('everyone the feature does not reach is answered as before', () => {
   it('asks nothing when no signing key is configured', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     const first = await modernCall(outside, DELETE_P1)
-    expect(first.result?.content?.[0].text).toBe('{"deleted":true}')
+    expect(first.result?.content?.[0].text).toBe(DELETED)
   })
 
   it('answers a 2025-era call byte for byte as it did without the feature', async () => {
@@ -323,7 +404,7 @@ describe('everyone the feature does not reach is answered as before', () => {
     vi.stubEnv('INTERNAL_API_TOKEN', '')
     const withoutKey = await legacyCall(outside, DELETE_P1)
     expect(withKey).toBe(withoutKey)
-    expect(JSON.parse(withKey).result.content[0].text).toBe('{"deleted":true}')
+    expect(JSON.parse(withKey).result.content[0].text).toBe(DELETED)
     expect(callOperation).toHaveBeenCalledTimes(2)
   })
 
@@ -344,7 +425,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   }
   const LINK = 'https://app.example.test/app/projects/p-1/files/held/m%207'
   const REFUSAL =
-    'held-item-file runs only on the person\'s own yes, and this client cannot ask them for it (MCP form elicitation), ' +
+    'Not allowed: held-item-file runs only on the person\'s own yes, and this client cannot ask them for it (MCP form elicitation), ' +
     `so nothing was changed. Give the person this link, where they decide it in ${PRODUCT_NAME} themselves: ${LINK} ` +
     'Do not call it again unless they ask you to.'
 
@@ -355,13 +436,7 @@ describe('an operation that runs only on the person’s own yes', () => {
   function expectRefused(result: Rpc['result']) {
     expect(result?.isError).toBe(true)
     expect(result?.content?.[0].text).toBe(REFUSAL)
-    expect(result?.structuredContent).toEqual({
-      decision: 'person_required',
-      operation: 'held-item-file',
-      changed: false,
-      url: LINK,
-      problem: expect.objectContaining({ status: 403, code: 'PERSON_DECISION_REQUIRED' }),
-    })
+    expect(result).not.toHaveProperty('structuredContent')
     expect(callOperation).not.toHaveBeenCalled()
     expect(vi.mocked(recordOperationCalled).mock.calls.map(([, call]) => call)).toEqual([
       expect.objectContaining({ operation: 'held-item-file', decision: 'person_required', status: 403 }),
@@ -372,10 +447,10 @@ describe('an operation that runs only on the person’s own yes', () => {
     expectRefused((JSON.parse(await legacyCall(outside, FILE_ITEM)) as Rpc).result)
   })
 
-  it('is refused for a 2026-07-28 client that does not declare form elicitation, in either mode', async () => {
+  it('is refused for a 2026-07-28 client that does not declare form elicitation, URL elicitation alone included', async () => {
     expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: {} })).result)
     vi.mocked(recordOperationCalled).mockReset()
-    expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: { elicitation: { url: {} } }, mode: 'tools' })).result)
+    expectRefused((await modernCall(outside, FILE_ITEM, { capabilities: { elicitation: { url: {} } } })).result)
   })
 
   it('is refused when no signing key exists to carry the question to a second round', async () => {
@@ -390,12 +465,20 @@ describe('an operation that runs only on the person’s own yes', () => {
     expectRefused(second.result)
   })
 
+  it('refuses a decision that has no page of its own, such as applying a proposal, for a client that cannot ask', async () => {
+    const call = { name: 'offer-apply', arguments: { name: 'offer-apply', input: { params: { id: 'p-1' } } } }
+    for (const result of [(await modernCall(outside, call, { capabilities: {} })).result, (JSON.parse(await legacyCall(outside, call)) as Rpc).result]) {
+      expect(result?.isError).toBe(true)
+      expect(result?.content?.[0].text).toContain('offer-apply runs only on the person\'s own yes')
+    }
+    expect(callOperation).not.toHaveBeenCalled()
+  })
+
   it('names no link when the deployment pins no origin, and still changes nothing', async () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', '')
     vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI', '')
     const result = (await modernCall(outside, FILE_ITEM, { capabilities: {} })).result
     expect(result?.content?.[0].text).toContain(`so nothing was changed. The person decides it in ${PRODUCT_NAME} themselves.`)
-    expect(result?.structuredContent).toMatchObject({ decision: 'person_required', url: null })
     expect(callOperation).not.toHaveBeenCalled()
   })
 
@@ -412,7 +495,8 @@ describe('an operation that runs only on the person’s own yes', () => {
   it('changes nothing when the person says no', async () => {
     const { state } = await askFor(outside, FILE_ITEM)
     const second = await modernCall(outside, FILE_ITEM, { extra: { inputResponses: accept(false), requestState: state } })
-    expect(second.result?.structuredContent).toEqual({ decision: 'declined', operation: 'held-item-file', changed: false })
+    expect(second.result).toMatchObject({ isError: true })
+    expect(second.result?.content?.[0].text).toMatch(/^Not allowed: the person did not confirm held-item-file, so nothing was changed/)
     expect(callOperation).not.toHaveBeenCalled()
   })
 

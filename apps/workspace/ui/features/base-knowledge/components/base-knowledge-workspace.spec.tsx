@@ -8,6 +8,7 @@ import type { BaseKnowledgeList, NormRecognition } from '@/lib/base-knowledge/wi
 import { BASE_KNOWLEDGE_ENTRIES, BASE_KNOWLEDGE_FOLDERS, BASE_KNOWLEDGE_TERRITORIES } from '@/app/dev/_fixtures/base-knowledge'
 import { countByFolder, countEntries } from '@/lib/base-knowledge/office/listing'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { useFilePreviewStore } from '@/features/documents/file-preview'
 import { BaseKnowledgeWorkspace } from './base-knowledge-workspace'
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), search: '' }))
@@ -43,16 +44,22 @@ vi.mock('@/features/documents', async (importOriginal) => ({
   },
 }))
 
-vi.mock('@/features/documents/file-preview', () => ({
+vi.mock('@/features/documents/file-preview', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/documents/file-preview')>()),
   fileItemFromStatus: (body: { id: string; filename: string }) => ({ ...body }),
-  FilePreviewDialog: ({ file, detailsLead, onClose }: { file: { filename: string } | null; detailsLead?: ReactNode; onClose: () => void }) =>
-    file ? (
-      <div role="dialog" aria-label={file.filename}>
-        <button type="button" onClick={onClose}>close</button>
-        {detailsLead}
-      </div>
-    ) : null,
 }))
+
+function StoreHost(): ReactNode {
+  const file = useFilePreviewStore((state) => state.file)
+  const detailsLead = useFilePreviewStore((state) => state.context.detailsLead)
+  const close = useFilePreviewStore((state) => state.close)
+  return file ? (
+    <div role="dialog" aria-label={file.filename}>
+      <button type="button" onClick={close}>close</button>
+      {detailsLead}
+    </div>
+  ) : null
+}
 
 const RECOGNITION: NormRecognition = {
   proposals: [
@@ -119,6 +126,7 @@ const renderWorkspace = () =>
     <I18nProvider initialLocale="de" fixedLocale>
       <TooltipProvider>
         <BaseKnowledgeWorkspace uploadCollection="archiv_org-1" />
+        <StoreHost />
       </TooltipProvider>
     </I18nProvider>,
   )
@@ -137,6 +145,7 @@ afterEach(() => {
   navigation.replace.mockReset()
   navigation.back.mockReset()
   navigation.search = ''
+  useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false, handoff: false, keepsSubject: false, viewerTarget: null, context: {} })
 })
 
 describe('BaseKnowledgeWorkspace', () => {
@@ -383,6 +392,7 @@ describe('BaseKnowledgeWorkspace', () => {
       <I18nProvider initialLocale="de" fixedLocale>
         <TooltipProvider>
           <BaseKnowledgeWorkspace />
+          <StoreHost />
         </TooltipProvider>
       </I18nProvider>,
     )

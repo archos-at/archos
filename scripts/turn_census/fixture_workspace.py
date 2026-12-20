@@ -11,6 +11,8 @@ from typing import Any
 from fixture_bff import ROOT
 from fixture_bff import _fold
 
+from agent.common.merged_routes import SLOTS
+
 FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "workspace"
 VOCABULARY = ROOT / "apps" / "workspace" / "bff" / "text" / "operation-search-vocabulary.json"
 
@@ -20,7 +22,10 @@ MAX_SEARCH_QUERY_LENGTH = 200
 PREFIX_MATCH_MIN_LENGTH = 5
 COMPOUND_MIN_LENGTH = 10
 MIN_WORD_LENGTH = 2
-PROPOSED_TEXT = "Proposed — the person decides. Nothing was changed."
+PROPOSED_TEXT = "Waits for the person: {summary} (proposal {proposal_id}). Nothing has changed yet."
+OFFICE_SHELF = "office_shelf"
+SHELF_ROUTE = {OFFICE_SHELF: "office", "personal": "personal"}
+SHELF_REFUSAL = 'needs shelf: "office_shelf" for the office shelf, or a project id from project-list'
 
 _NOT_ALNUM = re.compile(r"[^a-z0-9]+")
 
@@ -30,6 +35,9 @@ class Vocabulary:
         vocabulary = json.loads(path.read_text(encoding="utf-8"))
         self.terms: list[tuple[str, list[str]]] = list(vocabulary["terms"].items())
         self.inflections: frozenset[str] = frozenset(vocabulary["inflections"])
+        self.phrases: list[tuple[list[str], list[str]]] = [
+            (phrase.split(" "), meanings) for phrase, meanings in vocabulary["phrases"].items()
+        ]
 
     def _is_form_of(self, word: str, term: str) -> bool:
         if len(term) < PREFIX_MATCH_MIN_LENGTH:
@@ -59,9 +67,21 @@ class Vocabulary:
             end = at + len(term)
         return parts if len(parts) >= 2 else []
 
-    def groups(self, query: str) -> list[list[str]]:
+    def _take_phrases(self, words: list[str]) -> tuple[list[str], list[list[str]]]:
+        rest = list(words)
         groups: list[list[str]] = []
-        for word in (word for word in _NOT_ALNUM.split(_fold(query)) if len(word) >= MIN_WORD_LENGTH):
+        for phrase, meanings in self.phrases:
+            size = len(phrase)
+            at = next((i for i in range(len(rest)) if rest[i : i + size] == phrase), -1)
+            while at >= 0:
+                del rest[at : at + size]
+                groups.append(list(meanings))
+                at = next((i for i in range(len(rest)) if rest[i : i + size] == phrase), -1)
+        return rest, groups
+
+    def groups(self, query: str) -> list[list[str]]:
+        words, groups = self._take_phrases([word for word in _NOT_ALNUM.split(_fold(query)) if word])
+        for word in (word for word in words if len(word) >= MIN_WORD_LENGTH):
             parts = self._compound(word)
             for part in parts or [word]:
                 groups.append([part, *self._meanings(part)])
@@ -112,7 +132,14 @@ def _contains(words: list[str], word: str) -> bool:
 
 
 def _index(op: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
-    return _words(op["name"]), _words(op["summary"]), _words(op["description"])
+    variants = list(op.get("variants", {}).values())
+    routes = [name for variant in variants for name in variant["routes"].values()]
+    name = " ".join([op["name"], *routes])
+    summary = ". ".join([op["summary"], *(variant["summary"] for variant in variants)])
+    description = " ".join(
+        [op["description"], *(json.loads(variant["describe"])["description"] for variant in variants)]
+    )
+    return _words(name), _words(summary), _words(description)
 
 
 def _scorer(query: str, groups: list[list[str]], corpus: list[dict[str, Any]]) -> Any:
@@ -170,6 +197,15 @@ def _failure(message: str) -> dict[str, Any]:
     return {"isError": True, "content": [{"type": "text", "text": message}]}
 
 
+def _flat(call_input: Any) -> dict[str, Any]:
+    given = call_input if isinstance(call_input, dict) else {}
+    slots = {name: given[name] for name in SLOTS if isinstance(given.get(name), dict)}
+    flat = {name: value for name, value in given.items() if name not in slots}
+    for fields in slots.values():
+        flat.update(fields)
+    return flat
+
+
 def _missing(schema: dict[str, Any], value: Any, where: str) -> list[str]:
     if not isinstance(schema, dict) or schema.get("type") != "object":
         return []
@@ -179,6 +215,26 @@ def _missing(schema: dict[str, Any], value: Any, where: str) -> list[str]:
         if key in present:
             gaps.extend(_missing(child, present[key], f"{where}{key}."))
     return gaps
+
+
+def _domains(op: dict[str, Any]) -> set[str]:
+    return {op["domain"], *(name for variant in op.get("variants", {}).values() for name in variant["domains"])}
+
+
+def _destructive_when(op: dict[str, Any]) -> dict[str, str]:
+    values = op.get("variants", {})
+    destructive = [value for value, variant in values.items() if variant["destructive"]]
+    if not destructive or len(destructive) == len(values):
+        return {}
+    return {"destructiveWhen": f"{op['discriminator']}: {', '.join(destructive)}"}
+
+
+def _value_refusal(op: dict[str, Any]) -> str:
+    values = ", ".join(op["variants"])
+    return (
+        f"{op['name']} needs {op['discriminator']}: one of {values}. "
+        f'describe-operation with {{ name: "{op["name"]}", variant }} shows the input of one.'
+    )
 
 
 class FixtureWorkspace:
@@ -203,12 +259,20 @@ class FixtureWorkspace:
                 "domain": op["domain"],
                 "readOnly": op["readOnly"],
                 "destructive": op["destructive"],
+                **_destructive_when(op),
                 "score": score(op),
             }
             for op in self.operations
-            if not domain or op["domain"] == domain
+            if not domain or domain in _domains(op)
         ]
-        return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: hit["score"], reverse=True)
+        groups = self.vocabulary.groups(query)
+        asked = [group for group in groups if group[0] not in STOPWORDS] or groups
+
+        def coverage(hit: dict[str, Any]) -> int:
+            tokens = set(_words(hit["name"]))
+            return sum(1 for group in asked if any(word in tokens for word in group))
+
+        return sorted((hit for hit in hits if hit["score"] > 0), key=lambda hit: (-hit["score"], -coverage(hit)))
 
     def search(self, arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments.get("query") or "")
@@ -243,15 +307,24 @@ class FixtureWorkspace:
         op = self.by_name.get(name)
         if op is None:
             return self._unknown(name)
-        return {"content": [{"type": "text", "text": op["describe"]}], "structuredContent": json.loads(op["describe"])}
+        value = arguments.get("variant")
+        if value is not None:
+            variant = (op.get("variants") or {}).get(value)
+            if variant is None:
+                return _failure(_value_refusal(op))
+            op = variant
+        data = json.loads(op["describe"])
+        schema = json.dumps(data["inputSchema"], ensure_ascii=False, separators=(",", ":"))
+        text = op["describeText"].replace("{summary}", data["summary"]).replace("{description}", data["description"])
+        values = "\n".join(f"{value}: {line}" for value, line in data.get("variants", {}).items())
+        text = text.replace("{values}", values).replace("{inputSchema}", schema)
+        return {"content": [{"type": "text", "text": text}], "structuredContent": data}
 
-    def _read(self, op: dict[str, Any], call_input: dict[str, Any]) -> dict[str, Any]:
-        data = (self.office.get("reads") or {}).get(op["name"])
+    def _read(self, op: dict[str, Any], call_input: dict[str, Any], route: str) -> dict[str, Any]:
+        data = (self.office.get("reads") or {}).get(route)
         if data is None:
             return _failure(f"{op['name']} failed on the server. Try again; if it persists, report it.")
-        params = call_input.get("params") or {}
-        query = call_input.get("query") or {}
-        key = params.get("id") or query.get("projectId")
+        key = call_input.get("id") or call_input.get("projectId")
         if isinstance(data, dict) and key is not None and key in data:
             return _success(data[key])
         if isinstance(data, dict) and any(_is_project_id(k, self.office) for k in data):
@@ -268,9 +341,10 @@ class FixtureWorkspace:
             )
         facts = [
             f"{key}: {value}"
-            for part in ("body", "query", "params")
-            for key, value in (call_input.get(part) or {}).items()
-            if isinstance(value, str | int | float | bool) and str(value).strip()
+            for key, value in call_input.items()
+            if key not in {op.get("discriminator"), "shelf", "idempotencyKey"}
+            and isinstance(value, str | int | float | bool)
+            and str(value).strip()
         ][:4]
         summary = op["summary"].rstrip(".") + (f" ({', '.join(facts)})" if facts else "")
         seed = json.dumps([conversation, op["name"], call_input], sort_keys=True, ensure_ascii=False)
@@ -280,7 +354,7 @@ class FixtureWorkspace:
             if all(existing != proposal_id for existing, _ in filed):
                 filed.append((proposal_id, summary))
         return {
-            "content": [{"type": "text", "text": PROPOSED_TEXT}],
+            "content": [{"type": "text", "text": PROPOSED_TEXT.format(summary=summary, proposal_id=proposal_id)}],
             "structuredContent": {
                 "decision": "propose",
                 "proposalId": proposal_id,
@@ -294,10 +368,27 @@ class FixtureWorkspace:
         op = self.by_name.get(name)
         if op is None:
             return self._unknown(name)
-        call_input = arguments.get("input") if isinstance(arguments.get("input"), dict) else {}
-        if op["readOnly"]:
-            return self._read(op, call_input)
-        return self._propose(op, call_input, conversation)
+        call_input = _flat(arguments.get("input"))
+        if "variants" not in op:
+            if op["readOnly"]:
+                return self._read(op, call_input, op["name"])
+            return self._propose(op, call_input, conversation)
+        variant = op["variants"].get(call_input.get(op["discriminator"]) or op.get("defaultValue"))
+        if variant is None:
+            return _failure(_value_refusal(op))
+        routes = variant["routes"]
+        shelf = call_input.get("shelf") or call_input.get("id")
+        if "any" not in routes and not shelf:
+            return _failure(f"{op['name']} {SHELF_REFUSAL}.")
+        route = routes.get("any") or routes.get(SHELF_ROUTE.get(shelf, "project"))
+        if route is None:
+            return _failure(f"{op['name']} has no {shelf} shelf.")
+        if variant["readOnly"]:
+            on_project = {**call_input, "id": shelf}
+            return self._read(op, on_project if route == routes.get("project") else call_input, route)
+        return self._propose(
+            {**variant, "name": op["name"], "discriminator": op["discriminator"]}, call_input, conversation
+        )
 
     def handle(self, body: dict[str, Any], conversation: str | None) -> dict[str, Any]:
         params = body.get("params") if isinstance(body.get("params"), dict) else {}

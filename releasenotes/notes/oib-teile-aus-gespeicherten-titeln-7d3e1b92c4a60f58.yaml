@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Released OIB documents with hashed file names are now named and found by
+    their stored title: the family overview of an OIB-Richtlinie, „OIB 2.3“
+    as a document name and the held-works check no longer depend on the old
+    file-name pattern.

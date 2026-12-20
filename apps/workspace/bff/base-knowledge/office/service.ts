@@ -255,7 +255,7 @@ export async function uploadBaseKnowledge(
 ): Promise<BaseKnowledgeEntry> {
   requireManage(session)
   if (folderId && !(await isStandardsFolder(session, folderId))) {
-    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-folder-list, or omit it.')
+    throw new UnprocessableError('folderId is not a base-knowledge folder; take one from base-knowledge-get `view: folders`, or omit it.')
   }
   const target = folderId ?? (await standardsRoot(session.organizationId)).id
   let entryId: string | null = null
@@ -320,7 +320,7 @@ export async function confirmBaseKnowledge(
 export async function reviseProposal(session: AuthorizedSession, entryId: string, body: Partial<EntryValues>): Promise<void> {
   requireManage(session)
   const { stored } = await findEntry(session, entryId)
-  if (stored.confirmed) throw new ConflictError('This entry is confirmed; edit it with base-knowledge-update instead.')
+  if (stored.confirmed) throw new ConflictError('This entry is confirmed; edit it with base-knowledge-change `act: update` instead.')
   const values = merged(stored.values, valuesOf(body))
   if (JSON.stringify(values) === JSON.stringify(stored.values)) return
   const { filedFrom } = stored.provenance

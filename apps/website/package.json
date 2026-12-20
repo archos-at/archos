@@ -26,11 +26,11 @@
     "github-slugger": "2.0.0",
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
-    "nodemailer": "10.6.2",
+    "nodemailer": "10.6.4",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "0.5.3",
+    "@astrojs/compiler-rs": "0.6.0",
     "@axe-core/playwright": "^4.14.1",
     "@types/d3-array": "3.2.2",
     "axe-core": "4",

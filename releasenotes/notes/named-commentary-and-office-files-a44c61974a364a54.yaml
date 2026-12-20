@@ -1,0 +1,22 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    A question that names the Erläuterungen of an edition, such as "OIB-Richtlinie
+    2 Erläuterungen Ausgabe April 2019", now answers from those Erläuterungen,
+    not from the guideline of the same year.
+  - >
+    A question that names an OIB guideline no longer ends with drawings,
+    reports or screenshots from the office library that have nothing to do
+    with that guideline.
+  - >
+    The line saying what was left out now comes at the end of the answer, with
+    how many passages it left out and how to include them.
+  - >
+    The overview of a guideline lists the new Punkte of its change list in
+    order of their number.
+  - >
+    A question about what changed in the tables of a guideline shows the
+    tables changed in content first, then those changed only editorially, and
+    never puts a table without change marks ahead of them.

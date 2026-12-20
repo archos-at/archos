@@ -6,7 +6,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { BACKEND_OPERATIONS } from '../backend-operations'
 import { AGENT_OPERATIONS } from '../catalog'
-import { isExposedTo } from '../exposure'
+import { isOfferedTo, isOnDoor } from '../exposure'
 import { buildMcpServer } from '../mcp-server'
 import type { AgentPrincipal } from '../principal'
 import { DOOR_DOCS } from './docs.generated'
@@ -24,15 +24,15 @@ const session = {
   permissions: [],
   featureFlags: null,
 }
-const outside: AgentPrincipal = { actor: 'external_agent', clientId: 'c', scopes: [], session }
-const inProduct: AgentPrincipal = { actor: 'piloti', clientId: null, scopes: [], session }
+const outside: AgentPrincipal = { actor: 'external_agent', credential: 'person', clientId: 'c', scopes: [], session }
+const inProduct: AgentPrincipal = { actor: 'piloti', credential: 'turn', clientId: null, scopes: [], session }
 
 beforeAll(() => {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
 })
 
 async function rpc(principal: AgentPrincipal, method: string, params: Record<string, unknown> = {}) {
-  const handler = createMcpHandler(() => buildMcpServer(principal, 'search'), { responseMode: 'json' })
+  const handler = createMcpHandler(() => buildMcpServer(principal), { responseMode: 'json' })
   const response = await handler.fetch(
     new Request('https://app.example.test/api/mcp', {
       method: 'POST',
@@ -50,7 +50,7 @@ describe('resources for an outside agent', () => {
     const { result } = await rpc(outside, 'resources/read', { uri: CATALOG_URI })
     const text = (result?.contents as { text: string }[])[0].text
     expect(text).toContain('`project-list` (read)')
-    const withheld = AGENT_OPERATIONS.find((op) => !isExposedTo('external', op.name))
+    const withheld = AGENT_OPERATIONS.find((op) => !isOfferedTo('person', op.name))
     if (withheld) expect(text).not.toContain(`\`${withheld.name}\``)
   })
 })
@@ -65,9 +65,9 @@ describe('the door docs', () => {
   it('names only operations its door offers (ADR-0131, rule 8): the office guide an outside agent’s, the platform guide the platform door’s', () => {
     const names = new Set([...AGENT_OPERATIONS, ...BACKEND_OPERATIONS].map((op) => op.name))
     for (const [doc, text] of Object.entries(DOOR_DOCS)) {
-      const audience = doc.startsWith('platform/') ? 'platform' : 'external'
+      const offered = (name: string) => (doc.startsWith('platform/') ? isOnDoor(name, 'platform') : isOfferedTo('person', name))
       for (const [, name] of text.matchAll(/`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`/g)) {
-        if (names.has(name)) expect({ doc, name, offered: isExposedTo(audience, name) }).toEqual({ doc, name, offered: true })
+        if (names.has(name)) expect({ doc, name, offered: offered(name) }).toEqual({ doc, name, offered: true })
       }
     }
   })
@@ -99,9 +99,9 @@ describe('completions and the project resource, through the real SDK', () => {
     read.mockRestore()
   })
 
-  it('loads an office skill with skill-get and completes its name from skill-search', async () => {
-    const read = vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, name, input) => {
-      if (name === 'skill-search') return { body: { skills: [{ name: 'stair-check' }, { name: 'client-letter' }], total: 2 } }
+  it('loads an office skill with skill-get and completes its name from skill-get `view: search`', async () => {
+    const read = vi.spyOn(discovery, 'readOperationBody').mockImplementation(async (_ctx, _name, input) => {
+      if (input.view === 'search') return { body: { skills: [{ name: 'stair-check' }, { name: 'client-letter' }], total: 2 } }
       const wanted = (input.params as { name: string }).name
       return wanted === 'stair-check'
         ? { body: { skill: { name: 'stair-check', description: 'Checks stairs.', origin: 'org', body: 'Measure every riser.' } } }
@@ -113,6 +113,7 @@ describe('completions and the project resource, through the real SDK', () => {
     expect((loaded.result?.messages as { content: { text: string } }[])[0].content.text).toContain('Measure every riser.')
     const missing = await rpc(outside, 'prompts/get', { name: 'office-skill', arguments: { skill: 'nope' } })
     expect((missing.result?.messages as { content: { text: string } }[])[0].content.text).toContain('stair-check, client-letter')
+    expect(read).toHaveBeenCalledWith(expect.anything(), 'skill-get', { view: 'search', query: { limit: expect.any(Number) } })
     expect(read).toHaveBeenCalledWith(expect.anything(), 'skill-get', { params: { name: 'stair-check' } })
     read.mockRestore()
   })
@@ -127,7 +128,7 @@ describe('completions and the project resource, through the real SDK', () => {
     expect(listed).toContainEqual(expect.objectContaining({ uri: 'workspace://project/p-1', name: 'Haus Josef' }))
     const { result } = await rpc(outside, 'resources/read', { uri: 'workspace://project/p-1' })
     expect(JSON.parse((result?.contents as { text: string }[])[0].text)).toEqual({ project: { id: 'p-1' }, counts: { documents: 1 } })
-    expect(read).toHaveBeenCalledWith(expect.anything(), 'project-overview-get', { params: { id: 'p-1' } })
+    expect(read).toHaveBeenCalledWith(expect.anything(), 'project-get', { view: 'overview', params: { id: 'p-1' } })
     read.mockRestore()
   })
 })

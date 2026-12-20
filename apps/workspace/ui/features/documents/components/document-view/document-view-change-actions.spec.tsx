@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { askFrameOn, dropAskFrame } from '@/features/chat/ask-frame'
+import { askFrameOn, dropAskFrame, regionOf } from '@/features/chat/ask-frame'
 import { EMPTY_REVISION_LINKS } from '@/lib/documents/revision-links'
 import { installLayoutObservers } from '@/test-utils/layout-observers'
 import { layOutPdfPages } from '@/test-utils/pdf-page-layout'
@@ -231,7 +231,7 @@ describe('the change card\'s next steps', () => {
 
     fireEvent.click(within(await screen.findByTestId('change-card')).getByTestId('change-ask'))
 
-    expect(askFrameOn('doc-1')?.region).toEqual({ page: 1, x: 0.4, y: 0.3, w: 0.05, h: 0.04 })
+    expect(regionOf(askFrameOn('doc-1'))).toEqual({ page: 1, x: 0.4, y: 0.3, w: 0.05, h: 0.04 })
     expect(nav.push).not.toHaveBeenCalled()
   })
 

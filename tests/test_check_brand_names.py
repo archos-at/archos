@@ -56,8 +56,8 @@ def test_a_brand_word_in_a_name_is_a_hit(checker, token, hits):
 
 @pytest.mark.parametrize(
     "token",
-    ["Piloti", "Grid", "ARCHOS", "Archos", "grid", "grid-cols-2", "inline-grid", "gridTemplateColumns", "FileGrid",
-     "document_grid", "subgrid", "app.piloti.at", "inbox.archos.tech"],
+    ["Piloti", "Grid", "ARCHOS", "Archos", "grid", "grid-cols-2", "inline-grid", "gridTemplateColumns", "gridColor",
+     "FileGrid", "document_grid", "subgrid", "app.piloti.at", "inbox.archos.tech"],
 )  # fmt: skip
 def test_prose_css_the_layout_noun_and_host_names_are_not(checker, token):
     assert checker.brand_words(token) == []
@@ -119,6 +119,11 @@ def test_the_external_names_the_owner_kept_are_not_counted(checker):
     assert checker.count_text("bucket grid-documents, `grid-org-${id}`, grid-org-o1-abc") == 0
     assert checker.count_text("alias piloti_corpus and piloti_office") == 0
     assert checker.count_text("image grid-oib-backend, grid_document_id, piloti_corpus_v2") == 3
+
+
+def test_the_geometry_library_grid_readers_are_not_counted(checker):
+    assert checker.count_text("geometry.parseGridAxes(buffer) ?? geometry.parseGridLines(buffer)") == 0
+    assert checker.count_text("const parseGridTags = 1") == 1
 
 
 def test_a_legacy_module_that_says_when_it_goes_is_not_counted(checker, repo):

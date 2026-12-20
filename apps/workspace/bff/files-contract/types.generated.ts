@@ -126,7 +126,7 @@ export type FilesFact = {
     value: string;
 };
 
-export type FilesFactKey = 'building_class' | 'storeys_above_ground' | 'storeys_below_ground' | 'building_height' | 'gross_floor_area' | 'usable_floor_area' | 'plot_area' | 'floor_area_ratio' | 'site_coverage_ratio' | 'units' | 'parking_spaces' | 'use' | 'construction_method' | 'escape_route_length' | 'room_height' | 'energy_class' | 'heating_demand';
+export type FilesFactKey = 'building_class' | 'storeys_above_ground' | 'storeys_below_ground' | 'building_height' | 'escape_level' | 'gross_floor_area' | 'usable_floor_area' | 'plot_area' | 'floor_area_ratio' | 'site_coverage_ratio' | 'units' | 'parking_spaces' | 'use' | 'construction_method' | 'escape_route_length' | 'room_height' | 'energy_class' | 'heating_demand';
 
 export type FilesFacts = {
     ai_processing_attested?: boolean | null;

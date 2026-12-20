@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from typing import Any
+
+from agent.common.action_rows import ActionRow
+from agent.common.door_calls import LAW_LOOKUP
+from agent.common.door_sources import hits_from_door_sources
+from agent.common.grounding_block import GroundingBlock
+from agent.common.grounding_block import adopt_grounding_block
+from agent.common.tool_calls import CONCLUSION_ARG
+from agent.knowledge.law_lookup.render import citation_lanes
+
+if TYPE_CHECKING:
+    from agent.tools.workspace.client import ToolResult
+
+LAW_LOOKUP_OPERATION = LAW_LOOKUP
+
+LAW_LOOKUP_TOOL = "law_lookup"
+
+HITS_KEY = "hits"
+
+
+async def without_conclusion(arguments: dict[str, Any]) -> dict[str, Any]:
+    given = arguments.get("input")
+    if not isinstance(given, dict):
+        return arguments
+    return {**arguments, "input": {key: value for key, value in given.items() if key != CONCLUSION_ARG}}
+
+
+def law_row(call_input: dict[str, Any]) -> ActionRow:
+    return ActionRow(
+        "law",
+        query=str(call_input.get("query") or call_input.get("instrument") or "").strip(),
+        target=str(call_input.get("instrument") or "").strip(),
+    )
+
+
+async def present(result: ToolResult, _arguments: dict[str, Any], observed: dict[str, Any]) -> str:
+    if result.is_error:
+        return result.text
+    hits = hits_from_door_sources(result.records)
+    observed[HITS_KEY] = len(hits)
+    if hits:
+        adopt_grounding_block(
+            GroundingBlock(
+                preamble="",
+                degraded_banner="",
+                hits=hits,
+                lanes=citation_lanes(hits),
+                tool=LAW_LOOKUP_TOOL,
+            ),
+            result.text,
+        )
+    return result.text

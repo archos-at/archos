@@ -186,14 +186,15 @@ async def read_file(file_path: str) -> str:
     return "the set-aside text"
 
 
-async def test_a_read_of_the_agents_own_files_names_which_ones() -> None:
+async def test_a_read_of_a_set_aside_result_or_the_history_never_reaches_the_chat() -> None:
     builder = StateGraph(MessagesState)
     builder.add_node("tools", ToolNode([read_file]))
     builder.add_edge(START, "tools")
     builder.add_edge("tools", END)
     calls = [
-        {"name": "read_file", "args": {"file_path": "/large_tool_results/c0"}, "id": "c1"},
+        {"name": "read_file", "args": {"file_path": "/large_tool_results/call_xI9w"}, "id": "c1"},
         {"name": "read_file", "args": {"file_path": "/conversation_history/thread.md"}, "id": "c2"},
+        {"name": "read_file", "args": {"file_path": "/project/Einreichplan.pdf.md"}, "id": "c3"},
     ]
 
     bodies = [
@@ -205,7 +206,42 @@ async def test_a_read_of_the_agents_own_files_names_which_ones() -> None:
         )
     ]
 
-    assert {body.step.mount for body in bodies if body.step.kind == "tool"} == {"results", "history"}
+    assert [(type(body).__name__, body.step.mount) for body in bodies if body.step.kind == "tool"] == [
+        ("StepStartedBody", "project"),
+        ("StepFinishedBody", "project"),
+    ]
+
+
+@tool(description="Run an operation.")
+async def call_operation(name: str, input: dict) -> str:  # noqa: A002 - the door's own argument name
+    return "listed"
+
+
+async def test_a_files_browse_call_is_stepped_as_the_verb_it_runs_on_its_mount() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([call_operation]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    calls = [
+        {
+            "name": "call_operation",
+            "args": {"name": "files-browse", "input": {"how": "list", "path": "/office/"}},
+            "id": "c1",
+        },
+        {"name": "call_operation", "args": {"name": "project-get", "input": {}}, "id": "c2"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    started = {(body.step.tool, body.step.mount) for body in bodies if isinstance(body, StepStartedBody)}
+    assert started == {("ls", "office"), ("call_operation", None)}
 
 
 async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:

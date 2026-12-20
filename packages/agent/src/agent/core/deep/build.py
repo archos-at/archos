@@ -92,14 +92,13 @@ def compose_deep_chat(
     tools: Sequence[BaseTool],
     store: BaseStore,
     checkpointer: BaseCheckpointSaver | None,
-    estate: Any = None,
     research_config: Any = None,
     builder: Any = None,
     models: Mapping[str, BaseChatModel] | None = None,
 ) -> tuple[CompiledStateGraph, tuple[BaseTool, ...], CompositeBackend]:
     plain_profile(model)
     bound = tuple(sorted(tools, key=lambda tool: tool.name))
-    backend = chat_backend(store, estate)
+    backend = chat_backend(store)
     build = BuildContext(
         config=research_config, builder=builder, tools=bound, backend=backend, models=dict(models or {})
     )
@@ -108,7 +107,7 @@ def compose_deep_chat(
         tools=list(bound),
         system_prompt=sentinel_system_message(),
         middleware=[
-            chat_filesystem(backend, estate, evict_tokens=EVICT_TOOL_TOKENS),
+            chat_filesystem(backend, evict_tokens=EVICT_TOOL_TOKENS),
             ChatSummarization(model, backend),
             *our_middleware(build),
         ],
@@ -130,14 +129,12 @@ def chat_provider(llm: BaseChatModel) -> LLMProvider:
 
 
 async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
-    from agent.core.register import _chat_bound
-    from agent.core.register import _estate_backend
     from agent.core.register import _load_tools
 
     research_config = builder.get_function_config("shallow_research_agent")
     llm = await get_langchain_llm(builder, research_config.llm)
     provider = chat_provider(llm)
-    loaded = _chat_bound(await _load_tools(research_config, builder), research_config, builder)
+    loaded = await _load_tools(research_config, builder)
     tools = bind_to_code([*loaded, deep_ask_user_tool])
     models: dict[str, BaseChatModel] = {}
     if research_config.card_repair_llm:
@@ -151,7 +148,6 @@ async def build_deep_chat(config: Any, builder: Any) -> DeepChat:
         tools=tools,
         store=await get_draft_store(),
         checkpointer=FencedCheckpointer(await get_checkpointer(config.checkpoint_db)),
-        estate=_estate_backend(research_config, builder),
         research_config=research_config,
         builder=builder,
     )

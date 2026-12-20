@@ -1,4 +1,6 @@
 import type { FileItem } from '@/features/documents/components/project-file-workspace'
+import type { AnnotationView } from '@/lib/annotations/types'
+import { ANNA, base, reply } from '../annotations/fixtures'
 
 export const TEXT_FIXTURES: Record<'markdown' | 'csv' | 'text', FileItem> = {
   markdown: {
@@ -104,3 +106,30 @@ Ergebnis
   fordert die Vorlage des Rauchableitungsnachweises fuer das Treppenhaus
   binnen vier Wochen nach.
 `
+
+const onWords = (number: number, exact: string, fields: Partial<AnnotationView>): AnnotationView => ({
+  ...base,
+  documentId: 'dev-doc-md',
+  revisionNumber: 1,
+  id: `dev-doc-md-ann-${number}`,
+  number,
+  shape: 'point',
+  x: 0.5,
+  y: 0.5,
+  kind: 'question',
+  body: '',
+  anchor: 'passage',
+  passage: { exact, prefix: '', suffix: '' },
+  ...fields,
+})
+
+export const MARKDOWN_MARKS: AnnotationView[] = [
+  onWords(1, 'Nachweis der zwei Fluchtwege je Nutzungseinheit', {
+    kind: 'defect',
+    body: 'Beim Dachgeschoss fehlt der zweite Fluchtweg noch im Plan.',
+    assigneeUserId: ANNA.userId,
+    assigneeName: ANNA.name,
+    replies: [reply('dev-doc-md-ann-1', ANNA, 30, 'Ich ergänze ihn im Schnitt B-B.')],
+  }),
+  onWords(2, 'max. 40 m im notwendigen Flur', { body: 'Gilt das auch für den Stichflur im 2. OG?' }),
+]

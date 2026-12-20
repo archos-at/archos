@@ -256,7 +256,7 @@ async def test_what_the_service_understood_becomes_the_reading(rows):
         "page": 1,
     }
     assert row.dossier == {
-        "version": 1,
+        "version": 2,
         "document_type": "fire_safety_concept",
         "title": "Brandschutzkonzept",
         "summary": "Brandschutzkonzept für das Wohnhaus.",

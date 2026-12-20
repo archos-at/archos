@@ -74,7 +74,7 @@ Each row says what happens to the item: KEEP (stays as is), MW (moves into a dee
 
 ## 2. Target design
 
-**One graph, built once at boot, one thread per conversation.** `core/deep/build.py: build_deep_chat(config, builder)` runs from `chat_deepresearcher_agent` when `chat_harness` is `deep` or `compare`. It reuses `_load_tools`, `_chat_bound` and `_estate_backend` from `core/register.py` on the `shallow_research_agent` function's config, read with `builder.get_function_config`.
+**One graph, built once at boot, one thread per conversation.** `core/deep/build.py: build_deep_chat(config, builder)` runs from `chat_deepresearcher_agent` when `chat_harness` is `deep` or `compare`. It reuses `_load_tools` from `core/register.py` on the `shallow_research_agent` function's config, read with `builder.get_function_config`.
 
 ```
 create_deep_agent(
@@ -134,7 +134,7 @@ Overrides by name land in the deepagents slots; the rest is in our section, oute
   - `office.md`: org instructions, platform lessons, per-tenant switches.
   - `project.md`: profile and project memory, jurisdiction and parcel notes, the bounded inventory.
   - `me.md`: personal memory.
-- `/large_tool_results/` and `/conversation_history/` → a `StoreBackend` namespace `("conversation", id, "scratch")`. It is erased with the conversation, like `delete_conversation_tool_data`.
+- `/large_tool_results/` and `/conversation_history/` → a `StoreBackend` namespace `("conversation", id, "scratch")`. It is erased with the conversation, like `delete_conversation_tool_data`. The read tools reach it with an estate bound too: a path the composite routes never goes to the estate ([agent-filesystem.md](../architecture/agent-filesystem.md#6-herleitung-and-wire)), and a read there is no step in the Herleitung.
 
 `artifacts_root` must not be `/drafts/`, because today's `composite_backend` (`filesystem.py:141`) would put offloads into drafts the person sees.
 

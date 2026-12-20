@@ -8,6 +8,7 @@ import { useChatStore } from '@/features/chat/store'
 import { useNewChatParam } from '@/features/chat/hooks/use-new-chat-param'
 import { ChatArrivalProvider, type ChatArrival } from '@/features/layout/hooks/use-thread-phase'
 import { linkedSession } from '@/features/chat/stores/server-sides'
+import { useDocumentQuestionArrival } from '@/features/documents/hooks/use-document-question-arrival'
 
 interface PersonalChatClientProps {
   canCollaborate: boolean
@@ -42,9 +43,15 @@ const PersonalChatContent = ({ canCollaborate, arrival }: PersonalChatClientProp
   const newParam = searchParams?.get('new') ?? null
   const startNewChat = useCallback(() => {
     startNewSessionDraft()
-    if (pathname) router.replace(pathname, { scroll: false })
-  }, [pathname, router, startNewSessionDraft])
+    if (!pathname) return
+    const params = new URLSearchParams(searchParams?.toString() ?? '')
+    params.delete('new')
+    params.delete('session')
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [pathname, router, searchParams, startNewSessionDraft])
   useNewChatParam(newParam, isAuthenticated && Boolean(userId), startNewChat)
+  useDocumentQuestionArrival(Boolean(newParam))
 
   const linked = useChatStore((s) => (sessionParam ? linkedSession(s, null, sessionParam) : null))
   useEffect(() => {

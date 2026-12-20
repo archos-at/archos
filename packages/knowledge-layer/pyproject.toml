@@ -35,4 +35,5 @@ all = [
 [project.entry-points."nat.plugins"]
 knowledge_layer = "knowledge_layer.register"
 knowledge_layer_browse = "knowledge_layer.browse.tool"
+knowledge_layer_estate = "knowledge_layer.estate.tool"
 knowledge_layer_read_passage = "knowledge_layer.read_passage.tool"

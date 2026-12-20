@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
+import { useModifierLabel } from '@/components/shell/shortcut-keys'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import {
@@ -234,6 +235,7 @@ function ShownLayer({
     null
   )
   const t = useTranslations(filesCopy)
+  const mod = useModifierLabel()
   const press = useRef<Press>({ pointers: new Set(), start: null, cancelled: false })
   const { reportPageSize, draft, proposal, setting, open, hoveredId, lengthM, step, measuring } =
     calibration
@@ -396,7 +398,7 @@ function ShownLayer({
                 top: `calc(${pct(cursor.point.y)} - 8px)`,
               }}
             >
-              {t(`review.measure.snapped.${cursor.kind}`)}
+              {t(`review.measure.snapped.${cursor.kind}`, { key: mod })}
             </span>
           )}
         </>

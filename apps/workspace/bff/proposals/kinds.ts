@@ -6,6 +6,7 @@ import { validateProfilePatchVocabulary } from '@/lib/project-profile/intake-voc
 import { folderPathKey } from '@/lib/projects/folders'
 import { MEMORY_WRITE_PERMISSIONS } from '@/lib/projects/service'
 import { applyMemory, applyProjectProfile, noteLabel, type ApplyContext } from './appliers'
+import type { OwnShelfRecord } from './applier-origin'
 import { applyOperation, requireProposableOperation } from './operation-applier'
 import { applyFileOperations, operationLabel, REQUIRED_FIELDS } from './executors'
 import { applyOfficeShelfNorm } from '@/lib/office-shelf/project-norms/move'
@@ -158,7 +159,7 @@ export function summaryOf(typed: KindPayload): string {
   }
 }
 
-export type KindApplyContext = Omit<ApplyContext, 'projectId'> & { projectId: string | null }
+export type KindApplyContext = Omit<ApplyContext, 'projectId'> & { projectId: string | null } & OwnShelfRecord
 
 function inProject(context: KindApplyContext): ApplyContext {
   if (!context.projectId) throw new Error('A memory note or a profile change is always made in a project')

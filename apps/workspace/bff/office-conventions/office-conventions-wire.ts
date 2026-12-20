@@ -23,7 +23,7 @@ export const CONVENTION_DECISIONS = ['confirmed', 'declined'] as const
 export type ConventionDecision = (typeof CONVENTION_DECISIONS)[number]
 
 export const decideConventionBodySchema = z.object({
-  lineKey: key.describe('The key of a line, from office-conventions-list.'),
+  lineKey: key.describe('The key of a line, from organization-get `view: conventions`.'),
   decision: z
     .enum([...CONVENTION_DECISIONS, 'undecided'])
     .describe(

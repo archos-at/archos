@@ -29,7 +29,7 @@ export interface ContextMay {
   personalShelf: boolean
   projectMemory: { readableFolderIds: string[] }
   workspaceRead: WorkspaceRead
-  features: { deepResearch: boolean; tasks: boolean }
+  features: { deepResearch: boolean; tasks: boolean; licensedText?: true }
 }
 
 export interface ContextRecorded {

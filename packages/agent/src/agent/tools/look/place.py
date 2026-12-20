@@ -9,6 +9,7 @@ from agent.common.grounding_block import SourceRegion
 from agent.common.grounding_block import render_grounding_block
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import legacy_shelf_for_collection_name
+from agent.common.source_records import SourceVersion
 from agent.knowledge.inventory import names_shared_in_turn
 
 from ..canvas.target import row_with_id
@@ -25,9 +26,10 @@ class PlaceFacts:
     box: tuple[float, float, float, float] | None = None
     document_id: str | None = None
     folder: str = ""
+    version: SourceVersion | None = None
 
 
-def place_facts(resolved: Any, page: int, region: Any) -> PlaceFacts | None:
+def place_facts(resolved: Any, page: int, region: Any, version: SourceVersion | None = None) -> PlaceFacts | None:
     from .cards import clamp_region
 
     collection = (getattr(resolved, "collection", "") or "").strip()
@@ -41,7 +43,8 @@ def place_facts(resolved: Any, page: int, region: Any) -> PlaceFacts | None:
     document_id = getattr(resolved, "document_id", None)
     listed = row_with_id(document_id) if document_id else None
     folder = listed.folder_path if listed is not None else ""
-    return PlaceFacts(resolved.file_name, collection, shelf, max(1, int(page or 1)), corners, document_id, folder)
+    page_number = max(1, int(page or 1))
+    return PlaceFacts(resolved.file_name, collection, shelf, page_number, corners, document_id, folder, version)
 
 
 def citation_key(facts: PlaceFacts) -> str:
@@ -76,6 +79,7 @@ def render_place(facts: PlaceFacts, preamble: str, reading_rows: str, licence: A
         regions=(SourceRegion(box=facts.box),) if facts.box is not None else (),
         licence=licence,
         document_id=facts.document_id,
+        version=facts.version,
     )
     block = GroundingBlock(preamble=preamble, degraded_banner="", hits=(hit,), lanes=(), tool=TOOL)
     return render_grounding_block(block)

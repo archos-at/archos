@@ -40,16 +40,13 @@ EXCLUDED = re.compile(
             r"^tests/test_(repo_layout|test_imports)\.py$",
             r"^apps/agent-host/entrypoint\.py$|^tests/test_(entrypoint_roles|no_legacy_env_names)\.py$|^apps/workspace/scripts/legacy-env-names\.",
             r"^deploy/pulumi/src/names\.ts$",
-            r"^apps/workspace/bff/http/legacy-header-names\.|^apps/agent-host/src/agent_host/legacy_headers\.py$",
-            r"^apps/workspace/ui/features/documents/hooks/legacy-drag-types\.ts$",
-            r"^apps/workspace/bff/agent-api/legacy-names\.|^packages/agent/src/agent/tools/workspace/legacy_names\.py$",
             r"^packages/brand/identity\.json$|^apps/[^/]+/(.*/)?identity\.json$|^packages/agent/src/agent/common/identity\.json$",
-            r"^tests/test_legacy_headers\.py$",
             r"^deploy/postgres/rename-legacy-names\.sh$|^deploy/pulumi/src/data/postgres-rename\.ts$",
             r"^deploy/pulumi/index-postgres-rename\.spec\.ts$|^tests/test_postgres_rename_legacy_names\.py$",
             r"^scripts/rls-test-db\.sh$",
             r"^apps/workspace/bff/turns/headless-mode\.ts$",
             r"^apps/website/redirects\.mjs$",
+            r"document-design/default/build/print\.css$",  # fonts as base64 data: URLs, which spell anything
         )
     )
 )
@@ -66,11 +63,12 @@ EXTERNAL_NAMES = re.compile(
     r"(?<![\w-])grid-oib(?![\w-])|(?<![\w-])grid-documents(?![\w-])|(?<![\w-])grid-org(?![\w])(?:-[\w-]*)?"
     r"|(?<![\w-])piloti_(?:corpus|office)(?!\w)"
 )
+VENDOR_API = re.compile(r"(?<![\w])parseGrid(?:Axes|Lines)(?![\w])")  # @ifc-lite/geometry's IfcGrid readers
 BRAND = re.compile("|".join(BRANDS), re.IGNORECASE)
 TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 CSS_GRID = re.compile(r"^(inline-)?grid(-(cols|rows|flow|area|template|column|row|auto|gap|start|end|span)\b.*)?$")
-CSS_GRID_PROPERTY = re.compile(r"^grid(Template|Column|Row|Area|Auto|Gap)")
+CSS_GRID_PROPERTY = re.compile(r"^grid(Template|Column|Row|Area|Auto|Gap|Color)")
 
 
 def _words(token: str) -> list[str]:
@@ -117,6 +115,8 @@ def _without_exempt_names(text: str) -> str:
         text = REPOSITORY.sub(" ", text)
     if "grid-" in text or "piloti_" in text:
         text = EXTERNAL_NAMES.sub(" ", text)
+    if "parseGrid" in text:
+        text = VENDOR_API.sub(" ", text)
     if "aiq-a" in text:
         text = PENDING_INFRA_NAMES.sub(" ", text)
     return text

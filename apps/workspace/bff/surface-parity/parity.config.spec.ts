@@ -133,7 +133,7 @@ function render(): string {
   const fixture = {
     comment:
       'Where each canvas capability is shown: apps/workspace/bff/surface-parity/parity.config.ts, written by ' +
-      'parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`canvas__mark`, `look`).',
+      'parity.config.spec.ts (`task generate`). `tool` is the name the model binds (`annotation_list`, `call_operation`, `look`).',
     capabilities,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`

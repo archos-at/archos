@@ -17,7 +17,9 @@ from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import parse_estate_path
 from agent.common.licensed_text import licensed_body
-from agent.common.passage_fence import fence
+from agent.common.quoted_lines import one_line
+from agent.common.quoted_lines import quote
+from agent.common.source_records import SourceVersion
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import MAX_CONTEXT_LINES
 from knowledge_layer.browse import MAX_MATCH_CHUNKS
@@ -65,6 +67,7 @@ class DocumentMatches:
     pages: dict[int | None, int] = field(default_factory=dict)
     verified_on: str = "chunks"
     texts: dict[int | None, str] = field(default_factory=dict)
+    version: SourceVersion | None = None
 
     @property
     def occurrences(self) -> int:
@@ -191,6 +194,9 @@ async def _search(
         return ToolOutput(f'No place "{parsed.path}". `ls("/")` lists the places there are.', status="error")
     listable = await backend.listable_files()
     searchable = listable + [file for file in await _restricted_files(backend) if file not in listable]
+    versioned = await _versioned_search(backend, searchable, parsed, query, output_mode, max_count, context_lines)
+    if versioned is not None:
+        return versioned
     narrowed, refusal = _narrowing(searchable, listable, parsed, glob)
     if refusal:
         return ToolOutput(refusal, status="error")
@@ -210,11 +216,8 @@ async def _search(
     outcome.searched = len(searched_files)
     outcome.incomplete = bool(gaps)
     matches = await _verify(chunks, query, searchable, backend)
-    outcome.record(
-        sum(doc.occurrences for doc in matches),
-        documents=len(matches),
-        collections=[doc.collection for doc in matches],
-    )
+    occurrences = sum(doc.occurrences for doc in matches)
+    outcome.record(occurrences, documents=len(matches), collections=[doc.collection for doc in matches])
     if not matches:
         return ToolOutput(_no_match(query, where, len(searched_files), gaps), status="ok")
     from agent.knowledge.restricted_use import note_collections_read
@@ -224,6 +227,70 @@ async def _search(
     if output_mode == "content":
         return _content(head, matches, query, context_lines, max_count, gaps)
     return ToolOutput("\n".join([*head, *_file_lines(matches, output_mode, max_count), *_gap_lines(gaps), _next()]))
+
+
+async def _versioned_search(
+    backend: Any,
+    searchable: list[EstateFile],
+    parsed: Any,
+    query: Any,
+    output_mode: str,
+    max_count: int | None,
+    context_lines: int,
+) -> ToolOutput | None:
+    if parsed is None or parsed.leaf is None or parsed.mount is None:
+        return None
+    from .glob import resolve_versioned
+
+    resolution, version = resolve_versioned(searchable, parsed)
+    if version is None:
+        return None
+    if resolution.file is None:
+        return ToolOutput(resolution.miss(parsed.path), status="error")
+    return await _search_version(backend, resolution.file, version, query, output_mode, max_count, context_lines)
+
+
+async def _search_version(
+    backend: Any,
+    file: EstateFile,
+    version: Any,
+    query: Query,
+    output_mode: str,
+    max_count: int | None,
+    context_lines: int,
+) -> ToolOutput:
+    """An older or draft version is never in the index: search its stored pages, and say which version it was."""
+    from agent.common.version_ref import version_line
+
+    reader = getattr(backend, "_stored_reader", None) or stored_pages.read_stored
+    try:
+        text = await reader(file.row.collection, file.row.file_name, document_id=file.row.document_id, version=version)
+    except stored_pages.StoredReadRefused as refusal:
+        return ToolOutput(str(refusal), status="error")
+    except Exception:  # noqa: BLE001 - a failed read is said to the model, never raised through grep
+        logger.warning("grep: %s@%s could not be read", file.path, version.shown(), exc_info=True)
+        text = None
+    if text is None:
+        return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
+    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
+    doc.version = SourceVersion.of(text.served)
+    for page in text.pages:
+        found = _count(query, page.text)
+        if found:
+            doc.pages[page.number] = found
+            doc.texts[page.number] = page.text
+    where = f"{file.path}@{version.shown()}"
+    served = version_line(file.row.file_name, text.served)
+    if doc.pages:
+        from agent.knowledge.restricted_use import note_collections_read
+
+        note_collections_read([doc.collection])
+    if not doc.pages:
+        return ToolOutput("\n".join(line for line in (_no_match(query, where, 1, []), served) if line), status="ok")
+    head = [*_summary(query, where, [doc], 1, []), *([served] if served else [])]
+    if output_mode == "content":
+        return _content(head, [doc], query, context_lines, max_count, [])
+    return ToolOutput("\n".join([*head, *_file_lines([doc], output_mode, max_count), _next()]))
 
 
 async def _restricted_files(backend: Any) -> list[EstateFile]:
@@ -311,7 +378,6 @@ async def _candidates(
         filters = _collection_filter(
             entry.collection,
             base=base,
-            search_config=search_config,
             caller_filters=None,
             files=None if narrowed is None else narrowed.get(entry.collection, []),
         )
@@ -381,6 +447,7 @@ async def _verify(
             file_name=group.file_name,
             shelf=group.shelf,
             file=by_key.get((group.collection, group.file_name)),
+            version=_indexed_version(group.chunks, group.shelf),
         )
         for chunk in group.chunks:
             own = group.own.get(chunk.chunk_id)
@@ -396,6 +463,11 @@ async def _verify(
     if not query.stemmed:
         docs = await _verify_on_stored(docs, query, backend)
     return docs
+
+
+def _indexed_version(chunks: Sequence[Any], shelf: object) -> SourceVersion | None:
+    versions = {SourceVersion.indexed(getattr(chunk, "metadata", None), shelf) for chunk in chunks}
+    return versions.pop() if len(versions) == 1 else None
 
 
 async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: Any) -> list[DocumentMatches]:
@@ -421,6 +493,7 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
                 pages[page.number] = found
                 texts[page.number] = page.text
         doc.pages, doc.texts, doc.verified_on = pages, texts, "stored"
+        doc.version = SourceVersion.of(getattr(text, "served", None))
 
     await asyncio.gather(*(recount(doc) for doc in candidates))
     return [doc for doc in docs if doc.pages]
@@ -437,10 +510,10 @@ def _count(query: Query, text: str) -> int:
 
 def _display_path(doc: DocumentMatches) -> str:
     if doc.file is not None:
-        return doc.file.path
+        return one_line(doc.file.path)
     from agent.common.estate_paths import estate_path
 
-    return estate_path(doc.shelf, None, doc.file_name) or doc.file_name
+    return one_line(estate_path(doc.shelf, None, doc.file_name) or doc.file_name)
 
 
 def _pages_text(doc: DocumentMatches) -> str:
@@ -541,7 +614,7 @@ def _content(
             continue
         body, cut = _window(text, query)
         page_obj = stored_pages.Page(number=page or 0, text=body, source="text_layer")
-        hit = _page_hit(file, page_obj, budget=PASSAGE_CHARS, paged=page is not None)
+        hit = _page_hit(file, page_obj, budget=PASSAGE_CHARS, paged=page is not None, version=doc.version)
         hits.append(hit.model_copy(update={"body_truncated": cut}) if cut else hit)
     lines = [*head, *_file_lines(docs, "files_with_matches", max_count), *_gap_lines(gaps)]
     trailer = _context_index(picked, query, context)
@@ -552,13 +625,22 @@ def _content(
 
 def _around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
     lines = doc.texts.get(page, "").split("\n")
-    where = f"{_display_path(doc)}#page={page}" if page is not None else _display_path(doc)
-    out: list[str] = []
-    for number, line in enumerate(lines):
-        if _count(query, line):
-            out.append(f"{where}:")
-            out.extend(f"> {item}" for item in lines[max(0, number - context) : number + context + 1])
-    return out
+    return [
+        "\n".join(lines[max(0, number - context) : number + context + 1])
+        for number, line in enumerate(lines)
+        if _count(query, line)
+    ]
+
+
+def _quoted_around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
+    found = _around(doc, page, query, context) if doc.texts.get(page) else []
+    if not found:
+        return []
+    licence = file_licence(doc.file.row) if doc.file is not None else None
+    if licence is not None and licence.licensed:
+        found = [licensed_body("\n".join(found), licence)]
+    where = f"{_display_path(doc)}#page={page}:" if page is not None else f"{_display_path(doc)}:"
+    return [line for lines in found for line in (where, *quote(lines).split("\n"))]
 
 
 def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: Query, context: int) -> str:
@@ -566,13 +648,11 @@ def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: 
     for doc, page in picked:
         if len(out) >= MAX_CONTEXT_INDEX_LINES:
             break
-        lines = _around(doc, page, query, context) if doc.texts.get(page) else []
-        licence = file_licence(doc.file.row) if lines and doc.file is not None else None
-        out.extend([licensed_body("\n".join(lines), licence)] if licence is not None and licence.licensed else lines)
+        out.extend(_quoted_around(doc, page, query, context))
     if not out:
         return ""
-    body = fence("\n".join(out[:MAX_CONTEXT_INDEX_LINES]))
-    return f"## Lines around the matches\n{body}\nCite the passages above, not these lines."
+    shown = "\n".join(out[:MAX_CONTEXT_INDEX_LINES])
+    return f"Lines around the matches:\n{shown}\nCite the passages above, not these lines."
 
 
 def mount_label(mount: Mount | None) -> str:

@@ -214,7 +214,7 @@ describe('versionActs / latestAct', () => {
   })
 
   it('never reads an approval as a refusal: the review columns are stamped by both', () => {
-    const acts = versionActs(version(2, 'approved', { ...stamped, approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z' }))
+    const acts = versionActs(version(2, 'published', { ...stamped, approvedBy: 'user_r', approvedAt: '2026-09-03T10:00:00Z', publishedBy: 'user_r', publishedAt: '2026-09-03T10:00:00Z' }))
 
     expect(acts.map((act) => act.key)).toEqual(['submitted', 'approved'])
   })
@@ -253,9 +253,9 @@ describe('versionActs / latestAct', () => {
 describe('what is pending', () => {
   it('counts a version nobody has published or ended as pending', () => {
     expect(
-      (['draft', 'in_review', 'changes_requested', 'approved'] as const).every((state) => isPendingVersion({ state })),
+      (['draft', 'in_review', 'changes_requested'] as const).every((state) => isPendingVersion({ state })),
     ).toBe(true)
-    expect((['published', 'superseded', 'rejected'] as const).some((state) => isPendingVersion({ state }))).toBe(false)
+    expect((['published', 'superseded', 'rejected', 'discarded'] as const).some((state) => isPendingVersion({ state }))).toBe(false)
   })
 })
 

@@ -5,7 +5,7 @@
  *
  * `listBimModels(..., { includeOfficeShelf: true })` is the predicate behind three
  * surfaces: the project's model list, the agent's model resolution
- * (`/api/internal/bim/query`), and the revision series a compliance
+ * (the pinned `bim-model-query`), and the revision series a compliance
  * confirmation is scoped to. It used to spell "the org-wide Archiv" as
  * `project_id IS NULL`, which was an exact description of the Archiv for
  * exactly as long as the Archiv was the only project-less shelf.

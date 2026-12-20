@@ -255,9 +255,8 @@ Status, 2026-11-11 (plan step 4a, #1624): the record carries its `lookup`
 block (the locus grammar, the applications as collections, the Bundesland
 filter, the words written back), a turn carries the released sources of its
 countries, Austria's record is a door payload
-(`configs/knowledge-packs/at-sources.json`), and the parity rig holds the
-country-neutral lookup to the RIS tool's requests and text on 26 recorded calls
-(`packages/agent/tests/knowledge/test_law_lookup_parity.py`). Step 4b, part
+(`configs/knowledge-packs/at-sources.json`), and the country-neutral lookup reads the same recorded source answers as the RIS tool
+(`packages/agent/tests/knowledge/law_lookup/`, recorded fixtures under `tests/fixtures/law_lookup/`). Step 4b, part
 one: the model tool is `law_lookup`, bound under that name and still under the
 `ris` data source and its switch: a second, country-neutral entry would be a box
 in the job wizard and the composer that no one can uncheck, and that deep
@@ -381,11 +380,37 @@ consolidations: re-check each on RIS before quoting it.
 | Land | Binding edition | In force since | Instrument |
 |---|---|---|---|
 | Wien | RL 1–5: 2023, RL 6: 2025 | 2024-02-23; RL 6 2026-07-15 | WBTV 2023 (LGBl. 14/2024), RL 6 by LGBl. 26/2026 |
-| Niederösterreich | RL 1–6: 2023 | 2025-03-20 | NÖ BTV 2014 as amended by LGBl. 41/2025 |
+| Niederösterreich | RL 1–5: 2023; RL 6: 2023, 2025 from 2026-12-18 | 2025-03-20 | § 3 Abs. 1 NÖ BTV 2014 as amended by LGBl. 41/2025, from 2026-12-18 by LGBl. 73/2026 |
 | Oberösterreich | RL 1–5: 2023, RL 6: 2019 | 2025-10-01; RL 6 2020-09-01 | Oö. BauTV-Novelle 2025 (LGBl. 70/2025) |
 | Steiermark | RL 1–6: 2019 | 2020-09-01 | StBTV 2020 |
 | Kärnten | RL 1–6: 2023 | 2024-12-31 | K-BTV 2024 (LGBl. 105/2024) |
 | Salzburg | RL 1–5: 2023; RL 6: März 2015 | 2026-09-01 | Sbg. BTV, LGBl. 83/2026 |
-| Tirol | RL 1–5: 2023, RL 6: 2025 without Pkt 2.2 and 2.3.1 | 2026-07-16 | TBV 2026 § 43 (LGBl. 59/2026) |
-| Vorarlberg | RL 1–6: 2019 | 2022-01-01 | BTV as amended by LGBl. 67/2021 |
+| Tirol | RL 1–5: 2023, RL 6: 2025 without Pkt 2.2 and 2.3.1 | 2026-07-16 | TBV 2026 § 43 (LGBl. 59/2026); RL 2 to 2.3 2019 before, 2020-06-01 to 2026-07-15, by § 38 Abs. 1 lit. b TBV 2016 (LGBl. 61/2020, from 2022-12-21 102/2022); pending procedures keep it (§ 46 Abs. 4) |
+| Vorarlberg | RL 1–6: 2019 | 2022-01-01 | BTV § 11 Abs. 1 as amended by LGBl. 67/2021; Abs. 2–8 deviate from RL 2, Abs. 9–10 from RL 2.2 |
 | Burgenland | RL 1–5: 2019, RL 6: 2025 | 2021-04-10; RL 6 2026-11-05 | Bgld. BauVO 2008 as amended by LGBl. 22/2021; RL 6 by LGBl. 75/2026 |
+
+NÖ BTV 2014 idF LGBl. 73/2026, issued 2026-12-17, names no day of its own and is
+in force from 2026-12-18 (§ 11 Abs. 2 NÖ Verlautbarungsgesetz): it moves RL 6 to
+the 2025 edition and leaves RL 1–5 at 2023. Proceedings pending that day end
+under the law before it (§ 45 Abs. 7).
+
+### The documents named beside the Richtlinien
+
+The Begriffsbestimmungen, the Zitierte Normen and the Leitfäden for RL 1, 2 and 6
+bind in a Land only where its ordinance names them, each in the edition it names.
+The records are `configs/knowledge-packs/at-companion-documents.json`, read from
+each ordinance at RIS on 2026-12-17 and held by
+`chain/at-companion-documents.spec.ts`; the file also holds the editions before
+these.
+
+| Land | Begriffsbestimmungen, Zitierte Normen | Leitfaden RL 1 | Leitfaden RL 2 | Leitfaden RL 6 | Provision |
+|---|---|---|---|---|---|
+| Burgenland | 2019 | not named | not named | 2025, since 2026-11-05 | § 36 Abs. 1 Z 9, 11, 12 Bgld. BauVO 2008 |
+| Kärnten | 2023 | 2023 | 2023 | 2023 | § 1 K-BTV 2024 |
+| Niederösterreich | 2023; 2025 from 2026-12-18 | not named | not named | not named | § 3 Abs. 2 NÖ BTV 2014 |
+| Oberösterreich | 2023 for §§ 1–5, 2019 for § 6 (RL 6) | 2023 | 2023 | 2019 | §§ 1, 2, 6, 9 Oö. BauTV 2013 |
+| Salzburg | 2023 | not named since 2026-09-01 | not named since 2026-09-01 | not named | § 2 S.BTV 2025 |
+| Steiermark | 2019 | 2019 | 2019 | 2019 | § 1 Abs. 1 Z 1 lit. a–e StBTV 2020 |
+| Tirol | 2025 | 2023 | 2023 | 2025 | § 43 TBV 2026 |
+| Vorarlberg | not named | may be left aside (§ 4 Abs. 2) | 2019 | 2019 | §§ 11, 41 BTV |
+| Wien | 2025 | 2023 | 2023 | 2025 | § 1 WBTV 2023, Anlagen 1, 2, 4, 9, 14 |

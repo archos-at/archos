@@ -12,6 +12,7 @@ describe('visibleSettingsSections', () => {
       'memory',
       'usage',
       'documents',
+      'design',
       'references',
     ])
   })
@@ -22,6 +23,7 @@ describe('visibleSettingsSections', () => {
       'memory',
       'skills',
       'documents',
+      'design',
       'references',
     ])
   })
@@ -31,6 +33,7 @@ describe('visibleSettingsSections', () => {
       'overview',
       'memory',
       'documents',
+      'design',
       'references',
     ])
   })

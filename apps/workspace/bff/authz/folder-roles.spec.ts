@@ -312,6 +312,14 @@ describe('ensureFolderResource', () => {
     })
   })
 
+  it('registers a folder name longer than WorkOS takes shortened', async () => {
+    workos.getResourceByExternalId.mockRejectedValue(notFound())
+
+    await ensureFolderResource(ORG, PROJECT, 'f-1', 'x'.repeat(49))
+
+    expect(workos.createResource).toHaveBeenCalledWith(expect.objectContaining({ name: `${'x'.repeat(47)}…` }))
+  })
+
   it('creates nothing, and throws, when the lookup fails for another reason', async () => {
     workos.getResourceByExternalId.mockRejectedValue(serverError())
 

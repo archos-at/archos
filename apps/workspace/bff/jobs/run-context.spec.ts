@@ -22,7 +22,7 @@ vi.mock('@/lib/conversation-context/resolve', () => ({
 }))
 
 import { resolveRunConversationContext } from '@/lib/conversation-context/resolve'
-import { resolveRunContext } from './run-context'
+import { resolveRunContext, runRequestContextInput } from './run-context'
 
 const subject = { organizationId: 'org_1', projectId: 'p1', userId: 'user_1' }
 const session = { organizationId: 'org_1', userId: 'user_1' } as AuthorizedSession
@@ -34,7 +34,13 @@ describe('resolveRunContext', () => {
     const context = await resolveRunContext(subject, 'x', { kind: 'run', session, conversationId: 's_in_p1' })
 
     expect(resolveRunConversationContext).toHaveBeenCalledWith(session, { projectId: 'p1', conversationId: 's_in_p1', kind: 'run' })
-    expect(context).toMatchObject({ kind: 'run', conversationId: 's_in_p1', collectionScope: ['proj_p1'] })
+    expect(context).toMatchObject({ kind: 'run', conversationId: 's_in_p1', collectionScope: [{ collection: 'proj_p1', shelf: 'project' }] })
+  })
+
+  it('signs each collection with its shelf, or the run lists nothing on the project shelf', async () => {
+    const context = await resolveRunContext(subject, 'x', { kind: 'run', session, conversationId: null })
+
+    expect(runRequestContextInput(subject, context, 0).collectionScope).toEqual([{ collection: 'proj_p1', shelf: 'project' }])
   })
 
   it('signs no conversation for a run whose chat is in another project, or in none', async () => {

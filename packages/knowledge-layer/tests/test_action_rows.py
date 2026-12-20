@@ -300,7 +300,7 @@ class TestListFilesRow:
         assert finished.status == "empty"
 
     async def test_a_refusal_is_an_error_row(self, listed, rows) -> None:
-        await self._list(sort="sideways")
+        await self._list(added_since="sideways")
 
         assert _one_call(rows)[1].status == "error"
 

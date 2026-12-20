@@ -20,6 +20,7 @@ from agent.common import image_view_budget
 from agent.common.focus_file import set_turn_intent
 from agent.common.stored_file import StoredFile
 from agent.tools.look import resolve
+from agent.tools.look.place_look import context_of
 from agent.tools.look.register import run_look
 
 stored = look.stored
@@ -52,7 +53,7 @@ class TestWhichFile:
         assert isinstance(result, list) and result[0]["text"].startswith("Region [x=0.100")
         assert "from collection 'proj_1'" in result[0]["text"]
 
-    async def test_the_subject_is_named_by_the_bff_when_the_turn_does_not_know_its_file(
+    async def test_the_subject_the_decision_signs_is_read_when_the_turn_does_not_know_its_file(
         self, stored, monkeypatch, calls
     ) -> None:
         answering(monkeypatch, calls, LIST_BODY)
@@ -60,7 +61,7 @@ class TestWhichFile:
         result = await run_look(page=1)
 
         assert sorted(payload["op"] for payload, _ in calls) == ["list", "look"]
-        assert {"op": "look", "page": 1} in [payload for payload, _ in calls]
+        assert {"op": "look", "page": 1, "documentId": DOCUMENT} in [payload for payload, _ in calls]
         assert isinstance(result, list) and "Rendered page 1 of 'Grundriss_EG.pdf'" in result[0]["text"]
 
     async def test_a_base_corpus_file_needs_no_envelope_and_glows_nowhere(self, stored, monkeypatch, calls) -> None:
@@ -153,29 +154,37 @@ class TestTheRenderersChecks:
 
 
 class TestTheBudget:
-    async def test_two_whole_pages_then_only_regions_and_every_look_says_what_is_left(self, stored) -> None:
+    async def test_the_whole_pages_then_only_regions_and_every_look_says_what_is_left(self, stored) -> None:
+        looks, pages = image_view_budget.MAX_IMAGE_VIEWS_PER_TURN, image_view_budget.MAX_OVERVIEW_VIEWS_PER_TURN
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
         token = image_view_budget.begin_image_view_budget()
         try:
-            first = await run_look(page=1)
-            second = await run_look(page=1)
-            third = await run_look(page=1)
+            whole = [await run_look(page=1) for _ in range(pages)]
+            refused = await run_look(page=1)
             region = await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
         finally:
             image_view_budget.end_image_view_budget(token)
 
-        assert isinstance(first, list) and first[0]["text"].endswith("5 looks left this turn (1 of them whole pages).")
-        assert isinstance(second, list) and second[0]["text"].endswith("(0 of them whole pages).")
-        assert isinstance(third, str) and third.startswith("[look] Whole-page cap reached")
-        assert "region=[x, y, w, h]" in third and "4 looks left this turn" in third
+        assert all(isinstance(look, list) for look in whole)
+        assert whole[0][0]["text"].endswith(
+            f"{looks - 1} looks left this turn ({pages - 1} of them whole pages, 3 contact sheets)."
+        )
+        assert whole[-1][0]["text"].endswith("(0 of them whole pages, 3 contact sheets).")
+        assert isinstance(refused, str) and refused.startswith("[look] Whole-page cap reached")
+        assert "region=[x, y, w, h]" in refused and f"{looks - pages} looks left this turn" in refused
         assert isinstance(region, list)
-        assert region[0]["text"].endswith("3 looks left this turn (0 of them whole pages).")
+        assert region[0]["text"].endswith(
+            f"{looks - pages - 1} looks left this turn (0 of them whole pages, 3 contact sheets)."
+        )
 
-    async def test_the_sixth_look_is_the_last(self, stored) -> None:
+    async def test_the_last_look_of_the_budget_is_the_last(self, stored) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
         token = image_view_budget.begin_image_view_budget()
         try:
-            looks = [await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2]) for _ in range(6)]
+            looks = [
+                await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
+                for _ in range(image_view_budget.MAX_IMAGE_VIEWS_PER_TURN)
+            ]
             capped = await run_look(page=1, region=[0.1, 0.1, 0.2, 0.2])
         finally:
             image_view_budget.end_image_view_budget(token)
@@ -228,7 +237,7 @@ class TestTheRow:
         restricted = "proj_1_r0123456789ab"
         monkeypatch.setattr(resolve, "probe_collections", lambda: [restricted])
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID) if collection == restricted else None
 
         monkeypatch.setattr(view, "locate", locate)
@@ -251,7 +260,7 @@ class TestTheRow:
         restricted = "proj_1_r0123456789ab"
         monkeypatch.setattr(resolve, "probe_collections", lambda: [restricted])
 
-        async def locate(collection, file_name, organization_id=None, document_id=None):
+        async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
             return StoredFile(ORGANISATION, FILE_ID) if collection == restricted else None
 
         monkeypatch.setattr(view, "locate", locate)
@@ -307,7 +316,9 @@ class TestWhereThePixelsComeFrom:
         assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000
         assert plan.off_contract == []
 
-    async def test_a_region_is_drawn_and_read_by_the_service_and_never_downloaded(self, plan) -> None:
+    async def test_a_region_is_drawn_with_its_surroundings_and_read_by_the_service_and_never_downloaded(
+        self, plan
+    ) -> None:
         set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
         result = await run_look(page=1, region=[0.1, 0.1, 0.5, 0.5])
@@ -315,8 +326,10 @@ class TestWhereThePixelsComeFrom:
 
         assert isinstance(result, list) and "2,38 | x=0.504 y=0.475" in result[0]["text"]
         box = (("height", "0.5"), ("width", "0.5"), ("x", "0.1"), ("y", "0.1"))
+        x, y, w, h = context_of((0.1, 0.1, 0.5, 0.5))
+        shown = (("height", str(h)), ("width", str(w)), ("x", str(x)), ("y", str(y)))
         assert sorted((asked.route, tuple(sorted(asked.query.items()))) for asked in plan.asked) == [
-            ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted((*box, ("long_side", "2048"))))),
+            ("GET /v1/files/{id}/pages/{number}/picture", tuple(sorted((*shown, ("long_side", "2048"))))),
             ("GET /v1/files/{id}/pages/{number}/words", box),
         ]
         assert plan.reads == 0 and plan.sent < len(JPEG) + 1_000

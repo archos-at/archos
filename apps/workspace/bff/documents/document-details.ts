@@ -6,13 +6,17 @@ import { normalizeDrawingStructured, type DrawingStructured } from './drawing-st
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { reconcileDocumentStatuses } from './reconcile-status'
 import { loadRevisionLinks } from './revision-links-loader'
+import { withComparedChange, type ComparedChange } from './revision-links'
+import { comparedRevision, type ComparedRevision } from '@/lib/drawing-reviews/changes-service'
+import { differencesOf } from '@/lib/drawing-reviews/current-comparisons'
 import { collectionFileRef, collectionFileUrl } from './collection-file-ref'
 import { documentExistsInCollection } from './repository'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening } from './document-reader'
 import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
 import { quarantineVerdictOf } from '@/lib/upload-screening/quarantine'
-import { findOpenVersion, listDocumentVersionSummaries } from './version-repository'
+import { findOpenVersion, latestRoundOf, listDocumentVersionSummaries } from './version-repository'
+import { versionStanding } from './version-standing'
 import { listIssuedRevisionStates } from './sheet-revisions-repository'
 import { currentRevisionOf } from './sheet-revision-facts'
 import { withMappedDrawings } from './dossier'
@@ -67,20 +71,33 @@ export async function getDocumentVisualDetails(
   return { id: doc.id, details }
 }
 
+function comparedChange(compared: ComparedRevision): ComparedChange | null {
+  const [first] = compared.current
+  if (!first) return null
+  const aligned = compared.current.filter((row) => row.state === 'aligned')
+  return {
+    olderDocumentId: first.olderDocumentId,
+    differences: differencesOf(aligned),
+    lines: [...aligned.flatMap((row) => row.declared?.lines ?? []), ...compared.changes.map((change) => change.words)],
+  }
+}
+
 export async function getDocumentStatus(session: AuthorizedSession, documentId: string) {
   const doc = await getAccessibleDocument(session, documentId)
 
   const [reconciled] = await reconcileDocumentStatuses([doc], session.organizationId, 'read')
   if (!hasPassedScreening(reconciled) && !(await maySeeHeld(session, reconciled))) throw new NotFoundError()
   const reader = await shelfReaderFor(session, reconciled)
-  const [openVersion, [versionSummary], mappedDrawings, links, issued] = await Promise.all([
+  const [openVersion, [versionSummary], mappedDrawings, links, issued, compared] = await Promise.all([
     findOpenVersion(reconciled.id, session.organizationId),
     listDocumentVersionSummaries([reconciled.id], session.organizationId),
     countDrawingPages(session.organizationId, reconciled.id, reader),
     loadRevisionLinks(session, [reconciled], reader),
     listIssuedRevisionStates(session.organizationId, reconciled.id),
+    comparedRevision(session.organizationId, reconciled),
   ])
-  const revision = links.get(reconciled.id) ?? null
+  const revision = withComparedChange(links.get(reconciled.id) ?? null, reconciled.id, comparedChange(compared))
+  const openRound = openVersion ? await latestRoundOf(openVersion.id, session.organizationId) : null
 
   return {
     id: reconciled.id,
@@ -90,6 +107,7 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     scope: reconciled.scope,
     fileSize: reconciled.fileSize,
     contentType: reconciled.contentType,
+    contentHash: reconciled.contentHash,
     collectionName: reconciled.collectionName,
     errorMessage: reconciled.errorMessage,
     quarantine: quarantineVerdictOf(reconciled),
@@ -107,9 +125,14 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     docReferences: reconciled.docReferences,
     coverage: withMappedDrawings(reconciled.coverage ?? null, mappedDrawings),
     revision,
+    comparison: {
+      status: compared.status,
+      changes: differencesOf(compared.current),
+      askAgainInSeconds: compared.askAgainInSeconds,
+    },
     inFlight: reconciled.inFlight ?? null,
     authoredBy: reconciled.authoredBy,
-    openVersion: openVersion ? { id: openVersion.id, state: openVersion.state } : null,
+    openVersion: openVersion ? { id: openVersion.id, state: versionStanding(openVersion, openRound) } : null,
     versionCount: versionSummary?.versionCount ?? null,
     currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
   }

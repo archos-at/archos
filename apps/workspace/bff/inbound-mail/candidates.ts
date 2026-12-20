@@ -14,6 +14,7 @@ import {
 import type {
   InboundMailDocumentRefView,
   InboundMailFiledAsView,
+  InboundMailRevisionCandidateView,
   InboundMailThreadCandidateView,
 } from './inbound-mail-wire'
 import {
@@ -76,7 +77,7 @@ export function threadCandidatesFor(
 
 export interface PartCandidates {
   duplicateOf: InboundMailDocumentRefView | null
-  revisionCandidate: (InboundMailDocumentRefView & { nextVersion: number }) | null
+  revisionCandidate: InboundMailRevisionCandidateView | null
   revisionCandidateHidden: boolean
 }
 
@@ -96,7 +97,14 @@ export function partCandidatesFor(
   const revisionReadable = revision !== undefined && readable(revision.folderId, hiddenFolders)
   return {
     duplicateOf: duplicate && readable(duplicate.folderId, hiddenFolders) ? refOf(duplicate) : null,
-    revisionCandidate: revision && revisionReadable ? { ...refOf(revision), nextVersion: revision.nextVersion } : null,
+    revisionCandidate:
+      revision && revisionReadable
+        ? {
+            ...refOf(revision),
+            nextVersion: revision.nextVersion,
+            ...(revision.openDraftVersion ? { openDraftVersion: revision.openDraftVersion } : {}),
+          }
+        : null,
     revisionCandidateHidden: revision !== undefined && !revisionReadable,
   }
 }

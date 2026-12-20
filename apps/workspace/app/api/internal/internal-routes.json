@@ -1,0 +1,63 @@
+{
+  "comment": "Every route under app/api/internal and what it is for. The agent reaches the workspace through the door (/api/mcp operations); an internal route is runtime plumbing (runtime, ingest, ops, ingress), never a capability a person has (ADR-0221). A runtime route that reads a person's documents for the turn is an object with the reason it is not a door operation, and verifies the signed request context. Read by internal-routes.spec.ts and packages/agent/tests/architecture/test_one_door.py.",
+  "routes": {
+    "agent-profiler-spans/route.ts": "runtime",
+    "bim/source/route.ts": {
+      "kind": "runtime",
+      "reason": "The IFC engine's byte locator: it names the stored file of an IFC model so the engine can stream its bytes from the file service, inside the turn's signed scope. A person never reads this locator: bim-model-source-get hands a person a presigned link instead, and the door withholds links in shared conversations (LINK_BEARING_OPERATIONS)."
+    },
+    "chat-screening/route.ts": "runtime",
+    "citation-events/route.ts": "runtime",
+    "conversations/[id]/erase/route.ts": "ops",
+    "conversations/[id]/messages/[messageId]/stages/route.ts": "runtime",
+    "conversations/[id]/messages/[messageId]/steps/route.ts": "runtime",
+    "conversations/[id]/messages/route.ts": "runtime",
+    "conversations/[id]/restricted-use/route.ts": "runtime",
+    "design-system/route.ts": "runtime",
+    "document-annotations/route.ts": {
+      "kind": "runtime",
+      "reason": "The agent's presence on the document canvas (room, point, highlight, look, leave): realtime gestures published as the agent's own peer for this conversation, which ADR-0221 keeps as agent mechanics. The Anmerkungen themselves are read and written through the annotation operations on the door."
+    },
+    "document-file/route.ts": {
+      "kind": "runtime",
+      "reason": "The engines' byte locator (look, drawing measure, execute, view_image) and the ingestion's: a collection and a file name or id become the stored file id, with the page's calibrations and symbol sorting, so an engine can stream bytes from the file service. It answers with no content a person reads; a person opens the document itself (document-get, document-download)."
+    },
+    "document-ids/route.ts": "ingest",
+    "document-pages/route.ts": "runtime",
+    "document-versions/[versionId]/content/route.ts": {
+      "kind": "runtime",
+      "reason": "Turn setup, not a tool: before the model runs, the runtime copies the open Fassung of the conversation's own subject into the agent's working directory. The BFF, not the model, picks the version (only the subject's), screens it and admits it against the conversation's audience (admitSubjectRead), which also lets a shared conversation about a document read that document; the door's read gate refuses a two-id version read there."
+    },
+    "drawing-symbol-sorting/route.ts": "runtime",
+    "files/changed/route.ts": "ingest",
+    "files/grant/route.ts": "runtime",
+    "folder-cards/route.ts": "ingest",
+    "folders/[id]/purge/route.ts": "ops",
+    "health/route.ts": "ops",
+    "ingest-allowance/route.ts": "ingest",
+    "jobs/[jobId]/outcome/route.ts": "ops",
+    "llm-credential/route.ts": "runtime",
+    "maintenance/adopt-stored-objects/route.ts": "ops",
+    "maintenance/read-again/route.ts": "ops",
+    "maintenance/reconcile-vectors/route.ts": "ops",
+    "memory/digest/route.ts": "runtime",
+    "model-overrides/route.ts": "runtime",
+    "oib-corpus/route.ts": "ingest",
+    "platform-lessons/digest/route.ts": "runtime",
+    "platform-mcp-admission/route.ts": "ingress",
+    "project-intake/route.ts": "runtime",
+    "reasoning-efforts/route.ts": "runtime",
+    "retrieval-settings/route.ts": "runtime",
+    "runs/[runId]/envelope/route.ts": "runtime",
+    "runs/[runId]/ledger/route.ts": "runtime",
+    "runs/by-job/[backendJobId]/report/route.ts": "runtime",
+    "signed/inbound-mail/route.ts": "ingress",
+    "stages/route.ts": "runtime",
+    "storage/alerts/route.ts": "ops",
+    "turn-context/route.ts": "runtime",
+    "turn-decision/route.ts": "runtime",
+    "turns/outcome/route.ts": "runtime",
+    "upload-batches/sweep/route.ts": "ops",
+    "usage/route.ts": "runtime"
+  }
+}

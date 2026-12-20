@@ -29,12 +29,13 @@ import {
   type CarryTargetView,
   type FindingLinkView,
 } from './types'
-import { mayDeleteMark, deleteRefusalOf, annotatable } from './annotation-access'
+import { mayDeleteMark, deleteRefusalOf } from './annotation-access'
 import { sitePhotosOfMarks } from './site-photo-evidence'
 import type { MarkSitePhotoView } from './site-photo-verdicts'
 import { messagePhotos } from '@/lib/annotation-photos/attach'
 import type { AnnotationPhotoRow } from '@/lib/db/schema/annotation-photos'
 import { viewpointSummaryOf } from './viewpoint-view'
+import { passageOfRow } from './passage-wire'
 
 type Names = ReadonlyMap<string, { name: string; ink?: number | null }>
 
@@ -97,7 +98,7 @@ function toReplyView(
     createdBy: reply.createdBy,
     createdByName: nameOf(names, reply.createdBy),
     createdAt: reply.createdAt.toISOString(),
-    addressesPiloti: reply.addressesAgent,
+    addressesAgent: reply.addressesAgent,
     wokenBy: wakeOfReply(reply, wakes),
     mentions: reply.mentions,
     editedAt: reply.editedAt ? reply.editedAt.toISOString() : null,
@@ -187,6 +188,7 @@ export function toView(
     inks: inksOf(names, record, wake),
     anchor: record.anchor,
     viewpoint: record.viewpoint ? viewpointSummaryOf(record.viewpoint) : null,
+    passage: passageOfRow(record),
     sourceTopicGuid: record.sourceTopicGuid ?? null,
     ...(record.sourceAuthor || record.sourceDate || record.sourceWords
       ? {
@@ -258,7 +260,7 @@ export async function carryWayOf(
   })
   if (replacing === undefined) return null
   if (!replacing) return { to: { documentId: doc.id, documentName: documentDisplayName(doc) }, across: false }
-  if (!annotatable(replacing) || !(await canWriteDocument(session, replacing.id))) return null
+  if (!(await canWriteDocument(session, replacing.id))) return null
   return { to: { documentId: replacing.id, documentName: documentDisplayName(replacing) }, across: true }
 }
 

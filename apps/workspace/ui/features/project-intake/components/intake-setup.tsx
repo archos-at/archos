@@ -82,6 +82,7 @@ export interface IntakeSetupSessionProps {
   projectClosed: boolean
   dropKey?: string | null
   onStepShown?: (step: SetupStepId) => void
+  heldStep?: SetupStepId
   onLeave?: () => void
 }
 
@@ -93,6 +94,7 @@ export function IntakeSetupSession({
   projectClosed,
   dropKey = null,
   onStepShown,
+  heldStep,
   onLeave,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
@@ -131,8 +133,10 @@ export function IntakeSetupSession({
       onReread={() => void intake.reread()}
       onComplete={intake.complete}
       onRetry={() => void intake.refresh()}
+      onRefresh={intake.refresh}
       filing={{ entries: filing.byFolder, onSettled: filing.reload }}
       onStepShown={onStepShown}
+      heldStep={heldStep}
       onLeave={onLeave}
     >
       {files.length > 0 && (

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { askAboutFile } from '@/features/documents/lib/ask-about-file'
-import { fileItemFromStatus } from '@/features/documents/lib/document-question'
+import { fileItemFromStatus, type DocumentShelfPlace } from '@/features/documents/lib/document-question'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import type { DocumentHit } from '@/lib/search/search-wire'
@@ -37,6 +37,11 @@ function copyToClipboard(text: string, messages: { done: string; failed: string 
   )
 }
 
+export function documentShelfPlaceOf(hit: Pick<DocumentHit, 'shelf' | 'projectId'>): DocumentShelfPlace | null {
+  if (hit.shelf !== 'project') return { projectId: null, shelf: hit.shelf }
+  return hit.projectId ? { projectId: hit.projectId } : null
+}
+
 export function useDocumentHitActions(hit: DocumentHit): ActionMenuEntry[] {
   const t = useTranslations(searchCopy, 'hitActions')
   const router = useRouter()
@@ -56,10 +61,11 @@ export function useDocumentHitActions(hit: DocumentHit): ActionMenuEntry[] {
       {
         onOpen: () => router.push(documentHitHref(hit, from)),
         onAsk: () => {
-          if (!hit.projectId) return
+          const place = documentShelfPlaceOf(hit)
+          if (!place) return
           const page = hit.passage?.page ?? null
           askAboutFile({
-            projectId: hit.projectId,
+            ...place,
             file: fileItemFromStatus({
               id: hit.id,
               filename: hit.filename,

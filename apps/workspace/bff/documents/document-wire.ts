@@ -28,7 +28,7 @@ export const revisionLinkSchema = z.object({
 export const REVISION_QUESTION_ANSWERS = ['yes', 'no'] as const
 
 export const revisionQuestionAnswerSchema = z.object({
-  older: z.guid().describe('The earlier revision the question named (older.id from document-revision-question-get); a question that names another one now answers 409.'),
+  older: z.guid().describe('The earlier revision the question named (older.id from document-revision-get `view: question`); a question that names another one now answers 409.'),
   answer: z.enum(REVISION_QUESTION_ANSWERS).describe('yes links every sheet of the question; no refuses them, and they are not asked again.'),
 })
 export type RevisionQuestionAnswerInput = z.infer<typeof revisionQuestionAnswerSchema>
@@ -57,7 +57,7 @@ export const documentFileQuerySchema = z.object({
   versionId: z
     .string()
     .optional()
-    .describe('A published or superseded version, from document-version-list.'),
+    .describe('A published or superseded version, from document-version-get `view: list`.'),
   download: z.string().max(8).optional(),
 })
 

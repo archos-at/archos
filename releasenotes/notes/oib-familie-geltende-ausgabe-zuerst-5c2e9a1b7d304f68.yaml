@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    In a project, asking for a whole OIB-Richtlinie now lists the edition that
+    binds in the project's Bundesland first in each part and marks it „gilt für
+    dieses Projekt“. Without a project the newest edition stays first.

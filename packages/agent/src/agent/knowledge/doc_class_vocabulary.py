@@ -55,5 +55,12 @@ def canonical_doc_class(value: object) -> str | None:
     return key if key in DOCUMENT_CLASS_LABELS else None
 
 
+CHANGE_DOC_CLASSES: tuple[str, ...] = tuple(name for name in DOCUMENT_CLASSES if name.endswith("_amendment"))
+
+
+def is_change_doc_class(value: object) -> bool:
+    return canonical_doc_class(value) in CHANGE_DOC_CLASSES
+
+
 def qdrant_doc_class(value: str) -> str:
     return QDRANT_DOC_CLASSES.get(value, value)

@@ -46,17 +46,31 @@ describe('SourceCard — pages', () => {
   })
 })
 
+describe('SourceCard — markers', () => {
+  test('a document cited seven times keeps one line of markers beside its places, out of the eyebrow: the first three and the rest as a count', () => {
+    const { container } = renderCard(
+      [1, 2, 3, 4, 5, 6, 7].map((number) => ({ key: `p:${number}`, page: number, isCited: true, number }))
+    )
+
+    const markers = container.querySelector('[data-source-card-markers]')
+    expect(markers?.textContent).toBe('[1][2][3]+4')
+    expect(markers?.closest('[data-source-kind]')).toBeNull()
+    expect(markers?.previousElementSibling?.textContent).toMatch(/^pp\./)
+  })
+})
+
 describe('SourceCard — a ledger round speaks for its own slot', () => {
   const loci: CitedDocument['loci'] = [
     { key: 'p:4', page: 4, isCited: true, number: 1 },
     { key: 'p:9', page: 9, isCited: true, number: 2 },
   ]
 
-  test('the locus line is the round’s own, and a re-read says so instead of counting', () => {
-    render(<SourceCard document={document(loci)} loci={[{ detail: 'p. 12', repeat: true }]} />)
+  test('a round that only re-read is one line that says so, its places on hover, instead of counting', () => {
+    const { container } = render(<SourceCard document={document(loci)} loci={[{ detail: 'p. 12', repeat: true }]} />)
 
-    expect(screen.getByText('p. 12')).toBeInTheDocument()
-    expect(screen.getByText('already retrieved')).toBeInTheDocument()
+    expect(container.querySelector('[data-source-card][data-brief]')).not.toBeNull()
+    expect(screen.getByText('re-read').parentElement).toHaveAttribute('title', expect.stringMatching(/^already retrieved: p\.\s12$/))
+    expect(screen.getByText('already retrieved')).toHaveClass('sr-only')
     expect(screen.queryByText('2 hits')).not.toBeInTheDocument()
     expect(screen.queryByText('pp. 4, 9')).not.toBeInTheDocument()
   })

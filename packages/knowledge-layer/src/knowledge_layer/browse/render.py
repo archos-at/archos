@@ -47,6 +47,8 @@ def _row_line(row: FileRow, *, show_shelf: bool, mark: str | None = None, namesa
     bits: list[str] = []
     if row.display_title and fold(row.display_title) != fold(row.file_name):
         bits.append(f'"{row.display_title}"')
+    if show_shelf:
+        bits.append(f"Shelf: {_SHELF_LABELS.get(row.shelf, row.shelf) if row.shelf else 'not stated'}")
     bits.append(f"Folder: {row.folder}" if row.folder else "Folder: (top level)")
     if namesake and row.document_id:
         bits.append(f"Document-ID: {row.document_id}")
@@ -86,8 +88,6 @@ def _row_line(row: FileRow, *, show_shelf: bool, mark: str | None = None, namesa
         bits.append(change)
     if row.added_at:
         bits.append(f"uploaded {row.added_at}")
-    if show_shelf and row.shelf:
-        bits.append(_SHELF_LABELS.get(row.shelf, row.shelf))
     summary = row.summary
     if len(summary) > MAX_SUMMARY_CHARS:
         summary = summary[: MAX_SUMMARY_CHARS - 1].rstrip() + "…"

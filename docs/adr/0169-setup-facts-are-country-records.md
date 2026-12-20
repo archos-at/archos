@@ -144,6 +144,8 @@ on the chain; where none states one, the build's zone of the country
   intake definition's serialisation to develop's. The procedure dates
   (`filed_on@p1` and its siblings, ADR-0171) are needs of every project since
   KAN-77 and stay out of the needs hash; no country record governs them.
+  A need's `sourceDocuments` (KAN-70) stays out too: it names the kinds of
+  its `foundIn`, which the hash keeps.
 - `base-knowledge/rulesets/building-class.spec.ts`: the product's derivation
   against the retired code (`derivations.oracle.ts`) on its cases and 3,000
   generated Buildings.

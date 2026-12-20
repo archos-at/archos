@@ -20,7 +20,7 @@ export function AgentThreadRow({ ask, review }: { ask: CanvasAsk; review: Docume
   const tChat = useTranslations(chatCopy)
   const [adopting, setAdopting] = useState(false)
   const [adoptFailed, setAdoptFailed] = useState(false)
-  const line = liveLine(stepsOf(ask.view), tChat) ?? t('review.piloti.replying')
+  const line = liveLine(stepsOf(ask.view), tChat, ask.question) ?? t('review.piloti.replying')
   const close = (
     <button data-attr="files-dismiss"
       type="button"

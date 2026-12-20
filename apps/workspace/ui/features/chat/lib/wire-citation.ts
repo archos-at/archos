@@ -34,6 +34,7 @@ export const projectFromWire = (value: unknown): CitationProject | undefined => 
 const STORED_DOCUMENT_KEY = 'doc:id:'
 
 const storedDocumentIdOf = (wire: WireCitationSource): string | undefined => {
+  if (asShelf(wire.shelf) === 'base') return undefined
   if (isUuidString(wire.stored_document_id)) return wire.stored_document_id
   const key = wire.document_id?.trim()
   const id = key?.startsWith(STORED_DOCUMENT_KEY) ? key.slice(STORED_DOCUMENT_KEY.length) : undefined

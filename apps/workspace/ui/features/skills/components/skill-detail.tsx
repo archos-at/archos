@@ -18,8 +18,6 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { skillsCopy } from '@/i18n/namespaces/skills'
 import { cn } from '@/lib/utils'
 import type { SkillListItem } from '@/adapters/api/skills-client'
-import { agentScopeLabelKey } from '../lib/agent-scope'
-import { readMetadata } from '@/lib/skills/legacy-names'
 
 interface SkillDetailProps {
   skill: SkillListItem | null
@@ -49,7 +47,6 @@ export function SkillDetail({
   const t = useTranslations(skillsCopy)
   const tCommon = useTranslations(commonCopy)
   const isOrg = skill !== null && skill.id !== null
-  const scopeKey = skill ? agentScopeLabelKey(readMetadata(skill.metadata, 'agents')) : null
 
   return (
     <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
@@ -75,7 +72,6 @@ export function SkillDetail({
                 {!skill.enabled && (
                   <Badge variant="outline">{t('toolbox.origin.disabled')}</Badge>
                 )}
-                {scopeKey && <Badge variant="outline">{t(`toolbox.scope.${scopeKey}`)}</Badge>}
               </div>
               <SheetTitle className="mt-2 text-left font-mono">{skill.name}</SheetTitle>
               <SheetDescription className="text-left">{skill.description}</SheetDescription>

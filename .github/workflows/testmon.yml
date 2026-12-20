@@ -10,6 +10,7 @@ on:
       - 'taskfiles/backend.yml'
       - '.github/workflows/testmon.yml'
       - '.github/actions/setup-python-env/**'
+      - '.github/actions/setup-workspace/**'
 
 permissions:
   contents: read
@@ -41,7 +42,7 @@ jobs:
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: "3.14"
-      - uses: ./.github/actions/setup-task
+      - uses: ./.github/actions/setup-workspace
       - run: task be:test:testmon
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

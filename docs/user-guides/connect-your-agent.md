@@ -140,7 +140,7 @@ answers as you, with your rights, and may file a document while it answers
   you type, paid from your and your organization's AI budget. Without the
   switch the agent is told „Asking ARCHOS from another agent is not enabled for
   this organization“.
-- **How the agent asks.** Over MCP it calls `agent-ask-create` with the
+- **How the agent asks.** Over MCP it calls `agent-ask` with the
   question and, if it is about one project, the project's id. Without the
   project ARCHOS answers for the office as a whole and does not read any
   project's files, so name it whenever the question is about one. ARCHOS answers within

@@ -232,7 +232,7 @@ name is never renamed in place.
 
 | Step | What happens | Where it lives |
 |---|---|---|
-| Expand | Every reader accepts the old and the new name. All old names of a surface sit in one legacy module, whose header says `drop after release N` | `RENAMED_OPERATIONS` (operations), `bff/http/legacy-header-names.ts` and `agent_host.legacy_headers` (headers), `adopt_legacy_names` and `legacy-env-names.cjs` (env vars), migrations 0189 to 0191 (stored values) |
+| Expand | Every reader accepts the old and the new name. All old names of a surface sit in one legacy module, whose header says `drop after release N` | `RENAMED_OPERATIONS` (operations), `adopt_legacy_names` and `legacy-env-names.cjs` (env vars), migrations 0189 to 0191 (stored values) |
 | Switch | The writers and senders that deploy separately move to the new name, a release later; a release note announces the deprecation | |
 | Contract | After the owner confirms the release has run, a separate change deletes the legacy module and lowers both baselines | |
 
@@ -279,7 +279,6 @@ brand-word renames are in ADR-0149's map, not here.
 | „Anmerkung“ in German copy, beside the place „Offene Punkte“ | i18n dictionaries | one German word for the issue in both, chosen by the product owner with an office | High |
 | German words used as concept names in the bodies of `CONTEXT.md` | `CONTEXT.md` | the entry's English name; the count is `prose` in `ci/domain_language_baseline.json` | Medium (rewrite on touch) |
 | `document-bin` operation, `/dev/bin` | `catalog/documents.ts:98` | `document-trash`, `/dev/trash`, old name aliased one release | High |
-| `## Trace-Lanes` heading in tool results | the grounding block (`common/grounding_block.py`), parsed in `citations/grounding_text.py` | `## Collections searched` | High |
 | `document-version-*` operations, `document_versions` | `catalog/`, `bff/db/schema/documents.ts` | `document-approval-*`, `revision_approvals` | High |
 | `agent-ask-*` operations, `agent_asks` | `catalog/consult.ts`, `catalog/index.ts` | `agent-request-*`; A2A calls the unit a Task | High |
 | door (`AgentDoor`, `doorOfPrincipal`, `agent-api/door/`) | `bff/agent-api/` | MCP server (`McpServer`, `agent-api/mcp/`); the audience is the OAuth audience (RFC 8707) | Medium |
@@ -296,7 +295,7 @@ brand-word renames are in ADR-0149's map, not here.
 | Jev | agent-host docs | turn decision model | Low |
 | stage (post-answer stage, `StageSpec`) | agent, BFF | post-answer step | Low |
 | workspace primitive | AGENTS.md, ADR-0055 | capability API | Low |
-| search mode | MCP server `?mode=` | meta-tool mode; `search` stays accepted | Low |
+| search mode | MCP server (the only mode since ADR-0224) | meta-tool mode | Low |
 | `grid/*` lint rule prefix | `apps/workspace/.oxlintrc.json`, `eslint-rules/` | a brand-free plugin namespace | Low (brand rule; rename on touch) |
 
 Kept after review: `shelf` (the domain's Ablage), `card` (the answer block,

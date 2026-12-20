@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Literal
+from typing import get_args
 
 from agent.cards.surface_briefing import _briefing_for_agent
 from agent.cards.surface_browse import _browse_workspace_search
@@ -31,6 +33,8 @@ _CHUNK_TOP_K = 40
 
 _SHELF_OF_SOURCE: dict[str, str] = {"project": "project", "office": "office_shelf"}
 
+SurfaceShelf = Literal["project", "office_shelf"]
+
 
 declare(
     ToolDeclaration(
@@ -56,32 +60,18 @@ class SurfaceDocumentsConfig(FunctionBaseConfig, name="surface_documents"): ...
 
 
 _TOOL_DESCRIPTION = (
-    "Show the user a REAL project or Bürobibliothek FILE in the UI (preview card). "
-    "This is not a citation tool — it does not return quotable passages.\n"
-    "WHEN TO CALL — the user asked to SEE or BROWSE their own files, with no "
-    "legal question to answer. Examples: 'zeig mir den Brandschutzplan', "
-    "'öffne Schnitt.pdf', 'welche Unterlagen habe ich zu Fluchtwegen'.\n"
-    "- `filename=` the exact indexed name (inventory or the user) when they "
-    "named a file. Opens that one file.\n"
-    "- `mode=one` (default) + `query=` when they asked to see the best matching "
-    "file and you do not have the name. Opens one file. Not a follow-up to a "
-    "citation.\n"
-    "- `mode=many` + `query=` only when they are choosing among two or three "
-    "NEARLY EQUALLY relevant files of the same kind. Never a catalogue, never "
-    "the inventory.\n"
-    "- `shelf=office_shelf` / `shelf=project` when they asked to see files on ONE "
-    "shelf (Bürobibliothek vs this project). Do not mix the two.\n"
-    "Asking for files of a KIND ('hab ich sonst noch Grundrisse', 'welche Fotos "
-    "vom Bestand') is a browse: `mode=many` on that shelf, so they can open them.\n"
-    "WHEN NOT TO CALL — to say what is on a shelf ('welche Dateien hast du im "
-    "Bürobibliothek'), answer from the knowledge-base inventory, or from a listing "
-    "where the inventory is incomplete or the question filters by folder, name or "
-    "date; file names written in the answer already open on click. To read, "
-    "quote, or cite a passage, use `knowledge_search`. "
-    "The UI already peeks the cited file; do not also call this tool after citing. "
-    "Do not use this for OIB / RIS / web questions.\n"
-    "Never invent filenames. After a successful call, talk about the file in "
-    "prose; do not dump a filename list."
+    "Shows the person one or a few of their own files under /project/ or /office/ as a preview card in the chat, "
+    "when they asked to see, open or browse files rather than for an answer („zeig mir den Brandschutzplan“, "
+    "„öffne Schnitt.pdf“, „hab ich sonst noch Grundrisse“). It shows and never reads: it returns no passages and is "
+    "no source, so to read, quote or cite use knowledge-search or files-browse. To move the viewer beside the chat to "
+    "one place, use show_in_viewer. A file you cite is already linked, so do not show it again after citing. Not "
+    "for OIB, RIS or web questions, and not to say what a shelf holds: answer that from the inventory, or from "
+    "files-browse or document-list when the inventory is incomplete or the question filters by folder or name.\n"
+    "`filename`: the exact name from the inventory, a listing or the person; a name nothing listed opens nothing. "
+    "Or `query` with `mode`: `one` (default) opens the best matching file when you lack its name; `many` offers "
+    "two or three about equally relevant files of one kind, a browse and not a catalogue. `shelf`: `project` or "
+    "`office_shelf`, one per call. `title`: the card's heading. Once the card shows the file, talk about it in "
+    "prose rather than listing file names."
 )
 
 
@@ -91,17 +81,14 @@ async def surface_documents(tool_config: SurfaceDocumentsConfig, builder: Builde
         query: str = "",
         filename: str | None = None,
         title: str | None = None,
-        mode: str | None = None,
-        shelf: str | None = None,
+        mode: SurfaceMode | None = None,
+        shelf: SurfaceShelf | None = None,
     ) -> str:
         query = (query or "").strip()
         filename = (filename or "").strip() or None
-        shelf = (shelf or "").strip() or None
-        if mode is not None and mode not in ("one", "many"):
+        if mode is not None and mode not in get_args(SurfaceMode):
             return "Error: `mode` must be `one` (open the best file) or `many` (short browse choice)."
-        if shelf == "archiv":  # the argument's old value; remove after one release
-            shelf = "office_shelf"
-        if shelf is not None and shelf not in ("office_shelf", "project"):
+        if shelf is not None and shelf not in get_args(SurfaceShelf):
             return "Error: `shelf` must be `office_shelf` (Bürobibliothek) or `project` (this project)."
         if not query and not filename:
             return "Provide `filename=` (open this named file) or `query=` (search). Use `mode=many` only to browse."

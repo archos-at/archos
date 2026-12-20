@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { createJobSchema, patchJobSchema } from '@/lib/jobs/types'
 import { planDocumentSchema } from '@/lib/runs/plan-documents'
 import {
@@ -9,17 +10,18 @@ import {
   taskRunListQuerySchema,
 } from '@/lib/tasks/task-wire'
 import { reviewTaskSchema } from '@/lib/tasks/types'
+import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-const projectParams = z.object({ id: z.string().describe('The project id, from project-list.') })
+const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
 
 const taskParams = projectParams.extend({
-  taskId: z.string().describe('The task id, from task-list.'),
+  taskId: z.string().describe('The task id, from task-get `view: list`.'),
 })
 
 const runParams = projectParams.extend({
-  runId: z.string().describe('The task run id, from project-task-run-list.'),
+  runId: z.string().describe('The task run id, from task-get `view: runs`.'),
 })
 
 export const tasksOperations = [
@@ -43,7 +45,7 @@ export const tasksOperations = [
     summary: 'Read one task',
     description:
       'One task: name, prompt, skill, data sources, schedule or due time, enabled flag, next run. Its runs: ' +
-      'project-task-run-list with `taskId`.',
+      '`view: runs` with `taskId`.',
     method: 'GET',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
@@ -55,12 +57,31 @@ export const tasksOperations = [
     summary: 'Create a standing or one-off task',
     description:
       'Create a task: name, prompt, optional skill and data sources, and a 5-field cron with an IANA timezone or ' +
-      'a one-time `dueAt` (neither: it runs only by task-run-start). Each run files a report. Answers `{ task }`.',
+      'a one-time `dueAt` (neither: it runs only by `act: run`). Each run files a report. Answers `{ task }`.',
     method: 'POST',
     path: '/api/projects/[id]/tasks',
     params: projectParams,
     body: createJobSchema,
     load: () => import('@/app/api/projects/[id]/tasks/route'),
+  },
+  {
+    name: 'task-delegate',
+    domain: 'tasks',
+    summary: 'Hand a piece of work to a task',
+    description:
+      'Hand work to a task that runs on its own after this conversation, with the asker’s rights. `kind`: `compliance_check` ' +
+      '(check the project against building law and norms), `submission_check` (is a permit submission complete), `document` ' +
+      '(write a document, such as a report or a letter, and file it as a draft), `revision` (revise a draft a reviewer sent ' +
+      'back; takes the version it revises). Other work: `act: create` with a prompt. `goal` is the work in the asker’s words. `due` is a ' +
+      'date (`YYYY-MM-DD`) or instant for a one-time task. `cadence` is a 5-field cron that makes a recurring schedule instead ' +
+      '(in `cadenceTimezone`, UTC by default; needs project:skills:manage). Answers the task: `taskId`, `title`, `status`, ' +
+      '`conversationId` of its run, `dueAt`, `scheduled` and `nextRunAt`. The work is created, not done.',
+    method: 'POST',
+    path: '/api/projects/[id]/tasks/delegate',
+    params: projectParams,
+    body: delegateTaskRequestSchema,
+    feature: FEATURE_FLAGS.taskAutomation,
+    load: () => import('@/app/api/projects/[id]/tasks/delegate/route'),
   },
   {
     name: 'task-update',
@@ -80,7 +101,7 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Delete a task',
     description:
-      'Permanently delete a task; its runs stay, with `taskId` null. To pause it, task-update `enabled: false`.',
+      'Permanently delete a task; its runs stay, with `taskId` null. To pause it, `act: update` `enabled: false`.',
     method: 'DELETE',
     path: '/api/projects/[id]/tasks/[taskId]',
     params: taskParams,
@@ -94,7 +115,7 @@ export const tasksOperations = [
     summary: 'Run a task now',
     description:
       'Run a task now. 409 when it is disabled; at capacity the run is `skipped`, the reason in `error`. ' +
-      'Answers `{ run }`; poll task-run-get.',
+      'Answers `{ run }`; poll task-get `view: run`.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/[taskId]/run',
     params: taskParams,
@@ -108,7 +129,7 @@ export const tasksOperations = [
     description:
       'A project’s task runs, newest first, with status, `taskId`, review and filed document. Filter by ' +
       '`taskId`, `kind`, `status`, `review` (`none`: awaiting ' +
-      'task-run-review). Answers `{ runs, nextCursor }`, at most ' +
+      'task-change `act: run-review`). Answers `{ runs, nextCursor }`, at most ' +
       `${TASK_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
     method: 'GET',
     path: '/api/projects/[id]/runs',
@@ -123,7 +144,7 @@ export const tasksOperations = [
     summary: 'Accept or reject a finished task run',
     description:
       'Accept or reject a finished run (`decision`); a rejection’s `reason` is told to the task’s next run. ' +
-      'Judge its `report` from task-run-get. Answers `{ run }`.',
+      'Judge its `report` from task-get `view: run`. Answers `{ run }`.',
     method: 'POST',
     path: '/api/projects/[id]/runs/[runId]/review',
     params: runParams,
@@ -152,7 +173,7 @@ export const tasksOperations = [
     summary: 'Stop a running task run',
     description:
       'Stop a running run; 409 when it can no longer stop. Answers the run view; the ledger turns `cancelled` ' +
-      'later (task-run-get).',
+      'later (task-get `view: run`).',
     method: 'POST',
     path: '/api/projects/[id]/runs/[runId]/cancel',
     params: runParams,
@@ -177,7 +198,7 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Tell a task run to write its report now',
     description:
-      'Make a research run stop gathering and write its report now. Answers the run view; task-run-get shows ' +
+      'Make a research run stop gathering and write its report now. Answers the run view; task-get `view: run` shows ' +
       'the report.',
     method: 'POST',
     path: '/api/projects/[id]/runs/[runId]/write-now',

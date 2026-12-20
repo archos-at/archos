@@ -36,7 +36,7 @@ export async function setAsideFinding(
   const existing = await findDocumentAnnotation(session.organizationId, doc.id, annotationId)
   if (!existing) throw new NotFoundError()
   if (!existing.finding) {
-    throw new UnprocessableError('Only a finding of a check is set aside; close an ordinary annotation with annotation-update.', {
+    throw new UnprocessableError('Only a finding of a check is set aside; close an ordinary annotation with issue-change `act: update`.', {
       reason: SET_ASIDE_REFUSALS.notAFinding,
     })
   }

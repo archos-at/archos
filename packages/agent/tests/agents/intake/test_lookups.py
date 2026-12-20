@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from agent_testing.door_catalog import exposure_of_route
 
 from agent.agents.intake import lookups
 
@@ -15,15 +16,16 @@ def operations() -> dict[str, dict[str, object]]:
     return json.loads(EXPOSURE.read_text(encoding="utf-8"))["operations"]
 
 
-def test_every_lookup_runs_an_operation_the_door_offers_the_agent(operations):
+def test_every_lookup_runs_an_operation_the_door_offers_the_agent():
     for tool, operation in lookups.INTAKE_LOOKUPS.items():
-        assert operation in operations, f"{tool}: {operation} is not in the catalog"
-        assert operations[operation]["agent"] is True, f"{tool}: the door does not offer {operation} to the agent"
+        row = exposure_of_route(operation)
+        assert row is not None, f"{tool}: {operation} is not in the catalog"
+        assert row["agent"] is True, f"{tool}: the door does not offer {operation} to the agent"
 
 
-def test_every_native_lookup_is_the_tool_the_catalog_names(operations):
-    for tool, operation in lookups.NATIVE_LOOKUPS.items():
-        assert operations[operation]["agent"] == f"native:{tool}"
+def test_every_native_lookup_is_an_operation_the_door_offers_too(operations):
+    for operation in lookups.NATIVE_LOOKUPS.values():
+        assert operations[operation]["agent"] is True, operation
 
 
 async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):
@@ -36,7 +38,7 @@ async def test_a_lookup_runs_its_operation_as_the_run_s_person(monkeypatch):
     monkeypatch.setattr(lookups, "read_operation", fake_read)
     monkeypatch.setattr(lookups, "get_project_id_from_context", lambda: "project_1")
     text = await lookups._project_base_get()
-    assert calls == [("project-base-get", {"params": {"id": "project_1"}})]
+    assert calls == [("project-get", {"view": "base", "id": "project_1"})]
     assert "site_unknown" in text
 
 

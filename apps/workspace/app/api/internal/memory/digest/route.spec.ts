@@ -57,7 +57,7 @@ const ORG_ID = 'org_123'
 const makeRequest = (query: string, token?: string) =>
   new Request(`https://example.test/api/internal/memory/digest${query}`, {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 afterEach(() => {

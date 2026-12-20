@@ -23,7 +23,7 @@ features:
     uses:
       - event: project_created
     visits: [/app/projects, '/app/projects/[id]']
-    agent_tools: [project_lookup]
+    agent_tools: [cross_project_search, cross_project_brief, ops__cross_project_search, ops__cross_project_brief]
   - id: projects.setup
     capability: Projects
     label: Projekt einrichten
@@ -99,7 +99,7 @@ features:
   - id: chat.views
     capability: Chat and answers
     label: HTML-Ansichten ansehen
-    agent_tools: [show_view, view_guide]
+    agent_tools: [show_view]
     clicks: [html-view-fullscreen, html-view-expand, html-view-link-cancel, html-view-zoom-in, html-view-zoom-out, html-view-zoom-reset, html-view-download, html-view-link-open, html-view-mode-view, html-view-mode-source, html-code-fence-view, html-code-fence-source]
   - id: chat.attachments
     capability: Chat and answers
@@ -183,7 +183,7 @@ features:
       - event: report_exported
         where: {kind: [annotations, open_points]}
     visits: ['/app/projects/[id]/files/open-points']
-    agent_tools: [canvas__mark, canvas__marks]
+    agent_tools: [annotation_create, annotation_list, canvas__mark, canvas__marks, ops__annotation_create]
     clicks: [inline-annotate, plan-frame-annotate, answer-as-annotation, review-tool-annotate, review-tool-chat, review-card-close, review-with-agent, review-row-remind, review-note-all, review-note-group, review-note-all-confirm, review-send-done, review-response-choice, review-response-submit, review-response-row, review-start-meeting, review-create-minutes, review-open-minutes, document-view-invite, document-view-meeting, document-view-minutes, review-photo-add, review-photo-open, review-photo-remove, review-photo-previous, review-photo-next]
   - id: docs.review_meetings
     capability: Documents and the Ablage
@@ -226,7 +226,7 @@ features:
       - event: report_exported
         where: {kind: [plan_list]}
     visits: [/app/search]
-    agent_tools: [knowledge_search, workspace__search]
+    agent_tools: [knowledge_search]
     clicks: [search-facet-toggle, search-filter-remove, search-facet-expand, search-clear-filters, saved-search-save, filter-fact-add, files-search-within-folder, files-search-within-shelf, files-show-in-folder, files-search-clear]
   - id: docs.filing
     capability: Documents and the Ablage
@@ -253,7 +253,7 @@ features:
     uses:
       - event: document_uploaded
         where: {source: [agent]}
-    agent_tools: [file_draft]
+    agent_tools: [conversation_draft_file, ops__conversation_draft_file]
 
   - id: mail.inbox
     capability: Project mail
@@ -297,7 +297,7 @@ features:
     uses:
       - event: ifc_model_opened
     visits: ['/app/projects/[id]/model']
-    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link]
+    clicks: [model-card-open, model-measure, model-section, model-element-properties, model-details-structure, model-capture, model-copy-link, model-cube-turn]
   - id: model.tables
     capability: The building model
     label: Raumbuch und Mengen
@@ -324,7 +324,7 @@ features:
     label: Modell im Chat
     uses:
       - event: bim_query_executed
-    agent_tools: [ifc_query, ifc_measure]
+    agent_tools: [bim_model_query, ifc_measure, ops__bim_model_query, ifc_query]
 
   - id: knowledge.office_norms
     capability: Knowledge and law
@@ -345,7 +345,7 @@ features:
   - id: knowledge.web
     capability: Knowledge and law
     label: Websuche
-    agent_tools: [tavily_search, web_search_tool]
+    agent_tools: [tavily_search, web_search, web_search_tool]
 
   - id: memory.personal
     capability: Memory
@@ -353,7 +353,7 @@ features:
     uses:
       - event: personal_memory_changed
     visits: [/app/memory]
-    agent_tools: [remember]
+    agent_tools: [ops__personal_memory_create, ops__personal_memory_forget]
     clicks: [memory-personal-add, memory-personal-add-save, memory-personal-pin, memory-personal-edit, memory-personal-delete, memory-personal-clear]
   - id: memory.project
     capability: Memory
@@ -362,6 +362,7 @@ features:
       - event: proposal_decided
         where: {kind: [memory]}
     visits: ['/app/projects/[id]/settings/memory']
+    agent_tools: [ops__memory_note_create, ops__project_memory_create, ops__organization_memory_create]
     clicks: [memory-project-add, memory-project-add-save, memory-project-pin, memory-project-confirm, memory-project-edit, memory-project-delete]
 
   - id: automation.tasks
@@ -432,6 +433,14 @@ features:
       - /app/organization/storage
     clicks: [office-role-edit, office-role-delete, office-quarantine-open, office-quarantine-release, office-quarantine-delete, office-convention-confirm, office-convention-decline, office-convention-undo, office-download-log-retention-save, custom-role-create, custom-role-save, upload-screening-save]
 
+  - id: office.appearance
+    capability: The office
+    label: Erscheinungsbild der Dateien
+    visits:
+      - /app/organization/design
+      - '/app/projects/[id]/settings/design'
+    clicks: [appearance-system-create, appearance-draft-save, appearance-draft-discard, appearance-accent-pick, appearance-font-change, appearance-font-file-add, appearance-font-file-replace, appearance-file-upload, appearance-file-remove, appearance-samples-make, appearance-proposal-details]
+
   - id: person.profile
     capability: The person
     label: Profil und Einstellungen
@@ -486,6 +495,8 @@ not_a_use:
     - {event: job_run_started, reason: the system starting a scheduled run; its finish is counted}
     - {event: annotations_migrated, reason: the one-time backfill of ADR-0218 reporting its counts}
     - {event: document_revision_likely, reason: the system guessing a predecessor; the link a person makes is counted}
+    - {event: ifc_viewer_frame_pace, reason: the viewer measuring how smoothly it draws}
+    - {event: passage_located, reason: the viewer reporting where a cited passage landed; the opening is counted as citation_opened}
     - {event: inbound_mail_refused, reason: delivery failure}
     - {event: inbound_mail_dropped, reason: delivery failure}
     - {event: inbound_mail_expired, reason: delivery housekeeping}
@@ -505,8 +516,11 @@ not_a_use:
     - {event: answer_finished, reason: door event or none is a turn nobody asked for (wakes, schedules)}
     - {event: answer_feedback_note_added, reason: the note on a vote already counted as answer_feedback_submitted}
   tools:
-    - {tool: workspace__describe, reason: reads an operation's input before workspace__call runs it}
-    - {tool: workspace__call, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__describe, reason: read an operation's input before the door ran it; retired, search_operations shows the input now}
+    - {tool: call_operation, reason: the agent's door to every workspace operation; the operation is in its input}
+    - {tool: workspace__call, reason: call_operation's name before 2026-12-15}
+    - {tool: search_operations, reason: finds an operation for call_operation; it reads the catalog, not the office's documents}
+    - {tool: workspace__search, reason: search_operations's name before 2026-12-15}
     - {tool: execute, reason: code the agent runs for any feature; what it serves is in its input}
   routes:
     - {route: /app, reason: a redirect}

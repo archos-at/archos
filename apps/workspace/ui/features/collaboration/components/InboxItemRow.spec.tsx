@@ -1018,7 +1018,7 @@ describe('InboxItemRow — a row about a mark acts on the mark', () => {
     await waitFor(() =>
       expect(marks.reply).toHaveBeenCalledWith('doc-eg', 'mark-4', {
         body: `@${PRODUCT_NAME} stimmt das?`,
-        addressesPiloti: true,
+        addressesAgent: true,
         mentions: [{ targetId: 'agent:core', display: PRODUCT_NAME }],
       }),
     )

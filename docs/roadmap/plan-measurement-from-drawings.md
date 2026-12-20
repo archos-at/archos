@@ -86,7 +86,7 @@ Checked in the code on 2026-11-11.
 |---|---|
 | Scale of a PDF sheet | A string the vision model reads off the title block at ingestion (`visual_analysis.py`, schema v5, `drawing_scale`). Never parsed, never tied to the page. |
 | Page geometry | Not stored. `page.get_size()` is read to triage and to render, then dropped. No vector linework, no text positions. |
-| What the agent sees | `look`: a JPEG with a 2048 px long edge, or a region crop up to 1200 dpi; six looks a turn. The result names pixels, never millimetres or a scale. |
+| What the agent sees | `look`: a JPEG with a 2048 px long edge, or a region crop up to 1200 dpi; twelve looks a turn. The result names pixels, never millimetres or a scale. |
 | What the agent is told | „A value read off a drawing or a photo is a reading, not a measurement“ (`chat_static_deep.md`). Correct, and the reason no number comes out. |
 | Review view | Annotations are a point or a box in shares of the page (`document_annotations`). No measuring, no calibration. |
 | IFC | `ifc_measure` and `ifc_query` measure with tolerance and provenance. The viewer measures point to point. No plausibility check on the length unit. |

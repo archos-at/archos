@@ -26,6 +26,9 @@ vi.mock('./version-ingest', () => ({
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
   findDocumentVersion: vi.fn(),
   findDocumentVersionInOrg: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -140,7 +143,7 @@ describe('streamVersionFile — an earlier upload under the same name, as bytes'
     expect(recordDocumentAccess).not.toHaveBeenCalled()
   })
 
-  it.each(['draft', 'in_review', 'changes_requested', 'approved', 'rejected'] as const)(
+  it.each(['draft', 'in_review', 'changes_requested', 'discarded', 'rejected'] as const)(
     'refuses a %s version: unreleased work is not part of the timeline',
     async (state) => {
       vi.mocked(findDocumentVersion).mockResolvedValue(version({ state }))

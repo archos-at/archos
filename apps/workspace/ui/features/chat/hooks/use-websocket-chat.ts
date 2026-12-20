@@ -22,6 +22,8 @@ import { useDocumentsStore } from '@/features/documents/store'
 import { getPosthogSessionId } from '@/lib/analytics/posthog'
 import { afterTemporarySettled } from '../lib/temporary-conversation'
 import {
+  focusElementOf,
+  focusPassageOf,
   focusRegionOf,
   openCanvasFocus,
   registerCanvasChatSender,
@@ -34,6 +36,7 @@ import { takeAskFrame } from '../ask-frame'
 import { keepAskedArea } from '../asked-area'
 import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
 import type { AnswerExcerpt, ChatMessage, Conversation, PendingInteraction } from '../types'
+import { focusShelfOf } from '../composer-types'
 import { createTurnDriver, type ConnectionFailure, type DriverHooks, type TurnDriver, type UserMessage } from '../lib/turn-driver'
 import { createDriverPool, type DriverPool } from '../lib/turn-driver-pool'
 import type { TurnView } from '@/lib/turns/turn-fold'
@@ -422,11 +425,13 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         text: content,
         data_sources: dataSourcesForMessage,
         focus_file_name: canvas ? canvas.fileName : subjectName || null,
-        focus_shelf: canvas ? canvas.shelf : (subject?.shelf ?? null),
+        focus_shelf: canvas ? canvas.shelf : focusShelfOf(subject?.shelf),
         focus_document_id: canvas ? canvas.documentId : (subject?.resourceId ?? null),
         focus_version_id: canvas ? canvas.versionId : (subject?.versionId ?? null),
         focus_version_state: openVersionState(canvas ? canvas.versionState : subject?.versionState),
         ...(canvas ? { focus_region: canvas.region ? focusRegionOf(canvas.region) : null } : {}),
+        ...(canvas?.element ? { focus_element: focusElementOf(canvas.element) } : {}),
+        ...(canvas?.passage ? { focus_passage: focusPassageOf(canvas.passage) } : {}),
         ...(canvas?.replyInThread ? { reply_in_thread: true } : {}),
         source_preset: useLayoutStore.getState().activeSourcePreset ?? null,
         reasoning_effort: effort,

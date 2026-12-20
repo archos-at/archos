@@ -11,17 +11,31 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { ASK_WAIT_SECONDS, type AskState, type AskView, isTerminalAskState } from '@/lib/agent-asks/ask-wire'
+import { findOperation } from './catalog'
+import { placeFields } from './flat-input'
 import { executeOperation, fromOperationResult, runOperation } from './discovery'
 import { type OperationInput, type OperationResult, OperationInputError, validateOperationInput } from './dispatch'
 import type { AgentOperation } from './operation'
-import { callDecision, findVisibleOperation } from './policy'
+import { callDecision, findVisibleRouteOperation } from './policy'
 import type { AgentPrincipal } from './principal'
+import { forReader } from './reader'
 import type { CallVia, McpCallContext } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
 
 export const ASK_CREATE = 'agent-ask-create'
+const ASK = 'agent-ask'
+
+export function askCreateInputOf(name: unknown, input: unknown): OperationInput | null {
+  if (input !== undefined && !isRecord(input)) return null
+  if (name !== ASK) return null
+  const { act, ...rest } = (input ?? {}) as Record<string, unknown>
+  if (act !== undefined && act !== 'ask') return null
+  const create = findOperation(ASK_CREATE)
+  const placed = create ? placeFields(create, rest) : { input: rest as OperationInput }
+  return 'input' in placed ? placed.input : null
+}
 const ASK_GET = 'agent-ask-get'
 const ASK_CANCEL = 'agent-ask-cancel'
 
@@ -30,9 +44,9 @@ export const PROGRESS_STEP_SECONDS = 5
 const DEFAULT_POLL_MS = 10_000
 
 function askOperations(principal: AgentPrincipal): AskOperations | null {
-  const create = findVisibleOperation(principal, ASK_CREATE)
-  const get = findVisibleOperation(principal, ASK_GET)
-  const cancel = findVisibleOperation(principal, ASK_CANCEL)
+  const create = findVisibleRouteOperation(principal, ASK_CREATE)
+  const get = findVisibleRouteOperation(principal, ASK_GET)
+  const cancel = findVisibleRouteOperation(principal, ASK_CANCEL)
   if (!create || !get || !cancel) return null
   if ([create, get, cancel].some((op) => callDecision(principal, op) !== 'run')) return null
   return { create, get, cancel }
@@ -90,11 +104,11 @@ export async function runAskCreate(
   const budget = waitBudget(input)
   const waits = !ops || !call || (!tasks && (token === undefined || budget === 0))
   const ctx: McpCallContext = { ...callCtx, askPath: waits ? 'wait' : tasks ? 'task' : 'progress' }
-  if (waits) return runOperation(ctx, ASK_CREATE, input)
+  if (waits) return runOperation(ctx, ASK, { ...input, act: 'ask' } as OperationInput)
   try {
     validateOperationInput(ops.create, input)
   } catch (error) {
-    if (error instanceof OperationInputError) return runOperation(ctx, ASK_CREATE, input)
+    if (error instanceof OperationInputError) return runOperation(ctx, ASK, { ...input, act: 'ask' } as OperationInput)
     throw error
   }
   const startedAt = Date.now()
@@ -188,9 +202,9 @@ export async function readTask(
 const textOf = (result: CallToolResult): string =>
   result.content.map((block) => (block.type === 'text' ? block.text : '')).join(' ').trim() || 'The ask could not be read.'
 
-export function detailedTaskOf(ops: Pick<AskOperations, 'create'>, read: { view: AskView; result: OperationResult }) {
+export function detailedTaskOf(ctx: McpCallContext, ops: Pick<AskOperations, 'create'>, read: { view: AskView; result: OperationResult }) {
   const task = taskOf(read.view)
-  return task.status === 'completed' ? { ...task, result: fromOperationResult(ops.create, read.result) } : { ...task }
+  return task.status === 'completed' ? { ...task, result: forReader(ctx, fromOperationResult(ops.create, read.result)) } : { ...task }
 }
 
 export type AskOperations = Record<'create' | 'get' | 'cancel', AgentOperation>
@@ -204,7 +218,7 @@ export function registerAskTasks(server: McpServer, ctx: McpCallContext): void {
   if (!ops) return
   server.server.setRequestHandler('tasks/get', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)
-    return detailedTaskOf(ops, await readTask(via(ctx, 'tasks/get'), ops.get, taskId))
+    return detailedTaskOf(ctx, ops, await readTask(via(ctx, 'tasks/get'), ops.get, taskId))
   })
   server.server.setRequestHandler('tasks/cancel', { params: taskParams }, async ({ taskId }, call) => {
     requireDeclared(call)

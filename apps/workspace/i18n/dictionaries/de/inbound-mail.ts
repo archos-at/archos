@@ -313,6 +313,7 @@ export const inboundMail: typeof en.inboundMail = {
       whyRevisionIndex: 'Index {to} wird der aktuelle Stand, Index {from} bleibt erhalten.',
       whyNew: '{name} bleibt der aktuelle Stand.',
       whyNone: 'Die Datei wird mit der E-Mail verworfen.',
+      draftGoesStale: 'Der offene Entwurf (Fassung {draft}) beruht danach auf einer älteren Fassung; ihn abzulegen oder freizugeben braucht dann eine Bestätigung.',
     },
     preview: '{name} ansehen',
     previewShort: 'Vorschau',

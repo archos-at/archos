@@ -4,7 +4,10 @@ import logging
 import re
 import unicodedata
 from collections.abc import Iterable
+from collections.abc import Iterator
 from collections.abc import Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -100,23 +103,46 @@ def note_look(
             "where": _where(box),
         }
         item.update({key: value for key, value in optional.items() if value is not None})
-        number = _hold(document, item, read=(read or "").strip())
-        if not _may_show(resolved):
+        look = {"document": document, "item": item, "read": (read or "").strip(), "shown": _may_show(resolved)}
+        door = _looked_for_the_door.get()
+        if get_card_registry() is None and door is not None:
+            door.append(look)
             return
-        emit_look_step(
-            number if number is not None else uuid4().hex[:8],
-            document_name=document["name"],
-            document_id=document.get("id"),
-            revision_id=revision_id,
-            shelf=document["shelf"],
-            page=item["page"],
-            region=box,
-            where=item.get("where"),
-            question=item.get("question"),
-            reading=item.get("reading"),
-        )
+        show_look(look)
     except Exception:  # noqa: BLE001 - showing a look is never worth the look
         logger.warning("A look could not be recorded for the card and the Herleitung", exc_info=True)
+
+
+def show_look(look: dict[str, Any]) -> None:
+    document, item = look["document"], look["item"]
+    number = _hold(document, item, read=str(look.get("read") or ""))
+    if not look.get("shown"):
+        return
+    emit_look_step(
+        number if number is not None else uuid4().hex[:8],
+        document_name=document["name"],
+        document_id=document.get("id"),
+        revision_id=item.get("revision_id"),
+        shelf=document["shelf"],
+        page=item["page"],
+        region=item.get("region"),
+        where=item.get("where"),
+        question=item.get("question"),
+        reading=item.get("reading"),
+    )
+
+
+_looked_for_the_door: ContextVar[list[dict[str, Any]] | None] = ContextVar("looked_for_the_door", default=None)
+
+
+@contextmanager
+def looking_for_the_door() -> Iterator[list[dict[str, Any]]]:
+    looked: list[dict[str, Any]] = []
+    token = _looked_for_the_door.set(looked)
+    try:
+        yield looked
+    finally:
+        _looked_for_the_door.reset(token)
 
 
 def _may_show(resolved: Any) -> bool:

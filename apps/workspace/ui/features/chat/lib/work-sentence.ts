@@ -1,6 +1,7 @@
 import type { Translator } from '@/i18n'
 import type { ActionMount, StoredAction } from '@/lib/conversations/message-provenance'
 import { bindAbbreviations, nameForPerson } from './document-names'
+import { operationWording } from './workspace-operations'
 
 export type WorkTone = 'ok' | 'running' | 'empty' | 'error' | 'interrupted' | 'incomplete'
 
@@ -295,8 +296,12 @@ const verbAndObject = (
     case 'web':
     case 'model':
       return { verb: t(`thinking.work.verb.${verb}`), object: '' }
-    case 'workspace':
-      return { verb: t('thinking.work.verb.workspace'), object: '' }
+    case 'workspace': {
+      const wording = operationWording(action)
+      return wording
+        ? { verb: '', object: t(`thinking.work.operation.${wording.phrase}.doing`) }
+        : { verb: t('thinking.work.verb.workspace'), object: '' }
+    }
     case 'measure':
       return {
         verb: t(
@@ -394,6 +399,8 @@ const incomplete = (
 })
 
 export function settledHead(t: Translator, action: StoredAction, name?: string): string {
+  const wording = operationWording(action)
+  if (wording && !name) return t(`thinking.work.operation.${wording.phrase}.done`)
   const parts = workParts(t, action)
   const searched = SEARCHED_FOR.has(action.verb) && !action.mount
   const object = name || (parts.verb && !searched ? parts.object : '')

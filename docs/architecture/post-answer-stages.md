@@ -125,7 +125,7 @@ of them is the reflection stage:
 > **[as built, 2026-11-11, ADR-0180] The silent in-turn write is on the answer
 > now.** The loss slice 4b accepted is closed, and without a new id on the
 > row. The turn's memory log (`knowledge/project_memory.py`) keeps each
-> project or organization note a `remember` call created, with the id the BFF
+> project or organization note a memory operation created, with the id the BFF
 > answered, and the stage puts them on its own frame ahead of reflection's
 > items, marked `provenance: "agent"` (§5.1). The frame already belongs to one
 > turn, so the note does too. The chip's in-turn half is therefore two things:
@@ -324,7 +324,7 @@ primitive gives them one.
 `memoryReflectionEnabled` is decided **once per WebSocket upgrade**, at
 `app/api/auth/websocket-scope/route.ts:57-62` via `isMemoryReflectionEnabled`
 (`lib/workos/feature-flags.ts:80-87`), forwarded as
-`x-grid-feature-memory-reflection` and read fail-closed on the agent side
+`x-feature-memory-reflection` and read fail-closed on the agent side
 (`project_context.py:265-271`, field at `:295`, parse at `:332`).
 
 - With `ENFORCE_FEATURE_FLAGS=true`: the per-org WorkOS `memory-reflection`
@@ -405,7 +405,7 @@ emitted_card_types: frozenset[str], answer_confidence
 ```
 
 > **[as built]** Two corrections. `locale` is **not** a field: there is no locale
-> in the signed request-context envelope or in any `X-Grid-*` header, so it could
+> in the signed request-context envelope or in any context header, so it could
 > only ever have been `None` — and a fact that is always absent is worse than no
 > field, because a gate can be written against it and never fire. `federal_state` is
 > there and is real. One field was added: `enabled_stages: frozenset[str] | None`,
@@ -788,7 +788,7 @@ transfer of authority. `app` stays single-writer.
 >
 > **The items carry more.** `MemoryReflectionItem` is `{id, kind, content}`
 > plus four optional fields, each absent for its default so a frame stored
-> earlier reads the same: `provenance: "agent"` (the `remember` tool wrote it
+> earlier reads the same: `provenance: "agent"` (the model's memory operation wrote it
 > during the answer; absent means this stage did), `scope: "organization"`
 > (absent means the project), `supersedes` (the earlier note the BFF retired,
 > quoted) and `restricted: true` (restricted memory, ADR-0087). The tool's
@@ -801,7 +801,7 @@ transfer of authority. `app` stays single-writer.
 > without a model call. A direct reply or a turn outside a project that saved
 > something still gets its frame.
 >
-> **A refreshed note is left off.** `POST /api/internal/memory` answers
+> **A refreshed note is left off.** `project-memory-create` answers
 > `created`, false when the write restated a note and the row was refreshed in
 > place. Such a note is in neither half of the frame, because the chip's
 > remove action would delete a note this turn did not write.
@@ -936,7 +936,8 @@ snapshot, so the runner resolves no stage model); and it writes a durable frame
 (`stages.confidence`) like `memory_reflection`, because a level must survive a
 closed tab. The gate skips a turn with no snapshot (`not_graded`) or one that
 handed off (`no_answer`). A `failed` frame, or a stored answer still pending after
-two minutes, reads as no check in the UI, never as a level.
+two minutes, reads as no check in the UI, never as a level. `agent-ask` reads the
+same stage (`agent-asks/answer-evidence.ts`) and says `confidencePending` until it lands.
 
 ## 6. The UI
 

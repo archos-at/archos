@@ -56,7 +56,7 @@ export function AgentAnswerCard({
   const working = ask.status === 'thinking'
   const answered = ask.status === 'answered'
   const line =
-    liveLine(stepsOf(view), tChat) ?? (ask.region ? t('review.piloti.thinking') : t('review.piloti.thinkingDocument'))
+    liveLine(stepsOf(view), tChat, ask.question) ?? (ask.region ? t('review.piloti.thinking') : t('review.piloti.thinkingDocument'))
   const notes = Object.entries(view?.steers ?? {})
 
   const send = (question: string, intent: CanvasAskIntent | null = null) =>

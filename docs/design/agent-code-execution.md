@@ -10,7 +10,7 @@ run's `puppeteer.launch` fails and the agent makes the PDF with Typst.
 
 The chat agent has one tool, `execute`. It runs a short JavaScript (or TypeScript) module the agent
 wrote, in a fresh V8 isolate with no network, and keeps the files the module wrote in the
-conversation's working directory. From there `file_draft`, or the person with the card's
+conversation's working directory. From there `conversation_draft_file`, or the person with the card's
 „Ins Projekt ablegen“, files a Word, Excel, PowerPoint, PDF, SVG or PNG file into the project as a
 draft, checked and marked as made by AI.
 
@@ -26,14 +26,14 @@ Start here; each row names the code and the page that owns its detail.
 
 | Part | Code | Written down in |
 |---|---|---|
-| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `declarations.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
+| Tool: description, one run, status steps, trace | `packages/agent/src/agent/tools/execute/` (`register.py`, `run.py`, `runner_client.py`, `progress.py`, `trace.py`, `description.py`, `turn_scope.py`), bound to the chat agent in `configs/config_oib_openrouter.yml` | [One run](#one-run) below |
 | Runner: workerd and `CodemodeBackend`, slots, limits, libraries | `apps/code-runner` | [its README](../../apps/code-runner/README.md), [the runner](#the-runner) below |
 | Browser: Chromium for Puppeteer in a run | `apps/browser-renderer`, `apps/code-runner/src/browser/` | [its README](../../apps/browser-renderer/README.md), [the browser](#the-browser) below |
 | Working directory: `/drafts/` to the model, `/workspace/` in a run | `packages/agent/src/agent/tools/documents/draft_store.py` | [Storage](#storage) below |
-| Filing by the agent: `file_draft`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
+| Filing by the agent: `conversation_draft_file`, the output check, the AI marking | `apps/workspace/bff/documents/agent-file.ts`, `agent-file-check.ts`, `agent-file-marking.ts` | [Filing](#filing) below |
 | The file in the chat: card, preview, download, the person's filing with folder and name, links in the answer | `apps/workspace/ui/features/cards/components/FileDraftCard.tsx`, `apps/workspace/app/api/conversations/[id]/draft/`, `apps/workspace/bff/conversations/draft-filing.ts`, `apps/workspace/ui/features/documents/save-to-project.ts`, `apps/workspace/ui/features/chat/lib/draft-links.ts` | [agent-made-files-ux.md](agent-made-files-ux.md) |
 | The Herleitung: one row per file, in the office's words | `progress.py`, `apps/workspace/ui/features/chat/lib/file-work.ts`, `apps/workspace/ui/features/chat/components/reasoning/FileWorkList.tsx` | [In der Herleitung](agent-made-files-ux.md#in-der-herleitung) |
-| How to write a file: the office platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0278_seed_platform_skills.sql` | [The office skills](#the-office-skills) below |
+| How to write a file: the format platform skills, offered, never required | `platform_skills` rows with their files, seeded by `apps/workspace/migrations/0326_format_skills.sql` | [The format skills](#the-format-skills) below |
 | Deployment: Deployments, NetworkPolicies, KEDA, the stack switches | `deploy/pulumi/src/app/code-runner.ts`, `deploy/pulumi/src/app/browser-renderer.ts`, CI's images `code-runner` and `browser-renderer` | [code-runner-runbook.md](../deployment/code-runner-runbook.md): turning it on, checks, known failures |
 | Observability: the `execute.run` step and four scores per run | `packages/agent/src/agent/tools/execute/trace.py` | [langfuse.md](../observability/langfuse.md) |
 | Tests | `task runner:test`, `task browser:test`, `task runner:e2e` (CI's `packages` and `runner-e2e` jobs) | [the runner's README](../../apps/code-runner/README.md#running-and-testing), [ci.md](../contributing/ci.md#the-jobs) |
@@ -56,13 +56,26 @@ Start here; each row names the code and the page that owns its detail.
    A document past the tenth is named as not loaded; a document over 32 MiB, or one the remaining
    budget cannot take, is refused by name and size before anything runs.
    Each platform skill the turn read any file of, or pinned, goes in whole, read-only, at
-   `/workspace/skills/<name>/<path>` (ADR-0206), fetched
-   from `GET /api/internal/skills/files` through the `skillfiles:{id}:{revision}` cache. An office,
+   `/workspace/skills/<name>/<path>` (ADR-0206), and so does each platform skill the run's code
+   or a mounted skill's script names by that path, so one skill's script imports another's
+   (`document-design/scripts/apply-theme.js` serves every Office format). Each is fetched
+   through the door (`skill-get` `view: one` with `file`) and the `skillfile:` cache, keyed by each file's hash. An office,
    person or project skill never goes in. A folder the 50 MB budget cannot take, or whose files
    could not be fetched, is named on a `skill not in the run:` line and the run goes ahead. A run
    imports a skill's script by absolute path, `import x from "/workspace/skills/<name>/scripts/x.js"`,
    and `readFile`s any other file; the sandbox imports only `.js` modules, never `.mjs`. A working
    file under `/drafts/skills/` is not sent, so no draft can stand in for a skill's file.
+   Every run also gets the conversation's design system whole, read-only, at `/workspace/design/`
+   ([file-design-system.md](file-design-system.md#how-a-run-gets-it), `tools/execute/design.py`):
+   fetched from `GET /api/internal/design-system?conversation_id=` with the signed envelope, cached
+   under `designsystem:{revision}` with the conversation's last revision beside it, so a later run asks
+   with `If-None-Match` and a `304` takes the folder from the cache. The revision folds in the office's
+   locale, so two offices never share an entry. It goes in before the skills and counts against the
+   50 MB. The report says `design system in the run: <name> (r <first 8 of the revision>) at
+   /workspace/design/`; a fetch that fails, a run without an envelope or a folder the budget cannot take
+   leaves it out with a `design system not in the run:` line, and the run goes ahead. A working file
+   under `/drafts/design/` is not sent. Typst adds every `.ttf` and `.otf` under
+   `/workspace/design/fonts/` beside its bundled faces.
 4. The runner gives the run a free slot, a fresh Durable Object and a fresh isolate, runs the module
    with a 60 s limit (180 s maximum), and returns the module's value, stdout, stderr and only the files
    it created or changed under `/workspace/`.
@@ -71,12 +84,13 @@ Start here; each row names the code and the page that owns its detail.
    A file written under the file name of a document the run read records it, with the hash of the
    bytes it read (`derived_from`), so the card can offer it as that document's next Fassung. When the
    conversation was erased while the run ran, nothing is kept.
-6. The tool keeps those files in the working directory, except files under `/workspace/in/` or
-   `/workspace/skills/` and any
+6. The tool keeps those files in the working directory, except files under `/workspace/in/`,
+   `/workspace/skills/` or `/workspace/design/` and any
    that would take the conversation's files past 25 MB, and answers with the status, value, output and
    the files kept. An input the script changed, or a file it wrote under `/workspace/in/`, is dropped,
    and the report says so on a `not kept:` line. Whatever the run wrote, changed or deleted under
-   `/workspace/skills/` is dropped too, never a draft and never removed, with one `not kept:` line. The agent may fix and run again, at most three times
+   `/workspace/skills/` or `/workspace/design/` is dropped too, never a draft and never removed, with
+   one `not kept:` line for each folder. The agent may fix and run again, at most three times
    per file.
 
 **What a document read leaves behind.** A named document is located through
@@ -88,7 +102,7 @@ from the file service (`common/file_service.py`, `GET /v1/files/{id}/bytes`) as 
 restricted-use record (`note_collections_read`, the collection only) and the `execute.run` step
 (`documents_named`, `input_bytes`, never a name). A run differs from other agent reads in one way:
 the script can copy an input's bytes into a working file, and that copy leaves through
-`/draft/download` or `file_draft` without a row naming the original. The follow-up is in
+`/draft/download` or `conversation_draft_file` without a row naming the original. The follow-up is in
 [Decisions](#decisions).
 
 A `503 busy` is retried three times with backoff; a runner that cannot be reached answers "nothing
@@ -98,7 +112,7 @@ was run", and the agent may try once more.
 
 A tool whose answer is rows worth computing on keeps that answer whole in the conversation's scratch and
 names it on the last line of its text: `Full result (312 rooms, 41.2 KB) at
-/large_tool_results/ifc_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
+/large_tool_results/bim_model_query-schedule-1a2b3c4d.json: read_file reads it, and execute(data=[...])
 reads every row of it exactly` (`keep_tool_data` in `tool_data.py`). The model passes that path in
 `data`, and the run reads the file under `/workspace/in/` with `readFile`; `read_file` reads it too. The figures go from the tool to the script
 without passing through the model, so a long list costs no tokens and cannot be mistyped, and the
@@ -106,9 +120,9 @@ text result can stay clipped (30 rooms per storey) while the file holds every ro
 
 | Tool | Kept | Named in the Herleitung as |
 |---|---|---|
-| `ifc_query` | `schedule`, `elements`, `takeoff`, `aggregate`, `properties`, `compare`, `compliance`, `compliance-diff`, `profile`: the engine's whole result | „Raumdaten aus dem Modell“, „Bauteilliste …“, „Mengen …“, … (`tools/bim/handover.py`) |
+| `bim_model_query` | `schedule`, `elements`, `takeoff`, `aggregate`, `properties`, `compare`, `compliance`, `compliance-diff`, `profile`: the engine's whole result | „Raumdaten aus dem Modell“, „Bauteilliste …“, „Mengen …“, … (`tools/bim/handover.py`) |
 | `ifc_measure` | every answer but `view` and `draw`: the engine's payload, and beside it `measurements`, the evidence values with provenance, method, unit, tolerance and the elements they were read from, as `measurement_sources.py` builds them | „Messwerte aus dem Modell“, „Raumdaten …“, „Bauteilliste …“ |
-| `workspace__call` | `project-profile-get`, `project-get`, `project-overview-get`: the operation's structured answer | „Projektprofil“, „Projektdaten“, „Projektübersicht“ (`WORKSPACE_ABOUT`) |
+| `call_operation` | `project-profile-get`, `project-get`, `project-overview-get`: the operation's structured answer | „Projektprofil“, „Projektdaten“, „Projektübersicht“ (`WORKSPACE_ABOUT`) |
 
 A table in a document has no tool of its own: the document goes in through `documents` and the run
 reads it (`unpdf`, `exceljs`, `papaparse`).
@@ -147,20 +161,21 @@ A script can call every other chat tool itself (`import tools from "agent-tools"
 Code Mode does: the model writes one program, every call in it goes back to the agent over RPC, and
 only the program's return value, its logs and the run's report come back to the model. Nine law
 look-ups are one model round, not nine. What a run may not call is a property of the tool, not a
-config list: `execute` itself (a run holds the conversation's run lock), `ask_user` and the client
-tools (`show_in_viewer`), and `workspace__report_missing` (`NOT_SCRIPT_CALLABLE` in
+config list: `execute` itself (a run holds the conversation's run lock), `ask_user`, and the client
+tools such as `show_in_viewer` (`not_script_callable()` and `KNOWN_CLIENT_TOOLS` in
 `tools/execute/code_tools.py`). The deep graph hands execute the tools it binds at boot
 (`turn_scope.bind_to_code` in `core/deep/build.py`), and a run is held to the turn's scope
 (`in_turn_scope`), so a project without a model offers no IFC tool to a script either.
 
-**The typed API.** The execute description declares the callable tools in TypeScript, generated from
-each tool's argument schema (`tools/execute/declarations.py`): `law_lookup(args: { question: string;
-jurisdiction?: string; … }): Promise<Result>`. The tools stay directly callable, so their descriptions
-are already in the model's tool list; the declarations carry only the argument types, and an enum of
-more than six values reads as its base type. Measured on the production tool set (27 callable tools):
-the declarations cost about 1,420 tokens and the whole execute description about 1,930, once, in the
-cached prefix. The description also says when to write a program (more than two calls, dependent or
-independent: several look-ups, states or editions compared, fan-out) and when one direct call is enough.
+**The tool names.** The execute description names the tools a run can call and says that a call takes
+the name and arguments of a direct call (`tools/execute/description.py`). Every one of them is also
+bound directly, so its description and argument schema are already in the model's tool list; until
+2026-12-15 the description repeated each schema as a TypeScript declaration, which cost about 1,870
+tokens a turn on the production tool set (34 callable tools) and told the model nothing the tool list
+did not. The runner needs only the names (`tools` in the run request). The description also says when
+to write a program: a chain where one result feeds the next call, fan-out over many items, or filtering
+and computing over large results. Independent look-ups stay parallel direct calls, as the prompt asks
+(2026-12-15: "more than two calls means a program" fought parallel tool calling).
 
 **Sources from a run.** A passage a script's call returns is registered exactly as after a direct
 call. `ToolGuardMiddleware.awrap_tool_call` sets the turn's refusal for nested calls (a switched-off
@@ -217,12 +232,17 @@ and answers per proposal (`OperationProposalGroup.tsx`, `bff/proposals/apply-man
   The pod has no egress, no secrets and no service-account token; a NetworkPolicy admits only the chat
   tiers and `agent-worker`, and no other policy selects it (`code-runner.spec.ts` evaluates every
   selector against its labels).
+  The BFF never calls it. The one run that starts without a conversation, the design system's
+  preview, asks the chat tier: `POST /v1/internal/design-preview` (chat role, internal token,
+  `apps/agent-host/src/agent_host/routes/design_preview.py`) runs a format skill's own sample
+  script through `run_code` with the system mounted as a run gets it, beside the published
+  platform skills its scripts import by path, which the BFF sends as `imports`
+  (`agent.tools.execute.preview`).
 - **The libraries** are a fixed manifest (`libraries.json`): docx, exceljs, pdf-lib, unpdf, pptxgenjs,
   vega with vega-lite and vega-interpreter, mathjs, decimal.js, papaparse, date-fns, jszip, marked,
   Forme, and Typst 0.14.2 as WebAssembly with its fonts and diagram packages (fletcher, timeliney,
-  chronos, cetz under LGPL-3.0, shipped unmodified as source), and the first-party `house-style`:
-  the house look of every file (colours from `packages/brand`, a PowerPoint master, CSS for HTML to
-  PDF, a Typst preamble, Word and Excel styles, a Vega-Lite config, German formats).
+  chronos, cetz under LGPL-3.0, shipped unmodified as source). No library carries a look: every
+  run gets the office's design system at `/workspace/design/` ([file-design-system.md](file-design-system.md)).
   Each is bundled ahead of time and handed only to runs whose source names it; nothing else can be
   imported. Admission rules: the README.
 - **Deployment**: a plain Deployment, KEDA on CPU and memory, at least 2 replicas (dev 1 to 3), 250m CPU
@@ -308,8 +328,8 @@ The rename to `/workspace/` everywhere is not done.
 
 ## Filing
 
-`file_draft` with a path that is not `.md` sends `create_file` (or `update_file` for a draft it filed
-before) with the bytes. The BFF:
+`conversation_draft_file` with a path that is not `.md` files the bytes of the draft (again after a change, it updates the
+document it filed before) through `conversation-draft-file`, which reads the draft itself. The BFF:
 
 - **checks the file** (`agent-file-check.ts`): Word, Excel, PowerPoint, PDF, SVG and PNG only, the
   bytes must be the declared type, at most 25 MB; refused are macros, embedded objects, external
@@ -336,7 +356,7 @@ before) with the bytes. The BFF:
   that document lies, any other into `Berichte`.
 
 One filing truth: the draft keeps the document, version, hash and state it was filed as, and the draft
-version it was filed at. The agent's `file_draft` writes them, and a filing from the card writes them
+version it was filed at. Every filing, the agent's and the card's, writes them
 back through the agent host (`PUT /v1/drafts/{id}/filing`), so the card and the agent see the same
 document. A card whose draft changed since says „Seit dem Ablegen geändert“. A run that works on a filed
 draft a person changed in the project says so in its report (the internal `status` op).
@@ -345,26 +365,35 @@ A filed file keeps its name as the office wrote it (umlauts, ß and spaces; only
 characters go); its storage key is an ASCII slug on its own, and a download names the plain file name,
 without its `generated/<id>/` namespace, in `filename*`.
 
-The agent's `file_draft` files into the default folder `Berichte` unless it names one. The person files the same draft
+The agent's `conversation_draft_file` files into the default folder `Berichte` unless it names one. The person files the same draft
 from its card („Ins Projekt ablegen“), choosing folder and name; that path goes through
 `bff/conversations/draft-filing.ts` into the same `fileAgentFileDraft`, with the same check and
 marking ([Filing, in the chat](agent-made-files-ux.md#what-this-change-ships)).
 
-## The office skills
+## The format skills
 
-The office skills are `always` platform skills, folders in the database (ADR-0206), seeded by
-`apps/workspace/migrations/0278_seed_platform_skills.sql` and edited in Platform → Skills:
+The format skills are `always` platform skills, folders in the database (ADR-0206), seeded by
+`apps/workspace/migrations/0278_seed_platform_skills.sql`, replaced by
+`apps/workspace/migrations/0326_format_skills.sql` and edited in Platform → Skills:
 `execute` (the entry point: the run contract, libraries, the office's number and date formats,
-exact calculation, reading the file back, filing) and `office-word`, `office-excel`,
-`office-powerpoint`, `office-pdf` (typeset PDFs, forms, charts and diagrams, and HTML to PDF and
-screenshots through the browser; it replaced `office-pdf-charts` and `office-html-pdf`), one per
-file type with its pitfalls and runnable `scripts/*.js`, and `office-design`, the house style: the
-rules that make a file look like a good office made it, and the `house-style` module every script
-builds on. The office's own template or what the person asked for wins over it; nothing forces
-it. A run imports a skill's script from `/workspace/skills/<name>/scripts/`.
-`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every skill folder under
-`SKILLS_DIR` in the isolate; a library change runs it against the skills exported from dev
-([the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
+exact calculation, reading the file back, filing) and `docx`, `xlsx`, `pptx`, `pdf` (typeset PDFs
+with Typst, forms, charts and diagrams, and HTML to PDF and screenshots through the browser), one
+per format with its pitfalls and runnable `scripts/*.js`, and `document-design`, the brief: how a
+good office composes a document, and the one look at page 1 before the file is handed over. None
+holds a colour, a face or a size: each script reads the design system at `/workspace/design/`
+(`build/office-theme.xml` through `apply-theme.js` for the Office formats, `build/word-styles.json`
+and the embedded faces for Word, `build/xlsx-styles.json` for Excel, `build/typst.typ` or
+`build/print.css` for PDF; [file-design-system.md](file-design-system.md)). The office's own
+template or what the person asked for wins over it; nothing forces it. A run imports a skill's
+script from `/workspace/skills/<name>/scripts/`. The old names `office-word`, `office-excel`,
+`office-powerpoint`, `office-pdf` and `office-design` resolve through `LEGACY_SKILL_NAMES`.
+Through the door the run is `script-run`, and a format skill names it, `document-look` and the
+filing operations rather than `execute`, `look` and `conversation_draft_file`; those stay in a
+paragraph that says they are the in-product chat's own ([the check](../architecture/agent-surface.md#the-offices-skills)).
+`apps/code-runner/test/skill-scripts.test.mjs` runs every script of every folder the migrations
+seed, beside the brand default design system, and checks that each format skill's file carries its
+theme and faces; a library change also runs it against the skills exported from dev (`SKILLS_DIR`,
+[the runner's rule](../../apps/code-runner/AGENTS.md)). Anthropic's Apache-2.0 document skills
 were source material, rewritten for this runtime (each skill's `NOTICE`).
 
 Deep research does not bind this `execute`; Deep Agents' own shell `execute` is hidden there while no
@@ -392,12 +421,13 @@ an `execute.run` step and four scores ([langfuse.md](../observability/langfuse.m
 | Run files are checked at filing, not when kept; until then they are served only as a sandboxed attachment or a PDF rendition ([Storage](#storage)) | Taken |
 | Shared runner pods across offices. An escaped script could read another run in the same pod (the other run's inputs) and copy it into its own files; it needs a bug in the isolate engine, and the output check sees types, not contents | Accepted for now; open: one runner deployment per organization |
 | Memory per run: self-hosted workerd enforces none, so the runner's front watches each slot's anonymous resident memory and stops a run above 768 MiB (`status: error`), restarting the slot; set by the largest run the 50 MB in / 50 MB out limits allow (up to 628 MiB measured). A smaller cap needs smaller input and output limits first | Taken 2026-11-18 |
+| Code mode for an outside agent: `script-run` on the office door runs a module in the same runner, its calls answered by the door's operations as the person; a destructive write or a person's decision is refused inside it ([agent-surface.md](../architecture/agent-surface.md)). The `frontend` pod is a runner caller | Taken 2026-12-16 by the owner: inside and outside agents get the same tools |
 | A cap on concurrent runs per organization | Open, not built |
 | Whether runs count toward an office's credits (ADR-0053) | Open |
 | An `execute` input read as a download-log row. Today no row is written (see [One run](#one-run)). The change: a kind `agent_run` in `download-log/kinds.ts`, recorded always like `download`; a migration widening `document_access_log_kind_check` and `document_access_log_open_needs_own_list` (the table is append-only, so its down migration refuses once a row exists); `GET /api/internal/document-file?handOver=execute` calling `recordDocumentAccess` as the envelope's person, refusing with 503 under an own access list when the row cannot be written; `stored_file.locate_stored_file` passing it for `execute` only; the kind's label in the download-log view and the user guide. `dxf_measure` and the canvas keep no row: their bytes stay in the agent and only a measurement or a rendering leaves | Open, not built |
 | A run as a row of the Herleitung | Built for the person's view: one row per file or calculation, named by what the run made, never by its script ([In der Herleitung](agent-made-files-ux.md#in-der-herleitung)). Open: the script and its inputs with citation keys, for the developer view |
 | A dedicated Langfuse step per run (`execute.run`: status, timings, input and kept files, never contents) and the scores `execute-status`, `execute-runs-to-file`, `execute-files-made`, `execute-files-filed` ([`langfuse.md`](../observability/langfuse.md)) | Taken. Alerts (failure rate, replicas at maximum) are open |
-| Tool results reach a run as data: `ifc_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
+| Tool results reach a run as data: `bim_model_query`, `ifc_measure` and the project-profile reads keep their structured answer per conversation (latest 20, 8 MB each) and `execute(data=[…])` puts it read-only at `/workspace/in/<tool>-<ref>.json` ([Tool results as data](#tool-results-as-data)) | Taken 2026-11-18 |
 | Renaming `/drafts/` to `/workspace/` | Open |
 | Background runs (Hatchet fan-out, a KEDA trigger on its backlog) | Open, not built |
 | Showing an HTML output in the chat | Taken 2026-12-02 as a sandboxed frame on the app's host ([ADR-0207](../adr/0207-the-agent-shows-html-views-in-a-sandboxed-frame.md)). Open: a separate sandbox origin, and serving it to an outside host (MCP Apps, ADR-0142) |

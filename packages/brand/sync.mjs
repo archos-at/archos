@@ -24,7 +24,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { renderDist, writeDist } from './build-tokens.mjs'
+import { DOCUMENT_DESIGN, renderDist, renderDocumentDesignFromSources, writeDist } from './build-tokens.mjs'
+import { compiledFolder } from '../document-design/folder.mjs'
 import { MARK_COPIES, NAME_COPIES, namedMark, withName } from './name-copies.mjs'
 
 const BRAND = dirname(fileURLToPath(import.meta.url))
@@ -40,7 +41,7 @@ export const TARGETS = [
   { dir: 'apps/workspace/shared/brand', files: ['tokens.vars.css', 'fonts/', 'identity.json'] },
   { dir: 'packages/agent/src/agent/common', files: ['identity.json'], shared: true },
   { dir: 'apps/agent-host/src/agent_host/drawings/brand', files: ['fonts/', 'identity.json'] },
-  { dir: 'apps/code-runner/src/house-style/brand', files: ['document-colors.json'] },
+  { dir: 'apps/workspace/shared/document-design', files: ['default/', 'compiler/'], from: 'documentDesign' },
 ]
 
 const toBuffer = (content) => (Buffer.isBuffer(content) ? content : Buffer.from(content))
@@ -49,11 +50,20 @@ const same = (a, b) => toBuffer(a).equals(toBuffer(b))
 const dist = renderDist()
 const identity = readFileSync(join(BRAND, 'identity.json'))
 const all = new Map([...dist, ['identity.json', identity]])
+const designJson = renderDocumentDesignFromSources()
+const DESIGN_SOURCE = join(DOCUMENT_DESIGN, 'design.json')
+const COMPILER = resolve(DOCUMENT_DESIGN, '../src')
+const sources = {
+  documentDesign: new Map([
+    ...[...compiledFolder(DOCUMENT_DESIGN, { design: JSON.parse(designJson) })].map(([rel, content]) => [`default/${rel}`, content]),
+    ...readdirSync(COMPILER).sort().map((name) => [`compiler/${name}`, readFileSync(join(COMPILER, name))]),
+  ]),
+}
 
 /** The files one target receives, keyed by the path under the target directory. */
 function shippedTo(target) {
   const wanted = (rel) => target.files.some((f) => (f.endsWith('/') ? rel.startsWith(f) : rel === f))
-  return new Map([...all].filter(([rel]) => wanted(rel)))
+  return new Map([...(sources[target.from] ?? all)].filter(([rel]) => wanted(rel)))
 }
 
 function filesIn(dir) {
@@ -92,6 +102,9 @@ function check() {
       problems.push(`packages/brand/dist/${rel} (run: node packages/brand/build-tokens.mjs)`)
     }
   }
+  if (!existsSync(DESIGN_SOURCE) || !same(readFileSync(DESIGN_SOURCE), designJson)) {
+    problems.push(`${relative(REPO, DESIGN_SOURCE)} (run: node packages/brand/build-tokens.mjs)`)
+  }
   for (const target of TARGETS) {
     const shipped = shippedTo(target)
     for (const [rel, content] of shipped) {
@@ -116,6 +129,7 @@ function check() {
 
 function sync() {
   writeDist(dist)
+  writeFileSync(DESIGN_SOURCE, designJson)
   for (const target of TARGETS) {
     const shipped = shippedTo(target)
     for (const [rel, content] of shipped) {

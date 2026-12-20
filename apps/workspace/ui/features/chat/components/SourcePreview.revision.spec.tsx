@@ -104,8 +104,8 @@ describe('a citation of an older revision', () => {
 
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
-    expect(await screen.findByText('Older revision. Current:')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `Open the current revision: ${CURRENT}` })).toHaveTextContent(CURRENT)
+    expect(await screen.findByText(/· Older revision$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Open the current revision: ${CURRENT}` })).toHaveAttribute('title', CURRENT)
   })
 
   test('the name opens the current revision beside the conversation, from the shelf it lives on', async () => {
@@ -134,7 +134,7 @@ describe('a citation of an older revision', () => {
     render(<SourcePreviewChip citation={refTo('Plan.pdf', '22222222-2222-4222-8222-222222222222')} />)
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
-    expect(await screen.findByText('Older revision. Current:')).toBeInTheDocument()
+    expect(await screen.findByText(/· Older revision$/)).toBeInTheDocument()
     const asked = fetchMock.mock.calls.map(([input, init]) => [String(input), init?.body ? JSON.parse(String(init.body)) : null])
     expect(asked).toContainEqual(['/api/documents/by-id', { projectId: 'project-1', ids: ['22222222-2222-4222-8222-222222222222'] }])
     expect(asked.map(([path]) => path)).not.toContain('/api/documents/by-name')
@@ -159,7 +159,7 @@ describe('a citation of an older revision', () => {
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
     expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
-    expect(screen.queryByText('Older revision. Current:')).toBeNull()
+    expect(screen.queryByText(/· Older revision$/)).toBeNull()
   })
 
   test('a newer revision the reader may not open is not in the row, so the peek names nothing', async () => {
@@ -170,7 +170,7 @@ describe('a citation of an older revision', () => {
     await user.hover(await screen.findByRole('button', { name: /Preview source/ }))
 
     expect(await screen.findByText('Open at this passage')).toBeInTheDocument()
-    expect(screen.queryByText('Older revision. Current:')).toBeNull()
-    expect(screen.queryByText(CURRENT)).toBeNull()
+    expect(screen.queryByText(/· Older revision$/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open the current revision/ })).toBeNull()
   })
 })

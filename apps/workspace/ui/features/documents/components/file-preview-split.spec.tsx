@@ -130,7 +130,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
   it('EXPANDS the panel, not just resizes it, when Ask the agent lands on chat', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -139,7 +139,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     panel.calls = []
     nav.pathname = '/app/projects/p1/chat'
     rerender(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -150,7 +150,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
   it('declares its size bounds independently of the split flag', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -168,7 +168,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     nav.pathname = '/app/projects/p1/chat'
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -181,7 +181,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -189,7 +189,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
 
     useFilePreviewStore.getState().setPeekWidth(500)
     rerender(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -201,7 +201,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -219,7 +219,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -235,7 +235,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -254,7 +254,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -267,7 +267,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     nav.pathname = '/app/projects/p1/chat'
     useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
     const { rerender } = render(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
@@ -276,7 +276,7 @@ describe('FilePreviewSplit — the file panel actually opens', () => {
     panel.calls = []
     useFilePreviewStore.getState().hide()
     rerender(
-      <FilePreviewBridge>
+      <FilePreviewBridge side={null}>
         <div>chat transcript</div>
       </FilePreviewBridge>,
     )
