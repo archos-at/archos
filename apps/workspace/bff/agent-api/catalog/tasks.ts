@@ -11,6 +11,7 @@ import {
 } from '@/lib/tasks/task-wire'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
+import { editTemplateSchema, saveAsTemplateSchema } from '@/lib/task-templates/wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -18,6 +19,10 @@ const projectParams = z.object({ id: z.guid().describe('The project id (a UUID),
 
 const taskParams = projectParams.extend({
   taskId: z.string().describe('The task id, from task-get `view: list`.'),
+})
+
+const templateParams = projectParams.extend({
+  templateId: z.string().describe('The office task template id, from task-get `view: templates`.'),
 })
 
 const runParams = projectParams.extend({
@@ -204,5 +209,79 @@ export const tasksOperations = [
     path: '/api/projects/[id]/runs/[runId]/write-now',
     params: runParams,
     load: () => import('@/app/api/projects/[id]/runs/[runId]/write-now/route'),
+  },
+  {
+    name: 'task-template-list',
+    domain: 'tasks',
+    summary: 'List the task templates a project can start from',
+    description:
+      'The templates a task can be made from: ' + PRODUCT_NAME + '’s own and the office’s, each with its prompt, skill, ' +
+      'how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates }`.',
+    method: 'GET',
+    path: '/api/projects/[id]/task-templates',
+    params: projectParams,
+    load: () => import('@/app/api/projects/[id]/task-templates/route'),
+  },
+  {
+    name: 'task-template-save',
+    domain: 'tasks',
+    summary: 'Save a task as a template for the whole office',
+    description:
+      'Save a task’s prompt, skill, basis slots and cadence as an office template every project can start from; ' +
+      'its project files stay behind. Optional `name`, `description`, `category`. Answers the template.',
+    method: 'POST',
+    path: '/api/projects/[id]/tasks/[taskId]/template',
+    params: taskParams,
+    body: saveAsTemplateSchema,
+    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/template/route'),
+  },
+  {
+    name: 'task-template-update',
+    domain: 'tasks',
+    summary: 'Change an office task template',
+    description:
+      'Change an office template’s `name`, `description`, `category` or `prompt`; its author or org:skills:manage. ' +
+      'Answers the template.',
+    method: 'PATCH',
+    path: '/api/projects/[id]/task-templates/[templateId]',
+    params: templateParams,
+    body: editTemplateSchema,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
+  },
+  {
+    name: 'task-template-delete',
+    domain: 'tasks',
+    summary: 'Delete an office task template',
+    description:
+      'Delete an office template for good; tasks made from it keep their own prompt. Its author or org:skills:manage.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/task-templates/[templateId]',
+    params: templateParams,
+    destructive: true,
+    load: () => import('@/app/api/projects/[id]/task-templates/[templateId]/route'),
+  },
+  {
+    name: 'task-pin',
+    domain: 'tasks',
+    summary: 'Pin a task to the top of the project’s list',
+    description: 'Pin a task to the top of the project’s task list, for a task run again and again. Answers the task.',
+    method: 'PUT',
+    path: '/api/projects/[id]/tasks/[taskId]/pin',
+    params: taskParams,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/pin/route'),
+  },
+  {
+    name: 'task-unpin',
+    domain: 'tasks',
+    summary: 'Unpin a task',
+    description: 'Take a pinned task off the top of the project’s list; the task stays as it is. Answers the task.',
+    method: 'DELETE',
+    path: '/api/projects/[id]/tasks/[taskId]/pin',
+    params: taskParams,
+    destructive: false,
+    idempotent: true,
+    load: () => import('@/app/api/projects/[id]/tasks/[taskId]/pin/route'),
   },
 ] as const satisfies readonly AgentOperation[]

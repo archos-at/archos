@@ -25,7 +25,7 @@ export const taskGet = mergeOperations({
     'with schedule and next run; `one` (the default) one task (`taskId` from the list): prompt, skill, data ' +
     'sources, schedule or due time, enabled; `runs` the project’s runs, newest first, filtered by task, kind, status ' +
     'or review (`review: none` waits for one); `run` one run (`runId` from `runs`) with its ledger and ' +
-    'report text and the document it filed. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
+    'report text and the document it filed; `templates` the task templates a new task can start from. Lists page by `nextCursor`, passed as `cursor`. Act with task-change.',
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
@@ -33,6 +33,7 @@ export const taskGet = mergeOperations({
     one: route(TASK_GET.one),
     runs: route(TASK_GET.runs),
     run: route(TASK_GET.run),
+    templates: route(TASK_GET.templates),
   },
 })
 
@@ -42,8 +43,8 @@ export const taskChange = mergeOperations({
   summary: 'Hand work to a task, create, change, pause, delete or run a task; stop, feed, hurry or review a task run',
   description:
     'Tasks of one project (`id`, a project id; `taskId` and `runId` from task-get), by `act`. ' +
-    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete` ' +
-    'and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
+    'Any other work is `create`: a task with its own prompt and, if one fits, a skill from skill-get. Only `delete`, ' +
+    '`template-delete` and `run-cancel` destroy anything: ask the person before those, not the others. Follow a run with task-get ' +
     '`view: runs`.',
   valueText: {
     delegate:
@@ -57,6 +58,11 @@ export const taskChange = mergeOperations({
     'run-add-document': '`run-add-document` gives a running run one more document to read.',
     'run-write-now': '`run-write-now` makes a research run write its report now.',
     'run-review': '`run-review` accepts or rejects a finished run, a rejection’s reason going to the next run.',
+    pin: '`pin` pins a task to the top of the project’s list.',
+    unpin: '`unpin` takes a pinned task off the top of the list.',
+    'template-save': '`template-save` saves a task as an office template every project can start from.',
+    'template-update': '`template-update` changes an office template (`templateId` from `view: templates`).',
+    'template-delete': '`template-delete` deletes an office template; tasks made from it keep their prompt.',
   },
   discriminator: 'act',
   variants: {
@@ -69,6 +75,11 @@ export const taskChange = mergeOperations({
     'run-add-document': route(TASK_CHANGE['run-add-document']),
     'run-write-now': route(TASK_CHANGE['run-write-now']),
     'run-review': route(TASK_CHANGE['run-review']),
+    pin: route(TASK_CHANGE.pin),
+    unpin: route(TASK_CHANGE.unpin),
+    'template-save': route(TASK_CHANGE['template-save']),
+    'template-update': route(TASK_CHANGE['template-update']),
+    'template-delete': route(TASK_CHANGE['template-delete']),
   },
 })
 
