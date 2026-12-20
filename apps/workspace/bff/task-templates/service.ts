@@ -12,7 +12,7 @@ import * as tasks from '@/lib/tasks/repository'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { BUILTIN_TEMPLATES } from './catalog'
 import { detachFollowers, promptOf, templatesFor, UUID } from './follow'
-import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView, TemplateCadence } from './wire'
+import { TEMPLATE_PAGE_MAX_LIMIT, type EditTemplateInput, type SaveAsTemplateInput, type TaskTemplatePage, type TaskTemplateView, type TemplateCadence, type TemplateListQuery } from './wire'
 
 const MAX_OFFICE_TEMPLATES = 200
 
@@ -80,11 +80,18 @@ async function officeTemplates(session: AuthorizedSession, usage: Map<string, nu
   )
 }
 
-export async function listTaskTemplates(session: AuthorizedSession, projectId: string): Promise<TaskTemplatePage> {
+export async function listTaskTemplates(
+  session: AuthorizedSession,
+  projectId: string,
+  { limit, cursor }: TemplateListQuery = { limit: TEMPLATE_PAGE_MAX_LIMIT },
+): Promise<TaskTemplatePage> {
   await requireProjectAccess(session, projectId, 'project:view')
   const usage = await usageByTemplate(session.organizationId)
   const builtin = BUILTIN_TEMPLATES.map((template) => ({ ...template, usedBy: usage.get(template.id) ?? 0 }))
-  return { templates: [...builtin, ...(await officeTemplates(session, usage))] }
+  const all = [...builtin, ...(await officeTemplates(session, usage))]
+  const start = cursor ? Number(cursor) : 0
+  const end = start + limit
+  return { templates: all.slice(start, end), nextCursor: end < all.length ? String(end) : null }
 }
 
 async function editableTemplate(session: AuthorizedSession, templateId: string): Promise<TaskTemplateRow> {

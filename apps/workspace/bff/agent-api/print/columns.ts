@@ -133,6 +133,17 @@ const RUN_COLUMNS = [
   column('conversationId'),
 ]
 
+const TEMPLATE_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('from', 'source'),
+  column('category'),
+  column('skill', 'skillName'),
+  column('cadence'),
+  column('used by', 'usedBy'),
+  column('may edit', 'canEdit'),
+]
+
 const SKILL_COLUMNS = [
   column('id'),
   column('name'),
@@ -404,6 +415,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'base-knowledge-work-list': list('works', 'works', WORK_COLUMNS),
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
+  'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
   'release-note-list': releaseNotes,
 }

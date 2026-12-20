@@ -407,9 +407,9 @@ export const EXPOSURE = {
   'task-get#templates': OFFERED,
   'task-change#pin': OFFERED,
   'task-change#unpin': OFFERED,
-  'task-change#template-save': OFFERED,
-  'task-change#template-update': OFFERED,
-  'task-change#template-delete': OFFERED,
+  'task-template-change#save': OFFERED,
+  'task-template-change#update': OFFERED,
+  'task-template-change#delete': OFFERED,
 
   'skill-change#category-create': OFFERED,
   'skill-change#category-delete': OFFERED,

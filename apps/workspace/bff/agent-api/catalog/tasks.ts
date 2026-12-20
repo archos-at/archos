@@ -11,7 +11,7 @@ import {
 } from '@/lib/tasks/task-wire'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 import { delegateTaskRequestSchema } from '@/lib/tasks/wire'
-import { editTemplateSchema, saveAsTemplateSchema } from '@/lib/task-templates/wire'
+import { editTemplateSchema, saveAsTemplateSchema, TEMPLATE_PAGE_MAX_LIMIT, templateListQuerySchema } from '@/lib/task-templates/wire'
 import type { AgentOperation } from '../operation'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -216,10 +216,12 @@ export const tasksOperations = [
     summary: 'List the task templates a project can start from',
     description:
       'The templates a task can be made from: ' + PRODUCT_NAME + '’s own and the office’s, each with its prompt, skill, ' +
-      'how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates }`.',
+      'how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates, nextCursor }`, ' +
+      `at most ${TEMPLATE_PAGE_MAX_LIMIT} a page; pass \`nextCursor\` as \`cursor\` for the next.`,
     method: 'GET',
     path: '/api/projects/[id]/task-templates',
     params: projectParams,
+    query: templateListQuerySchema,
     load: () => import('@/app/api/projects/[id]/task-templates/route'),
   },
   {
@@ -227,7 +229,7 @@ export const tasksOperations = [
     domain: 'tasks',
     summary: 'Save a task as a template for the whole office',
     description:
-      'Save a task’s prompt, skill, basis slots and cadence as an office template every project can start from; ' +
+      'Save a task’s prompt, skill, how many files it needs and cadence as an office template every project can start from; ' +
       'its project files stay behind. Optional `name`, `description`, `category`. Answers the template.',
     method: 'POST',
     path: '/api/projects/[id]/tasks/[taskId]/template',

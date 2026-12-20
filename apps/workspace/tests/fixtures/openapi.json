@@ -31484,7 +31484,7 @@
       "get": {
         "operationId": "task-template-list",
         "summary": "List the task templates a project can start from",
-        "description": "The templates a task can be made from: ARCHOS’s own and the office’s, each with its prompt, skill, how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates }`.",
+        "description": "The templates a task can be made from: ARCHOS’s own and the office’s, each with its prompt, skill, how many files it needs, the guidelines it offers, its usual cadence and `canEdit`. Answers `{ templates, nextCursor }`, at most 200 a page; pass `nextCursor` as `cursor` for the next.",
         "tags": [
           "tasks"
         ],
@@ -31499,6 +31499,26 @@
               "description": "The project id (a UUID), from project-list."
             },
             "description": "The project id (a UUID), from project-list."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            }
           }
         ],
         "responses": {
@@ -31539,7 +31559,7 @@
       "post": {
         "operationId": "task-template-save",
         "summary": "Save a task as a template for the whole office",
-        "description": "Save a task’s prompt, skill, basis slots and cadence as an office template every project can start from; its project files stay behind. Optional `name`, `description`, `category`. Answers the template.",
+        "description": "Save a task’s prompt, skill, how many files it needs and cadence as an office template every project can start from; its project files stay behind. Optional `name`, `description`, `category`. Answers the template.",
         "tags": [
           "tasks"
         ],

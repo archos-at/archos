@@ -38,7 +38,16 @@ export interface TaskTemplateView {
 
 export interface TaskTemplatePage {
   templates: TaskTemplateView[]
+  nextCursor: string | null
 }
+
+export const TEMPLATE_PAGE_MAX_LIMIT = 200
+
+export const templateListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(TEMPLATE_PAGE_MAX_LIMIT).default(TEMPLATE_PAGE_MAX_LIMIT),
+  cursor: z.string().regex(/^\d{1,6}$/).optional(),
+})
+export type TemplateListQuery = z.infer<typeof templateListQuerySchema>
 
 const MAX_TEMPLATE_DESCRIPTION = 400
 
