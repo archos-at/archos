@@ -197,6 +197,15 @@ describe('the result of a run', () => {
     expect(pickRun).toHaveBeenCalledWith(null)
   })
 
+  test('while a new run works, the previous result stays and the new run is one click away', async () => {
+    const working = run({ id: 'r2', status: 'running', finishedAt: null, createdAt: '2026-12-02T09:00:00.000Z' })
+    await renderPage([working, run()])
+    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'r1')
+    expect(screen.getByTestId('run-result')).toHaveTextContent('Latest result')
+    fireEvent.click(screen.getByTestId('task-page-running-follow'))
+    expect(pickRun).toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }))
+  })
+
   test('a task that has not run says so where the result will stand', async () => {
     await renderPage([])
     expect(screen.getByTestId('run-result-none')).toHaveTextContent('the task has not run')

@@ -14,6 +14,7 @@ import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { runJob, JobApiError, type RunJobOptions } from '@/adapters/api/jobs-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
+import { isActiveTask } from '../lib/task-view'
 import { RunLedger } from './run-ledger'
 import { RunResult } from './run-result'
 import { TaskBasis } from './task-basis'
@@ -57,7 +58,10 @@ export function TaskPage({
   const [ledgerRuns, setLedgerRuns] = useState<TaskRunView[] | null>(null)
   const lastRun = ledgerRuns ? (ledgerRuns[0] ?? null) : lastProjectRun
   const picked = pickedRunId ? (ledgerRuns?.find((row) => row.id === pickedRunId) ?? pickedRun) : null
-  const shownRun = picked ?? lastRun
+  const lastSettled = ledgerRuns?.find((row) => !isActiveTask(row)) ?? null
+  const latestResult = lastRun && isActiveTask(lastRun) && lastSettled ? lastSettled : lastRun
+  const shownRun = picked ?? latestResult
+  const runningAside = lastRun && latestResult && lastRun.id !== latestResult.id && shownRun?.id !== lastRun.id ? lastRun : null
   const newer = newerSinceRun(task.grounding, lastRun?.grounding ?? null)
 
   const resultRef = useRef<HTMLDivElement>(null)
@@ -65,7 +69,7 @@ export function TaskPage({
   const onLedgerLoaded = useCallback((runs: TaskRunView[]) => setLedgerRuns(runs), [])
 
   const showRun = (picked: TaskRunView) => {
-    onPickRun(picked.id === lastRun?.id ? null : picked)
+    onPickRun(picked.id === latestResult?.id ? null : picked)
     resultRef.current?.scrollIntoView?.({ block: 'start' })
   }
 
@@ -129,13 +133,21 @@ export function TaskPage({
       />
 
       {shownRun ? (
-        <div ref={resultRef} className="scroll-mt-4">
+        <div ref={resultRef} className="flex scroll-mt-4 flex-col gap-3">
+          {runningAside && (
+            <p className="bg-sheet text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-sm shadow-press" data-testid="task-page-running">
+              {t('result.runningAside')}
+              <Button type="button" variant="inline" className="text-sm" onClick={() => onPickRun(runningAside)} data-testid="task-page-running-follow">
+                {t('result.followRun')}
+              </Button>
+            </p>
+          )}
           <RunResult
             key={shownRun.id}
             projectId={projectId}
             run={shownRun}
-            label={shownRun.id === lastRun?.id ? t('result.latest') : t('detail.result')}
-            onShowLatest={shownRun.id === lastRun?.id ? undefined : () => onPickRun(null)}
+            label={shownRun.id === latestResult?.id ? t('result.latest') : t('detail.result')}
+            onShowLatest={shownRun.id === latestResult?.id ? undefined : () => onPickRun(null)}
           />
         </div>
       ) : (

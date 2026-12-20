@@ -223,6 +223,8 @@ export const tasks = {
     readAsOf: 'Read · versions of {date}',
     loading: 'Loading the result…',
     none: 'No result yet: the task has not run.',
+    runningAside: 'A new run is working. Until it finishes, the previous result stays here.',
+    followRun: 'Follow the run',
   },
   detail: {
     edit: 'Edit',

@@ -225,6 +225,8 @@ export const tasks: typeof en.tasks = {
     readAsOf: 'Gelesen · Fassungen vom {date}',
     loading: 'Das Ergebnis wird geladen …',
     none: 'Noch kein Ergebnis: Die Aufgabe ist noch nicht gelaufen.',
+    runningAside: 'Ein neuer Lauf arbeitet gerade. Bis er fertig ist, steht hier das vorige Ergebnis.',
+    followRun: 'Lauf verfolgen',
   },
   detail: {
     edit: 'Bearbeiten',

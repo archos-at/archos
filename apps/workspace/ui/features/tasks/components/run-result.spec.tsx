@@ -65,6 +65,14 @@ describe('the result is read in place', () => {
     expect(await screen.findByTestId('run-stand')).toBeInTheDocument()
   })
 
+  test('the run block points up to the report rather than into a thread', async () => {
+    const unfiled = { ...RUN_DONE, result: RUN_DONE.result ? { ...RUN_DONE.result, fileId: undefined } : RUN_DONE.result }
+    fetchRunView.mockResolvedValue({ ...view(), ledger: unfiled })
+    result()
+    expect(await screen.findByTestId('run-stand')).toHaveTextContent('the report is above')
+    expect(screen.getByTestId('run-stand')).not.toHaveTextContent('in the thread')
+  })
+
   test('a report cut at the limit says where the rest is', async () => {
     fetchRunView.mockResolvedValue(view({ text: 'A long report', truncated: true }))
     result()

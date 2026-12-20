@@ -90,6 +90,7 @@ export function RunResult({ projectId, run, label, onShowLatest }: RunResultProp
           ledger={ledger}
           title={run.title}
           projectId={null}
+          reportShownAbove
           review={run.review ? { decision: run.review, reason: run.reviewReason } : null}
         />
       )}

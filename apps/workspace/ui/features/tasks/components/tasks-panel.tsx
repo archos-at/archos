@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Plus } from 'lucide-react'
 
@@ -314,6 +314,12 @@ export function TasksPanel({
 
   const isList = mode === 'list'
   const view = shownTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
+  const onBoard = isList && view === 'board'
+  const viewRef = useRef<HTMLDivElement>(null)
+  const boardScrollRef = useRef(0)
+  useLayoutEffect(() => {
+    if (onBoard && viewRef.current) viewRef.current.scrollTop = boardScrollRef.current
+  }, [onBoard])
   const noTasks = !loading && jobs.length === 0
 
   const feed = (
@@ -365,7 +371,14 @@ export function TasksPanel({
       </ProjectSectionActions>
 
       {isList ? (
-        <div key={shownTask ? `task:${shownTask.id}` : view} className="min-h-0 flex-1 overflow-y-auto" data-testid="tasks-view" data-view={view}>
+        <div
+          key={shownTask ? `task:${shownTask.id}` : view}
+          ref={viewRef}
+          className="min-h-0 flex-1 overflow-y-auto"
+          onScroll={onBoard ? (event) => { boardScrollRef.current = event.currentTarget.scrollTop } : undefined}
+          data-testid="tasks-view"
+          data-view={view}
+        >
           {shownTask ? (
             <TaskPage
               projectId={projectId}

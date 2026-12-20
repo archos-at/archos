@@ -68,6 +68,7 @@ export function RunBlock({
   title,
   projectId,
   filesToProject,
+  reportShownAbove,
   review,
   defaultOpen,
   onAnswer,
@@ -226,7 +227,7 @@ export function RunBlock({
       </Button>
     ) : null
 
-  const line = statusLine(t, ledger, status, tallies, filesToProject ?? false)
+  const line = statusLine(t, ledger, status, tallies, filesToProject ?? false, reportShownAbove ?? false)
   const before =
     status === 'failed' || status === 'cancelled'
       ? completedBeforeLabel(t, ledger, tallies)
