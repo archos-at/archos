@@ -5,12 +5,12 @@
 -- has it without switching it on. Generated through `bff/skills/folder.ts` as
 -- 0278 was (platform holder, country check included); applying it again
 -- rewrites the row.
--- listen-abgleich: 2 files, revision 7f01b3f95e414bcb992505dd59f582f5f68cf7958105f8414d708f77b779df1d
+-- listen-abgleich: 2 files, revision 960c075a6aed75cecae6964a39215e6c611d54f9619e6774afb60a693edcadd8
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'listen-abgleich',
   $s_570d4545$Comparing two or more lists or plans line by line, or checking files against a chosen guideline? Every deviation with its place.$s_570d4545$,
-  $s_0166d12e$# Compare lists line by line
+  $s_b6c2f176$# Compare lists line by line
 
 An office hands over two versions of a room list, a plan list and the title
 blocks, or plans and a guideline, and wants to know where they disagree. The
@@ -40,8 +40,9 @@ Twenty pages of a list do not fit in an eye's comparison. Turn every list into
 rows before comparing anything:
 
 1. Read each file whole. For a spreadsheet or CSV, read it with `script-run`
-   (every sheet that holds the list). For a PDF, read every page; a table that
-   runs over several pages is one table.
+   (in ARCHOS's own chat, its `execute` tool), every sheet that holds the
+   list. For a PDF, read every page; a table that runs over several pages is
+   one table.
 2. Write each row with its place: file, sheet or page, and row number or line
    as the file shows it (the room number, the plan number, the line on the
    page).
@@ -95,9 +96,9 @@ you cannot find there is not cited, and the finding says that the provision
 was not found. A requirement the files cannot show (a value that is not drawn
 or not listed) is "not shown in the files", never a pass or a fail.
 
-More on matching and reading traps: [matching traps](references/matching.md).$s_0166d12e$,
+More on matching and reading traps: [matching traps](references/matching.md).$s_b6c2f176$,
   $s_df1028a1${"agents":"researcher","title":"Comparing lists"}$s_df1028a1$::jsonb,
-  true, 'always', '7f01b3f95e414bcb992505dd59f582f5f68cf7958105f8414d708f77b779df1d', 'migration'
+  true, 'always', '960c075a6aed75cecae6964a39215e6c611d54f9619e6774afb60a693edcadd8', 'migration'
 )
 ON CONFLICT ("name") DO UPDATE SET
   "description" = EXCLUDED."description",
@@ -115,7 +116,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_3727f19d$---
+  ('SKILL.md', convert_to($f_750e577c$---
 name: listen-abgleich
 description: Comparing two or more lists or plans line by line, or checking files against a chosen guideline? Every deviation with its place.
 metadata:
@@ -153,8 +154,9 @@ Twenty pages of a list do not fit in an eye's comparison. Turn every list into
 rows before comparing anything:
 
 1. Read each file whole. For a spreadsheet or CSV, read it with `script-run`
-   (every sheet that holds the list). For a PDF, read every page; a table that
-   runs over several pages is one table.
+   (in ARCHOS's own chat, its `execute` tool), every sheet that holds the
+   list. For a PDF, read every page; a table that runs over several pages is
+   one table.
 2. Write each row with its place: file, sheet or page, and row number or line
    as the file shows it (the room number, the plan number, the line on the
    page).
@@ -209,7 +211,7 @@ was not found. A requirement the files cannot show (a value that is not drawn
 or not listed) is "not shown in the files", never a pass or a fail.
 
 More on matching and reading traps: [matching traps](references/matching.md).
-$f_3727f19d$, 'UTF8'), 4325, 'fcad412e07f7873d02d482c9537ab346040126f855c520bfbd6f29f7d9f395fb', true),
+$f_750e577c$, 'UTF8'), 4370, '750e577cd52b637e914db297d11810314caa250884a248871e56f9c1c24c3524', true),
   ('references/matching.md', convert_to($f_bc23ab3a$# Matching traps
 
 - **Renumbered rows.** When most keys of one list are shifted by one (0.11 is
@@ -253,7 +255,7 @@ BEGIN
     WHERE "name" = 'listen-abgleich'
       AND "published"
       AND "delivery" = 'always'
-      AND "revision" = '7f01b3f95e414bcb992505dd59f582f5f68cf7958105f8414d708f77b779df1d'
+      AND "revision" = '960c075a6aed75cecae6964a39215e6c611d54f9619e6774afb60a693edcadd8'
       AND (SELECT count(*) FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id") = 2
       AND EXISTS (
         SELECT 1 FROM "platform_skill_files"
