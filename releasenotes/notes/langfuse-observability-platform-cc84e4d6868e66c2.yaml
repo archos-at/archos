@@ -1,4 +1,6 @@
 ---
+# area: general
+# date: 2026-10-09
 operators:
   - >
     Langfuse now shows each chat turn as the reader got it, with the answer as its output, its route,

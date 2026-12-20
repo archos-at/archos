@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    Connected agents can open a passage straight from the citation line of a
+    search hit, and a request that leaves out something required now says what
+    to add.

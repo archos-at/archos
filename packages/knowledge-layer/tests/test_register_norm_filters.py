@@ -1,0 +1,54 @@
+from knowledge_layer.register import KnowledgeRetrievalConfig
+from knowledge_layer.search import scope as search_scope
+
+NO_PAGE_CHUNKS = {"chunking": {"$ne": "page"}}
+NO_CHANGE_DOCUMENTS = {"doc_class": {"$nin": ["oib_aenderung"]}}
+
+
+class TestBaseCollectionFilters:
+    def test_page_chunks_and_change_documents_are_left_out_of_a_rule_question(self):
+        assert search_scope.base_collection_filters(None) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS]}
+
+    def test_a_change_question_reads_the_change_documents(self):
+        assert search_scope.base_collection_filters(None, changes=True) == NO_PAGE_CHUNKS
+
+    def test_caller_filters_are_anded_with_both_exclusions(self):
+        caller = {"content_type": "text"}
+        assert search_scope.base_collection_filters(caller) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS, caller]}
+
+    def test_caller_filters_are_anded_with_the_page_exclusion_of_a_change_question(self):
+        caller = {"content_type": "text"}
+        assert search_scope.base_collection_filters(caller, changes=True) == {"$and": [NO_PAGE_CHUNKS, caller]}
+
+
+class TestBaseCollectionProfileRouting:
+    def test_resolved_base_matches_configured_collection_for_austria(self):
+        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
+        assert search_scope.resolve_base_collection(config) == "base_corpus"
+
+    def test_target_collections_unchanged_when_profile_equals_config(self):
+        config = KnowledgeRetrievalConfig(
+            collection_name="base_corpus",
+            include_base_collection=True,
+            include_session_collection=True,
+        )
+        base = search_scope.resolve_base_collection(config)
+        assert search_scope._resolve_target_collections(
+            config, "s_abc", base
+        ) == search_scope._resolve_target_collections(config, "s_abc")
+        assert search_scope._resolve_target_collections(config, "s_abc", base) == ["base_corpus", "s_abc"]
+
+    def test_target_collections_default_base_is_backward_compatible(self):
+        config = KnowledgeRetrievalConfig(
+            collection_name="base_corpus",
+            include_base_collection=True,
+        )
+        assert search_scope._resolve_target_collections(config, None) == ["base_corpus"]
+
+
+def test_explicit_non_default_collection_is_never_rerouted():
+    from knowledge_layer.register import KnowledgeRetrievalConfig
+    from knowledge_layer.search import resolve_base_collection
+
+    config = KnowledgeRetrievalConfig(collection_name="test_collection")
+    assert resolve_base_collection(config) == "test_collection"

@@ -1,0 +1,16 @@
+---
+# area: answers
+# date: 2026-12-03
+fixes:
+  - >
+    The steps above an answer now say what {productName} actually did, in your
+    words. A document is named by its title and edition, such as "OIB-Richtlinie
+    2, Ausgabe Mai 2023", never by an internal file name, and the pages are the
+    ones that were read, not the ones that were asked for.
+  - >
+    A search step now says where {productName} searched, such as "Sucht im
+    Basiswissen". The search wording stays on a quieter line below, in full,
+    instead of a question cut off in the middle of a word.
+  - >
+    A query of the building model or a call in the workspace no longer shows
+    the name of the internal operation it ran.

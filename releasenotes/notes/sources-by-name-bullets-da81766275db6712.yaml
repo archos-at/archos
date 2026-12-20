@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-03
+fixes:
+  - >
+    A copied, shared or exported answer whose sources {productName} listed
+    without numbers now names them by title too, never by an internal file
+    name, and a source cited on several pages names every page, such as
+    "S. 2, 5".

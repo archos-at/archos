@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-07
 fixes:
   - >
     Documents whose preview image never finished generating now show the

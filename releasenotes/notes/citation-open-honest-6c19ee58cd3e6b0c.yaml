@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-01
 fixes:
   - >
     The "An dieser Stelle öffnen" link now appears only for sources Piloti

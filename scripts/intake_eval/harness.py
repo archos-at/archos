@@ -1,23 +1,3 @@
-"""One run of the Erfassungs-Agent against the fixture project, with a live model.
-
-The agent is the production graph (``ProjectIntakeAgent``: its prompt, its own
-tools, its middleware and its budgets), and its model is built the way the
-research worker builds it: the config's ``research_llm`` through NAT and
-``get_langchain_llm`` (``runner._create_llm_provider``), pinned to zero data
-retention with ``openrouter.pin_chat_model`` (ADR-0074), so every call takes a
-provider-limiter slot (ADR-0081). The decision model the record tool consults
-for select values goes through its own seam (``common/decisions``), as live.
-
-Faked, and nothing else: the project's documents and the three shared reading
-tools (``fixture.py``), the intake route (``bff.py``), and the run's signed
-envelope (a placeholder the fake route never checks). No database, no BFF, no
-network beyond OpenRouter.
-
-What a run costs is read off the wire: every OpenRouter response is recorded
-in-process (the ``turn_census`` recorder's technique) for its billed tokens and
-``usage.cost``.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -34,6 +14,7 @@ from langchain_core.callbacks import AsyncCallbackHandler
 
 from .bff import JOB_ID
 from .bff import FakeIntakeBff
+from .bff import FakeIntakeRoute
 from .bff import Gate
 from .fixture import REPO_ROOT
 from .fixture import Fixture
@@ -42,22 +23,16 @@ from .fixture import project_documents_for
 from .fixture import shared_tools
 
 CONFIG = REPO_ROOT / "configs" / "config_oib_openrouter.yml"
-#: The longest tool output a transcript keeps; the full text is what the model saw, this is for reading.
 MAX_TRANSCRIPT_OUTPUT = 6000
 
 
-# ── The config, as the worker reads it ───────────────────────────────────────
-
-
 def _expand(value: Any) -> Any:
-    """``${NAME:-default}`` as NAT expands it."""
     if not isinstance(value, str):
         return value
     return re.sub(r"\$\{(\w+)(?::-([^}]*))?\}", lambda m: os.environ.get(m.group(1)) or (m.group(2) or ""), value)
 
 
 def intake_config() -> tuple[dict[str, Any], dict[str, Any]]:
-    """``(the project_intake_agent function's config, the LLM config it names)``, env expanded."""
     config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     function = config["functions"]["project_intake_agent"]
     llm = {key: _expand(value) for key, value in config["llms"][function["llm"]].items()}
@@ -65,15 +40,10 @@ def intake_config() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def boot_model() -> str:
-    """The model the intake runs on in a process with no BFF to ask: the config's boot fallback."""
     return str(intake_config()[1]["model_name"])
 
 
-# ── Recording what the provider billed ───────────────────────────────────────
-
-
 def _usage_from_text(text: str) -> dict[str, Any] | None:
-    """The last ``usage`` object in a JSON body or an SSE stream."""
     usage = None
     for line in text.splitlines() or [text]:
         line = line.strip().removeprefix("data:").strip()
@@ -89,8 +59,6 @@ def _usage_from_text(text: str) -> dict[str, Any] | None:
 
 
 class ModelCallRecorder:
-    """Every OpenRouter call in this process, with its status, seconds and billed usage."""
-
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
 
@@ -144,18 +112,13 @@ class ModelCallRecorder:
             httpx.AsyncClient.send, httpx.Client.send = original_async, original_sync
 
 
-# ── The run's transcript ─────────────────────────────────────────────────────
-
-
 def _text(content: Any) -> str:
-    from aiq_agent.common.message_utils import content_to_text
+    from agent.common.message_utils import content_to_text
 
     return content_to_text(getattr(content, "content", content))
 
 
 class Transcript(AsyncCallbackHandler):
-    """The model's turns and every tool call with its arguments and what it returned, in order."""
-
     def __init__(self) -> None:
         self.events: list[dict[str, Any]] = []
         self._open: dict[Any, dict[str, Any]] = {}
@@ -193,7 +156,6 @@ class Transcript(AsyncCallbackHandler):
         return [event for event in self.events if event["type"] == "tool"]
 
     def attempted_values(self) -> list[dict[str, Any]]:
-        """Every value the model passed to ``record_values``, sent or not."""
         values = []
         for call in self.tool_calls:
             if call["name"] != "record_values" or not isinstance(call["args"], dict):
@@ -212,16 +174,11 @@ class Transcript(AsyncCallbackHandler):
         return [cut(event) for event in self.events]
 
 
-# ── The world the agent runs in ──────────────────────────────────────────────
-
-
 @contextlib.contextmanager
 def fixture_world(fixture: Fixture, bff: FakeIntakeBff) -> Iterator[None]:
-    """The fixture's pages behind ``read_document``, the fake route behind the client, a placeholder envelope."""
-    from aiq_agent import project_context
-    from aiq_agent.agents.intake import client
-    from aiq_agent.agents.intake import reading
-    from tests.aiq_agent.agents.intake.conftest import FakeIntakeRoute
+    from agent import project_context
+    from agent.agents.intake import client
+    from agent.agents.intake import reading
 
     route = FakeIntakeRoute(**bff.answers())
     patches = [
@@ -230,7 +187,7 @@ def fixture_world(fixture: Fixture, bff: FakeIntakeBff) -> Iterator[None]:
         (client._opener, "open", route),
         (project_context, "get_request_envelope_from_context", lambda: ("intake-eval-envelope", "intake-eval")),
     ]
-    environment = {"GRID_INTERNAL_API_TOKEN": "intake-eval", "FRONTEND_INTERNAL_URL": "http://intake-eval.invalid"}
+    environment = {"INTERNAL_API_TOKEN": "intake-eval", "FRONTEND_INTERNAL_URL": "http://intake-eval.invalid"}
     saved = [(target, name, getattr(target, name)) for target, name, _ in patches]
     saved_env = {name: os.environ.get(name) for name in environment}
     for target, name, value in patches:
@@ -246,11 +203,10 @@ def fixture_world(fixture: Fixture, bff: FakeIntakeBff) -> Iterator[None]:
 
 
 async def _model(builder: Any, llm_config: dict[str, Any], model: str) -> Any:
-    """``research_llm`` as the worker builds it, on ``model``, pinned to zero data retention."""
-    import nat.plugins.langchain.llm  # noqa: F401 — registers NAT's LangChain wrapper for the OpenAI provider
-    from aiq_agent.common import get_langchain_llm
-    from aiq_agent.common.openrouter import ZERO_DATA_RETENTION
-    from aiq_agent.common.openrouter import pin_chat_model
+    import nat.plugins.langchain.llm  # noqa: F401 — registers the agent runtime's LangChain wrapper for the OpenAI provider
+    from agent.common import get_langchain_llm
+    from agent.common.openrouter import ZERO_DATA_RETENTION
+    from agent.common.openrouter import pin_chat_model
     from nat.llm.openai_llm import OpenAIModelConfig
 
     fields = {key: value for key, value in llm_config.items() if key != "_type"}
@@ -259,13 +215,12 @@ async def _model(builder: Any, llm_config: dict[str, Any], model: str) -> Any:
 
 
 async def run_once(fixture: Fixture, model: str) -> dict[str, Any]:
-    """One reading of the fixture project: what the route took, the profile after it, the transcript and the bill."""
     from langchain_core.messages import HumanMessage
 
-    from aiq_agent.agents.intake.agent import ProjectIntakeAgent
-    from aiq_agent.agents.intake.models import IntakeAgentState
-    from aiq_agent.common import AgentGroup
-    from aiq_agent.common import LLMProvider
+    from agent.agents.intake.agent import ProjectIntakeAgent
+    from agent.agents.intake.models import IntakeAgentState
+    from agent.common import AgentGroup
+    from agent.common import LLMProvider
     from nat.builder.workflow_builder import WorkflowBuilder
 
     function, llm_config = intake_config()

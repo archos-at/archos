@@ -1,0 +1,111 @@
+'use client'
+
+import { notFound } from 'next/navigation'
+
+import { MentionText } from '@/features/collaboration/components/MentionText'
+import { PersonPeek } from '@/features/collaboration/components/PersonPeek'
+import { MentionPeopleProvider } from '@/features/collaboration/context/mention-people'
+import { I18nProvider } from '@/i18n'
+import { AGENT_MENTION_ID } from '@/lib/mentions/types'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { SectionLabel } from '@/components/ui/section-label'
+
+const person = (userId: string, name: string) => ({
+  userId,
+  name,
+  email: `${name.toLowerCase().replace(/\s+/g, '.')}@arch-buero.at`,
+  profilePictureUrl: null,
+})
+
+const ME = person('u-matthias', 'Matthias Bigl')
+const ANNA = person('u-anna', 'Anna Weber')
+const SABINE = person('u-sabine', 'Sabine Gruber')
+
+const ROSTER = [ME, ANNA, SABINE]
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <section className="flex flex-col gap-1.5">
+    <SectionLabel as="h2">
+      {label}
+    </SectionLabel>
+    <p className="text-foreground text-sm leading-relaxed">{children}</p>
+  </section>
+)
+
+export default function MentionPillPreviewPage() {
+  if (process.env.NODE_ENV !== 'development') {
+    notFound()
+  }
+
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <MentionPeopleProvider participants={ROSTER} currentUserId={ME.userId} agentName={PRODUCT_NAME}>
+        <main
+          data-testid="mention-pill-preview"
+          className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6 md:p-8"
+        >
+          <header>
+            <h1 className="text-xl font-semibold">Erwähnungen im Chat</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Eine Erwähnung verweist auf eine Person — und beantwortet im Vorbeigehen, wer das ist.
+            </p>
+          </header>
+
+          <div className="flex flex-col gap-6">
+            <Row label="Eine Kollegin">
+              <MentionText
+                content="@Anna Weber kannst du die Fluchtwegbreite im Kern B bestätigen?"
+                mentions={[{ targetId: ANNA.userId, display: ANNA.name }]}
+                currentUserId={ME.userId}
+              />
+            </Row>
+
+            <Row label="Sie wurden erwähnt">
+              <MentionText
+                content="Danke — @Matthias Bigl, das passt aus meiner Sicht."
+                mentions={[{ targetId: ME.userId, display: ME.name }]}
+                currentUserId={ME.userId}
+              />
+            </Row>
+
+            <Row label="Der Assistent">
+              <MentionText
+                content={"@" + PRODUCT_NAME + " bitte auf dieser Grundlage weiterarbeiten."}
+                mentions={[{ targetId: AGENT_MENTION_ID, display: PRODUCT_NAME }]}
+                currentUserId={ME.userId}
+              />
+            </Row>
+
+            <Row label="Nicht mehr im Chat — bleibt bewusst ohne Karte">
+              <MentionText
+                content="@Tobias Kern hatte das im Frühjahr geprüft."
+                mentions={[{ targetId: 'u-tobias', display: 'Tobias Kern' }]}
+                currentUserId={ME.userId}
+              />
+            </Row>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <SectionLabel as="h2">
+              Die Karte hinter der Erwähnung
+            </SectionLabel>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="bg-popover w-64 rounded-2xl border p-3 shadow-md">
+                <PersonPeek person={SABINE} isParticipant />
+              </div>
+              <div className="bg-popover w-64 rounded-2xl border p-3 shadow-md">
+                <PersonPeek person={ANNA} isParticipant={false} />
+              </div>
+              <div className="bg-popover w-64 rounded-2xl border p-3 shadow-md">
+                <PersonPeek person={ME} isYou isParticipant />
+              </div>
+              <div className="bg-popover w-64 rounded-2xl border p-3 shadow-md">
+                <PersonPeek person={{ userId: AGENT_MENTION_ID, name: PRODUCT_NAME }} isAgent />
+              </div>
+            </div>
+          </div>
+        </main>
+      </MentionPeopleProvider>
+    </I18nProvider>
+  )
+}

@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-02
+improvements:
+  - >
+    {productName} now shows charts and interactive views more often, right in the
+    answer and without a file card around them, drawn in the app's colours in light and dark mode.

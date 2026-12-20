@@ -1,6 +1,10 @@
+---
+status: superseded by ADR-0202
+---
+
 # ADR-0021: DB-claimed workers for deep-research execution (retiring per-pod Dask)
 
-- **Status:** Accepted — implemented, and the Dask path removed (see the amendment). See `frontends/aiq_api/src/aiq_api/jobs/{queue,worker}.py`, the submit path in `jobs/submit.py`, and the `agent-worker` tier in `deploy/pulumi`. The chat/web tier remains single-replica pending the ingest-status + reaper-lock follow-up (docs/deployment/kubernetes.md §6.3).
+- **Status note:** implemented, and the Dask path removed (see the amendment). See `frontends/aiq_api/src/aiq_api/jobs/{queue,worker}.py`, the submit path in `jobs/submit.py`, and the `agent-worker` tier in `deploy/pulumi`. The chat/web tier remains single-replica pending the ingest-status + reaper-lock follow-up (docs/deployment/kubernetes.md §6.3).
 - **Date:** 2026-07-09
 - **Deciders:** Platform engineering
 - **Related:** ADR-0018 (per-run state), ADR-0011 (deletion pipeline — the pattern source), ../architecture/scaling-review-2026-07.md
@@ -114,6 +118,15 @@ What changed in behaviour: submit persists the job and enqueues its row, and not
 Upgrade: no drain is needed. Rows queued by the release before this change carry a `scheduler_address` key that `run_agent_job` no longer accepts, and a job running at deploy time is reclaimed with the same stored payload. The worker drops the keys in `RETIRED_PAYLOAD_KEYS` (`jobs/worker.py`) after decrypting the payload, so those jobs run. Any other unknown key still fails. The constant and its filtering are deleted once no installation has a pre-change queue row.
 
 `dask` and `distributed` stay in `uv.lock`: `nvidia-nat-core`'s `async-endpoints` extra requires them, and that extra provides the `JobStore` whose `job_info` table this path writes.
+
+## Amendment (2026-11-03): the claim moves to Hatchet
+
+ADR-0150 moves research runs onto Hatchet (the `research-run` task) in place
+of `research_job_queue`. Points 2 and 4 above (the claim, the heartbeat
+reclaim) are Hatchet's, with a compare-and-set on `job_info` against a run
+delivered twice (`jobs/run_ownership.py`); points 1, 3 and 5 (submission writes
+a record, cancel is a status flip, streaming reads shared Postgres) stand. This
+record stays accepted for those.
 
 ## References
 

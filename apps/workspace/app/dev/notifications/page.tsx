@@ -1,0 +1,148 @@
+'use client'
+
+import type { JSX } from 'react'
+import { useEffect, useState } from 'react'
+import { notFound } from 'next/navigation'
+
+import { I18nProvider } from '@/i18n'
+import { InboxWorkspace } from '@/features/collaboration/components'
+import { NotificationPrompt } from '@/features/notifications/components/notification-prompt'
+import { FIXTURE_DEVICES, pushFixture } from '@/features/notifications/components/fixtures'
+import { NotificationSettingsView } from '@/features/notifications/components/notification-settings'
+import { DEFAULT_PUSH_PREFERENCES } from '@/lib/inbox/push-categories'
+import type { InboxItemView } from '@/lib/inbox/types'
+import { SectionLabel } from '@/components/ui/section-label'
+
+const now = Date.parse('2026-10-15T10:00:00Z')
+const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString()
+
+const ITEMS: InboxItemView[] = [
+  {
+    id: 'n1',
+    type: 'mention.requested',
+    state: 'unread',
+    archived: false,
+    read: false,
+    actionable: true,
+    resourceType: 'conversation',
+    resourceId: 'c1',
+    anchorId: 'm-9',
+    actorName: 'Anna Weber',
+    actorUserId: 'u-anna',
+    count: 1,
+    href: '/app/projects/p1/chat?session=c1#m-9',
+    subject: 'Atrium – Rauchabschnitte GK 4',
+    related: null,
+    excerpt: 'Ist die Brandwand an dieser Stelle nach EN 1366 geprüft?',
+    mentions: [],
+    variant: null,
+    answerIn: null,
+    createdAt: ago(6),
+    updatedAt: ago(6),
+  },
+  {
+    id: 'n2',
+    type: 'task_run.completed',
+    state: 'unread',
+    archived: false,
+    read: false,
+    actionable: false,
+    resourceType: 'project',
+    resourceId: 'p1',
+    anchorId: 'run-1',
+    actorName: null,
+    actorUserId: null,
+    count: 1,
+    href: '/app/projects/p1/automation?tab=jobs',
+    subject: 'Wöchentliche Normenrecherche',
+    related: null,
+    excerpt: null,
+    mentions: [],
+    variant: null,
+    answerIn: null,
+    createdAt: ago(48),
+    updatedAt: ago(48),
+  },
+]
+
+const config = { enabled: true, publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' }
+
+if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+  const w = window as unknown as { __notificationsShim?: boolean }
+  if (!w.__notificationsShim) {
+    w.__notificationsShim = true
+    const real = window.fetch.bind(window)
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.startsWith('/api/notifications/push/config')) return Response.json(config)
+      if (url.startsWith('/api/notifications/push/devices')) return Response.json({ devices: [] })
+      if (url.startsWith('/api/notifications/push/preferences')) return Response.json({ preferences: DEFAULT_PUSH_PREFERENCES })
+      if (url.startsWith('/api/inbox/summary')) return Response.json({ pending: 1 })
+      if (url.startsWith('/api/inbox')) return Response.json({ items: ITEMS, pending: 1, counts: { requests: 1, unread: 1 }, hasMore: false, nextCursor: null })
+      if (url.startsWith('/api/stream')) return new Response(null, { status: 404 })
+      return real(input, init)
+    }
+  }
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionLabel as="h2">{title}</SectionLabel>
+      {children}
+    </section>
+  )
+}
+
+export default function NotificationsDevPage(): JSX.Element {
+  if (process.env.NODE_ENV !== 'development') notFound()
+
+  const [ready, setReady] = useState(false)
+  const [view, setView] = useState<string | null>(null)
+  useEffect(() => {
+    setView(new URLSearchParams(window.location.search).get('view'))
+    setReady(true)
+  }, [])
+  if (!ready) return <main />
+
+  const turnedOn = pushFixture({
+    thisDeviceOn: true,
+    thisDeviceId: 'd-iphone',
+    devices: FIXTURE_DEVICES,
+    preferences: { showContent: true, categories: { ...DEFAULT_PUSH_PREFERENCES.categories, activity: false } },
+  })
+
+  return (
+    <I18nProvider initialLocale="de" fixedLocale>
+      <main data-testid="notifications-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
+        {view !== 'inbox' && (
+          <>
+            <Section title="Profil · bereit, für dieses Gerät aus">
+              <NotificationSettingsView push={pushFixture()} />
+            </Section>
+            <Section title="Profil · an, drei Geräte">
+              <NotificationSettingsView push={turnedOn} />
+            </Section>
+            <Section title="Profil · iPhone, noch nicht installiert">
+              <NotificationSettingsView push={pushFixture({ phase: 'needs-install' })} />
+            </Section>
+            <Section title="Profil · im Browser blockiert">
+              <NotificationSettingsView push={pushFixture({ phase: 'denied', devices: [FIXTURE_DEVICES[1]!] })} />
+            </Section>
+            <Section title="Profil · Browser ohne Unterstützung">
+              <NotificationSettingsView push={pushFixture({ phase: 'unsupported' })} />
+            </Section>
+            <Section title="Profil · wird geladen">
+              <NotificationSettingsView push={pushFixture({ phase: 'loading' })} />
+            </Section>
+          </>
+        )}
+        {view !== 'settings' && (
+          <Section title="Postfach mit dem Angebot (der echte Hinweis, der Browser entscheidet)">
+            <InboxWorkspace offer={<NotificationPrompt />} />
+          </Section>
+        )}
+      </main>
+    </I18nProvider>
+  )
+}

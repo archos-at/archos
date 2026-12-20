@@ -27,7 +27,7 @@ office and text-format extractors. The BFF calls no external model on upload
 (Gotenberg and the IFC parse run in the cluster).
 
 We asked whether the NVIDIA Agent Toolkit can do this. It cannot, as installed
-or as published (evidence in `plans/2026-10-01-upload-governance-worklog.md`):
+or as published (evidence in `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`):
 NAT 1.9's middleware hooks registered functions, not document ingestion, which
 runs in our own ingestor; the optional `nvidia-nat-security` package's
 `pii_defense` is Presidio with `language="en"` hard-coded and inspects function
@@ -157,26 +157,40 @@ German, and explains each verdict.
   `document.release_requested` inbox row naming the file. The queue links each
   project and Büroablage file to where it is filed, so a reviewer looks before
   deciding, and since 2026-10-13 decides there too (see the amendment below).
-- **What is not screened.** Files with no local text (images, scanned pages,
-  plans without a text layer) pass on the name gate alone, and the upload
-  summary says the content was not checked. The product owner chose this over
-  quarantining every scan or adding local OCR.
+- **What is not screened before a model reads it.** Files with no local text
+  (images, scanned pages, plans without a text layer) pass the local gates on
+  the name alone, and the upload summary says the content was not checked. The
+  product owner chose this over quarantining every scan or adding local OCR.
+  Such a file does reach a model: the vision model transcribes a scanned page
+  and captions an image. A scanned page's transcript is screened after that
+  call, before it is summarised or embedded, and a match holds the file with a
+  verdict that says the vision model read those pages: see „A transcript is
+  screened" in the 2026-10-17 amendment. A photo or other image is name-checked
+  only.
 
 ### Consequences
 
-* Good, because no matched file reaches an external model on any ingest path, and the next
-  caller of `dispatchIngest` is screened by construction.
+* Good, because no file whose locally read text or name matches reaches an external model on
+  any ingest path, and the next caller of `dispatchIngest` is screened by construction. A file
+  with no local text is the exception: the vision model reads a scanned page before its
+  transcript is screened, and captions an image that only its name was checked for.
 * Good, because every verdict names its rule, so an office can tune the list rather than
   distrust it.
 * Good, because the gates are deterministic, cheap, and need no model in the image.
 * Bad, because rules see words and number shapes, not meaning: a fee agreement titled
   „Vereinbarung.pdf" with no configured term in it passes. This is a filter the office
   steers, not a classifier, and the UI must not claim more.
-* Bad, because scans and images are only name-checked; an office that needs more needs local
-  OCR, which is a separate decision (image size, ingest time).
+* Bad, because scans and images are only name-checked before the vision model reads them; a
+  scan's transcript is screened after that call, an image's caption not at all. An office that
+  needs the content checked before any model call needs local OCR, which is a separate decision
+  (image size, ingest time).
 * Bad, because the name check in the browser is the only one that keeps bytes off our servers;
   the server-side repeat can only refuse to store, after the bytes arrived.
 * Bad, because a quarantined file occupies storage quota until someone acts on it.
+* Bad, because the reviewers' inbox notice is sent once, by the read that moved
+  the row, and is not retried when its write fails; the audit entry is retried
+  by the sweep (`lib/upload-batches/settle.ts`). A held file nobody was told
+  about waits in Organisation → Quarantäne until someone opens that queue.
 
 ### Confirmation
 
@@ -506,8 +520,8 @@ window in which a file nobody had screened was everybody's.
   A round opened before the file was held (a re-upload over a document in review)
   keeps its rows; they name a file their reviewers already knew and open nothing
   while it is held.
-* **A quarantined row leaves quarantine through a release and nothing else.** A
-  re-screen is a new verdict after a release, never a reset to `pending`.
+* **A quarantined row leaves quarantine through a release, or to be read again while it stays held** (the second exit added 2026-11-11 with migration 0225: the row returns to `uploaded` with its outcome still `quarantined` and its hashes unchanged, so the gate holds it until the new reading passes).
+  Neither exit is a reset to `pending`.
 * **A file the gate never judged can be released too.** A held file at rest
   (`isHeldAtRest`: not in flight, no passing verdict for its bytes), such as an IFC
   over the size limit, one that would not parse, a reading that failed, or a legacy
@@ -724,7 +738,7 @@ counts, never terms.
 - **Both name gates use it.** The browser reads the project's policy for an
   upload into the project (`loadUploadScreeningPolicy(projectId)`), and the
   BFF's repeat applies the same one (`assertUploadNameAllowed(…, projectId)`,
-  from `shelf-upload.ts`). Unreadable is a refusal, as for the office's list.
+  from `upload-admission.ts`). Unreadable is a refusal, as for the office's list.
 - **Why `project:manage` may set a term aside.** The project's managers already
   review its quarantine and may release any held file in it one by one; the
   override changes the default, not who may decide. A switched-off office list
@@ -734,7 +748,163 @@ counts, never terms.
   browser; the server applies the project's, so a project term surfaces there
   as the server's refusal.
 
+## Amendment (2026-10-27): one admission for both upload doors
+
+There are two server doors for a person's file: `uploadToShelf`
+(`lib/documents/shelf-upload.ts`: the project, the Archiv, and through it
+revision upload, photo capture and mail import) and `uploadSessionDocument`
+(`lib/session-documents/service.ts`: a chat attachment). Each restated the
+gates, and they had drifted: the chat ran the name gate first, the shelves
+last. Both now call `admitUpload` (`lib/documents/upload-admission.ts`), which
+runs them in one order before a byte is stored:
+
+1. the name gate (`422 UPLOAD_SCREENED`, `503 UPLOAD_SCREENING_UNAVAILABLE`),
+   first, as in the browser;
+2. type (`400`);
+3. size (`413 FILE_TOO_LARGE`);
+4. quota (`507 STORAGE_QUOTA_EXCEEDED`), after the per-file limit (ADR-0042).
+
+Each gate keeps its error. What changed on the shelves is only which refusal a
+file failing two gates gets: a held-back `.exe` is now refused for its name, as
+the chat already refused it; and on the shelves the folder checks the name gate
+needs (visible, writable) now come before type, size and quota, so a wrong-type
+file into a folder the uploader may not write is refused for the folder. Mail import asks the byte-free half
+(`admitFileBeforeReading`: type, then size) before it fetches an attachment, and
+the full admission when it files one. `upload-admission.spec.ts` drives all
+three shelves through every gate and every refusal.
+
+## Amendment (2026-10-27): mail sent to a project is name-checked, and a match is a flag
+
+*Product owner, from the project-mail work (ADR-0137, D10, RT-X14).*
+
+### Context
+
+A mail sent to a project's address is held until a person files it
+(ADR-0137). Its attachments' names are a stranger's, and refusing a matching
+file on receipt would lose it: the sender has no screen to release it from, and
+the person deciding never sees what arrived.
+
+### Decision
+
+- **On receipt, a match is a flag, not a drop.** The receive job runs the
+  Namensprüfung with the project's policy (`gatePolicy`) on each attachment's
+  name and on the mail's base subject (`lib/inbound-mail/screening.ts`). A match
+  sets the part's `risk_flags` `name_stop` and its `name_stop_terms`; the part
+  is shown unselected with „Namensprüfung: „…““ and „Trotzdem ablegen“.
+- **Filing it is the person's override.** The decision carries
+  `screeningRelease: 'name'` for that part, refused in a request about more
+  than one mail and on an agent's card; the filing job uploads it with the
+  release, audited as `document.screening_overridden` like an upload's.
+- **The names a person types are screened when they decide.** A new
+  E-Mail-Verlauf's name and a new folder path are checked in
+  `lib/inbound-mail/decision.ts`; a match answers 409 `name_stop` with the term,
+  and the person files it anyway with `screeningRelease: 'name'` on the
+  thread's creation. A detach into a new Verlauf is screened the same way.
+- **A name never reaches a model or a rendition once stopped.** Piloti's
+  suggestion reads only names that passed the check, and a Verlauf section
+  never prints a stopped attachment's name (it counts it).
+- **The content gate is unchanged after filing.** A filed attachment and every
+  Verlauf Fassung pass the Inhaltsprüfung as any upload does. The mail's own
+  text is checked before filing too: a finding there is decided by the person
+  (mask, own Verlauf, or file in full and hold the Verlauf), ADR-0137.
+
+### Consequences
+
+- Good, because a stranger's file with a stopped name is neither lost nor filed
+  unseen; the decision and its override are the person's, in the trail.
+- Bad, because a mail can carry a matching name to the reviewer's screen. The
+  reviewer is someone who may add documents to the project anyway, and the
+  bytes are not readable by any model before filing.
+
+### Confirmation
+
+`lib/inbound-mail/screening.spec.ts` (the flag), `decision.spec.ts` (the 409 on
+a Verlauf name and folder path, the release refused in bulk and on a card),
+`review-first.e2e.spec.ts`, and the migration's CHECK
+`inbound_mail_parts_name_stop_terms` (terms only with the flag).
+
+## Amendment (2026-12-09): an IBAN is one only in its country's registry shape
+
+### Context
+
+On prod, three of the four documents the content gate held were drawings, each
+for an IBAN that was not there (`GR02 … ATUM`, `IS10 … BEIT`, `GT22 … 23PR`). A
+held drawing is not read until someone in the office releases it. The detector
+took a letter at any place after the check digits; it let a separator stand or
+not at each group boundary, so running words were cut into groups („GR.02
+GRUNDRISS" read as GR02 GRUN DRIS …); it stopped inside a word („ATUM" out of
+„DATUM"); and it checked only the length and mod-97, which one candidate in 97
+passes by chance.
+
+### Decision
+
+- **The registry's shape.** `IBAN_REGISTRY` (`screening/src/numbers.rs`,
+  `agent.common.screen_numbers`, `bff/upload-screening/iban-numbers.ts`, held
+  equal by `iban_registry` in `tests/fixtures/content_screen_cases.json`) gives
+  each country's BBAN as the SWIFT IBAN registry writes it (`5!n11!n`): which
+  places are digits, capital letters or either. It replaces the table of
+  lengths, and the length follows from it. An Icelandic IBAN is all digits, so
+  „…BEIT" is none. 89 countries come from registry release 101. The territories
+  that use another country's IBAN (Åland, the French overseas ones, Guernsey,
+  Jersey, Man) take that country's shape. The 22 countries that publish IBANs
+  outside the registry take the widest shape their published examples need
+  (`2!c22!n` for the West African ones).
+- **One layout.** An IBAN is unbroken, or has one and the same separator at
+  every group boundary: whitespace of any kind (a line break among it), `-` or
+  `.`, in groups of four, or of two; the last group may be shorter. In groups
+  of four a separator after the country code may stand, and is then the same.
+  Where the reading joined a line broken at a hyphen, that boundary counts as
+  whichever separator the others have (`wraps` of the reading), and the hyphen
+  it kept before a capital is part of the break, whichever of `-`, U+2010 or
+  U+2011 it is. Where every group boundary is such a break, the separator after
+  the country code is the layout's (`AT 61-\n1904-\n…`).
+- **It ends where its word ends.** A digit after an IBAN makes it a longer
+  number, as before. A letter after an IBAN that ends in a letter makes it part
+  of a word. A label against one that ends in a digit stays outside it
+  (`…3201BIC`), so „a number is cut off by a digit, not a letter" (2026-10-16)
+  now holds only for an IBAN that ends in a digit.
+
+### Consequences
+
+- Good, because a drawing's title block and notes are no longer held. Each of
+  the three prod shapes is a case in the shared fixture, built from title-block
+  text the old detector held.
+- Good, because the layouts real IBANs are printed in are kept. A valid IBAN
+  of each of the 127 countries, unbroken, in lower case, in groups of four with
+  each separator, with a space after the country code, in groups of two, and
+  wrapped at a hyphen, was found in every one of 121,920 generated texts. Only
+  the layouts the next point names are given up.
+- Bad, because an IBAN whose separators differ (`AT61 1904.3002 3457 3201`), an
+  unbroken one broken at a line end, and one that ends in a letter and is
+  printed against a word (`…000MURBETRAG`) are no longer found. A letter where
+  the registry has a digit (an „O" read for a „0") makes none, as a wrong check
+  digit always did.
+
+### Confirmation
+
+`test_content_screen.py`, `content-screen.spec.ts` and the screening crate's
+`cases.rs` run the shared cases: the three prod shapes, each rule alone, and
+real IBANs with letters unbroken, in groups of four and joined by hyphens, and
+wrapped at a Unicode hyphen before a capital or at every group boundary. Each
+holds its registry to the fixture's.
+
+## Amendment (2026-12-09): an empty file is refused as empty
+
+Two documents reached production as 0-byte files, most likely from a folder
+upload on Windows whose path was too long for the browser to read, and failed
+later as `unreadable`, which told the office nothing. The admission now refuses
+an empty file between type and size, as `422 FILE_EMPTY` naming the file and
+asking for it again. The order is name, type, empty, size, quota.
+
+Only bytes that arrive are judged. A copy of a stored file (`copiesStoredFile`:
+the copy job, a move that replaces a document) names the size its document
+recorded, 0 when it recorded none, and is never refused as empty. Mail import
+asks before it reads an attachment and names the skip `empty`; mail sent to a
+project already leaves an empty part unstaged (`structuralSkip`). The browser
+refuses the same file first through `uploadRefusal`, so a folder or ZIP upload
+lists it among the skipped files and uploads the rest.
+
 ## More Information
 
-* Evidence and the two NVIDIA evaluations: `plans/2026-10-01-upload-governance-worklog.md`.
+* Evidence and the two NVIDIA evaluations: `docs/plans/2026-10-01-upload-governance-worklog.md` at `56ee3329`.
 * Triage of the surrounding tickets: `docs/audit/upload-and-filing-triage-2026-10.md`.

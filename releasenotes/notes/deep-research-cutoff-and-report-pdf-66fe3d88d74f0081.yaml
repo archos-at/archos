@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-08-20
 features:
   - >
     A deep research run that reaches its time or step limit now hands you what

@@ -4,18 +4,6 @@ import { join } from "node:path";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig, langfuseStackConfig } from "./test-support/stack-config";
 
-/**
- * The primary's connection budget (ADR-0083).
- *
- * PgBouncer keeps a server pool per (database, role), so what the pooler can
- * take from `max_connections` is `instances x pooled pairs x pool size`, and the
- * connections that bypass it by design are held back on top. The three knobs
- * behind that sum are set in different places (the pooler's two, the ingest
- * tier's size) and none looks wrong alone, so the program refuses a stack whose
- * sum passes the limit instead of finding out as "too many clients" on the first
- * tier to reconnect.
- */
-
 pulumi.runtime.setMocks(
   {
     newResource: (args: pulumi.runtime.MockResourceArgs) => ({
@@ -38,16 +26,15 @@ async function load(config: Record<string, string> = {}) {
     "grid-oib:observabilityEnabled": "false",
     ...config,
   });
-  return import("./config").then((m) => ({ ...m, cfg: m.loadConfig() }));
+  const [configModule, budget] = await Promise.all([import("./config"), import("./config/pg-connection-budget")]);
+  return { ...budget, cfg: configModule.loadConfig() };
 }
 
-/** A knob as a stack file sets it; undefined when the stack leaves it to the default. */
 function stackKnob(stack: "dev" | "prod", key: string): string | undefined {
   const text = readFileSync(join(pulumiDir, `Pulumi.${stack}.yaml`), "utf8");
   return text.match(new RegExp(`^\\s*grid-oib:${key}: "?([^"\\s]+)"?\\s*$`, "m"))?.[1];
 }
 
-/** The reserve part with this name, so a test reads the number it is about. */
 function part(budget: { reserve: Array<{ name: string; connections: number }> }, name: RegExp): number {
   const found = budget.reserve.find((p) => name.test(p.name));
   if (!found) throw new Error(`no reserve part matching ${name}`);
@@ -59,16 +46,12 @@ describe("pgConnectionBudget", () => {
     const { cfg, pgConnectionBudget } = await load({
       "grid-oib:pgPoolerInstances": "2",
       "grid-oib:pgPoolerPoolSize": "16",
-      "grid-oib:ingestWorkerMaxReplicas": "5",
-      "grid-oib:ingestWorkerConcurrency": "3",
     });
 
     const budget = pgConnectionBudget(cfg);
 
-    // 2 poolers x (3 pooled pairs x 16 + 1 auth session)
     expect(budget.pooled).toBe(98);
-    // One keyed_lock per ingest job in flight (5 x 3), plus the background ones.
-    expect(part(budget, /advisory locks/)).toBe(15 + 4);
+    expect(part(budget, /advisory locks/)).toBe(2 + 1 + 4);
     expect(budget.total).toBe(budget.pooled + budget.reserveTotal);
     expect(budget.limit).toBe(200);
   });
@@ -110,8 +93,9 @@ describe("assertPgConnectionBudget", () => {
       [
         "pgPoolerInstances",
         "pgPoolerPoolSize",
-        "ingestWorkerMaxReplicas",
-        "ingestWorkerConcurrency",
+        "filesReplicas",
+        "filesAtOnce",
+        "filesBulkMaxReplicas",
         "seaweedfsTopology",
         "seaweedfsFilerStore",
       ]
@@ -131,34 +115,25 @@ describe("assertPgConnectionBudget", () => {
     expect(() => assertPgConnectionBudget(cfg)).not.toThrow();
   });
 
-  it("holds production at 150 of 200: Langfuse and KEDA on, the ingest tier at its ceiling, the single topology", async () => {
-    // The arithmetic Pulumi.prod.yaml's comment and the pgPoolerPoolSize doc
-    // state. A change here is a change to those numbers, on purpose. The ingest
-    // ceiling is read from the stack file, so lowering it there moves this too.
+  it("holds production at 187 of 200: Langfuse and KEDA on, the single topology, the file service's bulk pool at six", async () => {
     const { cfg, pgConnectionBudget } = await load({
       ...langfuseStackConfig(),
       "grid-oib:observabilityEnabled": "true",
       "grid-oib:seaweedfsTopology": "single",
       "grid-oib:pgInstances": "3",
       "grid-oib:pgPoolerInstances": "2",
-      "grid-oib:ingestWorkerMaxReplicas": stackKnob("prod", "ingestWorkerMaxReplicas")!,
-      "grid-oib:ingestWorkerConcurrency": stackKnob("prod", "ingestWorkerConcurrency")!,
+      "grid-oib:filesBulkMaxReplicas": "6",
     });
     const budget = pgConnectionBudget(cfg);
 
     expect(cfg.langfuse.enabled).toBe(true);
-    expect(cfg.ingestWorker.maxReplicas).toBe(8);
-    // 2 x (3 x 12 + 1)
     expect(budget.pooled).toBe(74);
-    // 3 superuser + 6 CNPG + 20 LISTEN + (8 x 2 + 4) locks + 6 Jobs + 8 KEDA + 20 Langfuse
-    expect(budget.reserveTotal).toBe(83);
-    expect(budget.total).toBe(157);
+    expect(part(budget, /bulk pool/)).toBe((6 + 1) * 4);
+    expect(budget.reserveTotal).toBe(85 + 28);
+    expect(budget.total).toBe(187);
   });
 
   it("passes a fresh stack with everything on, which is the defaults' worst case", async () => {
-    // Split topology with the Postgres filer store is the default for a new
-    // stack, and Langfuse is default-on: every reserve part at once. It must fit,
-    // or the first `pulumi up` on a new stack is a refusal nobody chose.
     const { cfg, assertPgConnectionBudget, pgConnectionBudget } = await load({
       ...langfuseStackConfig(),
       "grid-oib:observabilityEnabled": "true",
@@ -167,13 +142,12 @@ describe("assertPgConnectionBudget", () => {
     expect(cfg.seaweedfs.topology).toBe("split");
     expect(cfg.seaweedfs.filerStore).toBe("postgres");
     expect(() => assertPgConnectionBudget(cfg)).not.toThrow();
-    expect(pgConnectionBudget(cfg).total).toBe(196);
+    expect(pgConnectionBudget(cfg).total).toBe(199);
   });
 
   it("fails a pooler sized past the limit, naming every number and what to change", async () => {
     const { cfg, assertPgConnectionBudget } = await load({ "grid-oib:pgPoolerPoolSize": "40" });
 
-    // 2 x (3 x 40 + 1) = 242 pooled, before the reserve.
     expect(() => assertPgConnectionBudget(cfg)).toThrow(/more than max_connections \(200\)/);
     expect(() => assertPgConnectionBudget(cfg)).toThrow(
       /can hold 242 \(pgPoolerInstances 2 x \(3 pooled database\/role pairs x pgPoolerPoolSize 40 \+ 1 auth session\)\)/,
@@ -182,14 +156,12 @@ describe("assertPgConnectionBudget", () => {
     expect(() => assertPgConnectionBudget(cfg)).toThrow(/Lower pgPoolerPoolSize or pgPoolerInstances/);
   });
 
-  it("fails an ingest tier that grows the session locks past what is left", async () => {
-    const { cfg, assertPgConnectionBudget } = await load({
-      "grid-oib:pgPoolerPoolSize": "20",
-      "grid-oib:ingestWorkerMaxReplicas": "20",
-      "grid-oib:ingestWorkerConcurrency": "4",
-    });
+  it("counts a session lock for each replica of the file service that may be pushing what it learned, one more while it rolls", async () => {
+    const two = await load();
+    const three = await load({ "grid-oib:filesReplicas": "3" });
 
-    expect(() => assertPgConnectionBudget(cfg)).toThrow(/session advisory locks \(ingest jobs in flight \+ background\) 84/);
+    expect(part(two.pgConnectionBudget(two.cfg), /advisory locks \(learned pushes in flight \+ background\)/)).toBe(2 + 1 + 4);
+    expect(part(three.pgConnectionBudget(three.cfg), /advisory locks \(learned pushes in flight \+ background\)/)).toBe(3 + 1 + 4);
   });
 
   it("is allowed to total the limit exactly, not a connection more", async () => {
@@ -198,7 +170,6 @@ describe("assertPgConnectionBudget", () => {
       ...cfg,
       postgres: { ...cfg.postgres, pooler: { ...cfg.postgres.pooler, poolSize } },
     });
-    // The largest pool that still fits: each step of it costs three connections.
     let fits = 1;
     while (pgConnectionBudget(withPoolSize(fits + 1)).total <= 200) fits += 1;
 
@@ -229,8 +200,6 @@ describe("the pooler knobs", () => {
     const version = cfg.postgres.pooler.image.match(/^ghcr\.io\/cloudnative-pg\/pgbouncer:(\d+)\.(\d+)\.\d+@sha256:[a-f0-9]{64}$/);
     expect(version, "the image is a tag AND a digest").not.toBeNull();
     const [major, minor] = [Number(version![1]), Number(version![2])];
-    // max_prepared_statements, which psycopg3 and asyncpg need in transaction
-    // mode, arrived in PgBouncer 1.21.
     expect(major > 1 || (major === 1 && minor >= 21)).toBe(true);
   });
 });

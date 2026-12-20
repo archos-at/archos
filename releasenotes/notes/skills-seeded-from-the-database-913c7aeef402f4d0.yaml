@@ -1,0 +1,15 @@
+---
+# area: agents
+# date: 2026-12-01
+improvements:
+  - >
+    The agent's working methods for Word, Excel, PowerPoint and PDF files,
+    calculations, sketches and the building model were rewritten: shorter, and
+    with working example code the agent can run as it is.
+operators:
+  - >
+    Every skill now lives in Platform → Skills; none ships with the code any
+    more. Eight rewritten skills are seeded as "always" (execute, the office
+    file skills, ifc-spatial-reasoning, excalidraw-sketch). The eleven retired
+    ones are gone, together with every office's switch for them, and a job
+    that attached one runs as its plain prompt.

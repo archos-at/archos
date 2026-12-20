@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-01
 fixes:
   - >
     The description under Dateien is no longer squeezed into a narrow column of

@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    A photo from the building site, filed in a project, can now be checked
+    against the project's open marks: {productName} says which marks it shows
+    and whether each looks fixed, is still there, or needs a look. The photo
+    stays with the mark as evidence, and a mark that looks fixed is resolved
+    with one click, never on its own.

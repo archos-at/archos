@@ -1,4 +1,6 @@
 ---
+# area: search
+# date: 2026-09-27
 incident:
   - >
     A document deleted while it was still being read in no longer turns up in

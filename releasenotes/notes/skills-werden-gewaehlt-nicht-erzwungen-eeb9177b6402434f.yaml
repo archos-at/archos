@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-15
 improvements:
   - >
     Naming a skill with a slash now simply writes its name into your message,

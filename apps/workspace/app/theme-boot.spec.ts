@@ -1,0 +1,64 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { useLayoutStore } from '@/features/layout/store'
+import type { ThemeMode } from '@/features/layout'
+import { THEME_BOOT_SCRIPT } from './theme-boot'
+
+const runBootScript = (): void => {
+  new Function(THEME_BOOT_SCRIPT)()
+}
+
+const stubOsPreference = (prefersDark: boolean): void => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)' ? prefersDark : false,
+      media: query,
+    }))
+  )
+}
+
+const persistTheme = (theme: ThemeMode): void => {
+  useLayoutStore.getState().setTheme(theme)
+}
+
+const isDark = (): boolean => document.documentElement.classList.contains('dark')
+
+describe('THEME_BOOT_SCRIPT', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.documentElement.classList.remove('dark')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.documentElement.classList.remove('dark')
+  })
+
+  test('an explicit dark choice wins over a light OS', () => {
+    stubOsPreference(false)
+    persistTheme('dark')
+    runBootScript()
+    expect(isDark()).toBe(true)
+  })
+
+  test('an explicit light choice wins over a dark OS', () => {
+    stubOsPreference(true)
+    document.documentElement.classList.add('dark')
+    persistTheme('light')
+    runBootScript()
+    expect(isDark()).toBe(false)
+  })
+
+  test('system follows the OS', () => {
+    stubOsPreference(true)
+    persistTheme('system')
+    runBootScript()
+    expect(isDark()).toBe(true)
+  })
+
+  test('a first visit (nothing stored) follows the OS', () => {
+    stubOsPreference(true)
+    runBootScript()
+    expect(isDark()).toBe(true)
+  })
+})

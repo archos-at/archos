@@ -1,0 +1,8 @@
+---
+# area: office-knowledge
+# date: 2026-11-10
+operators:
+  - >
+    The deploy adds the rulesets table, where country rules such as the building
+    class are kept as data; nothing in the product reads them yet. Rolling it back
+    deletes every ruleset.

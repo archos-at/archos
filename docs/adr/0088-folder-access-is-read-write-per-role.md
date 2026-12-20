@@ -12,6 +12,9 @@ informed: everyone working in this repo
 > a folder's own list is a WorkOS `folder` resource on which people hold a folder role, not
 > rows of role grants; `*` became `project_folders.everyone_reads`. The rule over the path,
 > the ceiling, the bypass, retrieval and the egress rules below still hold.
+>
+> **That an office shelf (Archiv) folder has no bin is superseded by [ADR-0195](0195-the-buerobibliothek-has-its-own-papierkorb-the-project-bin-over-a-shelf.md)**
+> (2026-11-24): the Bürobibliothek's folders and documents go to its own Papierkorb, through the same code.
 
 ## Context and Problem Statement
 
@@ -107,7 +110,7 @@ affordances.
 fallback when WorkOS cannot be asked. A role taken away stops opening a folder
 within a minute, not at the next token refresh. **The admin bypass is derived
 the same way**: `clearanceOf` asks what the membership's roles hold now
-(`orgRoleHoldsPermission`, whose role-to-permission map is cached at most 60 s)
+(`rolesHoldPermission`, whose role-to-permission map is cached at most 60 s)
 rather than reading `org:projects:administer` from the token, so a demoted
 admin stops reaching every folder within a minute. Only when WorkOS cannot be
 asked is the token's permission the answer, as it is for the roles. This
@@ -126,20 +129,19 @@ and on every folder below it; a subtree with a folder the person may not read
 or may only read is refused with one generic 403 (`folder-contents-protected`)
 that names nothing. In the bin the folders are `deleted_at` with `bin_root_id`,
 the documents keep their `folder_id`, and a deleted folder hides itself and
-what is filed in it from everyone, admins included. The documents' chunks are
-purged from retrieval in the request and read again on restore, rather than
-hits being filtered by folder state wherever retrieval resolves them: a purged
-chunk cannot be found by any path, the agent's included, and a filter would
-leak through the first path that forgot it. A purge the index does not confirm
-undoes the delete (502). A request that dies after binning the folder leaves a
-`purge_binned_chunks` job, queued with the bin entry and held back two minutes,
-to finish the purge on the `bff-jobs` pool, or undo the delete when the index
-keeps refusing. Triggers refuse filing into a deleted folder under the
+what is filed in it from everyone, admins included. The documents are
+declared to the file service as only kept in the request and declared again on
+restore, rather than hits being filtered by folder state wherever retrieval
+resolves them: a passage out of search cannot be found by any path, the
+agent's included, and a filter would leak through the first path that forgot
+it. A declaration the service does not confirm undoes the delete (502). A
+request that dies after binning the folder leaves the declaration to the
+scheduled reconcile, which declares every document again from its rows.
+Triggers refuse filing into a deleted folder under the
 project's bin lock (`GFD01`). A restore within `FOLDER_PURGE_GRACE_DAYS`
 (default 14) brings the folder back with its access, at the project root when
-its parent is gone; its documents become `processing` in the same transaction
-and a `restore_folder_bin` job reads them again (ADR-0079), so no document reads
-indexed while its chunks are gone. Then the purge erases the documents and keeps the folder
+its parent is gone; its documents keep their status and are declared again in
+the request, and nothing is read again. Then the purge erases the documents and keeps the folder
 rows, with their grants, as permanent tombstones (`purged_at`); the access rule
 still answers for a deleted folder's id.
 
@@ -283,14 +285,11 @@ recorded folders.
   research or a task, even after the folder is opened again, until that rule is revisited.
 * Bad, because tombstones accumulate: a purged folder's row and grants are kept for good, so
   the derived content's access can be decided.
-* Bad, because a restore re-reads every document of the folder (an ingest each, queued at bulk
-  priority), the folder's documents are not searchable until their re-read finishes, and a
-  Dokumentart or display title set on the backend's metadata row is lost, as with a placement
-  move.
-* Bad, because a deleted folder's chunks are purged in the request: a folder of many documents
-  takes a while to delete, and a backend that does not confirm refuses the delete. A request cut
-  off half way leaves the folder partly searchable until its `purge_binned_chunks` job takes over
-  (two minutes).
+* Bad, because a restore's declaration is best effort: when the file service does not confirm,
+  the folder is back and its documents stay out of search until the scheduled reconcile declares them.
+* Bad, because a deleted folder's documents are declared in the request: a file service that
+  does not confirm refuses the delete, and a request cut off between the rows and the declaration
+  leaves the folder searchable until the scheduled reconcile declares it.
 * Bad, because removing derived content cannot reach the agent's LangGraph checkpoints of the
   affected chats; they go with the idle-thread reaper (14 days) or the chat's deletion.
 * Good, because a manager cannot widen their own access: changing a list needs write on the
@@ -473,7 +472,7 @@ recorded folders.
   [`database/schema.md`](../database/schema.md#document_access_log-migration-0114-adr-0085), and
   `lib/download-log/service.ts` — `recordDocumentAccess` is called by every function that hands a
   document's bytes to a person, held to the list by `coverage.spec.ts`.
-* Decided by the product owner on 6 Oct 2026 (`plans/2026-10-06-folder-access-lifecycle.md`):
+* Decided by the product owner on 6 Oct 2026 (`docs/plans/2026-10-06-folder-access-lifecycle.md` at `56ee3329`):
   the share dialog lists only people who qualify, a chat shared with someone who later loses a
   folder stays in their list without its content, and deleting a role folders name asks first.
 * Where a later lifecycle feature would attach (participant notices, retention

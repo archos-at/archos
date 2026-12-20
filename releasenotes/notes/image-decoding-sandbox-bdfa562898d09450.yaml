@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-03
+security:
+  - >
+    Pictures sent through the image optimizer, uploaded document images included,
+    are now decoded by memory-safe decoders in sandboxed worker processes instead of sharp.

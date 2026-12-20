@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    When the agent saves a note, hands a task over, compares two revisions or
+    changes an annotation, the chat shows the right label and card again, as it
+    did before the agent's tools were combined.

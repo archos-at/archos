@@ -1,31 +1,22 @@
-"""`read_passage` reads an older Fassung on request, and says that it is one.
-
-A file a person confirmed as replaced stays readable by name: „was stand in Index B“ is a
-real question. What the read must not do is hand the passage over as the document's current
-state, so the result opens with one line naming the current Fassung, through the same notice
-slot „Ältere Fassungen ausgeblendet“ uses in the search (the block's hash still matches). The
-current Fassung itself, and a file nobody replaced, read exactly as before.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import _current_revision
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.register import KnowledgeRetrievalConfig
 
-from aiq_agent.common.source_kinds import Shelf
-from aiq_agent.knowledge.schema import AvailableDocument
-from aiq_agent.knowledge.schema import Chunk
-from aiq_agent.knowledge.schema import ContentType
-from aiq_agent.knowledge.scoping import ScopedCollection
-from sources.knowledge_layer.src.read_passage import ReadPassageConfig
-from sources.knowledge_layer.src.read_passage import _current_revision
-from sources.knowledge_layer.src.read_passage import read_passage
-from sources.knowledge_layer.src.register import KnowledgeRetrievalConfig
+from agent.common.source_kinds import Shelf
+from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
+from agent.knowledge.scoping import ScopedCollection
 
 PROJECT = "proj_1"
-NOTICE = "Ältere Fassung:"
+NOTICE = "Older version:"
 
 
 def _doc(name: str, **extra) -> AvailableDocument:
@@ -66,18 +57,18 @@ class _Store:
 @pytest.fixture
 def store(monkeypatch):
     handle = _Store(_chunk())
-    monkeypatch.setattr("aiq_agent.knowledge.factory.get_active_retriever", lambda: handle)
+    monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: handle)
 
     async def _documents(collection: str):
         return list(DOCS) if collection == PROJECT else []
 
-    monkeypatch.setattr("aiq_agent.knowledge.factory.get_available_documents_async", _documents)
+    monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _documents)
     monkeypatch.setattr(
-        "aiq_agent.knowledge.scoping.get_scoped_collections_from_context",
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection(PROJECT, Shelf.PROJECT)],
     )
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
-        monkeypatch.setattr(f"aiq_agent.knowledge.factory.{name}", lambda _c, _f: {})
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
     return handle
 
 
@@ -95,8 +86,7 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         out = await _read(document="Statik_Index_B.pdf", clause="2.1")
 
         assert "Die Bewehrung der Decke beträgt 10 mm." in out
-        assert "Citation: Statik_Index_B.pdf, p.1" in out
-        # The read addresses the older file: nothing was excluded from the fetch.
+        assert 'document "Statik_Index_B.pdf"' in out
         assert all("$nin" not in repr(call["filters"]) for call in store.calls)
 
     async def test_the_first_line_names_the_current_revision_at_the_end_of_the_chain(self, store):
@@ -111,7 +101,7 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
         out = await _read(document="Statik_Index_B.pdf", clause="2.1")
 
         assert out.count(NOTICE) == 1
-        assert out.index(NOTICE) < out.index("Citation:")
+        assert out.index(NOTICE) < out.index("\n[1] ")
 
     async def test_the_outline_of_an_older_revision_says_so_too(self, store):
         out = await _read(document="Statik_Index_B.pdf")
@@ -131,10 +121,9 @@ class TestAnOlderRevisionIsReadOnRequestAndSaysSo:
 
 class TestTheNoticeKeepsTheBlockReadable:
     async def test_the_citation_registry_still_reads_the_records_not_the_text(self, store):
-        """The notice rides the block's slot, so the hash of the bytes the model reads still matches."""
-        from aiq_agent.common.grounding_block import begin_grounding_capture
-        from aiq_agent.common.grounding_block import end_grounding_capture
-        from aiq_agent.common.grounding_block import get_grounding_block
+        from agent.common.grounding_block import begin_grounding_capture
+        from agent.common.grounding_block import end_grounding_capture
+        from agent.common.grounding_block import get_grounding_block
 
         token = begin_grounding_capture()
         try:

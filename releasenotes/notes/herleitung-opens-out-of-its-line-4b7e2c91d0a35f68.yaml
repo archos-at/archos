@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    Opening the Herleitung now grows it out of its line while the answer glides
+    down, and source cards read top to bottom with their markers as plain numbers last.

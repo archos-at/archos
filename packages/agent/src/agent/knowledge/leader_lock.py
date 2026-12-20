@@ -1,0 +1,203 @@
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import os
+import threading
+
+logger = logging.getLogger(__name__)
+
+LOCK_DB_ENV = "LOCK_DB_URL"
+LISTEN_DB_ENV = "LISTEN_DB_URL"
+
+_DATABASE_ENVS = ("SUMMARY_DB", "NAT_JOB_STORE_DB_URL")
+
+
+def _postgres_configured() -> bool:
+    return any((os.environ.get(name) or "").startswith("postgres") for name in _DATABASE_ENVS)
+
+
+def require_direct_dsns(*, listen: bool) -> None:
+    if not _postgres_configured():
+        return
+    needed = [LOCK_DB_ENV, *([LISTEN_DB_ENV] if listen else [])]
+    problems = []
+    for name in needed:
+        value = os.environ.get(name)
+        if not value:
+            problems.append(f"{name} is not set")
+        elif not value.startswith("postgres"):
+            problems.append(f"{name} is not a PostgreSQL URL")
+    if problems:
+        raise RuntimeError(
+            f"{'; '.join(problems)}, but this process uses Postgres. LISTEN/NOTIFY and session advisory locks need a "
+            "direct (non-pooled) connection: set each to the primary's DSN, not the pooler's (ADR-0083)."
+        )
+
+
+def _lock_url() -> str | None:
+    url = os.environ.get(LOCK_DB_ENV)
+    if url:
+        return url if url.startswith("postgres") else None
+    if _postgres_configured():
+        raise RuntimeError(
+            f"{LOCK_DB_ENV} is not set, but this process uses Postgres. Session advisory locks need a direct "
+            "(non-pooled) connection: set it to the primary's DSN, not the pooler's."
+        )
+    return None
+
+
+_KEEPALIVES = {"keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3}
+
+_lock_engines: dict[str, object] = {}
+_LOCK_ENGINES_GUARD = threading.Lock()
+
+
+def _lock_engine(url: str):
+    with _LOCK_ENGINES_GUARD:
+        engine = _lock_engines.get(url)
+        if engine is None:
+            from sqlalchemy import create_engine
+            from sqlalchemy.pool import NullPool
+
+            from agent.common.db_utils import normalize_db_url
+
+            engine = create_engine(
+                normalize_db_url(url, async_mode=False),
+                poolclass=NullPool,
+                isolation_level="AUTOCOMMIT",
+                connect_args=_KEEPALIVES,
+            )
+            _lock_engines[url] = engine
+        return engine
+
+
+def _close(conn) -> None:
+    if conn is None:
+        return
+    with contextlib.suppress(Exception):
+        conn.close()
+
+
+def _release(conn, unlock_sql: str, params: dict) -> None:
+    from sqlalchemy import text
+
+    try:
+        conn.execute(text(unlock_sql), params)
+    except Exception:
+        logger.warning("advisory unlock failed; ending the session releases the lock", exc_info=True)
+    _close(conn)
+
+
+def _try_leader(url: str, lock_id: int):
+    from sqlalchemy import text
+
+    conn = None
+    try:
+        conn = _lock_engine(url).connect()
+        won = bool(conn.execute(text("SELECT pg_try_advisory_lock(:id)"), {"id": lock_id}).scalar())
+    except Exception:
+        logger.warning("leader_lock(%s) acquisition failed; skipping this cycle", lock_id, exc_info=True)
+        _close(conn)
+        return False, None
+    if not won:
+        _close(conn)
+        return False, None
+    return True, conn
+
+
+@contextlib.contextmanager
+def leader_lock(lock_id: int):
+    url = _lock_url()
+    if url is None:
+        yield True
+        return
+
+    granted, conn = _try_leader(url, lock_id)
+    try:
+        yield granted
+    finally:
+        if conn is not None:
+            _release(conn, "SELECT pg_advisory_unlock(:id)", {"id": lock_id})
+
+
+@contextlib.asynccontextmanager
+async def leader_lock_async(lock_id: int):
+    election = leader_lock(lock_id)
+    granted = await asyncio.to_thread(election.__enter__)
+    try:
+        yield granted
+    finally:
+        await asyncio.to_thread(election.__exit__, None, None, None)
+
+
+_KEYED_LOCK_NAMESPACE = 0x41495152
+
+_PROCESS_LOCKS: dict[str, threading.Lock] = {}
+_PROCESS_LOCKS_GUARD = threading.Lock()
+
+
+def _process_lock(key: str) -> threading.Lock:
+    with _PROCESS_LOCKS_GUARD:
+        return _PROCESS_LOCKS.setdefault(key, threading.Lock())
+
+
+_DEFAULT_KEYED_LOCK_TIMEOUT_SECONDS = 900
+
+
+def _keyed_lock_timeout_seconds() -> int:
+    try:
+        value = int(os.environ.get("KEYED_LOCK_TIMEOUT_SECONDS", ""))
+    except ValueError:
+        return _DEFAULT_KEYED_LOCK_TIMEOUT_SECONDS
+    return value if value >= 0 else _DEFAULT_KEYED_LOCK_TIMEOUT_SECONDS
+
+
+def _acquire_keyed(key: str):
+    url = _lock_url()
+    if url is None:
+        return None
+    from sqlalchemy import text
+
+    conn = None
+    try:
+        conn = _lock_engine(url).connect()
+        conn.execute(
+            text("SELECT set_config('lock_timeout', :timeout, false)"),
+            {"timeout": f"{_keyed_lock_timeout_seconds()}s"},
+        )
+        conn.execute(
+            text("SELECT pg_advisory_lock(:namespace, hashtext(:key))"),
+            {"namespace": _KEYED_LOCK_NAMESPACE, "key": key},
+        )
+    except Exception:
+        logger.warning("keyed_lock acquisition failed; not running unguarded across replicas", exc_info=True)
+        _close(conn)
+        raise
+    return conn
+
+
+@contextlib.contextmanager
+def keyed_lock(key: str):
+    with _process_lock(key):
+        conn = _acquire_keyed(key)
+        try:
+            yield
+        finally:
+            if conn is not None:
+                _release(
+                    conn,
+                    "SELECT pg_advisory_unlock(:namespace, hashtext(:key))",
+                    {"namespace": _KEYED_LOCK_NAMESPACE, "key": key},
+                )
+
+
+@contextlib.asynccontextmanager
+async def keyed_lock_async(key: str):
+    hold = keyed_lock(key)
+    await asyncio.to_thread(hold.__enter__)
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(hold.__exit__, None, None, None)

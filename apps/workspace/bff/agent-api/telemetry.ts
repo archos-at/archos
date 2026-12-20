@@ -1,0 +1,131 @@
+import 'server-only'
+
+import { captureServer } from '@/lib/analytics/posthog-server'
+import { type DoorCallTrace, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
+import { variantOfRoute } from './catalog/merged-routes'
+import type { Confirmation } from './confirmation'
+import type { CallDecision } from './policy'
+import type { AgentPrincipal } from './principal'
+import type { ProposalBudget } from './proposal-budget'
+
+export type { CallDoor, SessionSource } from './call-origin'
+export { sessionSourceOf }
+
+export interface McpCallContext {
+  principal: AgentPrincipal
+  door?: CallDoor
+  confirmation?: Confirmation | null
+  decisionSource?: DecisionSource
+  appHost?: 'declared' | 'unknown'
+  protocol?: McpProtocol
+  via?: CallVia
+  askPath?: AskPath
+  codeRun?: true
+  proposals?: ProposalBudget
+}
+
+export interface McpProtocol {
+  era: 'modern' | 'legacy'
+  tasks: boolean
+  traceparent?: string
+}
+
+export type CallVia = 'tool' | 'tasks/get' | 'tasks/cancel' | 'tasks/update' | 'subscriptions/listen'
+
+export type AskPath = 'task' | 'progress' | 'wait'
+
+function protocolProperties(ctx: McpCallContext): Record<string, string | boolean | null> {
+  if (!ctx.protocol) return {}
+  return {
+    protocol_era: ctx.protocol.era,
+    client_tasks: ctx.protocol.tasks,
+    via: ctx.via ?? 'tool',
+    trace_linked: ctx.protocol.traceparent !== undefined,
+    ...(ctx.askPath ? { ask_path: ctx.askPath } : {}),
+  }
+}
+
+export type DecisionSource = 'elicitation' | 'app' | 'app-unverified'
+
+export type RecordedDecision = CallDecision | 'refused' | 'confirm' | 'declined' | 'person_required'
+
+export function recordOperationCalled(
+  ctx: McpCallContext,
+  call: {
+    operation: string | null
+    domain: string | null
+    decision: RecordedDecision
+    status: number
+    startedAt: number
+    trace?: DoorCallTrace
+    input?: Record<string, unknown>
+    output?: Record<string, unknown>
+    problemCode?: string
+    looks?: Readonly<Record<string, string | number>>
+    notShown?: string
+  },
+): void {
+  const { principal } = ctx
+  const endedAt = Date.now()
+  const of = call.operation === null ? undefined : variantOfRoute(call.operation)
+  const operation = of?.operation ?? call.operation
+  const variant = of?.variant ?? null
+  void recordToolCallTrace({
+    operation,
+    variant,
+    ...(call.problemCode ? { problemCode: call.problemCode } : {}),
+    ...(call.looks ? { looks: call.looks } : {}),
+    ...(call.notShown ? { notShown: call.notShown } : {}),
+    domain: call.domain,
+    door: callDoorOf(ctx),
+    decision: call.decision,
+    ...(ctx.decisionSource ? { decisionSource: ctx.decisionSource } : {}),
+    status: call.status,
+    startedAt: call.startedAt,
+    endedAt,
+    clientId: principal.clientId,
+    organizationId: principal.session.organizationId,
+    userId: principal.session.userId,
+    conversationId: principal.conversationId ?? null,
+    protocol: protocolProperties(ctx),
+    ...(ctx.protocol?.traceparent ? { traceparent: ctx.protocol.traceparent } : {}),
+    ...(call.trace ? { trace: call.trace } : {}),
+    ...(call.input ? { input: call.input } : {}),
+    ...(call.output ? { output: call.output } : {}),
+  })
+  captureServer({
+    event: 'agent_operation_called',
+    distinctId: principal.session.userId,
+    organizationId: principal.session.organizationId,
+    properties: {
+      operation,
+      variant,
+      domain: call.domain,
+      door: callDoorOf(ctx),
+      session_source: sessionSourceOf(ctx),
+      decision: call.decision,
+      ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
+      status: call.status,
+      duration_ms: endedAt - call.startedAt,
+      client_id: principal.clientId,
+      ...protocolProperties(ctx),
+    },
+  })
+}
+
+export function recordOperationMissing(ctx: McpCallContext, description: string, category: string): void {
+  const { principal } = ctx
+  captureServer({
+    event: 'agent_operation_missing',
+    distinctId: principal.session.userId,
+    organizationId: principal.session.organizationId,
+    properties: {
+      description_length: description.length,
+      category,
+      door: callDoorOf(ctx),
+      session_source: sessionSourceOf(ctx),
+      client_id: principal.clientId,
+    },
+  })
+}

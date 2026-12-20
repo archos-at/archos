@@ -1,31 +1,28 @@
-"""Ranked `knowledge_search` leaves out the files a person replaced, unless a call names one.
-
-A file a person confirmed is replaced by a newer Fassung (``superseded_by``) must not
-outrank its replacement on similarity alone. The exclusion is a ``file_name NOT IN``
-clause on the user shelves, resolved from the metadata store at search time (a link
-made or lifted a minute ago applies to the next search), and the base corpus is never
-touched. The result says which Fassungen were left out and how to read one.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import cited_keys
+from agent_testing.passages import grounding_capture  # noqa: F401
+from knowledge_layer import register as register_module
+from knowledge_layer.register import KnowledgeRetrievalConfig
+from knowledge_layer.register import knowledge_retrieval
 
-from aiq_agent.common.source_kinds import Shelf
-from aiq_agent.knowledge.inventory import set_turn_documents
-from aiq_agent.knowledge.schema import AvailableDocument
-from aiq_agent.knowledge.schema import Chunk
-from aiq_agent.knowledge.schema import ContentType
-from aiq_agent.knowledge.schema import RetrievalResult
-from aiq_agent.knowledge.scoping import ScopedCollection
-from sources.knowledge_layer.src.register import KnowledgeRetrievalConfig
-from sources.knowledge_layer.src.register import knowledge_retrieval
+from agent.common.source_kinds import Shelf
+from agent.knowledge.inventory import set_turn_documents
+from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
+from agent.knowledge.schema import RetrievalResult
+from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("grounding_capture")
 
 PROJECT = "proj_1"
 OFFICE_SHELF = "archiv_1"
-BASE = "oib_knowledge"
+BASE = "base_corpus"
+BASE_EXCLUSIONS = {"$and": [{"chunking": {"$ne": "page"}}, {"doc_class": {"$nin": ["oib_aenderung"]}}]}
 
 DOCS = [
     AvailableDocument(file_name="Statik_Index_B.pdf", collection=PROJECT, shelf="project", folder_path="Statik"),
@@ -48,7 +45,6 @@ def _chunk(file_name: str, page: int = 1, collection: str = PROJECT) -> Chunk:
 
 
 def _passes(chunk: Chunk, filters: dict | None) -> bool:
-    """The metadata filter the store applies: `$in`, `$nin`, `$ne` and `$and` over `file_name` and `chunking`."""
     if not filters:
         return True
     for key, condition in filters.items():
@@ -81,16 +77,15 @@ class _Store:
 
 @pytest.fixture
 def search(monkeypatch):
-    """Install a scope (base + project, optionally the Büroablage), the pools, and the store's replaced files."""
-    monkeypatch.setattr("aiq_agent.knowledge.factory.configure_summary_db", lambda url: None)
-    monkeypatch.setattr("aiq_agent.knowledge.norm_store.configure_norm_store", lambda url: None)
-    monkeypatch.setattr("sources.knowledge_layer.src.register._initialize_ingestor", lambda config, llm: None)
+    monkeypatch.setattr("agent.knowledge.factory.configure_summary_db", lambda url: None)
+    monkeypatch.setattr("agent.knowledge.norm_store.configure_norm_store", lambda url: None)
+    monkeypatch.setattr(register_module, "_initialize_ingestor", lambda config, llm: None)
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
-        monkeypatch.setattr(f"aiq_agent.knowledge.factory.{name}", lambda _c, _f: {})
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
 
     def install(pools, replaced: dict[str, dict[str, str]] | None = None, scope=None, documents=DOCS):
         scope = scope or [ScopedCollection(BASE, Shelf.BASE), ScopedCollection(PROJECT, Shelf.PROJECT)]
-        monkeypatch.setattr("aiq_agent.knowledge.scoping.get_scoped_collections_from_context", lambda: scope)
+        monkeypatch.setattr("agent.knowledge.scoping.get_scoped_collections_from_context", lambda: scope)
         asked: list[str] = []
 
         def get_superseded_files(collection):
@@ -99,10 +94,10 @@ def search(monkeypatch):
                 raise replaced
             return (replaced or {}).get(collection, {})
 
-        monkeypatch.setattr("aiq_agent.knowledge.get_superseded_files", get_superseded_files)
+        monkeypatch.setattr("agent.knowledge.get_superseded_files", get_superseded_files)
         store = _Store(pools)
         set_turn_documents(documents)
-        monkeypatch.setattr("sources.knowledge_layer.src.register._get_retriever", lambda config: store)
+        monkeypatch.setattr(register_module, "_get_retriever", lambda config: store)
         store.asked = asked
         return store
 
@@ -124,7 +119,7 @@ async def _ranked_search(**kwargs) -> str:
 
 
 def _cited(out: str) -> list[str]:
-    return [line.split("Citation: ", 1)[1] for line in out.splitlines() if line.startswith("Citation: ")]
+    return cited_keys(out)
 
 
 def _project_filters(store: _Store) -> list:
@@ -144,7 +139,6 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        # A payload condition, never a list of names; the Postgres list drops what a lagging copy let through.
         assert _project_filters(store) == [{"superseded": {"$ne": True}}]
         assert "Statik_Index_B.pdf, p.1" not in _cited(out)
         assert {"Statik_Index_C.pdf, p.1", "Brandschutz.pdf, p.1"} <= set(_cited(out))
@@ -154,29 +148,27 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        assert "Ältere Fassungen ausgeblendet: Statik_Index_B.pdf" in out
-        assert "file_name=" in out.split("Ältere Fassungen ausgeblendet", 1)[1].splitlines()[0]
+        assert 'Older versions left out: "Statik_Index_B.pdf"' in out
+        assert "readable when it is named" in out.split("Older versions left out", 1)[1].splitlines()[0]
 
     async def test_naming_the_file_reads_it_and_hides_nothing(self, search):
         store = search(POOLS, REPLACED)
 
         out = await _ranked_search(query="Bewehrung der Decke", file_name="Statik_Index_B.pdf")
 
-        assert not any("$nin" in repr(call["filters"]) for call in store.calls)
+        assert not any("'file_name': {'$nin'" in repr(call["filters"]) for call in store.calls)
         assert "Statik_Index_B.pdf, p.1" in _cited(out)
-        assert "Ältere Fassungen ausgeblendet" not in out
+        assert "Older versions left out" not in out
 
     async def test_naming_an_older_revision_says_which_one_is_current(self, search):
-        # Read on purpose, but not presented as the document's current state: the same line
-        # `read_passage` gives the model when it opens an older Fassung.
         store = search(POOLS, {PROJECT: {"Statik_Index_A.pdf": "Statik_Index_B.pdf", **REPLACED[PROJECT]}})
 
         out = await _ranked_search(query="Bewehrung der Decke", file_name="Statik_Index_A.pdf")
 
         assert store.asked == [PROJECT]
         assert (
-            "Ältere Fassung: Statik_Index_A.pdf ist durch Statik_Index_C.pdf ersetzt (bestätigt), "
-            "aktuell ist Statik_Index_C.pdf." in out
+            'Older version: "Statik_Index_A.pdf" is replaced by "Statik_Index_C.pdf" (confirmed), which is current.'
+            in out
         )
 
     async def test_naming_the_current_revision_says_nothing_about_older_ones(self, search):
@@ -184,7 +176,7 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke", file_name="Statik_Index_C.pdf")
 
-        assert "Ältere Fassung" not in out
+        assert "Older version" not in out
 
     async def test_the_base_corpus_is_never_asked_about_and_never_filtered(self, search):
         store = search(POOLS, REPLACED)
@@ -193,7 +185,7 @@ class TestTheExclusion:
 
         assert store.asked == [PROJECT]
         [base_call] = [call for call in store.calls if call["collection"] == BASE]
-        assert base_call["filters"] == {"chunking": {"$ne": "page"}}
+        assert base_call["filters"] == BASE_EXCLUSIONS
 
     async def test_each_user_shelf_gets_its_own_exclusion(self, search):
         scope = [
@@ -209,7 +201,7 @@ class TestTheExclusion:
         by_collection = {call["collection"]: call["filters"] for call in store.calls}
         assert by_collection[OFFICE_SHELF] == {"superseded": {"$ne": True}}
         assert by_collection[PROJECT] == {"superseded": {"$ne": True}}
-        assert "Altbau.pdf" in out.split("Ältere Fassungen ausgeblendet", 1)[1].splitlines()[0]
+        assert "Altbau.pdf" in out.split("Older versions left out", 1)[1].splitlines()[0]
 
     async def test_a_folder_narrowing_and_the_exclusion_hold_together(self, search):
         store = search(POOLS, REPLACED)
@@ -225,9 +217,8 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        # The condition keeps every point that is not marked replaced, so it costs nothing here.
         assert _project_filters(store) == [{"superseded": {"$ne": True}}]
-        assert "Ältere Fassungen ausgeblendet" not in out
+        assert "Older versions left out" not in out
         assert "Statik_Index_B.pdf, p.1" in _cited(out)
 
     async def test_a_store_that_cannot_be_read_hides_nothing(self, search):
@@ -244,10 +235,10 @@ class TestTheExclusion:
 
         out = await _ranked_search(query="Bewehrung der Decke")
 
-        line = next(line for line in out.splitlines() if "Ältere Fassungen ausgeblendet" in line)
+        line = next(line for line in out.splitlines() if "Older versions left out" in line)
         assert "alt_00.pdf" in line and "alt_04.pdf" in line
         assert "alt_05.pdf" not in line
-        assert "und 4 weitere" in line
+        assert "and 4 more" in line
 
     async def test_a_search_that_finds_only_replaced_files_still_tells_the_model_where_they_went(self, search):
         search({PROJECT: [_chunk("Statik_Index_B.pdf")], BASE: []}, REPLACED)
@@ -255,4 +246,4 @@ class TestTheExclusion:
         out = await _ranked_search(query="Bewehrung der Decke")
 
         assert _cited(out) == []
-        assert "Ältere Fassungen ausgeblendet: Statik_Index_B.pdf" in out
+        assert 'Older versions left out: "Statik_Index_B.pdf"' in out

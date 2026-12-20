@@ -32,16 +32,16 @@ ingest (per document, adapter.py loop)
   (summary LLM, strict json schema, PLATFORM_FIXED)
         │ PermitRecord | None
         ▼
-  POST /api/internal/permit-records  (internal token, organizationId)
+  storePermitRecord, from the reading_settled job the push queues  (bff/files/learned-records.ts)
         │ BFF: resolve document + project from documentId+collection,
         │      restricted folders from the collection, embed requirements,
         ▼      replace the document's record
   permit_records / permit_requirements (RLS, organization_id)
         ▲
         │ searchPermitRequirements (hybrid rank, reach + folder clearance)
-  POST /api/internal/cross-project/search → `permits` beside `decisions`
+  POST /api/cross-project/search → `permits` beside `decisions`
         ▲
-        │ project_lookup renders each record as one citable source
+        │ the cross-project presenter renders each record as one citable source
   agent
 ```
 
@@ -54,7 +54,7 @@ ingest (per document, adapter.py loop)
 | column | type | notes |
 |---|---|---|
 | `id` | uuid pk default gen_random_uuid() | |
-| `organization_id` | text not null | RLS: `organization_id = grid_current_org()` |
+| `organization_id` | text not null | RLS: `organization_id = current_org()` |
 | `project_id` | uuid not null | composite FK `(project_id, organization_id)` → `projects (id, organization_id)` on delete cascade |
 | `document_id` | uuid not null unique | FK → `documents(id)` on delete cascade |
 | `collection_name` | text not null | the document's collection (a restricted folder has its own) |
@@ -92,9 +92,15 @@ No closed-project trigger on either table: they are derived index data, like
 chunks and embeddings, and the archive import (step 1) extracts from closed
 projects. A person never edits them; re-extraction replaces them.
 
-### Write: `POST /api/internal/permit-records`
+### Write: `storePermitRecord`
 
-`internalApiRoute`, internal token, tenancy `fromPayload: 'body.organizationId, the org the ingest was dispatched for'`.
+Since 2026-12-08 the file service reads a permit, and its push
+(`POST /api/internal/files/changed`) carries it as `learned.permit` on a searchable
+document. `storePermitRecordOf` (`apps/workspace/bff/files/learned-records.ts`), run by the `reading_settled` job the push queues, turns it
+into the request below and calls `storePermitRecord` in the document's organization;
+the route `POST /api/internal/permit-records` is gone. A push with no permit erases
+the stored record only when the reading typed the document as another kind (a type
+tag other than `Bescheid` and `Sonstiges`); a push that typed nothing erases nothing.
 
 Request:
 
@@ -119,9 +125,11 @@ Request:
 
 - `authority` is null when the document does not name it; the record is still stored.
 - The BFF finds the document by `documentId` AND `collection` in that
-  organization (as `document-exists`), or, without an id, by `collection` AND
-  `fileName` among live documents (a live name is unique per collection: the
-  backfill only knows the name); unknown, binned or project-less →
+  organization, or, without an id, by `collection` AND
+  `fileName` among live documents (the backfill only knows the name). Since
+  ADR-0200 a name is unique only within its folder, so a name two folders of the
+  collection hold takes the first match; every ingest sends the id. Unknown,
+  binned or project-less →
   `{ stored: false }`, 200.
 - `record: null` deletes the document's record and answers `{ stored: false }`.
   The ingest hook sends it when the tag decision positively types the document
@@ -188,7 +196,7 @@ response, like passages and decisions.
 
 ### Agent
 
-`project_lookup`'s search renders each permit record as one citable source
+The `cross-project-search` presenter renders each permit record as one citable source
 citing the DOCUMENT (its file name, collection and the first requirement's
 page), titled by kind, authority and date, placed after decisions and before
 passages, carrying the `Projekt:` and `Bundesland:` lines every cross-project

@@ -1,0 +1,16 @@
+---
+# area: search
+# date: 2026-12-17
+fixes:
+  - >
+    A search now suggests a folder of your office only when the folder is about
+    what you asked. A building-law question no longer ends with drawing folders
+    that have nothing to do with it.
+  - >
+    Passages of the OIB Begriffsbestimmungen and of the cited standards no
+    longer name their place with letters a scan made of the OIB logo, such as
+    „Oia -Richtlinien".
+  - >
+    A long passage that a search shows only in part now says exactly how to
+    read all of it, and that read shows the whole passage. Before, every read
+    stopped at the same word.

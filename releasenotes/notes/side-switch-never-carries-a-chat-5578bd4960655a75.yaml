@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-24
+fixes:
+  - >
+    Switching between Persönlich and Projekt, or to another project, no longer
+    leaves the chat you had open on screen under the other side.

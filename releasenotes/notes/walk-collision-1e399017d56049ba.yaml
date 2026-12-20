@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - When you walk through a model, walls, railings and furniture now stop you and you slide along them. Doors let you through, and stairs and ramps carry you up and down.

@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    Comparing a new revision of a plan now rechecks the open marks of the older
+    one: each says whether it looks fixed, is still there, changed and needs a
+    look, or is no longer on the sheet, and where it lies now. Show it on both
+    sheets, then resolve or carry it over with one click.

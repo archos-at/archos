@@ -1,0 +1,36 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, test } from 'vitest'
+import { serializeSignedInCookie, signedInCookieScope } from './signed-in-cookie'
+
+const PROD = { redirectUri: 'https://app.example.com/api/auth/callback', landingUrl: 'https://example.com', sessionMaxAge: undefined }
+
+describe('signedInCookieScope', () => {
+  test('lives on the website domain when the app is its subdomain', () => {
+    expect(signedInCookieScope(PROD)).toEqual({ domain: 'example.com', secure: true, maxAgeSeconds: 60 * 60 * 24 * 400 })
+  })
+
+  test('does not exist when the website cannot see a cookie of the app', () => {
+    expect(signedInCookieScope({ ...PROD, landingUrl: 'https://other.org' })).toBeNull()
+    expect(signedInCookieScope({ ...PROD, redirectUri: 'https://appexample.com/api/auth/callback' })).toBeNull()
+    expect(signedInCookieScope({ ...PROD, landingUrl: undefined })).toBeNull()
+    expect(signedInCookieScope({ ...PROD, redirectUri: 'not a url' })).toBeNull()
+  })
+})
+
+describe('serializeSignedInCookie', () => {
+  const scope = { domain: 'example.com', secure: true, maxAgeSeconds: 3600 }
+
+  test('says only "1", readable by the website script, on the parent domain', () => {
+    const cookie = serializeSignedInCookie(scope, true)
+    expect(cookie).toBe('signed_in=1; Path=/; Max-Age=3600; SameSite=Lax; Domain=example.com; Secure')
+    expect(cookie).not.toContain('HttpOnly')
+  })
+
+  test('clears with the same Domain and Path it was set with', () => {
+    expect(serializeSignedInCookie(scope, false)).toBe(
+      'signed_in=; Path=/; Max-Age=0; SameSite=Lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Domain=example.com; Secure'
+    )
+  })
+})

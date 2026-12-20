@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    On a PDF floor plan, "Detect rooms" outlines the rooms it finds from the
+    walls and lists each with its area, the printed area and whether they
+    agree, the total, a click to go there, keeping all as measurements and an
+    export. Where a stamp prints no area and lies inside a detected room, the
+    room schedule check shows the measured one.
+  - >
+    Each detected room the model has read now says what it is used for, even
+    without a label. A space that is probably not a room, such as a shaft,
+    stays visible but is left out of the total, and an outline that may hold
+    two rooms is flagged.

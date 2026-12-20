@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from langchain_core.messages import AIMessage
+from langchain_core.messages import HumanMessage
+from langchain_core.messages import ToolMessage
+
+from agent.common.door_operations import is_workspace_call
+from agent.common.tool_facts import EVIDENCE_MAX_CHARS
+from agent.common.tool_facts import Proposed
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import note_evidence
+from agent.common.tool_facts import with_facts
+from agent.common.workspace_records import records_from_messages
+
+
+def _answered(
+    call_id: str, tool: str, args: dict[str, Any], facts: ToolFacts | None = None, status: str = "success"
+) -> list[Any]:
+    return [
+        AIMessage(content="", tool_calls=[{"id": call_id, "name": tool, "args": args}]),
+        ToolMessage(
+            content="x",
+            tool_call_id=call_id,
+            name=tool,
+            status=status,
+            artifact=with_facts(None, facts or ToolFacts()),
+        ),
+    ]
+
+
+def _call(call_id: str, operation: str, facts: ToolFacts | None = None, **input_: Any) -> list[Any]:
+    return _answered(call_id, "call_operation", {"name": operation, "input": input_}, facts)
+
+
+def test_the_door_call_is_matched_by_the_name_the_model_calls_it():
+    assert is_workspace_call("call_operation")
+    assert not is_workspace_call("call")
+    assert not is_workspace_call("annotation_list")
+    assert not is_workspace_call("search_operations")
+
+
+def test_records_come_from_this_turns_calls_in_order_and_carry_the_stated_evidence():
+    members = '{"members": [{"name": "Anna Berger"}]}'
+    messages = [
+        HumanMessage("Wer ist im Projekt?"),
+        *_call("1", "project-members-list", ToolFacts(evidence=members)),
+        *_answered("2", "search_operations", {"query": "members"}, ToolFacts()),
+        *_call("3", "member-add", ToolFacts(proposed=Proposed("Anna hinzufügen")), body={"email": "x@y.at"}),
+        *_call("4", "task-get"),
+    ]
+    read, proposed = records_from_messages(messages)
+    assert (read.operation, read.outcome, read.text) == ("project-members-list", "read", members)
+    assert (proposed.operation, proposed.outcome) == ("member-add", "proposed")
+    assert json.loads(proposed.text) == {"body": {"email": "x@y.at"}}
+
+
+def test_a_refused_call_is_no_record_whatever_it_noted():
+    facts = ToolFacts(evidence="Einreichung/  6 documents")
+    assert records_from_messages(_answered("1", "ls", {"path": "/project/X/"}, facts, status="error")) == []
+
+
+def test_a_listing_by_an_own_tool_is_named_by_its_tool():
+    facts = ToolFacts(evidence="Einreichung/  6 documents")
+    (record,) = records_from_messages(_answered("1", "ls", {"path": "/project/"}, facts))
+    assert (record.operation, record.outcome, record.text) == ("ls", "read", facts.evidence)
+
+
+def test_evidence_is_capped_where_it_is_noted_and_the_text_is_returned_whole():
+    with collecting_facts() as facts:
+        assert note_evidence("x " * 20_000) == "x " * 20_000
+    assert len(facts.evidence) == EVIDENCE_MAX_CHARS

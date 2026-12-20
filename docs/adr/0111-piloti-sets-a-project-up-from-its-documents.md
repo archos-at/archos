@@ -119,7 +119,7 @@ already read.
 * `frontends/ui/tests/fixtures/project-intake.schema.json` is generated from the
   zod schemas. `tests/aiq_agent/agents/intake/` validates every body the tools
   build against it, and refuses a quote not found in the text read.
-* `rls-coverage.spec.ts` covers `project_intakes` through `grid_secure_table`.
+* `rls-coverage.spec.ts` covers `project_intakes` through `secure_table`.
   Its CHECKs are exercised by `task db:test:rls`.
 
 ## Pros and Cons of the Options
@@ -164,3 +164,16 @@ before the answer that opens its question is kept; and `needs` lists a
 confirmed Gebäudeklasse input as `confirmed` and carries the last reading's
 summary (`previousSummary`), so a delta reading can corroborate or contradict
 from a newer Stand and does not start blind. The design doc has the details.
+
+### Amendment, 2026-12-08: the setup is a sheet over the project, and keeps its step
+
+The setup no longer replaces the project while it runs (KAN-82). It opens as a
+sheet over whichever project page is open (`?setup=<step>`), and closing it
+leaves the project usable while the reading goes on. The step the setup was
+left on belongs to the intake, not to the address: `project_intakes.setup_step`
+(migration 0323), written through `PUT /api/projects/[id]/intake/step` by whoever
+may decide and carried in the view as `setupStep`, so the setup reopens there
+for everyone in the project and on every device. An address that names a step
+still wins. Until the intake is completed, the project sidebar and the chat's
+start screen offer the way back in. The design doc
+[`project-setup-five-steps.md`](../design/project-setup-five-steps.md) has the details.

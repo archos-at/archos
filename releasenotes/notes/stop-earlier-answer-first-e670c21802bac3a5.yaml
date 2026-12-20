@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-10-07
 fixes:
   - >
     When you send a new question while Piloti is still answering the previous

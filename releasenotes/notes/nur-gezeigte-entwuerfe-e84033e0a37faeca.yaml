@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-01
+fixes:
+  - >
+    Files {productName} only works with, such as data it sets aside while
+    working through a model, no longer show up as drafts in the chat. You see
+    the documents and files that are meant for you; once one is shown, its card
+    keeps up with every later change.

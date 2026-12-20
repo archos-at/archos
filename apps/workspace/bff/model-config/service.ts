@@ -1,0 +1,196 @@
+import 'server-only'
+import { and, desc, eq } from 'drizzle-orm'
+import { getDb } from '@/lib/db'
+import { ForbiddenError } from '@/lib/api/errors'
+import { getCached, invalidateCached } from '@/lib/cache'
+import { invalidateBackendModelConfig } from './backend-key'
+import { orgModelConfigs, orgModelConfigVersions, type OrgModelConfigVersion } from '@/lib/db/schema/org-model-config'
+import { isAgentGroupId } from './agent-groups'
+import { getPlatformModelDefaults } from './platform-defaults'
+
+const OVERRIDES_CACHE_TTL_MS = 5 * 60 * 1000
+
+const overridesCacheKey = (organizationId: string): string => `modeloverrides:${organizationId}`
+
+export interface ModelOverrides {
+  [agentGroupId: string]: { model: string }
+}
+
+export interface OrgModelConfigView {
+  activeVersion: OrgModelConfigVersion | null
+  updatedBy: string | null
+  updatedAt: Date | null
+}
+
+function flattenModelOverrides(overrides: ModelOverrides | null | undefined): Record<string, string> {
+  const flat: Record<string, string> = {}
+  for (const [group, value] of Object.entries(overrides ?? {})) {
+    if (isAgentGroupId(group) && value && typeof value.model === 'string') flat[group] = value.model
+  }
+  return flat
+}
+
+function flatOverridesEqual(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((key) => b[key] === a[key])
+}
+
+export async function getOrgModelConfig(organizationId: string): Promise<OrgModelConfigView> {
+  const db = getDb()
+  const [meta] = await db
+    .select()
+    .from(orgModelConfigs)
+    .where(eq(orgModelConfigs.organizationId, organizationId))
+    .limit(1)
+  if (!meta?.activeVersionId) {
+    return { activeVersion: null, updatedBy: meta?.updatedBy ?? null, updatedAt: meta?.updatedAt ?? null }
+  }
+  const [version] = await db
+    .select()
+    .from(orgModelConfigVersions)
+    .where(eq(orgModelConfigVersions.id, meta.activeVersionId))
+    .limit(1)
+  return { activeVersion: version ?? null, updatedBy: meta.updatedBy, updatedAt: meta.updatedAt }
+}
+
+export async function getActiveModelOverrides(organizationId: string): Promise<Record<string, string> | null> {
+  return getCached(overridesCacheKey(organizationId), OVERRIDES_CACHE_TTL_MS, async () => {
+    const { activeVersion } = await getOrgModelConfig(organizationId)
+    if (!activeVersion) return null
+    const flat = flattenModelOverrides(activeVersion.overrides as ModelOverrides)
+    return Object.keys(flat).length > 0 ? flat : null
+  })
+}
+
+export async function getEffectiveModelOverrides(organizationId: string): Promise<Record<string, string> | null> {
+  const [platformDefaults, orgOverrides] = await Promise.all([
+    getPlatformModelDefaults().catch((error) => {
+      console.warn('[Model Config] Could not resolve platform model defaults:', error)
+      return {} as Record<string, string>
+    }),
+    getActiveModelOverrides(organizationId),
+  ])
+  const merged = layerOrgOverrides(platformDefaults, orgOverrides)
+  return Object.keys(merged).length > 0 ? merged : null
+}
+
+export function layerOrgOverrides(
+  inherited: Record<string, string>,
+  orgOverrides: Record<string, string> | null,
+): Record<string, string> {
+  return { ...inherited, ...(orgOverrides ?? {}) }
+}
+
+export async function listVersions(organizationId: string, limit = 50): Promise<OrgModelConfigVersion[]> {
+  const db = getDb()
+  return db
+    .select()
+    .from(orgModelConfigVersions)
+    .where(eq(orgModelConfigVersions.organizationId, organizationId))
+    .orderBy(desc(orgModelConfigVersions.version))
+    .limit(limit)
+}
+
+export function versionModelsByGroup(version: Pick<OrgModelConfigVersion, 'overrides'>): Record<string, string> {
+  return flattenModelOverrides(version.overrides as ModelOverrides | null)
+}
+
+export async function createAndActivateVersion(params: {
+  organizationId: string
+  overrides: ModelOverrides
+  modelSnapshot: unknown
+  comment: string | null
+  actorUserId: string
+}): Promise<OrgModelConfigVersion> {
+  const { activeVersion: previous } = await getOrgModelConfig(params.organizationId)
+  const db = getDb()
+  return db.transaction(async (tx) => {
+    const [latest] = await tx
+      .select({ version: orgModelConfigVersions.version })
+      .from(orgModelConfigVersions)
+      .where(eq(orgModelConfigVersions.organizationId, params.organizationId))
+      .orderBy(desc(orgModelConfigVersions.version))
+      .limit(1)
+
+    const [inserted] = await tx
+      .insert(orgModelConfigVersions)
+      .values({
+        organizationId: params.organizationId,
+        version: (latest?.version ?? 0) + 1,
+        overrides: params.overrides,
+        modelSnapshot: params.modelSnapshot,
+        comment: params.comment,
+        createdBy: params.actorUserId,
+      })
+      .returning()
+
+    await tx
+      .insert(orgModelConfigs)
+      .values({
+        organizationId: params.organizationId,
+        activeVersionId: inserted.id,
+        updatedBy: params.actorUserId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: orgModelConfigs.organizationId,
+        set: { activeVersionId: inserted.id, updatedBy: params.actorUserId, updatedAt: new Date() },
+      })
+
+    return inserted
+  }).then(async (inserted) => {
+    await invalidateCached(overridesCacheKey(params.organizationId))
+    if (
+      !flatOverridesEqual(
+        flattenModelOverrides(previous?.overrides as ModelOverrides | null),
+        flattenModelOverrides(params.overrides)
+      )
+    ) {
+      await invalidateBackendModelConfig(params.organizationId)
+    }
+    return inserted
+  })
+}
+
+export async function activateVersion(params: {
+  organizationId: string
+  versionId: string | null
+  actorUserId: string
+  validate?: (version: OrgModelConfigVersion) => Promise<void>
+}): Promise<OrgModelConfigVersion | null> {
+  const db = getDb()
+  let version: OrgModelConfigVersion | null = null
+  if (params.versionId) {
+    const [row] = await db
+      .select()
+      .from(orgModelConfigVersions)
+      .where(
+        and(
+          eq(orgModelConfigVersions.id, params.versionId),
+          eq(orgModelConfigVersions.organizationId, params.organizationId),
+        ),
+      )
+      .limit(1)
+    if (!row) throw new ForbiddenError()
+    if (params.validate) await params.validate(row)
+    version = row
+  }
+  const { activeVersion: previous } = await getOrgModelConfig(params.organizationId)
+  await db
+    .insert(orgModelConfigs)
+    .values({
+      organizationId: params.organizationId,
+      activeVersionId: params.versionId,
+      updatedBy: params.actorUserId,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: orgModelConfigs.organizationId,
+      set: { activeVersionId: params.versionId, updatedBy: params.actorUserId, updatedAt: new Date() },
+    })
+  await invalidateCached(overridesCacheKey(params.organizationId))
+  if ((previous?.id ?? null) !== params.versionId) {
+    await invalidateBackendModelConfig(params.organizationId)
+  }
+  return version
+}

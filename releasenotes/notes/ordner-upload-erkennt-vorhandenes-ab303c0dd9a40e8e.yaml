@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-04
 fixes:
   - >
     Uploading a folder again no longer marks every file with an umlaut in its

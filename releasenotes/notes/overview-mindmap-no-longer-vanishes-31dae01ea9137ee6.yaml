@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-28
 fixes:
   - >
     An overview now shows its parts as a table or as a mindmap, never both. A

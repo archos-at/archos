@@ -1,36 +1,3 @@
-"""A fixture BFF for the precedent eval: the internal routes a cross-project turn reads, served from a fixture office.
-
-The answer suite runs the real agent with no BFF, so it cannot ask a single
-question about another project (docs/roadmap/office-experience.md, step A).
-This serves exactly the routes that question needs, from
-``frontends/ui/tests/fixtures/precedent/``:
-
-- ``POST /api/internal/turn-context``: the current project's PROJECT_CONTEXT
-  and the reference catalog, both as the production renderers wrote them
-  (``rendered.json``, from ``reference-brief.fixture.spec.ts``);
-- ``POST /api/internal/cross-project/{search,projects,brief}``: answered from
-  ``office.json`` (and the permit records of its Bescheide, ``permits.json``,
-  written by ``render_fixture_permits.py`` with the production pen), in the
-  routes' wire shape.
-
-Every OTHER internal route gets its connection dropped without an answer. That
-is exactly what a suite run sees today, with no BFF at all, so a run differs
-from the norm suite only by what this file serves.
-
-Search ranks as production does, by meaning: the deployment's own embedding
-model (``knowledge_layer``'s ``make_embed_model``, the note-embeddings
-route's), fused by reciprocal rank with a token channel (tokens weighted by how rare they are in the
-office's passages, so no list of function words decides), each searched
-project's nearest passages returned whatever their relevance, the decisions
-and the permit records' requirements ranked the same way. No word list and no threshold production does not have:
-on a question nothing answers, the agent is handed the nearest passages and
-must judge, as it is in production. Without an embedding key the token
-channel alone ranks, and the run's report says so.
-
-Every request is appended to ``requests.jsonl`` beside the run, so a check can
-read which lookups a turn made and with what arguments.
-"""
-
 from __future__ import annotations
 
 import json
@@ -38,6 +5,7 @@ import math
 import re
 import threading
 import unicodedata
+import urllib.parse
 from collections import Counter
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler
@@ -45,40 +13,40 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-FIXTURES = ROOT / "frontends" / "ui" / "tests" / "fixtures" / "precedent"
+import fixture_law
+from fixture_door import MCP_PATH
+from fixture_door import PROPOSAL_CREATE
+from fixture_door import DoorAbilities
+from fixture_door import operation_called
 
-#: The per-project page the BFF searched before ADR-0116 (8 projects). The BFF now ranks a page of
-#: `CROSS_PROJECT_PAGE_PROJECTS` (40, `lib/cross-project/types.ts`) in one grouped query; kept at 8 so
-#: census runs stay comparable with the earlier ones.
+ROOT = Path(__file__).resolve().parent.parent.parent
+FIXTURES = ROOT / "apps" / "workspace" / "tests" / "fixtures" / "precedent"
+
 PAGE_PROJECTS = 8
-#: The office as `office.json` describes it; the other scenarios are named under its `scenarios`.
 DEFAULT_SCENARIO = "default"
-#: As the former per-project search's cap, and `CROSS_PROJECT_MAX_DECISIONS` in `lib/cross-project/`.
 MAX_PER_PROJECT = 30
 MAX_DECISIONS = 6
-#: As `CROSS_PROJECT_MAX_PERMITS` and `CROSS_PROJECT_MAX_PERMIT_REQUIREMENTS` in `lib/cross-project/types.ts`.
 MAX_PERMITS = 8
 MAX_PERMIT_REQUIREMENTS = 6
-#: Reciprocal-rank constant, as `RRF_K` in `lib/knowledge/recall-scoring.ts`.
 RRF_K = 60
 _TOKEN = re.compile(r"[a-z0-9]+")
 
-#: Texts to vectors, in order; None when the embedder could not answer.
+ABILITIES = frozenset({"proposals", "marks"})
+LOOKUP_PREFIX = "cross-project-"
+
 Embed = Callable[[list[str]], "list[list[float]] | None"]
 
 
 def production_embedder() -> Embed | None:
-    """The deployment's embedding model, built as the note-embeddings route builds it; None without a key."""
     try:
-        from knowledge_layer.llamaindex.adapter import LlamaIndexRetriever
-        from knowledge_layer.llamaindex.adapter import _resolve_embed_api_key
-        from knowledge_layer.llamaindex.adapter import make_embed_model
+        from knowledge_layer.embedding import make_embed_model
+        from knowledge_layer.embedding import resolve_embed_api_key
+        from knowledge_layer.search import LlamaIndexRetriever
     except ImportError:
         return None
     model = LlamaIndexRetriever.DEFAULT_EMBED_MODEL
     base_url = LlamaIndexRetriever.DEFAULT_EMBED_BASE_URL
-    api_key = _resolve_embed_api_key(base_url, model)
+    api_key = resolve_embed_api_key(base_url, model)
     if not api_key:
         return None
     embedder = make_embed_model(base_url=base_url, model=model, api_key=api_key)
@@ -93,31 +61,20 @@ def production_embedder() -> Embed | None:
 
 
 def _fold(text: str) -> str:
-    """Lower-case, umlauts and ß spelled out, accents dropped: „Mödling" and „Moedling" are one word."""
     text = text.casefold().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
     return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
 
 
 def _tokens(text: str) -> set[str]:
-    """Every token, no language's stop words or stems: the channel that keeps „REI 90" and „OIB-RL 2" findable."""
     return set(_TOKEN.findall(_fold(text)))
 
 
 def _idf_weights(documents: list[set[str]]) -> dict[str, float]:
-    """How rare each token is among the documents: BM25's inverse document frequency, always positive.
-
-    Computed from the office's own passages, so „wie", „der" and „bei" weigh
-    little and „Fluchttreppe" much without a list of words that decides which
-    is which. Production's lexical channel prices words the same way
-    (Qdrant's server-side BM25, IDF per scope). Raw overlap let a passage that shared three function words with
-    the question outrank the one that held its only content word.
-    """
     counts = Counter(token for tokens in documents for token in tokens)
     return {token: math.log(1 + (len(documents) - n + 0.5) / (n + 0.5)) for token, n in counts.items()}
 
 
 def _overlap(a: set[str], b: set[str], weights: dict[str, float]) -> float:
-    """Jaccard overlap of two token sets, each token weighted by its rarity (a token no passage holds weighs most)."""
     if not a or not b:
         return 0.0
     unseen = max(weights.values(), default=1.0)
@@ -135,7 +92,6 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 
 def _fuse(dense: list[float | None], lexical: list[float]) -> list[float | None]:
-    """Reciprocal-rank fusion of the two channels, as `fuseHybridRelevance`: rank-only, an absent entry unranked."""
     fused = [0.0] * len(lexical)
     for channel in (dense, [value if value > 0 else None for value in lexical]):
         ranked = sorted((score, index) for index, score in enumerate(channel) if score is not None)
@@ -144,13 +100,23 @@ def _fuse(dense: list[float | None], lexical: list[float]) -> list[float | None]
     return [value if value > 0 else None for value in fused]
 
 
+def _hand_out(handed: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "collections": list(dict.fromkeys(str(item["collection"]) for item in handed)),
+        "restricting": any(item["status"] != "closed" or bool(item.get("restricted")) for item in handed),
+    }
+
+
+def _lookup_called(body: dict[str, Any]) -> str | None:
+    called = operation_called(body)
+    return called[0] if called is not None and called[0].startswith(LOOKUP_PREFIX) else None
+
+
 def _document_text(document: dict[str, Any]) -> str:
     return " ".join(str(document.get(key) or "") for key in ("title", "filename", "text"))
 
 
 class FixtureOffice:
-    """The fixture office and what the production renderers made of it."""
-
     def __init__(
         self, directory: Path = FIXTURES, scenario: str = DEFAULT_SCENARIO, embed: Embed | None = None
     ) -> None:
@@ -177,7 +143,6 @@ class FixtureOffice:
         )
 
     def project_names(self) -> list[str]:
-        """The names of every project this office holds, the chat's own included: what a source may name."""
         return [self.current["name"], *(project["name"] for project in self.projects.values())]
 
     def turn_context(self) -> dict[str, Any]:
@@ -205,7 +170,6 @@ class FixtureOffice:
             "collection": project["collection"],
             "address": project.get("facts", {}).get("site_address"),
             "period": {"start": project.get("startedOn") or "2013-01-01", "end": project.get("endedOn")},
-            # The BFF's oibEdition: a confirmed fact, else no edition (the fixture holds no agent suggestion).
             "oibEdition": (
                 {"value": str(project["facts"]["oib_edition"]), "confirmed": True}
                 if (project.get("facts") or {}).get("oib_edition")
@@ -225,7 +189,6 @@ class FixtureOffice:
         return ordered
 
     def _dense(self, query: str, texts: list[str]) -> list[float | None]:
-        """Each text's cosine to the query by the embedder, texts embedded once; all None without one."""
         if self.embed is None:
             return [None] * len(texts)
         missing = [text for text in dict.fromkeys([query, *texts]) if text not in self._vectors]
@@ -238,7 +201,6 @@ class FixtureOffice:
         return [_cosine(asked, self._vectors[text]) for text in texts]
 
     def _rank(self, query: str, texts: list[str]) -> list[tuple[int, float, float | None]]:
-        """(index, display score, fused relevance) per text, best first: as production ranks."""
         dense = self._dense(query, texts)
         asked = _tokens(query)
         lexical = [_overlap(asked, _tokens(text), self._weights) for text in texts]
@@ -250,7 +212,6 @@ class FixtureOffice:
         return sorted(scored, key=lambda entry: (entry[2] is not None, entry[2] or 0.0, entry[1]), reverse=True)
 
     def search(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Each searched project's nearest passages, as `searchProjectDocuments` returns them: no relevance floor."""
         scope = self._in_scope(body)
         offset = int(body.get("offset") or 0)
         page = scope[offset : offset + PAGE_PROJECTS]
@@ -283,17 +244,20 @@ class FixtureOffice:
                 )
         hits.sort(key=lambda hit: hit["score"], reverse=True)
         following = offset + len(page)
+        decisions, permits, kept = self._decisions(page, query), self._permits(page, query), hits[:limit]
         return {
-            "decisions": self._decisions(page, query),
-            "permits": self._permits(page, query),
-            "hits": hits[:limit],
+            "decisions": decisions,
+            "permits": permits,
+            "hits": kept,
             "projectsInScope": len(scope),
             "projectsSearched": len(page),
             "nextOffset": following if following < len(scope) else None,
+            "handOut": _hand_out(
+                [{**item, "status": item["project"]["status"]} for item in (*decisions, *permits, *kept)]
+            ),
         }
 
     def _decisions(self, page: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
-        """The page's recorded decisions most relevant to the question, ranked as `searchProjectDecisions` ranks."""
         candidates = [(project, decision) for project in page for decision in project.get("decisions") or []]
         ranked = self._rank(query, [decision["content"] for _project, decision in candidates])
         return [
@@ -301,7 +265,6 @@ class FixtureOffice:
                 "project": self._ref(candidates[index][0]),
                 "collection": candidates[index][0]["collection"],
                 **candidates[index][1],
-                # The fixture's decisions are person-written; none was read from documents.
                 "origin": "person" if candidates[index][1]["confirmed"] else "agent",
                 "evidence": [],
             }
@@ -310,12 +273,6 @@ class FixtureOffice:
         ][:MAX_DECISIONS]
 
     def _permits(self, page: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
-        """The page's permit records whose requirements match best, ranked as `searchPermitRequirements` ranks them.
-
-        Requirements are ranked, over the text production ranks (the requirement,
-        its evidence, the record's authority and Gemeinde); a record ranks by its
-        best requirement and carries only the requirements that matched.
-        """
         candidates = [
             (project, document, record, requirement)
             for project in page
@@ -369,8 +326,9 @@ class FixtureOffice:
             return not needle or needle in _fold(f"{project['name']} {address}")
 
         matching = [project for project in [self.current, *self.projects.values()] if found(project)]
-        listed = matching[: int(body.get("limit") or 10)]
-        return {"projects": [self._listed(project) for project in listed], "total": len(matching)}
+        listed = [self._listed(project) for project in matching[: int(body.get("limit") or 10)]]
+        others = [project for project in listed if not project["current"]]
+        return {"projects": listed, "total": len(matching), "handOut": _hand_out(others)}
 
     def brief(self, body: dict[str, Any]) -> dict[str, Any] | None:
         project = self.projects.get(str(body.get("projectId") or ""))
@@ -380,11 +338,33 @@ class FixtureOffice:
             "project": self._listed(project),
             "summary": project.get("summary"),
             "facts": self.rendered["briefs"].get(project["id"], ""),
+            "handOut": _hand_out([self._listed(project)]),
         }
+
+    def lookup(self, body: dict[str, Any]) -> dict[str, Any] | None:
+        called = operation_called(body)
+        if called is None or not called[0].startswith(LOOKUP_PREFIX):
+            return None
+        operation, call_input = called
+        asked = call_input.get("body") if isinstance(call_input.get("body"), dict) else {}
+        found = {
+            "cross-project-search": self.search,
+            "cross-project-projects": self.projects_listing,
+            "cross-project-brief": self.brief,
+        }.get(operation, lambda _asked: None)(asked)
+        result: dict[str, Any] = (
+            {"content": [{"type": "text", "text": json.dumps(found, ensure_ascii=False)}], "structuredContent": found}
+            if found is not None
+            else {
+                "isError": True,
+                "content": [{"type": "text", "text": "Not found (HTTP 404, NOT_FOUND)"}],
+                "structuredContent": {"problem": {"status": 404, "code": "NOT_FOUND"}},
+            }
+        )
+        return {"jsonrpc": "2.0", "id": body.get("id"), "result": result}
 
 
 def _conversation_of(envelope: str | None) -> str | None:
-    """The conversation a request's envelope names: which run asked, for the checks. Not verified: only read."""
     import base64
 
     if not envelope:
@@ -398,11 +378,6 @@ def _conversation_of(envelope: str | None) -> str | None:
 
 
 def lookups_served(log_path: Path, conversation_id: str) -> list[str]:
-    """The cross-project lookups this fixture answered for one conversation, in order: `search`, `projects`, `brief`.
-
-    What a turn READ, whoever asked for it: the model's own call, or the
-    turn decision's round-0 prefetch, which no model call shows.
-    """
     if not log_path.exists():
         return []
     served = []
@@ -411,27 +386,32 @@ def lookups_served(log_path: Path, conversation_id: str) -> list[str]:
             entry = json.loads(line)
         except ValueError:
             continue
-        path = str(entry.get("path") or "")
-        if entry.get("served") and entry.get("conversation") == conversation_id and "/cross-project/" in path:
-            served.append(path.rsplit("/", 1)[-1])
+        operation = _lookup_called(entry.get("body") or {}) if entry.get("path") == MCP_PATH else None
+        if entry.get("served") and entry.get("conversation") == conversation_id and operation:
+            served.append(operation.removeprefix(LOOKUP_PREFIX))
     return served
 
 
 class FixtureBFF:
-    """The fixture office behind a local HTTP server, on a free port, until :meth:`stop`."""
-
     def __init__(
-        self, token: str, log_path: Path, office: FixtureOffice | None = None, embed: Embed | None = None
+        self,
+        token: str,
+        log_path: Path,
+        office: FixtureOffice | None = None,
+        embed: Embed | None = None,
+        workspace: Any = None,
     ) -> None:
         self.embed = embed
+        self.workspace = workspace
         self.office = office or FixtureOffice(embed=embed)
         self._offices = {self.office.scenario: self.office}
         self._scenario_of: dict[str, str] = {}
+        self.door = DoorAbilities(serves_documents=workspace is None)
         self.token = token
         self.log_path = log_path
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
 
     @property
     def url(self) -> str:
@@ -451,7 +431,6 @@ class FixtureBFF:
             sink.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     def assign(self, conversation_id: str, scenario: str) -> FixtureOffice:
-        """Answer this conversation from a scenario's office: which project the chat sits in, which exist."""
         with self._lock:
             if scenario not in self._offices:
                 self._offices[scenario] = FixtureOffice(scenario=scenario, embed=self.embed)
@@ -463,17 +442,29 @@ class FixtureBFF:
             scenario = self._scenario_of.get(conversation_id or "")
             return self._offices.get(scenario or "", self.office)
 
-    def _answer(self, path: str, body: dict[str, Any], office: FixtureOffice) -> tuple[int, dict[str, Any]] | None:
+    def _answer(
+        self,
+        path: str,
+        body: dict[str, Any],
+        office: FixtureOffice,
+        conversation: str | None = None,
+        answer_message_id: str | None = None,
+    ) -> tuple[int, dict[str, Any]] | None:
+        if path == MCP_PATH and (served := self.door.operation(body, conversation, answer_message_id)) is not None:
+            return served
+        if self.workspace is not None:
+            if path == "/api/mcp":
+                return 200, self.workspace.handle(body, conversation)
+            if path == "/api/internal/turn-context":
+                return 200, fixture_law.with_law(self.workspace.turn_context(conversation))
+            document_file = getattr(self.workspace, "document_file", None)
+            if path == "/api/internal/document-file" and document_file is not None:
+                return document_file(body)
+            return None
         if path == "/api/internal/turn-context":
-            return 200, office.turn_context()
-        if path == "/api/internal/cross-project/search":
-            return 200, office.search(body)
-        if path == "/api/internal/cross-project/projects":
-            return 200, office.projects_listing(body)
-        if path == "/api/internal/cross-project/brief":
-            found = office.brief(body)
-            return (200, found) if found is not None else (404, {"error": "Not found"})
-        return None
+            return 200, fixture_law.with_law(office.turn_context(), office.current)
+        looked_up = office.lookup(body) if path == MCP_PATH else None
+        return (200, looked_up) if looked_up is not None else None
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         bff = self
@@ -489,13 +480,34 @@ class FixtureBFF:
                     body = json.loads(raw.decode("utf-8") or "{}")
                 except ValueError:
                     body = {}
-                path = self.path.split("?", 1)[0]
-                conversation = _conversation_of(self.headers.get("X-Grid-Request-Context"))
-                trusted = self.headers.get("X-Grid-Internal-Token") == bff.token
-                answer = bff._answer(path, body, bff.office_for(conversation)) if trusted else None
-                bff._log({"path": path, "body": body, "served": answer is not None, "conversation": conversation})
+                path, _, query = self.path.partition("?")
+                if query and not body:
+                    body = {key: values[0] for key, values in urllib.parse.parse_qs(query).items()}
+                trusted = self.headers.get("X-Internal-Token") == bff.token
+                files = getattr(bff.workspace, "file_service", None)
+                held = files(path, body) if files is not None and trusted and self.command == "GET" else None
+                if held is not None:
+                    media, blob = held
+                    self.send_response(200)
+                    self.send_header("Content-Type", media)
+                    self.send_header("Content-Length", str(len(blob)))
+                    self.end_headers()
+                    self.wfile.write(blob)
+                    return
+                conversation = _conversation_of(self.headers.get("X-Request-Context"))
+                answer_id = self.headers.get("X-Answer-Message-Id")
+                office = bff.office_for(conversation)
+                answer = bff._answer(path, body, office, conversation, answer_id) if trusted else None
+                entry = {"path": path, "body": body, "served": answer is not None, "conversation": conversation}
+                if answer is not None and path == "/api/mcp":
+                    entry["result"] = answer[1].get("result")
+                called = operation_called(body) if path == MCP_PATH else None
+                made = (answer[1].get("result") or {}).get("structuredContent") if answer is not None else None
+                if called is not None and called[0] == PROPOSAL_CREATE and made and "id" in made:
+                    asked = called[1].get("body") or {}
+                    entry["proposal"] = {**made, "kind": asked["kind"], "payload": asked["payload"]}
+                bff._log(entry)
                 if answer is None:
-                    # As unreachable as today's suite's BFF: no status line at all.
                     self.close_connection = True
                     return
                 status, payload = answer

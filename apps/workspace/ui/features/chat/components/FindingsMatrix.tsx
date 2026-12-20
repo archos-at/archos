@@ -1,0 +1,228 @@
+import { useState, type FC } from 'react'
+import { ChevronDown, CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
+import { Chip } from '@/components/ui/chip'
+import { SectionLabel } from '@/components/ui/section-label'
+import { useTranslations } from '@/i18n'
+import { chatCopy } from '@/i18n/namespaces/chat'
+import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
+import { findingCounts, hasFindingStatuses } from '@/lib/conversations/message-findings'
+import { cn } from '@/lib/utils'
+
+const STATUS_ICON: Record<FindingStatus, typeof CircleCheck> = {
+  met: CircleCheck,
+  not_met: CircleX,
+  open: CircleHelp,
+  not_applicable: CircleMinus,
+}
+
+const STATUS_VARIANT: Record<FindingStatus, 'success' | 'destructive' | 'warning' | 'muted'> = {
+  met: 'success',
+  not_met: 'destructive',
+  open: 'warning',
+  not_applicable: 'muted',
+}
+
+const referenceText = (
+  finding: Finding,
+  t: (key: string, values?: Record<string, string | number>) => string
+) => {
+  const reference = finding.reference
+  if (!reference) return undefined
+  const parts = [reference.document]
+  if (reference.section) parts.push(reference.section)
+  if (reference.page) parts.push(t('findings.page', { page: reference.page }))
+  return parts.join(' · ')
+}
+
+export type FindingChange = 'new' | 'changed' | 'same'
+
+export function changeOf(finding: Finding, previous: Findings | undefined): FindingChange {
+  if (!previous) return 'same'
+  const before = previous.items.find((item) => item.requirement === finding.requirement)
+  if (!before) return 'new'
+  return (before.status ?? '') !== (finding.status ?? '') || (before.value ?? '') !== (finding.value ?? '')
+    ? 'changed'
+    : 'same'
+}
+
+export function droppedFrom(previous: Findings | undefined, current: Findings): string[] {
+  if (!previous) return []
+  const now = new Set(current.items.map((item) => item.requirement))
+  return previous.items
+    .map((item) => item.requirement)
+    .filter((requirement) => !now.has(requirement))
+}
+
+const STACKED_CELL =
+  '@max-[30rem]/matrix:flex @max-[30rem]/matrix:items-baseline @max-[30rem]/matrix:gap-3 @max-[30rem]/matrix:py-0 @max-[30rem]/matrix:pr-0 @max-[30rem]/matrix:before:w-[30%] @max-[30rem]/matrix:before:shrink-0 @max-[30rem]/matrix:before:text-xs @max-[30rem]/matrix:before:text-muted-foreground @max-[30rem]/matrix:before:content-[attr(data-label)]'
+
+
+const RequirementText: FC<{ finding: Finding; change: FindingChange }> = ({ finding, change }) => {
+  const t = useTranslations(chatCopy)
+  return (
+    <span>
+      {finding.requirement}
+      {change !== 'same' && (
+        <Chip size="sm" variant="info" className="ml-1.5 align-middle" data-testid="finding-change">
+          {t(`findings.change.${change}`)}
+        </Chip>
+      )}
+      {finding.area && <span className="text-muted-foreground block text-xs font-normal">{finding.area}</span>}
+    </span>
+  )
+}
+
+const FindingRow: FC<{
+  finding: Finding
+  anchorPrefix?: string
+  change: FindingChange
+}> = ({ finding, anchorPrefix, change }) => {
+  const t = useTranslations(chatCopy)
+  const [open, setOpen] = useState(false)
+  const Icon = finding.status ? STATUS_ICON[finding.status] : null
+  const reference = referenceText(finding, t)
+  const expandable = Boolean(finding.comment)
+  return (
+    <>
+      <tr
+        className={cn(
+          'border-border/60 border-t align-top',
+          '@max-[30rem]/matrix:flex @max-[30rem]/matrix:flex-col @max-[30rem]/matrix:gap-1.5 @max-[30rem]/matrix:rounded-surface @max-[30rem]/matrix:border @max-[30rem]/matrix:p-3',
+          expandable && 'hover:bg-hover cursor-pointer'
+        )}
+        onClick={expandable ? () => setOpen((value) => !value) : undefined}
+        data-testid="finding-row"
+        data-status={finding.status}
+      >
+        <td className={cn('text-foreground py-2 pr-3 text-sm', '@max-[30rem]/matrix:p-0 @max-[30rem]/matrix:font-medium')}>
+          <span className="flex items-start gap-1.5">
+            {expandable ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+              >
+                <ChevronDown
+                  className={cn(
+                    'text-muted-foreground mt-0.5 size-3.5 shrink-0 transition-transform duration-quick ease-out motion-reduce:transition-none pointer-coarse:mt-0',
+                    open && 'rotate-180'
+                  )}
+                  aria-hidden="true"
+                />
+                <RequirementText finding={finding} change={change} />
+              </button>
+            ) : (
+              <RequirementText finding={finding} change={change} />
+            )}
+          </span>
+        </td>
+        <td
+          data-label={t('findings.columns.value')}
+          className={cn('text-foreground py-2 pr-3 text-sm tabular-nums', STACKED_CELL, '@max-[30rem]/matrix:order-2')}
+        >
+          {finding.value ?? '–'}
+        </td>
+        <td
+          data-label={t('findings.columns.reference')}
+          className={cn('text-muted-foreground py-2 pr-3 text-xs', STACKED_CELL, '@max-[30rem]/matrix:order-3')}
+        >
+          <span className="min-w-0">
+            {reference ?? '–'}
+            {anchorPrefix &&
+              finding.citations.map((number) => (
+                <a
+                  key={number}
+                  href={`#${anchorPrefix}${number}`}
+                  onClick={(event) => event.stopPropagation()}
+                  className="text-brand ml-1 inline-flex items-center justify-center underline decoration-dotted underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-8"
+                  aria-label={t('answerSources.sourceNumber', { number })}
+                >
+                  [{number}]
+                </a>
+              ))}
+          </span>
+        </td>
+        <td className={cn('py-2 text-xs', '@max-[30rem]/matrix:order-1 @max-[30rem]/matrix:p-0')}>
+          <span className="flex flex-wrap items-center gap-1">
+            {finding.status && Icon && (
+              <Chip size="sm" variant={STATUS_VARIANT[finding.status]}>
+                <Icon aria-hidden />
+                {t(`findings.status.${finding.status}`)}
+              </Chip>
+            )}
+            {finding.grounding !== 'sourced' && (
+              <Chip size="sm" variant="outline">
+                {t(`findings.grounding.${finding.grounding}`)}
+              </Chip>
+            )}
+          </span>
+        </td>
+      </tr>
+      {open && finding.comment && (
+        <tr className={cn('bg-muted/30', '@max-[30rem]/matrix:block @max-[30rem]/matrix:-mt-1 @max-[30rem]/matrix:rounded-surface')} data-testid="finding-detail">
+          <td colSpan={4} className={cn('text-muted-foreground px-3 py-2 text-sm', '@max-[30rem]/matrix:block')}>
+            {finding.comment}
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+export const FindingsMatrix: FC<{
+  findings: Findings
+  anchorPrefix?: string
+  previous?: Findings
+}> = ({ findings, anchorPrefix, previous }) => {
+  const t = useTranslations(chatCopy)
+  const counts = findingCounts(findings)
+  const dropped = droppedFrom(previous, findings)
+  const judged = hasFindingStatuses(findings)
+  const label = judged ? t('findings.label') : t('findings.labelResults')
+  const summary = (Object.keys(counts) as FindingStatus[])
+    .filter((status) => counts[status] > 0)
+    .map((status) => `${counts[status]} ${t(`findings.status.${status}`)}`)
+    .join(' · ')
+  return (
+    <section
+      className="@container/matrix flex flex-col gap-2"
+      data-testid="findings-matrix"
+      aria-label={label}
+      data-judged={judged ? 'true' : 'false'}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <SectionLabel>{label}</SectionLabel>
+        {judged && <span className="text-muted-foreground text-xs">{summary}</span>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className={cn('w-full border-collapse text-left', '@max-[30rem]/matrix:block')}>
+          <thead className={'@max-[30rem]/matrix:sr-only'}>
+            <tr className="text-muted-foreground text-xs">
+              <th className="pb-1 pr-3 font-medium">{t('findings.columns.requirement')}</th>
+              <th className="pb-1 pr-3 font-medium">{t('findings.columns.value')}</th>
+              <th className="pb-1 pr-3 font-medium">{t('findings.columns.reference')}</th>
+              <th className="pb-1 font-medium">
+                {judged ? t('findings.columns.status') : t('findings.columns.note')}
+              </th>
+            </tr>
+          </thead>
+          <tbody className={'@max-[30rem]/matrix:flex @max-[30rem]/matrix:flex-col @max-[30rem]/matrix:gap-2'}>
+            {findings.items.map((finding, index) => (
+              <FindingRow
+                key={`${index}-${finding.requirement}`}
+                finding={finding}
+                anchorPrefix={anchorPrefix}
+                change={changeOf(finding, previous)}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {dropped.length > 0 && (
+        <p className="text-muted-foreground text-xs" data-testid="findings-dropped">
+          {t('findings.change.dropped', { count: dropped.length })} {dropped.join(' · ')}
+        </p>
+      )}
+    </section>
+  )
+}

@@ -1,74 +1,49 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import { GridConfig, backendAutoscaled } from "../config";
-import { CHROMA_MIGRATION, EDGE_RATE_LIMIT, GEOCODER, GOTENBERG, LANGFUSE, PORT, QDRANT } from "../constants";
+import { DeployConfig } from '../config'
+import { backendAutoscaled } from '../config/chat-tier'
+import { CLAMAV } from "../clamav-constants";
+import { BACKFILL_POD, EDGE_RATE_LIMIT, GOTENBERG, LANGFUSE, PORT, QDRANT } from "../constants";
 import { KEDA_NAMESPACE, KEDA_OPERATOR_LABEL } from "./keda";
-import { CLUSTER_NAME as POSTGRES_CLUSTER } from "../data/postgres";
+import { MCP_GATEWAY, MCP_GATEWAY_PORT } from "./mcp-gateway-config";
+import { API_TIER, CHAT_TIER } from "../app/tier-names";
+import { PUBLIC_SOURCE_FETCHER } from "../app/public-source-fetcher";
+import { BROWSER_RENDERER } from "../app/browser-renderer";
+import { FILES } from "../app/files";
+import { FILES_BULK } from "../app/files-bulk";
+import { filesEgress } from "../app/files-egress";
+import { filesBulkPool } from "../config/files";
+import { CNPG_INSTANCE_LABEL, CNPG_POOLER_LABEL } from "../data/cnpg";
+import { CLUSTER_NAME } from "../data/postgres";
+import { CODE_RUNNER } from "../app/code-runner";
+import { LOG_SHIPPER } from "../config/observability";
+import { HEALTH_PORT, OTLP_GRPC_PORT, OTLP_HTTP_PORT, SHIPPER_OTLP_PORT } from "./collector-config";
+import { METRICS_EXPORT_PORT } from "./otel-collector";
 
-/**
- * `app.kubernetes.io/name` of the two Langfuse workloads and their ClickHouse
- * (ADR-0044). All three are withheld from rule 2 and granted named callers in
- * rules 10-12.
- */
 const LANGFUSE_WEB = LANGFUSE.web;
 const LANGFUSE_WORKER = LANGFUSE.worker;
 const CLICKHOUSE = LANGFUSE.clickhouse;
 
-/** The per-node metrics agent (ADR-0119), named by the rules that admit its scrape to a withheld pod. */
+const OTEL_COLLECTOR = "otel-collector";
 const OTEL_AGENT_POD = { podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-agent" } } };
 
-/**
- * The backend roles that carry the Langfuse API keys (`backendEnv`, less the
- * ingest worker) and so are named callers of the web tier in rule 11d.
- */
-export const LANGFUSE_BACKEND_CALLERS = ["aiq-agent", "aiq-api", "agent-worker"] as const;
+export const LANGFUSE_BACKEND_CALLERS = [CHAT_TIER, API_TIER, "agent-worker"] as const;
 
-/**
- * The pods that get `AIQ_QDRANT_URL` (every role built from `backendEnv`), the
- * snapshot CronJob, the one-shot Chroma migration's importer, and the
- * operator's throwaway `qdrant-ops` pod (the runbook's restore and shard
- * moves, run from inside the namespace): the named callers of Qdrant's client
- * ports in rule 16. A pod that reads or writes vectors and is missing here
- * times out on every call while its plan is green.
- */
+export const FILES_PODS = [FILES.name, FILES_BULK.name] as const;
+
 export const QDRANT_CALLERS = [
-  "aiq-agent",
-  "aiq-api",
+  CHAT_TIER,
+  API_TIER,
   "agent-worker",
-  "ingest-worker",
-  "legacy-corpus-import",
+  "folder-cards-worker",
+  ...FILES_PODS,
   QDRANT.snapshotJob,
-  CHROMA_MIGRATION.name,
   QDRANT.opsLabel,
+  BACKFILL_POD,
 ] as const;
 
-/**
- * Namespace-scoped NetworkPolicies for `grid`: a **default-deny for ingress**
- * plus the minimum set of allows the stack actually needs. This contains lateral
- * movement — a compromised pod in another namespace can't reach the app/data
- * tiers, and nothing outside the allow-list can open a connection into `grid`.
- *
- * Scope decisions:
- *   - **Ingress only**, with one exception. Egress is left open on purpose: the
- *     agent calls many external endpoints (OpenRouter, Tavily, WorkOS, ACME)
- *     plus cluster DNS, and an egress allow-list is the easiest way to silently
- *     break the product. Tightening egress is a follow-up that needs a live
- *     cluster to validate. The exceptions are Gotenberg (rule 13), which needs no
- *     egress at all, so denying all of it cannot break anything it does, and the
- *     geocoder (rule 20), which needs DNS and HTTPS only.
- *   - **Intra-namespace is allowed wholesale** (frontend→backend, backend→data,
- *     workers→data, backend→frontend BFF). Per-edge micro-policies buy little
- *     here and are far easier to get subtly wrong. The exceptions are the pods
- *     whose receivers authenticate nobody or hold a store of every tenant's
- *     text (Langfuse and its ClickHouse, Gotenberg, Qdrant) — see rule 2.
- *   - Cross-namespace allows are explicit: the **edge** (Envoy Gateway) to the
- *     three public services, and the **CNPG operator** to its managed pods.
- *
- * On Cilium, kubelet health probes originate from the host and are not gated by
- * these policies, so readiness/liveness keep working.
- */
 export function installNetworkPolicies(
-  cfg: GridConfig,
+  cfg: DeployConfig,
   provider: k8s.Provider,
   namespace: pulumi.Input<string>,
 ): k8s.networking.v1.NetworkPolicy[] {
@@ -81,35 +56,11 @@ export function installNetworkPolicies(
   ): k8s.networking.v1.NetworkPolicy =>
     new k8s.networking.v1.NetworkPolicy(name, { metadata: { name, namespace }, spec }, { provider });
 
-  // 1. Default-deny all ingress (no rules → nothing may connect in).
   const deny = mk("default-deny-ingress", {
     podSelector: {},
     policyTypes: ["Ingress"],
   });
 
-  // 2. Allow any pod in `grid` to reach any other pod in `grid` — EXCEPT the
-  //    pods below.
-  //
-  //    NetworkPolicy has no deny rule and allows are additive, so a narrower
-  //    allow cannot subtract anything from this one. NOT SELECTING a pod here
-  //    is the only way to withhold the blanket allow; each pod's legitimate
-  //    in-namespace callers are granted explicitly in the rules that follow.
-  //
-  //    `NotIn` also matches pods that lack the label entirely (Kubernetes label
-  //    semantics), so CNPG-managed Postgres pods and anything else without
-  //    `app.kubernetes.io/name` keep the intra-namespace allow.
-  //
-  //    The Langfuse tier (ADR-0044) is withheld, and the reason is worth
-  //    stating because it is easy to argue the other way. These pods DO
-  //    authenticate — the web tier has sessions and API keys, ClickHouse has a password. What they do
-  //    not have is any legitimate in-namespace caller other than each other and
-  //    the collector. Leaving them in the blanket allow would expose, to every
-  //    pod in the namespace: an ingestion API that accepts a bearer key
-  //    (guessable? no — but reachable, and reachability is what a policy
-  //    controls), and a ClickHouse speaking PLAINTEXT HTTP that answers to a
-  //    password sitting in an env var on four different pods. The store behind
-  //    it is every tenant's prompts and completions. Rules 10-12 name the
-  //    callers that actually exist.
   const langfuseWithheld = cfg.langfuse.enabled
     ? [LANGFUSE_WEB, LANGFUSE_WORKER, CLICKHOUSE]
     : [];
@@ -122,8 +73,14 @@ export function installNetworkPolicies(
           values: [
             ...langfuseWithheld,
             ...(cfg.gotenberg.enabled ? [GOTENBERG.name] : []),
-            ...(cfg.geocoder.enabled ? [GEOCODER.name] : []),
+            ...(cfg.codeRunner.enabled ? [CODE_RUNNER.name] : []),
+            ...(cfg.browserRenderer.enabled ? [BROWSER_RENDERER.name] : []),
+            ...FILES_PODS,
+            ...(cfg.malwareScan.enabled ? [CLAMAV.name] : []),
+            PUBLIC_SOURCE_FETCHER.name,
             QDRANT.name,
+            ...(cfg.mcpGateway.enabled ? [MCP_GATEWAY.name] : []),
+            ...(cfg.posthog.logsEnabled ? [OTEL_COLLECTOR] : []),
           ],
         },
       ],
@@ -132,15 +89,18 @@ export function installNetworkPolicies(
     ingress: [{ from: [{ podSelector: {} }] }],
   });
 
-  // 3. Allow the CloudNativePG operator (cnpg-system) to reach its managed
-  //    Postgres pods (instance-manager status/liveness, backups coordination).
+  const cnpgManaged = (label: string) => ({ matchExpressions: [{ key: label, operator: "Exists" }] });
   const cnpg = mk("allow-cnpg-operator", {
-    podSelector: {},
+    podSelector: cnpgManaged(CNPG_INSTANCE_LABEL),
+    policyTypes: ["Ingress"],
+    ingress: [{ from: [nsLabel("cnpg-system")] }],
+  });
+  const cnpgPooler = mk("allow-cnpg-operator-to-pooler", {
+    podSelector: cnpgManaged(CNPG_POOLER_LABEL),
     policyTypes: ["Ingress"],
     ingress: [{ from: [nsLabel("cnpg-system")] }],
   });
 
-  // 4. Edge → frontend (the app HTTPRoute terminates at Envoy, then hits :3000).
   const edgeFrontend = mk("allow-edge-to-frontend", {
     podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } },
     policyTypes: ["Ingress"],
@@ -149,7 +109,6 @@ export function installNetworkPolicies(
     ],
   });
 
-  // 5. Edge → SeaweedFS S3 (the s3 HTTPRoute serves browser presigned URLs).
   const edgeS3 = mk("allow-edge-to-seaweedfs", {
     podSelector: { matchLabels: { "app.kubernetes.io/name": "seaweedfs" } },
     policyTypes: ["Ingress"],
@@ -158,7 +117,6 @@ export function installNetworkPolicies(
     ],
   });
 
-  // 5b. Edge → web (the web HTTPRoute serves the public landing site + blog).
   const edgeWeb = mk("allow-edge-to-web", {
     podSelector: { matchLabels: { "app.kubernetes.io/name": "web" } },
     policyTypes: ["Ingress"],
@@ -167,21 +125,6 @@ export function installNetworkPolicies(
     ],
   });
 
-  // 5c. Rate limit service → the edge rate-limit counter store (ADR-0040 L1).
-  //
-  //     Envoy Gateway's rate limit service runs in `envoy-gateway-system`; its
-  //     Redis-protocol counter store runs here in `grid`. Rule 2's wholesale
-  //     intra-namespace allow does not cover a caller from another namespace,
-  //     and rules 4/5/5b grant the edge exactly three destinations — none of
-  //     them this one. Without this rule every rate-limit lookup fails.
-  //
-  //     That failure is INVISIBLE by design: the rate limiter is configured
-  //     fail-open, so a policy gap does not break traffic, it just quietly
-  //     enforces nothing. This rule and `platform/gateway.ts`'s backend address
-  //     are two halves of one thing; changing either alone is the bug.
-  //
-  //     Only the dedicated store is exposed, never the ADR-0020 cache — the
-  //     edge has no business reading application cache entries.
   const edgeRateLimitStore = cfg.rateLimit.enabled
     ? mk("allow-edge-to-ratelimit-store", {
         podSelector: {
@@ -197,27 +140,12 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 6. Edge → cert-manager ACME HTTP-01 solver. Some cert-manager versions place
-  //    the temporary solver pod in the Gateway's namespace (`grid`); if so, the
-  //    default-deny would black-hole the ACME challenge and TLS would never
-  //    issue. Allow the edge to reach any solver pod (labelled by cert-manager)
-  //    so certificate issuance works regardless of where the solver lands.
   const acmeSolver = mk("allow-edge-to-acme-solver", {
     podSelector: { matchLabels: { "acme.cert-manager.io/http01-solver": "true" } },
     policyTypes: ["Ingress"],
     ingress: [{ from: [nsLabel("envoy-gateway-system")] }],
   });
 
-  // 7-8. Were the Aspire dashboard's (edge → UI, collector → OTLP). Retired with
-  //      it; the numbers are kept so the rules below keep the names that docs
-  //      and ADRs already cite.
-
-  // 9. Was otel-collector → err2issue (ADR-0031), retired with it; the number is
-  //    kept so the rules below keep the names that docs and ADRs already cite.
-
-  // 10. Edge → Langfuse web (the langfuse HTTPRoute serves its UI). The
-  //     SecurityPolicy on that route is what authorizes the request; this rule
-  //     is only what makes the route reachable at all.
   const edgeLangfuse = cfg.langfuse.enabled
     ? mk("allow-edge-to-langfuse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
@@ -231,11 +159,6 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 11. otel-collector → Langfuse web OTLP ingestion. Mirrors rule 9: rule 2 leaves the web tier out of the wholesale allow, and the
-  //     collector's `otlp_http/langfuse` exporter is its only in-namespace
-  //     client. Same port as the UI — Langfuse serves `/api/public/otel/*` on
-  //     the one HTTP listener, so this cannot be narrowed further by port. It
-  //     is narrowed by CALLER instead, which is the control that matters.
   const collectorToLangfuse = cfg.langfuse.enabled
     ? mk("allow-collector-to-langfuse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
@@ -249,19 +172,13 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 11b. The purger and the skill-scheduler → Langfuse web, for its public API:
-  //     the purger deletes an erased chat's traces and the scheduler deletes the
-  //     ones past retention (ADR-0044; `workers/langfuse-traces.js`). Rule 2
-  //     withholds the web tier from the wholesale allow, so each caller is named,
-  //     as the collector is in rule 11. Deleting traces is theirs alone: the BFF
-  //     (rule 11c) and the agent (rule 11d) write scores but delete nothing.
   const workersToLangfuse = cfg.langfuse.enabled
     ? mk("allow-workers-to-langfuse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
         policyTypes: ["Ingress"],
         ingress: [
           {
-            from: ["purger", "skill-scheduler"].map((name) => ({
+            from: ["purger", "bff-jobs", ...FILES_PODS].map((name) => ({
               podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
             })),
             ports: [{ protocol: "TCP", port: PORT.langfuseWeb }],
@@ -270,12 +187,6 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 11c. frontend (the BFF) → Langfuse web public API. The BFF writes every
-  //      answer-feedback vote as a score on its trace (ADR-0044, Amendment 3)
-  //      through `LANGFUSE_HOST`, the in-cluster Service: the public host sits
-  //      behind the edge's OIDC gate, which a server-side call cannot pass.
-  //      Named by caller, like the collector; the backend tiers have their own
-  //      rule (11d).
   const frontendToLangfuse = cfg.langfuse.enabled
     ? mk("allow-frontend-to-langfuse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
@@ -289,13 +200,6 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 11d. The backend tiers → Langfuse web public API. The agent writes the
-  //      answer pipeline's checks as scores on each turn's trace (ADR-0089,
-  //      `aiq_agent/observability/langfuse_scores.py`) through `LANGFUSE_HOST`,
-  //      the in-cluster Service, for the reason rule 11c gives. The three roles
-  //      that run answers or serve them: chat (`aiq-agent`), api (`aiq-api`)
-  //      and the research worker (`agent-worker`). The ingest worker is not
-  //      named and does not get the keys (`ingestWorkerEnv`): it writes none.
   const backendToLangfuse = cfg.langfuse.enabled
     ? mk("allow-backend-to-langfuse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
@@ -311,11 +215,6 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 12. Langfuse web + worker → ClickHouse, on both interfaces: HTTP 8123 for
-  //     queries and native 9000 for the schema migrator. Nothing else in the
-  //     deployment speaks to ClickHouse, and it holds the trace store in
-  //     plaintext behind a password that four pods carry in env — so "only the
-  //     two pods that own it" is the whole point of withholding it from rule 2.
   const langfuseToClickhouse = cfg.langfuse.enabled
     ? mk("allow-langfuse-to-clickhouse", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": CLICKHOUSE } },
@@ -335,79 +234,113 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 13. Gotenberg (ADR-0070): the frontend and the bff-jobs pool in, nothing out.
-  //
-  //     It parses untrusted office files, and an office file can reference
-  //     external URLs (linked images, OLE links) that LibreOffice resolves
-  //     while rendering. Denying egress turns every such reference into a
-  //     failed fetch, so the converter cannot be used to reach the internet or
-  //     another pod, whatever a document asks of it. No DNS either: it has
-  //     nothing to resolve.
-  //
-  //     Withheld from rule 2 on the same grounds as Langfuse, so the
-  //     frontend BFF is its caller, and the bff-jobs pool is the same BFF
-  //     running the background conversions (ADR-0079), so it is named too: a
-  //     pool left out here would fail every office file with a green plan. The
-  //     agent never calls it (the BFF hands the backend the finished PDF), and
-  //     nothing else has a reason to, except the node agent (`otel-agent`,
-  //     ADR-0119) scraping `/prometheus/metrics`, which Gotenberg serves on the
-  //     same port; named only while it is deployed.
   const gotenberg = cfg.gotenberg.enabled
-    ? mk("gotenberg-frontend-only", {
+    ? mk("gotenberg-files-only", {
         podSelector: { matchLabels: { "app.kubernetes.io/name": GOTENBERG.name } },
         policyTypes: ["Ingress", "Egress"],
         ingress: [
           {
             from: [
-              { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
-              ...(cfg.bffJobs.enabled
-                ? [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } }]
-                : []),
+              ...FILES_PODS.map((name) => ({ podSelector: { matchLabels: { "app.kubernetes.io/name": name } } })),
               ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
             ],
             ports: [{ protocol: "TCP", port: PORT.gotenberg }],
           },
         ],
-        // Present and empty: with `Egress` in policyTypes, no rule = deny all.
         egress: [],
       })
     : undefined;
 
-  // 14-15. KEDA (its own namespace) reaches exactly the two kinds of target its
-  //     triggers name, and nothing else in `grid`. The caller is the OPERATOR pod,
-  //     not the namespace: the operator runs every scaler (the metrics server and
-  //     the admission webhooks in `keda` ask it, they poll nothing), so those two
-  //     have no reason to open a connection into the app or data tier.
-  const kedaOperator = [{ ...nsLabel(KEDA_NAMESPACE), podSelector: { matchLabels: { ...KEDA_OPERATOR_LABEL } } }];
+  const codeRunner = cfg.codeRunner.enabled
+    ? mk("code-runner-agent-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": CODE_RUNNER.name } },
+        policyTypes: ["Ingress", "Egress"],
+        ingress: [
+          {
+            from: CODE_RUNNER.callers.map((name) => ({
+              podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+            })),
+            ports: [{ protocol: "TCP", port: CODE_RUNNER.port }],
+          },
+        ],
+        egress: cfg.browserRenderer.enabled
+          ? [
+              {
+                to: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": BROWSER_RENDERER.name } } }],
+                ports: [{ protocol: "TCP", port: BROWSER_RENDERER.port }],
+              },
+            ]
+          : [],
+      })
+    : undefined;
 
-  // 14. The queues' depth, to scale the ingest-worker and agent-worker tiers
-  //     (ADR-0076, ADR-0079) and the bff_job_queue's, to scale the bff-jobs pool:
-  //     Postgres only, port 5432 only. The operator runs one COUNT(*) there as the
-  //     read-only scaler login.
-  const kedaToPostgres = mk("allow-keda-to-postgres", {
-    podSelector: { matchLabels: { "cnpg.io/cluster": POSTGRES_CLUSTER } },
+  const browserRenderer = cfg.browserRenderer.enabled
+    ? mk("browser-renderer-code-runner-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": BROWSER_RENDERER.name } },
+        policyTypes: ["Ingress", "Egress"],
+        ingress: [
+          {
+            from: BROWSER_RENDERER.callers.map((name) => ({
+              podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+            })),
+            ports: [{ protocol: "TCP", port: BROWSER_RENDERER.port }],
+          },
+        ],
+        egress: [],
+      })
+    : undefined;
+
+  const files = mk("files-callers-only", {
+    podSelector: { matchLabels: { "app.kubernetes.io/name": FILES.name } },
     policyTypes: ["Ingress"],
-    ingress: [{ from: kedaOperator, ports: [{ protocol: "TCP", port: 5432 }] }],
+    ingress: [
+      {
+        from: [
+          ...FILES.callers.map((name) => ({
+            podSelector: { matchLabels: { "app.kubernetes.io/name": name } },
+          })),
+          ...(cfg.posthog.metricsEnabled ? [OTEL_AGENT_POD] : []),
+        ],
+        ports: [{ protocol: "TCP", port: FILES.port }],
+      },
+    ],
   });
 
-  // 15. The fleet's running turns, from the backend's internal occupancy route,
-  //     to scale the chat tier (ADR-0080). The backend port only, on the backend
-  //     pods only, and only when that tier autoscales. (Its cpu trigger reads
-  //     `metrics.k8s.io`, which is no connection into `grid`.)
+  const filesBulkScraped = cfg.posthog.metricsEnabled
+    ? mk("files-bulk-scrape-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": FILES_BULK.name } },
+        policyTypes: ["Ingress"],
+        ingress: [{ from: [OTEL_AGENT_POD], ports: [{ protocol: "TCP", port: FILES.port }] }],
+      })
+    : undefined;
+
+  const filesOut = mk("files-egress", {
+    podSelector: { matchExpressions: [{ key: "app.kubernetes.io/name", operator: "In", values: [...FILES_PODS] }] },
+    policyTypes: ["Egress"],
+    egress: filesEgress(cfg).map(({ to, ports }) => ({
+      to: [...to],
+      ports: ports.flatMap(({ port, protocols }) => protocols.map((protocol) => ({ protocol, port }))),
+    })),
+  });
+
+  const kedaOperator = [{ ...nsLabel(KEDA_NAMESPACE), podSelector: { matchLabels: { ...KEDA_OPERATOR_LABEL } } }];
+
   const kedaToBackend = backendAutoscaled(cfg)
-    ? mk("allow-keda-to-aiq-agent", {
-        podSelector: { matchLabels: { "app.kubernetes.io/name": "aiq-agent" } },
+    ? mk(`allow-keda-to-${CHAT_TIER}`, {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": CHAT_TIER } },
         policyTypes: ["Ingress"],
         ingress: [{ from: kedaOperator, ports: [{ protocol: "TCP", port: PORT.backend }] }],
       })
     : undefined;
 
-  // 16-17. Qdrant (ADR-0115), withheld from rule 2. Every office's chunk text
-  //     and vectors sit behind one API key that six workloads carry, and its p2p
-  //     port moves shards and Raft state between peers: no other pod has any
-  //     reason to open either. 16 admits the vector callers to the client ports;
-  //     17 keeps p2p (and the client ports, which peers forward requests over)
-  //     between the peers alone.
+  const kedaToFilesDb = filesBulkPool(cfg.files)
+    ? mk("allow-keda-to-postgres", {
+        podSelector: { matchLabels: { [CNPG_INSTANCE_LABEL]: CLUSTER_NAME } },
+        policyTypes: ["Ingress"],
+        ingress: [{ from: kedaOperator, ports: [{ protocol: "TCP", port: PORT.postgres }] }],
+      })
+    : undefined;
+
   const qdrantPod = { podSelector: { matchLabels: { "app.kubernetes.io/name": QDRANT.name } } };
   const appToQdrant = mk("allow-app-to-qdrant", {
     ...qdrantPod,
@@ -439,11 +372,6 @@ export function installNetworkPolicies(
     ],
   });
 
-  // 18. otel-collector → each Qdrant peer's metrics port, which answers without
-  //     a key (`PORT.qdrantMetrics`): the collector alone, that port alone. Rule
-  //     2 withholds Qdrant, and rules 16-17 grant neither the collector nor this
-  //     port, so without it every scrape times out and `up` reads 0 for every
-  //     peer, which looks exactly like the cluster being down.
   const collectorToQdrant = cfg.observability.enabled
     ? mk("allow-collector-to-qdrant-metrics", {
         ...qdrantPod,
@@ -457,12 +385,6 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 19. Edge → Qdrant's REST port, for the dashboard route
-  //     (`platform/qdrant-dashboard.ts`), only while `qdrantDashboardEnabled`.
-  //     Like rule 10 it only makes the route reachable; the SecurityPolicy on
-  //     that route authorizes the request and Qdrant's own key the call. 6333
-  //     alone: the dashboard and the REST API it calls share that listener,
-  //     and nothing at the edge speaks gRPC, p2p or the metrics port.
   const edgeQdrant = cfg.qdrant.dashboard.enabled
     ? mk("allow-edge-to-qdrant-dashboard", {
         ...qdrantPod,
@@ -476,43 +398,32 @@ export function installNetworkPolicies(
       })
     : undefined;
 
-  // 20. The geocoder (ADR-0120): the frontend in, DNS and HTTPS out.
-  //
-  //     Every address a person types in the project dialog reaches it, so it
-  //     is withheld from rule 2: the frontend BFF (`/api/geocode`) is its one
-  //     caller. The bff-jobs pool inherits the frontend's environment but
-  //     not `GRID_GEOCODER_URL` (`BFF_JOBS_WITHHELD`), so it is not named.
-  //
-  //     Egress is the init container's: the jar from GitHub and the index
-  //     from download1.graphhopper.com, both over HTTPS. Photon itself dials
-  //     nothing. Port-scoped rather than host-scoped, because NetworkPolicy
-  //     has no hostnames and both hosts sit behind CDNs.
-  const geocoder = cfg.geocoder.enabled
-    ? mk("geocoder-frontend-only", {
-        podSelector: { matchLabels: { "app.kubernetes.io/name": GEOCODER.name } },
-        policyTypes: ["Ingress", "Egress"],
+  const logShipperToCollector = cfg.posthog.logsEnabled
+    ? mk("allow-log-shipper-to-collector", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": "otel-collector" } },
+        policyTypes: ["Ingress"],
         ingress: [
           {
-            from: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } }],
-            ports: [{ protocol: "TCP", port: PORT.geocoder }],
+            from: [{ ...nsLabel(LOG_SHIPPER.namespace), podSelector: { matchLabels: { "app.kubernetes.io/name": LOG_SHIPPER.name } } }],
+            ports: [{ protocol: "TCP", port: SHIPPER_OTLP_PORT }],
           },
-        ],
-        egress: [
-          {
-            ports: [
-              { protocol: "UDP", port: 53 },
-              { protocol: "TCP", port: 53 },
-            ],
-          },
-          { ports: [{ protocol: "TCP", port: 443 }] },
         ],
       })
     : undefined;
 
-  // 21. otel-agent → ClickHouse's metrics listener (ADR-0119), which answers
-  //     `/metrics` without a login and nothing else (`PORT.clickhouseMetrics`).
-  //     Rule 12 keeps the query ports to Langfuse; this admits the node
-  //     agent, and to that port alone, so no scrape can become a query.
+  const sameNamespaceToCollector = cfg.posthog.logsEnabled
+    ? mk("allow-same-namespace-to-collector", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": OTEL_COLLECTOR } },
+        policyTypes: ["Ingress"],
+        ingress: [
+          {
+            from: [{ podSelector: {} }],
+            ports: [OTLP_GRPC_PORT, OTLP_HTTP_PORT, HEALTH_PORT, METRICS_EXPORT_PORT].map((port) => ({ protocol: "TCP", port })),
+          },
+        ],
+      })
+    : undefined;
+
   const agentToClickhouse =
     cfg.langfuse.enabled && cfg.posthog.metricsEnabled
       ? mk("allow-agent-to-clickhouse-metrics", {
@@ -522,12 +433,47 @@ export function installNetworkPolicies(
         })
       : undefined;
 
+  const mcpGatewayPod = { podSelector: { matchLabels: { "app.kubernetes.io/name": MCP_GATEWAY.name } } };
+  const edgeMcpGateway = cfg.mcpGateway.enabled
+    ? mk("allow-edge-to-platform-mcp-gateway", {
+        ...mcpGatewayPod,
+        policyTypes: ["Ingress"],
+        ingress: [{ from: [nsLabel("envoy-gateway-system")], ports: [{ protocol: "TCP", port: MCP_GATEWAY_PORT }] }],
+      })
+    : undefined;
+
+  const mcpGatewayToLangfuse =
+    cfg.mcpGateway.enabled && cfg.langfuse.enabled
+      ? mk("allow-platform-mcp-gateway-to-langfuse", {
+          podSelector: { matchLabels: { "app.kubernetes.io/name": LANGFUSE_WEB } },
+          policyTypes: ["Ingress"],
+          ingress: [{ from: [mcpGatewayPod], ports: [{ protocol: "TCP", port: PORT.langfuseWeb }] }],
+        })
+      : undefined;
+
+  const clamav = cfg.malwareScan.enabled
+    ? mk("clamav-bff-only", {
+        podSelector: { matchLabels: { "app.kubernetes.io/name": CLAMAV.name } },
+        policyTypes: ["Ingress"],
+        ingress: [
+          {
+            from: [
+              { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
+              { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
+            ],
+            ports: [{ protocol: "TCP", port: CLAMAV.port }],
+          },
+        ],
+      })
+    : undefined;
+
   return [
     deny,
     intra,
     cnpg,
-    ...(kedaToPostgres ? [kedaToPostgres] : []),
+    cnpgPooler,
     ...(kedaToBackend ? [kedaToBackend] : []),
+    ...(kedaToFilesDb ? [kedaToFilesDb] : []),
     edgeFrontend,
     edgeS3,
     edgeWeb,
@@ -540,11 +486,20 @@ export function installNetworkPolicies(
     ...(backendToLangfuse ? [backendToLangfuse] : []),
     ...(langfuseToClickhouse ? [langfuseToClickhouse] : []),
     ...(gotenberg ? [gotenberg] : []),
-    ...(geocoder ? [geocoder] : []),
+    ...(codeRunner ? [codeRunner] : []),
+    ...(browserRenderer ? [browserRenderer] : []),
+    ...(files ? [files] : []),
+    ...(filesBulkScraped ? [filesBulkScraped] : []),
+    filesOut,
+    ...(clamav ? [clamav] : []),
     appToQdrant,
     qdrantPeers,
     ...(collectorToQdrant ? [collectorToQdrant] : []),
+    ...(logShipperToCollector ? [logShipperToCollector] : []),
+    ...(sameNamespaceToCollector ? [sameNamespaceToCollector] : []),
     ...(edgeQdrant ? [edgeQdrant] : []),
     ...(agentToClickhouse ? [agentToClickhouse] : []),
+    ...(edgeMcpGateway ? [edgeMcpGateway] : []),
+    ...(mcpGatewayToLangfuse ? [mcpGatewayToLangfuse] : []),
   ];
 }

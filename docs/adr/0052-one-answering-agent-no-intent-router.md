@@ -194,3 +194,5 @@ the drift signal, not the merge gate.
 - The graph: `src/aiq_agent/agents/researcher/conversation.py`
   (`_build_graph`); the observation: `ResearchAgentState.observed_routing`.
   The envelope: `src/aiq_agent/common/answer_envelope.py`.
+
+> Superseded in part by ADR-0201 (2026-12-01): the answer has no envelope, and the escalation is the `deep_research` tool, not an envelope field.

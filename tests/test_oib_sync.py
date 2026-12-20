@@ -1,62 +1,64 @@
-"""Ingestion of the base corpus: what needs it, which job carries it, what is recorded (ADR-0082, step A2).
-
-The corpus is a real table and a fake bucket (``tests/object_corpus_fakes``); the ingest queue and the
-ingest status store are the real ones, in the same database (SQLite, or Postgres when
-``GRID_TEST_CORPUS_DB`` is set). The vector store is a fake ingestor that can only PREPARE a job: it
-raises on anything that would ingest in this process. The ingest worker is played by
-:func:`run_worker`, which claims what is queued, runs its download for real, and writes the outcome the
-way the ingestor does.
-"""
-
 from __future__ import annotations
 
-import contextlib
 import hashlib
-import inspect
 import logging
 import threading
+from dataclasses import dataclass
 
 import pytest
 
-from aiq_agent import corpus_store
-from aiq_agent import oib_sync
-from aiq_agent.common import claim_queue
-from aiq_agent.knowledge import ingest_queue
-from aiq_agent.knowledge import ingest_status_store
-from aiq_agent.knowledge.document_metadata_store import DocumentMetadataStore
-from aiq_agent.knowledge.ingest_scheduler import PLATFORM_LANE
-from aiq_api.jobs import ingest_dispatch
-from tests.corpus_job_fakes import FakeIngestor
-from tests.corpus_job_fakes import lose_the_workers_for as _lose_the_workers_for
-from tests.corpus_job_fakes import run_worker
-from tests.object_corpus_fakes import FakeBucket
-from tests.object_corpus_fakes import install
+from agent import corpus_store
+from agent import oib_sync
+from agent.common import files_contract
+from agent.common.file_service import FileServiceError
+from agent.common.file_service import FileServiceUnreachableError
+from tests.corpus_fakes import install
+from tests.file_service_fakes import FakeFileService
+from tests.file_service_fakes import install as install_file_service
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+@dataclass
+class FakeCollection:
+    chunk_count: int = 1
+    file_count: int = 1
+
+
+class FakeCatalog:
+    def __init__(self) -> None:
+        self.deleted: list[tuple[str, str]] = []
+        self.indexed: set[str] = set()
+        self.collection: FakeCollection | None = FakeCollection()
+
+    def get_collection(self, _name: str):
+        return self.collection
+
+    def list_files(self, _collection: str):
+        return [type("Info", (), {"file_name": name})() for name in sorted(self.indexed)]
+
+    def delete_document(self, document_id: str, name: str, _collection: str, *, permanent: bool) -> bool:
+        assert permanent, "a removed corpus file keeps nothing behind"
+        self.deleted.append((document_id, name))
+        self.indexed.discard(name)
+        return True
+
+
 @pytest.fixture
-def bucket(monkeypatch, tmp_path) -> FakeBucket:
+def service(monkeypatch, tmp_path) -> FakeFileService:
     monkeypatch.setattr(oib_sync, "COLLECTION_NAME", "test_collection")
-    monkeypatch.delenv("GRID_INGEST_QUEUE", raising=False)
-    monkeypatch.delenv("GRID_JOB_PAYLOAD_KEK", raising=False)
-    return install(monkeypatch, tmp_path)
+    install(monkeypatch, tmp_path)
+    return install_file_service(monkeypatch)
 
 
 @pytest.fixture
-def ingestor(monkeypatch, bucket) -> FakeIngestor:
-    fake = FakeIngestor()
-    monkeypatch.setattr(oib_sync, "_get_oib_ingestor", lambda: fake)
+def catalog(monkeypatch, service) -> FakeCatalog:
+    fake = FakeCatalog()
+    monkeypatch.setattr(oib_sync, "corpus_catalog", lambda: fake)
+    corpus_store.record_legacy_backfill()
     return fake
-
-
-@pytest.fixture
-def summaries(monkeypatch) -> list[str]:
-    unregistered: list[str] = []
-    monkeypatch.setattr(oib_sync, "unregister_summary", lambda _collection, name: unregistered.append(name))
-    return unregistered
 
 
 def _row(name: str) -> corpus_store.FileRow:
@@ -65,505 +67,352 @@ def _row(name: str) -> corpus_store.FileRow:
     return row
 
 
-def _queued() -> int:
-    return ingest_queue.counts().get(ingest_queue.QUEUED, 0)
-
-
-def _engine():
-    return DocumentMetadataStore._get_or_create_sync_engine(ingest_queue.db_url())
+def _declared(service: FakeFileService, name: str):
+    return service.documents[oib_sync.document_id(name)]
 
 
 class TestSync:
-    def test_a_pending_file_becomes_one_queued_job_and_two_cycles_queue_one(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_pending_file_is_declared_once_over_two_cycles(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
 
         first = oib_sync.sync()
         second = oib_sync.sync()
 
         assert first == oib_sync.SyncResult(enqueued=1, ingested_recorded=0, failed=0, total=1)
         assert second == oib_sync.SyncResult(enqueued=0, ingested_recorded=0, failed=0, total=1)
-        assert _queued() == 1
-        assert len(ingestor.prepared) == 1
+        assert len(service.declarations) == 1
 
-    def test_the_job_is_a_bulk_platform_lane_job_that_downloads_the_corpus_object(self, ingestor):
-        row = corpus_store.put("a.pdf", b"alpha")
+    def test_the_document_is_a_bulk_unscreened_one_of_the_platform_in_the_corpus_scope(self, catalog, service):
+        row = service.keep("a.pdf", b"alpha")
         oib_sync.sync()
 
-        claim = ingest_queue.claim_next("worker-1", stale_seconds=180, max_attempts=3)
+        ((organization, document_id, declared),) = service.declarations
 
-        assert claim is not None
-        assert claim.job_id == oib_sync.job_id_for(row)
-        assert claim.lane == PLATFORM_LANE
-        assert claim.priority == claim_queue.priority_rank("bulk")
-        job = ingest_dispatch.decode(claim.payload)
-        assert job.collection_name == "test_collection"
-        assert job.config["original_filenames"] == ["a.pdf"]
-        assert job.config["priority"] == "bulk"
-        assert job.config["cleanup_files"] is True
-        assert "doc_class" not in job.config  # the ingestor guesses it
-        (download,) = job.file_paths
-        assert isinstance(download, corpus_store.CorpusObjectDownload)
-        assert (download.storage_key, download.sha256) == ("base-corpus/a.pdf", _sha(b"alpha"))
+        assert (organization, document_id) == ("platform", oib_sync.document_id("a.pdf"))
+        assert (declared.file, declared.scope, declared.name) == (row.file_id, "test_collection", "a.pdf")
+        assert (declared.wanted, declared.round) == ("searchable", oib_sync.round_of(row))
+        assert (declared.reading.priority, declared.reading.screening) == (
+            "bulk",
+            files_contract.ScreeningOff(check="off"),
+        )
+        assert declared.reading.facts.doc_class == "other"
+        assert declared.reading.facts.country is None and declared.reading.facts.edition is None
 
-    def test_the_worker_reads_the_object_itself_and_checks_its_hash(self, ingestor, bucket):
-        corpus_store.put("a.pdf", b"alpha")
+    def test_the_document_carries_the_country_edition_and_release_the_platform_recorded(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
+        corpus_store.set_mark(
+            "a.pdf", corpus_store.FileMark(country_id="DE", edition_id="edition:baybo-2025", released=False)
+        )
         oib_sync.sync()
-        bucket.objects["base-corpus/a.pdf"] = b"replaced while the job waited"
 
-        claim = ingest_queue.claim_next("worker-1", stale_seconds=180, max_attempts=3)
-        download = ingest_dispatch.decode(claim.payload).file_paths[0]
+        facts = _declared(service, "a.pdf").reading.facts
 
-        with pytest.raises(corpus_store.CorpusStoreError, match="does not match"):
-            download()
+        assert (facts.country, facts.edition, facts.released) == ("DE", "edition:baybo-2025", False)
 
-    def test_nothing_is_ingested_in_this_process(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
-        corpus_store.put("b.pdf", b"b")
-
-        oib_sync.sync()  # the fake raises on upload_file, submit_job, submit_prepared and run_prepared
-
-        assert len(ingestor.prepared) == 2
-
-    def test_the_module_has_no_in_process_ingestion_in_it(self):
-        source = inspect.getsource(oib_sync)
-        for forbidden in ("upload_file(", ".submit_job(", ".submit_prepared(", ".run_prepared(", "ThreadPoolExecutor"):
-            assert forbidden not in source, f"oib_sync must not ingest in-process, but it uses {forbidden}"
-
-    def test_a_job_that_succeeded_is_recorded_and_the_file_is_current(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_document_the_service_made_searchable_is_recorded_and_current(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker()
+        service.settle()
 
         result = oib_sync.sync()
 
         assert result == oib_sync.SyncResult(enqueued=0, ingested_recorded=1, failed=0, total=1)
         row = _row("a.pdf")
         assert row.ingested_sha256 == _sha(b"a")
-        assert row.chunk_format_version == oib_sync.CHUNK_FORMAT_VERSION
-        assert not row.needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION)
+        assert not row.needs_ingestion(oib_sync.CORPUS_ROUND)
         assert oib_sync.sync().ingested_recorded == 0
-        assert _queued() == 0
+        assert len(service.declarations) == 1
 
-    def test_a_job_still_waiting_is_not_queued_again_nor_recorded(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_what_the_service_learned_is_written_before_the_file_counts_as_read(self, catalog, service):
+        service.keep("a.pdf", b"a")
+        oib_sync.sync()
+        service.settle()
+        service.learned_is_written = False
+
+        refused = oib_sync.sync()
+
+        assert refused == oib_sync.SyncResult(enqueued=0, ingested_recorded=0, failed=0, total=1)
+        assert _row("a.pdf").ingested_sha256 is None
+        service.learned_is_written = True
+        assert oib_sync.sync().ingested_recorded == 1
+        assert [(document.name, document.state) for document in service.learned] == [("a.pdf", "searchable")]
+
+    def test_a_document_still_being_read_is_neither_declared_again_nor_recorded(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
 
         result = oib_sync.sync()
 
         assert result.enqueued == 0 and result.ingested_recorded == 0
         assert _row("a.pdf").ingested_sha256 is None
+        assert service.learned == []
 
-    def test_a_job_that_ran_and_failed_is_failed_and_not_queued_again(self, ingestor):
-        row = corpus_store.put("a.pdf", b"a")
+    @pytest.mark.parametrize("state", ["failed", "held", "kept"])
+    def test_a_document_the_service_could_not_make_searchable_is_failed_and_left(self, catalog, service, state):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker(succeed=False)
+        service.settle(state)
 
         first = oib_sync.sync()
         second = oib_sync.sync()
 
         assert first == oib_sync.SyncResult(enqueued=0, ingested_recorded=0, failed=1, total=1)
         assert second.failed == 1 and second.enqueued == 0
-        assert _row("a.pdf").failed_job_id == oib_sync.job_id_for(row)
-        assert _queued() == 0
+        assert len(service.declarations) == 1
+        assert {document.state for document in service.learned} == {state}, (
+            "the writer removes what an earlier read wrote"
+        )
 
-    def test_the_failure_outlives_the_status_row_that_reported_it(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_new_bytes_are_a_new_file_under_the_same_document(self, catalog, service):
+        old = service.keep("a.pdf", b"v1")
         oib_sync.sync()
-        run_worker(succeed=False)
-        oib_sync.sync()
-        ingest_status_store.delete(
-            oib_sync.job_id_for(_row("a.pdf"))
-        )  # the ingestor prunes finished jobs after an hour
-
-        result = oib_sync.sync()
-
-        assert result.failed == 1 and result.enqueued == 0
-
-    def test_a_dead_job_is_failed_and_not_queued_again(self, ingestor):
-        row = corpus_store.put("a.pdf", b"a")
-        oib_sync.sync()
-        _lose_the_workers_for(oib_sync.job_id_for(row))
-
-        first = oib_sync.sync()
-        second = oib_sync.sync()
-
-        assert first.failed == 1 and first.enqueued == 0
-        assert second.failed == 1 and second.enqueued == 0
-        assert _queued() == 0
-        assert _row("a.pdf").failed_job_id == oib_sync.job_id_for(row)
-
-    def test_new_bytes_after_a_failure_are_queued_again(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
-        oib_sync.sync()
-        run_worker(succeed=False)
+        service.settle("failed")
         assert oib_sync.sync().failed == 1
 
-        row = corpus_store.put("a.pdf", b"a, corrected")
+        new = service.keep("a.pdf", b"version two")
         result = oib_sync.sync()
 
         assert result == oib_sync.SyncResult(enqueued=1, ingested_recorded=0, failed=0, total=1)
-        assert oib_sync.job_id_for(row) in {p.job_id for p in ingestor.prepared}
-        assert len({p.job_id for p in ingestor.prepared}) == 2
-
-    def test_replaced_bytes_get_a_new_job(self, ingestor):
-        corpus_store.put("a.pdf", b"v1")
-        oib_sync.sync()
-        run_worker()
-        oib_sync.sync()
-
-        corpus_store.put("a.pdf", b"version two")
-        result = oib_sync.sync()
-
-        assert result.enqueued == 1
-        run_worker()
+        assert old.file_id != new.file_id
+        assert _declared(service, "a.pdf").file == new.file_id
+        service.settle()
         assert oib_sync.sync().ingested_recorded == 1
         assert _row("a.pdf").ingested_sha256 == _sha(b"version two")
 
-    def test_a_new_chunk_format_queues_a_new_job_for_every_file(self, ingestor, monkeypatch):
-        corpus_store.put("a.pdf", b"a")
-        corpus_store.put("b.pdf", b"b")
+    def test_a_new_corpus_round_has_the_service_read_every_file_again(self, catalog, service, monkeypatch):
+        service.keep("a.pdf", b"a")
+        service.keep("b.pdf", b"b")
         oib_sync.sync()
-        run_worker()
+        service.settle()
         oib_sync.sync()
-        assert _queued() == 0
+        before = _declared(service, "a.pdf").round
 
-        monkeypatch.setattr(oib_sync, "CHUNK_FORMAT_VERSION", oib_sync.CHUNK_FORMAT_VERSION + 1)
+        monkeypatch.setattr(oib_sync, "CORPUS_ROUND", oib_sync.CORPUS_ROUND + 1)
         result = oib_sync.sync()
 
         assert result.enqueued == 2
-        run_worker()
+        assert _declared(service, "a.pdf").round > before
+        service.settle()
         oib_sync.sync()
-        assert _row("a.pdf").chunk_format_version == oib_sync.CHUNK_FORMAT_VERSION
+        assert _row("a.pdf").chunk_format_version == oib_sync.CORPUS_ROUND
 
-    def test_a_reset_vector_store_is_filled_again(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_reset_vector_store_is_filled_again(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker()
+        service.settle()
         oib_sync.sync()
-        ingestor.collection = None  # Qdrant wiped or repointed; the table still says "ingested"
+        catalog.collection = None
 
         result = oib_sync.sync()
 
         assert result.enqueued == 1
         assert _row("a.pdf").ingested_sha256 is None
-        run_worker()
-        assert oib_sync.sync().ingested_recorded == 1
+        assert _declared(service, "a.pdf").state == "queued"
 
-    def test_an_empty_store_waiting_for_its_import_is_not_taken_for_a_reset(self, ingestor, monkeypatch):
-        """Compose and Coolify start the new release before the import: no re-embedding of the corpus meanwhile."""
-        corpus_store.put("a.pdf", b"a")
+    def test_a_vector_store_that_cannot_be_probed_does_not_discard_what_the_table_knows(
+        self, catalog, service, monkeypatch
+    ):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker()
-        oib_sync.sync()
-        ingestor.collection = None  # the new Qdrant, still empty
-        monkeypatch.setenv("AIQ_VECTOR_IMPORT_PENDING", "true")
-
-        assert oib_sync.sync().enqueued == 0
-        assert _row("a.pdf").ingested_sha256 == _sha(b"a")
-
-        monkeypatch.delenv("AIQ_VECTOR_IMPORT_PENDING")
-        assert oib_sync.sync().enqueued == 1  # without it, an empty store is a reset as before
-
-    def test_a_vector_store_that_cannot_be_probed_does_not_discard_what_the_table_knows(self, ingestor, monkeypatch):
-        corpus_store.put("a.pdf", b"a")
-        oib_sync.sync()
-        run_worker()
+        service.settle()
         oib_sync.sync()
 
         def unreachable(_name):
-            raise ConnectionError("chroma is down")
+            raise ConnectionError("the vector store is down")
 
-        monkeypatch.setattr(ingestor, "get_collection", unreachable)
+        monkeypatch.setattr(catalog, "get_collection", unreachable)
 
         assert oib_sync.sync().enqueued == 0
         assert _row("a.pdf").ingested_sha256 == _sha(b"a")
 
-    def test_an_empty_corpus_is_a_cycle_that_does_nothing(self, ingestor):
+    def test_a_listed_file_the_service_does_not_hold_is_failed_and_the_others_are_declared(
+        self, catalog, service, caplog
+    ):
+        lost = service.keep("a.pdf", b"a")
+        service.keep("b.pdf", b"b")
+        del service.files[lost.file_id]
+
+        with caplog.at_level(logging.ERROR, logger="agent.oib_sync"):
+            result = oib_sync.sync()
+
+        assert result == oib_sync.SyncResult(enqueued=1, ingested_recorded=0, failed=1, total=2)
+        assert service.declared_names == ["b.pdf"]
+        assert "a.pdf is listed in the base corpus, but the file service holds no bytes for it" in caplog.text
+
+    def test_a_cycle_stores_no_bytes(self, catalog, service, monkeypatch):
+        service.keep("a.pdf", b"a")
+        stored: list[str] = []
+        monkeypatch.setattr("agent.common.file_service.store_file", lambda *a, **k: stored.append(a[1]))
+
+        assert oib_sync.sync().enqueued == 1
+        assert stored == []
+
+    def test_an_empty_corpus_is_a_cycle_that_does_nothing(self, catalog, service):
         assert oib_sync.sync() == oib_sync.SyncResult(enqueued=0, ingested_recorded=0, failed=0, total=0)
-        assert ingestor.prepared == []
+        assert service.declarations == []
 
-    def test_a_cycle_is_cheap_it_runs_no_download(self, ingestor, bucket):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_file_service_that_gives_no_answer_fails_the_cycle_and_the_next_one_declares(self, catalog, service):
+        service.keep("a.pdf", b"a")
+        service.down = True
 
-        oib_sync.sync()
+        with pytest.raises(FileServiceUnreachableError):
+            oib_sync.sync()
+        service.down = False
 
-        assert bucket.downloads == []
+        assert oib_sync.sync().enqueued == 1
 
-    def test_the_cycle_logs_what_it_did(self, ingestor, caplog):
-        corpus_store.put("a.pdf", b"a")
+    def test_the_cycle_logs_what_it_did(self, catalog, service, caplog):
+        service.keep("a.pdf", b"a")
 
-        with caplog.at_level(logging.INFO, logger="aiq_agent.oib_sync"):
+        with caplog.at_level(logging.INFO, logger="agent.oib_sync"):
             oib_sync.sync()
 
         assert "enqueued=1" in caplog.text
 
 
-class TestNoInProcessFallback:
-    def test_with_the_queue_switched_off_the_cycle_errors_and_leaves_nothing_pending(self, ingestor, monkeypatch):
-        monkeypatch.setenv("GRID_INGEST_QUEUE", "off")
-        row = corpus_store.put("a.pdf", b"a")
-
-        with pytest.raises(ingest_dispatch.QueueUnavailable, match="ingest queue is off"):
-            oib_sync.sync()
-
-        assert ingest_status_store.get(oib_sync.job_id_for(row)) is None  # no pending job nobody holds
-        assert _queued() == 0
-
-    def test_an_ingestor_that_cannot_run_a_job_elsewhere_errors(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
-        original = ingestor.prepare_job
-
-        def prepare_a_job_with_a_local_file(file_paths, collection_name, config=None, job_id=None):
-            return original(["/tmp/a-local-path.pdf"], collection_name, config, job_id)
-
-        ingestor.prepare_job = prepare_a_job_with_a_local_file
-
-        with pytest.raises(ingest_dispatch.QueueUnavailable, match="cannot run in another process"):
-            oib_sync.sync()
-
-    def test_a_queue_that_cannot_be_written_errors(self, ingestor, monkeypatch):
-        corpus_store.put("a.pdf", b"a")
-
-        def refuse(*_args, **_kwargs):
-            raise ConnectionError("database down")
-
-        monkeypatch.setattr(ingest_queue, "enqueue", refuse)
-
-        with pytest.raises(ingest_dispatch.QueueUnavailable, match="ConnectionError"):
-            oib_sync.sync()
-
-    def test_the_cycle_comes_back_after_the_queue_does(self, ingestor, monkeypatch):
-        corpus_store.put("a.pdf", b"a")
-        monkeypatch.setenv("GRID_INGEST_QUEUE", "off")
-        with pytest.raises(ingest_dispatch.QueueUnavailable):
-            oib_sync.sync()
-        monkeypatch.delenv("GRID_INGEST_QUEUE")
-
-        assert oib_sync.sync().enqueued == 1
-
-
 class TestUpload:
-    def test_an_upload_queues_its_job_at_once_with_the_admins_doc_class(self, ingestor):
-        queued = oib_sync.store_and_request("plan.pdf", b"%PDF plan", "oib_guide")
+    def test_an_upload_is_declared_at_once_with_the_admins_doc_class(self, catalog, service):
+        assert oib_sync.store_and_request("a.pdf", b"a", "oib_guide") is True
 
-        assert queued is True
-        assert _row("plan.pdf").sha256 == _sha(b"%PDF plan")
-        claim = ingest_queue.claim_next("worker-1", stale_seconds=180, max_attempts=3)
-        assert ingest_dispatch.decode(claim.payload).config["doc_class"] == "oib_guide"
+        assert _declared(service, "a.pdf").reading.facts.doc_class == "oib_guide"
+        assert oib_sync.sync().enqueued == 0
 
-    def test_a_cycle_after_an_upload_queues_nothing_more(self, ingestor):
-        oib_sync.store_and_request("plan.pdf", b"%PDF plan")
+    def test_other_bytes_under_a_kept_name_are_refused(self, catalog, service):
+        oib_sync.store_and_request("a.pdf", b"a")
 
-        result = oib_sync.sync()
+        with pytest.raises(corpus_store.CorpusFileImmutable):
+            oib_sync.store_and_request("a.pdf", b"other bytes")
 
-        assert result.enqueued == 0
-        assert _queued() == 1
+    def test_the_bytes_are_stored_in_the_file_service_as_a_file_of_the_platform(self, catalog, service):
+        oib_sync.store_and_request("a.pdf", b"alpha")
 
-    def test_an_upload_after_a_cycle_queues_nothing_more(self, ingestor):
-        corpus_store.put("plan.pdf", b"%PDF plan")
-        oib_sync.sync()
+        row = _row("a.pdf")
+        stored = service.files[row.file_id]
+        assert (row.sha256, row.size_bytes) == (_sha(b"alpha"), 5)
+        assert (stored.organization_id, stored.home, stored.content, stored.media) == (
+            "platform",
+            "base_corpus",
+            b"alpha",
+            "application/pdf",
+        )
 
-        assert oib_sync.store_and_request("plan.pdf", b"%PDF plan") is False
-        assert _queued() == 1
+    def test_a_file_service_that_is_down_lists_nothing_and_declares_nothing(self, catalog, service):
+        service.down = True
 
-    def test_the_file_is_stored_and_its_job_queued_under_one_hold_of_the_lock(self, ingestor, monkeypatch):
-        held: list[str] = []
-        events: list[str] = []
+        with pytest.raises(FileServiceUnreachableError):
+            oib_sync.store_and_request("a.pdf", b"a")
+        service.down = False
 
-        @contextlib.contextmanager
-        def recording(key):
-            held.append(key)
-            events.append("lock")
-            yield
-            events.append("unlock")
+        assert corpus_store.get_file("a.pdf") is None
+        assert service.files == {} and service.declarations == []
+        assert oib_sync.store_and_request("a.pdf", b"a") is True
 
-        monkeypatch.setattr(oib_sync, "keyed_lock", recording)
-        real_put = corpus_store.put
-        monkeypatch.setattr(corpus_store, "put", lambda *a, **k: events.append("put") or real_put(*a, **k))
+    def test_a_declaration_the_file_service_refuses_leaves_the_file_listed_for_the_next_cycle(self, catalog, service):
+        service.refused_names = {"a.pdf"}
+        with pytest.raises(FileServiceError):
+            oib_sync.store_and_request("a.pdf", b"a")
+        service.refused_names = set()
 
-        oib_sync.store_and_request("plan.pdf", b"%PDF plan")
-
-        assert held == ["oib-file:plan.pdf"]
-        assert events == ["lock", "put", "unlock"]
-
-    def test_a_store_that_refuses_the_file_lists_nothing_and_queues_nothing(self, ingestor, bucket):
-        bucket.refuse_uploads = True
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            oib_sync.store_and_request("plan.pdf", b"%PDF plan")
-
-        assert corpus_store.get_file("plan.pdf") is None
-        assert ingestor.prepared == []
-
-    def test_a_queue_that_is_down_leaves_the_file_stored_for_the_next_cycle(self, ingestor, monkeypatch):
-        monkeypatch.setenv("GRID_INGEST_QUEUE", "off")
-        with pytest.raises(ingest_dispatch.QueueUnavailable):
-            oib_sync.store_and_request("plan.pdf", b"%PDF plan")
-        monkeypatch.delenv("GRID_INGEST_QUEUE")
-
-        assert corpus_store.get_file("plan.pdf") is not None
+        assert corpus_store.get_file("a.pdf") is not None
         assert oib_sync.sync().enqueued == 1
 
-    def test_a_cycle_cannot_queue_the_file_between_its_row_and_its_job(self, ingestor, monkeypatch):
-        """The cycle waits on the same per-file lock, so the upload's Dokumentart is never lost to it."""
-        in_put = threading.Event()
-        release = threading.Event()
-        real_put = corpus_store.put
+    @pytest.mark.parametrize("name", ["../a.pdf", "notes.txt", ""])
+    def test_a_name_that_is_not_a_plain_pdf_stores_nothing(self, catalog, service, name):
+        with pytest.raises(corpus_store.CorpusStoreError):
+            oib_sync.store_and_request(name, b"a")
 
-        def slow_put(name, data):
-            row = real_put(name, data)
-            in_put.set()
-            release.wait(10)
-            return row
-
-        monkeypatch.setattr(corpus_store, "put", slow_put)
-        upload = threading.Thread(
-            target=oib_sync.store_and_request, args=("plan.pdf", b"%PDF plan", "law"), daemon=True
-        )
-        upload.start()
-        assert in_put.wait(10)
-        cycle = threading.Thread(target=oib_sync.sync, daemon=True)
-        cycle.start()
-        cycle.join(0.3)
-        assert cycle.is_alive()  # parked behind the upload's hold of the file
-        release.set()
-        upload.join(10)
-        cycle.join(10)
-
-        claim = ingest_queue.claim_next("worker-1", stale_seconds=180, max_attempts=3)
-        assert ingest_dispatch.decode(claim.payload).config["doc_class"] == "law"
-        assert _queued() == 0
+        assert service.files == {} and corpus_store.list_files() == {}
 
 
 class TestRequestIngestion:
-    def test_a_file_that_left_the_corpus_is_a_lookup_error(self, ingestor):
-        with pytest.raises(LookupError, match="ghost.pdf"):
-            oib_sync.request_ingestion("ghost.pdf")
+    def test_a_file_that_left_the_corpus_is_a_lookup_error(self, catalog, service):
+        with pytest.raises(LookupError):
+            oib_sync.request_ingestion("gone.pdf")
 
-    def test_a_file_the_index_was_built_from_is_not_queued(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_file_the_index_was_built_from_is_not_declared(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker()
+        service.settle()
         oib_sync.sync()
 
         assert oib_sync.request_ingestion("a.pdf") is False
+        assert len(service.declarations) == 1
 
 
-class TestStatusFromJobs:
-    def test_a_finished_job_is_recorded_by_asking_not_only_by_the_cycle(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
-        oib_sync.sync()
-        run_worker()
-
-        settled = oib_sync.settle(corpus_store.list_files())
-
-        assert settled.recorded == 1
-        assert not settled.rows["a.pdf"].needs_ingestion(oib_sync.CHUNK_FORMAT_VERSION)
-
-    def test_progress_follows_the_job(self, ingestor):
-        row = corpus_store.put("a.pdf", b"a")
+class TestProgress:
+    def test_progress_follows_the_document(self, catalog, service):
+        row = service.keep("a.pdf", b"a")
         assert oib_sync.progress_of(row) == oib_sync.JobProgress.NONE
         oib_sync.sync()
         assert oib_sync.progress_of(row) == oib_sync.JobProgress.WAITING
-        run_worker()
+        service.settle()
         assert oib_sync.progress_of(row) == oib_sync.JobProgress.DONE
+
+    def test_a_document_declared_for_other_bytes_says_nothing_about_these(self, catalog, service):
+        service.keep("a.pdf", b"v1")
+        oib_sync.sync()
+        service.settle()
+
+        assert oib_sync.progress_of(service.keep("a.pdf", b"v2")) == oib_sync.JobProgress.NONE
 
 
 class TestRemoveDocument:
-    def test_deletes_chunks_summary_row_object_and_cached_copy(self, ingestor, bucket, summaries, tmp_path):
-        corpus_store.put("custom.pdf", b"custom")
-        ingestor.indexed.add("custom.pdf")
+    def test_forgets_the_document_and_the_file_and_deletes_the_points_and_the_row(self, catalog, service):
+        row = service.keep("custom.pdf", b"custom")
+        oib_sync.sync()
 
         assert oib_sync.remove_document("custom.pdf") is True
 
-        assert ingestor.deleted == ["custom.pdf"]
-        assert summaries == ["custom.pdf"]
+        assert service.forgotten_documents == [oib_sync.document_id("custom.pdf")]
+        assert service.forgotten_files == [row.file_id]
+        assert catalog.deleted == [(oib_sync.document_id("custom.pdf"), "custom.pdf")]
         assert corpus_store.get_file("custom.pdf") is None
-        assert bucket.objects == {}
-        assert not (tmp_path / "cache" / "custom.pdf").exists()
-
-    def test_cancels_the_job_queued_for_the_file(self, ingestor, summaries):
-        row = corpus_store.put("custom.pdf", b"custom")
-        oib_sync.sync()
-        assert _queued() == 1
-
-        oib_sync.remove_document("custom.pdf")
-
-        assert _queued() == 0
-        assert ingest_status_store.get(oib_sync.job_id_for(row)) is None
-        assert oib_sync.sync().enqueued == 0
-
-    def test_a_deleted_file_is_not_queued_by_the_next_cycle(self, ingestor, summaries):
-        corpus_store.put("custom.pdf", b"custom")
-        oib_sync.remove_document("custom.pdf")
-
+        assert service.files == {}
         assert oib_sync.sync().total == 0
-        assert ingestor.prepared == []
 
-    def test_a_name_only_the_index_knows_is_cleared_too(self, ingestor, summaries):
-        ingestor.indexed.add("leftover.pdf")
+    def test_a_name_only_the_index_knows_is_cleared_too(self, catalog, service):
+        catalog.indexed.add("leftover.pdf")
 
         assert oib_sync.remove_document("leftover.pdf") is True
 
-        assert ingestor.deleted == ["leftover.pdf"]
+        assert catalog.deleted == [(oib_sync.document_id("leftover.pdf"), "leftover.pdf")]
 
     @pytest.mark.parametrize("name", ["nope.pdf", "../oib/shipped.pdf", "notes.txt", ""])
-    def test_an_unknown_or_unsafe_name_is_false_and_touches_nothing(self, ingestor, bucket, summaries, name):
+    def test_an_unknown_or_unsafe_name_is_false_and_touches_nothing(self, catalog, service, name):
         assert oib_sync.remove_document(name) is False
 
-        assert ingestor.deleted == [] and summaries == [] and bucket.deletes == []
+        assert catalog.deleted == [] and service.forgotten_documents == [] and service.forgotten_files == []
 
-    def test_a_failed_chunk_delete_keeps_the_document_listed_so_a_retry_finds_it(
-        self, ingestor, bucket, summaries, monkeypatch
-    ):
-        corpus_store.put("custom.pdf", b"custom")
+    def test_a_file_service_that_is_down_keeps_the_file_listed_so_a_retry_finds_it(self, catalog, service):
+        service.keep("custom.pdf", b"custom")
+        service.down = True
 
-        def fail(_name, _collection):
-            raise RuntimeError("chroma is down")
-
-        monkeypatch.setattr(ingestor, "delete_file", fail)
-
-        with pytest.raises(RuntimeError):
+        with pytest.raises(FileServiceUnreachableError):
             oib_sync.remove_document("custom.pdf")
 
         assert corpus_store.get_file("custom.pdf") is not None
-        assert bucket.objects
-
-    def test_an_object_the_store_cannot_delete_is_an_error_after_the_chunks_are_gone(
-        self, ingestor, summaries, monkeypatch
-    ):
-        corpus_store.put("custom.pdf", b"custom")
-
-        def refuse(_name):
-            raise corpus_store.CorpusStoreError("delete of custom.pdf from the object store was refused (HTTP 500)")
-
-        monkeypatch.setattr(corpus_store, "_delete_object", refuse)
-
-        with pytest.raises(corpus_store.CorpusStoreError):
-            oib_sync.remove_document("custom.pdf")
-
-        assert ingestor.deleted == ["custom.pdf"]
-        assert corpus_store.get_file("custom.pdf") is None
+        assert service.files and catalog.deleted == []
 
 
 class TestMarkForReingest:
-    def test_a_finished_file_needs_a_new_job_with_the_same_id_after_it(self, ingestor):
-        row = corpus_store.put("a.pdf", b"a")
+    def test_a_finished_file_is_read_again_in_a_new_round(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker()
+        service.settle()
         oib_sync.sync()
+        before = _declared(service, "a.pdf").round
 
         assert oib_sync.mark_for_reingest("a.pdf") is True
         assert _row("a.pdf").ingested_sha256 is None
         assert oib_sync.request_ingestion("a.pdf") is True
 
-        claim = ingest_queue.claim_next("worker-1", stale_seconds=180, max_attempts=3)
-        assert claim.job_id == oib_sync.job_id_for(row)
+        assert _declared(service, "a.pdf").round == before + 1
+        assert _declared(service, "a.pdf").state == "queued"
 
-    def test_a_failed_file_is_tried_again_when_an_admin_asks(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_failed_file_is_tried_again_when_an_admin_asks(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        run_worker(succeed=False)
+        service.settle("failed")
         assert oib_sync.sync().failed == 1
 
         assert oib_sync.mark_for_reingest("a.pdf") is True
@@ -571,38 +420,147 @@ class TestMarkForReingest:
 
         assert result.enqueued == 1 and result.failed == 0
 
-    def test_a_dead_file_is_tried_again_when_an_admin_asks(self, ingestor):
-        row = corpus_store.put("a.pdf", b"a")
+    def test_a_mark_that_lands_while_the_file_is_read_has_it_read_again_with_the_mark(self, catalog, service):
+        service.keep("a.pdf", b"a")
         oib_sync.sync()
-        _lose_the_workers_for(oib_sync.job_id_for(row))
-        assert oib_sync.sync().failed == 1
+        mark = corpus_store.FileMark(country_id="AT", edition_id="edition:oib-rl-1-2019")
+        assert oib_sync.mark_for_reingest("a.pdf", mark) is True
+        service.settle()
 
-        oib_sync.mark_for_reingest("a.pdf")
+        result = oib_sync.sync()
 
-        assert oib_sync.sync().enqueued == 1
+        assert (result.ingested_recorded, result.enqueued) == (0, 1)
+        assert _declared(service, "a.pdf").reading.facts.country == "AT"
+        service.settle()
+        assert oib_sync.sync().ingested_recorded == 1
+        assert not _row("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
 
-    def test_a_job_that_is_still_waiting_is_left_alone(self, ingestor):
-        corpus_store.put("a.pdf", b"a")
+    def test_a_mark_that_lands_while_a_cycle_settles_leaves_the_read_recorded(self, catalog, service):
+        service.keep("a.pdf", b"a")
+        oib_sync.sync()
+        service.settle()
+        read_before_the_mark = corpus_store.list_files()
+        corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="AT"))
+
+        settled = oib_sync.settle(read_before_the_mark)
+
+        assert settled.recorded == 1
+        assert not _row("a.pdf").needs_ingestion(oib_sync.CORPUS_ROUND)
+
+    def test_a_reingest_without_a_mark_over_a_file_being_read_keeps_that_reading(self, catalog, service):
+        service.keep("a.pdf", b"a")
+        corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="AT"))
         oib_sync.sync()
 
-        oib_sync.mark_for_reingest("a.pdf")
-
+        assert oib_sync.mark_for_reingest("a.pdf") is True
         assert oib_sync.request_ingestion("a.pdf") is False
-        assert _queued() == 1
+
+        service.settle()
+        assert oib_sync.sync().ingested_recorded == 1
+        assert len(service.declarations) == 1
+
+    def test_the_same_mark_again_over_a_file_being_read_keeps_that_reading(self, catalog, service):
+        mark = corpus_store.FileMark(country_id="AT", edition_id="at-oib-rl-1-2023", released=True)
+        service.keep("a.pdf", b"a")
+        assert oib_sync.mark_for_reingest("a.pdf", mark) is True
+        oib_sync.request_ingestion("a.pdf")
+
+        assert oib_sync.mark_for_reingest("a.pdf", mark) is True
+
+        service.settle()
+        assert oib_sync.sync().ingested_recorded == 1
+        assert len(service.declarations) == 1
+
+    def test_marking_waits_for_the_file_lock_a_document_is_declared_under(self, catalog, service):
+        service.keep("a.pdf", b"a")
+        marked = threading.Event()
+
+        def mark() -> None:
+            oib_sync.mark_for_reingest("a.pdf", corpus_store.FileMark(country_id="AT"))
+            marked.set()
+
+        with oib_sync._file_lock("a.pdf"):
+            thread = threading.Thread(target=mark)
+            thread.start()
+            assert not marked.wait(0.2)
+            assert corpus_store.get_mark("a.pdf") is None
+        thread.join(5)
+        assert marked.is_set() and corpus_store.get_mark("a.pdf") is not None
 
     @pytest.mark.parametrize("name", ["ghost.pdf", "../a.pdf", "a.txt"])
-    def test_a_name_that_is_not_in_the_corpus_is_false(self, ingestor, name):
+    def test_a_name_that_is_not_in_the_corpus_is_false(self, catalog, service, name):
         assert oib_sync.mark_for_reingest(name) is False
 
 
-def test_the_job_id_is_a_function_of_name_hash_and_version(monkeypatch):
-    row = corpus_store.FileRow("a.pdf", "base-corpus/a.pdf", _sha(b"a"), 1)
-    same = corpus_store.FileRow("a.pdf", "base-corpus/a.pdf", _sha(b"a"), 1, ingested_sha256="x", failed_job_id="y")
-    other_bytes = corpus_store.FileRow("a.pdf", "base-corpus/a.pdf", _sha(b"b"), 1)
-    other_name = corpus_store.FileRow("b.pdf", "base-corpus/b.pdf", _sha(b"a"), 1)
+def test_a_document_id_is_a_function_of_the_name_alone():
+    assert oib_sync.document_id("a.pdf") != oib_sync.document_id("b.pdf")
+    assert oib_sync.document_id("a.pdf") == oib_sync.document_id("a.pdf")
 
-    assert oib_sync.job_id_for(row) == oib_sync.job_id_for(same)
-    assert len({oib_sync.job_id_for(r) for r in (row, other_bytes, other_name)}) == 3
-    before = oib_sync.job_id_for(row)
-    monkeypatch.setattr(oib_sync, "CHUNK_FORMAT_VERSION", oib_sync.CHUNK_FORMAT_VERSION + 1)
-    assert oib_sync.job_id_for(row) != before
+
+class TestLegacyCountryBackfill:
+    @pytest.fixture
+    def before_the_country(self, monkeypatch, service):
+        monkeypatch.setattr(oib_sync, "corpus_catalog", FakeCatalog)
+        return service
+
+    def test_the_first_cycle_marks_every_unmarked_file_austrian_declares_it_and_never_runs_again(
+        self, before_the_country
+    ):
+        service = before_the_country
+        service.keep("old.pdf", b"alpha")
+        corpus_store.set_mark("marked.pdf", corpus_store.FileMark(country_id="DE"))
+        oib_sync.request_ingestion("old.pdf")
+
+        assert oib_sync.backfill_legacy_marks() == 1
+        assert corpus_store.get_mark("old.pdf") == corpus_store.FileMark(country_id="AT", released=True)
+        first, again = service.declarations
+        assert again[2].reading.facts.country == "AT" and again[2].reading.facts.released is True
+        assert again[2].round == first[2].round, "the mark is placed, never read again"
+
+        service.keep("new.pdf", b"beta")
+        assert oib_sync.backfill_legacy_marks() == 0
+        assert corpus_store.get_mark("new.pdf") is None
+
+    def test_a_file_not_declared_yet_takes_its_country_with_its_first_declaration(self, before_the_country):
+        service = before_the_country
+        service.keep("old.pdf", b"alpha")
+
+        assert oib_sync.backfill_legacy_marks() == 1
+        assert service.declarations == []
+
+        oib_sync.request_ingestion("old.pdf")
+        assert _declared(service, "old.pdf").reading.facts.country == "AT"
+
+    def test_a_declaration_the_service_refuses_leaves_the_mark_for_the_next_one(self, before_the_country, caplog):
+        service = before_the_country
+        service.keep("old.pdf", b"alpha")
+        oib_sync.request_ingestion("old.pdf")
+        service.down = True
+
+        with caplog.at_level(logging.WARNING):
+            assert oib_sync.backfill_legacy_marks() == 1
+
+        assert corpus_store.get_mark("old.pdf") == corpus_store.FileMark(country_id="AT", released=True)
+        assert "reaches the index with its next declaration" in caplog.text
+
+
+class TestDeclareMark:
+    def test_a_mark_reaches_the_declared_document_without_a_new_round(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
+        oib_sync.sync()
+        service.settle()
+        round_before = _declared(service, "a.pdf").round
+        corpus_store.set_mark("a.pdf", corpus_store.FileMark(country_id="AT", released=False))
+
+        assert oib_sync.declare_mark("a.pdf") is True
+
+        declared = _declared(service, "a.pdf")
+        assert (declared.reading.facts.country, declared.reading.facts.released) == ("AT", False)
+        assert declared.round == round_before
+
+    def test_a_text_not_declared_yet_is_left_for_its_first_declaration(self, catalog, service):
+        service.keep("a.pdf", b"alpha")
+
+        assert oib_sync.declare_mark("a.pdf") is False
+        assert oib_sync.declare_mark("unknown.pdf") is False
+        assert service.declarations == []

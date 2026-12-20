@@ -1,6 +1,54 @@
 # Motion on the public site
 
-The motion language of `frontends/web`: what moves, why, how, and the longer
+> **Status (2026-11-05):** `apps/site` is retired; the website (`apps/website`) moves only as the
+> design system defines (`packages/brand/css/motion.css` for arrival, `components.css` for hover,
+> the FAQ and the menu; reduced motion included). The section [The website](#the-website) says what
+> it does and why; the rest of this page is the record of the old site's motion language and its
+> reasoning, kept for the principles.
+
+## The website
+
+Few moments, each with a reason, defined in `packages/brand/css/motion.css` and listed in
+`packages/brand/README.md`. The hero plays once on load in CSS; every `data-reveal` block plays once
+on scroll, let go by `apps/website/src/scripts/reveal.ts`.
+
+| Moment | Where | Why it moves |
+|---|---|---|
+| The hero entrance | The headline's words rise out of their line, 30ms apart; the image is uncovered from its top edge while it settles from 3% larger; the lead follows 8px up. 800ms, on load | The page's one deliberate moment, played before the reader has started reading, so it costs no reading time |
+| Unveil | The floor-plan screenshot under "Gebaut für" (`data-reveal="unveil"`), uncovered from its top edge at its own size, once it is decoded | The one image that is a drawing: uncovering it is what a sheet pulled off a plan looks like |
+| Draw | The timeline's line, step after step (320ms each), each step's text with its segment | The steps follow each other, and the line says so |
+| Arrive | A section intro (as one unit), feature tiles, logos, a quote's text, a band's text: 8px up, 480ms, in reading order among the siblings that arrive together | Text below the fold settles as the reader reaches it, so nothing flashes in at the edge, and a row reads left to right |
+
+What does not move, on purpose: photos, videos, the gallery, the duo cards, panels, a band's
+background, the quote's portrait. Scrolling already brings them in.
+
+### Cut on 2026-11-05, and why
+
+A review of the first motion system, frame by frame at a fifth of the speed and as recorded scrolling
+at reading pace (1440 and 390), found it performing rather than drawing. Each cut, and the rule that
+holds now:
+
+| What it did | Why it was cut | Rule |
+|---|---|---|
+| Every section heading's words rose out of a mask, then lead, text and buttons followed 60ms apart | Seven times a page the same trick, played on the words the reader is reading at that moment; on a phone the half-masked words ("Ihres Bü") passed by while the page was still scrolling. Repetition turns a gesture into a template | A heading below the hero is plain text; the intro arrives as one unit. `MaskedWords` is for a hero headline only (`Hero`, `StatusBlock`) |
+| Gallery cards, duo cards, the video and the band were wiped open from the top, the second card 120ms later | A wipe on every panel reads as blinds, not as a drawing; on the duo cards the two cards arrived as a staggered curtain | Panels and media hold still |
+| Photos inside them, the video and the portrait settled from 3% larger | A zoom on every picture is the stock "premium" scroll effect, and it softened the small type in the screenshots while it ran | Only the hero image settles, once, on load |
+| The floor plan could be let go after a 400ms wait for its file, by which time a phone reader had scrolled it to the middle of the screen and watched it wipe open | A wipe in front of the reader's eyes is the thing the "first seen below" rule exists to stop | Its file starts loading a screen ahead; if the wait still lets it pass the middle of the screen it is simply shown |
+
+Kept from the first version's fixes: the stagger counts among the siblings that come into view
+together, in document order; transitions live on the settled state only, so marking a block pending
+plays nothing; only a block first seen in the lower half of the screen animates, anything reached by
+scrolling back up or a jump is shown at once; an image is unveiled only once decoded, at most 400ms;
+every hiding rule sits in `@media screen and (prefers-reduced-motion: no-preference)`, so print,
+reduced motion and a page without script show everything.
+
+A hero headline split into words is one string to a screen reader and to rendered text (`innerText`,
+the accessibility name), but not to a regex over raw HTML: a check that looks for a phrase in a page
+reads its text with the tags removed (`scripts/check-route-fates.mjs`, the gone page's heading).
+
+## The old site
+
+The motion language of `apps/site`: what moves, why, how, and the longer
 list of what does not. Read it before you animate anything on the site, and
 before you add a duration, an easing or a distance that is not a token.
 
@@ -28,10 +76,10 @@ scrolling, the page is still.
 
 Defined twice, once per runtime, and kept in step by a check:
 
-- CSS custom properties in `frontends/web/src/styles/global.css`
+- CSS custom properties in `apps/site/src/styles/global.css`
   (`@theme static`, so `ease-settle` and `ease-draft` are also Tailwind
   utilities);
-- `frontends/web/src/lib/motion.ts` for scripts (GSAP and the Web Animations
+- `apps/site/src/lib/motion.ts` for scripts (GSAP and the Web Animations
   API); `src/scripts/motion-gsap.ts` registers the easings with GSAP under the
   same names, so a timeline says `ease: 'settle'`.
 
@@ -68,7 +116,7 @@ Each entry is the one thing the section does, and what it explains.
 | Hero (lg) | Closing line, buttons and stage note fade over the first 25% of a screen; the headline over 20–50%. Opacity only | Nothing prints through the logo under the transparent bar | scrubbed |
 | Story (lg) | Pinned, scrubbed: fragments drift in, the problem gives way to the answer, the net pulls them in and wires them, then holds. 240vh (the ring around the hub) or 200vh (the portrait net) | Scattered knowledge becoming one structure: the section's argument | scrubbed |
 | Story (phone) | The hub grid's nodes and hub fade in, then the wires draw, once | The nodes are wired to one hub | slow, settle, draft |
-| Nutzung, desktop chain | A wired graph, left to right, in the phone stories' surfaces. Plays once when in view: the question rises; the stem and all three sources arrive together (Piloti consults them at once); the merge wires draw into the decision; B is ringed in lime, the wires that carry it darken and the reasons replace the descriptions; B's wire draws down to the steps, which tick. A lime dot beside the stage's count is where the chain is, and it waits there while the next stage is below the fold. Pause/resume while it runs, replay after. No camera: the board is laid out at its true size and the wires are re-derived from the cards when it changes size | How an answer is derived, and that the sources are consulted at the same time | slow, base, quick, settle, draft, row, sm |
+| Nutzung, desktop chain | A wired graph, left to right, in the phone stories' surfaces. Plays once when in view: the question rises; the stem and all three sources arrive together (the agent consults them at once); the merge wires draw into the decision; B is ringed in lime, the wires that carry it darken and the reasons replace the descriptions; B's wire draws down to the steps, which tick. A lime dot beside the stage's count is where the chain is, and it waits there while the next stage is below the fold. Pause/resume while it runs, replay after. No camera: the board is laid out at its true size and the wires are re-derived from the cards when it changes size | How an answer is derived, and that the sources are consulted at the same time | slow, base, quick, settle, draft, row, sm |
 | Quellen und Daten (Prüfblatt) | The four ticks draw in order, 60ms apart, once | Each claim is checked, one by one | base, draft, row |
 | Wertrechner | When a slider moves, only the digits that changed turn on their wheels | Which part of the figure your office moved | quick, settle |
 | A riso plate (TapedPrint) | Ink pass: each ink 2–3px out of register settles into it, ~600ms in all, once | The print is a print: inks laid one after another | slow, settle, hair, row |

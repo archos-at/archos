@@ -1,0 +1,8 @@
+export { mailThreadClient, type MailThreadClient } from './client'
+export { FollowSwitch } from './follow-switch'
+export { MailOriginLine, mailEntryHref, useOpenMailOrigin } from './mail-origin-line'
+export { MailProvenanceRow } from './mail-provenance-row'
+export { MailThreadTab } from './mail-thread-tab'
+export { MAIL_ENTRY_PARAM } from './mail-thread-model'
+export { ThreadRailViews, type RailView } from './rail-views'
+export { mayBeThreadDocument, useMailThreadOfDocument } from './use-mail-thread-of-document'

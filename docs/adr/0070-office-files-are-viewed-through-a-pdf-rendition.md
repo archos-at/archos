@@ -94,8 +94,8 @@ What that means in practice:
   nothing outside the cluster to do it. The network denies it a route where it
   can (an internal Compose network, a NetworkPolicy), and the
   `--libreoffice-deny-private-ips` and `--libreoffice-deny-public-ips` flags
-  make LibreOffice refuse every URL a file links where it cannot (Coolify, a
-  cluster without NetworkPolicies).
+  make LibreOffice refuse every URL a file links where it cannot (Coolify, retired
+  2026-11-11 by ADR-0150; a cluster without NetworkPolicies).
 
 ### Consequences
 
@@ -210,4 +210,4 @@ by page, which is the follow-up named under Consequences.
 `GOTENBERG_URL` is listed in
 [`environment-variables.md`](../deployment/environment-variables.md). How office
 text is extracted for retrieval since ADR-0071:
-[`visual-ingestion.md`](../architecture/visual-ingestion.md).
+`visual-ingestion.md`.

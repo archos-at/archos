@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A document {productName} filed now takes a new Fassung the way any other does: upload a file under the same name and choose „Ersetzen“. Before, the upload was refused or left a second document of that name beside the first.

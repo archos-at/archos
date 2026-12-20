@@ -1,0 +1,120 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { ApiRequestError } from '@/adapters/api/api-error'
+import { renameProject } from '@/adapters/api/project-lifecycle-client'
+import { Input } from '@/components/ui/input'
+import { useTranslations } from '@/i18n'
+import { projectsCopy } from '@/i18n/namespaces/projects'
+
+interface ProjectRenameDialogProps {
+  projectId: string
+  projectName: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+export function ProjectRenameDialog({
+  projectId,
+  projectName,
+  open,
+  onOpenChange,
+}: ProjectRenameDialogProps) {
+  const t = useTranslations(projectsCopy)
+  const router = useRouter()
+  const [name, setName] = useState(projectName)
+  const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    if (open) setName(projectName)
+  }, [open, projectName])
+
+  const handleOpenChange = (next: boolean) => {
+    if (pending) return
+    if (next) setName(projectName)
+    onOpenChange(next)
+  }
+
+  const trimmed = name.trim()
+  const canSave = trimmed.length > 0 && trimmed !== projectName && !pending
+
+  const handleSave = async () => {
+    if (!trimmed || trimmed === projectName) return
+    setPending(true)
+    try {
+      await renameProject(projectId, trimmed)
+      toast.success(t('overview.rename.success'))
+      setPending(false)
+      onOpenChange(false)
+      router.refresh()
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        toast.error(
+          error.status === 403 ? t('overview.rename.forbidden') : t('overview.rename.error')
+        )
+      } else {
+        toast.error(error instanceof Error ? error.message : t('overview.rename.error'))
+      }
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('overview.rename.dialogTitle')}</DialogTitle>
+          <DialogDescription>{t('overview.rename.dialogDescription')}</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canSave) void handleSave()
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor="project-rename-input">{t('overview.rename.nameLabel')}</FieldLabel>
+            <Input
+              id="project-rename-input"
+              value={name}
+              maxLength={255}
+              autoFocus
+              enterKeyHint="done"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+          <DialogFooter className="mt-5">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => handleOpenChange(false)}
+              disabled={pending}
+            >
+              {t('overview.rename.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={!canSave && !pending}
+              loading={pending}
+              className="min-w-24"
+            >
+              {pending ? t('overview.rename.saving') : t('overview.rename.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

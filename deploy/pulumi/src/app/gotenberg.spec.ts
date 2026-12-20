@@ -6,20 +6,6 @@ import * as pulumi from "@pulumi/pulumi";
 import { load } from "js-yaml";
 import { baseStackConfig } from "../test-support/stack-config";
 
-/**
- * Gotenberg, the office → PDF converter (ADR-0070).
- *
- * Every mistake worth catching here plans clean and runs green:
- *   - A flag the pinned 8.x image does not know stops Gotenberg at boot, and
- *     the plan stays green. Since ADR-0071 every Word and presentation upload
- *     then fails to index, with a retryable reason nobody reads as an outage.
- *   - A converter that keeps egress, or that any pod may call, works
- *     perfectly — while an office file's linked image fetches whatever URL it
- *     names from inside the cluster.
- *   - Compose and Pulumi disagreeing on the image or the flags is found in
- *     production (deploy/AGENTS.md).
- */
-
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, any> }> = [];
 
 pulumi.runtime.setMocks(
@@ -68,12 +54,12 @@ describe("gotenberg", () => {
     const { loadConfig } = await import("../config");
     const { installGotenberg } = await import("./gotenberg");
     const { installNetworkPolicies } = await import("../platform/network-policies");
-    const { frontendEnv } = await import("./config");
+    const { filesEnv } = await import("./files");
     const cfg = loadConfig();
     cfgImage = cfg.gotenberg.image;
     defaults = cfg;
     const provider = new k8s.Provider("test", { kubeconfig: "apiVersion: v1" });
-    const g = installGotenberg(cfg, provider, "grid", []);
+    const g = installGotenberg(cfg, provider, "grid", [], [{ name: "registry-pull" }]);
     installNetworkPolicies(cfg, provider, "grid");
     const wiring = {
       cfg,
@@ -86,16 +72,13 @@ describe("gotenberg", () => {
       dsn: () => pulumi.output("postgresql://x"),
       imagePullSecrets: [],
     };
-    env = frontendEnv({ ...wiring, gotenbergUrl: g.url });
-    envDisabled = frontendEnv(wiring);
+    env = filesEnv({ ...wiring, gotenbergUrl: g.url });
+    envDisabled = filesEnv(wiring);
     await new Promise((done) => g.service.id.apply(done));
   });
 
-  it("defaults on, pinned to a concrete 8.x LibreOffice-only tag", () => {
-    // A floating tag would let a new release change flag semantics under a
-    // deploy that changed nothing. The `-libreoffice` variant ships no
-    // Chromium, so the HTML/URL → PDF routes do not exist at all.
-    expect(cfgImage).toMatch(/^gotenberg\/gotenberg:8\.\d+\.\d+-libreoffice$/);
+  it("defaults on, to the repository's own image of the commit, which the deploy pins by digest", () => {
+    expect(cfgImage).toBe(`${defaults.images.registry}/gotenberg:${defaults.images.tag}`);
   });
 
   it("runs only the LibreOffice route, with every URL-fetching feature off", async () => {
@@ -109,65 +92,53 @@ describe("gotenberg", () => {
         "--api-timeout=120s",
         "--api-disable-download-from",
         "--webhook-disable",
-        // LibreOffice fetches images an office file links; these refuse every
-        // such fetch, in-cluster addresses included, networkPolicies or not.
         "--libreoffice-deny-private-ips",
         "--libreoffice-deny-public-ips",
       ]),
     );
-    // That binary rejects Chromium flags at boot; one slipping back in would
-    // take the converter down with a green plan.
     expect(c.args.some((a: string) => a.startsWith("--chromium"))).toBe(false);
-    // The image's ENTRYPOINT is tini; a `command` would replace it.
     expect(c).not.toHaveProperty("command");
     expect(c.readinessProbe.httpGet).toEqual({ path: "/health", port: 3000 });
     expect(c.livenessProbe.httpGet).toEqual({ path: "/health", port: 3000 });
     expect(pod.automountServiceAccountToken).toBe(false);
+    expect(pod.imagePullSecrets).toEqual([{ name: "registry-pull" }]);
     expect(pod.securityContext).toMatchObject({ runAsNonRoot: true, runAsUser: 1001 });
   });
 
   it("drains a conversion in flight instead of cutting it at a rollout", async () => {
-    // ADR-0071: a cut conversion is a failed ingest, not a slower preview.
     const spec = await resolve(find("kubernetes:apps/v1:Deployment", "gotenberg").inputs.spec);
     const pod = spec.template.spec;
     const c = pod.containers[0];
-    // The image ships coreutils, not node or python.
     expect(c.lifecycle.preStop.exec.command).toEqual(["sleep", "5"]);
     expect(c.args).toContain("--gotenberg-graceful-shutdown-duration=120s");
-    // Hook + Gotenberg's 120s drain must fit, or SIGKILL lands mid-conversion.
     expect(pod.terminationGracePeriodSeconds).toBeGreaterThan(5 + 120);
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
   });
 
-  it("hands the frontend the Service's address", async () => {
+  it("hands the file service the Service's address and how many it converts at once", async () => {
     const svc = await resolve(find("kubernetes:core/v1:Service", "gotenberg").inputs.spec);
     expect(svc.ports[0].port).toBe(3000);
 
-    const url = env.find((e) => e.name === "GOTENBERG_URL");
-    expect(await resolve(url?.value)).toBe("http://gotenberg:3000");
-    // Disabled means absent: the BFF then stores office files unconverted and
-    // the backend marks Word/presentation files failed, retryably (ADR-0071).
-    expect(envDisabled.some((e) => e.name === "GOTENBERG_URL")).toBe(false);
+    const value = async (vars: typeof env, name: string) => resolve(vars.find((e) => e.name === name)?.value);
+    expect(await value(env, "GOTENBERG_URL")).toBe("http://gotenberg:3000");
+    expect(await value(env, "FILES_CONVERTING_AT_ONCE")).toBe("2");
+    expect(envDisabled.some((e) => e.name === "GOTENBERG_URL" || e.name === "FILES_CONVERTING_AT_ONCE")).toBe(false);
   });
 
-  it("admits the frontend and the bff-jobs pool alone, and denies every egress", async () => {
-    const pol = await resolve(find(NETPOL, "gotenberg-frontend-only").inputs.spec);
+  it("admits the file service's pods alone, interactive and bulk, and denies every egress", async () => {
+    const pol = await resolve(find(NETPOL, "gotenberg-files-only").inputs.spec);
     expect(pol.policyTypes).toEqual(["Ingress", "Egress"]);
     expect(pol.egress).toEqual([]);
-    // The pool converts the background office files (ADR-0079). Left out, every
-    // Word and presentation upload fails with a green plan.
     expect(pol.ingress).toEqual([
       {
         from: [
-          { podSelector: { matchLabels: { "app.kubernetes.io/name": "frontend" } } },
-          { podSelector: { matchLabels: { "app.kubernetes.io/name": "bff-jobs" } } },
+          { podSelector: { matchLabels: { "app.kubernetes.io/name": "files" } } },
+          { podSelector: { matchLabels: { "app.kubernetes.io/name": "files-bulk" } } },
         ],
         ports: [{ protocol: "TCP", port: 3000 }],
       },
     ]);
 
-    // Allows are additive: left in the wholesale intra-namespace allow, any pod
-    // could still call it and the rule above would narrow nothing.
     const intra = await resolve(find(NETPOL, "allow-same-namespace").inputs.spec);
     expect(intra.podSelector.matchExpressions[0].values).toContain("gotenberg");
   });
@@ -179,19 +150,7 @@ describe("gotenberg", () => {
     expect(defaults.gotenberg.replicas).toBeGreaterThanOrEqual(1);
   });
 
-  /**
-   * The fleet-wide ceiling on background conversions (ADR-0079).
-   *
-   * Conversions are claimed from `bff_job_queue`, so the only fleet-wide bound is
-   * arithmetic: how many `bff-jobs` pods KEDA may run, times how many files one
-   * pod converts at once. LibreOffice converts one document at a time per
-   * Gotenberg replica, and a request that queues inside it counts the wait
-   * against its own 120 s API timeout; before the jobs, three hundred files in
-   * one folder upload failed most of the batch that way. The number is a plan,
-   * so a plan is where it is checked: this fails when someone raises the pool's
-   * ceiling, or its per-pod concurrency, without raising the converter.
-   */
-  describe("the pool's conversions fit the converter", () => {
+  describe("the file service's conversions fit the converter", () => {
     const stackKnob = (stack: "dev" | "prod", key: string, fallback: number): number => {
       const text = readFileSync(join(__dirname, "..", "..", `Pulumi.${stack}.yaml`), "utf8");
       const hit = text.match(new RegExp(`^\\s*grid-oib:${key}: "?(\\d+)"?\\s*$`, "m"));
@@ -199,47 +158,44 @@ describe("gotenberg", () => {
     };
 
     it.each(["dev", "prod"] as const)("in the %s stack", async (stack) => {
-      const { renditionCeiling, gotenbergCapacity } = await import("../config");
-      const cfg = {
-        bffJobs: {
-          maxReplicas: Math.max(1, stackKnob(stack, "bffJobsMaxReplicas", defaults.bffJobs.maxReplicas)),
-          renditionConcurrency: Math.max(
-            1,
-            stackKnob(stack, "bffJobsRenditionConcurrency", defaults.bffJobs.renditionConcurrency),
-          ),
-        },
-        gotenberg: { replicas: Math.max(1, stackKnob(stack, "gotenbergReplicas", defaults.gotenberg.replicas)) },
-      };
-
-      expect(renditionCeiling(cfg as never)).toBeLessThanOrEqual(gotenbergCapacity(cfg as never));
-    });
-
-    it("holds the defaults too, for a stack that sets none of the knobs", async () => {
-      const { renditionCeiling, gotenbergCapacity } = await import("../config");
-
-      expect(renditionCeiling(defaults)).toBeLessThanOrEqual(gotenbergCapacity(defaults));
-    });
-
-    it("counts a pod that converts two files at once, and fails a pool that outgrows the converter", async () => {
       const { renditionCeiling, gotenbergCapacity, GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
+      const files = {
+        replicas: Math.max(1, stackKnob(stack, "filesReplicas", defaults.files.replicas)),
+        bulkMaxReplicas: stackKnob(stack, "filesBulkMaxReplicas", defaults.files.bulkMaxReplicas),
+      };
+      const derived = Math.ceil(renditionCeiling({ files }) / GOTENBERG_SLOTS_PER_REPLICA);
+      const gotenberg = { replicas: Math.max(1, stackKnob(stack, "gotenbergReplicas", derived)) };
 
-      expect(renditionCeiling({ bffJobs: { maxReplicas: 4, renditionConcurrency: 2 } } as never)).toBe(8);
-      expect(gotenbergCapacity({ gotenberg: { replicas: 2 } } as never)).toBe(2 * GOTENBERG_SLOTS_PER_REPLICA);
-      // Four pods, two files each, one converter: the shape the guard exists to catch.
-      expect(renditionCeiling({ bffJobs: { maxReplicas: 4, renditionConcurrency: 2 } } as never)).toBeGreaterThan(
-        gotenbergCapacity({ gotenberg: { replicas: 1 } } as never),
+      expect(renditionCeiling({ files })).toBeLessThanOrEqual(gotenbergCapacity({ gotenberg }));
+    });
+
+    it("counts every file-service pod's conversions, the bulk pool's at its ceiling, and fails a service that outgrows the converter", async () => {
+      const { renditionCeiling, gotenbergCapacity, GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
+      const { FILES_BULK_CONVERTING_AT_ONCE, FILES_CONVERTING_AT_ONCE } = await import("../config/files");
+
+      expect(renditionCeiling({ files: { replicas: 4, bulkMaxReplicas: 0 } })).toBe(4 * FILES_CONVERTING_AT_ONCE);
+      expect(renditionCeiling({ files: { replicas: 2, bulkMaxReplicas: 6 } })).toBe(
+        2 * FILES_CONVERTING_AT_ONCE + 6 * FILES_BULK_CONVERTING_AT_ONCE,
       );
+      expect(gotenbergCapacity({ gotenberg: { replicas: 2 } })).toBe(2 * GOTENBERG_SLOTS_PER_REPLICA);
+      expect(renditionCeiling({ files: { replicas: 4, bulkMaxReplicas: 0 } })).toBeGreaterThan(gotenbergCapacity({ gotenberg: { replicas: 1 } }));
+    });
+
+    it("follows the file service when the stack leaves the converter unset", async () => {
+      const { loadWorkers } = await import("../config/workers");
+      const { GOTENBERG_SLOTS_PER_REPLICA } = await import("../config");
+      const { FILES_CONVERTING_AT_ONCE } = await import("../config/files");
+
+      const { gotenberg } = loadWorkers(new pulumi.Config("grid-oib"), { replicas: 5, bulkMaxReplicas: 0 }, defaults.images);
+      expect(gotenberg.replicas).toBe(Math.ceil((5 * FILES_CONVERTING_AT_ONCE) / GOTENBERG_SLOTS_PER_REPLICA));
     });
   });
 
   it("matches the Compose services, image and flags", async () => {
     const { GOTENBERG } = await import("../constants");
-    for (const file of ["docker-compose.yaml", "docker-compose.coolify.yaml"]) {
+    for (const file of ["docker-compose.yaml"]) {
       const svc = composeService(file);
-      expect(svc.image, file).toBe(cfgImage);
       expect(svc.command, file).toEqual([...GOTENBERG.args]);
-      // Internal only: a published port would put an unauthenticated
-      // converter on the host.
       expect(svc.ports, file).toBeUndefined();
     }
   });

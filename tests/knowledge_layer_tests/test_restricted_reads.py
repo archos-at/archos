@@ -1,18 +1,3 @@
-"""The knowledge layer never hands the model a restricted folder's content unadmitted (ADR-0088).
-
-The product rule: content from a restricted folder reaches the model only in a
-turn whose signed scope holds that collection AND after the admission records
-it; listing is not use; a person who lost read gets nothing through any tool.
-
-Each tool here is driven the way the Piloti tools node drives it: inside
-:func:`report_collections_read`, then through :func:`admit_tool_results`. What
-these pin is the tool's half: it refuses what the turn may not read, never
-LISTS a restricted file, never confirms one exists, and REPORTS every
-collection whose content it returns, so the admission sees it whatever the text
-says. The first four tests are the independent verifier's proofs of the bypass,
-inverted; each failed against the code before this change.
-"""
-
 from __future__ import annotations
 
 import importlib
@@ -22,20 +7,32 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
+from agent_testing.turn_decision import signed_decision
+from knowledge_layer import vision_credentials
+from knowledge_layer.browse import ListFilesConfig
+from knowledge_layer.browse import list_files
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.register import KnowledgeRetrievalConfig
 from langchain_core.messages import ToolMessage
 
-from aiq_agent.common.source_kinds import Shelf
-from aiq_agent.knowledge import restricted_use as ru
-from aiq_agent.knowledge.inventory import set_turn_documents
-from aiq_agent.knowledge.schema import AvailableDocument
-from aiq_agent.knowledge.schema import Chunk
-from aiq_agent.knowledge.schema import ContentType
-from aiq_agent.knowledge.scoping import ScopedCollection
-from sources.knowledge_layer.src.browse import ListFilesConfig
-from sources.knowledge_layer.src.browse import list_files
-from sources.knowledge_layer.src.read_passage import ReadPassageConfig
-from sources.knowledge_layer.src.read_passage import read_passage
-from sources.knowledge_layer.src.register import KnowledgeRetrievalConfig
+from agent.common.focus_file import set_turn_intent
+from agent.common.source_kinds import Shelf
+from agent.common.stored_file import StoredFile
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import with_facts
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
+from agent.knowledge import restricted_use as ru
+from agent.knowledge.inventory import set_turn_documents
+from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.schema import Chunk
+from agent.knowledge.schema import ContentType
+from agent.knowledge.scoping import ScopedCollection
 
 PROJ = "proj_11111111-1111-1111-1111-111111111111"
 R = PROJ + "_rabcdefabcdef"
@@ -46,7 +43,7 @@ SALARY_SUMMARY = "Gehälter: GF 182.000 EUR, Bauleiter 74.000 EUR"
 def _builder() -> MagicMock:
     builder = MagicMock()
     builder.get_function_config = MagicMock(
-        return_value=KnowledgeRetrievalConfig(collection_name="oib_knowledge", include_base_collection=True)
+        return_value=KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
     )
     return builder
 
@@ -78,18 +75,21 @@ class _Store:
 
 @pytest.fixture
 def scope(monkeypatch):
-    """A turn whose scope carries the base corpus, the project and one restricted folder."""
-    monkeypatch.setattr(
-        "aiq_agent.knowledge.scoping._parse_scope_payload",
-        lambda _s: [
-            ScopedCollection("oib_knowledge", Shelf.BASE),
-            ScopedCollection(PROJ, Shelf.PROJECT),
-            ScopedCollection(R, Shelf.PROJECT),
-        ],
+    token = bind_turn_decision(
+        signed_decision(
+            may={
+                "shelves": [
+                    {"collection": "base_corpus", "shelf": Shelf.BASE.value},
+                    {"collection": PROJ, "shelf": Shelf.PROJECT.value},
+                    {"collection": R, "shelf": Shelf.PROJECT.value},
+                ],
+                "restrictedCollections": [R],
+            }
+        )
     )
-    monkeypatch.setattr("aiq_agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
-        monkeypatch.setattr(f"aiq_agent.knowledge.factory.{name}", lambda _c, _f: {})
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
 
     async def _docs(collection):
         if collection == R:
@@ -98,18 +98,18 @@ def scope(monkeypatch):
             return [AvailableDocument(file_name="Grundriss_EG.pdf")]
         return []
 
-    monkeypatch.setattr("aiq_agent.knowledge.get_available_documents_async", _docs)
-    monkeypatch.setattr("aiq_agent.knowledge.factory.get_available_documents_async", _docs)
+    monkeypatch.setattr("agent.knowledge.get_available_documents_async", _docs)
+    monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _docs)
     store = _Store([])
-    monkeypatch.setattr("aiq_agent.knowledge.factory.get_active_retriever", lambda: store)
+    monkeypatch.setattr("agent.knowledge.factory.get_active_retriever", lambda: store)
     set_turn_documents(None)
     yield store
     set_turn_documents(None)
+    reset_turn_decision(token)
 
 
 @pytest.fixture
 def use(monkeypatch):
-    """The turn may draw on the restricted folder; every admission asked is recorded."""
     asked: list[list[str]] = []
 
     def _admit(bound, collections):
@@ -129,12 +129,9 @@ def use(monkeypatch):
 
 
 async def _round(run, name: str) -> tuple[ToolMessage, list[Any]]:
-    """One call as the tools node runs it: reported, then admitted."""
-
-    async def execute(_request):
-        return ToolMessage(content=await run(), tool_call_id="call-1", name=name)
-
-    message = await ru.report_collections_read(None, execute)
+    with collecting_facts() as facts:
+        content = await run()
+    message = ToolMessage(content=content, tool_call_id="call-1", name=name, artifact=with_facts(None, facts))
     return message, await ru.admit_tool_results([message])
 
 
@@ -148,20 +145,13 @@ async def _read(**kwargs) -> str:
         return await info.single_fn(info.input_schema(**kwargs))
 
 
-# ---------------------------------------------------------------------------
-# The verifier's proofs, inverted
-# ---------------------------------------------------------------------------
-
-
 async def test_the_scope_really_carries_the_restricted_folder(scope, use):
-    """The precondition every case below stands on: the turn may draw on R."""
-    from aiq_agent.knowledge.scoping import get_scoped_collections_from_context
+    from agent.knowledge.scoping import get_scoped_collections_from_context
 
     assert R in [entry.collection for entry in get_scoped_collections_from_context()]
 
 
 async def test_list_files_never_lists_a_restricted_file_when_the_inventory_failed(scope, use):
-    """An inventory that failed to load (``Inventory(None, None)``) falls back to the scope, minus restricted."""
     message, admitted = await _round(_list_files, "list_files")
 
     assert "Grundriss_EG.pdf" in message.content
@@ -171,7 +161,6 @@ async def test_list_files_never_lists_a_restricted_file_when_the_inventory_faile
 
 
 async def test_list_files_never_lists_a_restricted_row_the_turn_bound(scope, use):
-    """The filter is on the rows, so a bound row from a restricted folder is dropped as well."""
     set_turn_documents(
         [
             {"file_name": "Grundriss_EG.pdf", "collection": PROJ, "shelf": "project"},
@@ -188,7 +177,6 @@ async def test_read_passage_suggests_no_restricted_file_before_it_is_admitted(sc
 
     assert "No document in scope is named" in message.content
     assert SALARIES not in message.content and R not in message.content
-    # One readable document is counted: the project's plan, not the salaries.
     assert "1 document(s) are readable" in message.content
     assert use.asked == [] and use.confined is False
 
@@ -218,20 +206,13 @@ async def test_view_image_result_of_a_restricted_folder_the_turn_may_not_draw_on
     finally:
         ru.reset_restricted_use(token)
     assert out[0].content == ru.WITHHELD_NOTICE and out[0].tool_call_id == "call-1"
-    # And with no restricted use bound at all, nothing can admit it either.
     assert (await ru.admit_tool_results([message]))[0].content == ru.WITHHELD_NOTICE
 
 
-# ---------------------------------------------------------------------------
-# read_passage: existence is not confirmed, content is reported
-# ---------------------------------------------------------------------------
-
-
 async def test_read_passage_does_not_confirm_a_hidden_document_has_no_such_page(scope, use):
-    """The salaries resolve, the page is empty: answered as if the file did not exist."""
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" not in text and "is registered" not in text
+    assert "No passage at" not in text and "is registered" not in text
     assert "No document in scope is named" in text
 
 
@@ -240,7 +221,7 @@ async def test_read_passage_says_no_such_page_once_the_folder_was_admitted(scope
 
     text = await _read(document=SALARIES, page=99)
 
-    assert "carries no passage" in text
+    assert "No passage at" in text
 
 
 async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scope, use):
@@ -248,7 +229,7 @@ async def test_read_passage_reports_a_restricted_passage_and_it_is_admitted(scop
 
     message, admitted = await _round(lambda: _read(document=SALARIES, page=1), "read_passage")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert "182.000" in admitted[0].content
 
@@ -262,32 +243,26 @@ async def test_read_passage_withholds_a_restricted_passage_the_bff_refuses(scope
     assert admitted[0].content == ru.WITHHELD_NOTICE
 
 
-# ---------------------------------------------------------------------------
-# The exact search: the match table is content of every file it names
-# ---------------------------------------------------------------------------
-
-
 async def test_exact_search_reports_every_collection_its_match_table_names(monkeypatch):
-    from sources.knowledge_layer.src import browse
+    from knowledge_layer.browse import exact as browse_exact
+    from knowledge_layer.browse import tool as browse
 
     class _Retriever:
         async def find_text(self, collection, pattern, *, filters, limit):
             return [_chunk(collection, content="Gehalt 182.000 EUR")] if collection == R else []
 
-    # The passages are rendered (and reported) by the grounding block; stubbed
-    # here so what is left to report is the match table alone.
-    monkeypatch.setattr(importlib.import_module(f"{browse.__package__}.register"), "_format_results", _no_passages)
+    monkeypatch.setattr(importlib.import_module("knowledge_layer.search.results"), "format_results", _no_passages)
     monkeypatch.setattr(
-        importlib.import_module(f"{browse.__package__}.read_passage"), "_passage_result", lambda chunks, query: None
+        importlib.import_module("knowledge_layer.read_passage.tool"), "_passage_result", lambda chunks, query: None
     )
     entries = [ScopedCollection(PROJ, Shelf.PROJECT), ScopedCollection(R, Shelf.PROJECT)]
 
     async def run():
-        return await browse._search(_Retriever(), entries, ["Gehalt"], browse.phrase_pattern(["Gehalt"]), {})
+        return await browse_exact._search(_Retriever(), entries, ["Gehalt"], browse.phrase_pattern(["Gehalt"]), {})
 
     message, _ = await _round(run, "knowledge_search")
 
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
 
 
 def _no_passages(*_args, **_kwargs) -> str:
@@ -295,16 +270,11 @@ def _no_passages(*_args, **_kwargs) -> str:
 
 
 def test_a_failed_restricted_collection_is_never_named_in_a_message():
-    from sources.knowledge_layer.src import browse
+    from knowledge_layer.browse import tool as browse
 
     text = browse.search_failed_message(["Gehalt"], [PROJ, R])
 
     assert R not in text and PROJ in text
-
-
-# ---------------------------------------------------------------------------
-# view_knowledge_image: the model's collection is checked against the turn
-# ---------------------------------------------------------------------------
 
 
 def _png() -> bytes:
@@ -317,49 +287,44 @@ def _png() -> bytes:
 
 @pytest.fixture
 def image_tool(monkeypatch):
-    """``view_knowledge_image`` with storage faked: every lookup it makes is recorded."""
-    import sources.knowledge_layer.src.view_image as vi
+    import knowledge_layer.view_image as vi
 
     asked: list[tuple[str, str]] = []
 
-    async def _resolve(collection, file_name, organization_id=None, image_index=None):
+    async def _resolve(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
         asked.append((collection, file_name))
-        return ("org/doc/Gehalt.png", None)
+        return StoredFile(ORGANISATION, FILE_ID)
 
-    monkeypatch.setattr(vi, "_resolve_storage_location", _resolve)
-    monkeypatch.setattr(vi, "_fetch_seaweed_bytes", lambda key, bucket=None: _png())
-    monkeypatch.setattr("knowledge_layer.llamaindex.adapter._get_vlm_api_key", lambda: "k")
-    monkeypatch.setattr(vi, "try_consume_image_view", lambda: True)
+    stand_in_file_service(monkeypatch).hold(data=_png(), media="image/png")
+    monkeypatch.setattr(vi, "locate", _resolve)
+    monkeypatch.setattr(vision_credentials, "vlm_configured", lambda: True)
+    monkeypatch.setattr(vi, "try_consume_image_view", lambda *_kind: True)
 
-    async def view(**kwargs):
-        async with vi.view_knowledge_image(vi.ViewKnowledgeImageToolConfig(), MagicMock()) as info:
-            return await info.single_fn(info.input_schema(**kwargs))
+    async def view(*, file_name: str, collection: str):
+        return await vi.view_image(file_name, 1, collection)
 
     view.asked = asked  # type: ignore[attr-defined]
     return view
 
 
-def _scope_of(monkeypatch, *names: str) -> None:
-    monkeypatch.setattr(
-        "aiq_agent.knowledge.scoping._parse_scope_payload",
-        lambda _s: [ScopedCollection(name, Shelf.PROJECT) for name in names],
-    )
+def _scope_of(_monkeypatch, *names: str) -> None:
+    shelves = [{"collection": name, "shelf": Shelf.PROJECT.value} for name in names]
+    restricted = [name for name in names if name == R]
+    bind_turn_decision(signed_decision(may={"shelves": shelves, "restrictedCollections": restricted}))
 
 
 async def test_view_image_refuses_a_restricted_collection_outside_the_turn_before_any_lookup(monkeypatch, image_tool):
-    """The asker is cleared for nothing restricted: no use bound, R not in scope."""
     _scope_of(monkeypatch, PROJ)
 
-    message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "view_knowledge_image")
+    message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "look")
 
     assert image_tool.asked == []
-    assert isinstance(message.content, str) and "not one this turn may read" in message.content
+    assert isinstance(message.content, str) and "not in a collection this turn may read" in message.content
     assert R not in message.content
     assert admitted[0] is message
 
 
 async def test_view_image_refuses_a_restricted_collection_in_scope_but_not_drawable(monkeypatch, image_tool):
-    """The scope still names R; the turn's use does not let it be drawn on (a share narrowed it, or no envelope)."""
     _scope_of(monkeypatch, PROJ, R)
     bound = ru.RestrictedUse(organization_id="o", user_id="u", conversation_id="c", project_id="p", drawable=set())
     token = ru.bind_restricted_use(bound)
@@ -382,10 +347,10 @@ async def test_view_image_refuses_an_open_collection_outside_the_scope(monkeypat
 async def test_view_image_of_a_drawable_restricted_folder_is_reported_and_admitted(monkeypatch, image_tool, use):
     _scope_of(monkeypatch, PROJ, R)
 
-    message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "view_knowledge_image")
+    message, admitted = await _round(lambda: image_tool(file_name="Gehalt.png", collection=R), "look")
 
     assert image_tool.asked == [(R, "Gehalt.png")]
-    assert ru.collections_read(message) == {R}
+    assert facts_of(message).collections == [R]
     assert use.asked == [[R]] and use.confined is True
     assert admitted[0].content[1]["type"] == "image_url"
 
@@ -393,44 +358,126 @@ async def test_view_image_of_a_drawable_restricted_folder_is_reported_and_admitt
 async def test_view_image_reaches_an_open_collection_in_scope_without_admitting_anything(monkeypatch, image_tool, use):
     _scope_of(monkeypatch, PROJ, R)
 
-    message, admitted = await _round(lambda: image_tool(file_name="plan.png", collection=PROJ), "view_knowledge_image")
+    message, admitted = await _round(lambda: image_tool(file_name="plan.png", collection=PROJ), "look")
 
     assert image_tool.asked == [(PROJ, "plan.png")]
-    assert ru.collections_read(message) == {PROJ}
+    assert facts_of(message).collections == [PROJ]
     assert use.asked == [] and admitted[0] is message
 
 
 async def test_the_lookup_echoes_the_turns_signed_envelope(monkeypatch):
-    """The BFF answers only inside the scope the envelope signs; the tool sends it byte-for-byte."""
-    import httpx
+    from knowledge_layer.view_image import locate
 
-    from sources.knowledge_layer.src.view_image import _resolve_storage_location
+    from agent.common import bff_http
 
     seen: list[dict[str, str]] = []
 
-    class _Client:
-        def __init__(self, **_kwargs):
-            pass
+    def get_json(path, *, timeout, query=None, headers=None):
+        seen.append(dict(headers or {}))
+        return {"fileId": FILE_ID}
 
-        async def __aenter__(self):
-            return self
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
+    monkeypatch.setattr(bff_http, "get_json", get_json)
+    monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: ("ZW52ZWxvcGU", "c2ln"))
 
-        async def __aexit__(self, *_args):
-            return False
+    assert await locate(PROJ, "plan.png", ORGANISATION) == StoredFile(ORGANISATION, FILE_ID, {"fileId": FILE_ID})
+    assert seen[-1]["x-request-context"] == "ZW52ZWxvcGU"
+    assert seen[-1]["x-request-context-sig"] == "c2ln"
 
-        async def get(self, url, *, params, headers):
-            seen.append(headers)
-            return SimpleNamespace(status_code=200, json=lambda: {"storageKey": "k"})
+    monkeypatch.setattr("agent.project_context.get_request_envelope_from_context", lambda: (None, None))
+    await locate(PROJ, "plan.png", ORGANISATION)
+    assert "x-request-context" not in seen[-1]
 
-    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
-    monkeypatch.setenv("GRID_INTERNAL_API_TOKEN", "tok")
-    monkeypatch.setattr(httpx, "AsyncClient", _Client)
-    monkeypatch.setattr("aiq_agent.project_context.get_request_envelope_from_context", lambda: ("ZW52ZWxvcGU", "c2ln"))
 
-    assert await _resolve_storage_location(PROJ, "plan.png") == ("k", None)
-    assert seen[-1]["x-grid-request-context"] == "ZW52ZWxvcGU"
-    assert seen[-1]["x-grid-request-context-sig"] == "c2ln"
+async def test_the_lookup_carries_the_revision_the_bff_names(monkeypatch):
+    from knowledge_layer.view_image import locate
 
-    monkeypatch.setattr("aiq_agent.project_context.get_request_envelope_from_context", lambda: (None, None))
-    await _resolve_storage_location(PROJ, "plan.png")
-    assert "x-grid-request-context" not in seen[-1]
+    from agent.common import bff_http
+
+    body = {"fileId": FILE_ID, "versionId": "v-7"}
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
+    monkeypatch.setattr(bff_http, "get_json", lambda path, **_kw: dict(body))
+
+    stored = await locate(PROJ, "plan.png", ORGANISATION)
+    assert stored is not None and (stored.file_id, stored.version_id) == (FILE_ID, "v-7")
+
+    del body["versionId"]
+    assert (await locate(PROJ, "plan.png", ORGANISATION)).version_id is None
+
+
+PERSONAL = "personal_org_org-1__user_user_1"
+NOTES = "Notizen_Wettbewerb.pdf"
+
+
+@pytest.fixture
+def personal_scope(monkeypatch):
+    token = bind_turn_decision(
+        signed_decision(
+            may={
+                "shelves": [
+                    {"collection": "s_c", "shelf": Shelf.SESSION.value},
+                    {"collection": PERSONAL, "shelf": Shelf.PERSONAL.value},
+                ],
+                "restrictedCollections": [PERSONAL],
+            }
+        )
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    for name in ("get_document_doc_classes", "get_document_display_titles", "get_document_folder_paths"):
+        monkeypatch.setattr(f"agent.knowledge.factory.{name}", lambda _c, _f: {})
+
+    async def _docs(collection):
+        if collection == PERSONAL:
+            return [AvailableDocument(file_name=NOTES)]
+        if collection == "s_c":
+            return [AvailableDocument(file_name="Skizze.pdf")]
+        return []
+
+    monkeypatch.setattr("agent.knowledge.get_available_documents_async", _docs)
+    monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _docs)
+    set_turn_documents(None)
+    yield
+    set_turn_documents(None)
+    reset_turn_decision(token)
+
+
+@pytest.fixture
+def personal_use(use):
+    use.drawable = {PERSONAL}
+    return use
+
+
+async def test_list_files_reports_meine_ablage_when_asked_for_it(personal_scope, personal_use):
+    message, admitted = await _round(lambda: _list_files(shelf="personal"), "list_files")
+
+    assert NOTES in message.content and "Skizze.pdf" not in message.content
+    assert personal_use.asked == [[PERSONAL]]
+    assert admitted[0] is message
+
+
+@pytest.mark.parametrize("revisions_of", [None, NOTES])
+async def test_a_preset_without_meine_ablage_refuses_it_before_reading_it(personal_scope, personal_use, revisions_of):
+    set_turn_intent(source_preset="law")
+    try:
+        text = await _list_files(shelf="personal", revisions_of=revisions_of)
+    finally:
+        set_turn_intent()
+
+    assert NOTES not in text and "Meine Ablage" in text
+    assert personal_use.asked == []
+
+
+async def test_list_files_without_a_shelf_lists_no_meine_ablage_file(personal_scope, personal_use):
+    message, _ = await _round(_list_files, "list_files")
+
+    assert "Skizze.pdf" in message.content and NOTES not in message.content
+    assert personal_use.asked == [] and personal_use.confined is False
+
+
+async def test_list_files_says_meine_ablage_is_closed_where_the_turn_may_not_draw_on_it(personal_scope, use):
+    use.drawable = set()
+
+    message, _ = await _round(lambda: _list_files(shelf="personal"), "list_files")
+
+    assert "Meine Ablage is not read in this conversation" in message.content
+    assert NOTES not in message.content and use.asked == []

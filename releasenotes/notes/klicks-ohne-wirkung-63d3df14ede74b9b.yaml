@@ -1,0 +1,18 @@
+---
+# area: documents
+# date: 2026-12-01
+fixes:
+  - >
+    Opening a file from search results in the Archiv now works for files that
+    sit in another folder; before, clicking such a result did nothing.
+  - >
+    A file whose upload to a chat failed or was cancelled can now be added
+    again, and ARCHOS then reads it; before, the chat refused it as „bereits
+    hinzugefügt“ although ARCHOS had never received it.
+  - >
+    „Datei anzeigen“ above the message field now always opens the file the
+    question is about, also after you switched pages.
+  - >
+    A file ARCHOS made opens when you click anywhere on its card, and „Im
+    Projekt öffnen“ takes you to the project's Ablage when the file is already
+    open beside the chat.

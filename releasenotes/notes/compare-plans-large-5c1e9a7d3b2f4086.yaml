@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-02
+improvements:
+  - >
+    Comparing two Fassungen now shows the plans as large as the screen allows.
+    It opens in the view that shows the drawing largest for its format, keeps
+    the view you last chose, and the list of changes folds away to a slim strip
+    (or with the key L) while the numbered markers stay on the plan.

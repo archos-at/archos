@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - >
+    Rechecking the open marks on a new revision now follows what moved: a door the new revision moved the way a
+    mark asked is judged where it now stands, with how far it moved, instead of at the empty place it left. A
+    mark that could go either way now says "Changed — check" rather than "Looks fixed" by a hair.

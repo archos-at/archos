@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react'
+import { describe, expect, test, vi } from 'vitest'
+import { render, screen } from '@/test-utils'
+import { I18nProvider } from '@/i18n'
+import type { InboxItemView } from '@/lib/inbox/types'
+import type { ProposalResponse } from '@/lib/proposals/types'
+import { NormDialogProvider } from '@/components/norms/norm-dialog-slot'
+import { NormDialog } from '@/features/base-knowledge/components/norm-dialog'
+import { InboxItemRow } from './InboxItemRow'
+import type { InboxNormDecisionClient } from './InboxNormSuggestionDecision'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => '/app/inbox',
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
+const edition: InboxItemView = {
+  id: 'i-edition',
+  type: 'base_knowledge.new_edition',
+  state: 'unread',
+  archived: false,
+  read: false,
+  actionable: true,
+  resourceType: 'organization',
+  resourceId: 'org-1',
+  anchorId: 'önorm b 1600@2023-02-01',
+  actorName: null,
+  actorUserId: null,
+  count: 1,
+  href: '/app/base-knowledge?entry=edition_b1600',
+  subject: 'ÖNORM B 1600:2017',
+  related: '2023-02-01',
+  via: 'OIB-RL 4 2023',
+  excerpt: 'Wohnbau Seestadt Baufeld D12, Dachausbau Mollardgasse',
+  mentions: [],
+  variant: 'via',
+  answerIn: null,
+  createdAt: '2026-11-19T09:00:00Z',
+  updatedAt: '2026-11-19T09:00:00Z',
+}
+
+const decisions = (): InboxNormDecisionClient => ({
+  read: vi.fn(async () => ({ proposal: { status: 'proposed', results: [] } }) as unknown as ProposalResponse),
+  apply: vi.fn(async () => ({ proposal: { status: 'applied', results: [] } }) as unknown as ProposalResponse),
+  dismiss: vi.fn(async () => ({ proposal: { status: 'dismissed', results: [] } }) as unknown as ProposalResponse),
+})
+
+const row = (item: InboxItemView) =>
+  render(
+    <I18nProvider initialLocale="de" fixedLocale>
+      <NormDialogProvider dialog={NormDialog}>
+        <ul>
+          <InboxItemRow item={item} normDecisionClient={decisions()} />
+        </ul>
+      </NormDialogProvider>
+    </I18nProvider>,
+  )
+
+describe('a new edition of a norm the office holds, in the Postfach', () => {
+  test('offers nothing more once the office holds the edition or no project is affected', () => {
+    row({ ...edition, state: 'resolved' })
+    expect(screen.queryByTestId('inbox-norm-actions')).not.toBeInTheDocument()
+  })
+})

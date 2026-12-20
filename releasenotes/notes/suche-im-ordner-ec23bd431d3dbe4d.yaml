@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    A search in your files now shows where each found file lies: the list
+    has a "Location" column with the folder path, and a card names its folder.
+    Click the place, or choose "Show in folder" in the file's menu, and the
+    folder opens with the file open in it.
+  - >
+    Inside a folder, the search offers "This folder" or "Everywhere". It still
+    searches the whole project, the office library or My files unless you
+    choose the folder; then it looks in that folder and every folder under it,
+    by name and, with Enter, by content.

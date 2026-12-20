@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-01
+fixes:
+  - >
+    When {productName} looks up the law through a link to one paragraph of a
+    gazette, it now reads that paragraph and cites it, instead of reporting it
+    found the law but could not read it. A link to a law's table of contents is
+    no longer cited as if its headings were the law's text.

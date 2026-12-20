@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-02
+fixes:
+  - >
+    An interactive view further down a long answer sometimes showed that it
+    could not be loaded; {productName} now loads it and sizes it once you scroll to it.

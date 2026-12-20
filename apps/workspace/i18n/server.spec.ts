@@ -1,0 +1,40 @@
+/**
+ * @vitest-environment node
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const OUTSIDE_A_REQUEST = '`cookies` was called outside a request scope.'
+const cookies = vi.fn()
+const headers = vi.fn()
+vi.mock('next/headers', () => ({
+  cookies: () => cookies(),
+  headers: () => headers(),
+}))
+
+const findSavedLocale = vi.fn()
+vi.mock('@/lib/user-preferences/locale', () => ({ findSavedLocale: () => findSavedLocale() }))
+
+import { runAsJobSlice } from '@/lib/jobs-queue/slice-scope'
+import { defaultLocale } from './config'
+import { answerExportCopy } from './namespaces/answer-export'
+import { getLocale, getTranslations } from './server'
+
+beforeEach(() => {
+  cookies.mockReset()
+  headers.mockReset()
+  findSavedLocale.mockReset()
+})
+
+describe('getLocale', () => {
+  it('answers the default in a job slice, which has no request to read', async () => {
+    cookies.mockRejectedValue(new Error(OUTSIDE_A_REQUEST))
+    headers.mockRejectedValue(new Error(OUTSIDE_A_REQUEST))
+
+    expect(await runAsJobSlice(() => getLocale())).toBe(defaultLocale)
+    expect(await runAsJobSlice(async () => (await getTranslations(answerExportCopy))('documentTitle'))).toEqual(
+      expect.any(String)
+    )
+    expect(cookies).not.toHaveBeenCalled()
+    expect(findSavedLocale).not.toHaveBeenCalled()
+  })
+})

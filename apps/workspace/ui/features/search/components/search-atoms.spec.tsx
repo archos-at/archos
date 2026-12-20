@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+
+import { render } from '@/test-utils'
+import { I18nProvider } from '@/i18n'
+import { leadUpToMatch } from '../lib/passage-window'
+import { FieldShortcut } from './search-atoms'
+
+const inGerman = (ui: ReactElement) =>
+  render(
+    <I18nProvider initialLocale="de" fixedLocale>
+      {ui}
+    </I18nProvider>
+  )
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('FieldShortcut', () => {
+  it('names the control key as the shell does, in the reader\'s language', () => {
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Win32')
+    const { container } = inGerman(<FieldShortcut />)
+    expect(Array.from(container.querySelectorAll('kbd')).map((key) => key.textContent)).toEqual(['Strg', 'K'])
+  })
+
+  it('shows ⌘ on a Mac', () => {
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    const { container } = inGerman(<FieldShortcut />)
+    expect(Array.from(container.querySelectorAll('kbd')).map((key) => key.textContent)).toEqual(['⌘', 'K'])
+  })
+})
+
+describe('leadUpToMatch', () => {
+  it('starts a long lead-in a few words before the first match, on a word boundary', () => {
+    const lead = 'Laut Gutachten der MA 37 vom Oktober beträgt die maximale '
+    const shown = leadUpToMatch([
+      { text: lead, match: false },
+      { text: 'Fluchtweglänge', match: true },
+      { text: ' 40 m.', match: false },
+    ])
+    expect(shown[0].text.length).toBeLessThanOrEqual(32)
+    expect(lead.endsWith(shown[0].text)).toBe(true)
+    expect(shown[0].text.startsWith(' ')).toBe(false)
+    expect(shown[1]).toEqual({ text: 'Fluchtweglänge', match: true })
+  })
+})

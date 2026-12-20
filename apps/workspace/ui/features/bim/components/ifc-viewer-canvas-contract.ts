@@ -1,0 +1,81 @@
+import type { BimCameraView, BimSection } from '../lib/viewer-camera'
+import type { BimViewerElement, Rgba } from '../lib/model-index'
+import type { Measured } from '../lib/viewer-measure'
+import type { LoadFailureCause } from '../lib/load-failure'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
+import type { StoreyLevel } from '../lib/elevation-marks'
+import type { ModelBox } from '../lib/section-axis'
+import type { RoomStamp } from '../lib/room-stamps'
+import type { PlanExport } from '../lib/plan-export'
+
+/** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
+export interface ModelHeights {
+  minMetres: number
+  maxMetres: number
+  storeyBaseMetres: number
+  box?: ModelBox
+}
+
+export interface IfcViewerCanvasProps {
+  sourceUrl: string
+  elements: readonly BimViewerElement[]
+  colorOverrides?: Map<number, Rgba>
+  isolatedExpressIds?: Set<number> | null
+  hiddenExpressIds?: ReadonlySet<number> | null
+  boxedExpressId?: number | null
+  selectedExpressId?: number | null
+  xrayKeepIds?: Set<number> | null
+  pickedExpressIds?: ReadonlySet<number> | null
+  onSelect?: (element: BimViewerElement | null, how?: { add: boolean }) => void
+  onSelectMany?: (elements: BimViewerElement[]) => void
+  onHover?: (hover: ViewerHover | null) => void
+  /** Where a context menu is about to open: the canvas then lets the menu open, and without this it never does. */
+  onContextTarget?: (target: ViewerContextTarget) => void
+  onStatus?: (status: IfcViewerStatus) => void
+  view?: BimCameraView
+  orthographic?: boolean
+  planar?: boolean
+  levels?: readonly StoreyLevel[]
+  rooms?: readonly RoomStamp[]
+  planExport?: PlanExport
+  section?: BimSection | null
+  onBounds?: (bounds: ModelHeights | null) => void
+  viewNonce?: number
+  fitNonce?: number
+  zoomToSelection?: boolean
+  focusNonce?: number
+  compact?: boolean
+  measuring?: boolean
+  measurements?: readonly Measured[]
+  onMeasure?: (measurement: Measured) => void
+  onMeasurePending?: (pending: boolean) => void
+  walking?: boolean
+  onWalkStand?: (standing: boolean) => void
+  captureNonce?: number
+  onCapture?: (dataUrl: string | null) => void
+  bridge?: ViewerBridge
+  onCubeView?: (view: BimCameraView) => void
+  className?: string
+}
+
+/** What a right-click, a long press or the context-menu key is about: the element under it, and the height it touched. */
+export interface ViewerContextTarget {
+  x: number
+  y: number
+  element: BimViewerElement | null
+  atMetres: number | null
+}
+
+export interface ViewerHover {
+  element: BimViewerElement
+  x: number
+  y: number
+}
+
+export interface IfcViewerStatus {
+  phase: 'idle' | 'downloading' | 'parsing' | 'ready' | 'error'
+  percent: number | null
+  meshCount: number
+  cause?: LoadFailureCause
+  bytes?: { loaded: number; total: number }
+}

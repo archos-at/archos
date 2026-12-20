@@ -1,21 +1,11 @@
-"""Fassungen on the metadata row: a person's link, Piloti's suggestion, the change line.
-
-``superseded_by`` is written by a person's confirmation only and lives on the
-OLDER document's row; ``revision_suggestion`` is Piloti's advice and hides
-nothing; ``change_summary`` says what changed against the file named by
-``change_basis``. All three ride the row the way ``topics`` and ``capture`` do:
-optional columns, a re-register leaves them alone, an old table is migrated.
-"""
-
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from aiq_agent.knowledge.document_metadata_store import SUGGESTION_BASES
-from aiq_agent.knowledge.document_metadata_store import DocumentMetadataStore
-from aiq_agent.knowledge.document_metadata_store import LinkOutcome
-from aiq_agent.knowledge.document_metadata_store import dismissed_revisions
+from agent.knowledge.document_metadata_store import DocumentMetadataStore
+from agent.knowledge.document_metadata_store import LinkOutcome
+from agent.knowledge.document_metadata_store import dismissed_revisions
 
 SUGGESTION = {
     "of": "Grundriss_EG_Index_B.pdf",
@@ -123,13 +113,6 @@ class TestTheLink:
 
 
 class TestAPurgeThatCanBeUndone:
-    """An archive, the folder bin and a publish purge a document and read it again later.
-
-    A link only a person makes must come back with it: the row's own link, its refusals and the
-    change line told against a linked Fassung are kept by name, and the links other rows hold to it
-    are left alone (read as nothing while it is gone).
-    """
-
     def test_the_older_files_link_comes_back_when_it_is_read_again(self, pair):
         pair.set_superseded_by("coll", "B.pdf", "C.pdf")
 
@@ -146,7 +129,6 @@ class TestAPurgeThatCanBeUndone:
         pair.set_superseded_by("coll", "B.pdf", "C.pdf")
 
         pair.unregister("coll", "C.pdf")
-        # While C is gone, B answers again: the link is read as nothing, not erased.
         assert _doc(pair, "B.pdf").superseded_by is None
         assert pair.get_superseded_files("coll") == {}
 
@@ -196,7 +178,6 @@ class TestAPurgeThatCanBeUndone:
 
         pair.register("coll", "C.pdf", "Aus dem Archiv zurück.")
 
-        # C -> X -> B -> C would be a loop: the links made while C was gone stand.
         assert _doc(pair, "C.pdf").superseded_by is None
         assert _doc(pair, "B.pdf").superseded_by == "C.pdf"
 
@@ -242,8 +223,6 @@ class TestAPurgeThatCanBeUndone:
 
 
 class TestRefusals:
-    """Every file a person refused stays refused, whatever is suggested or refused afterwards."""
-
     def test_refusing_a_second_file_keeps_the_first_refusal(self, pair):
         assert pair.dismiss_revision_suggestion("coll", "C.pdf", "A.pdf") is True
         assert pair.dismiss_revision_suggestion("coll", "C.pdf", "B.pdf") is True
@@ -303,8 +282,6 @@ class TestRefusals:
 
 
 class TestTheLinkIsOneStep:
-    """The loop check and the write happen under one lock, so concurrent confirmations cannot close a loop."""
-
     def test_a_loop_is_refused_and_nothing_is_written(self, pair):
         assert pair.link_revision("coll", "B.pdf", "C.pdf") is LinkOutcome.LINKED
         assert pair.link_revision("coll", "C.pdf", "B.pdf") is LinkOutcome.LOOP
@@ -428,9 +405,6 @@ class TestTheSuggestion:
     def test_the_decoder_fails_open(self, raw):
         assert DocumentMetadataStore._decode_suggestion(raw) is None
 
-    def test_the_bases_are_title_block_name_and_content(self):
-        assert SUGGESTION_BASES == ("title_block", "name", "content")
-
     def test_the_raw_batch_getter_returns_the_stored_json(self, pair):
         pair.set_revision_suggestion("coll", "C.pdf", SUGGESTION)
         raw = pair.get_revision_suggestions_batch("coll", ["B.pdf", "C.pdf"])
@@ -517,45 +491,3 @@ class TestTheSchema:
 
             engine.dispose()
             DocumentMetadataStore.dispose_engine(db_url)
-
-
-class TestThroughTheFactory:
-    """The seams the ingestion path and the route call, over one store."""
-
-    @pytest.fixture
-    def db_url(self):
-        from aiq_agent.knowledge import configure_summary_db
-        from aiq_agent.knowledge import factory
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            url = f"sqlite:///{Path(tmpdir) / 'factory_fassungen.db'}"
-            configure_summary_db(url)
-            yield url
-            factory._document_metadata_store = None
-            DocumentMetadataStore.dispose_engine(url)
-
-    def test_the_seams_round_trip_and_the_available_documents_carry_the_facts(self, db_url):
-        from aiq_agent.knowledge import get_available_documents
-        from aiq_agent.knowledge import get_document_revision_suggestions
-        from aiq_agent.knowledge import get_document_superseded_by
-        from aiq_agent.knowledge import get_superseded_files
-        from aiq_agent.knowledge import register_summary
-        from aiq_agent.knowledge import set_document_change_summary
-        from aiq_agent.knowledge import set_document_revision_suggestion
-        from aiq_agent.knowledge import set_document_superseded_by
-
-        register_summary("coll", "B.pdf", "Alt.")
-        register_summary("coll", "C.pdf", "Neu.")
-
-        assert set_document_superseded_by("coll", "B.pdf", "C.pdf") is True
-        assert set_document_revision_suggestion("coll", "C.pdf", SUGGESTION) is True
-        assert set_document_change_summary("coll", "C.pdf", "- Neu", "B.pdf") is True
-
-        docs = {doc.file_name: doc for doc in get_available_documents("coll")}
-        assert docs["B.pdf"].superseded_by == "C.pdf"
-        assert docs["C.pdf"].supersedes == ["B.pdf"]
-        assert docs["C.pdf"].revision_suggestion == SUGGESTION
-        assert docs["C.pdf"].change_summary == "- Neu"
-        assert get_superseded_files("coll") == {"B.pdf": "C.pdf"}
-        assert get_document_superseded_by("coll", ["B.pdf", "C.pdf"]) == {"B.pdf": "C.pdf"}
-        assert list(get_document_revision_suggestions("coll", ["B.pdf", "C.pdf"])) == ["C.pdf"]

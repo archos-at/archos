@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-03
+features:
+  - >
+    Detect rooms now names each room from the plan's legend, leaves out wall
+    fills and door pockets, and lists a room whose walls do not close without
+    an area. Count takes one kind of symbol in an area, pointed at or named in
+    words, keeps the unsure places apart and also works on scanned plans.

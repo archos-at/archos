@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-02
+features:
+  - >
+    After counting a symbol on a plan, such as every door, Mark all as findings
+    turns each place found into its own finding in one step: choose deviation,
+    undecidable, met or not read, and undo it within a few seconds if you
+    picked the wrong one. The agent can do the same for you as one proposal.

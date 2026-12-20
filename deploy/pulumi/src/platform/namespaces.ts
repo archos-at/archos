@@ -1,21 +1,21 @@
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import { GridConfig } from "../config";
+import { DeployConfig } from '../config'
+import { logicalName, objectName } from "../names";
+import { BACKGROUND_WORK } from "../config/background-work";
+import { CMS } from "../config/cms";
 
-/** The single namespace holding every app + data workload. */
 export function makeAppNamespace(
-  cfg: GridConfig,
+  cfg: DeployConfig,
   provider: k8s.Provider,
 ): k8s.core.v1.Namespace {
   return new k8s.core.v1.Namespace(
-    "grid-ns",
+    logicalName("grid-ns"),
     {
       metadata: {
         name: cfg.namespace,
         labels: {
-          "app.kubernetes.io/part-of": "grid-oib",
-          // Baseline Pod Security Standard: our images run as non-root
-          // (backend UID 1000, frontend UID 1001) so this is satisfied.
+          "app.kubernetes.io/part-of": objectName("partOf"),
           "pod-security.kubernetes.io/enforce": "baseline",
         },
       },
@@ -24,11 +24,14 @@ export function makeAppNamespace(
   );
 }
 
-/** Convenience: default metadata labels applied to every workload. */
 export function commonLabels(component: string): pulumi.Input<{ [k: string]: string }> {
   return {
     "app.kubernetes.io/name": component,
-    "app.kubernetes.io/part-of": "grid-oib",
+    "app.kubernetes.io/part-of": objectName("partOf"),
     "app.kubernetes.io/managed-by": "pulumi",
   };
+}
+
+export function appNamespaces(cfg: DeployConfig): string[] {
+  return [cfg.namespace, BACKGROUND_WORK.namespace, ...(cfg.cms.enabled ? [CMS.namespace] : [])];
 }

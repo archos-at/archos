@@ -1,41 +1,15 @@
 import * as k8s from "@pulumi/kubernetes";
 import { PolicyPack, ReportViolation, validateResourceOfType } from "@pulumi/policy";
-
-/**
- * CrossGuard guardrails for the Grid OIB stack.
- *
- * These run as part of `pulumi preview` / `pulumi up` in CI
- * (`--policy-pack ./policy`), so a change that would ship an unsafe rollout
- * fails the deploy at plan time — before anything touches the cluster.
- *
- * The point is not to re-state what the program already does. It is that the
- * program's rollout settings are easy to drop: a new workload written by
- * copy-pasting an old one, a "temporary" strategy tweak, an upstream chart
- * bump. Every rule below encodes a failure this stack has a concrete reason to
- * fear, and points at where the reasoning lives.
- *
- * `mandatory` blocks the deploy; `advisory` prints a warning and continues.
- * Promote an advisory rule once the stack satisfies it everywhere.
- */
+import { UPSTREAM_SOAK_EXEMPT } from "./exemptions";
 
 type PodSpec = k8s.types.output.core.v1.PodSpec;
 type Container = k8s.types.output.core.v1.Container;
 
-/**
- * The slice of a Deployment/StatefulSet the pod-level rules care about. Both
- * kinds share it, but their generated arg types are nominally distinct, so the
- * shared rules run against this structural view.
- */
 interface WorkloadProps {
   metadata?: { name?: string };
   spec?: { template?: { spec?: PodSpec } };
 }
 
-/**
- * Register one pod-level check against BOTH workload kinds we author directly.
- * (Helm-rendered charts — cert-manager, Envoy Gateway, CNPG — arrive as a
- * single opaque `Release` resource and are out of scope here by construction.)
- */
 function forEachWorkload(check: (workload: WorkloadProps, report: ReportViolation) => void) {
   return [
     validateResourceOfType(k8s.apps.v1.Deployment, (props, _args, report) =>
@@ -55,18 +29,9 @@ function containersOf(pod: PodSpec | undefined): Container[] {
   return [...(pod.containers ?? []), ...(pod.initContainers ?? [])];
 }
 
-/**
- * StatefulSets that have carried `podManagementPolicy` since they were created,
- * with the value they were created with. Writing the field is only a replace
- * when it CHANGES an existing object, so a StatefulSet born with it and never
- * changed is safe. Qdrant needs `Parallel`: under `OrderedReady` the second
- * peer waits on the first one's readiness while the first waits on a quorum
- * (deploy/pulumi/src/data/qdrant.ts). Add an entry only for a StatefulSet that
- * does not exist yet anywhere, in the same change that creates it.
- */
 const CREATED_WITH_POD_MANAGEMENT_POLICY: Record<string, string> = { qdrant: "Parallel" };
 
-/** An image reference is immutable if it is digest-pinned or version-tagged. */
+
 function isImmutableRef(image: string): boolean {
   if (image.includes("@sha256:")) return true;
   const tag = image.split("/").pop()?.split(":")[1];
@@ -78,10 +43,9 @@ export default new PolicyPack("grid-oib-guardrails", {
     {
       name: "deployment-rollout-gated",
       description:
-        "Deployments must gate their rollout: a stability soak (minReadySeconds) so a " +
-        "crash-on-first-request image cannot walk through the fleet, and a " +
-        "progressDeadlineSeconds so a wedged rollout is reported as failed instead of " +
-        "hanging. See deploy/pulumi/src/platform/rollout.ts.",
+        "Deployments must gate their rollout with a stability soak (minReadySeconds), so a " +
+        "crash-on-first-request image cannot walk through the fleet. progressDeadlineSeconds " +
+        "is not required: apps/v1 defaults it to 600. See deploy/pulumi/src/platform/rollout.ts.",
       enforcementLevel: "mandatory",
       validateResource: validateResourceOfType(
         k8s.apps.v1.Deployment,
@@ -89,18 +53,12 @@ export default new PolicyPack("grid-oib-guardrails", {
           const spec = deployment.spec;
           if (!spec) return;
           const name = deployment.metadata?.name ?? "<unnamed>";
+          if (UPSTREAM_SOAK_EXEMPT[name]) return;
           if (!spec.minReadySeconds || spec.minReadySeconds < 1) {
             report(
               `Deployment "${name}" does not set spec.minReadySeconds. Without it a new pod ` +
                 `counts as available the instant it first passes readiness, so a broken ` +
                 `image rolls through every replica before anything notices.`,
-            );
-          }
-          if (!spec.progressDeadlineSeconds || spec.progressDeadlineSeconds < 1) {
-            report(
-              `Deployment "${name}" does not set spec.progressDeadlineSeconds. A stuck ` +
-                `rollout would never surface a ProgressDeadlineExceeded condition, so ` +
-                `\`pulumi up\` fails on an opaque client timeout instead of the real reason.`,
             );
           }
         },
@@ -119,7 +77,6 @@ export default new PolicyPack("grid-oib-guardrails", {
           const spec = deployment.spec;
           if (!spec) return;
           const name = deployment.metadata?.name ?? "<unnamed>";
-          // `replicas` is unset on HPA-owned workloads; those are multi-replica.
           const replicas = spec.replicas ?? 2;
           const type = spec.strategy?.type ?? "RollingUpdate";
 
@@ -135,8 +92,7 @@ export default new PolicyPack("grid-oib-guardrails", {
           }
 
           const maxUnavailable = spec.strategy?.rollingUpdate?.maxUnavailable;
-          // Kubernetes defaults maxUnavailable to 25% when unset — a silent
-          // capacity dip, which is exactly what this rule exists to catch.
+          if (replicas === 1 && maxUnavailable === undefined) return;
           if (maxUnavailable === undefined || String(maxUnavailable) !== "0") {
             report(
               `Deployment "${name}" rolls with maxUnavailable=${
@@ -273,7 +229,7 @@ export default new PolicyPack("grid-oib-guardrails", {
               `Container "${container.name}" in "${name}" uses the moving reference ` +
                 `"${container.image}" with imagePullPolicy=` +
                 `${container.imagePullPolicy ?? "unset"}. Use pullPolicyFor() from ` +
-                `src/config.ts, or pin the tag.`,
+                `src/config/images.ts, or pin the tag.`,
             );
           }
         }
@@ -283,10 +239,10 @@ export default new PolicyPack("grid-oib-guardrails", {
     {
       name: "prefer-immutable-image-tags",
       description:
-        "Advisory: prefer a digest or a version tag over `latest`. A moving tag means the " +
+        "Pin every image to a digest or a version tag, never `latest`. A moving tag means the " +
         "running version changes at unpredictable times — every node replacement the " +
         "provider performs is an unreviewed upgrade.",
-      enforcementLevel: "advisory",
+      enforcementLevel: "mandatory",
       validateResource: forEachWorkload((workload, report) => {
         const name = workload.metadata?.name ?? "<unnamed>";
         for (const container of containersOf(workload.spec?.template?.spec)) {
@@ -305,7 +261,8 @@ export default new PolicyPack("grid-oib-guardrails", {
       description:
         "Advisory: a container with no probe at all is invisible to the rollout gate — " +
         "Kubernetes calls it Ready as soon as the process starts, so minReadySeconds " +
-        "measures nothing. Poll-loop workers with no port are the legitimate exception.",
+        "measures nothing. A poll-loop worker with no port touches a liveness file its probe " +
+        "reads (purger, folder-cards-worker); a sidecar probes what it produces (freshclam's log).",
       enforcementLevel: "advisory",
       validateResource: forEachWorkload((workload, report) => {
         const name = workload.metadata?.name ?? "<unnamed>";

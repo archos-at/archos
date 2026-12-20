@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-15
 features:
   - >
     A task can now run once on a date you choose, recur, or run only when you

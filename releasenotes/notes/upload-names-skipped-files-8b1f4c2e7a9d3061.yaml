@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-01
+fixes:
+  - >
+    When several files of an upload are skipped, the notice now names each
+    file and why it was skipped, such as „bereits hinzugefügt“ or too large;
+    before, it said only „2 Dateien haben Probleme“.

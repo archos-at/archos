@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-29
 fixes:
   - >
     Dateien and the Archiv now use the same words for reading a document:

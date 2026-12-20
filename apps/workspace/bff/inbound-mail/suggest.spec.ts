@@ -1,0 +1,147 @@
+/**
+ * @vitest-environment node
+ *
+ * The agent's suggestion for a held mail, the rules (`./suggest`): what is asked
+ * about, what the model reads (names and labels, never the text), how the
+ * answer is stored, and whether a person's decision followed it.
+ */
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend.test' }))
+
+import { mailFilingBody } from '@/lib/filing/judge'
+import type { FilingFolderInput } from '@/lib/filing/types'
+import { FILE_PART_ID, FOLDER_ID, TEXT_PART_ID, filePart, heldMail, textPart } from './__fixtures__/review'
+import {
+  attachmentsToPlace,
+  inboundMailSuggestionSchema,
+  mailFilingInput,
+  readSuggestion,
+  senderDomainOf,
+  suggestionSkipReason,
+  suggestionsFrom,
+  textToPlace,
+} from './suggest'
+
+const FOLDERS: FilingFolderInput[] = [{ path: 'Tragwerk', description: 'Statik und Tragwerksplanung', docTypes: ['Gutachten'] }]
+const CONTEXT = { mask: (written: string) => written, folders: FOLDERS, conventions: [], locale: 'de' }
+
+const OWN_TEXT = 'Sehr geehrte Frau Architektin, anbei die Statik. Das Honorar überweisen Sie bitte auf AT61 1904 3002 3457 3201.'
+
+describe('who is asked about', () => {
+  it('asks about a confirmed sender’s waiting mail', () => {
+    expect(suggestionSkipReason(heldMail())).toBeNull()
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_verified' }))).toBeNull()
+  })
+
+  it('asks about an unconfirmed sender too: a suggestion only pre-fills what a person still files', () => {
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_none' }))).toBeNull()
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_unaligned' }))).toBeNull()
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'member_unverified', senderReason: 'dkim_none' }))).toBeNull()
+  })
+
+  it('never about automatic mail, or a mail that no longer waits', () => {
+    expect(suggestionSkipReason(heldMail({ automatic: true }))).toBe('automatic')
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_none', automatic: true }))).toBe(
+      'automatic',
+    )
+    expect(suggestionSkipReason(heldMail({ status: 'settled' }))).toBe('not_waiting')
+    expect(suggestionSkipReason(heldMail({ senderTrust: null }))).toBe('not_waiting')
+  })
+
+  it('never about an impersonation, a member’s address its domain did not sign, or a member’s name on another address', () => {
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'member_unverified', senderReason: 'dkim_fail' }))).toBe('impersonation')
+    expect(suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_policy' }))).toBe('impersonation')
+    expect(
+      suggestionSkipReason(heldMail({ senderTrust: 'external_verified', senderUserId: null, senderFlags: ['claims_member_name'] })),
+    ).toBe('impersonation')
+    expect(
+      suggestionSkipReason(heldMail({ senderTrust: 'external_unverified', senderUserId: null, senderReason: 'dkim_none', senderFlags: ['claims_member_name'] })),
+    ).toBe('impersonation')
+  })
+})
+
+describe('what is placed', () => {
+  it('places the waiting attachments whose names passed the check, in position order', () => {
+    const parts = [
+      filePart({ id: 'p3', position: 3, filename: 'Honorar.pdf', nameStopTerms: ['Honorar'], riskFlags: ['name_stop'] }),
+      filePart({ id: 'p2', position: 2, filename: 'Makro.xlsm', riskFlags: ['type_not_accepted'] }),
+      filePart({ id: 'p4', position: 4, filename: 'Virus.pdf', scanStatus: 'infected' }),
+      filePart({ id: 'p5', position: 5, state: 'dismissed' }),
+      filePart({ id: 'p6', position: 6, filename: null }),
+      filePart(),
+      textPart(),
+    ]
+    expect(attachmentsToPlace(parts).map((part) => part.id)).toEqual([FILE_PART_ID])
+  })
+
+  it('places the text only when the mail matched no Verlauf: a match is its own suggestion', () => {
+    expect(textToPlace(heldMail(), [textPart(), filePart()])).toBeNull()
+    expect(textToPlace(heldMail({ threadMatch: [] }), [textPart(), filePart()])?.id).toBe(TEXT_PART_ID)
+    expect(textToPlace(heldMail({ threadMatch: [] }), [textPart({ state: 'dismissed' })])).toBeNull()
+  })
+
+  it('has nothing to place when no attachment passed and the text matched', () => {
+    expect(mailFilingInput(heldMail(), [textPart(), filePart({ nameStopTerms: ['Statik'] })], CONTEXT)).toBeNull()
+  })
+
+  it('names the sender’s domain, never the address', () => {
+    expect(senderDomainOf(heldMail())).toBe('statik-weber.at')
+    expect(senderDomainOf(heldMail({ senderAddress: null, signerDomain: 'Wien.GV.at' }))).toBe('wien.gv.at')
+    expect(senderDomainOf(heldMail({ senderAddress: null, signerDomain: null }))).toBeNull()
+  })
+})
+
+describe('what the model reads (D21): names and labels, never the text or the bytes', () => {
+  const mail = heldMail({ threadMatch: [], senderName: 'DI Petra Weber' })
+  const parts = [textPart({ sha256: 'd'.repeat(64) }), filePart()]
+
+  it('sends the attachment names and the subject masked, the sender’s domain and the folders, nothing else', () => {
+    const mask = (written: string) => written.replace('Einreichung', '███').replace('S-101', '███')
+    const input = mailFilingInput(mail, parts, { ...CONTEXT, mask })
+    expect(input).toEqual({
+      locale: 'de',
+      folders: FOLDERS,
+      conventions: [],
+      attachments: [{ id: FILE_PART_ID, file: '███_C.pdf' }],
+      mail: { subject: 'AW: Statik ███', senderDomain: 'statik-weber.at', textId: TEXT_PART_ID },
+      trace: { mailId: mail.id, projectId: mail.projectId, senderClass: mail.senderClass },
+    })
+  })
+
+  it('carries no body, no sender name or address, no storage key and no digest in the request', () => {
+    const input = mailFilingInput(mail, parts, CONTEXT)
+    expect(input).not.toBeNull()
+    const body = JSON.stringify(mailFilingBody(input as NonNullable<typeof input>))
+    for (const word of OWN_TEXT.split(/\s+/).filter((word) => word.length > 6)) expect(body).not.toContain(word)
+    expect(body).not.toContain('DI Petra Weber')
+    expect(body).not.toContain('p.weber@')
+    expect(body).not.toContain('_inbound-mail')
+    expect(body).not.toContain('read.json')
+    expect(body).not.toContain('d'.repeat(64))
+    expect(body).not.toMatch(/"(body|text|own_text|ownText|summary|bytes|content)"\s*:/)
+  })
+})
+
+describe('the stored suggestion', () => {
+  const placements = [
+    { partId: FILE_PART_ID, folder: 'tragwerk', newFolder: null, documentType: 'Gutachten' as const, reason: 'Die Statik.' },
+    { partId: TEXT_PART_ID, folder: 'Korrespondenz', newFolder: { description: null }, documentType: null, reason: 'Schriftverkehr.' },
+    { partId: 'ghost', folder: 'Gelöscht', newFolder: null, documentType: null, reason: 'Ein Ordner, den es nicht mehr gibt.' },
+  ]
+
+  it('names an existing folder by id and path, a convention as a new folder, and drops a folder that is gone', () => {
+    const stored = suggestionsFrom(placements, [{ id: FOLDER_ID, path: 'Tragwerk' }])
+    expect(Object.fromEntries(stored)).toEqual({
+      [FILE_PART_ID]: { folderId: FOLDER_ID, folderPath: 'Tragwerk', newFolder: false, documentType: 'Gutachten', reason: 'Die Statik.' },
+      [TEXT_PART_ID]: { folderId: null, folderPath: 'Korrespondenz', newFolder: true, documentType: null, reason: 'Schriftverkehr.' },
+    })
+    for (const suggestion of stored.values()) expect(inboundMailSuggestionSchema.safeParse(suggestion).success).toBe(true)
+  })
+
+  it('reads back only the shape it writes', () => {
+    expect(readSuggestion(null)).toBeNull()
+    expect(readSuggestion({ folder: 'Tragwerk' })).toBeNull()
+    expect(readSuggestion({ folderId: null, folderPath: 'A', newFolder: true, documentType: 'Plan', reason: 'x' })).toBeNull()
+  })
+})

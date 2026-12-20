@@ -1,57 +1,13 @@
 #!/usr/bin/env python3
-"""Decide which tests a pull request runs: the whole suite, or only what its change can reach.
-
-Two questions, answered once in the Plan job for both test tiers.
-
-**What changed?** Against the pull request's last green CI run when it has
-one, not against its base: the tests that run passed, so a push that only
-answers a review comment re-runs only what that push reaches. The set is the
-pull request's own diff since that run's head, plus every file `develop` (the
-base) changed since shortly before that run, because the merge commit CI tests
-carries both. With no green run yet, it is the whole pull request against its
-base. Each run's selection was sound against its own reference, so chaining
-them is sound too.
-
-**Python** (pytest-testmon). Every green push to develop records which test
-executed which function (`backend-testmon`); a pull request's own runs keep
-their database per pull request, so the next push starts from it. The run is
-FULL when the change touches what testmon cannot see:
-
-- a conftest, a fixture directory, the lockfile or any pyproject.toml;
-- how the backend jobs run (ci.yml, its setup action, the task files, the
-  filters, this script);
-- Python outside the tested packages (scripts/, deploy/, frontends/benchmarks/,
-  ...), which tests load by path or in a subprocess;
-- a non-Python file under a package's src/ that no test names;
-- no recorded database (first run, evicted cache).
-A non-Python input (a config, a prompt, a skill, a JSON schema) is invisible
-to coverage, so every test file that names it is added.
-
-**UI** (`vitest related`). The specs whose import graph reaches a changed file,
-plus every spec that reads files from disk instead of importing them (route
-walkers, schema and migration checks), which no import graph can connect to a
-change. FULL when the change reaches what every spec loads: the package
-manifest, the vitest config and setup, the mocks the setup installs, the
-tsconfig, or how the frontend jobs run.
-
-The whole suite, sharded and coverage-gated, still runs on every push to
-develop, which the deploy waits for (deploy.yml), so anything a selection
-misses turns develop red before it reaches staging.
-
-Usage: pr_selection.py BASE
-Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF
-(all optional: without them there is no previous green run and no recorded
-database, so the answer is the whole PR, and full for Python).
-Writes `since`, `py_mode`, `py_extra`, `ui_mode` and `ui_files` to
-$GITHUB_OUTPUT.
-"""
 
 from __future__ import annotations
 
+import ast
 import datetime
 import fnmatch
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -62,21 +18,17 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-UI = "frontends/ui/"
+UI = "apps/workspace/"
 
 Get = Callable[[str], Any]
 
-# The cache key prefix the develop push saves the testmon databases under.
 CACHE_PREFIX = "testmon-"
-# How far before a green run's start a base commit still counts as possibly
-# unseen by it: the run checked out the base when it started, and a merge's
-# commit date is when it landed. Generous on purpose; it only widens the set.
 BASE_SLACK = datetime.timedelta(hours=1)
 
 PY_FULL = (
     "**/conftest.py",
     "conftest.py",
-    "tests/fixtures/**",
+    "tests/fixtures/*.py",
     "tests/__init__.py",
     "uv.lock",
     "pyproject.toml",
@@ -86,87 +38,181 @@ PY_FULL = (
     ".github/workflows/ci.yml",
     ".github/filters.yml",
     ".github/actions/setup-python-env/**",
+    ".github/actions/setup-workspace/**",
+    ".github/actions/setup-bun/**",
     "ci/pr_selection.py",
-    # The claim-queue suites run on a throwaway Postgres this script builds.
     "scripts/rls-test-db.sh",
 )
 
-# Where testmon sees Python: the packages under test and the tests themselves.
 PY_TRACKED = (
-    "src/**",
     "tests/**",
-    "frontends/aiq_api/src/**",
-    "frontends/aiq_api/tests/**",
-    "sources/*/src/**",
-    "sources/*/tests/**",
+    "apps/agent-host/src/**",
+    "apps/agent-host/tests/**",
+    "packages/*/src/**",
+    "packages/*/tests/**",
+    "packages/*/testing/**",
+    "evals/**",
 )
 
-# Where a test reads a non-Python file it does not import.
-PY_TEST_ROOTS = ("tests", "frontends/aiq_api/tests", "sources")
+PY_TEST_ROOTS = ("tests", "apps/agent-host/tests", "packages", "evals")
 
-# A non-Python file under these that no test names is code testmon cannot see
-# (package data read at runtime), so it forces a full run rather than none.
-PY_PACKAGE_SRC = ("src/**", "frontends/aiq_api/src/**", "sources/*/src/**")
+PY_FIXTURES = "tests/fixtures/"
 
-# What every UI spec loads before its own imports, so no graph sees it.
+PY_PACKAGE_SRC = ("apps/agent-host/src/**", "packages/*/src/**", "evals/*/src/**", "evals/*/fixtures/**")
+
 UI_FULL = (
     UI + "package.json",
     UI + "bun.lock",
     UI + "tsconfig*.json",
-    UI + "vitest.config.*",
+    UI + "bunfig.toml",
     UI + "next.config.ts",
-    UI + "config/vitest/**",
-    UI + "src/mocks/**",
-    # Imported by the mock handlers the setup file installs.
-    UI + "src/adapters/api/documents-schemas.ts",
-    UI + "src/features/documents/types.ts",
-    UI + "src/lib/upload-screening/policy.ts",
+    UI + "config/test-runner/**",
+    UI + "scripts/related-specs.mjs",
+    UI + "scripts/blast-radius.mjs",
+    UI + "tests/mocks/**",
+    UI + "ui/adapters/api/documents-schemas.ts",
+    UI + "ui/features/documents/types.ts",
+    UI + "bff/upload-screening/policy.ts",
     "Taskfile.yml",
-    "taskfiles/frontend.yml",
+    "taskfiles/workspace.yml",
     ".github/workflows/ci.yml",
     ".github/filters.yml",
     ".github/actions/setup-bun/**",
+    ".github/actions/setup-workspace/**",
     "ci/pr_selection.py",
 )
 
-# What a UI spec can read at all: its own tree, the configs and shared schemas
-# the BFF loads, and the root scripts its walkers check. A change to none of
-# these since the last green run leaves every UI result standing.
-UI_INPUTS = (UI + "**", "configs/**", "shared/**", "scripts/**", "src/aiq_agent/cards/**")
+UI_INPUTS = (
+    UI + "**",
+    "configs/**",
+    "contracts/**",
+    "scripts/**",
+    "packages/agent/src/agent/cards/**",
+    "tests/fixtures/**",
+)
 
-# The spec files vitest collects (vitest.config.ts `include`).
-UI_SPECS = (
-    "src/**/*.spec.ts",
-    "src/**/*.spec.tsx",
-    "src/**/*.test.ts",
-    "src/**/*.test.tsx",
+_SOURCE_DIRS = ("app", "bff", "ui", "i18n", "shared", "types", "utils", "config")
+_SPEC_INCLUDE = (
+    *(f"{root}/**/*.{kind}.{ext}" for root in _SOURCE_DIRS for kind in ("spec", "test") for ext in ("ts", "tsx")),
+    "*.spec.ts",
+    "*.spec.tsx",
+    "*.test.ts",
+    "*.test.tsx",
+    "tests/**/*.spec.ts",
+    "tests/**/*.spec.tsx",
     "tests/**/*.test.ts",
     "tests/**/*.test.tsx",
     "purger/**/*.spec.mjs",
-    "scheduler/**/*.spec.mjs",
     "observability/**/*.spec.mjs",
     "workers/**/*.spec.mjs",
     "scripts/**/*.spec.mjs",
+    "config/**/*.spec.mjs",
     "eslint-rules/**/*.spec.mjs",
 )
+UI_SPECS = _SPEC_INCLUDE + tuple(glob.replace("/**/", "/") for glob in _SPEC_INCLUDE)
 
-# A spec that reads the tree from disk: route and key walkers, migration and
-# schema checks. Their inputs are not imports, so they run on every selection.
+# declares them in a `// @disk-inputs:` line (globs relative to apps/workspace),
 READS_DISK = re.compile(
     r"""from ['"](?:node:)?fs(?:/promises)?['"]|require\(['"](?:node:)?fs|readdirSync|readFileSync|globSync"""
 )
+DISK_INPUTS = re.compile(r"^\s*//\s*@disk-inputs:\s*(.+)$", re.MULTILINE)
+SPAWNS = re.compile(r"""['"](?:node:)?child_process['"]""")
+
+DiskReaders = dict[str, tuple[str, ...] | None]
+
+
+def declared_inputs(source: str) -> tuple[str, ...] | None:
+    found = DISK_INPUTS.search(source)
+    if not found or SPAWNS.search(source):
+        return None
+    globs = (glob.strip() for glob in found.group(1).split(","))
+    return tuple(posixpath.normpath(posixpath.join(UI, glob)).replace("[", "[[]") for glob in globs if glob)
 
 
 def _matches(path: str, patterns: Iterable[str]) -> bool:
     return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
 
 
-def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool) -> tuple[str, list[str], str]:
-    """`(mode, extra test files, reason)` for the Python suites.
+def _reads(path: str, file: str, text: str) -> bool:
+    name = Path(path).name
+    if Path(file).name.startswith("test_") and (path in text or name in text):
+        return True
+    if any(f"{lead}{name}{quote}" in text for lead in ("/", '"', "'") for quote in ('"', "'")):
+        return True
+    if not path.startswith(PY_FIXTURES):
+        return False
+    parts = Path(path).parent.relative_to(PY_FIXTURES).parts
+    return any(form in text for part in parts for form in (f"fixtures/{part}", f"/{part}/", f"'{part}'", f'"{part}"'))
 
-    `test_files` maps each test file's repo-relative path to its text; `recorded`
-    says whether a testmon database from develop exists.
-    """
+
+def declared_python_inputs(source: str) -> tuple[str, ...]:
+    if "DISK_INPUTS" not in source:
+        return ()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "DISK_INPUTS" for t in node.targets):
+            return tuple(ast.literal_eval(node.value))
+    return ()
+
+
+def _declarers(path: str, test_files: dict[str, str]) -> set[str]:
+    return {
+        file
+        for file, text in test_files.items()
+        if Path(file).name.startswith("test_") and _matches(path, declared_python_inputs(text))
+    }
+
+
+def _readers(path: str, test_files: dict[str, str]) -> set[str]:
+    words = [Path(path).name]
+    if path.startswith(PY_FIXTURES):
+        words += Path(path).parent.relative_to(PY_FIXTURES).parts
+    return {
+        file for file, text in test_files.items() if any(word in text for word in words) and _reads(path, file, text)
+    }
+
+
+SUPPORT_MODULE = re.compile(r"/testing/(?P<module>\w+_testing(?:/\w+)*)\.py$")
+
+
+def _importers(helper: str, test_files: dict[str, str]) -> set[str] | None:
+    match = SUPPORT_MODULE.search(f"/{helper}")
+    if not match:
+        return None
+    dotted = match["module"].replace("/", ".").removesuffix(".__init__")
+    package, _, leaf = dotted.rpartition(".")
+    spellings = [rf"\b{re.escape(dotted)}\b"]
+    if package:
+        spellings.append(rf"from\s+{re.escape(package)}\s+import\s+[^\n]*\b{re.escape(leaf)}\b")
+    imports = re.compile("|".join(spellings))
+    return {file for file, text in test_files.items() if Path(file).name.startswith("test_") and imports.search(text)}
+
+
+SPAWNS_PYTHON = re.compile(r"\bsys\.executable\b")
+READS_THE_TREE = re.compile(r"""["']git["'],\s*["'](?:grep|ls-files)["']|\bgit (?:grep|ls-files)\b""")
+
+
+def _tree_readers(test_files: dict[str, str]) -> set[str]:
+    return {
+        file for file, text in test_files.items() if Path(file).name.startswith("test_") and READS_THE_TREE.search(text)
+    }
+
+
+def _spawners(test_files: dict[str, str]) -> tuple[set[str], str | None]:
+    spawners: set[str] = set()
+    for file, text in test_files.items():
+        if not SPAWNS_PYTHON.search(text):
+            continue
+        if Path(file).name.startswith("test_"):
+            spawners.add(file)
+            continue
+        importers = _importers(file, test_files)
+        if importers is None:
+            return set(), file
+        spawners |= importers
+    return spawners, None
+
+
+def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool) -> tuple[str, list[str], str]:
     if not recorded:
         return "full", [], "no recorded testmon database to select from"
     forced = [path for path in changed if _matches(path, PY_FULL)]
@@ -179,28 +225,47 @@ def decide_python(changed: list[str], test_files: dict[str, str], recorded: bool
     for path in changed:
         if path.endswith(".py"):
             continue
-        name = Path(path).name
-        named = {test for test, text in test_files.items() if path in text or name in text}
+        named = _readers(path, test_files) | _declarers(path, test_files)
+        for helper in sorted(name for name in named if not Path(name).name.startswith("test_")):
+            importers = _importers(helper, test_files)
+            if not importers:
+                return "full", [], f"{path} is read by {helper}, which no test file connects to it"
+            named = (named - {helper}) | importers
+        if not named and path.startswith(PY_FIXTURES):
+            return "full", [], f"{path} is a fixture no test names"
         if not named and _matches(path, PY_PACKAGE_SRC):
             return "full", [], f"{path} is package data no test names"
         extra |= named
     reason = f"{len(changed)} changed files; testmon selects, plus {len(extra)} test files naming a non-Python change"
+    if any(_matches(path, PY_PACKAGE_SRC) for path in changed):
+        spawners, unconnected = _spawners(test_files)
+        if unconnected:
+            return "full", [], f"{unconnected} runs Python in a subprocess, and no test file connects to it"
+        extra |= spawners
+        reason += f" and {len(spawners)} that run package code in a subprocess"
+    tree_readers = _tree_readers(test_files) - set(changed)
+    if tree_readers:
+        extra |= tree_readers
+        reason += f" and {len(tree_readers)} that read the whole tracked tree"
     return "select", sorted(extra), reason
 
 
-def decide_ui(changed: list[str], disk_readers: list[str]) -> tuple[str, list[str], str]:
-    """`(mode, files for vitest related, reason)`; paths in the files list are relative to frontends/ui.
-
-    `none` means no UI spec can have changed outcome, so none runs.
-    """
+def decide_ui(changed: list[str], disk_readers: DiskReaders) -> tuple[str, list[str], str]:
     forced = [path for path in changed if _matches(path, UI_FULL)]
     if forced:
         return "full", [], f"{forced[0]} reaches every spec"
-    if not any(_matches(path, UI_INPUTS) for path in changed):
+    declared = {glob for inputs in disk_readers.values() if inputs for glob in inputs}
+    if not any(_matches(path, UI_INPUTS) or _matches(path, declared) for path in changed):
         return "none", [], "nothing a UI spec reads changed"
     mine = sorted(path.removeprefix(UI) for path in changed if path.startswith(UI))
-    files = sorted(set(mine) | set(disk_readers))
-    return "select", files, f"{len(mine)} changed UI files, plus {len(disk_readers)} specs that read the tree from disk"
+    undeclared = {spec for spec, inputs in disk_readers.items() if inputs is None}
+    reached = {spec for spec, inputs in disk_readers.items() if inputs and any(_matches(p, inputs) for p in changed)}
+    files = sorted(set(mine) | undeclared | reached)
+    reason = (
+        f"{len(mine)} changed UI files, plus {len(reached)} of {len(disk_readers) - len(undeclared)} "
+        f"tree-reading specs whose declared inputs changed and {len(undeclared)} that declare none"
+    )
+    return "select", files, reason
 
 
 def _git(*args: str) -> str:
@@ -214,51 +279,69 @@ def _names(*args: str) -> list[str]:
 def _python_test_files() -> dict[str, str]:
     files: dict[str, str] = {}
     for root in PY_TEST_ROOTS:
-        for path in (ROOT / root).rglob("test_*.py"):
+        for path in (ROOT / root).rglob("*.py"):
             relative = path.relative_to(ROOT).as_posix()
-            if root == "sources" and "/tests/" not in f"/{relative}":
+            if root == "packages" and "/tests/" not in f"/{relative}" and "/testing/" not in f"/{relative}":
+                continue
+            if "/.venv/" in f"/{relative}":
                 continue
             files[relative] = path.read_text(encoding="utf-8", errors="ignore")
     return files
 
 
-def _disk_readers() -> list[str]:
+def _disk_readers() -> DiskReaders:
     ui = ROOT / UI
-    readers = []
+    readers: DiskReaders = {}
     for directory, subdirs, names in os.walk(ui):
         subdirs[:] = [name for name in subdirs if name not in ("node_modules", ".next", "coverage")]
         for name in names:
             path = Path(directory, name)
             relative = path.relative_to(ui).as_posix()
-            if _matches(relative, UI_SPECS) and READS_DISK.search(path.read_text(encoding="utf-8", errors="ignore")):
-                readers.append(relative)
-    return sorted(readers)
+            if not _matches(relative, UI_SPECS):
+                continue
+            source = path.read_text(encoding="utf-8", errors="ignore")
+            if READS_DISK.search(source):
+                readers[relative] = declared_inputs(source)
+    return dict(sorted(readers.items()))
+
+
+def was_full(get: Get, repo: str, run_id: object) -> bool:
+    artifacts = get(f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100").get("artifacts", [])
+    return any(a.get("name", "").startswith("ci-green-") and not a.get("expired") for a in artifacts)
 
 
 def previous_green(get: Get, repo: str, branch: str, head: str, is_ancestor: Callable[[str], bool]) -> dict | None:
-    """The newest successful CI run of this pull request's branch at an ancestor of `head` (or `head` itself)."""
     query = urllib.parse.urlencode({"branch": branch, "event": "pull_request", "status": "success", "per_page": 30})
     for run in get(f"/repos/{repo}/actions/workflows/ci.yml/runs?{query}").get("workflow_runs", []):
         sha = run.get("head_sha", "")
-        if re.fullmatch(r"[0-9a-f]{40}", sha) and (sha == head or is_ancestor(sha)):
+        if not (re.fullmatch(r"[0-9a-f]{40}", sha) and (sha == head or is_ancestor(sha))):
+            continue
+        if was_full(get, repo, run.get("id")):
             return run
     return None
 
 
-def changed_paths(base: str, previous: dict | None) -> tuple[list[str], str]:
-    """The paths the tests have not yet seen, and a description of the reference."""
+Reference = tuple[list[str], str, str]
+
+
+def changed_paths(base: str, previous: dict | None) -> list[Reference]:
     merge_base = _git("merge-base", base, "HEAD").strip()
+    whole = (_names("diff", "--name-only", "--no-renames", merge_base, "HEAD"), f"the base {merge_base[:12]}", "base")
     if previous is None:
-        return _names("diff", "--name-only", "--no-renames", merge_base, "HEAD"), f"the base {merge_base[:12]}"
+        return [whole]
     own = _names("diff", "--name-only", "--no-renames", previous["head_sha"], "HEAD")
     started = datetime.datetime.fromisoformat(previous["created_at"].replace("Z", "+00:00"))
     since = (started - BASE_SLACK).isoformat()
     from_base = _names("log", "--format=", "--name-only", f"--since={since}", base)
-    return sorted(set(own) | set(from_base)), f"the last green run at {previous['head_sha'][:12]}"
+    since_green = sorted(set(own) | set(from_base))
+    return [whole, (since_green, f"the last green run at {previous['head_sha'][:12]}", "green")]
+
+
+def cheaper(candidates: list[Reference], cost: Callable[[list[str]], int]) -> Reference:
+    return min(candidates, key=lambda candidate: (cost(candidate[0]), len(candidate[0])))
 
 
 def recorded_database(get: Get) -> bool:
-    """Whether develop has saved a testmon database. Any failure answers no."""
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     query = urllib.parse.urlencode({"key": CACHE_PREFIX, "ref": "refs/heads/develop", "per_page": "1"})
     try:
@@ -268,9 +351,15 @@ def recorded_database(get: Get) -> bool:
         return False
 
 
+USAGE = (
+    "usage: pr_selection.py BASE\n"
+    "environment (all optional): GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_HEAD_REF"
+)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     token = os.environ.get("GITHUB_TOKEN", "")
     previous, recorded = None, False
@@ -293,16 +382,21 @@ def main(argv: list[str]) -> int:
             )
         except Exception as error:  # noqa: BLE001 - no previous run only widens the set
             print(f"previous-run lookup failed ({error}); diffing against the base", file=sys.stderr)
-    changed, since = changed_paths(argv[1], previous)
-    py_mode, py_extra, py_reason = decide_python(changed, _python_test_files(), recorded)
-    ui_mode, ui_files, ui_reason = decide_ui(changed, _disk_readers())
+    test_files, disk_readers = _python_test_files(), _disk_readers()
+
+    def full_suites(paths: list[str]) -> int:
+        return (decide_python(paths, test_files, recorded)[0] == "full") + (decide_ui(paths, disk_readers)[0] == "full")
+
+    changed, since, reference = cheaper(changed_paths(argv[1], previous), full_suites)
+    py_mode, py_extra, py_reason = decide_python(changed, test_files, recorded)
+    ui_mode, ui_files, ui_reason = decide_ui(changed, disk_readers)
     print(f"changes since {since}: {len(changed)} files")
     print(f"python: {py_mode} ({py_reason})")
     print(f"ui: {ui_mode} ({ui_reason})")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as handle:
-            handle.write(f"since={since}\n")
+            handle.write(f"since={since}\nreference={reference}\n")
             handle.write(f"py_mode={py_mode}\npy_extra={json.dumps(py_extra)}\n")
             handle.write(f"ui_mode={ui_mode}\nui_files={json.dumps(ui_files)}\n")
     return 0

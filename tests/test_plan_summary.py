@@ -1,10 +1,3 @@
-"""The run summary states each Plan decision and its reason.
-
-A skipped job reads as passed, so a summary that shows the wrong tier as
-running, or hides why a push diffed against the root commit, misleads exactly
-the reader who opened it to find out why something did not run.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -35,7 +28,7 @@ def test_a_push_names_its_diff_base_and_the_reason(mod):
             "EVENT": "push",
             "BASE": "a" * 40,
             "BASE_REASON": "no green push run is an ancestor of HEAD; diffing against the root commit",
-            "TIERS": json.dumps({"backend": "true", "frontend": "false"}),
+            "TIERS": json.dumps({"backend": "true", "workspace": "false"}),
             "BUILD": json.dumps(IMAGES[:1]),
             "IMAGES": json.dumps(IMAGES),
             "PINS": "[]",
@@ -43,7 +36,7 @@ def test_a_push_names_its_diff_base_and_the_reason(mod):
     )
 
     assert "Diffed against `aaaaaaaaaaaa`: no green push run is an ancestor of HEAD" in text
-    assert "| backend | yes |" in text and "| frontend | no |" in text
+    assert "| backend | yes |" in text and "| workspace | no |" in text
     assert f"| backend | `inputs-{'b' * 16}` | build and push |" in text
     assert f"| frontend | `inputs-{'f' * 16}` | nothing to build |" in text
     assert text.endswith("scanned by trivy: none.\n")
@@ -71,3 +64,26 @@ def test_a_reused_run_says_why_nothing_runs_instead_of_a_table_of_noes(mod):
     text = mod.render({"EVENT": "push", "BASE": "d" * 40, "BASE_REASON": "x", "REUSED": "true"})
 
     assert "**Reused.**" in text and "| Tier |" not in text
+
+
+@pytest.mark.parametrize(("py_mode", "warned"), [("full", True), ("select", False)])
+def test_a_light_run_says_how_to_get_the_full_suite_and_when_it_has_no_python_tests(mod, py_mode, warned):
+    text = mod.render(
+        {
+            "EVENT": "pull_request",
+            "DEPTH": "light",
+            "DEPTH_REASON": "a pull request into develop",
+            "PY_MODE": py_mode,
+            "TIERS": json.dumps({"backend": "true"}),
+        }
+    )
+
+    assert "**Light run** (a pull request into develop)" in text
+    assert "`ci:full`" in text
+    assert ("No Python tests in this run" in text) is warned
+
+
+def test_a_full_run_says_nothing_about_depth(mod):
+    text = mod.render({"EVENT": "push", "DEPTH": "full", "PY_MODE": "full", "TIERS": json.dumps({"backend": "true"})})
+
+    assert "Light run" not in text and "No Python tests" not in text

@@ -1,0 +1,89 @@
+// @ts-check
+/**
+ * The retry of one chat erasure (`entity_type = 'conversation'`).
+ *
+ * A chat is erased in the delete request itself (`deleteConversation`,
+ * `bff/conversations/service.ts`), not here: the request marks it deleting,
+ * queues this row in the same transaction, erases the attachments, the chat's
+ * `s_` collection and the rows, and closes the row. The row is for the request
+ * that could not finish — the agent service was down, a store answered 5xx, the
+ * process died — which used to leave the chat hidden and half-erased until
+ * somebody happened to delete it again.
+ *
+ * The steps are NOT repeated in this file. They live in the BFF (TypeScript,
+ * with the tenant scope, the session-document ledger and the backend clients
+ * they need), and a JavaScript copy would be a second deletion path that drifts
+ * from the first the day either changes. So the purger contributes what it
+ * already does for every entity — the claim, `FOR UPDATE SKIP LOCKED`, attempts
+ * with backoff, the legal-hold guard, `failed` after MAX_ATTEMPTS — and asks the
+ * BFF to run its one erasure: `POST /api/internal/conversations/<id>/erase`.
+ *
+ * What it adds to that is the one store the BFF does not reach: the chat's
+ * Langfuse traces, deleted by session id once the BFF has erased the chat
+ * (`workers/langfuse-traces.js`). Only a retry gets here: a delete request that
+ * finishes closes its own queue row and the purger never sees it.
+ */
+
+const { LEGAL_HOLD_CODE, assertNoHold } = require('./purge-project')
+
+/** @typedef {import('./types').Tx} Tx */
+/** @typedef {import('./types').QueueEntry} QueueEntry */
+/** @typedef {import('./types').PurgeDeps} PurgeDeps */
+
+const INTERNAL_TOKEN_HEADER = 'x-internal-token'
+
+const ERASE_TIMEOUT_MS = 5 * 60_000
+
+/** error.code for a refusal no retry can change: the caller fails the row for good. */
+const PERMANENT_FAILURE_CODE = 'PURGE_PERMANENT_FAILURE'
+
+/**
+ * @param {Tx} tx
+ * @param {QueueEntry} entry
+ * @param {PurgeDeps} deps
+ * @returns {Promise<void>}
+ */
+async function purgeConversation(tx, entry, deps) {
+  const fetchImpl = deps.fetchImpl || fetch
+
+  await assertNoHold(tx, entry)
+
+  const res = await fetchImpl(
+    `${deps.frontendUrl}/api/internal/conversations/${encodeURIComponent(entry.entity_id)}/erase`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [INTERNAL_TOKEN_HEADER]: deps.internalToken,
+      },
+      body: JSON.stringify({ organizationId: entry.organization_id }),
+      signal: AbortSignal.timeout(ERASE_TIMEOUT_MS),
+    },
+  )
+  if (res.ok) {
+    await deps.eraseConversationTraces(entry.entity_id)
+    return
+  }
+
+  const body = /** @type {{ error?: unknown, details?: { reason?: unknown } } | null} */ (
+    typeof res.json === 'function' ? await res.json().catch(() => null) : null
+  )
+  if (res.status === 409 && body?.details?.reason === 'legal_hold') {
+    /** @type {import('./types').LegalHoldError} */
+    const error = new Error(`legal hold active for conversation ${entry.entity_id} — erasure deferred`)
+    error.code = LEGAL_HOLD_CODE
+    throw error
+  }
+  if (res.status === 409 && body?.details?.reason === 'not_deleting') {
+    /** @type {import('./types').LegalHoldError} */
+    const error = new Error(
+      `conversation ${entry.entity_id} is not marked deleting — the queue row names a live chat, nothing was erased`,
+    )
+    error.code = PERMANENT_FAILURE_CODE
+    throw error
+  }
+  const detail = typeof body?.error === 'string' ? `: ${body.error}` : ''
+  throw new Error(`conversation erase answered ${res.status}${detail}`)
+}
+
+module.exports = { PERMANENT_FAILURE_CODE, purgeConversation }

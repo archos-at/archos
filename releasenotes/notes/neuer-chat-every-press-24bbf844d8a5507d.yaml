@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-11-25
+fixes:
+  - >
+    „Neuer Chat“ starts a new chat every time. A second press on the same
+    page did nothing and left the address showing the old chat.

@@ -1,4 +1,6 @@
 ---
+# area: bim
+# date: 2026-09-01
 features:
   - >
     An IFC file now behaves the same everywhere: a click opens a preview with

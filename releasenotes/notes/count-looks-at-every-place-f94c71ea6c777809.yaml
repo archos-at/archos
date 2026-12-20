@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    Counting now looks at every place on the sheet, including the smallest symbols, and no longer counts a toilet as a door because a cubicle door is next to it.

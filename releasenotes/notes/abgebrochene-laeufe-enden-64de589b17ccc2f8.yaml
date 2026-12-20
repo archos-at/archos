@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-27
 fixes:
   - >
     A cancelled, crashed or never-started run no longer shows as running forever

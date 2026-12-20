@@ -1,0 +1,374 @@
+'use client'
+
+import type { CSSProperties, JSX } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
+import { navCopy } from '@/i18n/namespaces/nav'
+import { useIsMobile } from '@/hooks/use-is-mobile'
+import { documentDisplayName } from '@/lib/documents/display-name'
+import { cn } from '@/lib/utils'
+import { DockedSplit } from '@/components/ui/docked-split'
+import { useSettlingRefresh } from '../hooks/use-settling-refresh'
+import type { DocumentScope } from './document-actions'
+import { isCitableStatus, isSettlingStatus } from './document-status'
+import { DocumentView } from './document-view/document-view'
+import { MarkLinkRelease } from './mark-link-release'
+import { fileItemFromStatus } from '../lib/document-question'
+import { refreshedFileFields } from '../lib/file-item'
+import { STATUS_FIELDS } from '../lib/document-status-reads'
+import { peekHasRoom } from '../lib/peek-room'
+import {
+  defaultPeekWidth,
+  FILE_PEEK_CHAT_MIN,
+  FILE_PEEK_WIDTH_MAX,
+  FILE_PEEK_WIDTH_MIN,
+  useFilePreviewStore,
+} from '../stores/file-preview-store'
+
+export const METADATA_GRACE_POLLS = 3
+
+type StatusBody = Parameters<typeof fileItemFromStatus>[0]
+
+export function FilePreviewHost({
+  presentation,
+}: {
+  presentation?: 'split'
+} = {}): JSX.Element | null {
+  const t = useTranslations(filesCopy)
+  const tNav = useTranslations(navCopy)
+  const pathname = usePathname()
+  const isMobile = useIsMobile()
+  const file = useFilePreviewStore((state) => state.file)
+  const mode = useFilePreviewStore((state) => state.mode)
+  const hidden = useFilePreviewStore((state) => state.hidden)
+  const context = useFilePreviewStore((state) => state.context)
+  const close = useFilePreviewStore((state) => state.close)
+  const drop = useFilePreviewStore((state) => state.drop)
+  const hide = useFilePreviewStore((state) => state.hide)
+  const peek = useFilePreviewStore((state) => state.peek)
+  const expand = useFilePreviewStore((state) => state.expand)
+  const peekWidth = useFilePreviewStore((state) => state.peekWidth)
+  const handoff = useFilePreviewStore((state) => state.handoff)
+  const endHandoff = useFilePreviewStore((state) => state.endHandoff)
+  const patchFile = useFilePreviewStore((state) => state.patchFile)
+  const fileId = file?.id ?? null
+  const fileStatus = file?.status ?? null
+  const fileSummary = file?.summary ?? null
+  const [metadataGrace, setMetadataGrace] = useState<{ id: string; left: number } | null>(null)
+  const awaitingMetadata =
+    fileId !== null &&
+    metadataGrace?.id === fileId &&
+    metadataGrace.left > 0 &&
+    isCitableStatus(fileStatus) &&
+    fileSummary === null
+  const settlingItems = useMemo(
+    () => (fileId ? [{ status: fileStatus, pending: awaitingMetadata }] : []),
+    [fileId, fileStatus, awaitingMetadata],
+  )
+  const panelRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const [arriving, setArriving] = useState(false)
+  const onChat = Boolean(pathname?.includes('/chat'))
+  const inSplit = presentation === 'split'
+  const carrying = handoff && !onChat
+  const overlay = mode === 'modal' || (mode === 'expanded' && onChat && !hidden) || carrying
+  const peeking =
+    inSplit || (mode === 'peek' && peekHasRoom(pathname, isMobile) && !hidden)
+  const chromeVisible = file !== null && (overlay || peeking)
+  const parked = file !== null && !chromeVisible
+  const pageBox = usePageBox(chromeVisible && !peeking && !isMobile)
+
+  useEffect(() => {
+    if (handoff && onChat) endHandoff()
+  }, [handoff, onChat, endHandoff])
+
+  const lastArrival = useRef<string | null>(null)
+  useEffect(() => {
+    const arrival = peeking && fileId ? fileId : null
+    if (arrival && arrival !== lastArrival.current) setArriving(true)
+    lastArrival.current = arrival
+  }, [peeking, fileId])
+
+  useEffect(() => {
+    if (!chromeVisible || !overlay) return
+    const active = document.activeElement
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    panelRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      const layer = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null
+      if (layer && layer !== panelRef.current) return
+      if (event.key !== 'Tab') return
+      const panel = panelRef.current
+      if (!panel) return
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const activeEl = document.activeElement
+      if (event.shiftKey && (activeEl === first || activeEl === panel)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && activeEl === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [chromeVisible, overlay])
+
+  useEffect(() => {
+    if (chromeVisible) return
+    const opener = openerRef.current
+    if (opener?.isConnected) opener.focus()
+  }, [chromeVisible])
+
+  useEffect(() => {
+    const el = panelRef.current
+    if (!el) return
+    if (parked) el.setAttribute('inert', '')
+    else el.removeAttribute('inert')
+  }, [parked])
+
+  const refreshStatus = useCallback(async () => {
+    const id = fileId
+    if (!id) return
+    try {
+      const res = await fetch(`/api/documents/${id}/status`)
+      if (!res.ok) return
+      const data: unknown = await res.json()
+      if (!data || typeof data !== 'object') return
+      const body = data as Record<string, unknown>
+      if (typeof body.status !== 'string') return
+      const current = useFilePreviewStore.getState().file
+      if (current?.id !== id) return
+      const fresh = fileItemFromStatus({ ...(body as StatusBody), id, filename: current.filename })
+      const fields = STATUS_FIELDS.filter((field) => field in body)
+      const patch = refreshedFileFields(current, fresh, fields)
+      if (patch) patchFile(patch)
+      const summary = patch && 'summary' in patch ? patch.summary : current.summary
+      if (isSettlingStatus(body.status)) {
+        setMetadataGrace(null)
+      } else if (isCitableStatus(body.status) && summary == null) {
+        setMetadataGrace((prev) =>
+          prev?.id === id ? { id, left: prev.left - 1 } : { id, left: METADATA_GRACE_POLLS },
+        )
+      }
+    } catch {
+      // Offline or a hiccup — the poll's next tick asks again.
+    }
+  }, [fileId, patchFile])
+  useSettlingRefresh(settlingItems, refreshStatus)
+
+  if (!file) return null
+
+  const name = documentDisplayName(file)
+  const onPage = !parked && !peeking
+  const closePage = mode === 'expanded' && !carrying ? peek : close
+  const placeLabel = onChat ? tNav('sections.chat') : placeLabelOf(context.scope ?? 'files', tNav)
+
+  return (
+    <div
+      ref={panelRef}
+      role={parked ? undefined : peeking ? 'complementary' : 'dialog'}
+      aria-modal={onPage ? true : undefined}
+      aria-label={parked ? undefined : t('preview.dialogLabel', { name })}
+      aria-hidden={parked || undefined}
+      tabIndex={parked ? undefined : -1}
+      data-testid="file-preview-host"
+      data-mode={parked ? 'parked' : peeking ? 'peek' : 'page'}
+      onAnimationEnd={() => setArriving(false)}
+      onKeyDown={
+        peeking
+          ? (event) => {
+              if (event.key !== 'Escape' || event.defaultPrevented) return
+              event.stopPropagation()
+              dismissPeek(hide)
+            }
+          : undefined
+      }
+      className={cn(
+        'flex flex-col overflow-hidden outline-none',
+        parked && 'invisible pointer-events-none fixed top-0 left-[-120vw] z-[-1] h-[80dvh]',
+        peeking && 'h-full min-h-0 min-w-0 bg-card',
+        peeking && !inSplit && 'border-l border-border',
+        peeking &&
+          arriving &&
+          'animate-in fade-in-0 slide-in-from-right-4 duration-deliberate ease-entrance motion-reduce:animate-none',
+        onPage &&
+          'bg-card fixed inset-0 z-40 animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none',
+      )}
+      style={parked || (peeking && !inSplit) ? { width: peekWidth } : onPage ? pageBox : undefined}
+    >
+      <DocumentView
+        file={file}
+        visible={!parked}
+        placement={peeking ? 'beside' : 'page'}
+        placeLabel={onPage ? placeLabel : undefined}
+        projectId={context.projectId}
+        projectName={context.projectName}
+        canManage={context.canManage}
+        scope={context.scope}
+        shelf={context.shelf}
+        canCollaborate={context.canCollaborate}
+        lifecyclePermissions={context.lifecyclePermissions}
+        viewerUserId={context.viewerUserId}
+        showModels={context.showModels}
+        detailsLead={context.detailsLead}
+        onClose={onPage ? closePage : () => dismissPeek(hide)}
+        onExpand={peeking ? expand : undefined}
+        onRenamed={(fileId, displayName) => {
+          if (fileId === file.id) patchFile({ displayName })
+          context.onRenamed?.(fileId, displayName)
+        }}
+        onDeleted={(fileId) => {
+          drop(fileId)
+          context.onDeleted?.(fileId)
+        }}
+        onReingested={(fileId, status) => {
+          if (fileId === file.id) patchFile({ status })
+          context.onReingested?.(fileId, status)
+        }}
+        onTagsUpdated={(fileId, tags, topics) => {
+          if (fileId === file.id) patchFile(topics === undefined ? { tags } : { tags, topics })
+          context.onTagsUpdated?.(fileId, tags, topics)
+        }}
+        onOpenDocument={context.onOpenDocument}
+        onRevisionChanged={(fileId, revision) => {
+          if (fileId === file.id) patchFile({ revision })
+          context.onRevisionChanged?.(fileId, revision)
+        }}
+        onAssigneesChanged={(assignees) => patchFile({ assignees })}
+        onLifecycleChanged={(fileId, summary) => {
+          if (fileId === file.id) patchFile(summary)
+          context.onLifecycleChanged?.(fileId, summary)
+        }}
+        onMarksChanged={(fileId, marks) => {
+          if (fileId === file.id) patchFile({ marks })
+          context.onMarksChanged?.(fileId, marks)
+        }}
+      />
+    </div>
+  )
+}
+
+function placeLabelOf(scope: DocumentScope, tNav: (key: 'personalShelf' | 'sections.officeShelf' | 'sections.files') => string): string {
+  if (scope === 'personal') return tNav('personalShelf')
+  if (scope === 'officeShelf') return tNav('sections.officeShelf')
+  return tNav('sections.files')
+}
+
+function usePageBox(active: boolean): CSSProperties | undefined {
+  const [box, setBox] = useState<CSSProperties | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!active) return
+    const main = document.getElementById('main-content')
+    if (!main) return
+    const measure = () => {
+      const rect = main.getBoundingClientRect()
+      setBox(rect.width > 0 ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height } : undefined)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(main)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [active])
+  return active ? box : undefined
+}
+
+export type FilePeekPlacement = 'beside' | 'dismissed' | 'away'
+
+export function useFilePeekPlacement(): FilePeekPlacement {
+  const pathname = usePathname()
+  const isMobile = useIsMobile()
+  const file = useFilePreviewStore((state) => state.file)
+  const mode = useFilePreviewStore((state) => state.mode)
+  const hidden = useFilePreviewStore((state) => state.hidden)
+
+  const roomForIt = file !== null && mode === 'peek' && peekHasRoom(pathname, isMobile)
+  if (!roomForIt) return 'away'
+  return hidden ? 'dismissed' : 'beside'
+}
+
+export function useFilePeekBesideChat(): boolean {
+  return useFilePeekPlacement() === 'beside'
+}
+
+function FilePreviewSplit({
+  split,
+  children,
+}: {
+  split: boolean
+  children: ReactNode
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  const peekWidth = useFilePreviewStore((state) => state.peekWidth)
+  const ownPeekWidth = useFilePreviewStore((state) => state.ownPeekWidth)
+  const setPeekWidth = useFilePreviewStore((state) => state.setPeekWidth)
+  const restorePeekWidth = useFilePreviewStore((state) => state.restorePeekWidth)
+  const hide = useFilePreviewStore((state) => state.hide)
+  const peek = useFilePreviewStore((state) => state.peek)
+  const dismissed = useFilePeekPlacement() === 'dismissed'
+
+  return (
+    <DockedSplit
+      id="file-ask"
+      side="end"
+      open={split}
+      width={peekWidth}
+      minWidth={FILE_PEEK_WIDTH_MIN}
+      maxWidth={FILE_PEEK_WIDTH_MAX}
+      pageFloor={FILE_PEEK_CHAT_MIN}
+      ownWidth={ownPeekWidth}
+      defaultWidth={defaultPeekWidth}
+      onWidthChange={setPeekWidth}
+      onDismiss={hide}
+      restoreWidth={restorePeekWidth}
+      resizeLabel={t('preview.resizePeek')}
+      restore={dismissed ? { label: t('assignment.showFile'), onRestore: peek, testId: 'file-peek-restore' } : null}
+      panel={<FilePreviewHost presentation={split ? 'split' : undefined} />}
+    >
+      {children}
+    </DockedSplit>
+  )
+}
+
+export function FilePreviewBridge({ side, children }: { side: string | null | undefined; children: ReactNode }): JSX.Element {
+  useLayoutEffect(() => useFilePreviewStore.getState().showOn(side), [side])
+  const split = useFilePeekBesideChat()
+  useEffect(() => closePageLeftBehind, [])
+  return (
+    <>
+      <Suspense fallback={null}>
+        <MarkLinkRelease />
+      </Suspense>
+      <FilePreviewSplit split={split}>{children}</FilePreviewSplit>
+    </>
+  )
+}
+
+function closePageLeftBehind(): void {
+  const preview = useFilePreviewStore.getState()
+  if (preview.file && preview.mode === 'modal' && !preview.handoff) preview.close()
+}
+
+function dismissPeek(hide: () => void): void {
+  hide()
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('[data-testid="composer-show-file"]')?.focus()
+  })
+}

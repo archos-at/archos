@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-22
 fixes:
   - >
     The answer details now open by themselves when an answer carries something

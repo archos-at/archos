@@ -1,0 +1,33 @@
+{
+  "comment": "How an architect asks for each core workflow of core-workflows.ts, in English and in German. The office's own words, kept as data beside the English the agent reads; core-workflows.spec.ts holds both present.",
+  "asks": {
+    "drawing-set-review": {
+      "en": "Go through the new drawing set and mark what is wrong on the sheets.",
+      "de": "Geh den neuen Plansatz durch und markier, was nicht passt."
+    },
+    "law-question-with-sources": {
+      "en": "What does the building code require for the stairs here? Quote the clause.",
+      "de": "Was verlangt die Bauordnung hier für die Stiegen? Bitte mit Fundstelle."
+    },
+    "file-find-read-documents": {
+      "en": "File this report in the project, then find the fire safety concept and read me what it says about escape routes.",
+      "de": "Leg den Bericht im Projekt ab, such das Brandschutzkonzept und lies mir vor, was es zu den Fluchtwegen sagt."
+    },
+    "review-round-with-meeting": {
+      "en": "Start a review round on this drawing, hold the meeting and keep the minutes.",
+      "de": "Starte eine Prüfrunde für diese Zeichnung, führ die Besprechung und halte das Protokoll fest."
+    },
+    "delegate-a-task": {
+      "en": "Have the agent check the submission documents by Friday and show me its report.",
+      "de": "Lass den Agenten bis Freitag die Einreichunterlagen prüfen und zeig mir den Bericht."
+    },
+    "draft-and-file": {
+      "en": "Draft the cover letter for the submission and file it in the project.",
+      "de": "Entwirf das Begleitschreiben zur Einreichung und leg es im Projekt ab."
+    },
+    "bim-model": {
+      "en": "How many doors are on the second floor of the model, and how wide is the corridor there?",
+      "de": "Wie viele Türen hat das Modell im zweiten Stock, und wie breit ist dort der Gang?"
+    }
+  }
+}

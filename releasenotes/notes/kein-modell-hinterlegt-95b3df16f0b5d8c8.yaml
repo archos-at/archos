@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-15
 improvements:
   - >
     Ask about the building model in a project that has none, and Piloti now says

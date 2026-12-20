@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-11-24
+fixes:
+  - >
+    In the chat history, chats now fade out under the pinned date as you
+    scroll, the same way they fade at the bottom, instead of being cut off.

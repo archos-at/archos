@@ -1,7 +1,7 @@
 import * as k8s from "@pulumi/kubernetes";
 import { onNodeGroup } from "./scheduling";
 import * as pulumi from "@pulumi/pulumi";
-import { GridConfig } from "../config";
+import { DeployConfig } from '../config'
 import { commonLabels } from "./namespaces";
 import {
   ROLLOUT,
@@ -15,28 +15,31 @@ import {
   langfuseOtlpBasicAuth,
   langfuseOtlpTracesEndpoint,
 } from "./langfuse";
-import { CLUSTER_STATE_RULES, installCollectorIdentity } from "./collector-identity";
+import {
+  CLUSTER_STATE_RULES,
+  EVENT_RULES,
+  grantInNamespaces,
+  installCollectorIdentity,
+} from "./collector-identity";
+import { LOG_SOURCE, LOG_SOURCE_ATTRIBUTE } from "../config/observability";
+import { BFF_SERVICE_NAME } from "../app/config";
+import { BFF_JOBS_SERVICE_NAME } from "../app/bff-jobs-env";
 import {
   CollectorFragment,
   HEALTH_PORT,
   OTLP_GRPC_PORT,
   OTLP_HTTP_PORT,
   OTLP_RECEIVER,
+  SHIPPER_OTLP_PORT,
   boundedDelivery,
   composeCollectorConfig,
   renderCollectorConfig,
 } from "./collector-config";
+import { cpuRequest } from "../config/cpu-requests";
 
 const COMPONENT = "otel-collector";
-/**
- * The `prometheus` exporter's listener: every Qdrant series the collector
- * scrapes, re-exposed in the Prometheus text format for the alert rules in
- * `data/qdrant-alerts.ts`; see {@link qdrantScrape}.
- */
 export const METRICS_EXPORT_PORT = 8889;
-/** How often each Qdrant peer is scraped. Alert rules assume at least two scrapes in their shortest `for`. */
 const QDRANT_SCRAPE_INTERVAL = "30s";
-/** How often workload state is read from the API; PostHog charts at minute resolution. */
 const CLUSTER_STATE_INTERVAL = "30s";
 
 export interface OtelCollector {
@@ -46,42 +49,14 @@ export interface OtelCollector {
 }
 
 export interface OtelCollectorSources {
-  /**
-   * The Secret carrying Langfuse's precomputed Basic-auth header (ADR-0044),
-   * when that tier is deployed. It, not `cfg.langfuse.enabled`, decides the
-   * Langfuse exporter: `index.ts` builds the tier under a wider guard than the
-   * flag, and an exporter whose `${env:…}` nothing injects stops the collector
-   * from starting, taking every export down with it.
-   */
   langfuseSecretName?: pulumi.Input<string>;
-  /** Every Qdrant peer's metrics listener (`host:port`), when Qdrant is deployed. */
   qdrantMetricsTargets?: pulumi.Input<string[]>;
+  eventNamespaces?: string[];
+  eventNamespaceResources?: pulumi.Resource[];
 }
 
-/**
- * Deploys the OpenTelemetry Collector as the cluster's single OTLP ingestion
- * point (ADR-0029 amendment).
- *
- * All telemetry producers (Next.js BFF, aiq-agent, agent-worker) send plain
- * OTLP in-cluster to this Service — no API key on the producers. The collector
- * is the ONLY holder of the credentials its consumers need (Langfuse's ingestion
- * key; PostHog's public project token sits in the ConfigMap). It batches and
- * applies memory back-pressure. What it forwards, and where, is one fragment
- * per consumer below, composed by `collector-config.ts`. Swapping or adding a
- * backend later is a fragment HERE, not a change in any app.
- *
- * With PostHog metrics on it is also the one place the cluster's metrics leave
- * from: the per-node agents (`otel-agent.ts`) send it their nodes' kubelet
- * stats and scrapes over OTLP, and it reads workload state from the API
- * itself (`k8s_cluster`). One replica on purpose: a second would report every
- * workload twice.
- *
- * NetworkPolicy: same-namespace ingress is already allowed and egress is open
- * by design (see network-policies.ts); the scrape of Qdrant's metrics port is
- * the one connection out of it that needs a rule of its own (rule 18).
- */
 export function installOtelCollector(
-  cfg: GridConfig,
+  cfg: DeployConfig,
   provider: k8s.Provider,
   namespace: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
@@ -89,14 +64,21 @@ export function installOtelCollector(
 ): OtelCollector {
   const labels = commonLabels(COMPONENT);
   const name = COMPONENT;
-  const { langfuseSecretName, qdrantMetricsTargets } = sources;
+  const { langfuseSecretName, qdrantMetricsTargets, eventNamespaces = [], eventNamespaceResources = [] } = sources;
+  const events = cfg.posthog.logsEnabled && eventNamespaces.length > 0;
 
   const metrics = cfg.posthog.metricsEnabled;
   const configFor = (qdrant: string[] | undefined): string =>
     renderCollectorConfig(
       composeCollectorConfig([
         ...(langfuseSecretName ? [langfuseTraces()] : []),
-        ...(cfg.posthog.logsEnabled ? [posthogLogs(cfg.posthog.host, cfg.posthog.projectToken)] : []),
+        ...(cfg.posthog.tracesEnabled
+          ? [posthogTraces(cfg.posthog.host, cfg.posthog.projectToken, pulumi.getStack())]
+          : []),
+        ...(cfg.posthog.logsEnabled
+          ? [posthogLogs(cfg.posthog.host, cfg.posthog.projectToken, pulumi.getStack()), containerLogs()]
+          : []),
+        ...(events ? [kubernetesEvents(eventNamespaces)] : []),
         ...(qdrant ? [qdrantScrape(qdrant)] : []),
         ...(metrics
           ? [
@@ -110,9 +92,14 @@ export function installOtelCollector(
           : []),
       ]),
     );
-  // Read access to the API only when cluster state is collected; otherwise the
-  // pod gets no token at all.
-  const identity = metrics ? installCollectorIdentity(COMPONENT, CLUSTER_STATE_RULES, provider, namespace) : undefined;
+  const identity =
+    metrics || events
+      ? installCollectorIdentity(COMPONENT, metrics ? CLUSTER_STATE_RULES : [], provider, namespace)
+      : undefined;
+  const eventBindings =
+    identity && events
+      ? grantInNamespaces(`${COMPONENT}-events`, EVENT_RULES, identity, eventNamespaces, provider, eventNamespaceResources)
+      : [];
   const config: pulumi.Input<string> = qdrantMetricsTargets
     ? pulumi.output(qdrantMetricsTargets).apply((targets) => configFor(targets))
     : configFor(undefined);
@@ -132,23 +119,11 @@ export function installOtelCollector(
       metadata: { name, namespace, labels },
       spec: {
         replicas: 1,
-        // Stateless OTLP forwarder — surge so producers always have a collector
-        // Service endpoint to export to, even mid-roll.
         ...surgeRollout(ROLLOUT.observability),
         selector: { matchLabels: labels },
         template: {
           metadata: {
             labels,
-            // The pod's credential arrives by `secretKeyRef`, which is read ONCE
-            // at container start (rollout.ts §5). Without this the collector
-            // keeps presenting a retired key after a rotation while `pulumi up`
-            // reports success — and the symptom is the quietest one in the
-            // tier: the exporter 401s and telemetry simply stops.
-            //
-            // The config is in the digest for the same reason: the collector
-            // reads its file once, at start, and the ConfigMap keeps its name,
-            // so a new pipeline (Qdrant turned on, a PostHog token changed)
-            // would otherwise wait for the next unrelated restart.
             annotations: secretChecksumAnnotations(
               secretChecksum({
                 ...(cfg.langfuse.enabled ? { "langfuse-otlp-auth": langfuseOtlpBasicAuth(cfg) } : {}),
@@ -174,11 +149,10 @@ export function installOtelCollector(
                 ports: [
                   { containerPort: OTLP_GRPC_PORT, name: "otlp-grpc" },
                   { containerPort: OTLP_HTTP_PORT, name: "otlp-http" },
+                  ...(cfg.posthog.logsEnabled ? [{ containerPort: SHIPPER_OTLP_PORT, name: "otlp-shipper" }] : []),
                   { containerPort: HEALTH_PORT, name: "health" },
                   ...(qdrantMetricsTargets ? [{ containerPort: METRICS_EXPORT_PORT, name: "metrics" }] : []),
                 ],
-                // Present only when Langfuse is deployed: the env var and the
-                // exporter that reads it are one decision (see sources).
                 env: langfuseSecretName
                   ? [
                       {
@@ -193,7 +167,7 @@ export function installOtelCollector(
                   { name: "config", mountPath: "/etc/otelcol", readOnly: true },
                 ],
                 resources: {
-                  requests: { cpu: "100m", memory: "128Mi" },
+                  requests: { cpu: cpuRequest("100m"), memory: "128Mi" },
                   limits: { cpu: "500m", memory: "512Mi" },
                 },
                 readinessProbe: {
@@ -216,7 +190,7 @@ export function installOtelCollector(
         },
       },
     },
-    { provider, dependsOn: [...dependsOn, configMap, ...(identity ? [identity.binding] : [])] },
+    { provider, dependsOn: [...dependsOn, configMap, ...(identity?.bindings ?? []), ...eventBindings] },
   );
 
   const service = new k8s.core.v1.Service(
@@ -228,6 +202,9 @@ export function installOtelCollector(
         ports: [
           { port: OTLP_GRPC_PORT, targetPort: OTLP_GRPC_PORT, name: "otlp-grpc" },
           { port: OTLP_HTTP_PORT, targetPort: OTLP_HTTP_PORT, name: "otlp-http" },
+          ...(cfg.posthog.logsEnabled
+            ? [{ port: SHIPPER_OTLP_PORT, targetPort: SHIPPER_OTLP_PORT, name: "otlp-shipper" }]
+            : []),
           ...(qdrantMetricsTargets
             ? [{ port: METRICS_EXPORT_PORT, targetPort: METRICS_EXPORT_PORT, name: "metrics" }]
             : []),
@@ -240,62 +217,117 @@ export function installOtelCollector(
   return { deployment, service, configMap };
 }
 
-/**
- * Traces to Langfuse (ADR-0044), the one consumer of the traces signal.
- *
- * `otlp_http`, NOT `otlphttp`: both resolve today, and upstream made
- * `otlphttp` the DeprecatedType. `traces_endpoint`, not `endpoint`: the latter
- * would have the exporter append `/v1/traces` to a path that already ends in it.
- */
+export const APP_TRACE_SERVICES = [BFF_SERVICE_NAME, BFF_JOBS_SERVICE_NAME] as const;
+
+const URL_ATTRIBUTES = ["http.target", "http.url", "url.full"] as const;
+
+const FROM_APP_TIER = APP_TRACE_SERVICES.map((s) => `resource.attributes["service.name"] == "${s}"`).join(" or ");
+
 export function langfuseTraces(): CollectorFragment {
   return {
+    processors: {
+      "filter/drop_app_spans": { error_mode: "ignore", trace_conditions: [FROM_APP_TIER] },
+    },
     exporters: {
       "otlp_http/langfuse": {
         traces_endpoint: langfuseOtlpTracesEndpoint(),
         headers: {
-          // Basic base64(pk:sk), precomputed into the Langfuse Secret because
-          // the collector cannot base64 two env vars together.
           Authorization: "${env:LANGFUSE_OTLP_AUTH}",
-          // Langfuse v4 writes spans that carry this straight to its events
-          // table; without it they wait for the ~15-minute propagation.
           "x-langfuse-ingestion-version": "4",
         },
-        // Spans carry prompts and completions, which compress roughly an order
-        // of magnitude; Langfuse accepts gzip.
         compression: "gzip",
-        // Keeps a Langfuse restart (a deploy, a node drain) from becoming
-        // dropped spans, within a bound.
         ...boundedDelivery(2000),
       },
     },
-    pipelines: { traces: { receivers: [OTLP_RECEIVER], exporters: ["otlp_http/langfuse"] } },
+    pipelines: {
+      traces: {
+        receivers: [OTLP_RECEIVER],
+        processors: ["filter/drop_app_spans"],
+        exporters: ["otlp_http/langfuse"],
+      },
+    },
   };
 }
 
-/**
- * WARN-and-above logs to PostHog Logs, and the logs signal only: LLM traces
- * reach PostHog through Langfuse's own integration.
- *
- * Its own pipeline because the severity filter is per pipeline, and a second
- * log consumer must not inherit it. WARN rather than ERROR because PostHog is
- * the searchable log store, not an alert sink; INFO and DEBUG are what would
- * burn the free tier. A record with no severity (0) is dropped too, which is
- * the safe side. The project token is PostHog's public `phc_` key (it ships in
- * the browser bundle), so it is plain config, and a changed token changes the
- * ConfigMap, whose digest restarts the collector.
- */
-export function posthogLogs(host: string, projectToken: string): CollectorFragment {
+export function posthogTraces(host: string, projectToken: string, environment: string): CollectorFragment {
   return {
     processors: {
+      "filter/app_spans_only": { error_mode: "ignore", trace_conditions: [`not (${FROM_APP_TIER})`] },
+      "transform/strip_url_queries": {
+        error_mode: "ignore",
+        trace_statements: URL_ATTRIBUTES.map(
+          (key) => `replace_pattern(span.attributes["${key}"], "[?].*$", "")`,
+        ),
+      },
+      "resource/traces_environment": {
+        attributes: [{ key: "deployment.environment.name", value: environment, action: "insert" }],
+      },
+    },
+    exporters: {
+      "otlp_http/posthog_traces": {
+        traces_endpoint: `${host.replace(/\/+$/, "")}/i/v1/traces`,
+        headers: { Authorization: `Bearer ${projectToken}` },
+        compression: "gzip",
+        ...boundedDelivery(1000),
+      },
+    },
+    pipelines: {
+      "traces/posthog": {
+        receivers: [OTLP_RECEIVER],
+        processors: ["filter/app_spans_only", "transform/strip_url_queries", "resource/traces_environment"],
+        exporters: ["otlp_http/posthog_traces"],
+      },
+    },
+  };
+}
+
+export const WITHHELD = "(text withheld)";
+
+const AREA_TAG = "[[][A-Za-z0-9 _.:/-]{1,48}[]]";
+
+export const POSTHOG_LOG_ATTRIBUTES = [
+  "code.function",
+  "code.function.name",
+  "code.namespace",
+  "code.filepath",
+  "code.file.path",
+  "code.lineno",
+  "code.line.number",
+  "exception.type",
+  "error.type",
+  "http.response.status_code",
+  "http.status_code",
+  "event.name",
+] as const;
+
+export const POSTHOG_LOG_REDACTION = {
+  error_mode: "propagate",
+  log_statements: [
+    {
+      context: "log",
+      statements: [
+        `keep_keys(log.attributes, [${POSTHOG_LOG_ATTRIBUTES.map((key) => JSON.stringify(key)).join(", ")}])`,
+        `set(log.body, Concat([ExtractPatterns(log.body, "^(?P<tag>${AREA_TAG})")["tag"], "${WITHHELD}"], " ")) where IsString(log.body) and IsMatch(log.body, "^${AREA_TAG}")`,
+        `set(log.body, "${WITHHELD}") where not (IsString(log.body) and IsMatch(log.body, "^${AREA_TAG} [(]text withheld[)]$"))`,
+      ],
+    },
+  ],
+};
+
+export function posthogLogs(host: string, projectToken: string, environment: string): CollectorFragment {
+  return {
+    processors: {
+      "resource/logs_environment": {
+        attributes: [{ key: "deployment.environment.name", value: environment, action: "insert" }],
+      },
       "filter/warn_and_above": {
         error_mode: "ignore",
         log_conditions: ["log.severity_number < SEVERITY_NUMBER_WARN"],
       },
+      "transform/posthog_redact": POSTHOG_LOG_REDACTION,
     },
     exporters: {
       "otlp_http/posthog": {
-        // The whole URL: PostHog serves logs at /i/v1/logs, whatever the
-        // exporter would append.
         logs_endpoint: `${host.replace(/\/+$/, "")}/i/v1/logs`,
         headers: { Authorization: `Bearer ${projectToken}` },
         compression: "gzip",
@@ -305,7 +337,90 @@ export function posthogLogs(host: string, projectToken: string): CollectorFragme
     pipelines: {
       "logs/posthog": {
         receivers: [OTLP_RECEIVER],
-        processors: ["filter/warn_and_above"],
+        processors: ["filter/warn_and_above", "transform/posthog_redact", "resource/logs_environment"],
+        exporters: ["otlp_http/posthog"],
+      },
+    },
+  };
+}
+
+export const SHIPPER_RECEIVER = "otlp/shipper";
+
+export function containerLogs(): CollectorFragment {
+  return {
+    receivers: {
+      [SHIPPER_RECEIVER]: { protocols: { http: { endpoint: `0.0.0.0:${SHIPPER_OTLP_PORT}` } } },
+    },
+    processors: {
+      "resource/container_source": {
+        attributes: [{ key: LOG_SOURCE_ATTRIBUTE, value: LOG_SOURCE.container, action: "upsert" }],
+      },
+    },
+    pipelines: {
+      "logs/containers": {
+        receivers: [SHIPPER_RECEIVER],
+        processors: ["resource/container_source", "resource/logs_environment"],
+        exporters: ["otlp_http/posthog"],
+      },
+    },
+  };
+}
+
+export const EVENTS_RECEIVER = "k8sobjects/events";
+
+const EVENT = 'log.body["object"]';
+
+export function kubernetesEvents(namespaces: string[]): CollectorFragment {
+  return {
+    receivers: {
+      [EVENTS_RECEIVER]: {
+        auth_type: "serviceAccount",
+        objects: [{ name: "events", group: "events.k8s.io", mode: "watch", namespaces }],
+      },
+    },
+    processors: {
+      "filter/event_deletions": { error_mode: "ignore", log_conditions: ['log.body["type"] == "DELETED"'] },
+      "transform/k8s_events": {
+        error_mode: "ignore",
+        log_statements: [
+          {
+            context: "log",
+            statements: [
+              `set(log.attributes["service.name"], "k8s-events")`,
+              `set(log.attributes["${LOG_SOURCE_ATTRIBUTE}"], "${LOG_SOURCE.event}")`,
+              `set(log.attributes["k8s.namespace.name"], ${EVENT}["regarding"]["namespace"])`,
+              `set(log.attributes["k8s.event.reason"], ${EVENT}["reason"])`,
+              `set(log.attributes["k8s.event.type"], ${EVENT}["type"])`,
+              `set(log.attributes["k8s.event.count"], 1)`,
+              `set(log.attributes["k8s.event.count"], ${EVENT}["deprecatedCount"]) where ${EVENT}["deprecatedCount"] != nil`,
+              `set(log.attributes["k8s.event.count"], ${EVENT}["series"]["count"]) where ${EVENT}["series"] != nil`,
+              `set(log.attributes["k8s.event.reporter"], ${EVENT}["reportingController"])`,
+              `set(log.attributes["k8s.object.kind"], ${EVENT}["regarding"]["kind"])`,
+              `set(log.attributes["k8s.object.name"], ${EVENT}["regarding"]["name"])`,
+              `set(log.attributes["k8s.object.field_path"], ${EVENT}["regarding"]["fieldPath"])`,
+              `set(log.attributes["k8s.pod.name"], ${EVENT}["regarding"]["name"]) where ${EVENT}["regarding"]["kind"] == "Pod"`,
+              `set(log.severity_number, SEVERITY_NUMBER_WARN) where ${EVENT}["type"] == "Warning"`,
+              `set(log.severity_number, SEVERITY_NUMBER_INFO) where ${EVENT}["type"] != "Warning"`,
+              `set(log.severity_text, "warn") where log.severity_number == SEVERITY_NUMBER_WARN`,
+              `set(log.severity_text, "info") where log.severity_number == SEVERITY_NUMBER_INFO`,
+              `set(log.body, ${EVENT}["note"])`,
+            ],
+          },
+        ],
+      },
+      "groupbyattrs/k8s_events": {
+        keys: ["service.name", LOG_SOURCE_ATTRIBUTE, "k8s.namespace.name", "k8s.pod.name"],
+      },
+    },
+    pipelines: {
+      "logs/k8s_events": {
+        receivers: [EVENTS_RECEIVER],
+        processors: [
+          "filter/event_deletions",
+          "transform/k8s_events",
+          "groupbyattrs/k8s_events",
+          "resource/logs_environment",
+        ],
         exporters: ["otlp_http/posthog"],
       },
     },
@@ -315,15 +430,6 @@ export function posthogLogs(host: string, projectToken: string): CollectorFragme
 const QDRANT_RECEIVER = "prometheus/qdrant";
 const CLUSTER_STATE_RECEIVER = "k8s_cluster";
 
-/**
- * Scrape every Qdrant peer, and re-expose the series on
- * `otel-collector:8889/metrics` for the alert rules in `data/qdrant-alerts.ts`.
- *
- * Per peer, by its headless name: `/metrics` reports only the peer that
- * answers. The metrics port needs no key (`PORT.qdrantMetrics`), so the
- * collector holds no Qdrant credential. `up{job="qdrant"}` is the receiver's
- * own series and is what a dead peer looks like.
- */
 export function qdrantScrape(targets: string[]): CollectorFragment {
   return {
     receivers: {
@@ -347,8 +453,6 @@ export function qdrantScrape(targets: string[]): CollectorFragment {
     exporters: {
       prometheus: {
         endpoint: `0.0.0.0:${METRICS_EXPORT_PORT}`,
-        // A peer that stops answering stops refreshing its series; they leave
-        // the export after this, while `up` keeps reporting the peer as down.
         metric_expiration: "5m",
       },
     },
@@ -356,12 +460,6 @@ export function qdrantScrape(targets: string[]): CollectorFragment {
   };
 }
 
-/**
- * Workload state from the Kubernetes API: pod phases and restarts, deployment,
- * statefulset and daemonset availability, HPA targets, job outcomes, node
- * conditions and allocatable resources. What a pod is DOING is the agents'
- * (`otel-agent.ts`); this is what the cluster says it should be.
- */
 export function clusterState(): CollectorFragment {
   return {
     receivers: {
@@ -375,17 +473,6 @@ export function clusterState(): CollectorFragment {
   };
 }
 
-/**
- * Every metric the collector receives or reads, to PostHog Metrics: the
- * application meters (OTLP from every tier), the agents' node and pod readings
- * (OTLP), workload state and the Qdrant scrape.
- *
- * Its own exporter beside the logs one: one exporter per PostHog signal keeps
- * each signal's switch and queue its own. The project token is the same
- * public `phc_` key as the logs'. `deployment.environment.name` is the stack,
- * so dev and prod stay apart in one PostHog project; `insert` leaves a value a
- * producer set itself.
- */
 export function posthogMetrics(
   host: string,
   projectToken: string,

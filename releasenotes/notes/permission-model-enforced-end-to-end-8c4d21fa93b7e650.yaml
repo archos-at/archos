@@ -1,4 +1,6 @@
 ---
+# area: administration
+# date: 2026-08-25
 fixes:
   - >
     A Viewer who opens a project's chat now sees the message box locked, with

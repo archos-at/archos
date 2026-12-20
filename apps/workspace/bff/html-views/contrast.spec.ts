@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { BADGE_TEXT_TONE_SHARE, HTML_VIEW_BADGE_TONES } from './kit'
+import { contrastRatio, HTML_VIEW_DEFAULT_COLORS, HTML_VIEW_DEFAULT_THEMES, readableOn } from './theme'
+
+type Rgb = [number, number, number]
+const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as Rgb
+const hex = (c: Rgb) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+const mix = (a: Rgb, b: Rgb, share: number): Rgb => a.map((v, i) => v * share + b[i] * (1 - share)) as Rgb
+
+describe('badge label contrast', () => {
+  it.each(['light', 'dark'] as const)("reaches 4.5:1 on the app's status tint in the %s palette", (appearance) => {
+    const colors = HTML_VIEW_DEFAULT_COLORS[appearance]
+    for (const tone of HTML_VIEW_BADGE_TONES) {
+      const tint = colors[`${tone}Subtle`]
+      const label = mix(rgb(colors[tone]), rgb(colors.foreground), BADGE_TEXT_TONE_SHARE / 100)
+      expect(contrastRatio(hex(label), tint), `${appearance} ${tone}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it.each(['light', 'dark'] as const)('reaches 4.5:1 for a plain badge in the %s palette', (appearance) => {
+    const colors = HTML_VIEW_DEFAULT_COLORS[appearance]
+    expect(contrastRatio(colors.mutedForeground, colors.muted)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('readableOn', () => {
+  it.each(['light', 'dark'] as const)('gives every default %s fill a 4.5:1 foreground', (appearance) => {
+    const variables = HTML_VIEW_DEFAULT_THEMES[appearance].variables
+    for (const name of ['accent', 'destructive', 'warning', 'success', 'info'] as const) {
+      const ratio = contrastRatio(variables[`--${name}-foreground`], variables[`--${name}`])
+      expect(ratio, `${appearance} ${name}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('keeps white or the ink where one already passes, and falls back to pure black or white otherwise', () => {
+    expect(readableOn('#000000')).toBe('#ffffff')
+    expect(readableOn('#ffffff')).toBe('#0f0e0d')
+    expect(readableOn('#2a78d6')).toBe('#000000')
+  })
+})

@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-01
+operators:
+  - >
+    The golden run has a second case set for project work, asked in the
+    project 3d-testing-detail: room areas per storey, doors under a width,
+    walls without a fire rating, models compared, models missing from the
+    plan list, and drafts and tasks built from them. Each case and each turn
+    now records the model rounds and the input tokens it took.

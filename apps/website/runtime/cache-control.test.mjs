@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { LONG_REVALIDATE, cacheControlFor } from './cache-control.mjs'
+
+test('unhashed media revalidate after a week, never immutable', () => {
+  assert.equal(cacheControlFor('/media/product-model-check.webp'), LONG_REVALIDATE)
+  assert.equal(cacheControlFor('/media/share-card.png'), LONG_REVALIDATE)
+})
+
+test('pages and server routes keep the adapter default', () => {
+  for (const path of ['/', '/en/', '/blog/', '/sign-in', '/web-analytics.js', '/robots.txt']) {
+    assert.equal(cacheControlFor(path), undefined, path)
+  }
+})
+
+test('a prefix only matches a whole directory', () => {
+  assert.equal(cacheControlFor('/_astro'), undefined)
+  assert.equal(cacheControlFor('/media'), undefined)
+  assert.equal(cacheControlFor('/mediathek/'), undefined)
+})

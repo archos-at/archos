@@ -1,24 +1,3 @@
-"""The intake eval's fixture project, and the shared reading tools answering from it.
-
-The project is ``tests/fixtures/intake_eval/project.yaml``: documents as the
-reading tools return them, page by page. The Erfassungs-Agent reads it through
-the same four tools it binds in production:
-
-* ``read_document`` is the agent's own tool, run unchanged: only where its
-  pages come from is replaced (``reading.project_documents`` and
-  ``reading.fetch_document_pages``, the seams the agent's own suite fakes in
-  ``tests/aiq_agent/agents/intake/conftest.py``).
-* ``list_files``, ``knowledge_search`` and ``read_passage`` are the shared NAT
-  tools, which need a vector store and a database. They are rebuilt here with
-  the production descriptions (imported, so they cannot drift) and the
-  production renderers: ``list_files`` through the knowledge layer's own
-  ``select_files`` and ``render_listing``, the two passage tools through
-  ``render_grounding_block``, so the read log files their passages exactly as
-  it does on a live run. What differs is the ranking: a token ranking (BM25)
-  over the fixture's paragraphs stands in for the embedding search and the
-  reranker, and ``match="exact"`` is a folded substring match.
-"""
-
 from __future__ import annotations
 
 import difflib
@@ -35,10 +14,8 @@ from langchain_core.tools import StructuredTool
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "intake_eval"
 
-#: As the deployment's ``knowledge_search`` config: 16 passages, at most 5 from one document.
 TOP_K = 16
 MAX_PER_DOCUMENT = 5
-#: Passages one exact search returns (``browse.MAX_MATCH_PASSAGES``).
 MAX_EXACT_PASSAGES = 8
 
 _FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
@@ -90,11 +67,8 @@ def load_answer_key(path: Path = FIXTURE_DIR / "answer_key.yaml") -> dict[str, A
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-# ── read_document's seams ────────────────────────────────────────────────────
-
-
 def available_document(fixture: Fixture, file: FixtureFile) -> Any:
-    from aiq_agent.knowledge.schema import AvailableDocument
+    from agent.knowledge.schema import AvailableDocument
 
     return AvailableDocument(
         file_name=file.name,
@@ -107,8 +81,7 @@ def available_document(fixture: Fixture, file: FixtureFile) -> Any:
 
 
 def project_documents_for(fixture: Fixture):
-    """``reading.project_documents``, answered from the fixture."""
-    from aiq_agent.agents.intake.reading import ProjectDocument
+    from agent.agents.intake.reading import ProjectDocument
 
     async def project_documents() -> list[Any]:
         return [ProjectDocument(fixture.collection, available_document(fixture, f)) for f in fixture.files]
@@ -117,7 +90,6 @@ def project_documents_for(fixture: Fixture):
 
 
 def page_fetcher_for(fixture: Fixture):
-    """``reading.fetch_document_pages``, answered from the fixture: one indexed chunk per page."""
 
     def fetch_document_pages(collection: str, file_name: str) -> list[tuple[Any, str]] | None:
         file = fixture.file(file_name)
@@ -126,9 +98,6 @@ def page_fetcher_for(fixture: Fixture):
         return [(str(number), text) for number, text in enumerate(file.pages, 1)]
 
     return fetch_document_pages
-
-
-# ── The passages, and a token ranking over them ──────────────────────────────
 
 
 @dataclass(frozen=True)
@@ -143,7 +112,6 @@ def fold_words(text: str) -> list[str]:
 
 
 def passages_of(fixture: Fixture) -> list[Passage]:
-    """Each page's paragraphs, the size of passage a search returns."""
     found = []
     for file in fixture.files:
         for number, page in enumerate(file.pages, 1):
@@ -152,8 +120,6 @@ def passages_of(fixture: Fixture) -> list[Passage]:
 
 
 class PassageIndex:
-    """BM25 over the fixture's passages: the stand-in for the embedding search and its reranker."""
-
     def __init__(self, passages: list[Passage]) -> None:
         self.passages = passages
         self.words = [Counter(fold_words(p.text)) for p in passages]
@@ -201,15 +167,11 @@ class PassageIndex:
         return hits[:MAX_EXACT_PASSAGES]
 
 
-# ── Rendering, as the knowledge layer renders ────────────────────────────────
-
-
 def render_passages(fixture: Fixture, hits: list[tuple[Passage, float]], tool: str, trailer: str = "") -> str:
-    """Hits as ``knowledge_search`` renders them (``_format_results``), filed for the read log."""
-    from aiq_agent.common.grounding_block import GroundingBlock
-    from aiq_agent.common.grounding_block import GroundingHit
-    from aiq_agent.common.grounding_block import render_grounding_block
-    from aiq_agent.common.source_kinds import Shelf
+    from agent.common.grounding_block import GroundingBlock
+    from agent.common.grounding_block import GroundingHit
+    from agent.common.grounding_block import render_grounding_block
+    from agent.common.source_kinds import Shelf
 
     records = tuple(
         GroundingHit(
@@ -250,9 +212,6 @@ def _allowed(fixture: Fixture, file_name: str | None, folder: str | None, title:
     if title:
         names &= {f.name for f in fixture.files if title.strip().casefold() in f.name.casefold()}
     return None if names == set(fixture.names) else names
-
-
-# ── The three shared tools ───────────────────────────────────────────────────
 
 
 def knowledge_search_tool(fixture: Fixture, index: PassageIndex) -> StructuredTool:
@@ -325,9 +284,14 @@ def list_files_tool(fixture: Fixture) -> StructuredTool:
         topic: str | None = None,
         revisions_of: str | None = None,
         compare_to: str | None = None,
+        view: str | None = None,
+        depth: int | None = None,
     ) -> str:
+        from knowledge_layer.browse import DEFAULT_TREE_DEPTH
+        from knowledge_layer.browse import folder_cards
         from knowledge_layer.browse import render_listing
         from knowledge_layer.browse import render_revisions
+        from knowledge_layer.browse import render_tree
         from knowledge_layer.browse import select_files
 
         if revisions_of:
@@ -342,14 +306,18 @@ def list_files_tool(fixture: Fixture) -> StructuredTool:
             topic=topic,
             sort=sort or "folder",
             offset=int(offset or 0),
-            limit=int(limit or 40),
+            limit=len(rows) + 1 if view == "tree" else int(limit or 40),
         )
+        if view == "tree":
+            cards = folder_cards(
+                listing.rows, root=listing.folder, depth=int(depth or DEFAULT_TREE_DEPTH), series_rows=rows
+            )
+            return render_tree(cards, total_rows=listing.total, notes=listing.notes)
         return render_listing(listing)
 
     return StructuredTool.from_function(coroutine=list_files, name="list_files", description=_LIST_FILES_DESCRIPTION)
 
 
 def shared_tools(fixture: Fixture) -> list[StructuredTool]:
-    """The tools ``configs/config_oib_openrouter.yml`` binds to the intake, answering from the fixture."""
     index = PassageIndex(passages_of(fixture))
     return [list_files_tool(fixture), knowledge_search_tool(fixture, index), read_passage_tool(fixture, index)]

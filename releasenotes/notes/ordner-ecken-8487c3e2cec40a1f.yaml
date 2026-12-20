@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-11-24
+fixes:
+  - >
+    Folder cards have the rounded corners of a card again, not the small ones
+    they briefly took.

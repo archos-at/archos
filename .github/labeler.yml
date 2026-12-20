@@ -1,20 +1,24 @@
-# Path -> label rules for actions/labeler@v5 (see .github/workflows/pr.yml).
+# Path -> label rules for actions/labeler (see .github/workflows/pr.yml).
 # Labels must exist in the repo (create them once under Issues -> Labels).
 
 backend:
   - changed-files:
       - any-glob-to-any-file:
-          - "src/**"
-          - "frontends/aiq_api/**"
-          - "sources/**"
+          - "packages/agent/**"
+          - "apps/agent-host/**"
+          - "apps/files/**"
+          - "packages/knowledge-layer/**"
+          - "packages/ris-adapter/**"
+          - "packages/tavily-web-search/**"
+          - "evals/**"
           - "pyproject.toml"
           - "uv.lock"
 
 frontend:
   - changed-files:
       - any-glob-to-any-file:
-          - "frontends/ui/**"
-          - "frontends/web/**"
+          - "apps/workspace/**"
+          - "apps/website/**"
 
 ci:
   - changed-files:
@@ -35,7 +39,7 @@ deploy:
 database:
   - changed-files:
       - any-glob-to-any-file:
-          - "**/drizzle/**"
+          - "**/migrations/**"
           - "**/db/schema/**"
 
 tests:

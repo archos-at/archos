@@ -1,0 +1,16 @@
+---
+# area: documents
+# date: 2026-12-08
+fixes:
+  - >
+    In a personal chat, {productName} now finds and lists the files in „Meine Ablage“
+    when you ask about them. Before, it answered that it found nothing, even for a
+    file it had already read.
+  - >
+    In a personal chat with several attachments, a question now goes to the file
+    you uploaded last, and „Datei anzeigen“ opens the preview again. Uploading a
+    file with the same name as an earlier one adds a new version instead of being
+    refused.
+  - >
+    A question whose sources turned up nothing now gets an answer marked as such,
+    without a verdict, instead of an error message.

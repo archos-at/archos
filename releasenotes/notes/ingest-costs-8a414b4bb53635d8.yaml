@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-01
 fixes:
   - >
     Reading an uploaded document now counts toward your office's usage, booked

@@ -1,0 +1,23 @@
+---
+# area: general
+# date: 2026-12-02
+features:
+  - >
+    Dictation now writes up what you say as the message you would have typed:
+    corrections such as „nein, ich meine …“ are applied, punctuation and
+    building terms are fixed, and a spoken list becomes a list.
+  - >
+    You can dictate for up to ten minutes instead of 45 seconds, and a long
+    dictation is written up while you speak, so the text is there moments
+    after you stop.
+  - >
+    Hold the microphone while you talk and let go to insert, or press
+    Ctrl/⌘ + Shift + Space in the message field; Esc discards a recording.
+operators:
+  - >
+    The write-up runs on the organization's Small model and is booked with the
+    transcription as activity „dictation“, priced at nothing. If it fails, the
+    plain transcript is inserted. Its calls are traced in Langfuse as
+    „dictation-polish“. A long recording is sent in parts of 30 to 90
+    seconds, each one request, so the dictation rate limit is now 300 an hour
+    and 10 a minute per member.

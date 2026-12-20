@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-27
 fixes:
   - >
     A chat answer that is still running no longer loses its connection when the

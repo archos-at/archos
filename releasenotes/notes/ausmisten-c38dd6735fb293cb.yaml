@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 features:
   - >
     When you close a project, Piloti now proposes which files it no longer

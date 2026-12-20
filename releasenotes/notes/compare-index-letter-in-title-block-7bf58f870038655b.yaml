@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - >
+    When a title block prints the revision letter on its own, comparing two revisions now counts the new letter as
+    part of the title block change instead of listing it as a separate change.

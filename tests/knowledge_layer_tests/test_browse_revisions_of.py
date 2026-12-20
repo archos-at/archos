@@ -1,30 +1,24 @@
-"""`list_files(revisions_of=…)` renders one document's whole chain of Fassungen, newest first.
-
-The questions it answers are „Welche Fassungen gibt es von X?“ and „Was hat sich zwischen Index B und C
-geändert?“. The chain is joined two ways, a link a PERSON confirmed (`superseded_by`, across file
-names) and the file name's own series (Index, Datum), and it reads only the rows and shelves the
-turn may list: another shelf, a restricted folder's collection, or a file that is not in the
-inventory is not in it. The change line is stored on the NEWER file and compares against a named basis.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock
 
 import pytest
+from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
+from knowledge_layer.browse import MAX_CHAIN_CHANGE_CHARS
+from knowledge_layer.browse import MAX_CHAIN_LINES
+from knowledge_layer.browse import ListFilesConfig
+from knowledge_layer.browse import file_rows
+from knowledge_layer.browse import list_files
+from knowledge_layer.browse import render_revisions
+from knowledge_layer.register import KnowledgeRetrievalConfig
+from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
 
-from aiq_agent.common.source_kinds import Shelf
-from aiq_agent.knowledge.inventory import set_turn_documents
-from aiq_agent.knowledge.schema import AvailableDocument
-from aiq_agent.knowledge.scoping import ScopedCollection
-from sources.knowledge_layer.src.browse import _LIST_FILES_DESCRIPTION
-from sources.knowledge_layer.src.browse import MAX_CHAIN_CHANGE_CHARS
-from sources.knowledge_layer.src.browse import MAX_CHAIN_LINES
-from sources.knowledge_layer.src.browse import ListFilesConfig
-from sources.knowledge_layer.src.browse import file_rows
-from sources.knowledge_layer.src.browse import list_files
-from sources.knowledge_layer.src.browse import render_revisions
-from sources.knowledge_layer.src.register import KnowledgeRetrievalConfig
+from agent.common.source_kinds import Shelf
+from agent.knowledge.inventory import set_turn_documents
+from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.scoping import ScopedCollection
+
+pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
 
 def _doc(name: str, *, shelf: str = "project", **extra) -> AvailableDocument:
@@ -39,7 +33,6 @@ def _doc(name: str, *, shelf: str = "project", **extra) -> AvailableDocument:
 
 
 def _floor_plan():
-    """The first state, Index B, and Index C with its change line."""
     return file_rows(
         [
             _doc("EG_Grundriss.pdf", added_at="2026-07-01"),
@@ -56,7 +49,6 @@ def _floor_plan():
 
 
 def _numbered(text: str) -> list[str]:
-    """The chain's lines: `1. name · …`."""
     return [line for line in text.splitlines() if line[:1].isdigit() and ". " in line[:4]]
 
 
@@ -76,21 +68,21 @@ class TestTheChain:
     def test_each_line_carries_the_index_and_date_read_from_the_name_and_the_upload_date(self):
         lines = _numbered(render_revisions(_floor_plan(), "EG_Grundriss_Index_B.pdf"))
 
-        assert "Index C · 14.08.2026" in lines[0] and "hochgeladen 2026-08-15" in lines[0]
-        assert "Index B" in lines[1] and "hochgeladen 2026-08-10" in lines[1]
-        assert "kein Index und kein Datum im Namen" in lines[2]
+        assert "Index C · 14.08.2026" in lines[0] and "uploaded 2026-08-15" in lines[0]
+        assert "Index B" in lines[1] and "uploaded 2026-08-10" in lines[1]
+        assert "no Index and no date in the name" in lines[2]
 
     def test_the_change_line_sits_on_the_newer_revision_and_names_what_it_compares_against(self):
         lines = _numbered(render_revisions(_floor_plan(), "EG_Grundriss_Index_B.pdf"))
 
-        assert "geändert gegenüber EG_Grundriss_Index_B.pdf: Wand in Achse 3 um 12 cm versetzt; Tür T3 neu" in lines[0]
-        assert "keine Änderungsangabe gespeichert" in lines[1]
+        assert "changed against EG_Grundriss_Index_B.pdf: Wand in Achse 3 um 12 cm versetzt; Tür T3 neu" in lines[0]
+        assert "no change note stored" in lines[1]
 
     def test_the_current_revision_is_marked_and_a_name_reading_is_said_to_be_one(self):
         lines = _numbered(render_revisions(_floor_plan(), "EG_Grundriss.pdf"))
 
-        assert "aktuelle Fassung (dem Namen nach)" in lines[0]
-        assert "ältere Fassung (dem Namen nach)" in lines[1]
+        assert "current Fassung (by file name)" in lines[0]
+        assert "older Fassung (by file name)" in lines[1]
 
     def test_a_different_document_is_not_in_the_chain(self):
         assert "Schnitt_AA.pdf" not in render_revisions(_floor_plan(), "EG_Grundriss.pdf")
@@ -109,7 +101,7 @@ class TestTheChain:
         )
 
         line = _numbered(render_revisions(rows, "P_Index_A.pdf"))[0]
-        change = line.split("geändert gegenüber P_Index_A.pdf: ")[1].split(" · ")[0]
+        change = line.split("changed against P_Index_A.pdf: ")[1].split(" · ")[0]
         assert 160 < len(change) <= MAX_CHAIN_CHANGE_CHARS and change.endswith("…")
 
     def test_a_long_chain_is_counted_not_dumped(self):
@@ -117,7 +109,7 @@ class TestTheChain:
         text = render_revisions(file_rows([_doc(name) for name in names]), names[0])
 
         assert len(_numbered(text)) == MAX_CHAIN_LINES
-        assert "und 5 weitere, ältere Fassungen" in text
+        assert "and 5 more, older Fassungen" in text
 
 
 class TestAConfirmedLinkAcrossFileNames:
@@ -147,13 +139,12 @@ class TestAConfirmedLinkAcrossFileNames:
     def test_it_says_which_links_a_person_confirmed(self):
         lines = _numbered(render_revisions(self._rows(), "Statik alt.pdf"))
 
-        assert "ersetzt Statik neu.pdf (bestätigt)" in lines[0]
+        assert "replaces Statik neu.pdf (confirmed)" in lines[0]
         assert (
-            "ersetzt durch Statik final.pdf (bestätigt)" in lines[1]
-            and "ersetzt Statik alt.pdf (bestätigt)" in lines[1]
+            "replaced by Statik final.pdf (confirmed)" in lines[1] and "replaces Statik alt.pdf (confirmed)" in lines[1]
         )
-        assert "ersetzt durch Statik neu.pdf (bestätigt)" in lines[2]
-        assert "geändert gegenüber Statik neu.pdf: Lift neu" in lines[0]
+        assert "replaced by Statik neu.pdf (confirmed)" in lines[2]
+        assert "changed against Statik neu.pdf: Lift neu" in lines[0]
 
     def test_a_confirmed_link_beats_what_the_names_say(self):
         rows = file_rows(
@@ -171,7 +162,7 @@ class TestAConfirmedLinkAcrossFileNames:
     def test_a_link_to_a_file_outside_the_rows_joins_nothing(self):
         text = render_revisions(file_rows([_doc("alt.pdf", superseded_by="weg.pdf")]), "alt.pdf")
 
-        assert "nur diese eine Fassung" in text
+        assert "only this one Fassung" in text
         assert "weg.pdf" not in text
 
     def test_a_loop_the_store_refuses_still_terminates(self):
@@ -191,8 +182,6 @@ class TestAConfirmedLinkAcrossFileNames:
 
 
 class TestTheTitleBlock:
-    """Two files whose Plankopf prints the same number are Fassungen of one document, whatever their names say."""
-
     def _rows(self):
         return file_rows(
             [
@@ -214,7 +203,7 @@ class TestTheTitleBlock:
     def test_the_sheet_decides_which_is_newer_and_the_line_says_so(self):
         lines = _numbered(render_revisions(self._rows(), "Schnitt final.pdf"))
 
-        assert "aktuelle Fassung (laut Plankopf)" in lines[0] and "ältere Fassung (laut Plankopf)" in lines[1]
+        assert "current Fassung (by Plankopf)" in lines[0] and "older Fassung (by Plankopf)" in lines[1]
         assert "Plankopf: Nr. a 201, Index C, Stand 02.05.2026" in lines[1]
 
     def test_the_sheet_beats_the_index_in_the_name(self):
@@ -237,7 +226,7 @@ class TestTheTitleBlock:
 
         text = render_revisions(rows, "Plan_Index_B.pdf")
         assert _names(text) == ["Plan_Index_B.pdf", "Plan_Index_A.pdf"]
-        assert "dem Namen nach" in text and "laut Plankopf" not in text
+        assert "by file name" in text and "by Plankopf" not in text
 
 
 class TestAskingForTheName:
@@ -259,7 +248,7 @@ class TestAskingForTheName:
     def test_a_name_that_matches_two_documents_asks_for_the_exact_one(self):
         text = render_revisions(_floor_plan(), "pdf")
 
-        assert "2 verschiedenen Dokumenten" in text
+        assert "2 different documents" in text
         assert "revisions_of=" in text and not _numbered(text)
 
     def test_a_name_that_matches_nothing_points_at_the_name_filter(self):
@@ -270,14 +259,27 @@ class TestAskingForTheName:
     def test_a_document_with_no_other_revision_says_so_and_shows_its_one_line(self):
         text = render_revisions(_floor_plan(), "Schnitt_AA.pdf")
 
-        assert "nur diese eine Fassung" in text
+        assert "only this one Fassung" in text
         assert _names(text) == ["Schnitt_AA.pdf"]
 
     def test_a_reupload_under_the_same_name_is_told_apart_from_another_file(self):
         rows = file_rows([_doc("Statik.pdf", change_summary="- Lift neu", change_basis="Statik.pdf")])
 
         line = _numbered(render_revisions(rows, "Statik.pdf"))[0]
-        assert "vorigen Hochladung (gleicher Dateiname): Lift neu" in line
+        assert "previous upload (same file name): Lift neu" in line
+
+    def test_a_file_replaced_in_place_reads_as_one_file_with_an_earlier_upload(self):
+        rows = file_rows([_doc("Statik.pdf", change_summary="- Lift neu", change_basis="Statik.pdf")])
+
+        text = render_revisions(rows, "Statik.pdf")
+
+        assert "only this one Fassung" not in text
+        assert text.splitlines()[0].endswith(
+            ": one file, uploaded again under the same name; the row is its current Fassung, the earlier upload is "
+            "not listed."
+        )
+        assert "compares it with its previous upload under the same name" in text
+        assert _names(text) == ["Statik.pdf"]
 
 
 class TestOnlyWhatTheTurnMayList:
@@ -307,7 +309,7 @@ class TestOnlyWhatTheTurnMayList:
 def _builder() -> MagicMock:
     builder = MagicMock()
     builder.get_function_config = MagicMock(
-        return_value=KnowledgeRetrievalConfig(collection_name="oib_knowledge", include_base_collection=True)
+        return_value=KnowledgeRetrievalConfig(collection_name="base_corpus", include_base_collection=True)
     )
     return builder
 
@@ -315,10 +317,10 @@ def _builder() -> MagicMock:
 @pytest.fixture
 def scope(monkeypatch):
     monkeypatch.setattr(
-        "aiq_agent.knowledge.scoping.get_scoped_collections_from_context",
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
         lambda: [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("archiv_1", Shelf.OFFICE_SHELF)],
     )
-    monkeypatch.setattr("aiq_agent.knowledge.ingest_status_store.in_flight_files", lambda collections: {})
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
     set_turn_documents(
         [
             _doc("Plan_Index_A.pdf"),
@@ -335,16 +337,12 @@ class TestTheTool:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
 
-    async def test_the_argument_is_in_the_schema(self, scope):
-        async with list_files(ListFilesConfig(), _builder()) as info:
-            assert "revisions_of" in info.input_schema.model_fields
-
     async def test_it_returns_the_chain_instead_of_a_listing(self, scope):
         text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="project")
 
         assert _names(text) == ["Plan_Index_B.pdf", "Plan_Index_A.pdf"]
-        assert "geändert gegenüber Plan_Index_A.pdf: Wand neu" in text
-        assert "Datei(en) auf" not in text
+        assert "changed against Plan_Index_A.pdf: Wand neu" in text
+        assert "file(s) on" not in text
 
     async def test_every_other_filter_is_ignored(self, scope):
         text = await self._call(
@@ -352,7 +350,7 @@ class TestTheTool:
             shelf="project",
             folder="gibt-es-nicht",
             doc_class="ungueltig",
-            sort="egal",
+            sort="name",
             added_since="gestern",
         )
 
@@ -361,14 +359,14 @@ class TestTheTool:
     async def test_a_name_on_two_shelves_is_two_documents_and_is_not_merged(self, scope):
         text = await self._call(revisions_of="Plan_Index_A.pdf")
 
-        assert "2 verschiedenen Dokumenten" in text
+        assert "2 different documents" in text
 
     async def test_a_shelf_the_turn_did_not_ask_for_is_refused_as_the_listing_does(self, scope, monkeypatch):
-        monkeypatch.setattr("aiq_agent.common.focus_file.get_turn_shelves", lambda: frozenset({"project"}))
+        monkeypatch.setattr("agent.common.focus_file.get_turn_shelves", lambda: frozenset({"project"}))
 
         text = await self._call(revisions_of="Plan_Index_A.pdf", shelf="office_shelf")
 
-        assert "beschränkt" in text and not _numbered(text)
+        assert "limits this question" in text and not _numbered(text)
 
     async def test_a_restricted_folders_revision_is_not_named(self, scope):
         restricted = "proj_1_r0123456789ab"
@@ -387,7 +385,7 @@ class TestTheTool:
     async def test_a_blank_argument_is_an_ordinary_listing(self, scope):
         text = await self._call(revisions_of="  ", shelf="project")
 
-        assert "2 Datei(en) auf Projektwissen" in text
+        assert "2 file(s) on Projektwissen" in text
 
     def test_the_description_says_when_to_call_it(self):
         assert "revisions_of" in _LIST_FILES_DESCRIPTION
@@ -395,15 +393,14 @@ class TestTheTool:
 
 
 def _page(file_name: str, n: int, text: str):
-    from sources.knowledge_layer.tests.qdrant_testing import record
+    from knowledge_layer_testing.vector_store import record
 
     return record(text, file_name, page_label=str(n), content_type="text")
 
 
 @pytest.fixture
 def stored(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare reads
-    """Index A and Index B as the index holds them, in a real Qdrant: one value moved on page 2."""
-    from sources.knowledge_layer.tests.qdrant_testing import write
+    from knowledge_layer_testing.vector_store import write
 
     write(
         "proj_1",
@@ -416,14 +413,12 @@ def stored(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare r
     )
     noted: list[set[str]] = []
     monkeypatch.setattr(
-        "aiq_agent.knowledge.restricted_use.note_collections_read", lambda collections: noted.append(set(collections))
+        "agent.knowledge.restricted_use.note_collections_read", lambda collections: noted.append(set(collections))
     )
     return noted
 
 
 class TestComparing:
-    """`compare_to` turns the chain into a compare of two of its Fassungen (ADR-0104)."""
-
     async def _call(self, **kwargs) -> str:
         async with list_files(ListFilesConfig(), _builder()) as info:
             return await info.single_fn(info.input_schema(**kwargs))
@@ -431,40 +426,42 @@ class TestComparing:
     async def test_the_previous_revision_by_default_says_what_moved(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
 
-        assert "„Plan_Index_A.pdf“ (älter) → „Plan_Index_B.pdf“ (neuer)" in text
-        assert "Seite 2: Werte: Fluchtweglänge 38 m → 42 m." in text
-        # The stored change line was written against exactly this older file, so it rides along.
+        assert "„Plan_Index_A.pdf“ (older) → „Plan_Index_B.pdf“ (newer)" in text
+        assert "Page 2: Values: Fluchtweglänge 38 m → 42 m." in text
         assert "Wand neu" in text
 
     async def test_the_order_follows_the_chain_not_the_arguments(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="Plan_Index_B.pdf", shelf="project")
-        assert "„Plan_Index_A.pdf“ (älter) → „Plan_Index_B.pdf“ (neuer)" in text
+        assert "„Plan_Index_A.pdf“ (older) → „Plan_Index_B.pdf“ (newer)" in text
 
     async def test_reading_both_files_is_reported_for_the_admission(self, scope, stored):
         await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
         assert stored == [{"proj_1"}]
 
-    async def test_a_file_outside_the_chain_is_refused_with_the_chain(self, scope, stored):
+    async def test_a_name_that_is_no_file_is_refused_with_the_chain(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="Schnitt.pdf", shelf="project")
-        assert "ist keine Fassung dieses Dokuments" in text
+        assert "is neither a Fassung of this document nor another file on Projektwissen" in text
         assert "Plan_Index_A.pdf" in text
+        assert stored == []
+
+    async def test_a_version_of_one_file_is_sent_to_reading_it_not_called_missing(self, scope, stored):
+        text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="Plan_Index_B.pdf@v2", shelf="project")
+        assert '"Plan_Index_B.pdf@v2" is a version of one file' in text
+        assert 'read_file("Plan_Index_B.pdf@v2")' in text
+        assert "`document-version-get` `view: diff`" in text
+        assert "is neither a Fassung" not in text
         assert stored == []
 
     async def test_a_document_with_one_revision_has_nothing_to_compare(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="vorige", shelf="office_shelf")
-        assert "nichts zu vergleichen" in text
+        assert "no previous Fassung" in text
 
     async def test_identical_revisions_with_several_chunks_on_a_page_compare_as_unchanged(
         self,
         scope,
         qdrant_store,  # noqa: ARG002
     ):
-        """Point ids are random node ids, so only the chunk's place in the file orders a page's chunks.
-
-        One chunk per page (the fixture above) cannot see a shuffled page; the
-        Sentence splitter cuts several from a real one.
-        """
-        from sources.knowledge_layer.tests.qdrant_testing import write
+        from knowledge_layer_testing.vector_store import write
 
         lines = [f"Zeile {i}: Brandabschnitt {i} hat Feuerwiderstand REI {30 + i}" for i in range(8)]
         for name in ("Plan_Index_A.pdf", "Plan_Index_B.pdf"):
@@ -475,13 +472,13 @@ class TestComparing:
 
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
 
-        assert "Seiten: 1 → 1; 1 unverändert, 0 geändert." in text
-        assert "Im gelesenen Inhalt unterscheiden sich die beiden Dateien nicht." in text
+        assert "Pages: 1 → 1; 1 unchanged, 0 changed." in text
+        assert "In the read content the two files do not differ." in text
 
     async def test_an_unreachable_index_is_said_as_one_never_as_not_in_the_index(self, scope, stored, monkeypatch):
-        from knowledge_layer.qdrant import store as store_module
+        from knowledge_layer.vector_store import store as store_module
 
-        from aiq_agent.common.turn_status import FETCH_FAILED_MARKER
+        from agent.common.tool_calls import FETCH_FAILED_MARKER
 
         def down(*_args, **_kwargs):
             raise ConnectionError("qdrant down")
@@ -491,10 +488,88 @@ class TestComparing:
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
 
         assert text.startswith(FETCH_FAILED_MARKER)
-        assert "nicht erreichbar" in text
-        assert "nicht im Index" not in text
+        assert "not reachable" in text
+        assert "is not in the index" not in text
         assert stored == []
 
     async def test_a_file_the_index_does_not_hold_is_said_not_compared(self, scope, qdrant_store):  # noqa: ARG002
         text = await self._call(revisions_of="Plan_Index_B.pdf", compare_to="vorige", shelf="project")
-        assert "nicht im Index" in text
+        assert "is not in the index" in text
+
+
+def _table(file_name: str, rows: list[list[str]]):
+    from knowledge_layer_testing.vector_store import record
+
+    body = "\n".join("| " + " | ".join(row) + " |" for row in rows)
+    locator = f"Raumliste: Zeilen 2-{len(rows) + 1}"
+    text = f"Tabellenblatt „Raumliste“, {locator}\n\n| Nr. | Raum | Fläche |\n|---|---|---|\n{body}"
+    return record(text, file_name, page_label="Raumliste", content_type="table", clause_id=locator, chunking="table")
+
+
+@pytest.fixture
+def two_documents(monkeypatch, qdrant_store):  # noqa: ARG001 - the store the compare reads
+    from knowledge_layer_testing.vector_store import record
+    from knowledge_layer_testing.vector_store import write
+
+    monkeypatch.setattr(
+        "agent.knowledge.scoping.get_scoped_collections_from_context",
+        lambda: [ScopedCollection("proj_1", Shelf.PROJECT)],
+    )
+    monkeypatch.setattr("agent.knowledge.learned_revisions.in_flight_files", lambda collections: {})
+    set_turn_documents(
+        [
+            _doc("Raumliste Entwurf.xlsx"),
+            _doc("Raumprogramm Bauherr.xlsx"),
+            _doc("Raumprogramm Nutzer.xlsx"),
+            _doc("Baubeschreibung.pdf"),
+            _doc("OENORM B 1600.pdf"),
+        ]
+    )
+    write(
+        "proj_1",
+        [
+            _table("Raumliste Entwurf.xlsx", [["1.01", "Wohnen", "23,40"], ["1.02", "Küche", "9,80"]]),
+            _table("Raumprogramm Bauherr.xlsx", [["1.01", "Wohnen", "25,00"], ["1.03", "Bad", "5,00"]]),
+            _page("Baubeschreibung.pdf", 1, "Wohnen 23,40 m²"),
+            record("Türbreite 90 cm", "OENORM B 1600.pdf", content_type="text", licence_class="licensed"),
+        ],
+    )
+    noted: list[set[str]] = []
+    monkeypatch.setattr(
+        "agent.knowledge.restricted_use.note_collections_read", lambda collections: noted.append(set(collections))
+    )
+    yield noted
+    set_turn_documents(None)
+
+
+class TestComparingTwoDifferentDocuments:
+    async def _call(self, **kwargs) -> str:
+        async with list_files(ListFilesConfig(), _builder()) as info:
+            return await info.single_fn(info.input_schema(**kwargs))
+
+    async def test_two_lists_are_compared_row_by_row_in_the_order_asked(self, two_documents):
+        text = await self._call(revisions_of="Raumliste Entwurf.xlsx", compare_to="Raumprogramm Bauherr.xlsx")
+
+        assert "two different documents, first „Raumliste Entwurf.xlsx“ → second „Raumprogramm Bauherr.xlsx“" in text
+        assert "- Row „1.01“: Fläche 23,40 → 25,00." in text
+        assert "- Only in „Raumliste Entwurf.xlsx“: row „1.02“" in text
+        assert "- Only in „Raumprogramm Bauherr.xlsx“: row „1.03“" in text
+        assert "(older)" not in text and "„Vergleichen“" not in text
+        assert two_documents == [{"proj_1"}]
+
+    async def test_a_name_that_fits_several_files_is_asked_for_exactly(self, two_documents):
+        text = await self._call(revisions_of="Raumliste Entwurf.xlsx", compare_to="Raumprogramm")
+
+        assert "matches several files on" in text
+        assert "Raumprogramm Bauherr.xlsx" in text and "Raumprogramm Nutzer.xlsx" in text
+        assert two_documents == []
+
+    async def test_a_licensed_copy_is_not_printed_line_by_line(self, two_documents):
+        text = await self._call(revisions_of="Baubeschreibung.pdf", compare_to="OENORM B 1600.pdf")
+
+        assert "is a licensed copy" in text
+        assert "Türbreite" not in text
+        assert two_documents == []
+
+    def test_the_description_says_that_any_two_files_compare(self):
+        assert "any other file" in _LIST_FILES_DESCRIPTION

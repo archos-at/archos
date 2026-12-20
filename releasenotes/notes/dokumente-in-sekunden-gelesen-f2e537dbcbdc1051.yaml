@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-08
+improvements:
+  - >
+    An uploaded document can be searched within seconds, while its drawings and
+    scans are still being read, and the upload list shows when that point is
+    reached. Long plans and scanned documents are read many times faster than
+    before.

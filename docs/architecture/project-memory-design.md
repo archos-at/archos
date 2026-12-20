@@ -1,30 +1,148 @@
 # Project Memory — Design Spec
 
 > A durable, evolving, agent-authored **and** user-curated knowledge layer scoped
-> to a single project, so Grid gets measurably smarter about *that* project over
+> to a single project, so the agent gets measurably smarter about *that* project over
 > time. This is the "AGENTS.md for a project" idea, designed as a real system.
-> Status: DESIGN (not yet built). Depends on the core project-context injection
-> being runtime-verified first (see `backend-deep-dive.md` §4).
+> Status: built and in use. The table, the memory operations the agent calls, the digest, the
+> reflection stage, restricted memory and the panel all run; each section says
+> what exists and what is still open. Sections 5, 8 and 10 are the original
+> sketch, kept for the reasoning and marked where the build went another way.
+> Personal memory and temporary conversations (ADR-0180) are in the first
+> section below.
+
+## North star: three shelves
+
+The star. A person tells the agent something once and never wonders who will read
+it. Every note sits on one of three shelves, and the shelf says who reads it:
+
+| Shelf | Who reads it | How a note gets there |
+|---|---|---|
+| Mine | Only the person. No colleague, no administrator of the office | The agent keeps it, or the person writes it |
+| Project | The project's members | The agent keeps it, or a member writes it |
+| Office | Everyone in the office | A person adds it. The agent proposes it as a card and does not write it alone (`ALLOW_AGENT_ORG_MEMORY` unset, the default) |
+
+Four things hold on every shelf:
+
+- A note's home is chosen by what the note is about, never by where the chat
+  happened. "I want short answers" said in a project chat is about the person
+  and goes to Mine.
+- A temporary conversation keeps nothing, on any shelf. It still reads what is
+  already known.
+- Every save is visible on the answer that caused it, with the shelf and who
+  reads that shelf.
+- Every save can be taken back from where it is shown.
+
+The decision record is
+[ADR-0180](../adr/0180-personal-memory-is-its-own-table-keyed-to-the-person.md).
+The code names are in the glossary: personal memory (Mine), project memory,
+organization memory (Office).
+
+### The slices
+
+**Built.**
+
+- The personal store. `personal_memory` is a table of its own with row-level
+  security on the person (migration 0229), so a colleague's or an
+  administrator's query matches no row. Two kinds, `preference` and `profile`.
+  The person's routes are `/api/user/memory` and `/api/user/memory/[itemId]`,
+  with the operations `personal-memory-*`. Code: `apps/workspace/bff/personal-memory/`.
+- Sorting in the agent. The model writes a note about the person with the
+  operation `memory-note-create` with `scope: personal`, and the reflection stage says for each
+  finding whether it is about the person or the project
+  (`packages/agent/src/agent/memory/`). A finding about the person goes to
+  personal memory through that operation over the MCP door, where the BFF
+  takes the owner from the turn's signed envelope. Without an envelope nothing
+  is written. It is never moved to the project.
+- What a turn is given. The turn context carries the asker's block
+  (`PERSONAL_MEMORY v1`, at most 20 notes and 1,500 characters, pinned first,
+  then newest) only when the asker alone reads the answer: a turn without a
+  conversation, or a conversation that is private, theirs and granted to
+  nobody else. In a shared conversation it is null, because other people read
+  the answer. The block is rendered into the chat prompt only, never into the
+  context the clarifier and deep research receive.
+- The temporary refusal. `conversations.temporary` (migration 0230) is set by
+  the conversation's owner on create or with `PATCH /api/conversations/{id}`.
+  The memory routes refuse an agent write from a temporary conversation with
+  403 `TEMPORARY_CONVERSATION`. The turn context reports the flag, and the
+  agent then refuses its memory operations before calling them and skips the
+  reflection stage.
+  Accepting a memory proposal made in a temporary conversation is refused
+  with the same 403 and the proposal stays open (`applyMemory`). A research
+  run submitted from a temporary conversation is told so
+  (`temporary_conversation` on its `usage_context`) and skips its reflection.
+- The screens. The person's own notes are at `/app/memory`
+  (`apps/workspace/ui/features/personal-memory/`), with „Alle Notizen
+  entfernen“ (`DELETE /api/user/memory`, operation `personal-memory-clear`).
+  The switch that makes a conversation temporary is `TemporaryChatToggle`
+  (`apps/workspace/ui/features/chat/components/conversation-privacy/`).
+- Every save on the answer, with who reads it and a way to take it back
+  (`MemoryNotedChip`). Two paths feed it:
+  - Project and office notes ride the `memory_reflection` frame, which the
+    browser stores on the answer's message: the notes the agent's memory
+    operations created during the answer (`provenance: "agent"`, at most six)
+    and the ones reflection created after it. A note the BFF only refreshed is
+    left off (`created: false` from `memory-note-create`).
+  - A personal note is never on the message, which everyone in the
+    conversation reads. The agent stores it with the answer's message id
+    (`personal_memory.source_message_id`, migration 0231), and the owner's
+    browser reads its own notes of the conversation
+    (`GET /api/user/memory?sourceConversationId=…`, once per conversation,
+    `ui/features/chat/stores/turn-notes-store.ts`) and shows each under the
+    answer with that id. Row-level security answers nobody else.
+
+  Each row names its audience. A personal or office note is removed on its
+  own item route. A project note offers the action only when
+  `GET /api/projects/{id}/memory` answered `canWrite`
+  (`project:memory:write` or `project:edit`). A note that replaced an older one links to the
+  memory page and offers no removal, because removing it would not bring the
+  old one back.
+
+**Next.**
+
+- A save in a turn whose stage did not run. With the office's
+  `memory-reflection` flag off, or no model resolved for the stage, the stage
+  ends as `disabled` before its handler, so a note the agent wrote
+  in that turn shows on no answer. It is in the memory panel.
+- Running `task be:eval:memory-shelves` against a model. The eval exists and
+  measures how often a note about a person reaches a shelf other people read
+  ([what it measures](../contributing/testing-and-verification.md#the-memory-shelves-eval)).
+  It has no result yet: the provider account in the build environment had no
+  credit on 2026-11-11.
+- The other gaps ADR-0180 lists under Confirmation: a personal finding on a
+  research run, a run whose conversation becomes temporary after its submit,
+  the browser-written memory card and the browser-written frame, a project
+  write that names no conversation, and erasing a person's notes when they
+  leave, which needs a WorkOS webhook route first.
+
+**Later.**
+
+- Topics. Notes grouped into named topics, with an index that is always in
+  the prompt and topics opened on demand, the way Claude Code's auto memory
+  and the Claude apps do it. This replaces "the newest 20" once a person holds
+  more than fit.
+- Indexing project and office notes into the existing Qdrant stack, only if a
+  topic outgrows what a turn can carry. Recall runs today inside the digest
+  query over the row's own vector (§3.6).
 
 ## 0. The one-sentence goal
 
-Every conversation about a project should start from everything Grid has already
+Every conversation about a project should start from everything the agent has already
 learned about that project — not from zero — while never letting unverified
 "memory" masquerade as legal fact.
 
 ## 1. Where memory sits (the knowledge layers)
 
-GRID already has four knowledge layers. Memory is the missing fifth.
+The agent already has four knowledge layers. Memory is the missing fifth.
 
 | Layer | Nature | Scope | Persists across chats? | Source of truth for |
 |---|---|---|---|---|
 | **Intake profile** | Structured facts/goals/unknowns | Project | Yes | Hard project facts (Gebäudeklasse, Nutzung…) |
 | **Conversation history** | Raw messages | Conversation | **No** (siloed per chat) | The current dialog |
 | **Uploaded documents (RAG)** | Chunked text, embedded | Project (`proj_*`) | Yes | The user's own files |
-| **OIB corpus (RAG)** | Chunked Richtlinien | Global (`oib_knowledge`) | Yes | The law |
-| **→ Project Memory (NEW)** | Curated, evolving findings | Project | **Yes** | What Grid has *learned/decided* about the project |
+| **OIB corpus (RAG)** | Chunked Richtlinien | Global (`base_corpus`) | Yes | The law |
+| **→ Project Memory (NEW)** | Curated, evolving findings | Project | **Yes** | What the agent has *learned/decided* about the project |
 
-The gap memory fills: today, anything Grid figures out in conversation #3
+The gap memory fills: today, anything the agent figures out in conversation #3
 (e.g. "this project triggers OIB 2.3 because of the underground garage", "the
 client decided to pursue the Fluchttunnel option", "open question: is the
 Aufzug a Feuerwehraufzug?") vanishes when conversation #4 starts. Memory makes
@@ -34,7 +152,7 @@ that knowledge durable and injected.
 - **Profile = structured & confirmed. Memory = unstructured & accreted.** They
   are complementary. High-confidence memory items can *graduate* into structured
   profile facts (§6) rather than living in both places.
-- **Memory is not RAG-over-documents.** It's Grid's own notes, not the user's files.
+- **Memory is not RAG-over-documents.** It's the agent's own notes, not the user's files.
 - **Memory is not conversation history.** It's a distilled, deduped digest, not a transcript.
 
 ## 2. What a memory item is (data model)
@@ -56,7 +174,7 @@ project_memory
                     -- constraint    = a requirement imposed on this project (the compliance meat)
                     -- open_question = unresolved, needs follow-up
                     -- derived_fact  = a concluded property of the project (graduation candidate)
-                    -- preference    = how the user wants Grid to work on this project
+                    -- preference    = how the user wants the agent to work on this project
   content           text                          -- ONE concise finding, self-contained
   status            enum  proposed | active | superseded | dismissed
   confidence        enum  low | medium | high
@@ -84,14 +202,14 @@ vector store is bad at). The vector store is a derived index (§5).
 
 ```
         CAPTURE                CONSOLIDATE            SERVE                 MAINTAIN
-   agent `remember` tool  →  dedup vs existing   →  per-query RAG recall  →  decay (last_referenced)
+   agent memory write    →  dedup vs existing   →  per-query RAG recall  →  decay (last_referenced)
    end-of-chat distill    →  contradiction check →  + pinned core digest  →  supersede stale items
    user manual add/pin    →  merge or supersede  →  budget-limited        →  periodic re-summarize
    profile graduation     →  embed (async)                                →  archive superseded
 ```
 
 ### 3.1 Capture — how items are created
-1. **Agent tool `remember(kind, content, confidence)`** — the model calls it mid-turn
+1. **Agent operation `memory-note-create` (`scope` project, organization or personal)** — the model calls it mid-turn
    when it learns something durable and project-specific. Primary path. Needs a
    tight prompt policy (§6) so it records signal, not chatter.
 2. **Async post-answer reflection** (implemented) — a background stage in the
@@ -116,8 +234,23 @@ detectors, both in `createProjectMemoryItem`:
    score 0.91 Jaccard), so it landed in the *merge* branch — and a merge keeps the
    OLD content, refreshing only confidence and timestamps. Corrections were being
    silently discarded while the stale row came back looking freshly confirmed.
-   Matches are now compared on negation parity plus boolean literals: same
-   polarity → merge, opposed → supersede.
+   Matches are now classified by `assertionRelation`
+   (`bff/knowledge/consolidation.ts`), because polarity alone let "Die Attika ist
+   1,10 m hoch" → "1,20 m hoch" merge: a near-duplicate whose numbers (as an
+   ordered sequence, German decimal comma read as a value), comparison marks
+   (`≤ ≥ < > ≠ ±`), negation or boolean words differ, or which swaps a word of
+   a lexically near sentence ("in Lärche" → "in Eiche"), is `corrected` and
+   supersedes; one that adds nothing the held note does not say is `same` and
+   merges; a rewording only the vector matched, or one that only adds words, is
+   `restated` and merges too. Not covered: the same words and numbers in
+   another order ("A vor B" / "B vor A"), a correction that only adds a word
+   with no number ("Bauteil B" → "Bauteil B und C"), and a correction that
+   shares too few tokens to be matched at all (that is the explicit target
+   below). An exact
+   normalized duplicate that is a correction (`≤ 40 m` vs `≥ 40 m` fold alike
+   in the 0010 index) takes the new text in place on an agent's note; on a
+   human-curated one the correction cannot be inserted beside it (the index)
+   and is dropped.
 2. **An explicit target.** The writer may quote the entry it overturns verbatim
    (`supersedesContent`); the quote is resolved against active items in scope
    (exact normalized match, else ≥ 0.7 Jaccard) and ignored when nothing matches
@@ -132,6 +265,30 @@ the panel. Still outstanding from this section: embedding-based similarity (so
 semantically-distant contradictions are caught without a quote) and LLM
 adjudication of genuine two-sided conflicts.
 
+**An edited note is matched by what it says now.** `updateProjectMemoryItem`
+drops the vector in the statement that changes the text or kind and embeds the
+new text right after (`bff/projects/memory-embedding.ts`); a vector is only ever
+stored while the row still holds the text it was computed from (`content` in the
+UPDATE's WHERE), so the digest's backfill cannot write an old text's vector over
+an edit. An edit whose text another active note of the shelf already says is a
+409, not an unhandled unique violation.
+
+**A note holds no secret, whichever door it came through.** The single writer of
+each store (`createProjectMemoryItem` / `updateProjectMemoryItem`, and the
+personal service) refuses, after the office's mask, a password, access code, API
+key, account or identity number (400, naming the kind, never the value, and
+`details: { reason: 'note_refused', kind }` so both memory panels say why in the
+person's language, `bff/knowledge/note-refusal.ts`), and on
+the shared shelves also an agent's e-mail address or phone number
+(`bff/knowledge/note-content-guard.ts`). The agent's twin
+(`agent.knowledge.memory_content_guard`) refuses the same before its round trip;
+both are held to `tests/fixtures/memory_note_guard_cases.json`.
+
+**Status moves are declared** (ADR-0179): `PROJECT_MEMORY_LIFECYCLE` in
+`bff/projects/memory-vocabulary.ts` (`active` → `superseded` | `dismissed`, both
+→ `active` by restore), and every writer's WHERE reads it
+(`bff/projects/memory-status.ts`); any other move is a 409 `invalid-transition`.
+
 **Consolidation never crosses a restriction** (§3.6). Every pass — exact
 duplicate, semantic and lexical paraphrase, the named supersede target — only
 considers rows with exactly the same `restricted_folder_ids` (stored sorted and
@@ -143,12 +300,27 @@ carries the restriction since 0112, so an open and a restricted note with the
 same text can both be live.
 
 ### 3.3 Serve — how it reaches the agent (two channels)
-- **Always-on "core memory" digest**: pinned + top-salience items, compacted to a
-  small budget, delivered as a header `x-grid-project-memory` (sibling to
-  `x-grid-project-context`). This is the "Grid always knows the essentials" layer.
-- **Per-query recall (RAG)**: findings are embedded into a dedicated vector
-  namespace and retrieved per query via the **existing** `X-Grid-Collection-Scope`
-  mechanism (add a `mem_<project>` scope). This scales past the header budget.
+- **Always-on "core memory" digest**: pinned items plus the ones recalled for
+  the turn's question, compacted to a small budget. This is the layer where the agent always knows the essentials. It was designed as a handshake header,
+  `x-project-memory`, and ADR-0077 moved it: a signed-in chat turn calls
+  `POST /api/internal/turn-context` at turn setup and reads the digest from
+  `projectMemory` in the response
+  (`packages/agent/src/agent/turn/context_client.py`). A turn whose signed
+  scope holds restricted-folder collections also calls
+  `GET /api/internal/memory/digest` and takes that digest (§3.6). The header
+  is left in two places: the handshake of a deployment where nobody signs in,
+  and the job worker, which fetches the digest over HTTP and writes it into
+  its own request state.
+- **Where the digest reaches the model (ADR-0204).** The chat agent gets it in two
+  halves from one call (`buildMemoryDigests`): the standing notes, ranked without the
+  question and without recall reinforcement, sit in the conversation head as
+  `/context/project/memory.md` and `/context/office/memory.md` and change only when a
+  note does; the notes the question ranks beyond them, picked by id, come in that
+  turn's `<turn_context>`. A restricted note is never standing. A note written in a
+  turn reaches the model at the start of the next turn as a `<context_update>`.
+- **Per-query recall (RAG)**: designed as a dedicated vector namespace
+  (`mem_<project>`) reached through the turn's signed scope. Not built.
+  Recall runs inside the digest query over the row's own vector (§3.6).
 
 Injection format tags each item so the model treats it correctly, e.g.:
 `[decision · user-confirmed] Client chose the Fluchttunnel option (conv #3).`
@@ -159,13 +331,13 @@ into `project_context` (`compose_project_context`), whose answering prompt tells
 the model to treat confirmed facts as *binding constraints it must never
 contradict*. That rule is meant for the intake profile; inherited by agent-authored
 `unverified` notes it turns stale memory into something the agent defends. The
-answering prompt therefore carves `PROJECT_MEMORY` out explicitly, in
-`prompts/piloti_static.md` `<project_record>` (above the KV-cache boundary,
-since the explanation is the same bytes on every turn while only the VALUES
-vary): prior notes, not confirmed facts and not law;
-`user_confirmed` alone carries a confirmed fact's weight; entries run pinned-first
-then newest-first; the current conversation always wins; and a memory entry is
-never a citable source for a legal requirement.
+answering prompt therefore carves `PROJECT_MEMORY` out explicitly, in a
+legend `prompts/system.j2` renders beside the Project Context only when the
+block is there (since 2026-10; it was in the static prompt before, paid on
+every turn without memory): prior notes, not confirmed facts and not law;
+`user_confirmed` alone carries a confirmed fact's weight; entries run newest
+first; the current conversation always wins; and a memory entry is never a
+citable source for a legal requirement.
 
 **What the project decided about the agent's proposals travels with the
 digest.** A `project_profile_patch`, `memory_proposal` or
@@ -175,10 +347,10 @@ back next turn. Since ADR-0105 such a card carries a `proposal_id` and its
 decision is a row of `proposed_changes`
 ([`proposed-changes.md`](proposed-changes.md)): the server applies a note or a
 patch in the deciding person's session and records who decided and when, and the
-browser saves nothing. `lib/projects/proposal-decisions.ts` renders the most
+browser saves nothing. `apps/workspace/bff/projects/proposal-decisions.ts` renders the most
 recent verdicts as a bounded `PROPOSAL_DECISIONS v1` block (≤10 lines / ≤900
-chars, newest first) that is appended to the digest on the handshake and on the
-live per-turn fetch. It has two sources: the server rows
+chars, newest first) that is appended to the digest wherever it is built: the
+turn context and the live digest route. It has two sources: the server rows
 (`proposal-decision-rows.ts`), described from what was applied and never from a
 card's preview, and, for a card without a `proposal_id` (an answer older than
 server proposals, or one the agent could not store), the browser's recorded
@@ -196,15 +368,17 @@ means not raised again without new evidence.
 - Periodic re-summarization collapses many small related items into one.
 
 ### 3.5 Async post-answer reflection (the post-processing phase)
-The in-turn `remember` tool depends on the answering agent pausing mid-flow to
+The in-turn memory operations depend on the answering agent pausing mid-flow to
 record a finding — which a busy answer often skips. The **reflection stage** is
-the safety net. It runs in the chat entrypoint's *post-processing phase*,
-**scheduled after the answer is already returned** (`schedule_memory_reflection`
-in `memory/reflection.py`), so it never adds latency to the reply.
+the safety net. It is a post-answer stage
+(`packages/agent/src/agent/stages/memory_reflection.py`, which declares when it
+runs; the pass itself is `run_memory_reflection` in `memory/reflection.py`) and
+runs **after the answer is already returned**, so it never adds latency to the
+reply.
 
 Flow (fire-and-forget background task on the event loop):
 1. The entrypoint captures the turn (query + answer), the project/organization
-   ids, and the existing `x-grid-project-memory` digest **while the request
+   ids, and the memory digest the turn was shown **while the request
    context is live**, then schedules the task and returns the response.
 2. The task prompts a small reflection LLM (`memory_reflection_llm`) with the
    exchange **and the existing memory digest**, asking for any NEW durable
@@ -212,7 +386,7 @@ Flow (fire-and-forget background task on the event loop):
    in-prompt (the §3.2 embed-based consolidation still applies at write time).
 3. Each qualifying finding is validated (kind/scope/confidence vocab, one concise
    sentence, scope has a writable target) and written through the same
-   token-guarded internal endpoint the `remember` tool uses — `grid_app` stays
+   operation over the MCP door the model calls, as the person — `app` stays
    single-writer; the backend never touches its database.
 
 Guarantees: **never blocks the answer**, **never crashes the turn** (every path
@@ -226,9 +400,9 @@ Enablement (two gates):
   or the stage is compiled out entirely (unset by default historically; now set
   to `card_llm` in `config_oib_openrouter.yml`).
 - **Runtime** — each turn is gated by `isMemoryReflectionEnabled`
-  (`frontends/ui/src/lib/workos/feature-flags.ts`), evaluated by the BFF at the
+  (`apps/workspace/bff/workos/feature-flags.ts`), evaluated by the BFF at the
   WS upgrade and forwarded to the backend as the
-  `x-grid-feature-memory-reflection` header (fail-closed: absent header → off).
+  `x-feature-memory-reflection` header (fail-closed: absent header → off).
   The per-org `memory-reflection` **WorkOS feature flag** is the source of
   truth, with no env fallback. It is a rollout flag, so a deployment where
   nobody signs in (`REQUIRE_AUTH` not `true`) runs reflection for every turn.
@@ -243,7 +417,7 @@ Safety limits (see [memory-reflection-audit.md](./memory-reflection-audit.md)):
 - **Restricted memory from a restricted turn** (ADR-0087, §3.6) — a turn whose
   signed scope holds a restricted folder's collection (`<project collection>_r<12 hex>`)
   still reflects; each finding is written as restricted memory when it depends
-  on restricted content, through the same decision the `remember` tool uses.
+  on restricted content, through the same decision the memory presenters use.
   A deep-research run's reflection still skips when its scope holds one (it
   never does: research scopes carry no restricted collection).
 - **Digest de-duplication** — a finding already present in the shown digest is
@@ -267,8 +441,8 @@ Safety limits (see [memory-reflection-audit.md](./memory-reflection-audit.md)):
   quote like "Client chose a flat" for "Client chose a flat roof" would otherwise
   still resolve through the ≥ 0.7 Jaccard fallback). A hallucinated, paraphrased
   or truncated quote is dropped and the finding recorded as an ordinary new item,
-  so a fabricated quote can never archive a real row. The in-turn `remember` tool
-  takes the same argument. Resolution, the human-curation guard, and the atomic
+  so a fabricated quote can never archive a real row. The in-turn
+  `memory-note-create` takes the same argument (`supersedesContent`). Resolution, the human-curation guard, and the atomic
   swap all live in the single writer (§3.2).
 - **PII/secret filter** (audit finding S4, closed) — a finding whose content
   matches a coarse PII/secret shape (email, phone, IBAN, SSN-shaped digits,
@@ -276,10 +450,15 @@ Safety limits (see [memory-reflection-audit.md](./memory-reflection-audit.md)):
   persisted. This is a denylist, not a privacy guarantee — it catches the
   common shapes, not every possible personal fact.
 
-User-informing: both in-turn and reflection writes surface under each answer as a
-"Grid hat sich N gemerkt" chip (a reusable `Chip` primitive + `MemoryNotedChip`,
-fed by `GET /api/projects/{id}/memory?conversationId=…`), labelling in-turn
-(`agent`) vs reflection (`distillation`) provenance.
+User-informing: both in-turn and reflection writes show under the answer of the
+turn that made them, as a chip that counts them (a reusable `Chip` primitive +
+`MemoryNotedChip`). The chip reads the `memory_reflection` frame stored on the
+answer's message, which lists the tool's notes (`provenance: "agent"`) ahead of
+reflection's, and labels the two apart. It no longer polls
+`GET /api/projects/{id}/memory?conversationId=…` for its content; it asks that
+route once, when opened, whether the reader may remove the project's notes
+(`canWrite`). What feeds the chip, and where a personal note comes from, is
+under [the slices](#the-slices).
 
 De-duplication: `createProjectMemoryItem` runs a three-pass write-time check on
 every write (both the tool and this stage) — a normalized-equal active item is
@@ -289,7 +468,7 @@ is one row) or a same-kind **paraphrase** (token Jaccard ≥ 0.8 over a bounded
 candidate scan) merges the same way **unless it asserts the opposite**, in which
 case it supersedes rather than merges (§3.2); and an entry the caller quotes as
 superseded is retired even when the finding itself merges. Within one turn the
-reflection stage also sees what the `remember` tool already wrote, so the two
+reflection stage also sees what the model already wrote, so the two
 writers never file the same fact twice —
 backed by two partial UNIQUE indexes on normalized content (migration
 `0010_project_memory_dedup.sql`) that close the race window. This is a
@@ -304,8 +483,8 @@ carries the source FOLDERS it depends on (`restricted_folder_ids`, migration
 0112; the agent decides in collections and the BFF maps each to its folder),
 and only a session that may read **all** of them now is served it or shown it.
 
-**Deciding the restriction** — one module, `aiq_agent/memory/restriction.py`.
-The `remember` tool and the reflection stage both call `restriction_decisions`,
+**Deciding the restriction** — one module, `agent/memory/restriction.py`.
+The memory presenters and the reflection stage both call `restriction_decisions`,
 which returns each memory's restriction together with the judge's verdict when
 the judge was asked; the writers send the verdict with every write, stored or
 refused (see "Auditing the judge" below):
@@ -342,36 +521,36 @@ refused (see "Auditing the judge" below):
    inventory → restricted to every restricted collection of the evidence.
 
 **Auditing the judge.** The writer sends the verdict with the write
-(`restrictionJudge` on `POST /api/internal/memory`: `drawn`, `none` or
+(`restrictionJudge` on the agent's project or organization note: `drawn`, `none` or
 `failed`, the collections the judge was shown and the ones it named). The BFF
 records it as `project.memory.restriction_judged`, acted by
-`system:memory_judge` (`lib/projects/memory-judge-audit.ts`): the note by id,
+`system:memory_judge` (`apps/workspace/bff/projects/memory-judge-audit.ts`): the note by id,
 its folders, never its text, `outcome: stored`. A "none" is what leaves a note
-open, so it is the verdict the trail exists for. That includes a `remember`
-with scope organization that the deployment refuses
-(`GRID_ALLOW_AGENT_ORG_MEMORY` unset, the default): no item exists, but the
+open, so it is the verdict the trail exists for. That includes an
+`memory-note-create` with `scope: organization` that the deployment refuses
+(`ALLOW_AGENT_ORG_MEMORY` unset, the default): no item exists, but the
 "none" decided that the agent offers the finding as a card that writes it
 open, organization-wide at the widest: a `memory` proposal the accepting
 person's session applies on the server (ADR-0105,
 [`proposed-changes.md`](proposed-changes.md)), after the same cross-project and
 confinement checks the agent's own door makes. The BFF records that verdict against
 the organization (`outcome: refused`) before it refuses, when the organization
-is one it knows. Only that refusal offers the card (`_failure_result` in
-`memory/register.py`): an organization write that failed otherwise (a 500, a
+is one it knows. Only that refusal (`ORG_MEMORY_DISABLED`) offers the card
+(`_shared_refusal` in `memory/presenting.py`): an organization write that failed otherwise (a 500, a
 timeout) reached no audit, so it gets the honest "not saved" and no card that
 would write the finding open past the trail. A failure to assemble the audit line never fails the write. A note that ends up restricted also keeps the verdict
 (`restriction_judge`, migration 0118) and the panel's lock says a model helped
 decide („von KI mitbestimmt"); an open note never does (CHECK), because its
 readers may not know a restricted folder exists.
 
-**What earlier turns were shown** — `aiq_agent/memory/shown_notes.py`. The
+**What earlier turns were shown** — `agent/memory/shown_notes.py`. The
 digest is re-ranked per turn and capped at 1,800 characters, so a restricted
 note can leave the prompt while what it said stays in the history. Every turn
 with restricted collections in its signed scope adds its digest's `restricted`
 lines and its restricted writes to a per-conversation record, each line with
 those collections, beside the citation registry in the shared cache (key
 `restricted-notes:<conversation>`, 30 days). The next turn loads it during
-setup, binds it for the `remember` tool and hands it to the reflection stage.
+setup, binds it for the memory presenters and hands it to the reflection stage.
 Its collections count as restricted scope even in a turn that no longer has
 them in its signed scope. The record keeps 150 lines; a line that falls out
 moves its collections to `overflowed`, and every later memory of the
@@ -385,9 +564,9 @@ refuses a restricted organization write, and the 0112 CHECK backs it. A
 restricted finding never becomes a `memory_proposal` card: accepting a card is
 an open write by the user's own session.
 
-**Writing** — `POST /api/internal/memory` takes `restrictedCollections`;
+**Writing** — the agent's project note takes `restrictedCollections`;
 `createProjectMemoryItemForProject` maps each to the folder whose collection it
-is (`sourceFoldersOfCollections` in `lib/authz/folder-access.ts`) and refuses
+is (`sourceFoldersOfCollections` in `apps/workspace/bff/authz/folder-access.ts`) and refuses
 (400) a name no folder of the project answers to, rather than store a note
 nobody could be served.
 
@@ -441,6 +620,12 @@ liability, so trust is a first-class field, not an afterthought:
 
 ## 5. Architecture & data flow
 
+This is the original sketch. Three things were built differently. The agent
+writes through the person's memory operations over the MCP door, not a backend
+`/v1/projects/{id}/memory` route. The digest reaches a signed-in turn through
+`POST /api/internal/turn-context`, not a handshake header (§3.3, ADR-0077).
+The `mem_<project>` namespace and `common/agent_base.py` do not exist.
+
 ```
  Agent turn
    │  calls remember(...)                        User edits in panel
@@ -488,10 +673,10 @@ autonomously — no confirm-gate interrupts the conversation and there is no inl
 
 **(a) Live, in traces.** Every `remember(...)` call is emitted as an intermediate
 trace event on the WS stream (same channel as tool calls / thinking steps) and as
-an observability span (`src/aiq_agent/observability`). So you *watch* memory form
+an observability span (`packages/agent/src/agent/observability`). So you *watch* memory form
 in the trace/Thinking view in real time — you just aren't asked to approve it.
 
-**(b) Managed in the Project Overview.** The overview page gains a "What Grid knows
+**(b) Managed in the Project Overview.** The overview page gains a "What the agent knows
 about this project" section (not a separate destination — it lives where the
 profile/standards panels already are). Grouped by `kind`, each item shows content,
 provenance (linked conversation), confidence, and status. Actions per item:
@@ -531,11 +716,15 @@ approval loop, while never letting silent memory harden into unchallenged fact.
 
 ## 10. Interfaces (sketch)
 
+As sketched before the build. The routes that exist are in
+[`docs/api/bff-routes.md`](../api/bff-routes.md); §5 says where the build
+differs.
+
 - **DB**: `project_memory` table (§2) + a Drizzle migration; embed index namespace `mem_<project>`.
 - **Tool schema**: `remember(kind: enum, content: string, confidence: enum) -> {id}`.
 - **BFF**: `GET/POST/PATCH/DELETE /api/projects/[id]/memory` (auth + `requireProjectAccess`).
 - **Backend**: `POST /v1/projects/{id}/memory` (consolidate + persist + enqueue embed);
-  `project_context.py` reads `x-grid-project-memory` and merges into the injected context.
+  `project_context.py` reads `x-project-memory` and merges into the injected context.
 - **Serve**: extend `/api/websocket-scope` + `server.js` to emit the digest header and
   add `mem_<project>` to the collection scope.
 
@@ -549,4 +738,174 @@ approval loop, while never letting silent memory harden into unchallenged fact.
 6. Taxonomy → **5 sharp kinds** (`decision | constraint | open_question | derived_fact | preference`); `observation` dropped as a noise bucket. The taxonomy itself is a quality filter.
 7. Graduation into the structured profile → **propose, never auto-apply**. Memory capture is silent, but crossing into the higher-trust profile (which drives compliance logic) goes through the existing `ProjectProfilePatchCard` accept flow.
 8. Sequencing vs the base-agent refactor → **do the base-agent refactor first** so memory-read lives in one shared place.
-```
+
+## 12. Topics (ADR-0180 amendment, 2026-11-12)
+
+A note may carry a topic: a short text that says what it is about ("Brandschutz",
+"Stellplätze"), and the shelf shows its notes as folders by topic. A topic is a
+nullable column on `project_memory`, not a table of its own, so it has no rows to
+share or secure: the note's row-level security covers it, and a topic a reader
+cannot see is not listed to them. The decision and its reasons are in
+[ADR-0180](../adr/0180-personal-memory-is-its-own-table-keyed-to-the-person.md#amendment-2026-11-12-topics).
+
+- **Counts come from the notes the reader sees.** The list's `topics` is counted in
+  TypeScript over the notes the reader may see on the whole shelf, never in SQL over
+  the table, so a restricted note's topic does not reveal the note (ADR-0087).
+- **The team shelf renames, merges and ungroups a topic, but does not remove one.**
+  A team's notes are removed one by one, as before. The personal shelf can remove a
+  topic with all its notes. The organization (office) shelf has no topic rename or
+  removal route: there is no office `…/memory/topics` route. A note's topic is set
+  per note on create and update (`app/api/organization/memory`), and the office list
+  counts its topics the same way (`officeTopicsOf` in
+  `bff/projects/office-memory-topics.ts`). A project topic rename leaves office notes
+  alone.
+- **The digest shows topics.** Each printed note carries its topic as the first tag
+  of its line, and the digest opens with a bounded index: the project shelf's open
+  topics (its notes and the office's open notes), plus the topics of the restricted
+  notes the turn admitted and printed. At most 20 named, the rest counted and said
+  so. A restricted note that is not admitted names no topic. Lines keep recall
+  order; they are not grouped into sections. A shelf with no topic prints exactly
+  as before.
+- **Not done.** A topic cannot be ordered or coloured by hand, and one name on the
+  personal and the project shelf is two topics.
+
+
+## 13. The agent-side writers (`packages/agent/src/agent/memory`)
+
+Two agent-side writers of durable findings, a project's and a person's: the
+in-turn memory operations and the post-answer reflection pass
+(`memory/reflection.py`, its system prompt in `memory/reflection_prompt.py`), plus
+the one decision both make about restricted folders (`memory/restriction.py`).
+The model writes every note with one operation through `call_operation`,
+`memory-note-create` (`POST /api/memory/notes`), whose `scope`
+(`personal`, `project`, `organization`) decides who reads it; the route hands the
+note to the project, organization or personal path those three operations
+always ran (`bff/memory-notes/service.ts`), each with its own permission check.
+`memory/scoped_notes.py` dispatches the call to the presenter of its scope in
+`memory/presenting.py`, which refuses, restricts and words the answer, and
+remembers the scope asked for, so an organization note kept in the project says
+so. `personal-memory-forget` runs through `call_operation`. The three single-scope
+operations stay in the catalog for outside agents. Reflection writes through `memory-note-create`
+too (`memory/notes.py`). `knowledge/project_memory.py` keeps the
+turn's memory log; `stages/memory_reflection.py` declares when the stage runs. The
+short form is [`memory/AGENTS.md`](../../packages/agent/src/agent/memory/AGENTS.md).
+
+### Invariants
+
+**The backend never writes the app database.** Every write is the person's own
+operation over the MCP door, signed with the turn's envelope, so `app` stays
+single-writer (ADR-0003) and the agent needs the permission the person's route
+needs (`project:memory:write` for a project note, ADR-0221). The route takes the
+conversation and the answer id from the acting turn, never from the body, and
+accepts the agent's fields (`supersedesContent`, `restrictedCollections`,
+`restrictionJudge`, `salience`, `provenanceType`) only from the agent
+(`bff/projects/agent-memory.ts`). Without a signed envelope nothing is written.
+
+**Reflection never writes organization scope.** The model may choose
+`scope: organization`; reflection never does. A wrong
+firm-wide finding poisons every project in the org, and no human saw this one.
+
+**A finding about the person goes to personal memory, never to the project's
+(ADR-0180).** The model writes it with `memory-note-create` and `scope: personal`; reflection
+as `about: person`. Both write over the door with the turn's signed envelope
+(the BFF takes the owner from it), and without an envelope the finding is
+dropped, not moved to the project. A reflection
+`preference` with no usable `about` is dropped: a personal note on the team's
+shelf is the harm, a lost note is not. A personal note is never restricted
+memory, never a proposal card, and never on the stage's frame, which is stored
+on a message other people read. Project and organization writes keep the whole
+personal-data denylist (`looks_like_personal_data`); personal writes keep its
+secret half (`looks_like_secret`).
+
+**A personal note is corrected or dropped by removing it, never by a note that
+contradicts it.** The model removes the note it quotes from the turn's
+`PERSONAL_MEMORY` block with `personal-memory-forget` and then writes the new
+one; reflection supersedes only a whole note of the block it was shown, through
+`forget_personal_memory_item` (`memory/notes.py`). The operation
+(`POST /api/user/memory/forget`) matches the quote by `content_key` and guesses
+at nothing. The replacement is written only once the old note is gone: when the
+operation answers `not_found` or `curated` (a note the person wrote or pinned,
+theirs to remove in the panel) reflection writes nothing, and the presenter
+tells the model to write nothing, because an "undo" that lands as "no longer X"
+beside "X" is the bug this rule closes. A removal keeps nothing new, so it is
+allowed in a temporary conversation.
+
+**The stage's frame lists the turn's shared notes, and only those.** The
+`memory_reflection` frame carries the project and organization notes the
+agent's memory operations created during the answer (`provenance: "agent"`, at most
+`MAX_NOTED_ITEMS`, first) and the ones reflection created after it. An item may
+add `scope: "organization"`, `supersedes` and `restricted: true`; each is absent
+for its default, so build an item with `TurnMemoryNote.frame_item`. A note the
+BFF only refreshed (`created: false`) is left off, because the chip's remove
+action would delete a note this turn did not write. The stage's gate proceeds
+for a turn with in-turn notes even where reflection is declined, and the handler
+then reports them without a model call. The frame reaches the message two
+ways that converge: through the browser that receives it, and through the
+stage itself (`stages/durable_frame.py`, `PATCH /api/internal/conversations/{id}/messages/{answerId}/stages`,
+signed with the turn's envelope), so a note saved after the reader left still
+shows under its answer. `sanitizeStages` in
+`apps/workspace/bff/conversations/message-stages.ts` bounds both. It is a
+notice of the write and never the record of it: the durable write may give up
+(the answer row never appears), and the note is stored regardless.
+
+**The turn's memory log is where a write becomes a note of the turn.**
+`record_note_write` in `knowledge/project_memory.py` reads the route's answer
+after every shared write (the presenters and `memory/notes.py` call it):
+`created` decides between `notes` and `refreshed`, and `supersededId` decides
+whether the note counts as a replacement. the conversation workflow (`conversation_register.py`) hands the log's
+notes (`turn/registries.py`) to the stage as `TurnFacts.noted_this_turn`; reflection writes under a
+log of its own (`_reflected_items`).
+
+**A note is tied to its answer by the answer message id.** That id is
+`turn.response.answer_message_id`, a `uuid5` over the conversation and the user
+message that opened the turn. The chat agent binds it on the memory log, the
+reflection stage derives it again, and the browser holds it as the answer's
+message id. Every write over the door sends it with the call, the acting turn
+carries it, and the personal route stores it as `sourceMessageId`; the owner's
+browser reads its own
+notes of the conversation and shows each under the answer with that id. The
+signed envelope names the conversation and no turn, so the BFF cannot check the
+id. It only chooses under which of the owner's own answers their own note shows.
+Off the chat socket (a research run) there is no id and the note belongs to no
+answer.
+
+**A temporary conversation keeps nothing (ADR-0180).** The flag arrives with
+the turn context. The presenters read it off the turn's memory log
+(`turn_is_temporary`) and answer without calling the door; the stage's gate
+skips with `temporary_conversation`. The BFF refuses the write too
+(`TEMPORARY_CONVERSATION`), and that refusal maps to the same answer to the model.
+
+**A memory from a turn with restricted folders in scope is decided in
+`restriction.py`, and nowhere else.** Both writers call
+`restriction_decisions` (the restriction `decide_restrictions` returns, plus the
+judge's verdict, sent with the write so the BFF audits it); every failure
+restricts to all of the scope's restricted collections. A
+restricted finding is project memory (never organization) and never a
+`memory_proposal` card, because accepting a card writes open memory
+(ADR-0087, §3.6 above). Its evidence
+includes the restricted digest lines EARLIER turns were shown
+(`shown_notes.py`, recorded per conversation by `turn/registries.py`): a new
+reader of restricted evidence reads that record too, or a note that left the
+re-ranked digest is filed open.
+
+**A note may carry a topic, the subject it is filed under on its shelf.** The
+agent reuses a topic the shelf already shows, the client drops one longer than
+40 characters (`memory_topic`), and the server normalizes it against the shelf's
+topics, so a spelling in another case lands in the existing topic.
+
+**A supersede must quote one COMPLETE entry of the digest the model was
+shown.** The BFF resolves supersedes fuzzily (≥0.7 Jaccard, `SUPERSEDE_MATCH_THRESHOLD` in `bff/projects/memory-matching.ts`), so a
+truncated or paraphrased quote would retire an entry nobody named. Reflection
+drops the quote and keeps the finding.
+
+### What each change needs
+
+| When you | You must | What fails you |
+|---|---|---|
+| Add a reason a finding is dropped | Drop it in `_finding_from_entry`, before the `MAX_NEW_ITEMS` slice | A rejected finding eats a slot, and the pass records fewer than it found |
+| Change what a memory presenter returns to the model | Say plainly whether the item was saved, where, and who can read it; a card shown is not a write | The model tells the reader it remembered something that was never stored |
+| Add a field to a frame item | Add it to `TurnMemoryNote.frame_item`, `MemoryReflectionItem` and `sanitizeMemoryReflectionStage` (`message-stages.ts`), as a closed value that is absent for its default | The BFF drops a key it does not know, so the chip never sees the field and nothing reports it. `packages/agent/tests/stages/test_memory_reflection_stage.py`, `message-stages.spec.ts` |
+| Add a writer of project or organization memory | Write through `insert_memory_item` (`memory/notes.py`) or a memory presenter under a bound memory log, so `record_note_write` enters the note | The note is stored and shows under no answer |
+| Change the reflection prompt, a memory operation's description or `agentBody`, or the personal-data filter | Run `task be:eval:memory-shelves` before and after ([what it measures](../contributing/testing-and-verification.md#the-memory-shelves-eval)) | Nothing in CI: it needs a provider key. Review |
+| Change the reflection prompt or schema | Run `packages/agent/tests/memory/test_reflection.py`; the prompt and `_ReflectionFinding` must name the same fields | The pass parses nothing and silently records zero findings |
+| Word what a note says (a memory operation's `content`, the reflection prompt) | A personal note carries no name and no third person: its only reader is the person, so it states the preference or role itself („Maße immer in Zentimetern.“), in the person's language. A state of the workspace or the conversation (no federal state set, a source unavailable) is never a finding | `test_reflection.py` (`TestReflectionSystemPrompt`); review for the tool text |

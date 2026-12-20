@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 security:
   - >
     The project file search now shows a passage from a folder not everyone may

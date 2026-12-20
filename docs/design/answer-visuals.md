@@ -105,7 +105,7 @@ other silently stops matching.
   the ASCII spellings `erfuellt` and `nicht erfuellt`, and English
   equivalents. The extra words are tolerance, not vocabulary.
 
-The status words are listed in `piloti_static.md` `<formatting>`; change both
+The status words are listed in `chat_static_deep.md` `<formatting>`; change both
 together.
 
 ## Audit, September 2026: the whole answer, not the diagrams
@@ -124,6 +124,8 @@ dark at 900px and 390px. What was wrong, and what became of it:
 | „Schematisch — ohne Maßangabe." under a flowchart | A disclaimer about measurements on a drawing with no geometry | Only on Mermaid's own SVG fallback and in a filed copy |
 | „Skizze" on the acoustic and energy cards | Neither has a sketch: bars and a label scale | „Prüfung" |
 | Answer footer on three lines | Copy, „Antwortdetails" and feedback each took a line | One line; the details open full-width below it |
+| Answer footer on two rows, 85px | Sources and actions on separate rows with different left edges; three ways to copy side by side („Zitieren", the book icon, Word); „War das hilfreich?" took a third of the row | One row, 37px: sources at the start scroll sideways with a fade at whichever edge has more and a count that unfolds them all; one copy menu (with sources, answer only, cite as …); „Antwortdetails" is an ⓘ with the warning dot; the question is the thumbs' tooltip |
+| Three things opened three ways in three places under the footer | The source count re-flowed the chips, „Antwortdetails" only faded while its height jumped, the 👎 reasons grew inside the button group; all three could be open at once | One drawer under the line holds one at a time (`answer-footer-machine.ts`): opening grows it, switching fades the old content out at its height and then glides to the new one, closing fades and shrinks; the strip never re-flows; „Bewertung gespeichert." is announced, and the filled thumb is the visible receipt |
 
 What was looked at and deliberately kept, so it is not relitigated without
 new evidence:
@@ -150,8 +152,8 @@ could not show:
 
 | Found live | Cause | Now |
 |---|---|---|
-| Every `summary` restated the prose's opening paragraph, directly above it (content-word overlap 0.46–0.53) | The prose is told to open with the answer, and the summary is shown above it; the prompt's "consequence, not restatement" rule was not followed | Gated: a summary on a reply of two sentences or fewer, or sharing ≥ 40% of its words with the opening, is dropped (`answer_envelope._summary_redundant`) |
-| The overview drew a mindmap of the table's rows, and after the prompt asked for a level beneath the parts, a level repeating each part's number | The worked example itself drew the table's parts as a flowchart | The example now draws what each part covers; a mindmap whose words are ≥ 70% a table's words is removed (`piloti/answer_shape.py`). **Still half of overviews (12 of 24, 2026-09-28):** the table had grown a „what it covers" column, so the level beneath repeated it, and three prompt lines asked for the pair (Überblick „als Tabelle und … als mindmap", „a drawing sits beside the table", an example with both). The prompt now makes the mindmap replace a table of the same parts, never sit beside it, and the example has no mindmap: 0 of 24. The filter stays as the backstop |
+| Every `summary` restated the prose's opening paragraph, directly above it (content-word overlap 0.46–0.53) | The prose is told to open with the answer, and the summary is shown above it; the prompt's "consequence, not restatement" rule was not followed | Gated: a summary on a reply of two sentences or fewer, or sharing ≥ 40% of its words with the opening, is dropped (`envelope_gates._summary_redundant`) |
+| The overview drew a mindmap of the table's rows, and after the prompt asked for a level beneath the parts, a level repeating each part's number | The worked example itself drew the table's parts as a flowchart | The example now draws what each part covers; a mindmap whose words are ≥ 70% a table's words is removed (`core/answer_shape.py`). **Still half of overviews (12 of 24, 2026-09-28):** the table had grown a „what it covers" column, so the level beneath repeated it, and three prompt lines asked for the pair (Überblick „als Tabelle und … als mindmap", „a drawing sits beside the table", an example with both). The prompt now makes the mindmap replace a table of the same parts, never sit beside it, and the example has no mindmap: 0 of 24. The filter stays as the backstop |
 | Every row cited twice: `Betriebsbauten [2] \| [2]` | Nothing said the Fundstelle column is the row's only citation | Prompt says so; the table pass drops the repeated trailing `[N]` |
 | The variants answer was one table, a row per design, a paragraph per cell | The rule "variants with a body of their own → tabs" was too abstract | Rule names its trigger (two or more requirements per variant) and the shape it replaces. **Rerun: the model answered with `Tabs`, one `Text` table per variant.** A table with sentence cells stacks at every width |
 | One reply in three wrote the whole answer twice, loose and inside the fence | — | The fence already wins; `answer_prose_outside_envelope` now logs every occurrence so the cost is counted |

@@ -2,9 +2,9 @@
 
 **Status:** Implemented (2026-09). ADR-0062 decides the model; this is the
 design of what the reader sees of it.
-**Related:** `frontends/ui/src/features/runs/components/RunBlock.tsx`,
+**Related:** `apps/workspace/ui/features/runs/components/RunBlock.tsx`,
 `.../RunBlockLine.tsx`, `.../RunBlockMessage.tsx`, `lib/choreography.ts`,
-`frontends/ui/src/components/ui/stage-track.tsx`; evidence at `/dev/run-block`,
+`apps/workspace/ui/components/ui/stage-track.tsx`; evidence at `/dev/run-block`,
 `?variant=transition`, `?variant=motion`.
 
 ## What it replaces, and why
@@ -12,10 +12,10 @@ design of what the reader sees of it.
 A run used to be told in four places at once: a banner at the top of the thread,
 a side panel with its own tabs, a stub sentence in the message list, and a status
 pill on the task card — each with its own vocabulary, none of them agreeing about
-what „running" meant. A person who handed Piloti a task and came back an hour
+what „running" meant. A person who handed the agent a task and came back an hour
 later had to reconstruct the run from four partial accounts.
 
-The block is the one element. It lives in the thread that commissioned the run,
+The block is the one element. It lives in the thread that commissioned the run (deep research, retired by ADR-0202, no longer starts one; its blocks still render),
 because that is where the person was standing when they asked, and it renders
 from ONE input: the run's ledger.
 
@@ -38,8 +38,9 @@ does this stand".
   bordered boxes read as three cards rather than as one history).
 - **The phase acts** are `dt`/`dd` rows at the version history's own weight: the
   same kind of fact („eingereicht von X am Y") in another vocabulary.
-- **The reviewer's words** are quoted with a `border-l-2`, the adjunct a version
-  row already renders under itself.
+- **The reviewer's words** are quoted with the `Quote` atom (indented, italic,
+  no side stripe, the owner's preference since 2026-10-27), the adjunct a version row already renders
+  under itself.
 - **The document chips** stay the „Belegt durch" chips (`SourceSignalChip` +
   `AuthorityTag`), painted by the shelf the ledger stated: provenance is the one
   thing the design language spends colour on, and which documents a run read is
@@ -221,7 +222,7 @@ card it was opened from — kind chip, status chip, goal, review reason, error �
 which made the bigger, more deliberate surface say strictly LESS about the run
 than the row that opened it, and put a run's state on the Aufträge tab four
 times. A surface that shows what another surface shows composes the same atoms
-or reuses the organism (`frontends/ui/AGENTS.md`); it does not assemble a
+or reuses the organism (`apps/workspace/AGENTS.md`); it does not assemble a
 lookalike out of `SheetTitle` and `SectionLabel`.
 
 The drawer keeps those paragraphs for exactly one case: a run from before run

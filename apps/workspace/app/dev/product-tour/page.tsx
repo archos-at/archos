@@ -1,0 +1,88 @@
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { MessageSquare } from 'lucide-react'
+import { AppSidebar } from '@/components/shell/app-sidebar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { ProductTour, useStartProductTour } from '@/features/onboarding/components/product-tour'
+import { NO_TOURS, TOUR_HOME, type TourId } from '@/lib/onboarding/product-tour'
+import type { JSX } from 'react'
+
+const USER = { name: 'Anna Berger', email: 'anna.berger@example.at' }
+const ORGANIZATION = 'Musterarchitektur ZT GmbH'
+const PROJECTS = [{ id: 'p-1', name: 'Wohnbau Seestadt Baufeld D12' }]
+
+function Replay(): null {
+  const start = useStartProductTour()
+  useEffect(() => {
+    const timer = window.setTimeout(start, 400)
+    return () => window.clearTimeout(timer)
+  }, [start])
+  return null
+}
+
+function Preview(): JSX.Element {
+  const params = useSearchParams()
+  const variant: TourId = params.get('variant') === 'project' ? 'project' : 'welcome'
+  const joined = params.get('joined') === '1'
+  const [handover] = useState(() => params.has('tour'))
+  const flags = {
+    canAccessOfficeShelf: params.get('office_shelf') !== '0',
+    canAccessInbox: params.get('inbox') !== '0',
+    canManageOrganization: params.get('member') !== '1',
+  }
+  const chrome = {
+    user: USER,
+    organizationName: ORGANIZATION,
+    authRequired: false,
+    canViewOrganization: true,
+    canManagePlatform: false,
+    ...flags,
+  }
+
+  return (
+    <ProductTour
+      {...flags}
+      eligible={joined ? { welcome: true, project: true } : NO_TOURS}
+      tourAt={() => variant}
+    >
+      {variant === 'project' ? (
+        <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
+          <AppSidebar projectId="p-1" projects={PROJECTS} showModels={false} showAutomation={false} {...chrome} />
+          <main className="bg-background relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            <EmptyState
+              variant="bare"
+              icon={MessageSquare}
+              title="Wohnbau Seestadt Baufeld D12"
+              description="Chat placeholder — the real chat needs a backend."
+              className="m-auto"
+            />
+          </main>
+        </div>
+      ) : (
+        <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row">
+          <AppSidebar projectId={null} pathname={TOUR_HOME} projects={PROJECTS} showModels={false} showAutomation={false} {...chrome} />
+          <main className="bg-background relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <EmptyState
+              variant="bare"
+              icon={MessageSquare}
+              title="Neuer Chat"
+              description="Chat placeholder — the real chat needs a backend."
+              className="m-auto"
+            />
+          </main>
+        </div>
+      )}
+      {!joined && !handover && <Replay />}
+    </ProductTour>
+  )
+}
+
+export default function ProductTourPreview(): JSX.Element {
+  return (
+    <Suspense>
+      <Preview />
+    </Suspense>
+  )
+}

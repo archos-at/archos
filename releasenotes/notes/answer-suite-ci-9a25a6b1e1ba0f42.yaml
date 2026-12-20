@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-29
 operators:
   - >
     Pull requests can now run the answer suite in CI by adding the

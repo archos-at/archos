@@ -1,21 +1,32 @@
-# Proposed changes: a workspace change Piloti proposes and a person applies
+# Proposed changes: a workspace change the agent proposes and a person applies
 
-A **proposed change** is a change to the office's workspace that Piloti
+A **proposed change** is a change to the office's workspace that the agent
 proposes and a person applies. It is a server object with its own lifecycle,
-not a card that executes itself (ADR-0105). Three kinds exist:
+not a card that executes itself (ADR-0105). Five kinds exist:
 
 | Kind | What it proposes | The card |
 |---|---|---|
 | `file_operation` | move documents into a folder, rename them, create a folder, or assign a document to a colleague | `file_operation_proposal` |
 | `memory` | a note for the office's memory, or for the project's | `memory_proposal` |
 | `project_profile` | a change to the project's facts, goals, unknowns or assumptions, as a JSON patch on the profile | `project_profile_patch` |
+| `operation` | any write operation of the agent catalog that the agent called through the MCP surface (ADR-0122) | `operation_proposal` |
+| `office_shelf_norm` | a person's suggestion that norms of a project go to the Bürobibliothek (ADR-0185) | none: the decision is in the Postfach |
 
-All three share one lifecycle, one table, one set of routes and one receipt
-card. A file operation may also be on the Büroablage, which has no project
-(0146), and Piloti files one of its own whenever an upload lands in the wrong
-folder ([Filing suggestions](#filing-suggestions)). What differs between them is held in one file,
-`frontends/ui/src/lib/proposals/kinds.ts`: the payload schema, who may decide,
+All five share one lifecycle, one table, one set of routes and one receipt
+card. A file operation may also be on the Bürobibliothek, which has no project
+(0146), and the agent files one of its own whenever an upload lands in the wrong
+folder ([Filing suggestions](#filing-suggestions)). An `operation` may be the
+organization's, with no project (0176). What differs between them is held in one file,
+`apps/workspace/bff/proposals/kinds.ts`: the payload schema, who may decide,
 what is refused when it is proposed, the inbox line, and which applier runs.
+
+An applied `operation` runs its route as the person, and the route can tell it
+was a card: the applier passes the proposal's id as `callOperation`'s `origin`,
+and the acting session answers it (`actingProposalId`,
+`lib/agent-api/acting-session.ts`). The E-Mail-Eingang records such a filing
+as `via = 'agent_proposal'`, and the database refuses a card that carries an
+acknowledgement or a name release (ADR-0137): The agent proposes `inbound-mail-change` `act: file`
+for clean, unflagged parts only.
 The lifecycle in `service.ts` is the same for every kind and asks `kinds.ts`
 for the rest.
 
@@ -23,7 +34,7 @@ Before, each card decided in the reader's browser and wrote the decision into
 the chat message (`cardInteractions`): the file card ran its moves from the
 browser, the memory card posted the note, the profile card posted the patch.
 Nobody else saw the decision, nothing recorded what each item did, a second tab
-could run the same moves again, and what Piloti read back was the card's own
+could run the same moves again, and what the agent read back was the card's own
 preview. Now the card shows the server's object, the server applies it in the
 deciding person's session, and the decision is one row every reader sees.
 
@@ -31,38 +42,39 @@ deciding person's session, and the decision is one row every reader sees.
 
 | Piece | Where |
 |---|---|
-| The contract (zod, shared by every slice) | `frontends/ui/src/lib/proposals/types.ts` |
-| The table and its CHECKs | `frontends/ui/drizzle/0140_proposed_changes.sql`, the kinds and the card index in `0143_proposal_kinds.sql`, the shelf and the trace in `0146_proposal_shelves.sql`; mirrored in `src/lib/db/schema/proposed-changes.ts` |
+| The contract (zod, shared by every slice) | `apps/workspace/bff/proposals/types.ts` |
+| The table and its CHECKs | `apps/workspace/migrations/0140_proposed_changes.sql`, the kinds and the card index in `0143_proposal_kinds.sql`, the shelf and the trace in `0146_proposal_shelves.sql`, the `operation` kind in `0175_operation_proposals.sql`, the organization shelf and the open-call index in `0176_organization_operation_proposals.sql` (the open-call index per person since `0178_open_operation_per_person.sql`); mirrored in `src/lib/db/schema/proposed-changes.ts` |
 | SQL | `src/lib/proposals/repository.ts` |
 | Rules: who may read, who may decide, how apply runs | `src/lib/proposals/service.ts` |
 | What differs per kind: payload, gate, refusal when proposed, summary, applier | `src/lib/proposals/kinds.ts` |
 | The appliers of a note and a profile change | `src/lib/proposals/appliers.ts` |
 | The four file verbs, ported to the server | `src/lib/proposals/executors.ts` |
-| Person routes | `GET /api/proposals` (a shelf's open proposals), `GET /api/proposals/[id]`, `POST …/apply`, `POST …/dismiss` |
+| Person routes | `GET /api/proposals` (a shelf's open proposals), `GET /api/proposals/[id]`, `POST …/apply`, `POST …/dismiss`, `POST /api/proposals/apply-many` (at most 50 ids, each through `applyProposal` in order, an answer per id: „Alle übernehmen“ on one answer's operation proposals, the hand-picked set ADR-0121 allows in one request) |
 | Typed client for those routes (the card, the specs) | `src/lib/proposals/client.ts` |
-| Piloti's route | `POST /api/internal/proposals` |
-| Piloti's client, for all three kinds | `src/aiq_agent/tools/proposals_client.py` (`add_card`); the callers are `propose_file_change` (`tools/files/cards.py`), `remember` (`memory/register.py`) and `register_envelope_card` (`cards/envelope.py`) |
-| JSON Schema for the Python tier | `frontends/ui/tests/fixtures/proposals.schema.json`, generated by `src/lib/proposals/proposal-schema.ts`; `tests/aiq_agent/tools/files/test_proposals.py` validates the body built in Python against it, for every kind |
-| Live updates: the channel `proposal:<id>` | `frontends/ui/src/lib/realtime/proposal-channel.ts`; the one publish `frontends/ui/src/lib/proposals/live.ts`; the event `frontends/ui/src/lib/proposals/live-events.ts` |
-| Inbox items | `frontends/ui/src/lib/proposals/attention.ts` |
-| The decision score | `frontends/ui/src/lib/langfuse/decision-score.ts`, called from `frontends/ui/src/lib/proposals/service.ts` |
-| Decisions as Piloti reads them | `frontends/ui/src/lib/projects/proposal-decision-rows.ts` (the rows), `frontends/ui/src/lib/projects/proposal-decisions.ts` (the `PROPOSAL_DECISIONS` block) |
-| The receipt card | `frontends/ui/src/features/grid-cards/components/ProposalReceipt.tsx` (the frame), `ProposalReceipts.tsx` (the three bodies), `hooks/use-server-proposal.ts` (the hook) |
-| Piloti's filing suggestions: the trigger, the judgement, the gates, the row | `frontends/ui/src/lib/filing/` (`trigger.ts`, `service.ts`, `plan.ts`, `judge.ts`, `conventions.ts`); the model call `frontends/aiq_api/src/aiq_api/routes/filing_fit.py`; the row `frontends/ui/src/features/documents/components/filing-suggestion.tsx` |
+| The agent's operation | `proposal-create` (`POST /api/proposals`), reached through the door; only in an agent's acting turn |
+| The agent's client, for the first three kinds | `packages/agent/src/agent/tools/proposals_client.py` (`add_card`); the callers are `propose_file_change` (`tools/files/cards.py`), the memory presenter (`memory/presenting.py`) and `register_envelope_card` (`cards/model_cards.py`) |
+| The `operation` kind's card | `packages/agent/src/agent/tools/workspace/cards.py`: `call_operation` reads the result's `proposal` record and shows the `operation_proposal` card. The MCP server stores the proposal (`lib/agent-api/operation-proposals.ts`), so this tier creates nothing |
+| JSON Schema for the Python tier | `apps/workspace/tests/fixtures/proposals.schema.json`, generated by `src/lib/proposals/proposal-schema.ts`; `packages/agent/tests/tools/files/test_proposals.py` validates the body built in Python against it, for every kind |
+| Live updates: the channel `proposal:<id>` | `apps/workspace/bff/realtime/proposal-channel.ts`; the one publish `apps/workspace/bff/proposals/live.ts`; the event `apps/workspace/bff/proposals/live-events.ts` |
+| Inbox items | `apps/workspace/bff/proposals/attention.ts` |
+| The decision score | `apps/workspace/bff/langfuse/decision-score.ts`, called from `apps/workspace/bff/proposals/service.ts` |
+| Decisions as the agent reads them | `apps/workspace/bff/projects/proposal-decision-rows.ts` (the rows), `apps/workspace/bff/projects/proposal-decisions.ts` (the `PROPOSAL_DECISIONS` block) |
+| The receipt card | `apps/workspace/ui/features/cards/components/ProposalReceipt.tsx` (the frame), `ProposalReceipts.tsx` (the three bodies), `hooks/use-server-proposal.ts` (the hook) |
+| The agent's filing suggestions: the trigger, the judgement, the gates, the row | `apps/workspace/bff/filing/` (`trigger.ts`, `service.ts`, `plan.ts`, `judge.ts`, `conventions.ts`); the model call `apps/agent-host/src/agent_host/routes/filing_fit.py`; the row `apps/workspace/ui/features/documents/components/filing-suggestion.tsx` |
 
 ## The data
 
-`proposed_changes` sits under `grid_secure_table` RLS: the organization, and for
-a project's proposal the project's organization; a Büroablage proposal is the
-organization's alone, as a Büroablage folder is (0146). Both foreign keys are
+`proposed_changes` sits under `secure_table` RLS: the organization, and for
+a project's proposal the project's organization; a Bürobibliothek proposal is the
+organization's alone, as a Bürobibliothek folder is (0146). Both foreign keys are
 composite with the organization
 (`projects (id, organization_id)`, `conversations (id, organization_id)`), so a
 row cannot name another tenant's project or conversation.
 
 | Column | Holds |
 |---|---|
-| `project_id` | the project the change is for: the turn's, taken from the signed envelope, or the upload's for a filing suggestion. NULL for a Büroablage proposal |
-| `scope` | the shelf, `project` or `office_shelf` (0146), `project_folders.scope`'s vocabulary: `project` exactly when there is a project |
+| `project_id` | the project the change is for: the turn's, taken from the signed envelope, or the upload's for a filing suggestion. NULL for a Bürobibliothek proposal |
+| `scope` | the shelf, `project`, `office_shelf` (0146, `project_folders.scope`'s vocabulary) or `organization` (0176): `project` exactly when there is a project. A Bürobibliothek proposal moves its documents; an organization's is an `operation` |
 | `origin_trace_id` | the Langfuse trace of the judgement that proposed it, for a proposal no turn made (a filing suggestion); the decision score goes there |
 | `kind`, `payload` | one of the three kinds and its payload, below |
 | `status` | `proposed`, `applied`, `partially_applied`, `failed`, `dismissed` |
@@ -72,6 +84,7 @@ row cannot name another tenant's project or conversation.
 | `decided_by`, `decided_at` | who applied or dismissed it, and when |
 | `results` | one `{ label, ok, reason?, itemId?, scope? }` per item, in order. `itemId` is the id of what the apply created, when it created something addressable (a memory note); `scope` (`project` or `organization`) is the memory that note went into, which is the decider's choice and not always the payload's. A row decided before it was recorded has none |
 | `applying_by`, `applying_since` | the claim of an apply in progress. Not part of the contract |
+| `own_shelf_of` | the proposer, when a turn of their own chat without a project filed the change for their own shelf („Meine Ablage“) with the shelf admitted (0344, `ownShelfOfProposal`). A CHECK holds it to `on_behalf_of`, an `operation` with no project and a conversation. Only that person's acceptance reaches the shelf (`applierOrigin`); NULL everywhere else |
 
 The CHECKs hold the lifecycle, so no code path can break it:
 
@@ -81,19 +94,26 @@ The CHECKs hold the lifecycle, so no code path can break it:
   `failed`), and `results` is an array.
 - The claim has both columns or neither, and exists only while the proposal is
   `proposed`.
-- `kind` is `file_operation`, `memory` or `project_profile`; `status` and
+- `kind` is `file_operation`, `memory`, `project_profile`, `operation` (0175) or
+  `office_shelf_norm` (0256);
+  `status` and
   `proposed_by_kind` are known values; `payload` is an object.
 - `origin_card_index` is null or not negative, and needs an `origin_message_id`
   (a card index names a card of one answer).
 - `scope` is known and is `project` exactly when `project_id` is set; a
-  Büroablage proposal is a `file_operation` that moves one or more items, every
+  Bürobibliothek proposal is a `file_operation` that moves one or more items, every
   one with `source: buero` (`proposed_changes_office_shelf_move`, which reads a
-  missing key as a refusal, not as a pass).
+  missing key as a refusal, not as a pass); an organization-scoped one is an
+  `operation` (`proposed_changes_organization_operation`, 0176).
+- One open call is one proposal: of two `operation` proposals in one
+  conversation for the same person with the same operation and the same input,
+  only one can be `proposed` (`uniq_proposed_changes_open_operation`, 0176,
+  with `on_behalf_of` since 0178). Deciding the first frees the call.
 
 `scripts/rls-test-db.sh` refuses each CHECK and each cross-tenant foreign key
 against a real PostgreSQL, applies the down migrations, and re-applies the up
 migrations twice. `src/lib/proposals/repository.integration.spec.ts` runs the
-repository as `grid_app_rw`. The down migration of 0143 is lossy: it deletes the
+repository as `app_rw`. The down migration of 0143 is lossy: it deletes the
 proposals of the two newer kinds, which the older build cannot read (their cards
 fall back to deciding in the browser), and forgets which card made which
 proposal.
@@ -109,10 +129,14 @@ an optional `basis`. `new_folder` (`{ path, description? }`) is a move's target
 that does not exist yet: applying creates it with its description before the
 first move, so „create this folder and move these files into it" is one
 confirm. It must be the target of every item (422, `proposal-new-folder-mismatch`).
-`basis` (`name` or `content`) marks Piloti's filing suggestion and says what it
-was judged from. Documents are named by file NAME and folders by PATH, never by id: the
-agent's inventory has no ids, and the deciding person's session resolves the
-names when the change is applied. Every item must carry the fields its verb
+`basis` (`name` or `content`) marks the agent's filing suggestion and says what it
+was judged from. Folders are named by PATH. A document is named by its id
+(`document_id`, which the agent's inventory rows carry) beside its file name:
+a name is unique only within its folder (ADR-0200), so the applier acts on the
+id and resolves a name alone only when one document of the project holds it,
+refusing it as ambiguous otherwise. The deciding person's session resolves them
+when the change is applied, and a move or rename onto a name the target folder
+holds comes back as a conflict, never as a replacement. Every item must carry the fields its verb
 needs, or the proposal is refused when it is made (422,
 `proposal-item-incomplete`).
 
@@ -127,11 +151,14 @@ Payload (`memoryPayloadSchema`): `scope` (`project` or `organization`), `kind`
 `derived_fact`, `preference`), `content` (up to 500 characters), `confidence`
 and an optional `supersedes`, the earlier note this one corrects, quoted
 verbatim. Accepting a correction retires the note it quotes
-(`createProjectMemoryItem`'s `supersedesContent`).
+(`createProjectMemoryItem`'s `supersedesContent`). An optional `topic` files the
+note under a topic of its shelf: accepting resolves it against that shelf's
+topics (`resolveTopic`), as a create does, and a payload without one files
+the note under none.
 
-Piloti proposes one only where it may not write the note itself: the `remember`
-tool, when an organization-scoped write is refused by the deployment
-(`GRID_ALLOW_AGENT_ORG_MEMORY` unset) and the turn is not restricted. So the
+The agent proposes one only where it may not write the note itself: its
+`organization-memory-create`, when that write is refused by the deployment
+(`ALLOW_AGENT_ORG_MEMORY` unset) and the turn is not restricted. So the
 tool's proposals are organization-scoped today; `project` is in the contract
 for the day a project note needs a person.
 
@@ -184,6 +211,77 @@ a version conflict; or a value the vocabulary refuses) is a failed result with
 the service's reason, and the status is `failed`. One result for the whole
 patch.
 
+### `operation`
+
+Payload (`operationPayloadSchema`): `operation` (a catalog name, `lib/agent-api/catalog`),
+`input` (`{ params?, query?, body? }`, the shape `callOperation` takes) and
+`summary` (one English line: the operation's summary and its key inputs).
+
+The agent's writes through the MCP server are never applied: `proposeOperation`
+(`lib/agent-api/operation-proposals.ts`) files this kind through `createProposal`,
+the service the internal route uses, in the turn's project and conversation, in
+the person's tenant scope (the MCP route opens none), with the turn's answer
+(`x-answer-message-id`) as its origin message. It is refused (422) when the
+operation only reads or is unknown, when the input does not fit the operation's
+schemas, or when the input is longer than `MAX_PROPOSED_INPUT_CHARS` (20,000
+characters of JSON: the card shows all of it). It is refused (403) for a
+sensitive operation, and (403 `feature_disabled`) for an operation whose `feature` the
+organization does not hold, and (404) when the call names a project, document, folder
+or conversation the person whose turn it is may not read
+(`requireTargetsReadable`, `lib/agent-api/operation-targets.ts`): otherwise a
+member's agent could put a change to a project the member cannot see in front
+of an admin who can, and the admin's click would apply it. The kind has no create in
+`createProposalRequestSchema`: nothing but `proposeOperation` makes one.
+
+### `office_shelf_norm`
+
+Payload (`officeShelfNormPayloadSchema`): `documents`, one to eight
+`{ id, name, designation }` of one project. A person without
+`org:office_shelf:manage` makes it through `project-norm-place` with
+`destination: suggest` (`bff/office-shelf/project-norms/suggest.ts`, which writes
+the row itself with `proposed_by_kind: person`; `createProposal` files the
+agent's). Its inbox item is `office_shelf.norm_suggested`, anchored on the
+proposal, for everyone who may decide it: `org:office_shelf:manage`, write access
+to the project and to each document's folder. Deciding needs the same
+(`requireDecider`); applying moves the norms as the decider
+(`applyOfficeShelfNorm`, ADR-0185). A dismissed one keeps its norms out of the
+project's offers.
+
+**No project, the organization's.** A turn in no project still proposes: the
+proposal is `scope: organization` (0176) with no `project_id`, for the writes
+that are the office's and not a project's (its memory, a skill). It is read
+through the conversation it was made in (`viewer`), or, made in none, by the
+person it was made for alone, and it is listed on `GET /api/proposals?shelf=organization`.
+
+**One open call, one proposal.** A model that repeats a call for the same
+person, the same operation with the same input (compared as jsonb, so key order
+does not matter), while its proposal is still `proposed` gets that proposal back
+and files nothing: no second inbox item, no second audit line. Another person's
+identical call in the same conversation is their own proposal (0178).
+`createProposal` looks first; the unique index `uniq_proposed_changes_open_operation`
+settles two identical calls running at once. A decided proposal frees the call,
+so asking again after a „no" is a new proposal.
+
+**The result the model gets and the card it makes.** The MCP server answers a
+proposed write with one line, "Waits for the person: <summary> (proposal <id>).
+Nothing has changed yet." The result's `_meta`
+states the same as the record `proposal`
+([records](agent-surface.md#records-of-an-answer)), for every client:
+`call_operation` (`tools/workspace/register.py`) reads it and puts the `operation_proposal` card in the registry with the
+server's `proposal_id` (`tools/workspace/cards.py`); a repeat that comes back with
+the same id shows no second card. The model reads the server's line; the id in it is
+the one its work report names. A run with no card channel keeps the proposal
+and tells the model the card could not be shown; the proposal waits in the
+person's inbox.
+
+Gate: `project:view`, and for an organization-scoped one nothing beyond reading
+it. The accepting person's own authorization is the
+operation's route, which runs in their session. Applier: `applyOperation`
+(`operation-applier.ts`) re-checks that the operation still exists, writes, has
+no `sensitivity` and is not in a domain the agent does not see, then calls `callOperation(op, input, acceptingSession)`. One result; a route
+refusal (any non-2xx) is a failed result carrying the route's own `error`
+message, so the status is `failed` and the card says why. Dismissing runs nothing.
+
 ### Who may decide, per kind
 
 | Kind | Right to decide (any of) | Written through |
@@ -191,9 +289,12 @@ patch.
 | `file_operation` | `project:documents:write`, `project:edit` | the Files pane's services, per item |
 | `memory` | `project:memory:write`, `project:edit` | `addProjectMemoryItem` or `createOrganizationMemoryItem` |
 | `project_profile` | `project:memory:write`, `project:edit` | `patchProjectProfile` |
+| `operation` | `project:view`; the operation's route then decides. Organization scope: anyone who reads it | `callOperation`, as the decider |
 
-`DECIDE_PERMISSIONS` in `kinds.ts` holds the table. It is the applier's own
-gate: a decider who passes it is not then refused by the service that writes.
+`DECIDE_PERMISSIONS` in `kinds.ts` holds the table, and `ORGANIZATION_KINDS`
+the kinds that need no project right when they have no project. It is the
+applier's own gate: a decider who passes it is not then refused by the service
+that writes.
 
 ## The lifecycle
 
@@ -203,15 +304,19 @@ proposed ──apply──▶ applied | partially_applied | failed
     └──dismiss──▶ dismissed
 ```
 
-1. **Piloti proposes.** A tool, or the end of the turn, calls
-   `POST /api/internal/proposals` with the turn's signed envelope. The route
-   pins the asker's session (ADR-0054 §4). The project and the conversation come
-   from the envelope, and the body cannot name a project because its schema is
-   strict. The asker needs `project:view`. Proposing changes nothing, so reading
+1. **The agent proposes.** A tool, or the end of the turn, calls the catalog
+   operation `proposal-create` through the door (ADR-0221), which runs the
+   route as the asker inside the agent's acting turn. The conversation and the
+   answer come from the acting turn, the project from that conversation, and
+   the body cannot name either because its schema is strict; outside an agent's
+   turn the route answers 422. The asker needs `project:view`. Proposing changes nothing, so reading
    is enough. The route returns the id and the status, and the card carries the
    id as `proposal_id`.
 2. **A person reads it.** `GET /api/proposals/[id]` returns the view with
-   `canDecide`.
+   `canDecide`. For an `operation` proposal it is false unless the reader may
+   also read every target the call names, and such a reader's apply is refused
+   (403 `proposal-decider-cannot-read-target`) with the proposal left open: run
+   as them, the route would answer 404 and end the card `failed` for everyone.
 3. **A person decides.** They apply it or dismiss it. Both transitions are
    compare-and-swap on `proposed`, so a decision that is too late gets a 409.
 
@@ -220,7 +325,7 @@ proposed ──apply──▶ applied | partially_applied | failed
 | Kind | Created by |
 |---|---|
 | `file_operation` | `propose_file_change`: one call, one card, one proposal |
-| `memory` | `remember`, when an organization-scoped write is refused |
+| `memory` | `organization-memory-create` (`memory/presenting.py`), when the write is refused |
 | `project_profile` | `register_envelope_card`, at the point the model's own `project_profile_patch` card becomes final. A turn that may not compose the card (a confined one) never gets there |
 
 `add_card` in `proposals_client.py` registers the card first and asks for the
@@ -252,9 +357,9 @@ operation the server did not store stays in the registry (below).
 
 | Act | Takes | Refused with |
 |---|---|---|
-| Read | `project:view` on the project (any member for the Büroablage), and `viewer` on the conversation the proposal was made in; one made in no conversation needs every document it names to resolve for the reader on their shelf | 404, for "missing" and "not yours" alike |
-| Apply, dismiss | the read, plus the kind's right (table above) on the project, or `org:office_shelf:manage` for the Büroablage | 403 (`proposal-decider-needs-write`, which names the kind); a closed project gets its own 403 |
-| List (`GET /api/proposals?projectId=` or `?shelf=office_shelf`, optionally `&kind=`) | `project:view` on the project; each open proposal is listed only when the reader may read it, with the documents it names resolved to ids | 400 for a query naming no shelf or two; a proposal the reader may not read is left out |
+| Read | `project:view` on the project (any member for the Bürobibliothek), and `viewer` on the conversation the proposal was made in; one made in no conversation needs every document it names to resolve for the reader on their shelf; an organization's, made in no conversation, only the person it was made for | 404, for "missing" and "not yours" alike |
+| Apply, dismiss | the read, plus the kind's right (table above) on the project, or `org:office_shelf:manage` for the Bürobibliothek; for the organization's, the read alone (the operation's route decides) | 403 (`proposal-decider-needs-write`, which names the kind); a closed project gets its own 403 |
+| List (`GET /api/proposals?projectId=`, `?shelf=office_shelf` or `?shelf=organization`, optionally `&kind=`) | `project:view` on the project; each open proposal is listed only when the reader may read it, with the documents it names resolved to ids | 400 for a query naming no shelf or two; a proposal the reader may not read is left out |
 
 The conversation counts because the card in that conversation is the
 proposal's surface, and the payload names files, folders, notes or facts. A
@@ -320,10 +425,20 @@ Each service does what it does for a person's click, its audit events and
 inbox items included. The `task_assigned` product event, which the assignment
 route sends rather than its service, is sent for an assign too.
 
-## How decisions reach Piloti
+## How decisions reach the agent
 
-Piloti reads what people decided about its proposals in the `PROPOSAL_DECISIONS
-v1` block on the memory channel (`x-grid-project-memory`; the prompt explains
+**This conversation's own proposals, every status (ADR-0123).** The turn
+context's WORKSPACE block (`lib/turn-context/workspace-block.ts`, read by
+`listConversationProposals`) lists the newest eight proposals made in the
+conversation the turn answers in, `proposed` and `failed` included, each with
+its id, status, summary and, from `results`, why it failed or what it created.
+Those are exactly the two statuses `PROPOSAL_DECISIONS` leaves out, and without
+them the agent proposed a waiting write again or reported a failed one as done. No
+privacy predicate narrows the list: its readers are the conversation's readers,
+who saw every one of these proposals as a card.
+
+The agent reads what people decided about its proposals in the `PROPOSAL_DECISIONS
+v1` block on the memory channel (`x-project-memory`; the prompt explains
 the block once, next to `PROJECT_MEMORY`). It has two sources, and a proposal is
 stated once:
 
@@ -332,7 +447,7 @@ stated once:
   failed in a partial one is a transport fact; the line says „teilweise
   angewendet“), `dismissed` is `abgelehnt`. `proposed` is not a decision and
   `failed` is left out: nothing went through, the reader said neither, and
-  Piloti may propose it again. Each line is described from the payload, what
+  the agent may propose it again. Each line is described from the payload, what
   was applied (`Notiz`, `Profil` with the changed values, `Ablage` with the verb
   and the files), never from a card's `preview`, and is cut at 240 characters
   after masking (ADR-0086).
@@ -354,8 +469,8 @@ while failing open could tell the office what a restricted folder holds.
 ## The receipt card
 
 One card shows a proposal of any kind: `ProposalReceipt` is the frame and
-`ProposalReceipts.tsx` has the three bodies (`FileOperationReceipt`,
-`MemoryReceipt`, `ProfilePatchReceipt`). The three card components
+`ProposalReceipts.tsx` has the four bodies (`FileOperationReceipt`,
+`MemoryReceipt`, `ProfilePatchReceipt`, `OperationReceipt`). The three card components
 (`FileOperationProposalCard`, `MemoryProposalCard`, `ProjectProfilePatchCard`)
 pick it when the card has a `proposal_id`. The frame is what the kinds share and
 what must not drift between them:
@@ -364,6 +479,14 @@ what must not drift between them:
   every decision, and when the channel says a colleague decided. It draws the
   card's own copy of the payload until the object is read, so the first paint is
   never empty and what a reader decides is what is stored.
+- Its read is one state: loading, loaded or failed. A failed read (the first
+  one, or the re-read after a 409) holds no object, so the card says „could not
+  be loaded“ and offers nothing to press, never that beside buttons. Failed is
+  not final: the card asks again when its channel comes up or says something,
+  and when the reader comes back to the tab (focus, or the tab shown again),
+  which is the only one of the three where there is no channel (an MCP Apps
+  frame). There is no retry button; the sibling cards have none either.
+  `ProposalReceipt.load.spec.tsx`.
 - It offers „Übernehmen“ and „Verwerfen“ only when the server says this reader
   may decide (`canDecide`).
 - Once decided it says who and when: „Übernommen von Anna · 14:02“. A
@@ -372,7 +495,7 @@ what must not drift between them:
 - A decision is a write to the proposal and nothing else. It writes no
   `cardInteractions`: a decision kept on the message would be a second truth
   beside the object. What the rest of the answer needs to know of it, the
-  „Piloti hat sich gemerkt“ chip, it reads from `features/grid-cards/decided-proposals.ts`:
+  „{productName} hat sich gemerkt“ chip, it reads from `features/cards/decided-proposals.ts`:
   `useServerProposal` records every decided object it holds (first read,
   re-read, hint, own click), and `turnMemoryItems` lists a memory card with a
   `proposal_id` only when that copy says `applied`. Cards without a
@@ -385,11 +508,60 @@ What each body adds:
 | `file_operation` | the operation list | the same list, with each item's result and reason |
 | `memory` | the note, its kind and confidence, „Ersetzt: …“ for a correction, where it goes, and for an office note a second button, „Nur im Projekt merken“ (`memoryScope: 'project'`) | „Im Gedächtnis des Büros gemerkt.“ or „Im Projekt gemerkt.“ from the result's `scope` („Notiz gemerkt.“ for a row without one), or the failure's reason |
 | `project_profile` | the rationale and the Feld / Vorher / Nachher table, „Vorher“ being the profile as it is now | the table with „Nachher“ alone, because the profile holds the change by then; a failure's reason otherwise |
+| `operation` | the action's name; „Betrifft“, each target the call names (a project, a document, a folder, a conversation, and a person the call names by `userId`, from the organization directory the view already loads), by name where this reader may read it (`targets`, resolved per reader on every read and never stored), the id otherwise; every input whole, an id among them shown as that name with the id on hover, a long or multi-line value shown in part until unfolded, and „Übernehmen“ waiting (with the line that says why) until every such value has been unfolded once | „Die Aktion wurde ausgeführt.“, or the route's own reason for a failure |
+
+**An operation's inputs are shown whole.** A nested value short enough to be read on one line
+(`ONE_LINE_LENGTH`, 80 characters of JSON) is written on one line and waits for nothing; a longer or
+multi-line one is `long` and „Übernehmen“ waits until it was unfolded once (`lib/operation-input.ts`).
+
+**A proposed calibration is one question.** For `drawing-calibration-set` whose input parses with
+the route's own schema, the receipt is not the generic body: its title is „Maßstab bestätigen“ (hidden on
+a phone, where the question says it), it draws a clip cut tight round the reference span so the printed
+figure stays legible at phone width (`spanCrop` in `lib/calibration-proposal.ts`), asks „Ist die
+markierte Strecke 10,80 m lang?“, says what a yes does („Dann rechnet {productName} alle Messungen in diesem
+Bereich mit Maßstab 1:100. Bisher ist er geschätzt.“, computed from the page as opened), names the file
+and the page, offers „Bestätigen“ and „Verwerfen“, and says under them what „Verwerfen“ does
+(`CalibrationReceipt` in `CalibrationProposalPreview.tsx`). The operation's name, „Betrifft“ and the
+input rows are not shown: the clip and the sentences show every field of the call, and „Bestätigen“
+waits until the clip is drawn. Confirming is refused, with the reason and only „Verwerfen“, where the
+server names the document's target without a name (this reader may not open it, decided before any
+file is fetched), where the clip fails or has not loaded after `CLIP_TIMEOUT_MS`, or where the input
+does not parse; nothing is accepted unseen. The receipt says what is true now: „Maßstab 1:100
+bestätigt. Messungen in diesem Bereich gelten jetzt als bestätigt.“ or „Maßstab nicht bestätigt. Er
+bleibt geschätzt.“ Whatever `ProposalReceipts.tsx` imports lands in the MCP App
+view, which is one inline script with no cookie: the calibration receipt is replaced there by a
+stand-in that returns nothing, so the frame shows the generic receipt (`STAND_INS` in
+`scripts/build-mcp-app-views.ts`; the size budget is in `view-build.spec.ts`).
+
+**A proposed appearance is the look it makes.** For `design-system-update` and `design-system-create`,
+the receipt draws the page the proposed `design.json` makes (the editor's own `DesignSystemSamplePage`),
+and lists what changes against the system it replaces or starts from, read with `GET
+/api/design-systems/{id}`: each colour as two swatches, the chart series, a face's family and the
+name (`changesBetween` in `features/design-systems/lib/design-proposal.ts`). The operation's name and
+the input rows are not shown. What the picture and the list cannot show, new guidance (`readme`),
+another change (sizes, page, files, a slot's `usage`) or a system that could not be read, waits
+behind „Alle Details zeigen“, and „Übernehmen“ waits until it was opened once
+(`DesignSystemProposalReceipt` in `DesignSystemProposalPreview.tsx`).
+
+Which operations draw their own receipt is one table, `OWN_RECEIPTS` in
+`ui/features/cards/components/operation-receipts.tsx`; every other operation gets the generic one.
+An operation in that table is decided on its own card and never joins „Alle übernehmen“, since its
+card holds what must be seen first.
 
 After a profile change is applied, by this reader or a colleague, the facts the
 thread's answers bind (`:project[key]`) are told to re-read; after a file
 operation the Files list is.
 
+
+**In another assistant.** The same receipts are drawn inside Claude, ChatGPT or
+VS Code as an MCP App (ADR-0142, [`agent-surface.md`](agent-surface.md#mcp-apps-cards-in-the-persons-own-assistant)):
+`useServerProposal` reads and decides through a `ProposalTransport`
+(`features/cards/hooks/proposal-transport.ts`), the HTTP client here and
+`tools/call` to the door there, so the route and its rules are the same; the
+host frame has no realtime channel, so an open card re-reads once in the
+background (a host may replay a stored result), and a colleague's decision
+shows on the next read. Dismiss asks the same as apply: a decider who cannot
+read an operation proposal's target is refused (403), as `canDecide` shows.
 ### Older answers, and a proposal the server did not store
 
 A card without a `proposal_id` is one the server did not take: an answer older
@@ -434,27 +606,27 @@ it finds the decision on reload, or on the 409 of their click.
 - **The inbox.** A stored proposal makes `piloti.proposal_waiting` for the
   person whose turn proposed it, anchored on the proposal and pointing at the
   chat it was made in. One made in no chat is a filing suggestion: it points at
-  the project's Dateien, or at the Büroablage (`organization`) when it has no
+  the project's Dateien, or at the Bürobibliothek (`organization`) when it has no
   project. The line names what
   the proposal touches (`summaryOf` in `kinds.ts`: the first file names and how
   many more, a note's first words, a profile change's title). The item is
   actionable and in the app only. Whoever decides the proposal, that person or
   a colleague who may decide that kind in the project, settles it for everyone
-  (`frontends/ui/src/lib/proposals/attention.ts`).
+  (`apps/workspace/bff/proposals/attention.ts`).
 - **The audit trail.** Filing a proposal is `piloti.proposal.created` (once per
-  card, as the person Piloti acted for), and deciding it `piloti.proposal.decided`
+  card, as the person the agent acted for), and deciding it `piloti.proposal.decided`
   (as the decider: how it went, the item counts, a note's memory scope), in the
   organization's WorkOS audit log; the kind and counts only, never a name or a
-  word of the payload (`frontends/ui/src/lib/proposals/audit.ts`,
+  word of the payload (`apps/workspace/bff/proposals/audit.ts`,
   [the trail](../deployment/workos-provisioning.md#5-audit-logs-native-workos-product)).
 
 ## Filing suggestions
 
-Piloti files the office's uploads into well-described folders, and proposes it
+The agent files the office's uploads into well-described folders, and proposes it
 rather than doing it. A folder carries a description (`project_folders.description`,
 0145): what belongs in it. When an upload lands in a folder its description
 says it does not belong in, or at a shelf's root while a folder clearly fits,
-Piloti proposes the folder it belongs in. When nothing fits better it proposes
+the agent proposes the folder it belongs in. When nothing fits better it proposes
 nothing: a wrong suggestion costs trust.
 
 **Two moments, one mechanism, one record.** The BFF job `filing_review` runs as
@@ -471,7 +643,7 @@ shelf and basis. The content basis may withdraw or sharpen what the name basis
 proposed: an open suggestion it no longer supports for every file is deleted
 (`withdrawProposal`, never a decided one, never a chat's) and its files judged
 afresh. **Latency from drop to suggestion:** the runner's poll
-(`GRID_BFF_JOBS_POLL_MS`, 2 s) plus one model call, and the browser asks every
+(`BFF_JOBS_POLL_MS`, 2 s) plus one model call, and the browser asks every
 4 s while an upload is on screen; the service logs the measured time from the
 seal to the stored proposals (`[filing] … ms after the seal`). Not measured
 against a live model in this change.
@@ -482,7 +654,7 @@ conventions for a project shelf: the folder paths and descriptions of up to 20
 of its recent projects the uploader may open (folders under an own access list
 left out), with an Austrian default (Grundlagen, Bestand, Behörde und Bescheide,
 Einreichung, Fachplaner, Ausführung) only when the office has none; and the
-batch's documents. The Büroablage has no conventions: its own folders are the
+batch's documents. The Bürobibliothek has no conventions: its own folders are the
 structure.
 
 **The gates** (`lib/filing/plan.ts`, pure): nothing on a closed project; nothing
@@ -495,12 +667,12 @@ is dropped, and so is a move into the folder a document is in.
 **One proposal per target folder**, with no conversation, at most eight files
 each, so a person confirms per folder. A convention the shelf does not have is
 proposed as `new_folder`. It shows as a chip on the file's card, list row and
-upload row in Dateien and the Büroablage („→ Bescheide“), whose popover holds
+upload row in Dateien and the Bürobibliothek („→ Bescheide“), whose popover holds
 the move, the reason and „Verschieben" / „Alle 2 verschieben" / „Anlegen und
 verschieben" and „Belassen"; per folder in the filing bar above a folder, in the
 upload tray and on the setup page; all through `useServerProposal`
 ([the UI](../ux/file-upload-and-explorer.md#folders-that-say-what-they-hold-and-pilotis-filing-suggestion));
-and in the inbox, pointing at the shelf. `GRID_FILING_SUGGESTIONS=off` switches it off. The receipt card
+and in the inbox, pointing at the shelf. `FILING_SUGGESTIONS=off` switches it off. The receipt card
 (`FileOperationReceipt`) draws a move's `new_folder` („Neuer Ordner“, its path
 and description) above the rows and each item's `reason` under its row, so a
 proposal that carries them reads the same wherever it is shown.
@@ -529,7 +701,15 @@ second.
 `GET /api/root-sort-runs/[runId]` reads it, and `…/apply`, `…/undo` and
 `…/cancel` ask for the next step. The dialog polls the run every two seconds
 while it works. The service is `lib/filing/root-sort-run.ts`; the typed client
-is `lib/filing/root-sort-client.ts`.
+is `lib/filing/root-sort-client.ts`. Each route is also a value of a file-run
+operation on the agent door (ADR-0122, `lib/agent-api/catalog/file-run-operations.ts`):
+`file-run-start` with `kind: root-sort` and `file-run-get` with `kind: shelf-root`,
+each on a `shelf` (a project id or the office shelf), `file-run-get` with
+`kind: root-sort` for the run, and `file-run-change` with `act: apply-root-sort`,
+`cancel-root-sort` or `undo-root-sort`. The agent in-product proposes the
+writes like any other. Reading the run by its runId spans projects (a run id
+names no project), so in a project's conversation the agent reads it through
+`file-run-get` with `kind: shelf-root` on that project.
 
 **The statuses.** `judging` → `grouping` → `ready` → `applying` → `applied`,
 and after an undo `undoing` → `undone`. `cancelled` ends a run before anything
@@ -568,12 +748,12 @@ gets an Eingang item (`root_sort.ready`, `root_sort.failed`,
 (`?rootSort=<runId>`), so closing the dialog never means missing the result.
 
 **The slices.** Each one is bounded well inside the runner's 300 s ceiling
-(`GRID_BFF_JOBS_SLICE_TIMEOUT_MS`), and the cursor is saved after each one.
+(`BFF_JOBS_SLICE_TIMEOUT_MS`), and the cursor is saved after each one.
 
 1. **Scan** (the start request, not a slice). The shelf's open folders and the
    root documents the judgement may read: screened, and read by ingestion.
    Others are counted as unreadable. At most 5000 root documents per run.
-2. **Judge** (`judging`). A slice runs three chunks of 60 documents side by
+2. **Judge** (`judging`). A slice runs six chunks of 30 documents side by
    side through the filing judgement (`POST /v1/filing-fit` with
    `purpose: "sort"`). It places every document that has a plausible home, in
    the deepest folder that fits, and may propose a folder the office uses in
@@ -583,7 +763,11 @@ gets an Eingang item (`root_sort.ready`, `root_sort.failed`,
    150 labelled documents): sure placements were right 0.972 of the time at
    0.8, against 0.93 at 0.6; most misses were one level too high and score
    below the cut. A chunk that fails is recorded,
-   and its documents stay in the root.
+   and its documents stay in the root. A chunk is 30 documents, not the
+   judgement's 60, because a call's time grows with its documents and the
+   dialog's progress moves once per finished call: measured, 30 took 26 s a call
+   and placed as well as 60 (0.914 and 0.89 against 0.89 to 0.929), while 20
+   took 16 s but placed 0.875.
 3. **Group** (`grouping`, one slice). The documents no folder fits, up to 1000,
    go to `POST /v1/folder-proposals` in parallel chunks, and one merge call
    unifies the names into at most 12 new folders, so names agree across the
@@ -599,15 +783,33 @@ gets an Eingang item (`root_sort.ready`, `root_sort.failed`,
    on the person.
 5. **Apply** (`applying`). The apply request records what the person kept on
    the row. The first slice creates the kept new folders through the shelf's
-   folder ensure. Each slice then moves at most 100 documents, each through
-   `moveDocumentToFolder` with all its checks, and records each outcome; a move
-   that fails is recorded and the rest go on.
+   folder ensure. Each slice then moves at most 100 documents, four at a time,
+   each through `moveDocumentToFolder` with all its checks, and records each
+   outcome; a move that fails is recorded and the rest go on. The moves start in
+   order and every one started finishes, so a slice that stops at its time
+   budget still ends on a prefix and the next carries on from the cursor.
 6. **Undo** (`undoing`). Moves the documents the run moved back to the root, 100
    per slice, from `applied` or from a `failed` run that had moved some, and
    only where a document is still in the folder the run put it in: one a
    colleague filed since stays where they put it. The folders it created stay.
    What it could not move back is kept apart (`undo_failures`) and named in the
    dialog.
+
+**The dialog sees the work as it happens.** A slice commits its cursor only
+when it ends, so the run also keeps `progress_done` (migration 0174): each
+finished chunk and every few moves raise it while the slice runs, at most one
+write a second, never below what it was and only while the run is still at the
+status and cursor the slice read. It is display only; nothing resumes from it.
+The run's view adds whether its job still waits for a worker (`waiting`, read
+from `bff_job_queue`), the latest few placements with their folders while
+judging (`recent`), and `updatedAt`, from which the dialog reads how long
+grouping has run. What the dialog makes of them:
+[`file-upload-and-explorer.md`](../ux/file-upload-and-explorer.md#sorting-the-root).
+
+**A notice never outlives what it announced.** The „ready to review“ row is
+resolved when the person applies or cancels the run or a new run replaces it,
+and the „stopped“ row when its moves are undone (`settleRootSortNotices`). An
+open row used to send the person to a review that was already applied.
 
 **The reading rules are the upload filing's.** Only folders every member may
 read, only screened documents, nothing on a closed project. The gate is
@@ -622,8 +824,12 @@ slice.
 
 ## What is not done yet
 
-- The agent's `propose_file_change` cannot yet move into a folder its inventory
-  has not seen a document in; `FOLDER_DESCRIPTIONS v1` names described empty
-  folders, `resolve.known_folders()` does not read it.
-- Only Piloti proposes (`proposed_by_kind` is `piloti`). The column and the
+- The agent's `propose_file_change` moves into a folder its inventory has seen a
+  document in, or one it proposed with `create_folder` in the same turn
+  (`resolve.proposed_folders()`, held on the turn's card registry); such a move
+  carries the folder as `new_folder`, so accepting it makes the folder whichever
+  card the person accepts first. It cannot yet move into an existing empty
+  folder: `FOLDER_DESCRIPTIONS v1` names described empty folders,
+  `resolve.known_folders()` does not read it.
+- Only the agent proposes (`proposed_by_kind` is `piloti`). The column and the
   nullable card index exist so a person's proposal needs no migration.

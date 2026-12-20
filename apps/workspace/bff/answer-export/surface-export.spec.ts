@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { answerExportCopy } from '@/i18n/namespaces/answer-export'
+import { cardBlocks, cardsBlocks } from './cards'
+import type { DocBlock } from './blocks'
+
+const t = (key: string): string =>
+  key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown>)[part],
+      answerExportCopy.messages.de
+    ) as string
+
+const text = (blocks: DocBlock[]): string =>
+  blocks
+    .map((block) =>
+      block.kind === 'heading'
+        ? block.text
+        : block.kind === 'paragraph'
+          ? block.runs.map((run) => run.text).join('')
+          : block.kind === 'table'
+            ? block.rows
+                .map((row) => row.map((cell) => cell.map((run) => run.text).join('')).join(' | '))
+                .join('\n')
+            : ''
+    )
+    .join('\n')
+
+const basis = (id: string, note: string) => ({
+  id,
+  component: 'calculation',
+  note,
+  steps: [{ label: 'Fläche', operation: 'product', operands: [{ label: 'a', value: 2 }, { label: 'b', value: 3 }] }],
+})
+
+describe('a surface in the export', () => {
+  it('exports a Text tab as the prose would, its table a table', () => {
+    const blocks = cardBlocks(
+      {
+        type: 'surface',
+        components: [
+          {
+            id: 'root',
+            component: 'Tabs',
+            tabs: [
+              { title: 'Außentreppe', child: 'a' },
+              { title: 'Treppenhaus', child: 'b' },
+            ],
+          },
+          {
+            id: 'a',
+            component: 'Text',
+            text: '| Kriterium | Status |\n|---|---|\n| Rauchabzug | offen |',
+          },
+          basis('b', 'REI 90.'),
+        ],
+      },
+      t
+    )
+    expect(blocks.some((block) => block.kind === 'table')).toBe(true)
+    expect(text(blocks)).toContain('Außentreppe')
+    expect(text(blocks)).toContain('Rauchabzug | offen')
+  })
+
+  it('prints every tab, its title above its card, in tab order', () => {
+    const blocks = cardBlocks(
+      {
+        type: 'surface',
+        title: 'Tragende Bauteile nach Gebäudeklasse',
+        components: [
+          {
+            id: 'root',
+            component: 'Tabs',
+            tabs: [
+              { title: 'GK 4', child: 'a' },
+              { title: 'GK 5', child: 'b' },
+            ],
+          },
+          basis('b', 'In GK 5 verlangen tragende Bauteile R 90.'),
+          basis('a', 'In GK 4 genügt REI 60.'),
+        ],
+      },
+      t
+    )
+    const printed = text(blocks)
+    expect(printed).toContain('Tragende Bauteile nach Gebäudeklasse')
+    const order = [
+      'GK 4',
+      'In GK 4 genügt REI 60.',
+      'GK 5',
+      'In GK 5 verlangen tragende Bauteile R 90.',
+    ]
+    const positions = order.map((needle) => printed.indexOf(needle))
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions)
+  })
+
+  it('walks nested rows and columns, and prints a component nothing reaches not at all', () => {
+    const blocks = cardBlocks(
+      {
+        type: 'surface',
+        components: [
+          { id: 'root', component: 'Column', children: ['row', 'c'] },
+          { id: 'row', component: 'Row', children: ['a', 'b'] },
+          basis('a', 'Erste.'),
+          basis('b', 'Zweite.'),
+          basis('c', 'Dritte.'),
+          basis('stray', 'Unerreichbar.'),
+        ],
+      },
+      t
+    )
+    const printed = text(blocks)
+    expect(printed.indexOf('Erste.')).toBeLessThan(printed.indexOf('Zweite.'))
+    expect(printed.indexOf('Zweite.')).toBeLessThan(printed.indexOf('Dritte.'))
+    expect(printed).not.toContain('Unerreichbar.')
+  })
+
+  const PLACEHOLDER = 'Als Grafik dargestellt.'
+  const mermaidTab = {
+    type: 'surface',
+    components: [
+      { id: 'root', component: 'Tabs', tabs: [{ title: 'Ablauf', child: 'a' }] },
+      {
+        id: 'a',
+        component: 'Text',
+        text: '```mermaid\nflowchart TD\n  A[Bauanzeige] --> B{Vollständig?}\n```',
+      },
+    ],
+  }
+
+  it('prints a diagram in a Text tab as the format asks, like one in the prose', () => {
+    const printed = text(cardsBlocks([mermaidTab], t, { diagramPlaceholder: PLACEHOLDER }))
+    expect(printed).toContain(PLACEHOLDER)
+    expect(printed).not.toContain('flowchart TD')
+    expect(text(cardsBlocks([mermaidTab], t))).toContain('flowchart TD')
+  })
+})

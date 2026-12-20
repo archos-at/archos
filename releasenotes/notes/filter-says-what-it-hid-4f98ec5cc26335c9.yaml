@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-09-01
 fixes:
   - >
     When a filter in Dateien matches nothing, the list now names the filter

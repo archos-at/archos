@@ -1,0 +1,31 @@
+import type { Exposure } from './exposure.config'
+import { OFFERED } from './exposure-presets'
+
+export const BASE_KNOWLEDGE_EXPOSURE = {
+  'base-knowledge-change#bulk': OFFERED,
+  'base-knowledge-change#check': OFFERED,
+  'document-upload#edition': OFFERED,
+  'base-knowledge-change#folder-create': OFFERED,
+  'base-knowledge-get#folders': OFFERED,
+  'knowledge-get#edition-as-of': OFFERED,
+  'knowledge-get#works': OFFERED,
+  'base-knowledge-decide#confirm': OFFERED,
+  'base-knowledge-get#one': OFFERED,
+  'base-knowledge-decide#licence': OFFERED,
+  'base-knowledge-get#list': OFFERED,
+  'base-knowledge-change#propose': OFFERED,
+  'norm-sort#recognize': OFFERED,
+  'norm-sort#settle': OFFERED,
+  'base-knowledge-change#unlist': OFFERED,
+  'base-knowledge-change#remove': OFFERED,
+  'base-knowledge-change#update': OFFERED,
+  'document-upload#base-knowledge': OFFERED,
+  'project-check#classification': OFFERED,
+  'organization-get#countries': OFFERED,
+  'knowledge-get#coverage': OFFERED,
+  'project-get#base': OFFERED,
+  'base-knowledge-get#project-norms': OFFERED,
+  'norm-sort#place-project': OFFERED,
+  'base-knowledge-decide#report': OFFERED,
+  'project-update#base-confirm': OFFERED,
+} as const satisfies Record<string, Exposure>

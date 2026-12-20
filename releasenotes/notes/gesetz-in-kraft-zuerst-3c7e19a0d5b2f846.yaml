@@ -1,0 +1,14 @@
+---
+# area: building-law
+# date: 2026-12-16
+improvements:
+  - >
+    A quoted building guideline now says whether its edition is the one that
+    binds at your project's site, and through which ordinance, or that the
+    site's law names another edition.
+fixes:
+  - >
+    When you ask the assistant about a law it looks up, it reads the version
+    in force today first and no longer stops at older versions of a law that
+    has since been replaced. When it cannot find an answer, its suggestion
+    names a law of the Land you asked about, not one from Vienna.

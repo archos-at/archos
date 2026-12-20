@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-03
+features:
+  - |
+    Counting works with whatever a plan draws: ARCHOS reads which kinds of
+    symbols the sheet shows, in the sheet's own words, sorts every symbol into
+    one of them, and shows them with how many of each. Ask for "Steckdosen" on an
+    electrical plan or "Wanddurchbrüche" on a structural one, and the count names
+    them as the legend does.
+  - |
+    A symbol that may be what you count, but not clearly, is shown to check
+    instead of being counted or dropped.
+  - |
+    A count on a busy floor plan comes out the same each time you ask, with far
+    fewer symbols left to check.
+  - |
+    A plan is read once per version: the first count shows every kind on the
+    page with how many there are, and every count after that is instant.

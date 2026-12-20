@@ -1,0 +1,59 @@
+locales:
+  de:
+    binding:
+      - verbindlich
+      - rechtsverbindlich
+      - bindend
+      - gilt
+      - gelten
+      - in Kraft
+      - anzuwenden
+      - maßgeblich
+    requirement:
+      - muss
+      - müssen
+      - darf
+      - dürfen
+      - mindestens
+      - höchstens
+      - erforderlich
+      - vorgeschrieben
+      - verpflichtend
+      - Anforderung
+      - einzuhalten
+    edition:
+      - Ausgabe
+      - Fassung
+      - idF
+      - Novelle
+    negation:
+      - nicht
+      - kein
+      - keine
+      - keinen
+      - keiner
+      - unklar
+      - offen
+      - ungeklärt
+  en:
+    binding:
+      - binding
+      - applies
+      - in force
+      - mandatory
+    requirement:
+      - must
+      - shall
+      - required
+      - requirement
+      - at least
+      - at most
+    edition:
+      - edition
+      - version
+    negation:
+      - not
+      - "no"
+      - unclear
+      - cannot
+      - unknown

@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-02
+fixes:
+  - >
+    "Im Dokument zeigen" on the marks the agent proposes now opens the document
+    beside your personal chat too, at the mark, instead of saying the
+    document could not be opened.
