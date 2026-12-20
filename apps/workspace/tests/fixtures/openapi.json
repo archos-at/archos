@@ -1581,8 +1581,8 @@
     "/api/projects/{id}/intake/buildings": {
       "post": {
         "operationId": "project-intake-building",
-        "summary": "Add, rename or remove a building of the project",
-        "description": "One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-get `view: intake`.",
+        "summary": "Change the project’s buildings",
+        "description": "One building change: `add` (server picks the id), `rename`, `remove` (drops its values; 409 for the last), or, only on the person’s yes, `confirm` or `dismiss` a proposal. Ids: `buildings`, `proposedBuildings` in project-get `view: intake`.",
         "tags": [
           "projects"
         ],
@@ -1664,6 +1664,27 @@
                           "buildingId"
                         ],
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "confirm",
+                              "dismiss"
+                            ]
+                          },
+                          "proposalId": {
+                            "type": "string",
+                            "pattern": "^proposal-[0-9a-f-]{8,36}$"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "proposalId"
+                        ],
+                        "additionalProperties": false
                       }
                     ],
                     "discriminator": {
@@ -1705,7 +1726,7 @@
           }
         },
         "x-mcp-annotations": {
-          "title": "Add, rename or remove a building of the project",
+          "title": "Change the project’s buildings",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": false,
@@ -2221,6 +2242,196 @@
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
+    "/api/projects/{id}/intake/reading/propose": {
+      "post": {
+        "operationId": "project-intake-reading-propose",
+        "summary": "Propose a building an intake reading found in the documents",
+        "description": "One reading proposes a building the documents name that the project does not have yet: its name, the evidence naming it (file name, page, quote), and up to 20 values found for it, keyed without a building id. It becomes a building only when a person confirms it; until then its values are held with the proposal. Answers the outcome (`proposed`, `merged` into an open proposal, or `refused` with its reason) and one result per value. A 409 with reason `stale-reading` means the reading is no longer current.",
+        "tags": [
+          "projects"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The project id (a UUID), from project-list."
+            },
+            "description": "The project id (a UUID), from project-list."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "evidence": {
+                    "type": "object",
+                    "properties": {
+                      "fileName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "page": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quote": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
+                    },
+                    "required": [
+                      "fileName",
+                      "page",
+                      "quote"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "values": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "value": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "fileName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "page": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "quote": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          },
+                          "required": [
+                            "fileName",
+                            "page",
+                            "quote"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value",
+                        "evidence"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "jobId",
+                  "name",
+                  "evidence",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Propose a building an intake reading found in the documents",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
           "openWorldHint": false
         }
       }

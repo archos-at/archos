@@ -2505,6 +2505,14 @@
         "Werte aus den Unterlagen in die Projektaufnahme eintragen"
       ]
     },
+    "project-intake-change#reading-propose": {
+      "en": [
+        "propose a building found in the documents"
+      ],
+      "de": [
+        "ein in den Unterlagen gefundenes Bauwerk vorschlagen"
+      ]
+    },
     "project-intake-change#reading-withdraw": {
       "en": [
         "withdraw intake reading values"

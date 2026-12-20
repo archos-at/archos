@@ -789,7 +789,8 @@
         "building": "project-intake-building",
         "complete": "project-intake-complete",
         "reading-record": "project-intake-reading-record",
-        "reading-withdraw": "project-intake-reading-withdraw"
+        "reading-withdraw": "project-intake-reading-withdraw",
+        "reading-propose": "project-intake-reading-propose"
       }
     },
     "project-list": {
@@ -1015,6 +1016,12 @@
       "query": [
         "jobId"
       ]
+    },
+    "project-intake-reading-propose": {
+      "params": [
+        "id"
+      ],
+      "body": true
     },
     "project-intake-reading-record": {
       "params": [

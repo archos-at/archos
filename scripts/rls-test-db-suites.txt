@@ -122,6 +122,7 @@ editions-in-time   bff/base-knowledge/time/time.integration.spec.ts
 onboarding-door    bff/agent-api/onboarding-door.integration.spec.ts
 synthetic-country  bff/agent-api/synthetic-country-door.integration.spec.ts
 pdf-source         bff/agent-api/pdf-source-door.integration.spec.ts
+jurisdiction-door  bff/agent-api/jurisdiction-door.integration.spec.ts
 release-transfer   bff/base-knowledge/platform/release-transfer.integration.spec.ts
 carry              bff/base-knowledge/platform/carry.integration.spec.ts
 one-at-a-time      bff/jobs-queue/repository.integration.spec.ts

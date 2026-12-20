@@ -762,7 +762,7 @@ Source: `apps/workspace/app/api/projects/[id]/inbound-mails/`, `…/inbound-mail
 
 ### The project's parties (KAN-34)
 
-Who the office mails with on a project, each in one role, and which sender belongs to which party ([`inbound-mail.md`](../user-guides/inbound-mail.md#wer-ist-das), schema: [project parties](../database/schema.md#project-parties-migration-0350)). Writing takes `project:documents:write` (any-of `project:edit`), as filing mail does, and is refused in a closed project. Not behind the `inbound-mail` entitlement: the parties are the project's.
+Who the office mails with on a project, each in one role, and which sender belongs to which party ([`inbound-mail.md`](../user-guides/inbound-mail.md#wer-ist-das), schema: [project parties](../database/schema.md#project-parties-migration-0351)). Writing takes `project:documents:write` (any-of `project:edit`), as filing mail does, and is refused in a closed project. Not behind the `inbound-mail` entitlement: the parties are the project's.
 
 | Method | Path | Auth | Description | Request Body | Response |
 |--------|------|------|-------------|-------------|----------|

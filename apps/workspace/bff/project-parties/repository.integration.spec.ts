@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Project parties (migration 0350) against a REAL Postgres, through the
+ * Project parties (migration 0351) against a REAL Postgres, through the
  * restricted runtime role: tenancy of the three tables, the one-role and
  * lowered-value CHECKs, one party per sender, and the cascade with the project.
  */

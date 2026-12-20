@@ -3,7 +3,7 @@ import {
   intakeDecisionsResponseSchema,
   intakeResponseSchema,
   setupStepResponseSchema,
-  type BuildingOperation,
+  type BuildingRequestOperation,
   type IntakeBuildingResponse,
   type IntakeDecision,
   type IntakeDecisionResult,
@@ -34,7 +34,7 @@ export interface ProjectIntakeClient {
   get(projectId: string): Promise<IntakeView>
   start(projectId: string, body: StartIntakeRequest): Promise<IntakeView>
   decide(projectId: string, decisions: IntakeDecision[]): Promise<{ results: IntakeDecisionResult[]; intake: IntakeView }>
-  changeBuilding(projectId: string, operation: BuildingOperation): Promise<IntakeBuildingResponse>
+  changeBuilding(projectId: string, operation: BuildingRequestOperation): Promise<IntakeBuildingResponse>
   complete(projectId: string): Promise<IntakeView>
   saveStep(projectId: string, step: SetupStep): Promise<SetupStep>
 }

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveJurisdiction } from './jurisdiction'
+import { resolveJurisdiction, type ReleasedJurisdiction } from './jurisdiction'
 import type { KnowledgeContext } from './wire'
 
-const context = {
-  gate: { state: 'core', leaves: [] },
+const released: ReleasedJurisdiction[] = [
+  { territoryId: 'AT', name: 'Österreich', aliases: ['Austria'] },
+  { territoryId: 'AT-5', name: 'Salzburg', aliases: [] },
+  { territoryId: 'AT-6', name: 'Steiermark', aliases: ['Styria'] },
+  { territoryId: 'AT-9', name: 'Wien', aliases: ['Vienna'] },
+]
+
+const bare = { gate: { state: 'core', leaves: [] } } as unknown as KnowledgeContext
+
+const withSourceAliases = {
+  ...bare,
   sources: [
     {
       key: 'at-ris',
@@ -13,9 +22,9 @@ const context = {
       config: {
         lookup: {
           territory: {
-            names: { 'AT-6': 'Steiermark', 'AT-9': 'Wien' },
-            choices: ['Wien', 'Steiermark'],
-            aliases: { styria: 'Steiermark', stmk: 'Steiermark' },
+            names: { 'AT-6': 'Steiermark', 'AT-9': 'Wien', 'AT-7': 'Tirol' },
+            choices: ['Wien', 'Steiermark', 'Tirol'],
+            aliases: { stmk: 'Steiermark', tyrol: 'Tirol' },
           },
         },
       },
@@ -25,60 +34,52 @@ const context = {
 
 describe('resolveJurisdiction', () => {
   it.each([
-    ['Steiermark', 'AT-6', 'Steiermark'],
-    ['styria', 'AT-6', 'Steiermark'],
-    ['Stmk', 'AT-6', 'Steiermark'],
-    ['AT-6', 'AT-6', 'Steiermark'],
+    ['Wien', 'AT-9', 'Wien'],
     ['wien', 'AT-9', 'Wien'],
-  ])('resolves %s by its canonical name, alias or territory id', (token, territoryId, name) => {
-    expect(resolveJurisdiction(context, token)).toMatchObject({
-      ok: true,
-      jurisdiction: { territoryId, name },
-    })
+    ['Vienna', 'AT-9', 'Wien'],
+    ['AT-9', 'AT-9', 'Wien'],
+    ['AT-5', 'AT-5', 'Salzburg'],
+    ['Salzburg', 'AT-5', 'Salzburg'],
+    ['AT', 'AT', 'Österreich'],
+    ['Österreich', 'AT', 'Österreich'],
+    ['oesterreich', 'AT', 'Österreich'],
+    ['Styria', 'AT-6', 'Steiermark'],
+  ])('resolves %s against the released territory records alone', (token, territoryId, name) => {
+    expect(resolveJurisdiction(released, bare, token)).toEqual({ ok: true, jurisdiction: { territoryId, name } })
+  })
+
+  it('takes a released source’s aliases as further spellings of a released territory', () => {
+    expect(resolveJurisdiction(released, withSourceAliases, 'Stmk')).toEqual({ ok: true, jurisdiction: { territoryId: 'AT-6', name: 'Steiermark' } })
+  })
+
+  it('never resolves to a territory a source names but no released record holds', () => {
+    expect(resolveJurisdiction(released, withSourceAliases, 'Tyrol')).toMatchObject({ ok: false, reason: 'unknown' })
   })
 
   it('refuses an unknown name with the accepted candidates', () => {
-    const result = resolveJurisdiction(context, 'Atlantis')
+    const result = resolveJurisdiction(released, bare, 'Atlantis')
 
     expect(result).toMatchObject({ ok: false, reason: 'unknown' })
     if (result.ok) throw new Error('expected refusal')
-    expect(result.message).toContain('Steiermark')
+    expect(result.message).toContain("jurisdiction 'Atlantis' is not a released territory")
     expect(result.message).toContain('Wien')
-    expect(result.candidates.map((candidate) => candidate.territoryId)).toEqual(expect.arrayContaining(['AT-6', 'AT-9']))
+    expect(result.candidates.map((candidate) => candidate.territoryId)).toEqual(['AT', 'AT-5', 'AT-6', 'AT-9'])
   })
 
-  it('refuses an ambiguous token with every matching Land', () => {
-    const ambiguous = {
-      ...context,
-      sources: [
-        {
-          ...context.sources![0]!,
-          config: {
-            lookup: {
-              territory: {
-                names: { 'AT-1': 'Steiermark', 'AT-2': 'Steiermark' },
-                choices: ['Steiermark'],
-                aliases: {},
-              },
-            },
-          },
-        },
-      ],
-    } as unknown as KnowledgeContext
-    const result = resolveJurisdiction(ambiguous, 'Steiermark')
+  it('refuses an ambiguous token with every matching territory', () => {
+    const twins: ReleasedJurisdiction[] = [
+      { territoryId: 'XA-1', name: 'Hill', aliases: [] },
+      { territoryId: 'XA-2', name: 'Hill', aliases: [] },
+    ]
+    const result = resolveJurisdiction(twins, bare, 'Hill')
 
     expect(result).toMatchObject({ ok: false, reason: 'ambiguous' })
     if (result.ok) throw new Error('expected refusal')
     expect(result.candidates).toHaveLength(2)
-    expect(result.message).toContain('matches more than one Land')
+    expect(result.message).toContain('matches more than one territory')
   })
 
-  it('says when the context carries no jurisdiction record', () => {
-    const empty = { gate: { state: 'core', leaves: [] }, sources: [] } as unknown as KnowledgeContext
-    expect(resolveJurisdiction(empty, 'Steiermark')).toMatchObject({
-      ok: false,
-      reason: 'unavailable',
-      candidates: [],
-    })
+  it('says when no released territory record is readable', () => {
+    expect(resolveJurisdiction([], withSourceAliases, 'Steiermark')).toMatchObject({ ok: false, reason: 'unavailable', candidates: [] })
   })
 })

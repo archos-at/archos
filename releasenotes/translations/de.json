@@ -8648,6 +8648,10 @@
     "de": "Wenn die Inhaltsprüfung eine Datei aus mehr Gründen zurückhält, als sie auflistet, hält das Audit-Log nun fest, wie viele Gründe ausgelassen wurden. Eine gekürzte Liste der Gründe erscheint dadurch nicht mehr vollständig."
   },
   {
+    "en": "When the documents describe several buildings, the project setup now proposes each one with its name and the sentence and page that name it. Only a building you take over is added, with the values found for it as suggestions, and one you dismiss is not proposed again.",
+    "de": "Wenn die Dokumente mehrere Gebäude beschreiben, schlägt die Projekteinrichtung nun jedes Gebäude mit seinem Namen sowie dem Satz und der Seite vor, auf denen es genannt wird. Nur ein Gebäude, das Sie übernehmen, wird hinzugefügt; die dafür gefundenen Werte dienen als Vorschläge. Ein verworfenes Gebäude wird nicht erneut vorgeschlagen."
+  },
+  {
     "en": "When the edition before an OIB guideline is in the library, a changed point now also says how its wording differs from that edition: a limit that changed (garages 50 → 250 m² in 3.9.12), a condition that moved under another item, or a dropped sentence. It is marked as our own comparison, because the publisher's colours mark some of these changes as editorial or cannot show them at all.",
     "de": "Wenn die Vorgängerausgabe einer OIB-Richtlinie in der Bibliothek liegt, zeigt ein geänderter Punkt jetzt auch, wie sich sein Wortlaut von dieser Ausgabe unterscheidet: ein geänderter Grenzwert (Garagen: 50 → 250 m² in 3.9.12), eine Bedingung, die zu einem anderen Punkt verschoben wurde, oder ein entfallener Satz. Der Vergleich ist als unser eigener gekennzeichnet, weil die Farben des Herausgebers manche dieser Änderungen als redaktionell markieren oder gar nicht darstellen können."
   },
@@ -8706,6 +8710,10 @@
   {
     "en": "When you ask ARCHOS to change a text it filed, it now writes the change into a new Fassung right away and asks you once, to file it or to send it for approval, instead of showing two cards for one change.",
     "de": "Wenn Sie ARCHOS bitten, einen von ARCHOS abgelegten Text zu ändern, schreibt ARCHOS die Änderung jetzt gleich in eine neue Fassung und fragt Sie nur einmal, ob Sie sie ablegen oder zur Freigabe senden, statt für eine Änderung zwei Karten zu zeigen."
+  },
+  {
+    "en": "When you ask ARCHOS to search documents or look up a law for a named Land or for Austria, such as Wien or Salzburg, it now answers for that place instead of saying the place cannot be resolved.",
+    "de": "Wenn Sie ARCHOS bitten, Dokumente zu durchsuchen oder ein Gesetz für ein bestimmtes Bundesland oder für Österreich nachzuschlagen, etwa für Wien oder Salzburg, liefert ARCHOS jetzt eine Antwort für diesen Ort, statt mitzuteilen, dass der Ort nicht erkannt werden kann."
   },
   {
     "en": "When you ask Piloti to show you files on a topic, it now finds them with the same search you use, in the language of your documents, and the files it offers carry a link that opens that search with every result.",

@@ -122,7 +122,7 @@ describe('project operations', () => {
 
     it('names the routes of a direct-writing variant in the in-product agent’s call-operation, never an op#variant key', () => {
       const text = metaToolsFor({ credential: 'turn' })['call-operation'].description
-      expect(text).toContain('project-intake-reading-record, project-intake-reading-withdraw')
+      expect(text).toContain('project-intake-reading-propose, project-intake-reading-record, project-intake-reading-withdraw')
       expect(text).not.toContain('#')
     })
   })

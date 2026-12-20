@@ -2455,8 +2455,15 @@
     {
       "idx": 350,
       "version": "7",
-      "when": 1797662040000,
-      "tag": "0350_project_parties",
+      "when": 1797575700000,
+      "tag": "0350_intake_proposed_buildings",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1797662100000,
+      "tag": "0351_project_parties",
       "breakpoints": true
     }
   ]

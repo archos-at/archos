@@ -239,6 +239,7 @@ export const MERGED_ROUTES = {
     complete: 'project-intake-complete',
     'reading-record': 'project-intake-reading-record',
     'reading-withdraw': 'project-intake-reading-withdraw',
+    'reading-propose': 'project-intake-reading-propose',
   },
   'file-run-start': {
     move: 'document-move-run-start',
