@@ -4,7 +4,7 @@ import { getDb } from '@/lib/db'
 import { recordReadable } from '../store/visibility'
 import type { ReleasedJurisdiction } from './jurisdiction'
 
-export const JURISDICTION_KINDS = ['country', 'state'] as const
+const JURISDICTION_KINDS = ['country', 'state'] as const
 
 const MAX_JURISDICTIONS = 500
 
