@@ -7,6 +7,7 @@ import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import { buildingsOf } from './buildings'
 import { deriveAll, profileAsTheLawShows } from './derivation-view'
 import { locationRegisterFor } from './location-register'
+import { proposedBuildingsView } from './proposals'
 import { BUILDING_CLASS_RULE, setupUnpublished } from './setup-scope'
 import { profileKeyParts } from './profile-edits'
 import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
@@ -229,6 +230,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     groups,
     derivations: derivationReviews(profile, definition, needs, lawWithheld, input.records),
     buildings: buildingsOf(profile, definition).map(({ id, name }) => ({ id, name: name.slice(0, 200) })),
+    proposedBuildings: proposedBuildingsView(row.proposedBuildings),
     canDecide: input.canDecide,
     canComplete: input.canComplete,
     ...(input.applicableLaw ? { applicableLaw: input.applicableLaw } : {}),

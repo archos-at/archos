@@ -481,6 +481,91 @@
         "results"
       ]
     },
+    "InternalIntakeProposeResponse": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "merged",
+            "refused"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "dismissed",
+            "exists",
+            "too-many",
+            "unreadable-file"
+          ]
+        },
+        "proposalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^proposal-[0-9a-f-]{8,36}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "buildingId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^bldg[1-9]\\d{0,3}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "values": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "held",
+                  "refused"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "vocabulary",
+                  "unknown-key",
+                  "dismissed",
+                  "unreadable-file",
+                  "too-many"
+                ]
+              }
+            },
+            "required": [
+              "key",
+              "outcome"
+            ]
+          }
+        }
+      },
+      "required": [
+        "outcome",
+        "proposalId",
+        "buildingId",
+        "values"
+      ]
+    },
     "InternalIntakeProgressResponse": {
       "type": "object",
       "properties": {
@@ -3173,6 +3258,69 @@
             ]
           }
         },
+        "proposedBuildings": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^proposal-[0-9a-f-]{8,36}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "evidence": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "document"
+                  },
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "quote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                },
+                "required": [
+                  "kind",
+                  "fileName",
+                  "page",
+                  "quote"
+                ]
+              },
+              "values": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "evidence",
+              "values"
+            ]
+          }
+        },
         "canDecide": {
           "type": "boolean"
         },
@@ -4041,6 +4189,7 @@
         "groups",
         "derivations",
         "buildings",
+        "proposedBuildings",
         "canDecide",
         "canComplete",
         "readingProgress"

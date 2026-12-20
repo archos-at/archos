@@ -1333,6 +1333,7 @@ export const chat = {
         intakeStart: { doing: 'Starts reading the documents for the intake', done: 'Reading of the documents started', name: 'Read the documents for the intake' },
         intakeRecord: { doing: 'Records values found for the intake', done: 'Values recorded', name: 'Record values for the intake' },
         intakeWithdraw: { doing: 'Withdraws suggested values', done: 'Suggested values withdrawn', name: 'Withdraw suggested values' },
+        intakePropose: { doing: 'Proposes a building', done: 'Building proposed', name: 'Propose a building' },
         intakeDecide: { doing: 'Decides on intake suggestions', done: 'Intake suggestions decided', name: 'Decide on intake suggestions' },
         intakeBuilding: { doing: 'Changes the project’s buildings', done: 'Buildings changed', name: 'Change the buildings' },
         intakeComplete: { doing: 'Finishes the project intake', done: 'Project intake finished', name: 'Finish the project intake' },

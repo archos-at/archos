@@ -239,7 +239,7 @@
    "description": "The intake, where the agent reads a project’s documents (`id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \"new\"` what is unread, `\"all\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed. Follow it with project-get `view: intake`.",
    "readOnly": false,
    "destructive": true,
-   "describe": "{\"name\":\"project-intake-change\",\"domain\":\"projects\",\"summary\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"description\":\"The intake, where the agent reads a project’s documents (`id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \\\"new\\\"` what is unread, `\\\"all\\\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed. Follow it with project-get `view: intake`.\",\"annotations\":{\"title\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"destructiveWhen\":\"act: building\",\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"start\":\"Start ARCHOS reading the documents\",\"decide\":\"Decide on intake suggestions\",\"building\":\"Add, rename or remove a building of the project (destructive)\",\"complete\":\"Finish the intake review\",\"reading-record\":\"Record values an intake reading found in the documents\",\"reading-withdraw\":\"Withdraw values an intake reading suggested\"},\"next\":\"describe-operation with { name: \\\"project-intake-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"start\",\"decide\",\"building\",\"complete\",\"reading-record\",\"reading-withdraw\"],\"description\":\"start: Start ARCHOS reading the documents; decide: Decide on intake suggestions; building (destructive): Add, rename or remove a building of the project; complete: Finish the intake review; reading-record: Record values an intake reading found in the documents; reading-withdraw: Withdraw values an intake reading suggested.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
+   "describe": "{\"name\":\"project-intake-change\",\"domain\":\"projects\",\"summary\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"description\":\"The intake, where the agent reads a project’s documents (`id` from project-list) and the person decides what becomes its profile. `act` says what: `start` reads the documents now (`scope: \\\"new\\\"` what is unread, `\\\"all\\\"` over again; a running reading queues the next; 409 on a closed project); `decide` applies decisions on suggestions by key (`confirm`, `dismiss`, `answer`, `unknown`, `clear`), keys from project-get `view: intake`; `building` adds, renames or removes one building of a site with several (remove deletes its values and is refused for the last one); `complete` ends the review once nothing is left to decide, and closes a past project created to be closed. Follow it with project-get `view: intake`.\",\"annotations\":{\"title\":\"Run a project’s intake: start reading the documents, decide suggestions, add or remove a building, finish\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"destructiveWhen\":\"act: building\",\"sensitivity\":null,\"discriminator\":\"act\",\"variants\":{\"start\":\"Start ARCHOS reading the documents\",\"decide\":\"Decide on intake suggestions\",\"building\":\"Change the project’s buildings (destructive)\",\"complete\":\"Finish the intake review\",\"reading-record\":\"Record values an intake reading found in the documents\",\"reading-withdraw\":\"Withdraw values an intake reading suggested\",\"reading-propose\":\"Propose a building an intake reading found in the documents\"},\"next\":\"describe-operation with { name: \\\"project-intake-change\\\", variant: <act> } shows one act's input.\",\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"description\":\"The other fields depend on the act and stand beside it; describe-operation with variant shows them.\",\"properties\":{\"act\":{\"type\":\"string\",\"enum\":[\"start\",\"decide\",\"building\",\"complete\",\"reading-record\",\"reading-withdraw\",\"reading-propose\"],\"description\":\"start: Start ARCHOS reading the documents; decide: Decide on intake suggestions; building (destructive): Change the project’s buildings; complete: Finish the intake review; reading-record: Record values an intake reading found in the documents; reading-withdraw: Withdraw values an intake reading suggested; reading-propose: Propose a building an intake reading found in the documents.\"},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\"]}}",
    "describeText": "project-intake-change: {summary}. It writes, destroys with act: building. Area: projects.\n\n{description}\n\nValues of act:\n{values}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\n\ndescribe-operation with { name: \"project-intake-change\", variant: <act> } shows one act's input.",
    "discriminator": "act",
    "defaultValue": null,
@@ -271,7 +271,7 @@
      "describeText": "project-intake-change, variant decide: {summary}. It writes. Area: projects.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     },
     "building": {
-     "summary": "Add, rename or remove a building of the project",
+     "summary": "Change the project’s buildings",
      "domains": [
       "projects"
      ],
@@ -280,7 +280,7 @@
      "routes": {
       "any": "project-intake-building"
      },
-     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"building\",\"domain\":\"projects\",\"summary\":\"Add, rename or remove a building of the project\",\"description\":\"One change to the project’s buildings, for a site with several: `add` (the server assigns the id), `rename`, or `remove`, which deletes the building with every value recorded for it and is refused for the last one (409). Ids are `buildings` in project-get `view: intake`.\",\"annotations\":{\"title\":\"Add, rename or remove a building of the project\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"building\",\"description\":\"Add, rename or remove a building of the project\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project id (a UUID), from project-list.\"},\"operation\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"add\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"rename\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\",\"buildingId\",\"name\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"remove\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"}},\"required\":[\"action\",\"buildingId\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"operation\"],\"additionalProperties\":false}}",
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"building\",\"domain\":\"projects\",\"summary\":\"Change the project’s buildings\",\"description\":\"One building change: `add` (server picks the id), `rename`, `remove` (drops its values; 409 for the last), or, only on the person’s yes, `confirm` or `dismiss` a proposal. Ids: `buildings`, `proposedBuildings` in project-get `view: intake`.\",\"annotations\":{\"title\":\"Change the project’s buildings\",\"readOnlyHint\":false,\"destructiveHint\":true,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"building\",\"description\":\"Change the project’s buildings\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project id (a UUID), from project-list.\"},\"operation\":{\"oneOf\":[{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"add\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"rename\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80}},\"required\":[\"action\",\"buildingId\",\"name\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"const\":\"remove\"},\"buildingId\":{\"type\":\"string\",\"pattern\":\"^bldg[1-9]\\\\d{0,3}$\"}},\"required\":[\"action\",\"buildingId\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"confirm\",\"dismiss\"]},\"proposalId\":{\"type\":\"string\",\"pattern\":\"^proposal-[0-9a-f-]{8,36}$\"}},\"required\":[\"action\",\"proposalId\"],\"additionalProperties\":false}],\"discriminator\":{\"propertyName\":\"action\"}},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"operation\"],\"additionalProperties\":false}}",
      "describeText": "project-intake-change, variant building: {summary}. It destroys. Area: projects.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     },
     "complete": {
@@ -321,6 +321,19 @@
      },
      "describe": "{\"name\":\"project-intake-change\",\"variant\":\"reading-withdraw\",\"domain\":\"projects\",\"summary\":\"Withdraw values an intake reading suggested\",\"description\":\"Takes back up to 20 suggestions this reading recorded, by key, when a document does not state them for the project. Refuses values a person gave or confirmed. Answers one result per key. A 409 with reason `stale-reading` means the reading is no longer current.\",\"annotations\":{\"title\":\"Withdraw values an intake reading suggested\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"reading-withdraw\",\"description\":\"Withdraw values an intake reading suggested\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project id (a UUID), from project-list.\"},\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"keys\":{\"minItems\":1,\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200}},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"jobId\",\"keys\"],\"additionalProperties\":false}}",
      "describeText": "project-intake-change, variant reading-withdraw: {summary}. It writes. Area: projects.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
+    },
+    "reading-propose": {
+     "summary": "Propose a building an intake reading found in the documents",
+     "domains": [
+      "projects"
+     ],
+     "readOnly": false,
+     "destructive": false,
+     "routes": {
+      "any": "project-intake-reading-propose"
+     },
+     "describe": "{\"name\":\"project-intake-change\",\"variant\":\"reading-propose\",\"domain\":\"projects\",\"summary\":\"Propose a building an intake reading found in the documents\",\"description\":\"One reading proposes a building the documents name that the project does not have yet: its name, the evidence naming it (file name, page, quote), and up to 20 values found for it, keyed without a building id. It becomes a building only when a person confirms it; until then its values are held with the proposal. Answers the outcome (`proposed`, `merged` into an open proposal, or `refused` with its reason) and one result per value. A 409 with reason `stale-reading` means the reading is no longer current.\",\"annotations\":{\"title\":\"Propose a building an intake reading found in the documents\",\"readOnlyHint\":false,\"destructiveHint\":false,\"idempotentHint\":false,\"openWorldHint\":false},\"sensitivity\":null,\"answer\":\"Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"act\":{\"type\":\"string\",\"const\":\"reading-propose\",\"description\":\"Propose a building an intake reading found in the documents\"},\"id\":{\"type\":\"string\",\"format\":\"uuid\",\"description\":\"The project id (a UUID), from project-list.\"},\"jobId\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"name\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":80},\"evidence\":{\"type\":\"object\",\"properties\":{\"fileName\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},\"page\":{\"anyOf\":[{\"type\":\"integer\",\"minimum\":1},{\"type\":\"null\"}]},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":400}},\"required\":[\"fileName\",\"page\",\"quote\"],\"additionalProperties\":false},\"values\":{\"maxItems\":20,\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"key\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":200},\"value\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"number\"},{\"type\":\"boolean\"},{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"type\":\"null\"}]},\"evidence\":{\"type\":\"object\",\"properties\":{\"fileName\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":512},\"page\":{\"anyOf\":[{\"type\":\"integer\",\"minimum\":1},{\"type\":\"null\"}]},\"quote\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":400}},\"required\":[\"fileName\",\"page\",\"quote\"],\"additionalProperties\":false}},\"required\":[\"key\",\"value\",\"evidence\"],\"additionalProperties\":false}},\"idempotencyKey\":{\"type\":\"string\"}},\"required\":[\"act\",\"id\",\"jobId\",\"name\",\"evidence\",\"values\"],\"additionalProperties\":false}}",
+     "describeText": "project-intake-change, variant reading-propose: {summary}. It writes. Area: projects.\n\n{description}\n\nInput, JSON Schema:\n{inputSchema}\n\nAnswer: Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value."
     }
    }
   },
@@ -5771,25 +5784,25 @@
    "document-update",
    "memory-change",
    "conversation-change",
-   "project-intake-change",
    "conversation-get",
    "task-change",
    "project-update",
    "folder-change",
    "preference-change",
-   "personal-memory-change"
+   "personal-memory-change",
+   "project-intake-change"
   ],
   "Dokument umbenennen": [
    "document-update",
    "memory-change",
    "conversation-change",
-   "project-intake-change",
    "conversation-get",
    "task-change",
    "project-update",
    "folder-change",
    "preference-change",
-   "personal-memory-change"
+   "personal-memory-change",
+   "project-intake-change"
   ],
   "move document folder": [
    "file-run-start",
@@ -5932,20 +5945,20 @@
    "document-upload-batch",
    "proposal-change",
    "project-check",
-   "document-version-change",
-   "conversation-message-change"
+   "project-intake-change",
+   "document-version-change"
   ],
   "assign document responsible": [
    "assignment-change",
    "people-list",
    "document-version-change",
-   "project-intake-change",
    "issue-get",
    "issue-change",
    "document-find",
    "document-get",
    "document-list",
-   "document-read"
+   "document-read",
+   "document-reingest"
   ],
   "Verantwortlich zuweisen": [
    "assignment-change",

@@ -697,7 +697,7 @@ trigger (`once`, no due date), which is what lets chat say „jeden Montag".
   one-shot that has already fired (0090) — `scheduled_run_id` (0192: the
   Hatchet scheduled run that fires the row at `next_run_at`, NULL when none is
   known), `due_at` (live only on `once`), `budget_usd`, `last_run_at`,
-  `pinned_at` (0351: when the task was pinned to the top of the list, NULL when
+  `pinned_at` (0352: when the task was pinned to the top of the list, NULL when
   it is not), `created_at`, `updated_at`. `plan.grounding` holds the task's
   basis (files by document id, guidelines), `plan.templateId` the template it
   was set up from and `plan.customized` whether its prompt is its own (absent or

@@ -1,4 +1,4 @@
--- 0351: pinned tasks and office task templates (KAN-49).
+-- 0352: pinned tasks and office task templates (KAN-49).
 --
 -- ## Why
 --

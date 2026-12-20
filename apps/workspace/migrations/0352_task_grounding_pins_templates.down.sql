@@ -1,4 +1,4 @@
--- Reverse 0351. ORDER: roll the frontend back first; the newer builds pin tasks
+-- Reverse 0352. ORDER: roll the frontend back first; the newer builds pin tasks
 -- and read and write office templates.
 --
 -- LOSSY: every office template and every pin is dropped. The basis of a task

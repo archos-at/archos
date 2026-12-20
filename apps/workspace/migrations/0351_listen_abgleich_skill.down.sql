@@ -1,4 +1,4 @@
--- Reverse 0350. ORDER: roll the frontend back first; its ARCHOS template
+-- Reverse 0351. ORDER: roll the frontend back first; its ARCHOS template
 -- "Dateien abgleichen" attaches this skill. Lossy: the skill, its files and its
 -- audit go; an edit made to it in Platform -> Skills goes with them. A task that
 -- attached it keeps its own snapshot of the skill.

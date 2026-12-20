@@ -223,16 +223,16 @@ release_databases
 # one at a time 24 s.
 #  - site-resolution asserts no territory holds a Gemeinde yet; the platform suite
 #    in the batch releases one (seen racing 2026-11-10).
-#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country and the
-#    PDF source (ADR-0174) each release a territory, and a release over one moved
-#    since a request was opened is a 409 by design.
+#  - editions-in-time, the onboarding door (ADR-0170), the synthetic country, the
+#    PDF source (ADR-0174) and the jurisdiction door each release a territory, and
+#    a release over one moved since a request was opened is a 409 by design.
 #  - release transfer and carry use their own databases (release_databases), in turn.
 #  - the job-queue, scheduler, country-pack, visibility and Papierkorb suites take and
 #    sweep whole tables, so within a shard they still run one file at a time; each of
 #    the QUEUE_SHARDS shards has its own copy. `orchestrator.integration.spec.ts`
 #    skips without a Hatchet engine.
 QUEUE_SHARDS="${RLS_QUEUE_SHARDS:-4}"
-SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source files-adoption"
+SOLO_STEPS="site-resolution editions-in-time onboarding-door synthetic-country pdf-source jurisdiction-door files-adoption"
 app_url() { echo "postgres://app_rw:$RUNTIME_PASSWORD@127.0.0.1:$PORT/$1"; }
 clone_db() { $PSQL -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $1 TEMPLATE grid_app OWNER $OWNER;"; }
 for step in $SOLO_STEPS; do clone_db "grid_${step//-/_}"; done

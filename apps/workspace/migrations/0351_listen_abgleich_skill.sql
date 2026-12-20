@@ -1,4 +1,4 @@
--- 0350: the listen-abgleich platform skill (ADR-0206, KAN-49): compare two or
+-- 0351: the listen-abgleich platform skill (ADR-0206, KAN-49): compare two or
 -- more lists or plans line by line, or files against a chosen guideline, with
 -- every deviation and its place in each file. A task made from the ARCHOS
 -- template "Dateien abgleichen" attaches it; delivery 'always', so every office
@@ -260,7 +260,7 @@ BEGIN
         WHERE "skill_id" = "platform_skills"."id" AND "path" = 'SKILL.md'
       )
   ) THEN
-    RAISE EXCEPTION '0350: the listen-abgleich skill is not seeded as a published always folder with its revision';
+    RAISE EXCEPTION '0351: the listen-abgleich skill is not seeded as a published always folder with its revision';
   END IF;
 END
 $$;

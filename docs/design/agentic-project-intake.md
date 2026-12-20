@@ -60,17 +60,20 @@ startIntakeRun ─▶ submitBackgroundRun ─▶ research worker, agent type `pr
      read_document / knowledge_search / read_passage / list_files  (every read is logged)
      record_values  ─────────────▶ POST …/intake/reading/record   quote checked against the read log first;
                                                    answers what each became and the needs it opened
+     propose_building ───────────▶ POST …/intake/reading/propose a building named beside others, with its values;
+                                                   held on the intake until a person says yes
      withdraw_values ────────────▶ POST …/intake/reading/withdraw only this reading's own suggestions
      finish_intake  ─────────────▶ needs (door), then POST /api/internal/project-intake {op:'finish'}; held once while decisive
                                                    needs are open and files unread
                     ▼
 profile: assumptions (agent_suggested) with evidence; alternatives on assumption or fact
-project_intakes: status, documents read, dismissed, counts, job
+project_intakes: status, documents read, dismissed, proposed buildings, counts, job
                     ▼
 setup sheet over the project (?setup=<step>): Widersprüche · Rückfragen · Prüfen · Ablage · Ableitungen · Abschließen
   step      ─▶ PUT /api/projects/{id}/intake/step ─▶ project_intakes.setup_step (reopening lands there)
   decisions ─▶ POST /api/projects/{id}/intake/decisions ─▶ patchProjectProfile
   Bauwerke  ─▶ POST /api/projects/{id}/intake/buildings ─▶ patchProjectProfile
+              (add, rename, remove; confirm or dismiss a proposed building)
   Ablage    ─▶ the project's open filing suggestions, applied or dismissed through /api/proposals
 ```
 
@@ -143,6 +146,29 @@ the derived class and an earlier reading's suggestion stay. A withdrawal is
 not a dismissal: no person said no, so nothing is added to `dismissed` and a
 later reading may suggest the value again, where a dismissed one stays
 refused.
+
+A reading that finds several separate buildings in the documents proposes
+each (`propose_building`, KAN-102): its name, the quote that names it with
+file and page, and the values the documents state for that building, keyed
+per Bauwerk without the `@bldgN`. A proposal is not a building. It lives in
+`project_intakes.proposed_buildings` (migration 0350), never on the profile,
+because every key carrying `@bldgN` makes a building (`answersFromProfile`), so
+a suggestion under a new id would create one without anybody's yes. The setup's
+Bauwerke card shows each proposal; `confirm` on `/intake/buildings` names the
+project's one building when nothing is recorded on it yet, adds a building
+otherwise (or takes the person's own building of that name), and records the
+held values on it through `planRecord`, as suggestions with their evidence and
+the proposing reading's id, so the class derives per building. `dismiss` drops
+the proposal and adds `{ key: 'building_proposal', value: name }` to
+`dismissed`, so no reading proposes that name again. A proposal of a name the
+project already has is refused with the building's id, and its values go on
+that key through `record`. Confirming screens each held value again on its
+final key, against `dismissed` and the files readable at that moment, so a
+value the person dismissed on that building, or one citing a file gone
+since, comes back refused instead of written. A proposal outlives its reading
+and the intake's completion: nothing clears `proposed_buildings`, because no
+person has decided on it yet. Confirmed later, its values carry the old
+reading's id, so only a proposal of the current reading is scored in Langfuse.
 
 ### Why the profile, not a ledger of its own
 
@@ -429,12 +455,13 @@ Suggestion = { key, baseKey, buildingId, label, value, display, state: 'suggeste
 
 ### The agent's operations and route
 
-The reading's three operations are catalog operations the agent calls through
+The reading's four operations are catalog operations the agent calls through
 the MCP door as named tools (`agent: 'tool'`, `external: false`; the writes are
 `agentWrites: 'direct'`). Their routes are under `app/api/projects/[id]/intake/reading/`
 and take the project from the path, with the reading's `jobId` in the query
-(`needs`) or the body (`record`, `withdraw`). The project's own `authz` applies
-(`project:view` to read, `project:memory:write` or `project:edit` to write), and
+(`needs`) or the body (`record`, `withdraw`, `propose`). The project's own `authz` applies
+(`project:view` to read, `project:memory:write` or `project:edit` to write the profile;
+`propose` writes only the held proposals and needs `project:view`), and
 the `jobId` must be the project's current reading.
 
 | Operation | Input | Answer |
@@ -442,6 +469,7 @@ the `jobId` must be the project's current reading.
 | `project-intake-reading-needs` (GET) | query `{ jobId }` | `{ needs: Need[], unreadFiles: string[] (≤ 200), description, location, mode, previousSummary }` (`previousSummary`: the last finished reading's stored, masked summary, or null) |
 | `project-intake-reading-record` (POST) | body `{ jobId, values: [{ key, value, evidence: { fileName, page, quote } }] }` (1..20) | `{ results: [{ key, outcome: 'suggested' \| 'corroborated' \| 'contradiction' \| 'refused', reason?: 'vocabulary' \| 'unknown-key' \| 'dismissed' \| 'unreadable-file' }], opened: [{ key, decisive }] }` |
 | `project-intake-reading-withdraw` (POST) | body `{ jobId, keys: string[] }` (1..20) | `{ results: [{ key, outcome: 'withdrawn' \| 'refused', reason?: 'nothing-suggested' \| 'confirmed' \| 'not-this-reading' }] }` |
+| `project-intake-reading-propose` (POST) | body `{ jobId, name (≤ 80), evidence: { fileName, page, quote }, values: [{ key (per Bauwerk, without @bldgN), value, evidence }] }` (0..20) | `{ outcome: 'proposed' \| 'merged' \| 'refused', reason?: 'dismissed' \| 'exists' \| 'too-many' \| 'unreadable-file', proposalId, buildingId (the existing building on 'exists'), values: [{ key, outcome: 'held' \| 'refused', reason? }] }`. Writes `proposed_buildings` only, never the profile |
 
 The internal route `POST /api/internal/project-intake` (signed envelope,
 pinned session, the project from the envelope, `withTenant`) keeps the job's
