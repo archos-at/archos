@@ -141,6 +141,29 @@ const SKILL_COLUMNS = [
   column('what for', 'description'),
 ]
 
+const roleOf = (role: unknown): unknown => at(role, 'key') ?? at(role, 'label')
+
+const PARTY_COLUMNS = [
+  column('id'),
+  column('name'),
+  column('role', 'role', (row) => roleOf(row.role)),
+  column('addresses', 'addresses', (row) =>
+    recordsIn(row.addresses)
+      .map((rule) => `${String(rule.value)} (${String(rule.kind)}, ruleId ${String(rule.id)})`)
+      .join('; '),
+  ),
+]
+
+const partyRoles = (body: Row): Partial<Layout> => {
+  const roles = recordsIn(body.roles).map((role) => (isRecord(role) && 'id' in role ? `${String(role.label)} (id ${String(role.id)})` : String(roleOf(role))))
+  return {
+    facts: [
+      ...(roles.length > 0 ? [`Roles to pick: ${roles.join(', ')}.`] : []),
+      ...(body.canEdit === false ? ['The person may read the parties but not change them.'] : []),
+    ],
+  }
+}
+
 const MARK_COLUMNS = [
   column('id'),
   column('words', 'body'),
@@ -406,4 +429,5 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
   'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
   'release-note-list': releaseNotes,
+  'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRoles),
 }
