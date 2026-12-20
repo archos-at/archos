@@ -76,3 +76,9 @@ def test_a_checkpointed_state_or_an_old_pod_still_says_grundlage():
     assert [d.name for d in stored.excluded] == ["b.pdf"]
     both = PlanDocuments.model_validate({"basis": [{"name": "x.pdf"}], "grundlage": [{"name": "y.pdf"}]})
     assert [d.name for d in both.basis] == ["x.pdf"]
+
+
+def test_a_pinned_basis_file_keeps_its_document_and_version():
+    docs = sanitize_plan_documents({"basis": [{"name": "a.pdf", "documentId": "d1", "versionId": "v1"}]})
+    assert docs is not None
+    assert (docs.basis[0].document_id, docs.basis[0].version_id) == ("d1", "v1")

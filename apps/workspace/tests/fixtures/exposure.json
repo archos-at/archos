@@ -5102,6 +5102,20 @@
     "task-run-get"
    ]
   },
+  "task-get#templates": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-list"
+   ]
+  },
   "task-change#delegate": {
    "kind": "variant",
    "domain": "tasks",
@@ -5226,6 +5240,48 @@
    "reason": null,
    "routes": [
     "task-run-review"
+   ]
+  },
+  "task-change#template-save": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-save"
+   ]
+  },
+  "task-change#template-update": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-update"
+   ]
+  },
+  "task-change#template-delete": {
+   "kind": "variant",
+   "domain": "tasks",
+   "sensitivity": null,
+   "external": true,
+   "agent": true,
+   "agentWrites": null,
+   "platform": false,
+   "withheld": null,
+   "reason": null,
+   "routes": [
+    "task-template-delete"
    ]
   },
   "skill-get#list": {

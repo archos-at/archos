@@ -5,6 +5,10 @@ import { LOCAL_IMAGE_PATTERNS } from './bff/images/optimizable'
 import { APP_PAGE_POLICY, HTML_VIEW_ROUTES, VIEW_LIBRARIES_ROUTE } from './bff/html-views/routes'
 import { requestBodyLimitBytes } from './shared/config/request-body-limit'
 
+function workspaceShellPreview(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === 'development' && env.WORKSPACE_SHELL_PREVIEW === '1'
+}
+
 const requestBodyLimitMB = Math.ceil(requestBodyLimitBytes(process.env) / (1024 * 1024))
 
 export const nextConfig: NextConfig = {
@@ -64,10 +68,19 @@ export const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    return [
-      { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
-      { source: '/g/:token', destination: '/api/guest/enter/:token' },
-    ]
+    return {
+      beforeFiles: workspaceShellPreview(process.env)
+        ? [
+            { source: '/app', destination: '/dev/workspace' },
+            { source: '/app/:path*', destination: '/dev/workspace/:path*' },
+          ]
+        : [],
+      afterFiles: [
+        { source: '/api/archiv/:path*', destination: '/api/office-shelf/:path*' },
+        { source: '/g/:token', destination: '/api/guest/enter/:token' },
+      ],
+      fallback: [],
+    }
   },
 
   async headers() {

@@ -215,8 +215,6 @@
   "ui/features/inbound-mail/components/mail-text.tsx": 2,
   "ui/features/inbound-mail/components/sender-trust.tsx": 1,
   "ui/features/jobs/components/job-run-history.tsx": 1,
-  "ui/features/jobs/components/schedule-card.tsx": 1,
-  "ui/features/jobs/components/schedule-timetable.tsx": 6,
   "ui/features/jobs/components/schedule-wizard/review-step.tsx": 1,
   "ui/features/jobs/components/schedule-wizard/wizard-nav.tsx": 1,
   "ui/features/knowledge/components/knowledge-base-panel.tsx": 3,

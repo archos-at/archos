@@ -9,6 +9,7 @@ from typing import Literal
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.files_contract import RefusalCode
+from agent.common.pinned_versions import pinned_version
 from agent.common.version_ref import ServedVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import served_version
@@ -94,6 +95,7 @@ def document_file_query(
     query = {"collection": collection, "filename": file_name}
     if document_id:
         query["documentId"] = document_id
+    version = version or pinned_version(document_id)
     if version is not None:
         query["version"] = version.query
     return query

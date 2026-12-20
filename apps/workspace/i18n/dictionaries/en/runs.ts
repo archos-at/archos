@@ -20,6 +20,7 @@ export const runs = {
     waiting: 'answer below in the thread',
     doneFiled: 'report filed in Project › Reports',
     doneInline: 'the report is here in the thread',
+    doneAbove: 'the report is above',
     failed: 'Failed: {reason}',
     cancelled: 'stopped at your request',
     interrupted: 'report written from what was there',

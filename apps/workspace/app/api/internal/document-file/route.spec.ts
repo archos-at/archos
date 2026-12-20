@@ -189,6 +189,26 @@ describe('GET /api/internal/document-file', () => {
       expect(findReadableStoredFileById).not.toHaveBeenCalled()
     })
 
+    it('answers the file of the earlier version a pinned run names by id, once the document itself is readable', async () => {
+      const CURRENT = '22222222-2222-4222-8222-222222222222'
+      const PINNED = '55555555-5555-4555-8555-555555555555'
+      vi.mocked(findReadableStoredFileById).mockResolvedValue({ ...DRAFT, versionId: CURRENT })
+      vi.mocked(listVersionsToServe).mockResolvedValue([
+        versionRow({ id: PINNED, versionNumber: 1, state: 'superseded', fileId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', contentHash: 'h1', screenedHash: 'h1' }),
+        versionRow({ id: CURRENT, versionNumber: 2 }),
+      ])
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&version=${PINNED}`))
+      expect(await res.json()).toMatchObject({ documentId: DRAFT.id, versionId: PINNED, fileId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', isCurrent: false })
+    })
+
+    it('404s a pinned version that is not one of the document, never the current file instead', async () => {
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
+      vi.mocked(listVersionsToServe).mockResolvedValue([])
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&version=55555555-5555-4555-8555-555555555555`))
+      expect(res.status).toBe(404)
+      expect(await res.json()).toMatchObject({ details: { reason: 'no_such_version' } })
+    })
+
     it('404s an id with no readable row in that collection', async () => {
       vi.mocked(findReadableStoredFileById).mockResolvedValue(null)
       expect((await GET(request(`?collection=proj_1&documentId=${DRAFT.id}`))).status).toBe(404)

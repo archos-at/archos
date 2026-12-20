@@ -412,6 +412,33 @@ describe('updateJob', () => {
     vi.mocked(repository.findDefinition).mockResolvedValue(null)
     await expect(updateJob(session, PROJECT, DEFINITION, { prompt: 'x' })).rejects.toBeInstanceOf(NotFoundError)
   })
+
+  it('pins a task on `pinned: true` once, needing project:skills:manage, and keeps the first pin', async () => {
+    const first = new Date('2026-12-01T08:00:00Z')
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+
+    await updateJob(session, PROJECT, DEFINITION, { pinned: true })
+
+    expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT, 'project:skills:manage')
+    expect(vi.mocked(repository.updateDefinition).mock.calls[0][2].pinnedAt).toBeInstanceOf(Date)
+    expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ event: 'task_pinned' }))
+
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ pinnedAt: first }))
+    captureServer.mockClear()
+    await updateJob(session, PROJECT, DEFINITION, { pinned: true })
+    expect(vi.mocked(repository.updateDefinition).mock.calls[1][2].pinnedAt).toBe(first)
+    expect(captureServer).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'task_pinned' }))
+  })
+
+  it('unpins on `pinned: false` and leaves the pin alone on a patch without it', async () => {
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow({ pinnedAt: new Date() }))
+
+    await updateJob(session, PROJECT, DEFINITION, { pinned: false })
+    await updateJob(session, PROJECT, DEFINITION, { prompt: 'Prüf das nochmal' })
+
+    expect(vi.mocked(repository.updateDefinition).mock.calls[0][2].pinnedAt).toBeNull()
+    expect(vi.mocked(repository.updateDefinition).mock.calls[1][2]).not.toHaveProperty('pinnedAt')
+  })
 })
 
 describe('deleteJob', () => {
