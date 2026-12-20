@@ -229,6 +229,7 @@ export const createConversationPersistenceSlice: StateCreator<
       }
       if (assistantMessage.confidencePending) provenance.confidencePending = true
       if (assistantMessage.lookupFoundNothing) provenance.lookupFoundNothing = true
+      if (assistantMessage.restsOnRecords) provenance.restsOnRecords = true
 
       if (Object.keys(provenance).length > 0) targets.push([assistantMessage.id, provenance])
     }

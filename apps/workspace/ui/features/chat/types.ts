@@ -140,6 +140,7 @@ export interface ChatMessage {
   answerConfidenceVersion?: 1 | 2
   confidencePending?: true
   lookupFoundNothing?: true
+  restsOnRecords?: true
   runLedger?: RunLedger
   runTitle?: string
   stopped?: true

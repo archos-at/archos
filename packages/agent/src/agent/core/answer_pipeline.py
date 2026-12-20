@@ -28,6 +28,7 @@ from agent.common.message_utils import is_question
 from agent.common.retrieval_status import emit_answer_repair
 from agent.common.retrieval_status import emit_citation_check
 from agent.common.unlisted_citations import writer_numbering
+from agent.common.workspace_records import records_from_messages
 from agent.observability.answer_scores import dialect_scores
 from agent.observability.answer_scores import passage_id_scores
 from agent.observability.answer_scores import quote_patch_scores
@@ -70,6 +71,7 @@ class FinalAnswer:
     quote_stamps: tuple[dict[str, Any], ...] = ()
     dialect_repairs: tuple[dict[str, str], ...] = ()
     lookup_found_nothing: bool = False
+    rests_on_records: bool = False
 
 
 def answer_index(messages: Sequence[Any]) -> int | None:
@@ -273,6 +275,12 @@ def _lookup_found_nothing(sources: Sequence[SourceEntry], turn: Sequence[Any], t
     if any(not is_look_place(source) for source in sources):
         return False
     return _require_retrieval(_passage_lookup_attempted(turn), tools)
+
+
+def _rests_on_records(sources: Sequence[SourceEntry], turn: Sequence[Any]) -> bool:
+    if any(not is_look_place(source) for source in sources) or _passage_lookup_attempted(turn):
+        return False
+    return bool(records_from_messages(turn))
 
 
 async def _verified_grounding(

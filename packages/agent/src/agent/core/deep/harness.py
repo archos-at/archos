@@ -100,6 +100,7 @@ ANSWER_LIFTS: tuple[tuple[str, str], ...] = (
     ("quote_stamps", "quote_stamps"),
     ("confidence_pending", "confidence_pending"),
     ("answer_lookup_found_nothing", "lookup_found_nothing"),
+    ("answer_rests_on_records", "rests_on_records"),
     ("reasoning_effort", "reasoning_effort"),
 )
 

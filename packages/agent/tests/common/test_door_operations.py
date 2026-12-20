@@ -166,3 +166,13 @@ def test_every_files_browse_value_keeps_its_step_and_corpus(how: str) -> None:
     member = FILES_BROWSE_VALUES[how]
     assert member.step is not None
     assert member.corpus == "documents"
+
+
+@pytest.mark.parametrize(("how", "extra"), [("list", {"path": "/"}), ("tree", {}), ("glob", {"pattern": "*.pdf"})])
+def test_a_door_listing_is_a_record_and_no_passage_lookup(how: str, extra: dict[str, object]) -> None:
+    assert not _passage_lookup_attempted(_round("files-browse", how=how, **extra))
+
+
+@pytest.mark.parametrize(("how", "extra"), [("grep", {"pattern": "Brandschutz"}), ("read", {"path": "/a.pdf"})])
+def test_a_door_search_or_read_stays_a_passage_lookup(how: str, extra: dict[str, object]) -> None:
+    assert _passage_lookup_attempted(_round("files-browse", how=how, **extra))

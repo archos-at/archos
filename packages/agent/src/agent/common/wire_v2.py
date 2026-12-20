@@ -26,6 +26,8 @@ from agent.common.source_kinds import LEGACY_SHELF_VALUES
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
 from agent.common.wire_action import MeasuredShape
+from agent.common.wire_confidence import ConfidenceCheck
+from agent.common.wire_confidence import QuoteStamp
 from agent.common.wire_interaction import InteractionRequestValue
 from agent.common.wire_model import OpenWireModel as _OpenModel
 from agent.common.wire_model import WireModel as _Model
@@ -230,42 +232,6 @@ class RunHandoff(_Model):
     run_message_id: str = Field(min_length=1)
 
 
-class QuoteStamp(_Model):
-    text: str = Field(description="The wording between the quote marks, as the final text writes it.")
-    status: Literal["verbatim", "not_found", "unchecked"]
-    number: int | None = Field(default=None, ge=1)
-    title: str | None = None
-    file_name: str | None = None
-    page: int | None = None
-    clause: str | None = None
-    url: str | None = None
-
-
-class ConfidenceFinding(_Model):
-    statement: str = Field(max_length=300)
-    problem: Literal["unbacked", "contradicted"]
-    reason: str = Field(max_length=1000)
-    source: str = Field(max_length=200)
-
-
-class ConfidenceUnavailable(_Model):
-    cause: Literal["no_judge", "timeout", "error", "unparseable", "no_reply"]
-    error_type: str | None = Field(default=None, max_length=100)
-    finish_reason: str | None = Field(default=None, max_length=40)
-    truncated: bool = False
-    elapsed_ms: int | None = Field(default=None, ge=0)
-    evidence_chars: int | None = Field(default=None, ge=0)
-    answer_chars: int | None = Field(default=None, ge=0)
-
-
-class ConfidenceCheck(_Model):
-    status: Literal["judged", "unavailable"]
-    level: Literal["low", "medium", "high"] | None = None
-    findings: list[ConfidenceFinding] = Field(default_factory=list)
-    unavailable_reason: ConfidenceUnavailable | None = Field(default=None, json_schema_extra=_UNKNOWN_AS_NULL)
-    sources_checked: int | None = Field(default=None, ge=0)
-
-
 class TurnResult(_Model):
     message_id: str = Field(min_length=1, description="turn.response.answer_message_id(conversation, turn).")
     text: str
@@ -289,6 +255,7 @@ class TurnResult(_Model):
     confidence_check: ConfidenceCheck | None = None
     answer_confidence_version: Literal[1, 2] | None = None
     lookup_found_nothing: bool = False
+    rests_on_records: bool = False
     run: RunHandoff | None = None
     confidence_pending: bool = False
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None

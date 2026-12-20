@@ -236,3 +236,45 @@ async def test_a_follow_up_lands_its_place_on_the_page_an_earlier_turn_looked_at
     [door] = card["items"]
     assert card["document"] == plan
     assert (door["letter"], door["page"], door["revision_id"]) == ("A", 2, "v1")
+
+
+NAMES = ("Einreichplan", "Baubeschreibung", "Statik", "Brandschutz", "Energieausweis", "Lageplan", "Gutachten")
+LISTING = "7 files in /Projekt:\n" + "\n".join(f"{name}.pdf" for name in NAMES)
+
+
+def _listed_turn():
+    from langchain_core.messages import ToolMessage
+
+    from agent.common.tool_facts import ToolFacts
+    from agent.common.tool_facts import with_facts
+
+    door = {"name": "files-browse", "input": {"how": "tree", "path": "/Projekt"}}
+    listing = AIMessage("", tool_calls=[{"id": "l1", "name": "call_operation", "args": door}])
+    facts = ToolFacts(from_door=True, evidence=LISTING)
+    return [listing, ToolMessage(LISTING, tool_call_id="l1", name="call_operation", artifact=with_facts(None, facts))]
+
+
+async def test_an_answer_from_the_file_listing_alone_is_no_lookup_that_found_nothing():
+    settled = await settle("The project contains 7 files, all at the top level.", SourceRegistry(), turn=_listed_turn())
+
+    assert not settled.final.lookup_found_nothing
+    assert settled.final.rests_on_records
+    fields = answer_fields(settled.final, turn_sources=[], turn_measurements=[], measurement_grounded=False)
+    assert fields["answer_lookup_found_nothing"] is False and fields["answer_rests_on_records"] is True
+
+
+async def test_a_passage_search_that_found_nothing_still_ships_the_warning_beside_a_listing(monkeypatch):
+    from langchain_core.messages import ToolMessage
+
+    from agent.common import data_source_registry
+
+    monkeypatch.setattr(data_source_registry, "_tool_source_map", {"knowledge_search": "knowledge_layer"})
+    search = AIMessage("", tool_calls=[{"id": "k1", "name": "knowledge_search", "args": {"query": "HWB"}}])
+    found = ToolMessage("No results.", tool_call_id="k1", name="knowledge_search")
+
+    alone = await settle("Der HWB liegt bei 25 kWh/m²a.", SourceRegistry(), turn=[search, found])
+    beside = await settle("Der HWB liegt bei 25 kWh/m²a.", SourceRegistry(), turn=[*_listed_turn(), search, found])
+
+    for settled in (alone, beside):
+        assert settled.final.lookup_found_nothing
+        assert not settled.final.rests_on_records

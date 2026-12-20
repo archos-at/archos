@@ -30,6 +30,7 @@ export interface AgentResponseProps {
   answerConfidenceVersion?: 1 | 2
   confidencePending?: true
   lookupFoundNothing?: true
+  restsOnRecords?: true
   citationsRemoved?: { count: number; reasons: string[] }
   readSources?: CitationSource[]
   researchTruncated?: true
