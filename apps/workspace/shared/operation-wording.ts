@@ -304,6 +304,7 @@ export const OPERATION_WORDING: Readonly<Record<string, OperationWording>> = {
   'project-intake-reading-needs': { step: 'project', phrase: 'intakeRead', card: null },
   'project-intake-reading-record': { step: 'project', phrase: 'intakeRecord', card: null },
   'project-intake-reading-withdraw': { step: 'project', phrase: 'intakeWithdraw', card: null },
+  'project-intake-reading-propose': { step: 'project', phrase: 'intakePropose', card: null },
   'project-intake-start': { step: 'project', phrase: 'intakeStart', card: 'operation_proposal' },
   'project-list': { step: 'project', phrase: 'projectsRead', card: null },
   'project-member-list': { step: 'people', phrase: 'membersRead', card: null },

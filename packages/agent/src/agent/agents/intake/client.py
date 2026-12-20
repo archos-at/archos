@@ -22,6 +22,7 @@ INTAKE_PATH = "/api/internal/project-intake"
 NEEDS_OPERATION = "project-intake-reading-needs"
 RECORD_OPERATION = "project-intake-reading-record"
 WITHDRAW_OPERATION = "project-intake-reading-withdraw"
+PROPOSE_OPERATION = "project-intake-reading-propose"
 
 REQUEST_TIMEOUT_SECONDS = 30
 
@@ -30,6 +31,7 @@ MAX_SUMMARY_CHARS = 2000
 MAX_DOCUMENTS_READ = 500
 MAX_FILE_NAME_CHARS = 512
 MAX_QUOTE_CHARS = 400
+MAX_BUILDING_NAME_CHARS = 80
 
 STALE_READING = "stale-reading"
 NO_PROJECT = "no-project"
@@ -188,3 +190,14 @@ async def call_withdraw(job_id: str, keys: list[str]) -> IntakeReply:
     body = {"jobId": job_id, "keys": keys[:MAX_RECORD_VALUES]}
     observed = {"op": "withdraw", "job_id": job_id, "keys": len(body["keys"])}
     return await _send("withdraw", observed, _reading_send(WITHDRAW_OPERATION, body))
+
+
+async def call_propose(job_id: str, name: str, evidence: dict[str, Any], values: list[dict[str, Any]]) -> IntakeReply:
+    body = {
+        "jobId": job_id,
+        "name": name.strip()[:MAX_BUILDING_NAME_CHARS],
+        "evidence": evidence,
+        "values": values[:MAX_RECORD_VALUES],
+    }
+    observed = {"op": "propose", "job_id": job_id, "values": len(body["values"])}
+    return await _send("propose", observed, _reading_send(PROPOSE_OPERATION, body))

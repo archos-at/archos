@@ -283,6 +283,7 @@ class TestThePrompt:
             "read_document",
             "read_passage",
             "record_values",
+            "propose_building",
             "withdraw_values",
             "finish_intake",
         ):

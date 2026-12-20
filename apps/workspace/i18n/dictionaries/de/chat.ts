@@ -1343,6 +1343,7 @@ export const chat: typeof en.chat = {
         intakeStart: { doing: 'Lässt die Unterlagen für die Projekterfassung lesen', done: 'Lesen der Unterlagen gestartet', name: 'Unterlagen für die Projekterfassung lesen lassen' },
         intakeRecord: { doing: 'Trägt gefundene Werte in die Projekterfassung ein', done: 'Werte eingetragen', name: 'Werte in die Projekterfassung eintragen' },
         intakeWithdraw: { doing: 'Zieht vorgeschlagene Werte zurück', done: 'Vorgeschlagene Werte zurückgezogen', name: 'Vorgeschlagene Werte zurückziehen' },
+        intakePropose: { doing: 'Schlägt ein Bauwerk vor', done: 'Bauwerk vorgeschlagen', name: 'Bauwerk vorschlagen' },
         intakeDecide: { doing: 'Entscheidet über Vorschläge der Projekterfassung', done: 'Über Vorschläge entschieden', name: 'Über Vorschläge der Projekterfassung entscheiden' },
         intakeBuilding: { doing: 'Ändert die Bauwerke des Projekts', done: 'Bauwerke geändert', name: 'Bauwerke ändern' },
         intakeComplete: { doing: 'Schließt die Projekterfassung ab', done: 'Projekterfassung abgeschlossen', name: 'Projekterfassung abschließen' },

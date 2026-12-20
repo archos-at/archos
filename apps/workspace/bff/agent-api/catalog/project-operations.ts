@@ -154,6 +154,7 @@ export const projectIntakeChange = mergeOperations({
     complete: route(INTAKE.complete),
     'reading-record': route(INTAKE['reading-record']),
     'reading-withdraw': route(INTAKE['reading-withdraw']),
+    'reading-propose': route(INTAKE['reading-propose']),
   },
 })
 
